@@ -167,6 +167,26 @@ describe('AnalyticsPage', () => {
     expect(one.root.querySelector('[data-testid="analytics-controls"]')).not.toBeNull();
   });
 
+  it('marks the header empty under the sidebar’s width when nothing is counted, so its CSS can drop the gap above the dashboard (#1527)', async () => {
+    const empty: AnalyticsResult = { ok: true, value: analyticsFixture('empty') };
+    const narrow = await open('/analytics?range=30d', { answer: empty, underSidebar: true });
+    await settle(narrow.harness);
+    expect(narrow.root.querySelector('.page__head.page__head--empty')).not.toBeNull();
+    TestBed.resetTestingModule();
+
+    // Above the sidebar's width the title stays visible even when empty: the header still renders content.
+    const wide = await open('/analytics?range=30d', { answer: empty });
+    await settle(wide.harness);
+    expect(wide.root.querySelector('.page__head.page__head--empty')).not.toBeNull();
+    expect(wide.root.querySelector('h1')?.classList.contains('tc-sr-only')).toBe(false);
+    TestBed.resetTestingModule();
+
+    // With content the header never gets the empty marker, under the sidebar's width or not.
+    const withData = await open('/analytics?range=30d', { underSidebar: true });
+    await settle(withData.harness);
+    expect(withData.root.querySelector('.page__head.page__head--empty')).toBeNull();
+  });
+
   it('changes the range through the URL', async () => {
     const { harness, router, root, requests } = await open('/analytics?range=30d');
     const seven = root.querySelector<HTMLInputElement>('[data-testid="analytics-range"] input[value="7d"]');

@@ -118,11 +118,87 @@ export function cameraClearOf(
   return best.camera;
 }
 
+/** Where `[left, right]` sits against `[0, span]`: `clean` also covers fully out, `both` spans past both edges
+ * (panning can never clear it either way). */
+function straddleOf(
+  left: number,
+  right: number,
+  span: number,
+  slack: number,
+): 'clean' | 'left' | 'right' | 'both' {
+  if (left < -slack && right > span + slack) return 'both';
+  if (left < span - slack && right > span + slack) return 'right';
+  if (left < -slack && right > slack) return 'left';
+  return 'clean';
+}
+
+/**
+ * Nudges a centred offset by the one pan that clears every straddling member of `frames` along this axis — past
+ * the viewport edge it already crosses, never through the frame itself (#1527: a neighbour half inside the
+ * canvas reads as cut, not as simply out of view). A frame already wholly in or out needs no pan and is not
+ * counted; one that spans past both edges can never clear either way and is skipped outright. Several frames
+ * that would need different pans have no single pan to clear them all, so the centred offset is kept rather than
+ * clearing some at the cost of straddling by a different amount; so is a pan that would carry
+ * `focusStart`/`focusSize` (already fully inside) out of the span, or that would take a frame the centred offset
+ * already showed whole and leave it straddling instead (the one pan clears one problem, it must not make another).
+ */
+function clearedOfStraddlesAlong(
+  offset: number,
+  k: number,
+  span: number,
+  frames: readonly { readonly start: number; readonly size: number }[],
+  focusStart: number,
+  focusSize: number,
+): number {
+  const slack = 0.5;
+  const edgesOf = (
+    at: number,
+    frame: { readonly start: number; readonly size: number },
+  ): [number, number] => {
+    const left = frame.start * k + at;
+    return [left, left + frame.size * k];
+  };
+  const pans = new Set<number>();
+  for (const frame of frames) {
+    const [left, right] = edgesOf(offset, frame);
+    const kind = straddleOf(left, right, span, slack);
+    if (kind === 'right') pans.add(span - left);
+    else if (kind === 'left') pans.add(-right);
+  }
+  if (pans.size !== 1) return offset;
+  const [pan] = pans;
+  const shifted = offset + (pan ?? 0);
+  const [focusLeft, focusRight] = edgesOf(shifted, { start: focusStart, size: focusSize });
+  if (!(focusLeft >= -slack && focusRight <= span + slack)) return offset;
+  const stillClear = frames.every((frame) => {
+    const wasClean = straddleOf(...edgesOf(offset, frame), span, slack) === 'clean';
+    return !wasClean || straddleOf(...edgesOf(shifted, frame), span, slack) === 'clean';
+  });
+  return stillClear ? shifted : offset;
+}
+
+/**
+ * The members of `frames` worth clearing a straddle for: inside `all`'s bounding box (so part of the group the
+ * fallback meant to show, not some unrelated frame of the board merely peeking in at the edge, which a scrollable
+ * canvas does all the time) and not `focus` itself — the fallback centres `focus` deliberately past the span
+ * when it is larger than the viewport, which is not a straddle to clear (#1527).
+ */
+function neighboursOf(frames: readonly Rect[], all: Rect, focus: Rect): Rect[] {
+  return frames.filter(
+    (frame) =>
+      intersects(frame, all) &&
+      (frame.x !== focus.x || frame.y !== focus.y || frame.w !== focus.w || frame.h !== focus.h),
+  );
+}
+
 /**
  * «Показать» (#1423 S9b, hub decision): every waiting frame, clear of the corner, when that view keeps titles readable
- * (`floor`); otherwise the floor itself, centred on `focus` (the selected frame) and letting its neighbours be cut
- * rather than shrinking below it. A focus larger than the viewport at the floor keeps its top-left corner (its
- * number and title) in view instead of its centre.
+ * (`floor`). When clearing the corner would push it below the floor, the floor wins (titles stay words) — but every
+ * waiting frame still wins over the corner dodge when the group fits the viewport at the floor on its own (#1527: the
+ * corner-avoidance step that drops below the floor is not itself a reason to cut a frame the floor's plain fit would
+ * have kept whole). Only when the group itself does not fit at the floor does a neighbour get cut, centred on `focus`
+ * (the selected frame) instead. A focus larger than the viewport at the floor keeps its top-left corner (its number
+ * and title) in view instead of its centre.
  */
 export function cameraReadableOf(
   all: Rect,
@@ -136,16 +212,58 @@ export function cameraReadableOf(
   const clear = cameraClearOf(all, viewport, pad, corner, frames);
   if (clear.k >= floor) return clear;
   const k = floor;
+  const fitsAtFloor = (rect: Rect): boolean =>
+    rect.w * k <= viewport.w - pad * 2 + 0.5 && rect.h * k <= viewport.h - pad * 2 + 0.5;
+  const target = fitsAtFloor(all) ? all : focus;
   const along = (start: number, size: number, room: number): number =>
     size * k <= room - pad * 2 ? room / 2 - (start + size / 2) * k : pad - start * k;
-  return { k, x: along(focus.x, focus.w, viewport.w), y: along(focus.y, focus.h, viewport.h) };
+  return { k, x: along(target.x, target.w, viewport.w), y: along(target.y, target.h, viewport.h) };
+}
+
+/**
+ * `camera`, panned so no member of `frames` inside `all`'s bounding box hangs half inside the viewport — pushed
+ * past the edge it already crosses instead (#1527: a neighbour cut at the canvas edge reads as broken, not as
+ * simply out of view, the way a scrollable canvas's other content at the edges does). Applied only to the open-time
+ * fit (`cameraOpeningOf`), never to an explicit «Показать» (`cameraReadableOf` alone): a press of that button keeps
+ * S9b's plain centring with a cut neighbour as the hub decided (#1519); only the passive opening, where the owner
+ * chose nothing, must never land on a half-shown frame. A no-op once every member is already whole (`cameraClearOf`
+ * already guarantees it) or the one that would be cut is `focus` itself (already deliberately past the span when it
+ * alone is larger than the viewport).
+ */
+export function clearedOfPartialsOf(
+  camera: Camera,
+  viewport: Size,
+  all: Rect,
+  focus: Rect,
+  frames: readonly Rect[],
+): Camera {
+  const neighbours = neighboursOf(frames, all, focus);
+  if (neighbours.length === 0) return camera;
+  const x = clearedOfStraddlesAlong(
+    camera.x,
+    camera.k,
+    viewport.w,
+    neighbours.map((frame) => ({ start: frame.x, size: frame.w })),
+    focus.x,
+    focus.w,
+  );
+  const y = clearedOfStraddlesAlong(
+    camera.y,
+    camera.k,
+    viewport.h,
+    neighbours.map((frame) => ({ start: frame.y, size: frame.h })),
+    focus.y,
+    focus.h,
+  );
+  return x === camera.x && y === camera.y ? camera : { ...camera, x, y };
 }
 
 /**
  * The desktop opening (#1523): the whole board, clear of the corner, while that view keeps titles readable
  * (`floor`). Under it a whole board is «Карта», whose names follow a frame's height and shrank to about 6 px on a
  * frame with no screens yet, so the opening is «Показать»'s view instead (`cameraReadableOf`): every frame of `all`
- * (the waiting ones, else the first) when they fit above the floor, otherwise the floor centred on `focus`.
+ * (the waiting ones, else the first) when they fit above the floor, otherwise the floor centred on `focus` — with no
+ * other frame left hanging half inside the canvas (`clearedOfPartialsOf`, #1527).
  */
 export function cameraOpeningOf(
   board: Rect,
@@ -159,7 +277,9 @@ export function cameraOpeningOf(
   floor = READABLE_ZOOM,
 ): Camera {
   const whole = cameraClearOf(board, viewport, boardPad, corner, frames);
-  return whole.k >= floor ? whole : cameraReadableOf(all, focus, viewport, pad, corner, frames, floor);
+  if (whole.k >= floor) return whole;
+  const readable = cameraReadableOf(all, focus, viewport, pad, corner, frames, floor);
+  return clearedOfPartialsOf(readable, viewport, all, focus, frames);
 }
 
 /** Zooms by `factor` keeping the board point under (cx, cy) in place: the cursor or the pinch centre. */

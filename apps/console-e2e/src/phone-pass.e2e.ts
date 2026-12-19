@@ -470,6 +470,22 @@ test.describe('#1423 S8: the phone pass', () => {
     );
   }
 
+  /**
+   * Whole inside the canvas, or not overlapping it at all — never a sliver of either (#1527). The opening can't
+   * always fit every waiting card above the readable floor at once (the group may simply be wider than the
+   * canvas): centring wins there, and a card that loses out is left fully out of view instead of cut at the edge.
+   */
+  async function expectWholeOrClear(page: Page, card: Locator, what: string): Promise<void> {
+    const canvas = await boxOf(page.getByTestId('canvas'));
+    const box = await boxOf(card);
+    const clear =
+      box.right <= canvas.left + 0.5 ||
+      box.left >= canvas.right - 0.5 ||
+      box.bottom <= canvas.top + 0.5 ||
+      box.top >= canvas.bottom - 0.5;
+    if (!clear) await expectWhole(page, card, what);
+  }
+
   /** The selected waiting card after «Показать»: whole, clear of the zoom bar, centred, its title still words. */
   async function expectSelectedCentred(page: Page): Promise<Locator> {
     const selected = page.locator('tc-canvas-frame.cf--selected [data-testid="canvas-frame"]');
@@ -573,8 +589,12 @@ test.describe('#1423 S8: the phone pass', () => {
       for (const size of sizes) {
         expect(size, `${String(width)}: a title in view on screen`).toBeGreaterThanOrEqual(11 - 0.01);
       }
+      // #1527: every waiting card whole inside the canvas or entirely out of it — never a sliver straddling the
+      // edge, which `toBeInViewport()`'s default ratio (any overlap counts) missed at the canvas edge at 1000 px.
+      // The group does not always fit the canvas whole above the readable floor; the card that loses out is left
+      // out of view rather than cut.
       for (const card of await awaitingCards(page).all()) {
-        await expect(card).toBeInViewport();
+        await expectWholeOrClear(page, card, `${String(width)}: a waiting card`);
       }
     }
   });

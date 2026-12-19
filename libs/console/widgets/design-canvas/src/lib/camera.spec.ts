@@ -8,6 +8,7 @@ import {
   cameraReadableOf,
   cameraShowing,
   clampZoom,
+  clearedOfPartialsOf,
   liveWithin,
   FRAME_TITLE_PX,
   lodOf,
@@ -210,6 +211,36 @@ describe('camera', () => {
       expect(camera.k).toBe(floor);
     });
 
+    it('#1527: keeps every waiting frame in view at the floor when the corner dodge alone pushed it below it', () => {
+      // Both waiting frames fit the viewport well above the floor on their own (`whole`); only the corner-avoidance
+      // step, which only ever steps the zoom further down than that plain fit, lands below it here. Centring only on
+      // `focus` at the floor (the pre-#1527 behaviour) then cut the second frame at the canvas edge.
+      const row = [
+        { x: 0, y: 0, w: 900, h: 300 },
+        { x: 1000, y: 0, w: 900, h: 300 },
+      ];
+      // Dense bands above and below the row so that centring, a top pin or a bottom pin each still leaves some
+      // band inside the corner at the plain fit's zoom, forcing the corner dodge to shrink further to clear it.
+      const bandAbove = [-1, 0, 1, 2].map((column) => ({ x: column * 1000, y: -1200, w: 900, h: 1100 }));
+      const bandBelow = [-1, 0, 1, 2].map((column) => ({ x: column * 1000, y: 400, w: 900, h: 1100 }));
+      const all = { x: 0, y: 0, w: 1900, h: 300 };
+      const corner = { w: 240, h: 160 };
+      const frames = [...row, ...bandAbove, ...bandBelow];
+      const whole = cameraFor(all, VIEWPORT, 20);
+      const clear = cameraClearOf(all, VIEWPORT, 20, corner, frames);
+      expect(clear.k).toBeLessThan(whole.k);
+      const floor = (clear.k + whole.k) / 2;
+      const camera = cameraReadableOf(all, row[0] as (typeof row)[0], VIEWPORT, 20, corner, frames, floor);
+      expect(camera.k).toBe(floor);
+      for (const frame of row) {
+        const shown = screenRectOf(frame, camera);
+        expect(shown.x, 'left edge').toBeGreaterThanOrEqual(-0.5);
+        expect(shown.x + shown.w, 'right edge').toBeLessThanOrEqual(VIEWPORT.w + 0.5);
+        expect(shown.y, 'top edge').toBeGreaterThanOrEqual(-0.5);
+        expect(shown.y + shown.h, 'bottom edge').toBeLessThanOrEqual(VIEWPORT.h + 0.5);
+      }
+    });
+
     it('is the zoom where a frame title reaches the kit’s smallest text, inside «Обзор»', () => {
       expect(READABLE_ZOOM).toBeCloseTo(SMALLEST_TEXT_PX / FRAME_TITLE_PX);
       expect(READABLE_ZOOM).toBeGreaterThanOrEqual(MAP_BELOW);
@@ -275,6 +306,84 @@ describe('camera', () => {
       expect(camera.k).toBe(READABLE_ZOOM);
       const shown = screenRectOf(focus, camera);
       expect(shown.x + shown.w / 2).toBeCloseTo(VIEWPORT.w / 2);
+    });
+
+    it('#1527: leaves a waiting frame too wide to fit beside the focus fully out of view, not cut at the edge', () => {
+      // The real repro (#1527): two waiting frames on one shelf, the second (a design with screens) much wider
+      // than the empty first one and the pair wider than the canvas at the floor, so the open-time fit cannot
+      // show both whole. The first fix layer alone (`cameraReadableOf`'s `all`-fit branch) does not apply here —
+      // `all` genuinely does not fit at the floor — so the plain centre-on-focus fallback used to leave the
+      // second frame straddling the canvas's right edge.
+      const focus = { x: 0, y: 0, w: 960, h: 420 };
+      const second = { x: 1552, y: 0, w: 1864, h: 805 };
+      const board = { x: 0, y: 0, w: 3416, h: 805 };
+      const viewport = { w: 680, h: 576 };
+      const pad = 56;
+      const frames = [focus, second];
+      expect(cameraClearOf(board, viewport, pad, NO_CORNER, frames).k).toBeLessThan(READABLE_ZOOM);
+      const camera = cameraOpeningOf(board, 48, board, focus, viewport, pad, NO_CORNER, frames);
+      expect(camera.k).toBe(READABLE_ZOOM);
+      const focusShown = screenRectOf(focus, camera);
+      expect(focusShown.x, 'focus: left edge').toBeGreaterThanOrEqual(-0.5);
+      expect(focusShown.x + focusShown.w, 'focus: right edge').toBeLessThanOrEqual(viewport.w + 0.5);
+      const secondShown = screenRectOf(second, camera);
+      const whollyIn = secondShown.x >= -0.5 && secondShown.x + secondShown.w <= viewport.w + 0.5;
+      const whollyOut = secondShown.x >= viewport.w - 0.5 || secondShown.x + secondShown.w <= 0.5;
+      expect(whollyIn || whollyOut, 'the second frame is whole or fully out of view, never straddling').toBe(
+        true,
+      );
+    });
+  });
+
+  describe('clearedOfPartialsOf (#1527)', () => {
+    const viewport = { w: 100, h: 100 };
+    const camera = { k: 1, x: 0, y: 0 };
+    const focus = { x: 0, y: 0, w: 20, h: 20 };
+
+    it('pans by the one shift that clears a frame straddling an edge', () => {
+      const straddler = { x: 90, y: 0, w: 30, h: 10 };
+      const all = { x: 0, y: 0, w: 150, h: 100 };
+      const result = clearedOfPartialsOf(camera, viewport, all, focus, [focus, straddler]);
+      expect(result).toEqual({ k: 1, x: 10, y: 0 });
+      const shown = screenRectOf(straddler, result);
+      expect(shown.x, 'the straddler is fully clear of the canvas now').toBeGreaterThanOrEqual(
+        viewport.w - 0.5,
+      );
+    });
+
+    it('keeps the centred camera when two frames would need different, conflicting pans', () => {
+      const right = { x: 90, y: 0, w: 30, h: 10 }; // needs +10
+      const left = { x: -20, y: 0, w: 30, h: 10 }; // needs -10
+      const all = { x: -20, y: 0, w: 140, h: 100 };
+      const result = clearedOfPartialsOf(camera, viewport, all, focus, [focus, right, left]);
+      expect(result).toEqual(camera);
+    });
+
+    it('refuses a pan that would carry the focus itself out of the viewport', () => {
+      const nearEdge = { x: 85, y: 0, w: 10, h: 10 }; // whole at the centred offset, 85–95
+      const straddler = { x: 80, y: 0, w: 30, h: 10 }; // needs +20, which would push the focus to 105–115
+      const all = { x: 0, y: 0, w: 150, h: 100 };
+      const result = clearedOfPartialsOf(camera, viewport, all, nearEdge, [nearEdge, straddler]);
+      expect(result).toEqual(camera);
+    });
+
+    it('ignores a frame outside the waiting group’s own bounding box', () => {
+      // Same straddler as the first case, but `all` stops short of it: a frame merely peeking in at the canvas
+      // edge from elsewhere on the board (normal for a pannable canvas) is not something to clear.
+      const straddler = { x: 90, y: 0, w: 30, h: 10 };
+      const all = { x: 0, y: 0, w: 50, h: 100 };
+      const result = clearedOfPartialsOf(camera, viewport, all, focus, [focus, straddler]);
+      expect(result).toEqual(camera);
+    });
+
+    it('keeps the centred camera when the pan that clears one frame would straddle another that was whole', () => {
+      const nearEdge = { x: 0, y: 0, w: 10, h: 10 };
+      const straddler = { x: 95, y: 0, w: 20, h: 10 }; // needs +5
+      // Whole at the centred offset (93–99); +5 would move it to 98–104, straddling the right edge.
+      const wasWhole = { x: 93, y: 0, w: 6, h: 10 };
+      const all = { x: 0, y: 0, w: 150, h: 100 };
+      const result = clearedOfPartialsOf(camera, viewport, all, nearEdge, [nearEdge, straddler, wasWhole]);
+      expect(result).toEqual(camera);
     });
   });
 });

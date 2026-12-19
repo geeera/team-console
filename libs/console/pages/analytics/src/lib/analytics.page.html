@@ -3,7 +3,7 @@
 
 <!-- #1523: under the sidebar's width the shell's top bar already names the page; the h1 stays for assistive tech and
      the period line heads the row beside the controls. -->
-<header class="page__head">
+<header class="page__head" [class.page__head--empty]="isEmptyAccount()">
   <div class="page__heading">
     <h1 tcSrOnlyWithTopBar class="page__title" tabindex="-1">{{ 'analytics.title' | transloco }}</h1>
     @if (request(); as request) { @if (!isEmptyAccount()) {
