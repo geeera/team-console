@@ -132,7 +132,11 @@ export class RouteChunkRecovery {
     this.failedUrl.set(url);
   }
 
-  /** Puts `url` back in the address bar in place, never as a new history entry, keeping the router's history state. */
+  /**
+   * Puts `url` back in the address bar in place, never as a new history entry, keeping the router's history state.
+   * Keeping `this.location.getState()` here relies on the router's default `canceledNavigationResolution: 'replace'`
+   * (#1529); recheck this if the app ever switches to `'computed'`.
+   */
   private showAddress(url: string): void {
     if (this.location.path(true) !== url) {
       this.location.replaceState(url, '', this.location.getState());
