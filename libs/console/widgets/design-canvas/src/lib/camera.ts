@@ -118,6 +118,20 @@ export function cameraClearOf(
   return best.camera;
 }
 
+/** Where `[left, right]` sits against `[0, span]`: `clean` also covers fully out, `both` spans past both edges
+ * (panning can never clear it either way). */
+function straddleOf(
+  left: number,
+  right: number,
+  span: number,
+  slack: number,
+): 'clean' | 'left' | 'right' | 'both' {
+  if (left < -slack && right > span + slack) return 'both';
+  if (left < span - slack && right > span + slack) return 'right';
+  if (left < -slack && right > slack) return 'left';
+  return 'clean';
+}
+
 /**
  * Nudges a centred offset by the one pan that clears every straddling member of `frames` along this axis — past
  * the viewport edge it already crosses, never through the frame itself (#1527: a neighbour half inside the
@@ -125,7 +139,8 @@ export function cameraClearOf(
  * counted; one that spans past both edges can never clear either way and is skipped outright. Several frames
  * that would need different pans have no single pan to clear them all, so the centred offset is kept rather than
  * clearing some at the cost of straddling by a different amount; so is a pan that would carry
- * `focusStart`/`focusSize` (already fully inside) out of the span.
+ * `focusStart`/`focusSize` (already fully inside) out of the span, or that would take a frame the centred offset
+ * already showed whole and leave it straddling instead (the one pan clears one problem, it must not make another).
  */
 function clearedOfStraddlesAlong(
   offset: number,
@@ -136,23 +151,30 @@ function clearedOfStraddlesAlong(
   focusSize: number,
 ): number {
   const slack = 0.5;
+  const edgesOf = (
+    at: number,
+    frame: { readonly start: number; readonly size: number },
+  ): [number, number] => {
+    const left = frame.start * k + at;
+    return [left, left + frame.size * k];
+  };
   const pans = new Set<number>();
   for (const frame of frames) {
-    const left = frame.start * k + offset;
-    const right = left + frame.size * k;
-    if (left < -slack && right > span + slack) continue;
-    if (left < span - slack && right > span + slack) {
-      pans.add(span - left);
-    } else if (left < -slack && right > slack) {
-      pans.add(-right);
-    }
+    const [left, right] = edgesOf(offset, frame);
+    const kind = straddleOf(left, right, span, slack);
+    if (kind === 'right') pans.add(span - left);
+    else if (kind === 'left') pans.add(-right);
   }
   if (pans.size !== 1) return offset;
   const [pan] = pans;
   const shifted = offset + (pan ?? 0);
-  const focusLeft = focusStart * k + shifted;
-  const focusRight = focusLeft + focusSize * k;
-  return focusLeft >= -slack && focusRight <= span + slack ? shifted : offset;
+  const [focusLeft, focusRight] = edgesOf(shifted, { start: focusStart, size: focusSize });
+  if (!(focusLeft >= -slack && focusRight <= span + slack)) return offset;
+  const stillClear = frames.every((frame) => {
+    const wasClean = straddleOf(...edgesOf(offset, frame), span, slack) === 'clean';
+    return !wasClean || straddleOf(...edgesOf(shifted, frame), span, slack) === 'clean';
+  });
+  return stillClear ? shifted : offset;
 }
 
 /**
