@@ -15,7 +15,13 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ConnectGitHubButton, type ConnectRefusal } from '@console/entities/github-connection';
-import { isOnConsoleTracker, ProjectsStore } from '@console/entities/project';
+import {
+  BOARD_RUNS_QUERY,
+  isOnConsoleTracker,
+  projectBoardRouteOf,
+  ProjectsStore,
+} from '@console/entities/project';
+import { teamSettingsUrlOf } from '@console/entities/team-config';
 import { PushStore, type PushView } from '@console/entities/push';
 import { activeLock, isPaused, missingSlots, TeamStatusStore } from '@console/entities/team-run';
 import { BatchApproveOpener, type BatchApproved } from '@console/features/batch-approve';
@@ -43,9 +49,17 @@ import {
   StateBlock,
   type ReceiptTone,
 } from '@console/shared/ui';
-import { isInFreeze, isSnoozeActive, TEAM_SLOTS, type SlotStatusDto, type TeamSlot } from '@shared/contracts';
+import {
+  isInFreeze,
+  isSnoozeActive,
+  TEAM_SLOTS,
+  teamShownStateOf,
+  type SlotStatusDto,
+  type TeamShownState,
+  type TeamSlot,
+} from '@shared/contracts';
 import { CommandsSetup, type SetupLine, type SetupView } from './commands-setup';
-import { CommandsStatus, type SprintFacts } from './commands-status';
+import { CommandsStatus, type SprintFacts, type StateDotTone } from './commands-status';
 import { ProjectBatch } from './project-batch';
 import { listOf, secretCommandOf, whenOf } from './when';
 
@@ -113,6 +127,34 @@ const PUSH_OFF: ReadonlySet<PushView> = new Set<PushView>([
  * result of the last command as a margin note at the top. The pane on a wide screen, the body of a sheet on the
  * phone (`mode`). Commands stay focusable when off and say why instead of acting.
  */
+/**
+ * The state line of an unpaused team (#1545), one key per shown state so a new one fails the build until worded.
+ * `paused` is a pause the runners saw before the status did; `failing`/`unknown` never come from a running state.
+ */
+const RUNNING_STATE_KEYS: Readonly<Record<TeamShownState, string>> = {
+  running: 'commands.status.running',
+  idle: 'commands.status.idle',
+  paused: 'commands.status.ownerNoTime',
+  failing: 'commands.status.team',
+  unknown: 'commands.status.running',
+  'runner-paused': 'commands.status.runnerPaused',
+  'runner-limited': 'commands.status.runnerLimited',
+  'runner-offline': 'commands.status.runnerOffline',
+  'no-runner': 'commands.status.noRunner',
+};
+
+const RUNNING_DOT_TONES: Readonly<Record<TeamShownState, StateDotTone>> = {
+  running: 'success',
+  unknown: 'success',
+  idle: 'neutral',
+  paused: 'warning',
+  failing: 'warning',
+  'runner-paused': 'warning',
+  'runner-limited': 'warning',
+  'runner-offline': 'warning',
+  'no-runner': 'warning',
+};
+
 @Component({
   selector: 'tc-commands-panel',
   imports: [
@@ -176,6 +218,16 @@ export class CommandsPanel {
   protected readonly status = computed(() =>
     this.store.slug() === this.project().slug ? this.store.status() : null,
   );
+  /**
+   * #1545 (S10 P1-2): a console-tracker project runs on runners and console runs, not on routines: no trigger-token
+   * setup and no routine Run now here, the board's Runs tab instead; pause writes `team_state`, so it needs no GitHub.
+   */
+  protected readonly isTracker = computed(() =>
+    isOnConsoleTracker(this.projectsStore.bySlug(this.project().slug)),
+  );
+  protected readonly boardRoute = computed(() => projectBoardRouteOf(this.project().slug));
+  protected readonly boardRunsQuery = BOARD_RUNS_QUERY;
+  protected readonly teamSettingsUrl = computed(() => teamSettingsUrlOf(this.project().slug));
   protected readonly isOffline = computed(() => !this.network.online());
   protected readonly paused = computed(() => {
     const status = this.status();
@@ -203,7 +255,19 @@ export class CommandsPanel {
     if (status.state === 'paused-by-budget') {
       return this.t('commands.status.budget');
     }
-    return this.t(status.state === 'running' ? 'commands.status.running' : 'commands.status.team');
+    if (status.state === 'running') {
+      // #1545: an unpaused console-tracker team is worded as its board words it, never «at work» while idle.
+      return this.t(RUNNING_STATE_KEYS[teamShownStateOf('running', status.consoleTeam)]);
+    }
+    return this.t('commands.status.team');
+  });
+  /** #1571: the state dot's tone follows the words — green only while the team is at work. */
+  protected readonly dotTone = computed<StateDotTone>(() => {
+    const status = this.status();
+    if (status === null || status.state !== 'running') {
+      return 'success';
+    }
+    return RUNNING_DOT_TONES[teamShownStateOf('running', status.consoleTeam)];
   });
 
   /** Why Pause / Resume is off. Run now writes nothing to GitHub, so only these need the owner connection. */
@@ -220,11 +284,30 @@ export class CommandsPanel {
   });
 
   /**
+   * On the console tracker the pause and the sprint are console writes (`team_state`, the tracker's sprint): only an
+   * unread status or no network keeps them off, never the GitHub connection. `null` elsewhere, where `teamWhy` decides.
+   */
+  private readonly trackerWhy = computed<string | null>(() => {
+    if (!this.isTracker()) {
+      return null;
+    }
+    this.lang();
+    if (this.status() === null) {
+      return this.t('commands.why.status');
+    }
+    return this.isOffline() ? this.t('commands.why.offline') : null;
+  });
+  /** Why the sprint commands are off: the tracker's own reasons there, the owner connection's on GitHub. */
+  protected readonly sprintWhy = computed<string | null>(() =>
+    this.isTracker() ? this.trackerWhy() : this.teamWhy(),
+  );
+
+  /**
    * Why the team command (Pause / Resume) is off: `teamWhy`, and for Pause also a run log the team's bot opened,
    * where a console pause would not hold (#141). Resume always works.
    */
   protected readonly pauseWhy = computed<string | null>(() => {
-    const why = this.teamWhy();
+    const why = this.sprintWhy();
     const status = this.status();
     this.lang();
     if (why !== null || status === null) {
@@ -396,7 +479,7 @@ export class CommandsPanel {
   protected readonly setup = computed<SetupView | null>(() => {
     const status = this.status();
     this.lang();
-    if (status === null) {
+    if (status === null || this.isTracker()) {
       return null;
     }
     const missing = missingSlots(status);
@@ -461,7 +544,7 @@ export class CommandsPanel {
 
   /** Sprint commands write as the owner, so they are off for the same reasons as Pause / Resume. */
   protected async sprintCommand(event: Event, row: SprintRow): Promise<void> {
-    const why = this.teamWhy();
+    const why = this.sprintWhy();
     if (why !== null) {
       this.sayWhy(event, why);
       return;

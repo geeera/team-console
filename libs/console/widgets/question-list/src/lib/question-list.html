@@ -68,20 +68,7 @@
   [title]="'questions.empty.setupTitle' | transloco"
   [description]="'questions.empty.setupBody' | transloco"
 >
-  @if (setup.url; as url) {
-  <a
-    tc-button
-    tc-state-action
-    variant="primary"
-    data-testid="empty-setup"
-    [href]="url"
-    target="_blank"
-    rel="noopener noreferrer"
-    >{{ 'questions.empty.openSetup' | transloco }}<span class="tc-sr-only">
-      {{ 'push.arrive.external' | transloco }}</span
-    ><tc-icon name="external" size="sm"
-  /></a>
-  } @else {
+  <!-- #1545 (S10 P2-1): the console checklist says what is missing; GitHub is one link inside it. -->
   <a
     tc-button
     tc-state-action
@@ -90,7 +77,6 @@
     [routerLink]="settingsLinkOf(project()?.slug ?? '')"
     >{{ 'questions.empty.openSetup' | transloco }}<tc-icon name="chevron-right" size="sm"
   /></a>
-  }
 </tc-state-block>
 } @else if (teamHold(); as hold) {
 <!-- #1423 S9a (C3): a paused, failing or budget-held team is said, with where to act, never «the teams are at work». -->
@@ -99,11 +85,21 @@
   start
   data-testid="empty"
   [attr.data-health]="hold"
-  [icon]="hold === 'failing' ? 'alert' : 'pause'"
+  [icon]="holdIconOf(hold)"
   [title]="'questions.empty.' + hold + 'Title' | transloco"
   [description]="'questions.empty.' + hold + 'Body' | transloco"
 >
-  @if (hold === 'budget') {
+  @if (hold === 'runnerPaused' || hold === 'runnerLimited' || hold === 'runnerOffline' || hold === 'noRunner')
+  {
+  <a
+    tc-button
+    tc-state-action
+    variant="primary"
+    data-testid="empty-hold-action"
+    routerLink="/settings/runners"
+    >{{ 'questions.empty.openRunners' | transloco }}</a
+  >
+  } @else if (hold === 'budget') {
   <a
     tc-button
     tc-state-action
@@ -315,24 +311,7 @@
     </li>
     } @for (setup of setups(); track setup.project.slug) {
     <li>
-      @if (setup.url; as url) {
-      <a
-        tc-banner
-        class="questions__attention-row"
-        data-testid="project-setup"
-        [attr.data-project]="setup.project.slug"
-        [href]="url"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        <tc-icon tc-banner-icon name="lock" size="sm" />
-        <span tc-banner-text
-          >{{ 'needsYou.attention.setup' | transloco: { name: setup.project.name } }}<span class="tc-sr-only">
-            {{ 'push.arrive.external' | transloco }}</span
-          ><tc-icon class="questions__attention-go" name="external" size="sm"
-        /></span>
-      </a>
-      } @else {
+      <!-- #1545 (S10 P2-1): always into the console checklist, never straight to GitHub. -->
       <a
         tc-banner
         class="questions__attention-row"
@@ -348,7 +327,6 @@
             size="sm"
         /></span>
       </a>
-      }
     </li>
     } @for (problem of problems(); track problem.project.slug) {
     <li>

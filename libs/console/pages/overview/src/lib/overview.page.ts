@@ -22,6 +22,7 @@ import {
   ADD_PROJECT_FRAGMENT,
   AnsweredItems,
   OverviewApi,
+  overviewTeamOf,
   ProjectsStore,
   UnexpectedOverviewResponse,
   type OverviewProject,
@@ -185,7 +186,8 @@ export class OverviewPage {
     const pulse = { running: 0, waiting: 0 };
     for (const { project, waiting } of this.rows()) {
       pulse.waiting += waiting;
-      if (project.kind === 'read' && project.team === 'running') {
+      // #1545: a console-tracker team counts only while a run is on and a runner can take it, as its board says.
+      if (project.kind === 'read' && overviewTeamOf(project) === 'running') {
         pulse.running += 1;
       }
     }

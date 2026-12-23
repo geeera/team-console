@@ -1,3 +1,4 @@
+import type { ConsoleTeamDto } from './console-team';
 import type { NeedsYouProjectProblem } from './read-models';
 import type { SnoozeDto } from './snooze';
 import type { TeamRunState } from './team';
@@ -45,6 +46,12 @@ export interface OverviewProjectReadDto {
   /** The project's snoozed notifications (#221) from the registry row, as the card's bell line shows them (#222). */
   readonly snooze: SnoozeDto;
   readonly goal: OverviewGoalDto;
+  /**
+   * #1545: on a console-tracker project, what the team is doing and whether a runner could take its work, from D1 as
+   * the board reads them; `team` there is `team_state` (`running` unpaused, `paused`, `failing` for the failure
+   * streak) and `sprint` the tracker's current sprint. Absent on GitHub's tracker and from a Worker before #1545.
+   */
+  readonly consoleTeam?: ConsoleTeamDto;
 }
 
 /**

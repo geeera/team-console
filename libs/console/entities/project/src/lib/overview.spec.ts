@@ -88,6 +88,22 @@ describe('isOverviewDto: the «До цели» line (#1324)', () => {
   });
 });
 
+describe('isOverviewDto: a console-tracker team (#1545)', () => {
+  it('accepts a row with its activity and runners, and one without (GitHub tracker, an older Worker)', () => {
+    expect(
+      isOverviewDto(bodyOf({ ...row, consoleTeam: { activity: 'idle', runnerAvailability: 'offline' } })),
+    ).toBe(true);
+    expect(isOverviewDto(bodyOf(row))).toBe(true);
+  });
+
+  it('refuses a malformed one', () => {
+    expect(
+      isOverviewDto(bodyOf({ ...row, consoleTeam: { activity: 'asleep', runnerAvailability: 'ready' } })),
+    ).toBe(false);
+    expect(isOverviewDto(bodyOf({ ...row, consoleTeam: null }))).toBe(false);
+  });
+});
+
 describe('OverviewApi.load (#1299)', () => {
   function setup(): { api: OverviewApi; http: HttpTestingController } {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });

@@ -98,7 +98,7 @@ import type { AnswerCommand, NeedsYouProjectRef, Section } from '@shared/contrac
 import { PERMISSION_NOT_ACCEPTED_PROBLEM, problemSlugOf } from '@shared/contracts';
 
 import { CaughtUpTeams } from './caught-up-teams';
-import { teamHoldOf } from './team-hold';
+import { teamHoldOf, type TeamHold } from './team-hold';
 
 export { STAMP_HOLD_MS };
 
@@ -373,7 +373,7 @@ export class QuestionList implements AnswerQueueSource {
     const project = this.project();
     return project === null || this.teamStatus.slug() !== project.slug
       ? null
-      : teamHoldOf(this.teamStatus.status()?.state);
+      : teamHoldOf(this.teamStatus.status()?.state, this.teamStatus.status()?.consoleTeam);
   });
   /** Whether the poll has read the project's health yet: until then the empty copy claims nothing about the team. */
   protected readonly isHealthKnown = computed(() => this.needsYouCounts.refreshedAt() !== null);
@@ -389,7 +389,9 @@ export class QuestionList implements AnswerQueueSource {
       project !== null &&
       this.teamStatus.slug() === project.slug &&
       this.teamStatus.problem() === null &&
-      this.teamStatus.status()?.state === 'running'
+      this.teamStatus.status()?.state === 'running' &&
+      // #1545: an idle console-tracker team, or one without a runner online, is not at work.
+      this.teamHold() === null
     );
   });
   /** The empty list's one next action: the caller's, else the project's PM chat for someone who may write it. */
@@ -567,6 +569,22 @@ export class QuestionList implements AnswerQueueSource {
   protected problemReason(problem: QuestionProjectProblem): string {
     const slug = problemSlugOf(problem.problem.type) ?? problem.problem.type;
     return this.transloco.translate(`questions.problem.${KNOWN_PROBLEMS.has(slug) ? slug : 'other'}`);
+  }
+
+  /** A failure reads as an alert, missing runners as offline, an idle team as a clock, a pause as a pause. */
+  protected holdIconOf(hold: TeamHold): IconName {
+    switch (hold) {
+      case 'failing':
+        return 'alert';
+      case 'runnerOffline':
+      case 'noRunner':
+        return 'offline';
+      case 'idle':
+      case 'runnerLimited':
+        return 'clock';
+      default:
+        return 'pause';
+    }
   }
 
   protected settingsLinkOf(slug: string): readonly string[] {

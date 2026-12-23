@@ -377,8 +377,19 @@
       "failingBody": "Kilka jobów z rzędu zakończyło się błędem, więc zespół stanął. Sprawdź, co się zepsuło, a potem go wznów.",
       "budgetTitle": "Brak pytań: budżet miesiąca się wyczerpał",
       "budgetBody": "Zespół stoi do następnego miesiąca. Zwiększ budżet albo kontynuuj pracę w tym miesiącu.",
+      "idleTitle": "Brak pytań: zespół teraz nie pracuje",
+      "idleBody": "Żaden przebieg nie trwa, więc nowe pytania nie przyjdą. Uruchom zespół na tablicy, gdy będziesz gotowy.",
+      "runnerPausedTitle": "Brak pytań: runner jest wstrzymany",
+      "runnerPausedBody": "Dopóki runner jest wstrzymany, zespół nie bierze zadań. Gdy pauza się skończy, praca ruszy sama.",
+      "runnerLimitedTitle": "Brak pytań: runner osiągnął limit",
+      "runnerLimitedBody": "Limity konta nie pozwalają teraz runnerowi brać zadań. Zadania poczekają w kolejce, aż limit się odnowi.",
+      "runnerOfflineTitle": "Brak pytań: runner jest offline",
+      "runnerOfflineBody": "Bez runnera online zespół nie bierze zadań. Sprawdź runnera na komputerze, na którym jest zainstalowany.",
+      "noRunnerTitle": "Brak pytań: projekt nie ma runnera",
+      "noRunnerBody": "Zespół nie ma na czym pracować: podłącz runnera albo pozwól istniejącemu obsługiwać ten projekt.",
       "openRuns": "Otwórz joby zespołu",
-      "openLimits": "Otwórz limity"
+      "openLimits": "Otwórz limity",
+      "openRunners": "Otwórz runnery"
     }
   },
   "answer": {
@@ -554,6 +565,7 @@
       "standard": "średni",
       "heavy": "ciężki"
     },
+    "tierUnset": "bez znaku — jeszcze nie oszacowana",
     "untrusted": "Spoza zespołu",
     "draft": "Szkic",
     "ci": {
@@ -786,6 +798,7 @@
   },
   "item": {
     "loading": "Ładowanie zadania…",
+    "windowTitle": "Zadanie #{{n}}",
     "notFound": {
       "title": "Brak zadania {{key}} w: {{name}}",
       "hint": "Numer może być inny albo zadanie należy do innego projektu.",
@@ -1219,7 +1232,12 @@
       "running": "Pracuje",
       "paused": "Wstrzymano",
       "failing": "Awaria",
-      "unknown": "Status nieznany"
+      "unknown": "Status nieznany",
+      "idle": "Nie pracuje",
+      "runner-paused": "Runner wstrzymany",
+      "runner-limited": "Runner osiągnął limit",
+      "runner-offline": "Runner offline",
+      "no-runner": "Brak runnera"
     },
     "demo": "demo {{date}}",
     "noSprint": "Brak bieżącego sprintu",
@@ -1617,6 +1635,11 @@
     "status": {
       "h": "Status",
       "running": "W toku",
+      "idle": "Nie pracuje: żaden przebieg nie trwa",
+      "runnerPaused": "Stoi: runner jest wstrzymany",
+      "runnerLimited": "Stoi: runner osiągnął limit konta",
+      "runnerOffline": "Stoi: runner jest offline",
+      "noRunner": "Stoi: projekt nie ma runnera",
       "owner": "Wstrzymano na prośbę właściciela od {{time}}",
       "ownerNoTime": "Wstrzymano na prośbę właściciela",
       "team": "Zatrzymał się sam: trzy przebiegi z rzędu zakończyły się błędem",
@@ -1651,11 +1674,13 @@
     "pause": {
       "title": "Wstrzymaj rozwój",
       "hint": "Zaplanowane przebiegi będą się od razu kończyć. Harmonogram można wyłączyć całkowicie na czacie zespołu.",
+      "hintTracker": "Runnery nie będą brać zadań tego projektu, a start według harmonogramu zostanie pominięty. Sam harmonogram ustawia się w ustawieniach zespołu.",
       "btn": "Wstrzymaj"
     },
     "resume": {
       "title": "Wznów rozwój",
       "hint": "Zaplanowane przebiegi wznowią pracę od następnego. Aby ruszyć wcześniej, należy użyć „Uruchom teraz”.",
+      "hintTracker": "Runnery znów będą brać zadania, a harmonogram uruchamiać zespół. Wcześniej można go uruchomić na tablicy.",
       "btn": "Wznów"
     },
     "unknown": {
@@ -1822,7 +1847,8 @@
       "nextBtn": "Rozpocznij",
       "unknown": "GitHub nie zwrócił sprintów, więc te polecenia są wyłączone. Po odświeżeniu statusu można spróbować ponownie.",
       "unavailable": "Nie udało się odczytać sprintu z GitHuba. Nic nie zmieniono; można spróbować za chwilę.",
-      "noperm": "GitHub nie jest połączony: należy połączyć go w ustawieniach i ponowić. Nic nie zmieniono."
+      "noperm": "GitHub nie jest połączony: należy połączyć go w ustawieniach i ponowić. Nic nie zmieniono.",
+      "trackerForbidden": "Sprinty projektu może zmieniać tylko właściciel jego konta. Nic nie zmieniono."
     },
     "demo": {
       "title": "Przenieść demo {{sprint}}?",
@@ -1980,6 +2006,12 @@
       "open": "Otwórz zadanie",
       "closeBtn": "Zamknij",
       "reads": "PM przeczyta prośbę na najbliższym planowaniu i odpowie w zadaniu: wykona ją albo wyjaśni, dlaczego nie."
+    },
+    "tracker": {
+      "title": "Uruchomienie zespołu",
+      "hint": "Ten projekt działa na runnerach: zespół uruchamia się i zatrzymuje na tablicy, tam też widać zadania.",
+      "schedule": "Harmonogram: Ustawienia › Zespół › Harmonogram",
+      "open": "Otwórz zadania"
     }
   },
   "ui": {
@@ -4227,6 +4259,7 @@
       "failed": "Nie udało się odczytać werdyktów"
     },
     "pr": {
+      "windowTitle": "PR #{{n}}",
       "breadcrumb": "Nawigacja po pull requeście",
       "back": "Tablica",
       "openGithub": "Otwórz na GitHubie",

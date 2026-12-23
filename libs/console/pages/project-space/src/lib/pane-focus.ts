@@ -26,6 +26,15 @@ export function closesPaneOn(event: Event): boolean {
 const OPENER_WAIT_MS = 5000;
 
 /**
+ * The one watch still pending, if any (#1548): no page holds `returnFocusToOpener`'s lifetime — the pane that
+ * started it is gone by the time it runs, destroyed by the very navigation that opened the watch — so instead each
+ * new call stops the previous one. Without this, closing a task then picking another one before the first watch
+ * settles could still find the first task's own row once the board redraws, and steal focus there from whatever
+ * the owner is doing next.
+ */
+let pendingWatch: (() => void) | null = null;
+
+/**
  * After a pane closed, puts focus back on the link that opened it (#1517 P2-7): the board row of a task, the run's
  * line. The board beside a pane is drawn afresh by the next route, and its rows can come after a read, so this
  * watches `root` until a link to `paneUrl` is there. It acts only while focus is lost (on `<body>`), so a place
@@ -33,6 +42,8 @@ const OPENER_WAIT_MS = 5000;
  * next Tab starts in the content rather than at the skip link.
  */
 export function returnFocusToOpener(root: HTMLElement, paneUrl: string, waitMs = OPENER_WAIT_MS): () => void {
+  pendingWatch?.();
+
   const view = root.ownerDocument;
   const isLost = (): boolean => view.activeElement === null || view.activeElement === view.body;
   const opener = (): HTMLElement | null =>
@@ -43,6 +54,9 @@ export function returnFocusToOpener(root: HTMLElement, paneUrl: string, waitMs =
   let observer: MutationObserver | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   const stop = (): void => {
+    if (pendingWatch === stop) {
+      pendingWatch = null;
+    }
     observer?.disconnect();
     observer = null;
     if (timer !== null) {
@@ -75,6 +89,7 @@ export function returnFocusToOpener(root: HTMLElement, paneUrl: string, waitMs =
       root.focus();
     }
   }, waitMs);
+  pendingWatch = stop;
   return stop;
 }
 

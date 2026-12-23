@@ -1,7 +1,9 @@
 import type {
+  ConsoleTeamDto,
   InboxDto,
   OverviewGoalDto,
   OverviewProjectReadDto,
+  OverviewSprintDto,
   OverviewTeamState,
   SnoozeDto,
   SprintListsDto,
@@ -49,5 +51,39 @@ export function buildOverviewRow(input: OverviewRowInput): OverviewProjectReadDt
     setupUrl: input.inbox.setupUrl,
     snooze: input.snooze,
     goal: input.goal,
+  };
+}
+
+export interface TrackerOverviewRowInput {
+  readonly slug: string;
+  readonly name: string;
+  /** `team_state` as a run state: unpaused `running`, the owner's or the budget's pause `paused`, the streak `failing`. */
+  readonly team: OverviewTeamState;
+  readonly consoleTeam: ConsoleTeamDto;
+  /** The tracker's inbox (`TrackerReads`), the one Needs you lists, so both screens agree on setup and items. */
+  readonly inbox: InboxDto;
+  /** The tracker's current sprint with its work items counted as the board counts them; `null` without one. */
+  readonly sprint: OverviewSprintDto | null;
+  readonly snooze: SnoozeDto;
+}
+
+/**
+ * One overview row of a console-tracker project (#1545) from D1 alone: the board's sprint, `team_state` and the run
+ * lock, and the tracker's inbox, so the card, the hero, the board and the Commands pane say one state. No «До цели»
+ * count: the tracker's items are not the open issues that line counts.
+ */
+export function buildTrackerOverviewRow(input: TrackerOverviewRowInput): OverviewProjectReadDto {
+  return {
+    kind: 'read',
+    slug: input.slug,
+    name: input.name,
+    team: input.team,
+    sprint: input.sprint === null ? null : { ...input.sprint, title: withoutInvisibles(input.sprint.title) },
+    needsYou: input.inbox.items.map((item) => item.number),
+    setup: input.inbox.setup,
+    setupUrl: input.inbox.setupUrl,
+    snooze: input.snooze,
+    goal: null,
+    consoleTeam: input.consoleTeam,
   };
 }
