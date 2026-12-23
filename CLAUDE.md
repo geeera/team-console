@@ -524,7 +524,8 @@ from the viewer is only `supersededByHidden: true` on the DTO, never its id or d
 Hardening (#1445, migration 0069): `decided_at` is one fixed-width UTC shape (`strftime('%Y-%m-%dT%H:%M:%fZ', x) IS x`,
 older rows rewritten once by 0069; `decidedAtOf` refuses an instant without a zone); the links trigger holds same
 project and strictly later too; the ownership check runs before an idempotent replay. «Изменено после решения» is
-`decision_log_edits` (append-only, GitHub entries only, one row per body edit keyed by GitHub's `updated_at`), written
+`decision_log_edits` (append-only, GitHub entries only, one row per body edit keyed by GitHub's `updated_at`; past
+`DECISION_LOG_EDIT_MARKERS_MAX` rows an entry's newest marker alone moves, forward only, migration 0070, #1476), written
 only by the hooks Worker's `markEditedDecision` on `issue_comment.edited` (before the own-write drop) through
 `DecisionLogRepo.markEdited`; the entry DTO's `editedAfter` is the newest marker and the entry's words never change.
 `GET /api/v1/decisions` also takes `kind=none` (owner only) and `before=<prev>` (the newer page above a focused one;
@@ -532,12 +533,15 @@ only by the hooks Worker's `markEditedDecision` on `issue_comment.edited` (befor
 The import's start and stop are audited `decision-import.started {resumed}` / `decision-import.stopped` in the run's
 own batch. Console (#1445 S2): the screen's owner flag is `accountWideRoleOf` over `GET /accounts` (never the notices
 store; while unknown neither variant shows), a focused page pages upwards with «Показать новее» (`before=<prev>`) and a
-refresh keeps the focus, an over-long search (422 `q`) offers no retry, entries link only through `safeGitHubUrl`, and
+refresh keeps the focus, an over-long search (422 `q`) offers no retry, entries link only through `safeGitHubUrl` (`@console/shared/utils`), and
 `editedAfter` shows «Комментарий изменён после решения» (the editor is not recorded, so the copy never says who).
 The epic filter reads `GET /api/v1/decisions/epics[?project=]` (`DecisionLogEpicsDto`, route-scope `projects`, the
 list's visibility term, at most `DECISION_LOG_EPICS_MAX`): an epic's key and title come from the tracker item, else
 from a log entry about the epic itself that the caller also sees, never a hidden one; without a project the picker
-groups epics by project and a pick sets the project too (`epicChoicesOf`, `epicChoiceOf`).
+groups epics by project and a pick sets the project too (`epicChoicesOf`, `epicChoiceOf`). `EpicFacets` holds one
+list per project and re-reads a `truncated` one for the picked project; a list still cut says so under «Все эпики».
+The project filter lists archived projects in their own group (`ProjectsStore.registered()`), and each entry takes
+its viewer's role from its own project (`projectAccountRoleOf`), never one role for the page (#1478, #1481).
 Route matrix and the local job stand-in (#444, ADR 0006 decision 11; Phase 2 keeps the table and swaps the token):
 `auth/tracker-matrix.ts` (`TRACKER_MATRIX`, one row per tracker route) enforced by `trackerAccess(route)` in
 `auth/tracker-access.middleware.ts`, which replaces `ownerOnlyMiddleware` on every tracker route — an identity that

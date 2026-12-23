@@ -47,10 +47,11 @@ export class DecisionLogApi {
     return body;
   }
 
-  /** `GET /api/v1/decisions/epics` (#1445): the epic filter's choices across the caller's projects, by project. */
-  async epics(): Promise<DecisionLogEpicsDto> {
+  /** `GET /api/v1/decisions/epics` (#1445): the epic filter's choices by project, over the caller's projects or `project` alone. */
+  async epics(project: string | null = null): Promise<DecisionLogEpicsDto> {
     const url = `${DECISIONS_URL}/epics`;
-    const body = await firstValueFrom(this.http.get<unknown>(url));
+    const params = project === null ? new HttpParams() : new HttpParams().set('project', project);
+    const body = await firstValueFrom(this.http.get<unknown>(url, { params }));
     if (!isDecisionLogEpicsDto(body)) {
       throw new UnexpectedDecisionLogResponse(url);
     }

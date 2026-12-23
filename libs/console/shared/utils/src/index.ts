@@ -7,3 +7,4 @@ export { deviceTimezoneOf } from './lib/device-timezone';
 export { documentWithLocation } from './lib/document-with-location';
 export { pageOnOrigin, uncheckedUrl } from './lib/page-on-origin';
 export type { UncheckedUrl } from './lib/page-on-origin';
+export { safeGitHubUrl } from './lib/safe-github-url';

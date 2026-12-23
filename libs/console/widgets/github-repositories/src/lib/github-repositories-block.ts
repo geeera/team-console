@@ -27,7 +27,7 @@ import {
 } from '@console/features/add-project';
 import { NetworkStatus } from '@console/shared/api';
 import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
-import { Callout, Icon, Sheet, Toaster } from '@console/shared/ui';
+import { Button, Callout, Icon, Sheet, Toaster } from '@console/shared/ui';
 import { slugFromRepoName, type InstallationRepositoryDto } from '@shared/contracts';
 import { loadRepositoriesWhenConnected } from './repositories-autoload';
 import { RepositoryListView, type RepositoryRowState } from './repository-list-view';
@@ -64,7 +64,7 @@ function rowStateOf(state: AddJobState): RepositoryRowState | null {
  */
 @Component({
   selector: 'tc-github-repositories-block',
-  imports: [AddProjectForm, Callout, ConnectGitHubButton, Icon, RepositoryListView, TranslocoPipe],
+  imports: [AddProjectForm, Button, Callout, ConnectGitHubButton, Icon, RepositoryListView, TranslocoPipe],
   templateUrl: './github-repositories-block.html',
   styleUrl: './github-repositories-block.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
