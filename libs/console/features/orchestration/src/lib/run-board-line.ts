@@ -11,7 +11,7 @@ import { RouterLink } from '@angular/router';
 import { isRunActive } from '@console/entities/orchestration';
 import { projectRunRouteOf } from '@console/entities/project';
 import { TranslocoPipe } from '@console/shared/i18n';
-import { Icon, Monitor, TeamGlyph } from '@console/shared/ui';
+import { Button, Icon, Monitor, TeamGlyph } from '@console/shared/ui';
 import { ORCHESTRATE_MAX_STEPS, type OrchestrationDto } from '@shared/contracts';
 
 /**
@@ -22,7 +22,7 @@ import { ORCHESTRATE_MAX_STEPS, type OrchestrationDto } from '@shared/contracts'
  */
 @Component({
   selector: 'tc-run-board-line',
-  imports: [Icon, Monitor, RouterLink, TeamGlyph, TranslocoPipe],
+  imports: [Button, Icon, Monitor, RouterLink, TeamGlyph, TranslocoPipe],
   template: `
     <p tc-monitor paper="plain" class="run-board-line" data-testid="run-board-line">
       <tc-team-glyph class="run-board-line__glyph tc-pult-only" name="orchestrator" size="sm" />
@@ -31,7 +31,8 @@ import { ORCHESTRATE_MAX_STEPS, type OrchestrationDto } from '@shared/contracts'
           'run.boardLine' | transloco: { n: run.steps, max: max }
         }}</span>
       }
-      <a class="run-board-line__link" data-testid="run-open" [routerLink]="link()">
+      <!-- #1549: the one «Открыть …» treatment — a small secondary button with a chevron, on-ink inside the monitor. -->
+      <a tc-button size="sm" data-testid="run-open" [routerLink]="link()">
         {{ 'run.openRun' | transloco }}<tc-icon name="chevron-right" size="sm" />
       </a>
     </p>
@@ -49,15 +50,6 @@ import { ORCHESTRATE_MAX_STEPS, type OrchestrationDto } from '@shared/contracts'
 
     .run-board-line__glyph {
       color: var(--role-plan);
-    }
-
-    .run-board-line__link {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--space-1);
-      min-height: var(--control-h);
-      color: var(--accent-text);
-      font-weight: var(--fw-semibold);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

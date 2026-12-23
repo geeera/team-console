@@ -4,7 +4,9 @@ import { moduleMetadata } from '@storybook/angular';
 import { darkTheme, phoneViewport } from '../../../.storybook/stories';
 import { Frame } from './frame';
 
-// The published Storybook frames one of its own stories; a local run (http://localhost) shows it as a link instead.
+// A Frame never embeds the page's own origin, so the published Storybook draws these stories as the refused note (and
+// a local run, on http://localhost, as well): a fixture that wants a real embed links a story that draws something
+// else, like `kit-callout--tones` (#1549). `Refused` below is the state's own story.
 const STORYBOOK = 'https://team-console-storybook.pages.dev';
 
 const meta: Meta<Frame> = {
@@ -42,3 +44,6 @@ export const Dark: Story = {
   args: { src: 'https://another-project.pages.dev/', allowedOrigins: [] },
 };
 export const Phone: Story = { ...phoneViewport };
+/** #1549: the refused state — a compact note without the aspect box, then the page's one URL line. */
+export const Refused: Story = { args: { src: `${STORYBOOK}/`, allowedOrigins: [] } };
+export const RefusedPhone: Story = { ...phoneViewport, args: { src: `${STORYBOOK}/`, allowedOrigins: [] } };

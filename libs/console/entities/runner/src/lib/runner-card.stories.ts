@@ -20,9 +20,9 @@ const meta: Meta<Args> = {
       <div style="max-width: calc(var(--sidebar-w) * 2)">
         <tc-runner-card [runner]="runner" [minimumVersion]="minimumVersion">
           @if (withActions) {
-            <span tc-runner-actions style="display: flex; gap: var(--space-2)">
+            <span tc-runner-actions style="display: flex; flex-wrap: wrap; gap: var(--space-2)">
               <button tc-button size="sm" type="button">{{ 'runners.projects.edit' | transloco }}</button>
-              <button tc-button size="sm" type="button" variant="danger">{{ 'runners.revoke.open' | transloco }}</button>
+              <button tc-button size="sm" type="button" variant="danger-outline" style="margin-inline-start: auto">{{ 'runners.revoke.open' | transloco }}</button>
             </span>
           }
         </tc-runner-card>

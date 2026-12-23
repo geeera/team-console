@@ -4,13 +4,14 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   max-width: var(--page-w-read);
-  margin: 0 auto;
-  padding: var(--space-6) var(--space-6) var(--space-10);
+  /* #1549: start-aligned with the project header; the section body already holds the page's inline padding. */
+  margin: 0;
+  padding: var(--space-6) 0 var(--space-10);
 }
 
 @media (max-width: 519.98px) {
   .tc-find {
-    padding: var(--space-2) var(--space-4) var(--space-10);
+    padding-block-start: var(--space-2);
   }
 }
 

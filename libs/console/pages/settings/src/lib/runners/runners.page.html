@@ -71,7 +71,7 @@
                 tc-button
                 size="sm"
                 type="button"
-                variant="danger"
+                variant="danger-outline"
                 data-testid="runners-pending-withdraw"
                 [attr.aria-label]="'runners.pending.withdrawAria' | transloco: { name: enrolment.name }"
                 (click)="withdrawEnrolment(enrolment)"
@@ -167,7 +167,8 @@
                   tc-button
                   size="sm"
                   type="button"
-                  variant="danger"
+                  variant="danger-outline"
+                  class="runners__revoke"
                   data-testid="runner-revoke"
                   [attr.aria-label]="'runners.revoke.aria' | transloco: { name: runner.name }"
                   (click)="revoke(runner)"

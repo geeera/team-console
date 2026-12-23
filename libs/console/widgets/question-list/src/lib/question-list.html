@@ -13,15 +13,7 @@
     {{ 'ui.error.retry' | transloco }}
   </button>
 </tc-state-block>
-} @case ('ready') { @if (isAllProjects() && waiting().length > 0) {
-<!-- #1182: under «Пульт» the lead is a one-line monitor with the count; Paper Desk keeps the plain line. -->
-<!-- #1423 S2: the monitor spans the frame like every surface; only its text keeps the reading measure. -->
-<p tc-monitor paper="plain" class="questions__lead" data-testid="lead">
-  <tc-live-dot class="tc-pult-only" /><span class="questions__lead-text"
-    >{{ 'needsYou.lead' | transloco: { n: waiting().length, k: projectCount() } }}</span
-  >
-</p>
-} @if (refreshFailed()) {
+} @case ('ready') { @if (refreshFailed()) {
 <tc-state-block kind="error" compact data-testid="refresh-error" [title]="'questions.loadFailed' | transloco">
   <button tc-button tc-state-action size="sm" type="button" (click)="retry()">
     {{ 'ui.error.retry' | transloco }}
@@ -148,7 +140,8 @@
   }
 </tc-state-block>
 } } @else if (rows().length > 0) {
-<ul class="questions__list" [attr.aria-label]="listLabel() || ('questions.listLabel' | transloco)">
+<!-- #1549: each column packs its own cards (no void under a short one); item i stays in column i mod n. -->
+<ul class="questions__list" tcColumnStacks [attr.aria-label]="listLabel() || ('questions.listLabel' | transloco)">
   @for (row of visibleRows(); track row.key) {
   <li
     class="questions__row"

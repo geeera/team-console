@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { TranslocoPipe } from '@console/shared/i18n';
-import { Button } from '@console/shared/ui';
+import { Button, type ButtonSize } from '@console/shared/ui';
 import type { AnswerQueueSource } from './answer-queue.model';
 import { AnswerQueueOpener } from './answer-queue-opener';
 
@@ -19,9 +19,9 @@ export const QUEUE_MIN_ITEMS = 2;
       <button
         tc-button
         type="button"
-        size="sm"
         variant="secondary"
         class="answer-queue-button"
+        [size]="size()"
         data-testid="queue-start"
         aria-haspopup="dialog"
         [attr.aria-disabled]="isOpen() ? 'true' : null"
@@ -49,6 +49,8 @@ export class AnswerQueueButton {
 
   /** The list the queue goes through; `null` until it is on the page. */
   readonly source = input.required<AnswerQueueSource | null>();
+  /** A page header's actions are `md`, like the header's other buttons; a toolbar keeps `sm`. */
+  readonly size = input<ButtonSize>('sm');
 
   protected readonly minItems = QUEUE_MIN_ITEMS;
   protected readonly count = computed(() => this.source()?.queueItems().length ?? 0);

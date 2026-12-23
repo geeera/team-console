@@ -18,22 +18,6 @@
   text-transform: uppercase;
 }
 
-.trend__toggle {
-  min-height: var(--control-h);
-  padding: 0 var(--space-2);
-  border: 0;
-  background: none;
-  color: var(--accent-text);
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-semibold);
-  cursor: pointer;
-}
-
-.trend__toggle:focus-visible {
-  outline: var(--focus-w) solid var(--focus);
-  outline-offset: var(--focus-offset);
-}
-
 .trend__screen {
   position: relative;
   display: flex;

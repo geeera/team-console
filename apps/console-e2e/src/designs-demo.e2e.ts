@@ -75,7 +75,7 @@ test('lists the designs waiting for approval and the open demo, with previews on
   await expect(frame).toHaveCount(1);
   await expect(frame).toHaveAttribute(
     'src',
-    `${STORYBOOK}/iframe.html?id=kit-frame--embedded&viewMode=story`,
+    `${STORYBOOK}/iframe.html?id=kit-callout--tones&viewMode=story`,
   );
   await expect(frame).toHaveAttribute('referrerpolicy', 'no-referrer');
   const sandbox = (await frame.getAttribute('sandbox')) ?? '';

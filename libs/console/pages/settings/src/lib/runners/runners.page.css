@@ -53,6 +53,11 @@
   gap: var(--space-2);
 }
 
+/* #1549: the destructive action stands apart, at the end of the row (on its own line's end once the row wraps). */
+.runners__revoke {
+  margin-inline-start: auto;
+}
+
 .runners__limits {
   display: flex;
   flex-basis: 100%;
