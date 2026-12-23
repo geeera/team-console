@@ -1,3 +1,5 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -10,6 +12,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
+import { map } from 'rxjs';
 import { AppInfoStore, DeploymentStore } from '@console/entities/app-info';
 import { EnvironmentCopy, EnvironmentStatusStore, entryChipOf } from '@console/entities/environment';
 import { connectOutcomeOf } from '@console/entities/github-connection';
@@ -25,6 +28,7 @@ import {
   TranslocoPipe,
 } from '@console/shared/i18n';
 import {
+  BREAKPOINTS,
   Button,
   Chip,
   Field,
@@ -56,6 +60,7 @@ import { readNavigationState } from './settings-navigation';
     InstallSettings,
     List,
     ListRow,
+    NgTemplateOutlet,
     PushSettingsCard,
     Select,
     SkinSetting,
@@ -70,6 +75,18 @@ import { readNavigationState } from './settings-navigation';
 export class SettingsPage {
   private readonly language = inject(ConsoleLanguage);
   private readonly router = inject(Router);
+  private readonly breakpoints = inject(BreakpointObserver);
+
+  /**
+   * #1544: on a phone, «Это устройство» (push included) goes first so the switch is on the first screen; desktop
+   * keeps Подключения first. A `@media` + CSS `order` would move the groups visually only, leaving the tab/reading
+   * order as Подключения-then-device under a visual device-then-Подключения — a mismatch (WCAG 2.4.3). So the DOM
+   * itself is reordered from this signal instead, the same `BreakpointObserver` pattern `Lanes` uses.
+   */
+  protected readonly isPhone = toSignal(
+    this.breakpoints.observe(BREAKPOINTS.phone).pipe(map((result) => result.matches)),
+    { initialValue: this.breakpoints.isMatched(BREAKPOINTS.phone) },
+  );
 
   protected readonly appInfo = inject(AppInfoStore);
   private readonly deployment = inject(DeploymentStore);

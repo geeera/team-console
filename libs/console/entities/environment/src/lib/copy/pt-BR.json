@@ -7,7 +7,7 @@
   },
   "console": {
     "title": "Ambiente do console",
-    "lead": "Segredos e variáveis do próprio console: Workers, GitHub, execução local. O console não mostra nem guarda os valores.",
+    "lead": "Segredos e variáveis do próprio console: executores, GitHub, execução local. O console não mostra nem guarda os valores.",
     "sub": "{{env}} · as chaves e endereços de que o console precisa para funcionar",
     "forbidden": "Só o operador do console vê o ambiente dele"
   },
@@ -85,15 +85,15 @@
   },
   "group": {
     "api": {
-      "title": "Worker do console (api)",
+      "title": "Executor do console (api)",
       "hint": "O próprio console os verifica."
     },
     "github-vars": {
       "title": "Variáveis de ambiente do GitHub",
-      "hint": "Verificado pelo Worker: o valor chegou a ele no último deploy."
+      "hint": "Verificado pelo executor: o valor chegou a ele no último deploy."
     },
     "hooks": {
-      "title": "Worker de webhooks (hooks)",
+      "title": "Executor de webhooks (hooks)",
       "hint": "O console não os enxerga — o setup verifica."
     },
     "github-secrets": {
@@ -159,10 +159,10 @@
       "fixed": "Definido no repositório"
     },
     "place": {
-      "api": "Worker do console (api)",
+      "api": "Executor do console (api)",
       "github-vars": "Variável de ambiente {{env}} do GitHub",
-      "projects": "Worker do console (api), projeto {{project}}",
-      "hooks": "Worker de webhooks (hooks)",
+      "projects": "Executor do console (api), projeto {{project}}",
+      "hooks": "Executor de webhooks (hooks)",
       "github-secrets": "Segredo de ambiente {{env}} do GitHub",
       "repo": "Segredo do repositório",
       "local": "No seu computador"

@@ -57,8 +57,15 @@ export class SendMessage {
   protected readonly maxLength = CHAT_BODY_MAX_CHARS;
   protected readonly draft = computed(() => this.drafts.projects()[this.slug()]?.chatDraft ?? '');
   protected readonly isEmpty = computed(() => this.draft().trim() === '');
-  /** The field holds the owner's own words: a suggested message must not replace them (#1532). */
-  readonly hasDraft = computed(() => !this.isEmpty());
+  /**
+   * The exact text the last `fill()` (a chip tap) put in the field, or `null` once nothing has (#1544). The model is
+   * deliberately simple: the draft *is* that text, so it is not a draft — a second chip tap replaces both at once,
+   * and typing anything else (or reloading, which starts this signal at `null` again: the persisted draft cannot
+   * say it came from a chip) leaves the draft and this value apart, which is what `hasDraft` below reads as "edited".
+   */
+  private readonly filledText = signal<string | null>(null);
+  /** The field holds the owner's own words: a suggested message must not replace them (#1532, #1544). */
+  readonly hasDraft = computed(() => !this.isEmpty() && this.draft() !== this.filledText());
   protected readonly isOffline = computed(() => !this.network.online());
   protected readonly isSending = computed(() => this.store.isSending());
   protected readonly isOff = computed(() => this.isOffline() || this.isSending());
@@ -114,6 +121,7 @@ export class SendMessage {
       return;
     }
     this.setText(text);
+    this.filledText.set(text);
     const field = this.field().nativeElement;
     // The `[value]` binding catches up on the next render; the caret needs the text now.
     field.value = text;

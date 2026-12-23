@@ -7,7 +7,7 @@
   },
   "console": {
     "title": "Środowisko konsoli",
-    "lead": "Sekrety i zmienne samej konsoli: workery, GitHub, uruchomienie lokalne. Konsola nie pokazuje ani nie przechowuje wartości.",
+    "lead": "Sekrety i zmienne samej konsoli: wykonawcy, GitHub, uruchomienie lokalne. Konsola nie pokazuje ani nie przechowuje wartości.",
     "sub": "{{env}} · klucze i adresy, bez których konsola nie działa",
     "forbidden": "Środowisko konsoli widzi tylko jej operator"
   },
@@ -85,15 +85,15 @@
   },
   "group": {
     "api": {
-      "title": "Worker konsoli (api)",
+      "title": "Wykonawca konsoli (api)",
       "hint": "Konsola sprawdza je sama."
     },
     "github-vars": {
       "title": "Zmienne środowiska GitHub",
-      "hint": "Sprawdzono na workerze: wartość dotarła do niego z ostatnim wdrożeniem."
+      "hint": "Sprawdzono na wykonawcy: wartość dotarła do niego z ostatnim wdrożeniem."
     },
     "hooks": {
-      "title": "Worker webhooków (hooks)",
+      "title": "Wykonawca webhooków (hooks)",
       "hint": "Konsola ich nie widzi — sprawdza je setup."
     },
     "github-secrets": {
@@ -159,10 +159,10 @@
       "fixed": "Ustalone w repozytorium"
     },
     "place": {
-      "api": "Worker konsoli (api)",
+      "api": "Wykonawca konsoli (api)",
       "github-vars": "Zmienna środowiska GitHub {{env}}",
-      "projects": "Worker konsoli (api), projekt {{project}}",
-      "hooks": "Worker webhooków (hooks)",
+      "projects": "Wykonawca konsoli (api), projekt {{project}}",
+      "hooks": "Wykonawca webhooków (hooks)",
       "github-secrets": "Sekret środowiska GitHub {{env}}",
       "repo": "Sekret repozytorium",
       "local": "Na komputerze"
