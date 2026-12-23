@@ -1,6 +1,6 @@
 import { DEVELOPER_ROLES, REVIEWER_ROLES, roleDecisions, type JobRole } from './job-roles';
 import type { PolicyActor } from './policy';
-import { matchRoute, routePatternsOf } from './route-pattern';
+import { matchRoute, routePatternsOf, type RoutePattern } from './route-pattern';
 
 /**
  * The tracker's route matrix (ADR 0006 decision 11 and "API and authorisation", #444): who reaches each tracker
@@ -374,6 +374,24 @@ const READ_MODEL_PATTERNS = routePatternsOf([...JOB_READ_MODEL_ROUTES]);
 const JOB_QUERY_REQUIRED: Partial<Readonly<Record<TrackerRoute, string>>> = {
   [`GET ${P}/requests`]: 'state',
 };
+
+/**
+ * The writes of a job kind that is narrower than its role (#1553, ADR 0011 decision 12). A `chat` job reads the owner's
+ * messages and every task text with a `pm` token, so it is assumed steerable: it reads what a `pm` job reads and
+ * writes its replies, nothing else. An allow-list: a write row added to the matrix later is refused until it is listed.
+ */
+const JOB_KIND_WRITES: ReadonlyMap<string, ReadonlyMap<TrackerRoute, RoutePattern>> = new Map([
+  ['chat', routePatternsOf<TrackerRoute>([`POST ${P}/chat/replies`])],
+]);
+
+/** Whether `method path` is a write the job's kind does not have, whatever its role's matrix row says. */
+export function isRefusedToJobKind(jobKind: string | undefined, method: string, path: string): boolean {
+  if (jobKind === undefined || method === 'GET' || method === 'HEAD') {
+    return false;
+  }
+  const writes = JOB_KIND_WRITES.get(jobKind);
+  return writes !== undefined && matchRoute(writes, method, path) === null;
+}
 
 /**
  * Whether a job identity may reach `method path` at all: a matrix route (with its required query parameter, when

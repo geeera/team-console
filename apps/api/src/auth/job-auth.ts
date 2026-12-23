@@ -56,8 +56,8 @@ function judgeJob(job: HeldJobRecord | null, runnerId: string, now: Date): JobRe
  * `Authorization: Bearer tcj_…` is accepted only together with the JWT of the runner that claimed the job, in
  * `X-Runner-Jwt` — a leaked job token is useless off its host. The runner JWT goes through the same checks as on the
  * runner's own door (signature, audience, lifetime, replay, revocation, rate limit, sighting); then the token's hash
- * must name a job that runner holds, still inside its lease. The identity carries the job's role, project and items
- * from the job row, never from the request.
+ * must name a job that runner holds, still inside its lease. The identity carries the job's role, kind, project and
+ * items from the job row, never from the request.
  */
 export async function jobIdentityOf(
   c: WorkerContext<ApiEnv>,
@@ -90,6 +90,7 @@ export async function jobIdentityOf(
     role: job.role,
     projectSlug: job.projectSlug,
     jobId: job.id,
+    jobKind: job.kind,
     items: Array.isArray(items) ? items.filter((n): n is number => typeof n === 'number') : [],
     // Equal to `job.runnerId`: `judgeJob` refused any other.
     runnerId: verification.runner.id,

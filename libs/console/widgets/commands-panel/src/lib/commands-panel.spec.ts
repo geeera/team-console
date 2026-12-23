@@ -3,6 +3,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationInitStatus, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { ProjectsStore } from '@console/entities/project';
 import { PushStore, type PushView } from '@console/entities/push';
 import { TeamStatusStore } from '@console/entities/team-run';
 import { SnoozeCommands, type SnoozeOutcome } from '@console/features/snooze';
@@ -12,7 +13,7 @@ import { TeamCommands, type CommandOutcome } from '@console/features/team-comman
 import { NetworkStatus } from '@console/shared/api';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import { Toaster } from '@console/shared/ui';
-import type { TeamStatusDto } from '@shared/contracts';
+import type { ProjectDto, TeamStatusDto } from '@shared/contracts';
 import { CommandsPanel, type CommandsProject } from './commands-panel';
 import { PausedBanner } from './paused-banner';
 
@@ -86,7 +87,7 @@ describe('CommandsPanel', () => {
     untilText: (until: string) => string;
   };
 
-  async function render(initial: TeamStatusDto) {
+  async function render(initial: TeamStatusDto, tracker?: ProjectDto['tracker']) {
     const done: CommandOutcome = {
       tone: 'positive',
       verb: 'Отправлено: разработка',
@@ -137,6 +138,12 @@ describe('CommandsPanel', () => {
     store.slug.set('tc');
     store.status.set(initial);
     store.phase.set('ready');
+    if (tracker !== undefined) {
+      vi.spyOn(TestBed.inject(ProjectsStore), 'bySlug').mockReturnValue({
+        slug: 'tc',
+        tracker,
+      } as ProjectDto);
+    }
     const fixture = TestBed.createComponent(Host);
     await fixture.whenStable();
     return { fixture, root: fixture.nativeElement as HTMLElement, store };
@@ -166,6 +173,55 @@ describe('CommandsPanel', () => {
     expect(text(why)).toBe('Не настроено: у этой рутины нет токена запуска');
     qa.click();
     expect(commands.run).not.toHaveBeenCalled();
+  });
+
+  it('#1545: a console-tracker project offers the board’s runs and the schedule, never the routine setup or rows', async () => {
+    const { root } = await render(
+      status({
+        ownerConnected: false,
+        runLogUrl: null,
+        consoleTeam: { activity: 'idle', runnerAvailability: 'ready' },
+      }),
+      'console',
+    );
+    expect(root.querySelector('[data-testid="setup-card"]')).toBeNull();
+    expect(root.querySelector('[data-slot]')).toBeNull();
+    expect(text(root.querySelector('[data-testid="team-state"]'))).toBe('Не работает: прогон не запущен');
+    // #1571: never the green «at work» dot beside an idle team.
+    expect(root.querySelector('[data-testid="team-state-dot"]')?.classList).toContain('cp-dot--neutral');
+    expect(root.querySelector('[data-testid="tracker-board-runs"]')?.getAttribute('href')).toBe(
+      '/p/tc/board?tab=runs',
+    );
+    expect(root.querySelector('[data-testid="tracker-schedule"]')?.getAttribute('href')).toBe(
+      '/settings/projects/tc/team',
+    );
+    // Pause writes team_state: no GitHub connection needed, and the hint names the runners, not routines.
+    const pause = root.querySelector('[data-testid="team-command"]') as HTMLButtonElement;
+    expect(pause.getAttribute('aria-disabled')).toBeNull();
+    expect(text(root.querySelector('.cmd__hint'))).toContain('Раннеры не будут брать задания');
+  });
+
+  it.each([
+    ['paused', 'Стоит: раннер на паузе'],
+    ['limited', 'Стоит: раннер упёрся в лимит аккаунта'],
+  ] as const)(
+    '#1545: a console-tracker team whose runners are %s is not «В работе», with an amber dot',
+    async (runnerAvailability, words) => {
+      const { root } = await render(
+        status({ consoleTeam: { activity: 'working', runnerAvailability } }),
+        'console',
+      );
+      expect(text(root.querySelector('[data-testid="team-state"]'))).toBe(words);
+      expect(root.querySelector('[data-testid="team-state-dot"]')?.classList).toContain('cp-dot--paused');
+    },
+  );
+
+  it('#1545: a console-tracker team without a runner online is not «В работе»', async () => {
+    const { root } = await render(
+      status({ consoleTeam: { activity: 'working', runnerAvailability: 'offline' } }),
+      'console',
+    );
+    expect(text(root.querySelector('[data-testid="team-state"]'))).toBe('Стоит: раннер не в сети');
   });
 
   it('#218: the status card shows the sprint, its freeze and progress; the Sprint group moves the demo', async () => {

@@ -33,7 +33,7 @@ function isIssue(item: SprintListItem): item is SprintIssue {
           [link]="consoleLinkOf(item)"
           [attr.data-number]="item.number"
         >
-          <span tc-row-leading class="sprint-item__number">#{{ item.number }}</span>
+          <span tc-row-leading class="sprint-item__number" data-testid="item-ref">{{ refOf(item) }}</span>
           <span tc-row-title dir="auto"
             >{{ item.title }}
             @if (item.url && consoleLinkOf(item) === null) {
@@ -112,6 +112,11 @@ export class SprintItemList {
   readonly pullRequestSlug = input<string | null>(null);
   /** A control per issue row (the Move menu, #558); declared here so the list owns where it sits. */
   readonly rowAction = input<TemplateRef<{ $implicit: SprintIssue }> | null>(null);
+
+  /** A console-tracker task by its key (`PP-1`, #1545); a GitHub issue or pull request by `#N`. */
+  protected refOf(item: SprintListItem): string {
+    return isIssue(item) && item.key !== undefined ? item.key : `#${String(item.number)}`;
+  }
 
   protected ciKeyOf(item: SprintListItem): string | null {
     const scope = this.ciScope();

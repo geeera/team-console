@@ -376,8 +376,19 @@
       "failingBody": "Vários jobs seguidos terminaram com erro e a equipe parou. Veja o que quebrou e depois retome-a.",
       "budgetTitle": "Nenhuma pergunta: o orçamento do mês acabou",
       "budgetBody": "A equipe fica parada até o próximo mês. Aumente o orçamento ou continue neste mês.",
+      "idleTitle": "Sem perguntas: a equipe não está trabalhando agora",
+      "idleBody": "Nenhuma execução está em andamento, então não virão novas perguntas. Inicie a equipe no quadro quando estiver pronto.",
+      "runnerPausedTitle": "Sem perguntas: o runner está pausado",
+      "runnerPausedBody": "Enquanto o runner está pausado, a equipe não pega tarefas. Quando a pausa terminar, o trabalho continua sozinho.",
+      "runnerLimitedTitle": "Sem perguntas: o runner está no limite",
+      "runnerLimitedBody": "Os limites da conta impedem agora que o runner pegue tarefas. As tarefas esperam na fila até o limite ser redefinido.",
+      "runnerOfflineTitle": "Sem perguntas: o runner está offline",
+      "runnerOfflineBody": "Sem um runner online, a equipe não pega tarefas. Verifique o runner na máquina em que ele está instalado.",
+      "noRunnerTitle": "Sem perguntas: o projeto não tem runner",
+      "noRunnerBody": "A equipe não tem com o que trabalhar: conecte um runner ou deixe um existente atender este projeto.",
       "openRuns": "Abrir os jobs da equipe",
-      "openLimits": "Abrir limites"
+      "openLimits": "Abrir limites",
+      "openRunners": "Abrir runners"
     }
   },
   "answer": {
@@ -553,6 +564,7 @@
       "standard": "padrão",
       "heavy": "pesado"
     },
+    "tierUnset": "sem marca — ainda não estimada",
     "untrusted": "Não é da equipe",
     "draft": "Rascunho",
     "ci": {
@@ -785,6 +797,7 @@
   },
   "item": {
     "loading": "Carregando a tarefa…",
+    "windowTitle": "Tarefa #{{n}}",
     "notFound": {
       "title": "Não há tarefa {{key}} em {{name}}",
       "hint": "O número pode ser outro, ou a tarefa está em outro projeto.",
@@ -1218,7 +1231,12 @@
       "running": "Em execução",
       "paused": "Em pausa",
       "failing": "Com falhas",
-      "unknown": "Status desconhecido"
+      "unknown": "Status desconhecido",
+      "idle": "Parada",
+      "runner-paused": "Runner pausado",
+      "runner-limited": "Runner no limite",
+      "runner-offline": "Runner offline",
+      "no-runner": "Sem runner"
     },
     "demo": "demo {{date}}",
     "noSprint": "Sem sprint atual",
@@ -1616,6 +1634,11 @@
     "status": {
       "h": "Status",
       "running": "Em andamento",
+      "idle": "Parada: nenhuma execução em andamento",
+      "runnerPaused": "Parada: o runner está pausado",
+      "runnerLimited": "Parada: o runner atingiu o limite da conta",
+      "runnerOffline": "Parada: o runner está offline",
+      "noRunner": "Parada: o projeto não tem runner",
       "owner": "Em pausa a seu pedido desde {{time}}",
       "ownerNoTime": "Em pausa a seu pedido",
       "team": "Pausa automática: três execuções seguidas falharam",
@@ -1650,11 +1673,13 @@
     "pause": {
       "title": "Pausar o desenvolvimento",
       "hint": "As execuções agendadas vão terminar na hora. Para desligar o agendamento por completo, use o chat da equipe.",
+      "hintTracker": "Os runners não pegarão tarefas deste projeto e o início agendado será pulado. O agendamento em si é definido nas configurações da equipe.",
       "btn": "Pausar"
     },
     "resume": {
       "title": "Retomar o desenvolvimento",
       "hint": "As execuções agendadas voltam a trabalhar a partir da próxima. Para começar antes, use “Executar agora”.",
+      "hintTracker": "Os runners voltarão a pegar tarefas e o agendamento voltará a iniciar a equipe. Você pode iniciá-la antes no quadro.",
       "btn": "Retomar"
     },
     "unknown": {
@@ -1821,7 +1846,8 @@
       "nextBtn": "Iniciar",
       "unknown": "O GitHub não informou os sprints, então estes comandos estão desativados. Atualize o status para tentar de novo.",
       "unavailable": "Não foi possível ler o sprint no GitHub. Nada foi alterado; tente de novo daqui a pouco.",
-      "noperm": "O GitHub não está conectado: conecte-o nos Ajustes e tente de novo. Nada foi alterado."
+      "noperm": "O GitHub não está conectado: conecte-o nos Ajustes e tente de novo. Nada foi alterado.",
+      "trackerForbidden": "Só um proprietário da conta do projeto pode mudar os sprints dele. Nada foi alterado."
     },
     "demo": {
       "title": "Reagendar a demo de {{sprint}}?",
@@ -1979,6 +2005,12 @@
       "open": "Abrir a issue",
       "closeBtn": "Fechar",
       "reads": "O PM lê o pedido no próximo planejamento e responde na issue: atende ou explica por que não."
+    },
+    "tracker": {
+      "title": "Iniciar a equipe",
+      "hint": "Este projeto roda em runners: a equipe é iniciada e parada no quadro, onde também aparecem as tarefas.",
+      "schedule": "Agendamento: Configurações › Equipe › Agendamento",
+      "open": "Abrir tarefas"
     }
   },
   "ui": {
@@ -4226,6 +4258,7 @@
       "failed": "Não foi possível ler os vereditos"
     },
     "pr": {
+      "windowTitle": "PR #{{n}}",
       "breadcrumb": "Navegação do pull request",
       "back": "Quadro",
       "openGithub": "Abrir no GitHub",

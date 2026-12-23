@@ -186,6 +186,8 @@
       <span>{{ 'board.tierLabel' | transloco }}</span>
       @for (tier of tiers; track tier) {&ngsp;<span class="board__legend-item"
         ><tc-sprint-tier-icon size="sm" [tier]="tier" />{{ 'board.tier.' + tier | transloco }}</span
+      >} @if (hasUnsized()) {&ngsp;<span class="board__legend-item" data-testid="tier-unset"
+        >{{ 'board.tierUnset' | transloco }}</span
       >}
     </p>
 

@@ -2,9 +2,11 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { deviceTimezoneOf } from '@console/shared/utils';
 import {
+  isOptionalConsoleTeamDto,
   isSnoozeDto,
   isTeamRunState,
   problemSlugOf,
+  type ConsoleTeamDto,
   type OverviewDto,
   type OverviewGoalDto,
   type OverviewMergedDto,
@@ -75,7 +77,8 @@ function isOverviewProject(value: unknown): value is OverviewProjectDto {
     typeof value['setup'] === 'boolean' &&
     (value['setupUrl'] === null || typeof value['setupUrl'] === 'string') &&
     isSnoozeDto(value['snooze']) &&
-    isOverviewGoal(value['goal'])
+    isOverviewGoal(value['goal']) &&
+    isOptionalConsoleTeamDto(value['consoleTeam'])
   );
 }
 
@@ -107,6 +110,8 @@ export type OverviewProject =
       readonly snooze: SnoozeDto;
       /** The «До цели» line (#1324): what is in the way, `null` where it is not counted. */
       readonly goal: OverviewGoalDto;
+      /** A console-tracker team's activity and runners (#1545); `null` on GitHub's tracker. */
+      readonly consoleTeam?: ConsoleTeamDto | null;
     }
   | {
       readonly kind: 'failed';
@@ -135,6 +140,7 @@ function overviewProjectOf(dto: OverviewProjectDto): OverviewProject {
     setup: dto.setup,
     snooze: dto.snooze,
     goal: dto.goal ?? null,
+    consoleTeam: dto.consoleTeam ?? null,
   };
 }
 

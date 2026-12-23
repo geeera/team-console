@@ -29,7 +29,7 @@ export {
   QUESTION_CONTEXT_LIMITS,
   questionContextOf,
 } from './lib/question-context';
-export { buildOverviewRow } from './lib/overview';
+export { buildOverviewRow, buildTrackerOverviewRow, type TrackerOverviewRowInput } from './lib/overview';
 export type { OverviewRowInput } from './lib/overview';
 export type { ProjectInboxResult } from './lib/needs-you';
 export {

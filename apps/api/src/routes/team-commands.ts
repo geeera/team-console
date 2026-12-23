@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import {
+  DEFAULT_FREEZE_DAYS,
   PAUSE_REASON_MAX_LENGTH,
   TEAM_SLOTS,
   isTeamSlot,
@@ -60,8 +61,9 @@ import {
   projectNotFound,
   projectOwnerRefusal,
   repoOf,
+  trackerProjectOf,
 } from '../projects/lookup';
-import { ProjectReads, type SprintStatus } from '../read-models/project-reads';
+import { freezeDaysOfFile, ProjectReads, type SprintStatus } from '../read-models/project-reads';
 import {
   RunLogIncompleteError,
   RunLogUnavailableError,
@@ -70,7 +72,15 @@ import {
 } from '../team/run-log-reader';
 import { routinesFetch } from '../team/routines';
 import { missingSlotsOf, slotTriggerOf } from '../team/slot-secrets';
-import { budgetMonthOf, consoleTeamStateOf, type ConsoleTeamState } from '../team/console-team-state';
+import {
+  budgetMonthOf,
+  consoleTeamReadOf,
+  consoleTeamStateOf,
+  type ConsoleTeamState,
+} from '../team/console-team-state';
+import { trackerSprintReadOf, trackerSprintStatusOf } from '../team/tracker-sprint';
+import { readsRows } from '../read-models/tracker-reads';
+import { sprintToday } from '@worker/read-models';
 import { wakeAfter } from '@worker/orchestration';
 
 type Context = WorkerContext<ApiEnv>;
@@ -343,7 +353,20 @@ function notConfigured(c: Context, extensions: ProblemInit['extensions']): Respo
  * The status card's sprint (#218), or `null` when GitHub would not give the milestones: the card says so and the
  * sprint commands stay off, while pause and Run now — which do not need the sprint — keep working.
  */
-async function sprintStatusOrNull(c: Context, reads: ProjectReads): Promise<SprintStatus | null> {
+async function sprintStatusOrNull(
+  c: Context,
+  reads: ProjectReads,
+  trackerSlug: string | null,
+  nowMs: number,
+): Promise<SprintStatus | null> {
+  if (trackerSlug !== null) {
+    // #1545: a console-tracker project's sprint is the tracker's, the one its board shows; only the freeze days come
+    // from project.yml, and a failed read of it falls back to the default instead of hiding a sprint D1 holds.
+    const freezeDays = await trackerFreezeDaysOf(c, reads);
+    return trackerSprintStatusOf(
+      await trackerSprintReadOf(c.env.DB, trackerSlug, sprintToday(nowMs), freezeDays),
+    );
+  }
   try {
     return await reads.sprintStatus();
   } catch (error: unknown) {
@@ -355,6 +378,22 @@ async function sprintStatusOrNull(c: Context, reads: ProjectReads): Promise<Spri
       githubStatus: error.githubStatus,
     });
     return null;
+  }
+}
+
+/** `sprint.freeze_days` of project.yml, or `DEFAULT_FREEZE_DAYS` when GitHub does not answer the read. */
+async function trackerFreezeDaysOf(c: Context, reads: ProjectReads): Promise<number> {
+  try {
+    return freezeDaysOfFile(await reads.projectYmlFile());
+  } catch (error: unknown) {
+    if (!(error instanceof GitHubError)) {
+      throw error;
+    }
+    c.get('logger').warn('tracker sprint with the default freeze days', {
+      type: error.problem.type,
+      githubStatus: error.githubStatus,
+    });
+    return DEFAULT_FREEZE_DAYS;
   }
 }
 
@@ -583,10 +622,19 @@ export function createTeamCommandsRoutes(
           lock,
         });
       }
-      const sprint = await sprintStatusOrNull(c, new ProjectReads(github, c.env, project, repo, github.now));
+      const sprint = await sprintStatusOrNull(
+        c,
+        new ProjectReads(github, c.env, project, repo, github.now),
+        readsRows(trackerProjectOf(project)) ? project.slug : null,
+        nowMs,
+      );
       // #738: a console-tracker team pauses in `team_state`, and a pause there always holds (the claim reads it).
-      const consoleState: ConsoleTeamState | null =
-        project.tracker === 'console' ? await consoleTeamStateOf(c.env.DB, project.slug) : null;
+      // #1545: with what the team is doing and whether a runner could take its work, as the board says them.
+      const consoleRead =
+        project.tracker === 'console'
+          ? await consoleTeamReadOf(c.env.DB, project.slug, new Date(nowMs))
+          : null;
+      const consoleState: ConsoleTeamState | null = consoleRead?.state ?? null;
       const runLogPausedAt = view.state === 'paused-by-owner' ? (view.ownerPause?.pausedAt ?? null) : null;
       const body: TeamStatusDto = {
         state: consoleState?.state ?? view.state,
@@ -607,6 +655,7 @@ export function createTeamCommandsRoutes(
           consoleState === null
             ? null
             : await budgetMonthOf(c.env.DB, project.slug, iso(nowMs), canManageProject(c, project)),
+        ...(consoleRead === null ? {} : { consoleTeam: consoleRead.consoleTeam }),
       };
       c.header('Cache-Control', 'no-store');
       return c.json(body);

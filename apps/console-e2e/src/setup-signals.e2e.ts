@@ -15,11 +15,9 @@ test.beforeAll(async ({ stack }) => {
   await seed(stack, ['geeera/team-console', 'geeera/private-product']);
 });
 
-test('a project that needs setup appears in Needs you with a working GitHub link; a ready one does not', async ({
+test('a project that needs setup appears in Needs you, opening its console checklist (#1545); a ready one does not', async ({
   page,
-  context,
   request,
-  outsideRequests,
 }) => {
   const needsYou = (await (await request.get('/api/v1/needs-you')).json()) as NeedsYouDto;
   const setupUrl = needsYou.projects.find((project) => project.slug === 'private-product')?.setupUrl;
@@ -31,11 +29,10 @@ test('a project that needs setup appears in Needs you with a working GitHub link
   const rows = page.getByRole('list', { name: ru('needsYou.attention.label') });
   const row = rows.getByRole('link', { name: ru('needsYou.attention.setup', { name: 'private-product' }) });
   await expect(row).toBeVisible();
-  await expect(row).toHaveAttribute('href', setupUrl ?? '');
-  await expect(row).toHaveAttribute('target', '_blank');
-  await expect(row).toHaveAccessibleName(
-    `${ru('needsYou.attention.setup', { name: 'private-product' })} ${ru('push.arrive.external')}`,
-  );
+  // #1545 (S10 P2-1): the console checklist says what is missing; GitHub is one link inside it.
+  await expect(row).toHaveAttribute('href', '/settings/projects/private-product');
+  await expect(row).not.toHaveAttribute('target', '_blank');
+  await expect(row).toHaveAccessibleName(ru('needsYou.attention.setup', { name: 'private-product' }));
   await expect(page.locator('[data-testid="project-setup"][data-project="team-console"]')).toHaveCount(0);
   await expect(page.getByTestId('project-setup')).toHaveCount(1);
 
@@ -55,14 +52,9 @@ test('a project that needs setup appears in Needs you with a working GitHub link
 
   await expectAccessible(page, 'needs you with a project that needs setup');
 
-  // The link really opens the owner checklist on GitHub (answered here, so the run stays offline).
-  outsideRequests.allow('https://github.com');
-  await context.route(/^https:\/\/github\.com\//, (route) =>
-    route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>checklist</title>' }),
-  );
-  const [opened] = await Promise.all([context.waitForEvent('page'), row.click()]);
-  await expect(opened).toHaveURL(setupUrl ?? '');
-  await opened.close();
+  // The row opens the project's setup in the console, in the same tab.
+  await row.click();
+  await expect(page).toHaveURL(/\/settings\/projects\/private-product$/);
 });
 
 test('a project waiting only for its first event is ready: no step left, a clock, no "How to fix"', async ({

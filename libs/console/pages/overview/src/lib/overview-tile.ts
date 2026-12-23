@@ -11,7 +11,13 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { overviewGoalLineOf } from '@console/entities/goal';
-import { projectHueOf, spaceUrlOf, type OverviewProject } from '@console/entities/project';
+import {
+  overviewTeamOf,
+  projectHueOf,
+  spaceUrlOf,
+  TEAM_SHOWN_TONES,
+  type OverviewProject,
+} from '@console/entities/project';
 import { daysUntilDemo, demoDayOf } from '@console/entities/sprint';
 import { snoozeWhenOf } from '@console/features/snooze';
 import {
@@ -27,16 +33,8 @@ import {
   isSnoozeActive,
   NOT_SNOOZED,
   PERMISSION_NOT_ACCEPTED_PROBLEM,
-  type OverviewTeamState,
   type SnoozeDto,
 } from '@shared/contracts';
-
-const TEAM_TONE: Readonly<Record<OverviewTeamState, ChipTone>> = {
-  running: 'success',
-  paused: 'neutral',
-  failing: 'danger',
-  unknown: 'warning',
-};
 
 /** The custom property the tile's footer reads to keep the actions' width free. */
 export const ACTIONS_WIDTH = '--tile-actions-w';
@@ -80,9 +78,9 @@ const KNOWN_PROBLEMS: ReadonlySet<string> = new Set([
           <tc-team-glyph class="ov__glyph tc-pult-only" name="orchestrator" size="sm" />
           <!-- #1423 S9a (UX audit B4): the status chips stand together in the header; «В работе» gives way to the
                setup a project still needs, while a paused or failing team still says so beside it. -->
-          @if (!(row.setup && row.team === 'running')) {
-            <tc-chip dot [tone]="teamTone()" data-testid="team" [attr.data-team]="row.team">{{
-              'overview.team.' + row.team | transloco
+          @if (!(row.setup && team() === 'running')) {
+            <tc-chip dot [tone]="teamTone()" data-testid="team" [attr.data-team]="team()">{{
+              'overview.team.' + team() | transloco
             }}</tc-chip>
           }
           @if (row.setup) {
@@ -259,9 +257,14 @@ export class OverviewTile {
     return { ...line, text: this.transloco.translate(line.key, params) };
   });
 
-  protected readonly teamTone = computed<ChipTone>(() => {
+  /** The team as every screen of the project words it (#1545); `null` for a project that could not be read. */
+  protected readonly team = computed(() => {
     const row = this.project();
-    return row.kind === 'read' ? TEAM_TONE[row.team] : 'neutral';
+    return row.kind === 'read' ? overviewTeamOf(row) : null;
+  });
+  protected readonly teamTone = computed<ChipTone>(() => {
+    const team = this.team();
+    return team === null ? 'neutral' : TEAM_SHOWN_TONES[team];
   });
 
   protected readonly demoDate = computed(() => {

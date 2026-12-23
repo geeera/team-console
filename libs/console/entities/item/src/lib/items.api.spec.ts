@@ -140,6 +140,24 @@ describe('ItemsApi', () => {
     await unnamed;
   });
 
+  it('moves a sprint’s demo day with PATCH, its idempotency key and nothing else in the body (#1545)', async () => {
+    const pending = api.updateSprintDueOn('team-console', 4, '2026-12-30', 'k3');
+    const request = http.expectOne(`${sprintsUrl('team-console')}/4`);
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.headers.get('Idempotency-Key')).toBe('k3');
+    expect(request.request.body).toEqual({ dueOn: '2026-12-30' });
+    request.flush({
+      number: 4,
+      title: 'Sprint 04',
+      dueOn: '2026-12-30',
+      state: 'open',
+      description: '',
+      createdAt: 'x',
+      closedAt: null,
+    });
+    await expect(pending).resolves.toMatchObject({ ok: true, value: { dueOn: '2026-12-30' } });
+  });
+
   it('reads the sprint list with its open counts, and refuses one without them (#561)', async () => {
     const sprint = {
       number: 4,

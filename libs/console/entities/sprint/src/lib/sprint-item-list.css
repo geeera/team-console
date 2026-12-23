@@ -2,10 +2,11 @@
   display: block;
 }
 
-/* One width for #4 and #160 alike, so titles line up down a lane. */
+/* One width for #4 and #160 alike, so titles line up down a lane; a task key (PP-12) never breaks. */
 .sprint-item__number {
   display: inline-block;
   min-width: var(--space-8);
+  white-space: nowrap;
   font-family: var(--font-id);
   font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;

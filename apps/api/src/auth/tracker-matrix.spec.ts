@@ -24,12 +24,13 @@ import {
   type SeededProject,
 } from '../testing/tracker-kit';
 import type { TestJob } from '../testing/local-job-kit';
-import { cancelJobsInFlight, seedClaimedJob, seedClaimedRunStep } from '../testing/runner-kit';
+import { cancelJobsInFlight, seedClaimedJob, seedClaimedRunStep, sendAsJob } from '../testing/runner-kit';
 import { seedMembership, seedSessionUser, sendAsSession, type SessionUser } from '../testing/session-kit';
 import { JOB_ROLES, type JobRole } from './job-roles';
 import {
   TRACKER_MATRIX,
   isJobRoute,
+  isRefusedToJobKind,
   isTrackerMatrixRoute,
   matrixRefusal,
   type TrackerRoute,
@@ -1098,6 +1099,70 @@ describe('every job role is decided on every row', () => {
     const actor = { kind: 'job', role, projectSlug: 'acme', jobId: 'job-1', items: [] } as const;
     const isRefused = REFUSED_ROWS[role].includes(route);
     expect(matrixRefusal(rule, actor)).toBe(isRefused ? rule.refusal : null);
+  });
+});
+
+// #1553: a `chat` job holds a `pm` token and reads untrusted text, so it writes its replies and nothing else.
+describe('a chat job reads what the pm reads and writes only its replies', () => {
+  const REPLY: TrackerRoute = `POST ${P}/:slug/chat/replies`;
+  const concrete = (route: string): [string, string] => {
+    const [method = '', path = ''] = route.split(' ');
+    return [method, path.replace(/:[a-z]+/g, 'x')];
+  };
+
+  it.each(Object.keys(TRACKER_MATRIX) as TrackerRoute[])('%s', (route) => {
+    const [method, path] = concrete(route);
+    expect(isRefusedToJobKind('chat', method, path)).toBe(method !== 'GET' && route !== REPLY);
+    // Any other kind, and a stand-in that names none, keeps its role's rows.
+    expect(isRefusedToJobKind('slot-pm', method, path)).toBe(false);
+    expect(isRefusedToJobKind('constructor', method, path)).toBe(false);
+    expect(isRefusedToJobKind(undefined, method, path)).toBe(false);
+  });
+
+  it.each(
+    ROWS.map(
+      (row) => [row.variant === undefined ? row.route : `${row.route} (${row.variant})`, row] as const,
+    ),
+  )('answers %s through the app', async (_, row) => {
+    const project = await seedTrackerProject();
+    const { method, path, body, ifMatch, items, jobId } = await row.setup(project);
+    const asPm = {
+      role: 'pm',
+      ...(items === undefined ? {} : { items }),
+      ...(jobId === undefined ? {} : { jobId }),
+    };
+    const options = { job: { ...asPm, kind: 'chat' }, ...(ifMatch === undefined ? {} : { ifMatch }) };
+    const response = await send(method, path, body, options);
+    if (method === 'GET' || row.route === REPLY) {
+      const expected = row.expect('pm');
+      expect(response.status).toBe(expected.status);
+      return;
+    }
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ type: 'https://team-console/problems/chat-kind' });
+  });
+
+  it('is refused by the job row’s kind with a real job token, and writes nothing', async () => {
+    const project = await seedTrackerProject();
+    const { path } = await seedItem(project, { status: 'proposed' });
+    const { runner, jobToken } = await seedClaimedJob(project.slug, 'chat');
+    const before = await countRows('item_events', project.slug);
+    const asChat = async (method: string, url: string, body?: unknown): Promise<Response> =>
+      sendAsJob(runner, jobToken, method, url, body);
+    for (const [url, body] of [
+      [`${P}/${project.slug}/items`, { title: 'Planted', body: '', kind: 'feature', status: 'proposed' }],
+      [`${path}/comments`, { kind: 'note', body: 'Planted' }],
+      [`${path}/asks`, { category: 'scope', ask: 'Planted?' }],
+      [`${path}/decisions`, { command: 'approve' }],
+      [`${P}/${project.slug}/orchestration/start`, {}],
+    ] as const) {
+      const response = await asChat('POST', url, body);
+      expect(response.status, url).toBe(403);
+      expect(await response.json()).toMatchObject({ type: 'https://team-console/problems/chat-kind' });
+    }
+    expect((await asChat('GET', path)).status).toBe(200);
+    expect((await asChat('GET', `${P}/${project.slug}/chat/unanswered`)).status).toBe(200);
+    expect(await countRows('item_events', project.slug)).toBe(before);
   });
 });
 

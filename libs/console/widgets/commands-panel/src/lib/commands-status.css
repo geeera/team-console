@@ -37,6 +37,10 @@
   background: var(--warning-text);
 }
 
+.cp-dot--neutral {
+  background: var(--text-2);
+}
+
 .cp-state__meta {
   display: flex;
   flex-wrap: wrap;

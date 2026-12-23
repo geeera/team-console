@@ -54,7 +54,7 @@ export { TrackerProjectsRepo } from './lib/tracker/tracker-projects.repo';
 export type { TrackerProject, TrackerSwitch } from './lib/tracker/tracker-projects.repo';
 export { LabelsRepo } from './lib/tracker/labels.repo';
 export type { LabelRecord, NewLabel } from './lib/tracker/labels.repo';
-export { SprintsRepo } from './lib/tracker/sprints.repo';
+export { SprintsRepo, type SprintWorkCounts } from './lib/tracker/sprints.repo';
 export type { NewSprint, SprintChanges, SprintCreateResult, SprintRecord } from './lib/tracker/sprints.repo';
 export { ItemsRepo } from './lib/tracker/items.repo';
 export type {

@@ -1,10 +1,11 @@
+import { isJobKind } from '@shared/contracts';
 import { JOB_TOKEN_PREFIX } from '@shared/redaction';
 import type { Identity } from './auth.types';
 import { isJobRole } from './job-roles';
 
 /**
  * The local job stand-in (#444, architect note on #436 §1): `Authorization: Bearer local-job.<base64url(JSON)>` with
- * exactly `{"role", "project_slug", "job_id", "items": [n…]}`. Unsigned on purpose — it exists only where the local
+ * exactly `{"role", "project_slug", "job_id", "items": [n…]}` and, optionally, the job `"kind"` (#1553). Unsigned on purpose — it exists only where the local
  * bypass already makes every caller the owner (`authMiddleware` honours it under `isLocalBypass` alone and refuses
  * it everywhere else), so it grants a job nothing the owner-mapped `local` identity could not do. It lets the
  * plugin's contract suite run as a role against `wrangler dev`; Phase 2's job-token middleware replaces it.
@@ -101,7 +102,12 @@ export function parseLocalJobToken(token: string): LocalJobIdentity | null {
     return null;
   }
   const record = payload as Record<string, unknown>;
-  if (Object.keys(record).sort().join(',') !== MEMBERS.join(',')) {
+  // `kind` (#1553) is the one optional member: without it the stand-in keeps its role's rows.
+  const { kind, ...required } = record;
+  if (Object.keys(required).sort().join(',') !== MEMBERS.join(',')) {
+    return null;
+  }
+  if ('kind' in record && !isJobKind(kind)) {
     return null;
   }
   const { role, project_slug: projectSlug, job_id: jobId, items } = record;
@@ -117,5 +123,13 @@ export function parseLocalJobToken(token: string): LocalJobIdentity | null {
   ) {
     return null;
   }
-  return { kind: 'job', role, projectSlug, jobId, items: [...new Set<number>(items)], source: 'stand-in' };
+  return {
+    kind: 'job',
+    role,
+    projectSlug,
+    jobId,
+    ...(isJobKind(kind) ? { jobKind: kind } : {}),
+    items: [...new Set<number>(items)],
+    source: 'stand-in',
+  };
 }

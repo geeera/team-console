@@ -152,7 +152,8 @@ export interface NextSprintResponse {
  * `sprint-none` (no current sprint to move), `sprint-changed` (`due`, or `currentTitle` / `currentDue`: the live
  * values to refill the form with), `sprint-unchanged` (the date is the current one), `sprint-exists` (`nextTitle`,
  * `nextDue`: the next sprint is there already; `nextDue` is `null` when GitHub refused a duplicate title), `sprint-date-past`, `sprint-date-after-next` (`nextTitle`, `nextDue`),
- * `sprint-date-early` (`after`: the day the demo must come after).
+ * `sprint-date-early` (`after`: the day the demo must come after), `sprint-on-console-tracker` (#1545: the project's
+ * sprints are the console tracker's, changed through `PATCH …/sprints/:number` and `POST …/sprints`).
  */
 export type SprintProblemType =
   | 'sprint-none'
@@ -161,4 +162,5 @@ export type SprintProblemType =
   | 'sprint-exists'
   | 'sprint-date-past'
   | 'sprint-date-after-next'
-  | 'sprint-date-early';
+  | 'sprint-date-early'
+  | 'sprint-on-console-tracker';

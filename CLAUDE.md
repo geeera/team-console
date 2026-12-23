@@ -197,6 +197,14 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   `/p/<slug>/chat`). Contract fixtures `chat.*.json` are what the plugin's `pm-chat` skill is coded against.
   The runner's `finish` calls `wakeChatAfterFinish` after the orchestration wake: only a `chat` job that *finished*,
   and only for an unanswered owner message sent after it was claimed, so a PM that never replies cannot loop.
+  A `chat` job is narrower than its `pm` role (#1553, ADR 0011 d.12): the job identity carries `jobKind` from the job
+  row, and `jobScopeMiddleware` refuses it every write but `POST …/chat/replies` (403 `chat-kind`;
+  `isRefusedToJobKind` in `auth/tracker-matrix.ts`, an allow-list, so a new write row stays closed to it). The runner
+  launches it with `--permission-mode dontAsk` and Bash allowed for exactly the skill's own commands
+  (`CHAT_COMMANDS` in `apps/runner/src/claude/prompts.ts`; a skill change that needs another command changes that list),
+  no setting source (a user-settings rule would add to the list), no subagent and no web tool, and names the skill's file
+  in the prompt, since the session loads no project skill. `KindLaunch.commands` is required, so a new kind decides it;
+  `'undecided'` is today's launch of every other kind (#1567).
   Console (slice 3, `CHAT_TAB_ENABLED = true`): `@console/entities/chat` (`ChatApi` — every answer through the
   contract guards; `chatFailureOf` maps the problem slugs once; `ChatStore`, provided by the thread: messages
   ascending by id, `older()` by `nextCursor`, the status polled with `pollWhileVisible` at the jobs cadence, the
@@ -749,6 +757,20 @@ finish is its own `github-request-budget` row). Console: `OverviewApi` in `@cons
 card (`isCommandsShortcut`, shared with the space) opens it for that card, closing returns focus to the card's button.
 `OverviewProjectReadDto.snooze` (D1, `snoozeOf`) feeds the card's struck-bell line and is pushed into
 `ProjectsStore.applySnooze`, which the cards then read, so a snooze changed from the panel shows at once.
+
+One state per console-tracker project (#1545, UX audit S10): on `tracker = 'console'` the overview row is
+`consoleTrackerRowOf` → `buildTrackerOverviewRow`, D1 only and no GitHub subrequest (the tracker's current sprint with
+`SprintsRepo.workCountsOf`, the D1 inbox, `team_state`), and `team/status` takes the tracker sprint
+(`trackerSprintPlanOf`; `sprint.freeze_days` from project.yml, `DEFAULT_FREEZE_DAYS` when that read fails; the overview
+shows no freeze and uses the default) instead of milestones. Both carry `consoleTeam {activity, runnerAvailability}`
+(`console-team.ts` of `@shared/contracts`: `working` while `team_state.orchestrate_run_id` is set; absent on a GitHub or
+cutover project, so old payloads pass), and every screen words the team through `teamShownStateOf` — exhaustive over
+`RunnerAvailability`, so only a ready runner with a run on is «В работе»: the overview card and hero
+(`overviewTeamOf`), the commands pane's line and dot, and Questions' empty state (`teamHoldOf`). A cutover project keeps
+the run log's team state. The GitHub sprint commands answer 409 `sprint-on-console-tracker` there; Move demo is
+`PATCH …/sprints/:number {dueOn}` (`ItemsApi.updateSprintDueOn`). The commands pane shows no routine setup or rows on
+the console tracker, only the board's Runs and Settings › Team › Schedule; Needs-you setup rows always open
+`projectSetupRouteOf`.
 
 Repositories from GitHub (#194, ADR 0003 decisions 2(a)/6 as amended): `GET /api/v1/github/installation/repositories[?fresh=1]`
 (`routes/installation-repositories.ts`, a read mounted before the owner-only connection routes) → 403 `github-owner-not-connected`
