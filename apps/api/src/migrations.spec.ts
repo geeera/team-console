@@ -27,6 +27,11 @@ describe('migrations on a fresh D1', () => {
       'account_push_sends',
       'accounts',
       'asks',
+      'attachment_job_usage',
+      'attachment_links',
+      'attachment_purges',
+      'attachment_usage',
+      'attachments',
       'audit_events',
       'chat_messages',
       'comments',
@@ -157,6 +162,7 @@ describe('migrations on a fresh D1', () => {
       '0067_labels_epic_blocked_external.sql',
       '0068_decision_log.sql',
       '0069_decision_log_hardening.sql',
+      '0071_attachments.sql',
     ]);
   });
 
