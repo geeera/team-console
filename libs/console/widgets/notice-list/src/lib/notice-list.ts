@@ -113,7 +113,11 @@ export const NOTICE_RUNNERS_URL = '/settings/runners';
         />
       }
       @case ('error') {
-        <tc-state-block kind="error" data-testid="notices-error" [title]="'notices.loadFailedTitle' | transloco">
+        <tc-state-block
+          kind="error"
+          data-testid="notices-error"
+          [title]="'notices.loadFailedTitle' | transloco"
+        >
           <button
             tc-button
             tc-state-action

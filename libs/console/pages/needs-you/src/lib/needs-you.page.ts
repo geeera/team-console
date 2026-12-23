@@ -124,6 +124,12 @@ import { QuestionList } from '@console/widgets/question-list';
     </div>
   `,
   styles: `
+    /* #1549: an install card or push nudge with nothing to say is an empty grid item, and each one still took a page
+       gap: with the ink band gone that left about three gaps between the header and the first row. */
+    .needs-you > :empty {
+      display: none;
+    }
+
     .needs-you__head {
       display: flex;
       flex-wrap: wrap;

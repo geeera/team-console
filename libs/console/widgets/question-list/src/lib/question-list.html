@@ -141,7 +141,11 @@
 </tc-state-block>
 } } @else if (rows().length > 0) {
 <!-- #1549: each column packs its own cards (no void under a short one); item i stays in column i mod n. -->
-<ul class="questions__list" tcColumnStacks [attr.aria-label]="listLabel() || ('questions.listLabel' | transloco)">
+<ul
+  class="questions__list"
+  tcColumnStacks
+  [attr.aria-label]="listLabel() || ('questions.listLabel' | transloco)"
+>
   @for (row of visibleRows(); track row.key) {
   <li
     class="questions__row"

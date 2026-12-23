@@ -51,22 +51,22 @@ class FakeResizeObserver {
 
 describe('ColumnStacks', () => {
   const original = globalThis.ResizeObserver;
-  let rect: ReturnType<typeof vi.spyOn>;
+  let offset: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
     FakeResizeObserver.instances = [];
     globalThis.ResizeObserver = FakeResizeObserver as unknown as typeof ResizeObserver;
-    rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    // The layout height, never the transformed box: an entering card's scale must not change its span.
+    offset = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
       this: HTMLElement,
     ) {
-      const height = Number(this.dataset['h'] ?? 0);
-      return { height, width: 400, top: 0, left: 0, right: 400, bottom: height, x: 0, y: 0, toJSON: () => ({}) };
+      return Number(this.dataset['h'] ?? 0);
     });
   });
 
   afterEach(() => {
     globalThis.ResizeObserver = original;
-    rect.mockRestore();
+    offset.mockRestore();
   });
 
   async function render() {
@@ -87,7 +87,12 @@ describe('ColumnStacks', () => {
     expect(item('a').style.gridRowEnd).toBe('span 320');
     expect(item('b').style.gridRowEnd).toBe('span 120');
     // The DOM keeps the list's order: reading and Tab order never change.
-    expect([...list.children].map((child) => (child as HTMLElement).dataset['id'])).toEqual(['a', 'b', 'c', 'd']);
+    expect([...list.children].map((child) => (child as HTMLElement).dataset['id'])).toEqual([
+      'a',
+      'b',
+      'c',
+      'd',
+    ]);
   });
 
   it('keeps a card in its column when an earlier one goes away', async () => {
@@ -118,6 +123,69 @@ describe('ColumnStacks', () => {
     expect(list.style.rowGap).toBe('');
     expect(item('a').style.gridColumn).toBe('');
     expect(item('a').style.gridRowEnd).toBe('');
+  });
+
+  /*
+   * #1549 rework: a browser's computed `grid-template-columns` also lists implicit tracks, so a card the directive
+   * put in column 3 while the grid was wider kept a third track after it narrowed, and the count stayed 3. jsdom has
+   * no layout: the stand-in below lists one implicit track per placed column past the authored ones, as Chromium does.
+   */
+  it('counts the explicit tracks only, so a narrowed grid drops the column its cards were placed in', async () => {
+    const real = globalThis.getComputedStyle;
+    const spy = vi.spyOn(globalThis, 'getComputedStyle').mockImplementation((element, pseudo) => {
+      const style = real(element, pseudo);
+      if (!(element instanceof HTMLUListElement)) {
+        return style;
+      }
+      const authored = style.gridTemplateColumns.split(/\s+/).filter(Boolean);
+      const placed = [...element.children].map(
+        (child) => Number((child as HTMLElement).style.gridColumn) || 0,
+      );
+      const tracks = [...authored];
+      while (tracks.length < Math.max(0, ...placed)) {
+        tracks.push('120px');
+      }
+      return new Proxy(style, {
+        get: (target, key) => (key === 'gridTemplateColumns' ? tracks.join(' ') : Reflect.get(target, key)),
+      });
+    });
+    try {
+      const { fixture, host, list, item } = await render();
+      host.tracks.set('300px 300px 300px');
+      await fixture.whenStable();
+      expect(['a', 'b', 'c', 'd'].map((id) => item(id).style.gridColumn)).toEqual(['1', '2', '3', '1']);
+
+      host.tracks.set('400px 400px');
+      await fixture.whenStable();
+      expect(['a', 'b', 'c', 'd'].map((id) => item(id).style.gridColumn)).toEqual(['1', '2', '1', '2']);
+
+      host.tracks.set('400px');
+      await fixture.whenStable();
+      expect(['a', 'b', 'c', 'd'].map((id) => item(id).style.gridColumn)).toEqual(['', '', '', '']);
+      expect(list.style.gridAutoRows).toBe('');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('spans a card by its layout height, so an entering card’s scale never changes its span', async () => {
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => ({
+      height: 30,
+      width: 40,
+      top: 0,
+      left: 0,
+      right: 40,
+      bottom: 30,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    }));
+    try {
+      const { item } = await render();
+      expect(item('a').style.gridRowEnd).toBe('span 320');
+    } finally {
+      rect.mockRestore();
+    }
   });
 
   it('does nothing without ResizeObserver: the plain grid stays', async () => {

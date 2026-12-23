@@ -56,7 +56,11 @@ export type NotFoundReason = 'project' | 'route';
       @if (offersProjects()) {
         <!-- The way to the right project: the sidebar's own list (the phone has no sidebar), outside the alert so it
              is not read out with it. -->
-        <nav class="not-found__projects" data-testid="not-found-projects" [attr.aria-label]="'shell.projects' | transloco">
+        <nav
+          class="not-found__projects"
+          data-testid="not-found-projects"
+          [attr.aria-label]="'shell.projects' | transloco"
+        >
           <tc-project-switcher />
         </nav>
       }

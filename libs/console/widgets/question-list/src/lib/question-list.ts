@@ -504,9 +504,7 @@ export class QuestionList implements AnswerQueueSource {
    */
   focusLead(): void {
     const host = this.host.nativeElement;
-    const target =
-      host.querySelector<HTMLElement>('[data-testid="empty"], .questions__list') ??
-      host;
+    const target = host.querySelector<HTMLElement>('[data-testid="empty"], .questions__list') ?? host;
     if (!target.hasAttribute('tabindex')) {
       target.tabIndex = -1;
     }

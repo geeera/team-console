@@ -899,9 +899,7 @@ describe('QuestionList', () => {
       // Above the cards, and counted in the summary line.
       const list = root.querySelector('.questions__list') as HTMLElement;
       expect(row.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(leadTextOf(fixture)).toContain(
-        'Ждут ответа: 1 · проектов: 2',
-      );
+      expect(leadTextOf(fixture)).toContain('Ждут ответа: 1 · проектов: 2');
     });
 
     it('a setup link that is not a github.com page opens the project’s settings instead', async () => {

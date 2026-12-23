@@ -73,10 +73,7 @@ test('lists the designs waiting for approval and the open demo, with previews on
   const design = card(page, 90004);
   const frame = design.locator('iframe');
   await expect(frame).toHaveCount(1);
-  await expect(frame).toHaveAttribute(
-    'src',
-    `${STORYBOOK}/iframe.html?id=kit-callout--tones&viewMode=story`,
-  );
+  await expect(frame).toHaveAttribute('src', `${STORYBOOK}/iframe.html?id=kit-callout--tones&viewMode=story`);
   await expect(frame).toHaveAttribute('referrerpolicy', 'no-referrer');
   const sandbox = (await frame.getAttribute('sandbox')) ?? '';
   expect(sandbox.split(/\s+/).sort()).toEqual(

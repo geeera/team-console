@@ -63,12 +63,36 @@ export class ColumnStacks {
     const style = getComputedStyle(this.host);
     // The authored gap: once stacked the row gap is 0, so the column gap stands for both.
     this.gap = parseFloat(style.columnGap) || 0;
-    const count = columnCountOf(style.gridTemplateColumns);
+    const count = this.explicitColumnCount();
     if (count !== this.columnCount) {
       this.columnCount = count;
       this.forgetColumns();
     }
     return count > 1;
+  }
+
+  /**
+   * The explicit tracks alone. The computed `grid-template-columns` lists implicit tracks too, and an item this
+   * directive placed in column 3 while the grid was wider keeps an implicit third track after it narrows, so the
+   * count would never drop (#1549 rework). The placements are lifted for the one read and put back before anything
+   * paints; `apply` then sets them for the count read here.
+   */
+  private explicitColumnCount(): number {
+    const placed = this.itemsOf().filter((item) => item.style.getPropertyValue('grid-column') !== '');
+    if (placed.length === 0) {
+      return columnCountOf(getComputedStyle(this.host).gridTemplateColumns);
+    }
+    const columns = placed.map((item) => item.style.getPropertyValue('grid-column'));
+    for (const item of placed) {
+      item.style.removeProperty('grid-column');
+    }
+    const count = columnCountOf(getComputedStyle(this.host).gridTemplateColumns);
+    placed.forEach((item, index) => item.style.setProperty('grid-column', columns[index] ?? ''));
+    return count;
+  }
+
+  private itemsOf(): HTMLElement[] {
+    return [...this.host.children].filter((child): child is HTMLElement => child instanceof HTMLElement);
   }
 
   private watch(): void {
@@ -83,7 +107,7 @@ export class ColumnStacks {
   }
 
   private apply(isStacked: boolean): void {
-    const items = [...this.host.children].filter((child): child is HTMLElement => child instanceof HTMLElement);
+    const items = this.itemsOf();
     this.observe(items);
     if (!isStacked) {
       this.reset(items);
@@ -94,6 +118,7 @@ export class ColumnStacks {
     style.setProperty('grid-auto-flow', 'row dense');
     style.setProperty('row-gap', '0px');
     style.setProperty('align-items', 'start');
+    // Writes, then reads, then writes: one layout for the whole list instead of one per card.
     items.forEach((item, index) => {
       let column = this.columns.get(item);
       if (column === undefined) {
@@ -101,7 +126,11 @@ export class ColumnStacks {
         this.columns.set(item, column);
       }
       item.style.setProperty('grid-column', `${column + 1}`);
-      item.style.setProperty('grid-row-end', `span ${rowSpanOf(item.getBoundingClientRect().height, this.gap)}`);
+    });
+    // The layout height, untransformed: an enter/leave animation's scale must not change a card's span.
+    const heights = items.map((item) => item.offsetHeight);
+    items.forEach((item, index) => {
+      item.style.setProperty('grid-row-end', `span ${rowSpanOf(heights[index] ?? 0, this.gap)}`);
     });
   }
 

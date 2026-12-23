@@ -131,4 +131,7 @@ export const DangerOutlineDark: Story = { ...darkTheme, render: () => ({ templat
 
 export const DangerOutlinePultDay: Story = { ...pultDay, render: () => ({ template: dangerOutlineStates }) };
 
-export const DangerOutlinePultNight: Story = { ...pultNight, render: () => ({ template: dangerOutlineStates }) };
+export const DangerOutlinePultNight: Story = {
+  ...pultNight,
+  render: () => ({ template: dangerOutlineStates }),
+};
