@@ -52,6 +52,48 @@ export function sprintPlanOf(
   };
 }
 
+/** A console-tracker sprint as the plan reads it (#1545); `dueOn` `null` when no demo day was set. */
+export interface TrackerPlanSprint {
+  readonly number: number;
+  readonly title: string;
+  readonly dueOn: string | null;
+  readonly state: 'open' | 'closed';
+}
+
+/**
+ * The console tracker's sprints as the status card plans them (#1545): the current sprint is the board's (the
+ * earliest open one by number, `currentSprintOf`), the next one the open sprint with the earliest demo after it, and
+ * the next title one above the highest number, open or closed, as `POST …/sprints` numbers it. A current sprint without
+ * a demo day has no date to move or freeze, so the plan has none (the board still shows it).
+ */
+export function trackerSprintPlanOf(
+  sprints: readonly TrackerPlanSprint[],
+  today: string,
+  freezeDays: number,
+): SprintPlan {
+  const open = sprints.filter((sprint) => sprint.state === 'open').sort((a, b) => a.number - b.number);
+  const first = open[0];
+  const current = first?.dueOn === null || first === undefined ? null : { ...first, dueOn: first.dueOn };
+  const next =
+    current === null
+      ? null
+      : (open
+          .flatMap((sprint) =>
+            sprint.number !== current.number && sprint.dueOn !== null && sprint.dueOn > current.dueOn
+              ? [{ number: sprint.number, title: sprint.title, due: sprint.dueOn }]
+              : [],
+          )
+          .sort((a, b) => a.due.localeCompare(b.due) || a.number - b.number)[0] ?? null);
+  const highest = sprints.reduce((max, sprint) => Math.max(max, sprint.number), 0);
+  return {
+    today,
+    freezeDays,
+    current: current === null ? null : { number: current.number, title: current.title, due: current.dueOn },
+    next,
+    nextTitle: sprintTitleOf(highest + 1),
+  };
+}
+
 export function freezeOfDue(plan: SprintPlan, due: string): SprintFreezeDto {
   return freezeOf(due, plan.freezeDays);
 }

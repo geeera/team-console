@@ -182,6 +182,20 @@ describe('SprintItemList', () => {
     expect(rows[0]?.querySelector('a')?.getAttribute('href')).toBe('https://github.com/o/r/pull/61');
   });
 
+  it('shows a console task by its key and without a tier mark until it is sized (#1545)', async () => {
+    const task: SprintIssue = { ...ISSUE, number: 1, url: null, key: 'PP-1', tier: null };
+    const { rows } = await render([task, { ...ISSUE, number: 50 }], (host) =>
+      host.slug.set('private-product'),
+    );
+
+    expect(rows[0]?.querySelector('[data-testid="item-ref"]')?.textContent).toBe('PP-1');
+    expect(rows[0]?.textContent).not.toContain('#1');
+    expect(rows[0]?.querySelector('[data-testid="tier"]')).toBeNull();
+    // A GitHub issue keeps `#N` and its tier.
+    expect(rows[1]?.querySelector('[data-testid="item-ref"]')?.textContent).toBe('#50');
+    expect(rows[1]?.querySelector('[data-testid="tier"]')).not.toBeNull();
+  });
+
   it('leaves a console task static without a slug', async () => {
     const { rows } = await render([{ ...ISSUE, url: null }]);
     expect(rows[0]?.querySelector('a')).toBeNull();

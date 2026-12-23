@@ -1,4 +1,6 @@
 import { inject, Injectable } from '@angular/core';
+import { ItemsApi, newIdempotencyKey, type TrackerFailure } from '@console/entities/item';
+import { isOnConsoleTracker, ProjectsStore } from '@console/entities/project';
 import {
   TeamStatusStore,
   textOf,
@@ -38,6 +40,8 @@ export class SprintControls {
   private readonly client = inject(SprintControlsClient);
   private readonly store = inject(TeamStatusStore);
   private readonly transloco = inject(TranslocoService);
+  private readonly projects = inject(ProjectsStore);
+  private readonly items = inject(ItemsApi);
   /** The clock the messages use; a seam for specs. */
   now: () => number = () => Date.now();
 
@@ -49,7 +53,9 @@ export class SprintControls {
     if (status === null || sprint === null || calendar === null) {
       return this.outcome('warning', this.t('commands.sprint.unavailable'));
     }
-    if (!status.ownerConnected) {
+    // #1545: a console-tracker sprint is a D1 row the console writes itself, so the GitHub connection does not matter.
+    const isTracker = isOnConsoleTracker(this.projects.bySlug(target.slug));
+    if (!isTracker && !status.ownerConnected) {
       return this.outcome('warning', this.t('commands.sprint.noperm'));
     }
     const { today, freezeDays } = calendar;
@@ -101,6 +107,9 @@ export class SprintControls {
         confirmLabel: this.t('commands.demo.btn'),
       },
       async (due) => {
+        if (isTracker) {
+          return this.moveTrackerDemo(target.slug, sprint.number, due, today, freezeDays);
+        }
         const result = await this.client.moveDemo(target.slug, { due, expectedDue: currentDue });
         if (result.ok) {
           const { sprint: moved, freeze, freezeStartsNow } = result.value;
@@ -259,6 +268,55 @@ export class SprintControls {
         }
       },
     );
+  }
+
+  /** One key per demo day asked for: a retry of the same day replays, a new day is a new write. */
+  private readonly trackerKeys = new Map<string, string>();
+
+  /**
+   * #1545 (S10 P1-3): the console tracker's `PATCH …/sprints/:number` with `dueOn`, from the same dialog and checks as
+   * the GitHub milestone move. The status card's sprint is the tracker's (`team/status`), so the number is its.
+   */
+  private async moveTrackerDemo(
+    slug: string,
+    number: number,
+    due: string,
+    today: string,
+    freezeDays: number,
+  ): Promise<CommandOutcome> {
+    const keyName = `${slug}:${String(number)}:${due}`;
+    const key = this.trackerKeys.get(keyName) ?? newIdempotencyKey();
+    this.trackerKeys.set(keyName, key);
+    const result = await this.items.updateSprintDueOn(slug, number, due, key);
+    if (!result.ok) {
+      throw this.trackerRefusal(result.failure);
+    }
+    this.trackerKeys.delete(keyName);
+    const moved = result.value;
+    const freeze = freezeOf(due, freezeDays);
+    const freezeStartsNow = isInFreeze(today, freeze);
+    return this.outcome(
+      freezeStartsNow ? 'warning' : 'positive',
+      this.t('commands.demo.done', { sprint: moved.title, date: this.day(due) }),
+      this.t(freezeStartsNow ? 'commands.demo.doneFreezeNow' : 'commands.demo.doneDetail', {
+        range: this.range(freeze.from, freeze.to),
+      }),
+    );
+  }
+
+  /** The dialog's alert for a tracker write that did not land; the same key retries it. */
+  private trackerRefusal(failure: TrackerFailure): ConfirmFailure {
+    switch (failure.kind) {
+      case 'not-found':
+        return new ConfirmFailure(this.t('commands.demo.none'));
+      case 'forbidden':
+        return new ConfirmFailure(this.t('commands.sprint.trackerForbidden'));
+      case 'network':
+      case 'timeout':
+        return new ConfirmFailure(this.t('commands.error.offline'));
+      default:
+        return new ConfirmFailure(this.t('commands.error.unknown'));
+    }
   }
 
   private readonly t = (key: string, params?: Record<string, unknown>): string =>

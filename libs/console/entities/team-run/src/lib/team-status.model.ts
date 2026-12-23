@@ -2,6 +2,7 @@ import {
   TEAM_SLOTS,
   isSnoozeDto,
   isCalendarDate,
+  isOptionalConsoleTeamDto,
   isTeamSlot,
   isTeamState,
   type SprintCalendarDto,
@@ -145,6 +146,7 @@ export function isTeamStatusDto(value: unknown): value is TeamStatusDto {
     typeof value['pauseHolds'] === 'boolean' &&
     typeof value['pauseLiftsAtNextRun'] === 'boolean' &&
     isBudgetMonth(value['budget']) &&
+    isOptionalConsoleTeamDto(value['consoleTeam']) &&
     slots.length === TEAM_SLOTS.length &&
     slots.every(isSlotStatus) &&
     TEAM_SLOTS.every((slot, index) => (slots[index] as SlotStatusDto).slot === slot)

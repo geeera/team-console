@@ -83,7 +83,8 @@ test('after a budget stop the panel shows the budget pause, the banner and Resum
     await expectAccessible(page, 'Resume after a budget stop, confirm');
     await confirm.locator('.tc-confirm__ok').click();
     await expect(confirm).toHaveCount(0);
-    await expect(page.getByTestId('team-state')).toHaveText(ru('commands.status.running'));
+    // #1545: resumed, but no console run is on, so the team is idle, as its board says, never «В работе».
+    await expect(page.getByTestId('team-state')).toHaveText(ru('commands.status.idle'));
     await expect(page.getByTestId('paused-banner')).toHaveCount(0);
 
     // A plain resume waives nothing: the month is still at its budget, so the claim hands out no job.

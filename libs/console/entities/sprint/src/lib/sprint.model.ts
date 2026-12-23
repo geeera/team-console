@@ -37,11 +37,17 @@ export interface SprintIssue {
   readonly state: 'open' | 'closed';
   /** The `status:*` label without the prefix; `null` without one. */
   readonly status: string | null;
-  readonly tier: SprintTier;
+  /** `null` for a console-tracker task the architect has not sized yet (#1545): never shown as a default tier. */
+  readonly tier: SprintTier | null;
   readonly kind: string | null;
   readonly authorTrusted: boolean;
   /** The owner's newest request to the PM on it (#219); `null` without one. */
   readonly request: SprintIssueRequest | null;
+  /**
+   * A console-tracker task's key (`PP-1`, #1545), which the row shows instead of `#N` so it never reads as a GitHub
+   * issue or pull request number; absent on a GitHub issue.
+   */
+  readonly key?: string;
 }
 
 /** What the board row says about the owner's request: the «waiting for the PM» badge while pending. */

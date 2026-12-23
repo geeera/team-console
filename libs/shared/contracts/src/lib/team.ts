@@ -1,3 +1,4 @@
+import type { ConsoleTeamDto } from './console-team';
 import type { SnoozeDto } from './snooze';
 import type { SprintCalendarDto, SprintProgressDto, TeamSprintDto } from './sprint-commands';
 
@@ -128,6 +129,11 @@ export interface TeamStatusDto {
   readonly pauseLiftsAtNextRun: boolean;
   /** The month's spend against the budget (#737) on a console-tracker project; `null` on GitHub's tracker. */
   readonly budget: TeamBudgetMonthDto | null;
+  /**
+   * A console-tracker team's activity and runner availability (#1545), as its board shows them; absent on GitHub's
+   * tracker and from a Worker before #1545. On such a project `sprint`, `progress` and `calendar` are the tracker's.
+   */
+  readonly consoleTeam?: ConsoleTeamDto;
 }
 
 /** A pause or resume written to the run log. */

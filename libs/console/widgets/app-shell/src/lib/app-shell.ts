@@ -236,7 +236,11 @@ export class AppShell {
     this.openingProjects = true;
     try {
       const { openProjectsSheet } = await import('./projects-sheet');
-      openProjectsSheet(this.injector, { showsLimits: this.showsLimits, notices: this.sheetNotices });
+      openProjectsSheet(this.injector, {
+        showsLimits: this.showsLimits,
+        notices: this.sheetNotices,
+        area: this.area,
+      });
     } catch (error: unknown) {
       this.errorHandler.handleError(error);
       this.chunks.lazyChunkFailed(error);

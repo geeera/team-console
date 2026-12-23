@@ -6,6 +6,7 @@ import {
   nextSprintRefusal,
   sprintPlanOf,
   teamSprintOf,
+  trackerSprintPlanOf,
 } from './sprint-plan';
 
 const TODAY = '2026-10-05';
@@ -166,5 +167,48 @@ describe('nextSprintRefusal (#29 §2)', () => {
         expectedCurrent: 'Sprint 04',
       }),
     ).toEqual({ type: 'sprint-exists', title: 'Sprint 05', due: '2026-10-28' });
+  });
+});
+
+describe('trackerSprintPlanOf (#1545)', () => {
+  const sprint = (number: number, dueOn: string | null, state: 'open' | 'closed' = 'open') => ({
+    number,
+    title: `Sprint ${String(number).padStart(2, '0')}`,
+    dueOn,
+    state,
+  });
+
+  it('takes the board’s current sprint (earliest open), the next by demo and one above the highest number', () => {
+    const plan = trackerSprintPlanOf(
+      [
+        sprint(1, '2026-10-01', 'closed'),
+        sprint(2, '2026-10-14'),
+        sprint(4, '2026-11-11'),
+        sprint(3, '2026-10-28'),
+      ],
+      '2026-10-05',
+      2,
+    );
+    expect(plan).toEqual({
+      today: '2026-10-05',
+      freezeDays: 2,
+      current: { number: 2, title: 'Sprint 02', due: '2026-10-14' },
+      next: { number: 3, title: 'Sprint 03', due: '2026-10-28' },
+      nextTitle: 'Sprint 05',
+    });
+    expect(teamSprintOf(plan)?.freeze).toEqual({ from: '2026-10-12', to: '2026-10-14' });
+  });
+
+  it('plans no current sprint without an open one, or when the current one has no demo day', () => {
+    expect(trackerSprintPlanOf([], '2026-10-05', 2)).toMatchObject({
+      current: null,
+      next: null,
+      nextTitle: 'Sprint 01',
+    });
+    expect(trackerSprintPlanOf([sprint(1, null), sprint(2, '2026-10-28')], '2026-10-05', 2)).toMatchObject({
+      current: null,
+      next: null,
+      nextTitle: 'Sprint 03',
+    });
   });
 });
