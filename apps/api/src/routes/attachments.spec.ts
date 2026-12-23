@@ -196,6 +196,14 @@ describe('the upload', () => {
       422,
       'attachment-invalid',
     );
+    expect((await call('DELETE', `${P}/${slug}/attachments/${id}`, undefined, { as: owner })).status).toBe(
+      204,
+    );
+    await expectProblem(
+      await call('POST', `${P}/${slug}/attachments`, body, { as: owner }),
+      404,
+      'attachment-not-found',
+    );
   });
 
   it.each([
