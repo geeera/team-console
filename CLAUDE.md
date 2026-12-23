@@ -533,7 +533,7 @@ from a log entry about the epic itself that the caller also sees, never a hidden
 groups epics by project and a pick sets the project too (`epicChoicesOf`, `epicChoiceOf`). `EpicFacets` holds one
 list per project and re-reads a `truncated` one for the picked project; a list still cut says so under «Все эпики».
 The project filter lists archived projects in their own group (`ProjectsStore.registered()`), and each entry takes
-its viewer's role from its own project (`projectAccountRoleOf`), never one role for the page (#1478, #1479).
+its viewer's role from its own project (`projectAccountRoleOf`), never one role for the page (#1478, #1481).
 Route matrix and the local job stand-in (#444, ADR 0006 decision 11; Phase 2 keeps the table and swaps the token):
 `auth/tracker-matrix.ts` (`TRACKER_MATRIX`, one row per tracker route) enforced by `trackerAccess(route)` in
 `auth/tracker-access.middleware.ts`, which replaces `ownerOnlyMiddleware` on every tracker route — an identity that

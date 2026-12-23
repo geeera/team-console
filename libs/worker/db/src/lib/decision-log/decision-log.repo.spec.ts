@@ -519,7 +519,6 @@ describe('decision_log is append-only and never deleted (#1327, #1332)', () => {
 });
 
 describe('decision_log_links (0068)', () => {
-
   async function twoDecisions(): Promise<{ slug: string; earlier: number; later: number }> {
     const slug = await seedGitHubProject();
     await log().append(plain(slug, 9601), '2026-11-04T10:00:00.000Z');
@@ -775,6 +774,13 @@ describe('DecisionLogRepo.epicsOf (#1445)', () => {
     expect(await log().epicsOf(viewer, slug, 10)).toEqual([
       { projectSlug: slug, number: 77, key: null, title: null },
     ]);
+  });
+
+  it('holds the schema’s marker cap at DECISION_LOG_EDIT_MARKERS_MAX, so raising one alone fails here (#1476)', async () => {
+    const trigger = await env.DB.prepare(
+      "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'decision_log_edits_append_only_update'",
+    ).first<{ sql: string }>();
+    expect(trigger?.sql.match(/>= (\d+)/)?.[1]).toBe(String(DECISION_LOG_EDIT_MARKERS_MAX));
   });
 
   it('seeks the epic’s own entry by index instead of scanning the log (#1483)', async () => {
