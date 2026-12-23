@@ -36,11 +36,12 @@ const stored = (page: Page): Promise<unknown> =>
 /**
  * The name the app gives itself here («Team Console Local» on the local stack): the title it sets once the Worker has
  * said where it runs (#237). index.html's static «Team Console» is there first, so the spec waits for the exact name
- * instead of reading whatever title is up (#947).
+ * at the end of the title, after the screen's own (#1517), instead of reading whatever title is up (#947).
  */
 async function appName(page: Page, request: APIRequestContext): Promise<string> {
   const name = appNameOf(await environmentOf(request));
-  await expect(page).toHaveTitle(name);
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  await expect(page).toHaveTitle(new RegExp(`(^| — )${escaped}$`));
   return name;
 }
 
@@ -183,7 +184,7 @@ test.describe('Chromium: a late install event', () => {
 
     await page
       .getByRole('navigation', { name: ru('shell.nav') })
-      .getByRole('button', { name: /^team-console(\s|$)/ })
+      .getByRole('link', { name: /^team-console(\s|$)/ })
       .click();
     await expect(page).toHaveURL(/\/p\/team-console\//);
     await expect(card(page)).toBeVisible();

@@ -105,11 +105,23 @@
   text-underline-offset: var(--space-1);
 }
 
+/* #1517 P2-10: the whole tile is the target, not just the digits (as `tc-stat` does); the ring follows it. */
+.mon__pick::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-md);
+}
+
 .mon__pick:hover {
   text-decoration-color: currentColor;
 }
 
 .mon__pick:focus-visible {
+  outline: none;
+}
+
+.mon__pick:focus-visible::after {
   outline: var(--focus-w) solid var(--focus);
   outline-offset: var(--focus-offset);
 }
@@ -132,10 +144,12 @@
   color: var(--danger-text);
 }
 
+/* Drawn over the tile's target, so a tap on the line still opens the number. */
 .mon__spark {
   position: relative;
   block-size: var(--space-8);
   margin-block-start: var(--space-1);
+  pointer-events: none;
 }
 
 .mon__svg {
@@ -171,6 +185,7 @@
 
 .mon__stamp {
   position: absolute;
+  pointer-events: none;
   inset-block-start: var(--space-3);
   inset-inline-end: var(--space-3);
   padding: var(--space-1) var(--space-2);

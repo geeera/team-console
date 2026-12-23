@@ -46,23 +46,12 @@ import {
 import { filter, map } from 'rxjs';
 import { ProjectSwitcher, ToastOutlet } from './deferred-ui';
 import { restoreScroll, type ScrollRestore } from './scroll-restore';
-import { shellAreaOf, type ShellArea } from './shell-location';
+import { areaTitleKeyOf, shellAreaOf } from './shell-location';
 
 interface LoadedNotices {
   readonly store: NoticesStore;
   readonly badgeTextOf: (count: number, format: (n: number) => string) => string;
 }
-
-/** The phone top bar's title per cross-project area; any other screen says the app's name. */
-const AREA_TITLES: Readonly<Partial<Record<ShellArea, string>>> = {
-  'needs-you': 'shell.needsYou',
-  notices: 'shell.notices',
-  decisions: 'shell.decisions',
-  overview: 'shell.overview',
-  analytics: 'shell.analytics',
-  limits: 'shell.limits',
-  settings: 'shell.settings',
-};
 
 /**
  * The frame around every screen: the Paper Desk sidebar on wide screens (pinned beside the page), a sticky top bar
@@ -167,7 +156,7 @@ export class AppShell {
   });
 
   /** What the phone top bar says: the project, the cross-project screen, or the app. */
-  protected readonly titleKey = computed(() => AREA_TITLES[this.area()] ?? 'app.name');
+  protected readonly titleKey = computed(() => areaTitleKeyOf(this.area()) ?? 'app.name');
 
   constructor() {
     const destroyRef = inject(DestroyRef);

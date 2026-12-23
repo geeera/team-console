@@ -337,7 +337,7 @@ test.describe('#1423 S8: the phone pass', () => {
     await press(
       isPhone(page)
         ? page.getByTestId('bar-settings')
-        : page.locator('nav').getByRole('button', { name: ru('shell.settings') }),
+        : page.locator('nav').getByRole('link', { name: ru('shell.settings') }),
     );
     await expect(page).toHaveURL(/\/settings$/);
     const settingsHeading = page.locator('h1.tc-page__title');

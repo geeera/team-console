@@ -74,7 +74,7 @@ const painted = (page: Page): Promise<boolean> =>
   page.evaluate(() => (window as unknown as { __ciPainted: { painted: boolean } }).__ciPainted.painted);
 
 async function leaveAndReturn(page: Page): Promise<void> {
-  await page.getByRole('button', { name: ru('shell.overview') }).click();
+  await page.getByRole('link', { name: ru('shell.overview') }).click();
   await expect(page).toHaveURL(/\/overview/);
   await page.goBack();
 }

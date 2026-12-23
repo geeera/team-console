@@ -164,14 +164,14 @@ describe('RunView (#1036)', () => {
     expect(view.text('run-now')).toContain('Команда сейчас не работает');
     expect(view.has('run-steps')).toBe(false);
     expect(view.has('run-last')).toBe(false);
-    expect(view.root.querySelector('h1')?.textContent).toContain('Команда');
+    expect(view.root.querySelector('h2')?.textContent).toContain('Команда');
     expect(view.text('orchestration-action')).toContain('Запустить команду');
   });
 
   it('#1423 O8: one header row — the view switch and Start beside the title, no second analytics link', async () => {
     const view = await render({ reads: [ok(orchestrationRunFixture())] });
     const row = view.root.querySelector('.run-view__heading-row') as HTMLElement;
-    expect(row.querySelector('h1')).not.toBeNull();
+    expect(row.querySelector('h2')).not.toBeNull();
     const tools = row.querySelector('.run-view__tools') as HTMLElement;
     expect(tools.querySelector('[data-testid="run-view-switch"]')).not.toBeNull();
     expect(tools.querySelector('[data-testid="orchestration-action"]')).not.toBeNull();

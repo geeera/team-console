@@ -29,7 +29,7 @@ import { Icon } from '@console/shared/ui';
       </p>
     } @else if (earlier().length > 0) {
       <section class="run-history" aria-labelledby="tc-run-history" data-testid="run-history">
-        <h2 id="tc-run-history" class="run-history__title">{{ 'run.history.title' | transloco }}</h2>
+        <h3 id="tc-run-history" class="run-history__title">{{ 'run.history.title' | transloco }}</h3>
         <ul class="run-history__list">
           @for (run of earlier(); track run.runId) {
             <li>

@@ -3,9 +3,9 @@
        links the project's analytics, so the run no longer repeats it. -->
   <header class="run-view__header">
     <div class="run-view__heading-row">
-      <h1 #heading id="tc-run-view-title" class="run-view__title" tabindex="-1">
+      <h2 #heading id="tc-run-view-title" class="run-view__title" tabindex="-1">
         {{ 'teamGraph.title' | transloco }}
-      </h1>
+      </h2>
       @if (run(); as story) { @if (phase() === 'waiting') {
       <span class="run-view__chip run-view__chip--warning" data-testid="run-chip">
         <tc-icon name="alert" size="sm" />{{ 'run.waiting.title' | transloco }}
@@ -132,9 +132,9 @@
   } @if (phase() === 'waiting') { @if (waitReason() === 'owner' || waitReason() === 'step-lost' ||
   !canManage()) {
   <section tc-callout tone="warning" class="run-view__waiting" role="alert" data-testid="run-waiting">
-    <h2 class="run-view__block-title">
+    <h3 class="run-view__block-title">
       <tc-icon name="alert" size="sm" />{{ 'run.waiting.title' | transloco }}
-    </h2>
+    </h3>
     @switch (waitReason()) { @case ('owner') {
     <p>{{ 'run.state.waiting' | transloco }}</p>
     <a tc-button variant="primary" data-testid="run-waiting-cta" [routerLink]="questionsLink()">
@@ -160,7 +160,7 @@
   </div>
   } @if (view() === 'steps' && tally(); as counts) {
   <section class="run-view__tally" data-testid="run-tally" aria-labelledby="tc-run-tally">
-    <h2 id="tc-run-tally" class="run-view__block-title">{{ 'run.tally.label' | transloco }}</h2>
+    <h3 id="tc-run-tally" class="run-view__block-title">{{ 'run.tally.label' | transloco }}</h3>
     <tc-meter [value]="counts.finished" [max]="counts.total" />
     <p class="run-view__note">
       {{ 'run.tally.text' | transloco : { running: counts.running, queued: counts.queued, finished:
@@ -171,7 +171,7 @@
   <tc-run-last-card [last]="last" />
   } @if (view() === 'steps' && story.steps.length > 0) {
   <section class="run-view__steps" aria-labelledby="tc-run-steps">
-    <h2 id="tc-run-steps" class="run-view__block-title">{{ 'run.steps.title' | transloco }}</h2>
+    <h3 id="tc-run-steps" class="run-view__block-title">{{ 'run.steps.title' | transloco }}</h3>
     <ol class="run-view__step-list" reversed data-testid="run-steps">
       @for (step of story.steps; track step.job.id; let index = $index) {
       <li [attr.value]="step.n">

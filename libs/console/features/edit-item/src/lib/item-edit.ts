@@ -33,8 +33,8 @@ interface PendingSave {
 }
 
 /**
- * Edit a task's title and details together (#409 §2.1): Save (⌘↩ / Ctrl+↩) or Cancel, which asks first when
- * something changed. What is typed is kept on the device per task (`PersistedStateStore.setTaskDraft`), so an Access
+ * Edit a task's title and details together (#409 §2.1): Save (⌘↩ / Ctrl+↩) or Cancel (or Escape), which asks first
+ * when something changed. What is typed is kept on the device per task (`PersistedStateStore.setTaskDraft`), so an Access
  * re-login or an iOS eviction never loses it, and a restored draft says when it was typed. The save is a `PATCH`
  * with `If-Match` on the version the edit started from: a newer version is a conflict that keeps the owner's text in
  * the fields, offers their version to read and "Save mine over it" (a new write on their version).
@@ -147,6 +147,17 @@ export class ItemEdit implements OnInit {
     if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
       event.preventDefault();
       void this.save();
+      return;
+    }
+    // Escape cancels the edit alone, asking first when something changed (#1517 P1-7). It stops here: the pane around
+    // the editor would close on it, and the CDK's overlay keyboard listener on the body would close the confirm it
+    // has just opened. An IME's Escape only ends the composition.
+    if (event.key === 'Escape' && !event.isComposing && !event.defaultPrevented) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!this.isSaving()) {
+        void this.cancel();
+      }
     }
   }
 

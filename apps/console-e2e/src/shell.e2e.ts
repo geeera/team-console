@@ -8,9 +8,9 @@ import { apiClient, archiveProject, seed } from './support/stack';
 
 const isPhone = (page: Page): boolean => (page.viewportSize()?.width ?? 0) < 900;
 
-/** A project's row in the switcher; its name may be followed by the Needs you badge. */
+/** A project's row in the switcher, a link (#1517); its name may be followed by the Needs you badge. */
 const projectRow = (scope: Locator, name: string): Locator =>
-  scope.getByRole('button', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|$)`) });
+  scope.getByRole('link', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|$)`) });
 
 /** The project switcher: the sidebar on a wide screen, the Projects sheet behind the top bar on the phone. */
 async function switchTo(page: Page, name: string): Promise<void> {

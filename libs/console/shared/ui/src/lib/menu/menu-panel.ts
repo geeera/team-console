@@ -55,6 +55,9 @@ let nextMenuId = 0;
  * The body of `Menu` (#409): `role="menu"` with `menuitem`s (or `menuitemradio`s for a picker). Focus goes to the
  * checked item, else the first one that can be picked; ↑ ↓ Home End move (wrapping), Enter or Space picks, Escape
  * closes without a change. An off item keeps its place and focus; picking it announces its reason instead.
+ *
+ * The items are one roving tab stop (#1517 P2-8): the one last focused has `tabindex="0"`, the rest `-1`. In the
+ * popover Tab closes the menu anyway; in the phone's sheet Tab moves between the list and «Закрыть» and back.
  */
 @Component({
   selector: 'tc-menu-panel',
@@ -66,6 +69,7 @@ let nextMenuId = 0;
     class: 'tc-menu',
     '[class.tc-menu--sheet]': 'isSheet',
     '(keydown)': 'onKeydown($event)',
+    '(focusin)': 'onFocusin($event)',
   },
 })
 export class MenuPanel {
@@ -77,9 +81,26 @@ export class MenuPanel {
   protected readonly id = `tc-menu-${nextMenuId++}`;
   /** The reason of the off item just picked, read out politely. */
   protected readonly announced = signal('');
+  /** The item that holds the list's one tab stop; `null` until the first focus lands. */
+  protected readonly activeKey = signal<string | null>(null);
 
   constructor() {
     afterNextRender(() => this.focusStart(), { injector: inject(Injector) });
+  }
+
+  protected itemKey(group: number, item: number): string {
+    return `${String(group)}-${String(item)}`;
+  }
+
+  protected onFocusin(event: FocusEvent): void {
+    const target = event.target;
+    const key =
+      target instanceof HTMLElement && target.classList.contains('tc-menu__item')
+        ? target.dataset['key']
+        : undefined;
+    if (key !== undefined) {
+      this.activeKey.set(key);
+    }
   }
 
   protected hintId(group: number, item: number): string {

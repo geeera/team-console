@@ -156,7 +156,7 @@ describe('TaskScreen', () => {
     expect(root.textContent).toContain('Загружаем задачу…');
     await answerLoad(http, ITEM);
     fixture.detectChanges();
-    expect(root.querySelector('h1')?.textContent?.trim()).toBe(ITEM.title);
+    expect(root.querySelector('h2')?.textContent?.trim()).toBe(ITEM.title);
     expect(root.querySelector('[data-testid="pick-status"]')?.getAttribute('aria-label')).toBe(
       'Статус: Одобрено',
     );
@@ -226,7 +226,7 @@ describe('TaskScreen', () => {
     const { fixture, root, http } = setup();
     await answerLoad(http, null);
     fixture.detectChanges();
-    expect(root.querySelector('[data-testid="task-not-found"] h1')?.textContent).toContain(
+    expect(root.querySelector('[data-testid="task-not-found"] h2')?.textContent).toContain(
       'Задачи #7 нет в team-console',
     );
   });

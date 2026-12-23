@@ -52,7 +52,8 @@ test('the window title, the iOS title and the shell mark name the environment', 
 
   await page.goto('/needs-you');
 
-  await expect(page).toHaveTitle(expected.name);
+  // The window title names the screen, then the app (#1517); the Home Screen keeps the app's name alone.
+  await expect(page).toHaveTitle(`${ru('shell.needsYou')} — ${expected.name}`);
   await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute(
     'content',
     expected.name,
