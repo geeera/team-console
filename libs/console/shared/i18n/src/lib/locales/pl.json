@@ -5248,9 +5248,12 @@
     "filter": {
       "project": "Projekt",
       "projectAll": "Wszystkie projekty",
+      "projectArchived": "W archiwum",
       "epic": "Epik",
       "epicAll": "Wszystkie epiki",
       "epicNone": "Bez epika",
+      "epicPartial": "Lista jest niepełna. Wybierz projekt, aby zobaczyć wszystkie jego epiki.",
+      "epicPartialProject": "Lista jest niepełna: brakuje części epików projektu.",
       "kind": "Rodzaj",
       "kindAll": "Wszystkie rodzaje",
       "epicReset": "Filtr epika zresetowany.",

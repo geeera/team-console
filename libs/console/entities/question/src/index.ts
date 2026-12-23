@@ -7,7 +7,6 @@ export {
   isQuestionsDto,
   needsYouViewOf,
   projectQuestionsOf,
-  safeGitHubUrl,
 } from './lib/question.model';
 export type {
   NeedsYouView,
