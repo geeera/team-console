@@ -3106,18 +3106,19 @@
       "pollFailing": "Sem conexão com o console, tentando de novo.",
       "copyAria": "Copiar o comando da etapa «{{step}}»",
       "region": "Comando da etapa «{{step}}»",
+      "copyAriaNote": "Copiar o comando da etapa «{{step}}»: {{note}}",
+      "regionNote": "Comando da etapa «{{step}}»: {{note}}",
       "entry": {
         "outdated": "Atualize o runner",
         "offline": "Runner offline",
         "signIn": "O runner precisa entrar no Claude",
         "noProjects": "O runner não tem projetos",
         "noRunner": "Conecte um runner",
-        "aria": "Runner não está pronto: {{label}}. Abrir ajuda",
-        "attention": "runner não está pronto"
+        "aria": "Runner não está pronto: {{label}}. Abrir ajuda"
       },
       "outdated": {
         "title": "Atualize o runner «{{name}}»",
-        "body": "Ele roda a versão {{version}}; o console exige {{minimum}} ou mais recente. Atualize no Terminal desse Mac: cerca de cinco minutos, com senha de administrador.",
+        "body": "Ele roda a versão {{version}}; o console exige {{minimum}} ou mais recente. Atualize no Terminal do Mac do runner: cerca de cinco minutos, com senha de administrador.",
         "why": "À mão, porque os arquivos do runner pertencem ao root: nem o runner nem uma tarefa podem substituí-los.",
         "needGh": "Você precisa do GitHub CLI (gh). Se ainda não entrou nele, execute gh auth login uma vez.",
         "arch": "Processador: {{arch}}, segundo o runner.",
@@ -3134,7 +3135,7 @@
           },
           "unpack": {
             "title": "2. Descompacte sobre a versão antiga",
-            "body": "Na mesma janela do Terminal. A última linha deve mostrar {{target}}."
+            "body": "Na mesma janela do Terminal. O comando verifica o arquivo de novo e só o descompacta se as duas verificações passarem. A última linha deve mostrar {{target}}."
           },
           "moveService": {
             "title": "3. Passe o serviço para a nova versão",
@@ -3196,7 +3197,8 @@
       "fixed": {
         "title": "O runner «{{name}}» está pronto",
         "body": "Ele está online e pode receber tarefas.",
-        "bodyVersion": "Ele está online com a versão {{version}} e pode receber tarefas."
+        "bodyVersion": "Ele está online com a versão {{version}} e pode receber tarefas.",
+        "bodyVersionAtLeast": "Ele está online com a versão {{version}} ou mais recente e pode receber tarefas."
       },
       "noRunner": {
         "lead": "Não há runner nesta conta, então as tarefas não rodam. Conecte uma máquina — leva alguns minutos."

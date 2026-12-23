@@ -3106,18 +3106,19 @@
       "pollFailing": "Sin conexión con la consola, reintentando.",
       "copyAria": "Copiar el comando del paso «{{step}}»",
       "region": "Comando del paso «{{step}}»",
+      "copyAriaNote": "Copiar el comando del paso «{{step}}»: {{note}}",
+      "regionNote": "Comando del paso «{{step}}»: {{note}}",
       "entry": {
         "outdated": "Actualice el runner",
         "offline": "Runner sin conexión",
         "signIn": "El runner necesita iniciar sesión en Claude",
         "noProjects": "El runner no tiene proyectos",
         "noRunner": "Conecte un runner",
-        "aria": "Runner no listo: {{label}}. Abrir ayuda",
-        "attention": "runner no listo"
+        "aria": "Runner no listo: {{label}}. Abrir ayuda"
       },
       "outdated": {
         "title": "Actualice el runner «{{name}}»",
-        "body": "Ejecuta la versión {{version}}; la consola necesita {{minimum}} o posterior. Actualícelo en el Terminal de ese Mac: unos cinco minutos, con contraseña de administrador.",
+        "body": "Ejecuta la versión {{version}}; la consola necesita {{minimum}} o posterior. Actualícelo en el Terminal del Mac del runner: unos cinco minutos, con contraseña de administrador.",
         "why": "A mano, porque los archivos del runner pertenecen a root: ni el runner ni una tarea pueden reemplazarlos.",
         "needGh": "Necesita GitHub CLI (gh). Si aún no ha iniciado sesión, ejecute una vez gh auth login.",
         "arch": "Procesador: {{arch}}, según el runner.",
@@ -3134,7 +3135,7 @@
           },
           "unpack": {
             "title": "2. Descomprímala sobre la versión anterior",
-            "body": "En la misma ventana del Terminal. La última línea debe mostrar {{target}}."
+            "body": "En la misma ventana del Terminal. El comando vuelve a comprobar el archivo y solo lo descomprime si ambas comprobaciones pasan. La última línea debe mostrar {{target}}."
           },
           "moveService": {
             "title": "3. Pase el servicio a la nueva versión",
@@ -3196,7 +3197,8 @@
       "fixed": {
         "title": "El runner «{{name}}» está listo",
         "body": "Está conectado y puede recibir tareas.",
-        "bodyVersion": "Está conectado con la versión {{version}} y puede recibir tareas."
+        "bodyVersion": "Está conectado con la versión {{version}} y puede recibir tareas.",
+        "bodyVersionAtLeast": "Está conectado con la versión {{version}} o posterior y puede recibir tareas."
       },
       "noRunner": {
         "lead": "No hay ningún runner en esta cuenta, así que las tareas no se ejecutan. Conecte una máquina: tarda unos minutos."

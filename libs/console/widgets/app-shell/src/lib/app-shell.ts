@@ -254,13 +254,13 @@ export class AppShell {
     }
   }
 
-  /** Rows are buttons (a RouterLink on the row host would add a second tab stop); the phone's Settings icon stays a link. */
   /** The entry was pressed: the help opens the current problem's dialog, and focus comes back to the entry. */
   protected openRunnerHelp(event: Event): void {
     const target = event.target instanceof Element ? event.target.closest<HTMLElement>('button') : null;
     this.runnerHelp.open(target);
   }
 
+  /** Rows are buttons (a RouterLink on the row host would add a second tab stop); the phone's Settings icon stays a link. */
   protected async go(url: string): Promise<void> {
     await this.router.navigateByUrl(url);
   }

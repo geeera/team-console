@@ -90,8 +90,9 @@
   <p class="help__fixed-line">
     <tc-icon name="check" />
     <span>
-      @if (current.subject.version; as version) { {{ 'runners.help.fixed.bodyVersion' | transloco: { version }
-      }} } @else { {{ 'runners.help.fixed.body' | transloco }} }
+      @if (current.subject.version; as version) { {{ (isInferredVersion(version) ?
+      'runners.help.fixed.bodyVersionAtLeast' : 'runners.help.fixed.bodyVersion') | transloco: { version } }}
+      } @else { {{ 'runners.help.fixed.body' | transloco }} }
     </span>
   </p>
 </section>
@@ -122,14 +123,15 @@
         {{ (step.id === 'status' && platform() === 'linux' ? key + 'Linux.body' : key + '.body') | transloco:
         { target: release().version ?? '', version: subject()?.version ?? '', name: subject()?.name ?? '' } }}
       </p>
-      @for (command of step.commands; track command.id) { @if (step.commands.length > 1) {
-      <p class="help__command-note">{{ key + '.commands.' + command.id | transloco }}</p>
+      @for (command of step.commands; track command.id) { @let note = step.commands.length > 1 ? (key +
+      '.commands.' + command.id | transloco) : null; @if (note !== null) {
+      <p class="help__command-note">{{ note }}</p>
       }
       <tc-copy-code
         [attr.data-testid]="'runner-help-command-' + command.id"
         [code]="command.code"
-        [regionLabel]="regionOf(title)"
-        [ariaLabel]="copyAriaOf(title)"
+        [regionLabel]="regionOf(title, note)"
+        [ariaLabel]="copyAriaOf(title, note)"
         [copyLabel]="'runners.enrol.copy' | transloco"
         [copiedLabel]="'runners.enrol.copied' | transloco"
         [failedNote]="'runners.enrol.copyFailed' | transloco"

@@ -27,7 +27,8 @@ describe('runner help commands (#1552)', () => {
           `--pattern SHA256SUMS && ${verify(tarball, '0.2.0')} && grep ' ${tarball}$' SHA256SUMS | shasum -a 256 -c`,
       ],
       [
-        `sudo tar -xzf ${tarball} --no-same-owner -C /usr/local/lib/team-console-runner && ` +
+        `${verify(tarball, '0.2.0')} && grep ' ${tarball}$' SHA256SUMS | shasum -a 256 -c && ` +
+          `sudo tar -xzf ${tarball} --no-same-owner -C /usr/local/lib/team-console-runner && ` +
           'sudo /usr/local/lib/team-console-runner/bin/team-console-runner version',
       ],
       [
@@ -48,6 +49,7 @@ describe('runner help commands (#1552)', () => {
     expect(download?.[0]).toContain(verify(tarball, '0.2.0'));
     expect(download?.[0]).toContain(`grep ' ${tarball}$' SHA256SUMS`);
     expect(unpack?.[0]).toContain(`sudo tar -xzf ${tarball} `);
+    expect(unpack?.[0]).toContain(verify(tarball, '0.2.0'));
     expect(download?.[0]).not.toContain('arm64');
   });
 
@@ -94,5 +96,28 @@ describe('runner help commands (#1552)', () => {
       ['sudo journalctl -u team-console-runner.service'],
       ['sudo systemctl restart team-console-runner.service'],
     ]);
+  });
+
+  it('never reaches sudo tar in a block without the attestation and the checksum earlier in that same chain', () => {
+    const blocks = (['arm64', 'x64'] as const).flatMap((arch) =>
+      ['0.1.0', '0.2.0', '0.3.1'].flatMap((current) =>
+        codesOf(macUpdateStepsOf('0.3.1', arch, current)).flat(),
+      ),
+    );
+    const unpacking = blocks.filter((block) => block.includes('sudo tar'));
+    expect(unpacking.length).toBeGreaterThan(0);
+    for (const block of blocks) {
+      const links = block.split(' && ');
+      const tarAt = links.findIndex((link) => link.startsWith('sudo tar'));
+      if (tarAt === -1) {
+        continue;
+      }
+      // `;`, `||` or a newline would let the tar run after a failed check.
+      expect(block).not.toMatch(/;|\|\||\n/);
+      const before = links.slice(0, tarAt);
+      const tarball = links[tarAt]?.split(' ')[3] ?? '';
+      expect(before.some((link) => link.startsWith(`gh attestation verify ${tarball} `))).toBe(true);
+      expect(before).toContain(`grep ' ${tarball}$' SHA256SUMS | shasum -a 256 -c`);
+    }
   });
 });

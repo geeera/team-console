@@ -10,6 +10,7 @@ import {
   RELEASE_SUMS_FILE,
   RUNNER_INSTALL_PREFIX,
   RUNNER_INSTALLED_LAUNCHER,
+  RUNNER_SMOKE_CHECK_SINCE,
   tarballNameOf,
   type MacReleasePlatform,
 } from '@shared/contracts';
@@ -37,11 +38,9 @@ export function macPlatformOf(arch: MacArch): MacReleasePlatform {
   return arch === 'arm64' ? 'darwin-arm64' : 'darwin-x64';
 }
 
-/** The first release with `self-check` (#634 PR 4): an older runner has no such command. */
-export const SELF_CHECK_SINCE = '0.2.0';
-
+/** Whether the runner's version has `self-check`: `RUNNER_SMOKE_CHECK_SINCE`, the same release as the smoke check. */
 export function hasSelfCheck(version: string): boolean {
-  const order = compareRunnerVersions(version, SELF_CHECK_SINCE);
+  const order = compareRunnerVersions(version, RUNNER_SMOKE_CHECK_SINCE);
   return order !== null && order >= 0;
 }
 
@@ -79,21 +78,39 @@ export const MAC_STATUS_COMMAND = `sudo launchctl print ${SERVICE} | grep -E 'st
 export const MAC_LOG_COMMAND = `sudo tail -n 30 ${RUNNER_LOG_PATH}`;
 export const LINUX_RESTART_COMMAND = `sudo systemctl restart ${LINUX_RUNNER_UNIT}`;
 
+/**
+ * The tarball's attestation, then its checksum against the release's sums: the head of every chain that reads the
+ * file, so a block pasted after a failed check never reaches the file (the check is never left to an earlier block).
+ */
+export function macVerifyCommandsOf(version: string, arch: MacArch): readonly string[] {
+  const tarball = tarballNameOf(version, macPlatformOf(arch));
+  return [
+    `gh ${attestationVerifyArgs(tarball, version).join(' ')}`,
+    `grep ' ${tarball}$' ${RELEASE_SUMS_FILE} | shasum -a 256 -c`,
+  ];
+}
+
 /** Step 1: a clean folder, the release's tarball and sums, its attestation, then its checksum — one chain. */
 export function macDownloadCommandOf(version: string, arch: MacArch): string {
   const tarball = tarballNameOf(version, macPlatformOf(arch));
   return [
     'cd "$(mktemp -d)"',
     `gh release download v${version} --repo ${RELEASE_REPOSITORY} --pattern '${tarball}' --pattern ${RELEASE_SUMS_FILE}`,
-    `gh ${attestationVerifyArgs(tarball, version).join(' ')}`,
-    `grep ' ${tarball}$' ${RELEASE_SUMS_FILE} | shasum -a 256 -c`,
+    ...macVerifyCommandsOf(version, arch),
   ].join(' && ');
 }
 
-/** Step 2, in the same Terminal window as step 1: unpack over the old files, then print the new version. */
+/**
+ * Step 2, in the same Terminal window as step 1 (the files are in its folder): the same two checks again, then
+ * unpack over the old files as root, then print the new version.
+ */
 export function macUnpackCommandOf(version: string, arch: MacArch): string {
   const tarball = tarballNameOf(version, macPlatformOf(arch));
-  return `sudo tar -xzf ${tarball} --no-same-owner -C ${RUNNER_INSTALL_PREFIX} && sudo ${RUNNER_INSTALLED_LAUNCHER} version`;
+  return [
+    ...macVerifyCommandsOf(version, arch),
+    `sudo tar -xzf ${tarball} --no-same-owner -C ${RUNNER_INSTALL_PREFIX}`,
+    `sudo ${RUNNER_INSTALLED_LAUNCHER} version`,
+  ].join(' && ');
 }
 
 export const MAC_PLAN_COMMAND = `sudo ${RUNNER_INSTALLED_LAUNCHER} install --backend user --dry-run`;

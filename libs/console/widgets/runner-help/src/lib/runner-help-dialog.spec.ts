@@ -175,12 +175,58 @@ describe('RunnerHelpDialog (#1552)', () => {
     helpSignal.set({ kind: 'healthy' });
     await settle();
     expect(title()).toBe('Раннер «Mac» готов');
-    expect(find('runner-help-fixed')?.textContent).toContain('с версией 0.2.0');
+    // 0.2.0 may be inferred from the smoke check: never stated as the exact version.
+    expect(find('runner-help-fixed')?.textContent).toContain('с версией 0.2.0 или новее');
     expect(find('runner-help-later')).toBeNull();
     expect(announce).toHaveBeenCalledWith('Раннер Mac готов к заданиям.', 'polite');
     expect(close).not.toHaveBeenCalled();
     find('runner-help-done')?.click();
     expect(close).toHaveBeenCalledWith({ kind: 'done' });
+  });
+
+  it('states a version past the inferred one as it is', async () => {
+    const { find, helpSignal, runners, settle } = await render({
+      release: { version: '0.3.0', minimumVersion: '0.3.0' },
+    });
+    runners.set([{ ...outdatedMac, belowMinimum: false, version: '0.3.0' }]);
+    helpSignal.set({ kind: 'healthy' });
+    await settle();
+    const text = find('runner-help-fixed')?.textContent ?? '';
+    expect(text).toContain('с версией 0.3.0');
+    expect(text).not.toContain('или новее');
+  });
+
+  it('gives every copy button and code region of a step a name of its own', async () => {
+    const outdated = await render();
+    const namesIn = (root: HTMLElement): { buttons: string[]; regions: string[] } => ({
+      buttons: Array.from(root.querySelectorAll('tc-copy-code button')).map(
+        (button) => button.getAttribute('aria-label') ?? '',
+      ),
+      regions: Array.from(root.querySelectorAll('tc-copy-code [role="region"]')).map(
+        (region) => region.getAttribute('aria-label') ?? '',
+      ),
+    });
+    const mac = namesIn(outdated.root);
+    expect(mac.buttons).toHaveLength(6);
+    expect(new Set(mac.buttons).size).toBe(mac.buttons.length);
+    expect(new Set(mac.regions).size).toBe(mac.regions.length);
+    expect(mac.regions).toHaveLength(mac.buttons.length);
+    expect(mac.buttons).toContain(
+      'Копировать команду шага «3. Переведите службу на новую версию»: Сначала план — эта команда ничего не меняет',
+    );
+    TestBed.resetTestingModule();
+    document.body.innerHTML = '';
+
+    const offline = await render({
+      help: { kind: 'offline', subject: runnerFixture({ online: false, version: '0.2.0' }), others: 0 },
+    });
+    const names = namesIn(offline.root);
+    expect(names.buttons).toHaveLength(5);
+    expect(new Set(names.buttons).size).toBe(names.buttons.length);
+    expect(new Set(names.regions).size).toBe(names.regions.length);
+    expect(names.buttons).toContain(
+      'Копировать команду шага «3. Перезапустите службу»: Если служба загружена',
+    );
   });
 
   it('swaps to another problem in place, records it and announces it; one with its own dialog gets «Открыть»', async () => {

@@ -97,6 +97,10 @@ test('below the minimum: the update commands for 0.1.0, «Позже», the entr
   );
   await expect(dialog.getByTestId('runner-help-command-download')).toContainText('darwin-arm64');
   await expect(dialog.getByTestId('runner-help-command-apply')).toContainText('sleep 5');
+  // The unpack block checks the file again itself: pasting it after a failed step 1 never reaches `sudo tar`.
+  await expect(dialog.getByTestId('runner-help-command-unpack')).toContainText(
+    /gh attestation verify .+ && grep .+ \| shasum -a 256 -c && sudo tar /,
+  );
   if (isMobile) {
     await expect(dialog.getByTestId('runner-help-phone-note')).toBeVisible();
   } else {
@@ -127,6 +131,10 @@ test('below the minimum: the update commands for 0.1.0, «Позже», the entr
     await claimCheck(api, old);
   });
   await expect(dialog.getByTestId('runner-help-fixed')).toBeVisible({ timeout: 20_000 });
+  // 0.2.0 is inferred from the smoke check, so it is never stated as the exact version.
+  await expect(dialog.getByTestId('runner-help-fixed')).toContainText(
+    ru('runners.help.fixed.bodyVersionAtLeast', { version: '0.2.0' }),
+  );
   await expect(
     dialog.getByRole('heading', { level: 2, name: ru('runners.help.fixed.title', { name: 'E2E Mac' }) }),
   ).toBeFocused();

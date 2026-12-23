@@ -1,7 +1,10 @@
 import { env } from 'cloudflare:test';
 import {
   DEFAULT_LIMIT_POLICY,
+  effectiveRunnerVersionOf,
   isAccountLimitsDto,
+  RUNNER_LIMITS_REPORT_MIN_VERSION,
+  RUNNER_SMOKE_CHECK_SINCE,
   type AccountLimitPolicyDto,
   type AccountLimitsDto,
   type LimitPolicyDto,
@@ -169,6 +172,20 @@ describe('GET /accounts/:id/limits', () => {
       .run();
     const [runner] = (await readLimits(owner)).runners;
     expect(runner).toMatchObject({ signIn: 'unknown', reports: false, windows: [], cap: { cap: null } });
+  });
+
+  it('judges `reports` on the effective version: a smoke-declaring 0.1.0 counts as 0.2.0, still below the release', async () => {
+    const owner = await seedSessionUser('owner');
+    const inferred = await runnerOf(owner, 'inferred', { local: true, maxConcurrency: 1, checks: ['smoke'] });
+    const current = await runnerOf(owner, 'current', { local: true, maxConcurrency: 1, checks: ['smoke'] });
+    await env.DB.prepare(`UPDATE runners SET version = ?2 WHERE id = ?1`).bind(inferred, '0.1.0').run();
+    await env.DB.prepare(`UPDATE runners SET version = ?2 WHERE id = ?1`)
+      .bind(current, RUNNER_LIMITS_REPORT_MIN_VERSION)
+      .run();
+    expect(effectiveRunnerVersionOf('0.1.0', { checks: ['smoke'] })).toBe(RUNNER_SMOKE_CHECK_SINCE);
+    const byId = new Map((await readLimits(owner)).runners.map((runner) => [runner.runnerId, runner]));
+    expect(byId.get(inferred)).toMatchObject({ reports: false });
+    expect(byId.get(current)).toMatchObject({ reports: true });
   });
 
   it('is the owner’s: a member gets 403, a stranger and the service identity 404, a bad zone 400', async () => {

@@ -51,7 +51,7 @@ import {
   SheetFooter,
   Spinner,
 } from '@console/shared/ui';
-import type { RunnerDto } from '@shared/contracts';
+import { RUNNER_SMOKE_CHECK_SINCE, type RunnerDto } from '@shared/contracts';
 import { agoOf } from './runner-help-ago';
 import { RunnerHelpMemory } from './runner-help-memory';
 import { RunnerHelpState } from './runner-help-state';
@@ -308,12 +308,28 @@ export class RunnerHelpDialog {
     this.stillSilent.set(this.view().kind === before && isWaitingView(this.view()));
   }
 
-  protected copyAriaOf(stepTitle: string): string {
-    return this.transloco.translate('runners.help.copyAria', { step: stepTitle });
+  /**
+   * A step with several copy blocks names each by its own note, so every copy button and code region has a name of
+   * its own (WCAG 2.4.6); the note's closing colon is dropped from the name.
+   */
+  protected copyAriaOf(stepTitle: string, note: string | null): string {
+    return note === null
+      ? this.transloco.translate('runners.help.copyAria', { step: stepTitle })
+      : this.transloco.translate('runners.help.copyAriaNote', { step: stepTitle, note: nameOfNote(note) });
   }
 
-  protected regionOf(stepTitle: string): string {
-    return this.transloco.translate('runners.help.region', { step: stepTitle });
+  protected regionOf(stepTitle: string, note: string | null): string {
+    return note === null
+      ? this.transloco.translate('runners.help.region', { step: stepTitle })
+      : this.transloco.translate('runners.help.regionNote', { step: stepTitle, note: nameOfNote(note) });
+  }
+
+  /**
+   * The list's version may be inferred from the smoke check (`effectiveRunnerVersionOf`): exactly that release could be
+   * any later one, so it is worded «или новее» rather than stated as fact.
+   */
+  protected isInferredVersion(version: string): boolean {
+    return version === RUNNER_SMOKE_CHECK_SINCE;
   }
 
   protected stepKey(view: HelpView, step: HelpStep): string {
@@ -361,3 +377,7 @@ export class RunnerHelpDialog {
 }
 
 let nextDialogId = 0;
+
+function nameOfNote(note: string): string {
+  return note.trim().replace(/[:：]$/u, '');
+}

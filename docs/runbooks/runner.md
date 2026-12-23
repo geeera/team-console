@@ -812,8 +812,20 @@ message points here. Update by hand, as an admin. The console builds these exact
 runner of the account is on the minimum, the runner help (#1552) opens with the release, the runner's processor and
 the right step 3 for its version, each step one copyable block. The steps below are the same commands:
 
-1. Download and verify the new tarball as in "Get a release and verify it".
-2. Run `sudo tar -xzf team-console-runner-<v>-<platform>.tar.gz --no-same-owner -C /usr/local/lib/team-console-runner`.
+1. In a fresh folder (`cd "$(mktemp -d)"`), download and verify the new tarball as in "Get a release and verify it".
+2. In the same folder, check it again and extract it only if both checks pass, as one `&&` chain, so a failed
+   check stops the `sudo tar` (never run `sudo tar` on its own after a step 1 that failed):
+
+   ```sh
+   gh attestation verify team-console-runner-<v>-<platform>.tar.gz --repo geeera/team-console \
+     --signer-workflow github.com/geeera/team-console/.github/workflows/release-runner.yml \
+     --source-ref refs/tags/v<v> --deny-self-hosted-runners \
+   && grep ' team-console-runner-<v>-<platform>.tar.gz$' SHA256SUMS | shasum -a 256 -c \
+   && sudo tar -xzf team-console-runner-<v>-<platform>.tar.gz --no-same-owner -C /usr/local/lib/team-console-runner \
+   && sudo /usr/local/lib/team-console-runner/bin/team-console-runner version
+   ```
+
+   The console's step 2 is this chain (with the full `gh attestation verify` flags of step 1).
 3. Run `sudo launchctl kickstart -k system/com.team-console.runner`.
 4. Run the manual check below again.
 

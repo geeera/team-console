@@ -699,16 +699,21 @@ export function isRunnerVersionBelow(version: string, minimum: string | null): b
 }
 
 /**
- * The first release whose claim declares the smoke check (#1059): 0.1.0 never declares one. `runners.version` is
- * written at enrolment only, so a runner updated by hand still shows its enrolment version (#1552); its declaration
- * says it runs this release or a later one.
+ * The first release whose claim declares the smoke check (#1059) and that has `self-check` (#634 PR 4): 0.1.0 has
+ * neither. `runners.version` is written at enrolment only, so a runner updated by hand still shows its enrolment
+ * version (#1552); its declaration says it runs this release or a later one. The one threshold for both, so the
+ * console's inferred version and the help's `self-check` step cannot disagree.
  */
 export const RUNNER_SMOKE_CHECK_SINCE = '0.2.0';
 
 /**
- * The version the console shows and judges for a runner (#1552): the stored one, raised to `RUNNER_SMOKE_CHECK_SINCE`
- * when it is below that and the runner declares the smoke check. A label that is not SemVer is kept as it is. A
- * display and minimum-version input only: the claim and placement never read it.
+ * The version the console shows for a runner (#1552): the stored one, raised to `RUNNER_SMOKE_CHECK_SINCE` when it is
+ * below that and the runner declares the smoke check. A label that is not SemVer is kept as it is.
+ *
+ * Inferred from what the runner itself declares, so it can outlive a downgrade (a declaration the runner no longer
+ * makes is not seen until its next claim) and proves nothing. For display and advice only (`belowMinimum`, the runner
+ * help, `reports` on «Лимиты»): never authorise with it and never enforce a minimum with it. The claim, placement and
+ * every admission never read it.
  */
 export function effectiveRunnerVersionOf(
   version: string,

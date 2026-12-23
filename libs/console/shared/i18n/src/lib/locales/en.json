@@ -3106,18 +3106,19 @@
       "pollFailing": "Can't reach the console, retrying.",
       "copyAria": "Copy the command of step «{{step}}»",
       "region": "Command of step «{{step}}»",
+      "copyAriaNote": "Copy the command of step «{{step}}»: {{note}}",
+      "regionNote": "Command of step «{{step}}»: {{note}}",
       "entry": {
         "outdated": "Update the runner",
         "offline": "Runner offline",
         "signIn": "Runner needs Claude sign-in",
         "noProjects": "Runner has no projects",
         "noRunner": "Connect a runner",
-        "aria": "Runner not ready: {{label}}. Open help",
-        "attention": "runner not ready"
+        "aria": "Runner not ready: {{label}}. Open help"
       },
       "outdated": {
         "title": "Update runner «{{name}}»",
-        "body": "It runs version {{version}}; the console needs {{minimum}} or later. Update it in Terminal on that Mac: about five minutes, with an administrator password.",
+        "body": "It runs version {{version}}; the console needs {{minimum}} or later. Update it in Terminal on the runner's Mac: about five minutes, with an administrator password.",
         "why": "By hand because the runner's files belong to root: neither the runner nor a job can replace them.",
         "needGh": "You need the GitHub CLI (gh). If you haven't signed in to it yet, run gh auth login once.",
         "arch": "Processor: {{arch}}, as the runner reported.",
@@ -3134,7 +3135,7 @@
           },
           "unpack": {
             "title": "2. Unpack it over the old version",
-            "body": "In the same Terminal window. The last line should print {{target}}."
+            "body": "In the same Terminal window. The command checks the file again and unpacks it only if both checks pass. The last line should print {{target}}."
           },
           "moveService": {
             "title": "3. Move the service to the new version",
@@ -3196,7 +3197,8 @@
       "fixed": {
         "title": "Runner «{{name}}» is ready",
         "body": "It's online and can take jobs.",
-        "bodyVersion": "It's online with version {{version}} and can take jobs."
+        "bodyVersion": "It's online with version {{version}} and can take jobs.",
+        "bodyVersionAtLeast": "It's online with version {{version}} or later and can take jobs."
       },
       "noRunner": {
         "lead": "There's no runner in this account, so jobs don't run. Connect a machine — it takes a few minutes."

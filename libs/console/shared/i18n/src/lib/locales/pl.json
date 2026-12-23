@@ -3106,18 +3106,19 @@
       "pollFailing": "Brak połączenia z konsolą, ponawiamy.",
       "copyAria": "Kopiuj polecenie kroku „{{step}}”",
       "region": "Polecenie kroku „{{step}}”",
+      "copyAriaNote": "Kopiuj polecenie kroku „{{step}}”: {{note}}",
+      "regionNote": "Polecenie kroku „{{step}}”: {{note}}",
       "entry": {
         "outdated": "Zaktualizuj runner",
         "offline": "Runner offline",
         "signIn": "Runner wymaga logowania do Claude",
         "noProjects": "Runner nie ma projektów",
         "noRunner": "Podłącz runner",
-        "aria": "Runner nie jest gotowy: {{label}}. Otwórz pomoc",
-        "attention": "runner nie jest gotowy"
+        "aria": "Runner nie jest gotowy: {{label}}. Otwórz pomoc"
       },
       "outdated": {
         "title": "Zaktualizuj runner „{{name}}”",
-        "body": "Działa w wersji {{version}}; konsola wymaga co najmniej {{minimum}}. Zaktualizuj go w Terminalu na tym Macu: około pięciu minut, potrzebne hasło administratora.",
+        "body": "Działa w wersji {{version}}; konsola wymaga co najmniej {{minimum}}. Zaktualizuj go w Terminalu na Macu runnera: około pięciu minut, potrzebne hasło administratora.",
         "why": "Ręcznie, bo pliki runnera należą do roota: ani runner, ani zadanie nie mogą ich podmienić.",
         "needGh": "Potrzebne jest GitHub CLI (gh). Jeśli jeszcze się w nim nie logowałeś, raz uruchom gh auth login.",
         "arch": "Procesor: {{arch}}, według runnera.",
@@ -3134,7 +3135,7 @@
           },
           "unpack": {
             "title": "2. Rozpakuj je na starą wersję",
-            "body": "W tym samym oknie Terminala. Ostatni wiersz powinien wypisać {{target}}."
+            "body": "W tym samym oknie Terminala. Polecenie ponownie sprawdza plik i rozpakowuje go tylko wtedy, gdy obie kontrole przejdą. Ostatni wiersz powinien wypisać {{target}}."
           },
           "moveService": {
             "title": "3. Przełącz usługę na nową wersję",
@@ -3196,7 +3197,8 @@
       "fixed": {
         "title": "Runner „{{name}}” jest gotowy",
         "body": "Jest online i może przyjmować zadania.",
-        "bodyVersion": "Jest online w wersji {{version}} i może przyjmować zadania."
+        "bodyVersion": "Jest online w wersji {{version}} i może przyjmować zadania.",
+        "bodyVersionAtLeast": "Jest online w wersji {{version}} lub nowszej i może przyjmować zadania."
       },
       "noRunner": {
         "lead": "Na koncie nie ma runnera, więc zadania się nie wykonują. Podłącz maszynę — to zajmie kilka minut."

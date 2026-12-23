@@ -64,7 +64,7 @@ function helpStory(
       }),
     ],
     render: () => ({
-      template: `<div style="max-width: var(--sheet-dialog-w); display: grid; gap: var(--space-4)"><h2>{{ title() }}</h2><tc-runner-help-dialog /></div>`,
+      template: `<div style="max-width: var(--sheet-dialog-w); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4)"><h2>{{ title() }}</h2><tc-runner-help-dialog /></div>`,
       props: { title: data.title },
     }),
   };

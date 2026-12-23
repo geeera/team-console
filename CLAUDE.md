@@ -1014,9 +1014,12 @@ minimum) → `offline` → `sign-in` (online, newest `lastCheck` a `credential-*
 the most recently seen of the filtered runners. The API adds `RunnerDto.lastCheck` (newest finished check,
 `RunnerChecksRepo.latestFinishedOf`, one query) and `RunnerListDto.pullProjects`; `effectiveRunnerVersionOf` raises a
 stored version below 0.2.0 that declares the smoke check to 0.2.0 on the runner list, `/runner/self` and the limits
-read (the runner reporting its own version is a follow-up). The commands are pure strings in
-`runner-help-commands.ts` from contract constants, release and arch checked before they enter one. The shell reads
-only `RunnerHelpEntry` (sidebar row above «Добавить проект», a top-bar action on the phone); the controller, dialog
+read, for display and advice only, never to authorise or enforce a minimum (the runner reporting its own version is a
+follow-up). The commands are pure strings in
+`runner-help-commands.ts` from contract constants, release and arch checked before they enter one; every block that
+runs `sudo tar` starts with the attestation and checksum (`macVerifyCommandsOf`), and a spec holds it. The shell reads
+only `RunnerHelpEntry` (sidebar row above «Добавить проект», the phone top bar's last action, so it folds after
+Notices and Settings, with no `tcActionAttention`); the controller, dialog
 and `RunnerSetupFlow` (the add-runner composition, shared with Settings › Runners) are `@console/widgets/runner-help`,
 started lazily by `provideRunnerHelp()`. It opens by itself only for an owner, after a successful read, on a quiet page
 (no sheet, no draft, no install card, not `/settings/runners`, `/settings/projects/:slug` or `#add-project`), and

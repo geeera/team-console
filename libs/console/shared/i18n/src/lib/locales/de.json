@@ -3106,18 +3106,19 @@
       "pollFailing": "Keine Verbindung zur Konsole, neuer Versuch läuft.",
       "copyAria": "Befehl von Schritt „{{step}}“ kopieren",
       "region": "Befehl von Schritt „{{step}}“",
+      "copyAriaNote": "Befehl von Schritt „{{step}}“ kopieren: {{note}}",
+      "regionNote": "Befehl von Schritt „{{step}}“: {{note}}",
       "entry": {
         "outdated": "Runner aktualisieren",
         "offline": "Runner offline",
         "signIn": "Runner braucht Claude-Anmeldung",
         "noProjects": "Runner hat keine Projekte",
         "noRunner": "Runner verbinden",
-        "aria": "Runner nicht bereit: {{label}}. Hilfe öffnen",
-        "attention": "Runner nicht bereit"
+        "aria": "Runner nicht bereit: {{label}}. Hilfe öffnen"
       },
       "outdated": {
         "title": "Runner „{{name}}“ aktualisieren",
-        "body": "Er läuft mit Version {{version}}; die Konsole braucht mindestens {{minimum}}. Aktualisieren Sie ihn im Terminal auf diesem Mac: etwa fünf Minuten, mit Administratorpasswort.",
+        "body": "Er läuft mit Version {{version}}; die Konsole braucht mindestens {{minimum}}. Aktualisieren Sie ihn im Terminal auf dem Mac des Runners: etwa fünf Minuten, mit Administratorpasswort.",
         "why": "Von Hand, weil die Dateien des Runners root gehören: weder der Runner noch ein Auftrag kann sie ersetzen.",
         "needGh": "Sie brauchen die GitHub CLI (gh). Falls Sie dort noch nicht angemeldet sind, führen Sie einmal gh auth login aus.",
         "arch": "Prozessor: {{arch}}, laut Runner.",
@@ -3134,7 +3135,7 @@
           },
           "unpack": {
             "title": "2. Über die alte Version entpacken",
-            "body": "Im selben Terminalfenster. Die letzte Zeile sollte {{target}} ausgeben."
+            "body": "Im selben Terminalfenster. Der Befehl prüft die Datei erneut und entpackt sie nur, wenn beide Prüfungen bestehen. Die letzte Zeile sollte {{target}} ausgeben."
           },
           "moveService": {
             "title": "3. Dienst auf die neue Version umstellen",
@@ -3196,7 +3197,8 @@
       "fixed": {
         "title": "Runner „{{name}}“ ist bereit",
         "body": "Er ist online und kann Aufträge annehmen.",
-        "bodyVersion": "Er ist mit Version {{version}} online und kann Aufträge annehmen."
+        "bodyVersion": "Er ist mit Version {{version}} online und kann Aufträge annehmen.",
+        "bodyVersionAtLeast": "Er ist mit Version {{version}} oder neuer online und kann Aufträge annehmen."
       },
       "noRunner": {
         "lead": "In diesem Konto gibt es keinen Runner, daher laufen keine Aufträge. Verbinden Sie eine Maschine — das dauert ein paar Minuten."

@@ -136,20 +136,7 @@
          pinned New task and Commands fold, Commands first, before the name would be cut. -->
     <tc-action-bar #bar compact foldPinned class="shell__bar-actions">
       <ng-container [ngTemplateOutlet]="screenAction()" [ngTemplateOutletInjector]="bar.outletInjector" />
-      @if (runnerHelpLabel(); as label) {
-      <button
-        tc-icon-button
-        type="button"
-        data-testid="bar-runner-help"
-        tcActionIcon="server"
-        [tcAction]="label | transloco"
-        [tcActionAttention]="'runners.help.entry.attention' | transloco"
-        [attr.aria-label]="'runners.help.entry.aria' | transloco: { label: label | transloco }"
-        (click)="openRunnerHelp($event)"
-      >
-        <tc-icon name="server" size="lg" />
-      </button>
-      } @if (showsNotices()) {
+      @if (showsNotices()) {
       <a
         tc-icon-button
         class="shell__notices"
@@ -189,6 +176,22 @@
       >
         <tc-icon name="settings" size="lg" />
       </a>
+      @if (runnerHelpLabel(); as label) {
+      <!-- #1552: last, so it stays in the bar longest (unpinned actions fold from the left: Notices, then Settings).
+           It sets no tcActionAttention: the «Ещё» dot stays the notices' mark. -->
+      <button
+        tc-icon-button
+        class="shell__runner-help"
+        type="button"
+        data-testid="bar-runner-help"
+        tcActionIcon="server"
+        [tcAction]="label | transloco"
+        [attr.aria-label]="'runners.help.entry.aria' | transloco: { label: label | transloco }"
+        (click)="openRunnerHelp($event)"
+      >
+        <tc-icon name="server" size="lg" />
+      </button>
+      }
     </tc-action-bar>
   </span>
 </header>
