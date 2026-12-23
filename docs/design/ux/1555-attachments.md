@@ -26,7 +26,8 @@ called «Снимок экрана 23.12.2026 14-05.png».
 
 ## A file row
 
-Thumbnail or type icon, name (cut in the middle so the extension stays), size, state, one action.
+Type icon, name (cut in the middle so the extension stays), size, state, one action. An image's thumbnail replaces the icon once
+the file is ready: it is drawn from the console's own address, so the page's security policy needs no `blob:` source.
 
 | State | Shown | Action |
 | ----- | ----- | ------ |
@@ -47,6 +48,8 @@ Send stay visible above the keyboard. Buttons are at least 44 px.
 - «Хранилище заполнено: занято 2 ГБ из 2 ГБ. Удалите ненужные файлы»
 - «Файл пустой»
 - «Слишком много загрузок подряд. Попробуйте через 12 мин»
+- «На сегодня лимит загрузок исчерпан. Попробуйте завтра» (the environment's daily budget; viewing says «Файлы сегодня больше
+  не открываются: исчерпан дневной лимит»)
 - «Не удалось проверить файл. Загрузите его ещё раз»
 - Offline: rows wait, with «Нет сети. Загрузка продолжится, когда связь вернётся».
 
