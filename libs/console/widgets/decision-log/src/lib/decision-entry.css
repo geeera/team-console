@@ -58,6 +58,12 @@
   font: var(--type-meta);
 }
 
+/* The edit date's hover label hangs over its own chip. */
+.entry__edited {
+  position: relative;
+  display: inline-flex;
+}
+
 .entry__time {
   color: var(--text);
   font-family: var(--font-mono);

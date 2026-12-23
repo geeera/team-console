@@ -40,19 +40,22 @@
 
   <div class="byname">
     <button
+      tc-button
+      variant="quiet"
+      block
+      wrap
       type="button"
       class="byname__toggle"
       data-testid="by-name-toggle"
       aria-controls="repos-by-name"
+      aria-describedby="repos-by-name-lead"
       [attr.aria-expanded]="byNameOpen()"
       (click)="toggleByName()"
     >
-      <span class="byname__text">
-        <span class="byname__title">{{ 'overview.repos.byName' | transloco }}</span>
-        <span class="byname__lead">{{ 'overview.repos.byNameLead' | transloco }}</span>
-      </span>
-      <tc-icon name="chevron-down" class="byname__chevron" />
+      {{ 'overview.repos.byName' | transloco }}
+      <tc-icon name="chevron-down" class="tc-disclosure-chevron" />
     </button>
+    <p id="repos-by-name-lead" class="byname__lead">{{ 'overview.repos.byNameLead' | transloco }}</p>
     <div id="repos-by-name" class="byname__panel" [hidden]="!byNameOpen()">
       @if (byNameOpen()) {
       <tc-add-project-form embedded />

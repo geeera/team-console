@@ -23,12 +23,12 @@ import {
   DECISION_SEARCH_DEBOUNCE_MS,
   decisionDayGroupsOf,
   decisionFiltersOf,
-  DecisionLogApi,
   DecisionLogStore,
   decisionQueryParamsOf,
   epicChoiceOf,
   epicChoicesOf,
   epicChoiceValueOf,
+  EpicFacets,
   hasDecisionFilters,
   NO_DECISION_FILTERS,
   searchTermsOf,
@@ -37,7 +37,7 @@ import {
 } from '@console/entities/decision-log';
 import { DecisionImportBanner, DecisionImportStore } from '@console/features/import-decisions';
 import { ProjectsStore } from '@console/entities/project';
-import { accountWideRoleOf, RunnersStore } from '@console/entities/runner';
+import { accountWideRoleOf, projectAccountRoleOf, RunnersStore } from '@console/entities/runner';
 import { canMarkSuperseded, type SupersedeMarked } from '@console/features/supersede-decision';
 import {
   localDayOf,
@@ -64,9 +64,9 @@ import {
   DECISION_LOG_NO_EPIC,
   DECISION_LOG_NO_KIND,
   DECISION_LOG_QUERY_MAX,
-  type DecisionLogEpicsDto,
   type DecisionLogEntryDto,
   type OwnerCategory,
+  type ProjectDto,
 } from '@shared/contracts';
 import { DecisionEntry } from './decision-entry';
 import { shownFilterValueOf } from './filter-chip';
@@ -108,6 +108,7 @@ function sameFilters(a: DecisionLogFilters, b: DecisionLogFilters): boolean {
     StateBlock,
     TranslocoPipe,
   ],
+  providers: [EpicFacets],
   templateUrl: './decision-log.html',
   styleUrl: './decision-log.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -115,7 +116,7 @@ function sameFilters(a: DecisionLogFilters, b: DecisionLogFilters): boolean {
 export class DecisionLog {
   protected readonly queryMax = DECISION_LOG_QUERY_MAX;
   protected readonly store = inject(DecisionLogStore);
-  private readonly decisionApi = inject(DecisionLogApi);
+  private readonly epicFacets = inject(EpicFacets);
   private readonly errorHandler = inject(ErrorHandler);
   /** The owner's import state: the empty state offers the import until it is done (#1327 S4). */
   protected readonly imports = inject(DecisionImportStore);
@@ -159,9 +160,13 @@ export class DecisionLog {
   protected readonly terms = computed(() => searchTermsOf(this.store.filters().q));
   protected readonly hasFilters = computed(() => hasDecisionFilters(this.filters()));
   protected readonly groups = computed(() => decisionDayGroupsOf(this.store.entries()));
-  protected readonly projectOptions = computed(() =>
-    [...this.projects.active()].sort((a, b) => a.displayName.localeCompare(b.displayName)),
-  );
+  /**
+   * The archived projects (#1481): the log is history, so they stay filterable and named here although the rest of the
+   * console no longer lists them. A failed read leaves the active ones and is asked again on return.
+   */
+  private readonly archived = signal<readonly ProjectDto[]>([]);
+  private readonly archivedRead = signal<'pending' | 'done' | 'failed'>('pending');
+  private readonly allProjects = computed(() => [...this.projects.active(), ...this.archived()]);
   /** Unknown role: the kinds both roles may filter on, plus the URL's own, so the picker can show it. */
   protected readonly kindOptions = computed((): readonly OwnerCategory[] => {
     const viewer = this.viewer();
@@ -175,13 +180,11 @@ export class DecisionLog {
   });
   /** Epics the loaded entries named, per project: the choices until (or if never) the facets answer. */
   private readonly seenEpics = signal<ReadonlyMap<string, ReadonlySet<number>>>(new Map());
-  /** `GET /api/v1/decisions/epics` (#1445): every visible epic with its key and title, by project. */
-  private readonly epicFacets = signal<DecisionLogEpicsDto | null>(null);
   private readonly epicGroups = computed(() => {
     const { project, epic } = this.filters();
-    const projects = this.projects.active();
+    const projects = this.allProjects();
     return epicChoicesOf({
-      facets: this.epicFacets(),
+      facets: this.epicFacets.of(project),
       seen: this.seenEpics(),
       project,
       epic: typeof epic === 'number' ? epic : null,
@@ -209,17 +212,40 @@ export class DecisionLog {
     return this.transloco.translate('ui.select.all');
   }
   /** The three filter pickers: «all» is `''`, the one value a filter cannot hold. */
-  protected readonly projectChoices = computed((): readonly SelectOption[] => {
-    this.lang();
-    return [
-      { value: '', label: this.transloco.translate('decisions.filter.projectAll'), short: this.allShort() },
-      ...this.projectOptions().map((project) => ({ value: project.slug, label: project.displayName })),
-    ];
-  });
-  /** The project chip's value: «Все» for a `?project=` the list does not hold (#1439), the filter left as it is. */
-  protected readonly projectChipValue = computed(() =>
-    shownFilterValueOf(this.filters().project, this.projectChoices()),
+  protected readonly projectPicker = computed(
+    (): { options: readonly SelectOption[]; groups: readonly SelectGroup[] | null } => {
+      this.lang();
+      const optionsOf = (projects: readonly ProjectDto[]): readonly SelectOption[] =>
+        [...projects]
+          .sort((a, b) => a.displayName.localeCompare(b.displayName))
+          .map((project) => ({ value: project.slug, label: project.displayName }));
+      const active: readonly SelectOption[] = [
+        { value: '', label: this.transloco.translate('decisions.filter.projectAll'), short: this.allShort() },
+        ...optionsOf(this.projects.active()),
+      ];
+      const archived = optionsOf(this.archived());
+      return {
+        options: [...active, ...archived],
+        groups:
+          archived.length === 0
+            ? null
+            : [
+                { options: active },
+                { label: this.transloco.translate('decisions.filter.projectArchived'), options: archived },
+              ],
+      };
+    },
   );
+  /**
+   * The project chip's value: «Все» for a `?project=` the list does not hold (#1439), the filter left as it is. Kept
+   * as asked until the archived projects are read, so one of them never flashes «Все» first.
+   */
+  protected readonly projectChipValue = computed(() => {
+    const { project } = this.filters();
+    return this.archivedRead() === 'pending'
+      ? (project ?? '')
+      : shownFilterValueOf(project, this.projectPicker().options);
+  });
   /**
    * «Все эпики», «Без эпика», then the epics: with a project chosen its own, flat; otherwise one group per project
    * (UX §5.2), each value carrying its project, since an epic number means nothing without one.
@@ -227,19 +253,33 @@ export class DecisionLog {
   protected readonly epicPicker = computed(
     (): { options: readonly SelectOption[]; groups: readonly SelectGroup[] | null } => {
       this.lang();
+      const { project } = this.filters();
+      // Said on the first option, which the keyboard and a screen reader reach, unlike a line below the list (#1482).
+      const partial = this.epicFacets.isTruncated(project)
+        ? {
+            hint: this.transloco.translate(
+              project === null ? 'decisions.filter.epicPartial' : 'decisions.filter.epicPartialProject',
+            ),
+          }
+        : {};
       const fixed: readonly SelectOption[] = [
-        { value: '', label: this.transloco.translate('decisions.filter.epicAll'), short: this.allShort() },
+        {
+          value: '',
+          label: this.transloco.translate('decisions.filter.epicAll'),
+          short: this.allShort(),
+          ...partial,
+        },
         { value: this.noEpic, label: this.transloco.translate('decisions.filter.epicNone') },
       ];
       const groups = this.epicGroups();
-      if (this.filters().project !== null) {
+      if (project !== null) {
         const epics = groups[0]?.epics ?? [];
         return {
           options: [...fixed, ...epics.map((epic) => ({ value: String(epic.number), label: epic.label }))],
           groups: null,
         };
       }
-      const names = new Map(this.projectOptions().map((row) => [row.slug, row.displayName]));
+      const names = new Map(this.allProjects().map((row) => [row.slug, row.displayName]));
       const projectGroups = groups.map((group) => ({
         label: names.get(group.project) ?? group.project,
         options: group.epics.map((epic) => ({
@@ -274,9 +314,16 @@ export class DecisionLog {
 
   constructor() {
     void this.projects.ready();
-    void this.loadEpicFacets();
+    void this.readArchived();
+    void this.epicFacets.load();
     void this.runners.ready();
     const destroyRef = inject(DestroyRef);
+    effect(() => {
+      const { project } = this.filters();
+      if (project !== null && this.epicFacets.isTruncated(project)) {
+        untracked(() => void this.epicFacets.complete(project));
+      }
+    });
     let watchesImports = false;
     effect(() => {
       // Owner only: a member's read of a project's import would be a 403 per project.
@@ -322,6 +369,7 @@ export class DecisionLog {
     const onReturn = (): void => {
       if (this.document.visibilityState === 'visible') {
         void this.store.refresh();
+        this.retryScope();
       }
     };
     this.document.addEventListener('visibilitychange', onReturn);
@@ -334,6 +382,15 @@ export class DecisionLog {
       }
       this.arrival?.clear();
     });
+  }
+
+  /**
+   * Whose words an entry shows (#1478): the reader's role in the entry's own account, not the account-wide one, so an
+   * owner of one account who is a member of another reads «Слова владельца» there.
+   */
+  protected viewerOf(entry: DecisionLogEntryDto): DecisionLogViewer {
+    const accountId = this.allProjects().find((project) => project.slug === entry.project.slug)?.accountId;
+    return projectAccountRoleOf(this.runners.memberships(), accountId);
   }
 
   /** Only a loaded owner of the entry's own account may mark it «Заменено» (#1441); the API's 403 is the backstop. */
@@ -444,38 +501,64 @@ export class DecisionLog {
   }
 
   protected retry(): void {
+    this.retryScope();
     void this.read(this.filters(), this.focus());
   }
 
   protected retryRefresh(): void {
+    this.retryScope();
     void this.store.refresh();
   }
 
   protected async more(): Promise<void> {
     const first = await this.store.more();
     this.announceShown();
-    if (first !== null) {
-      this.afterRender(() => this.titleOf(first)?.focus());
-    }
+    this.focusAfterPage(first, () => this.store.entries().at(-1)?.id);
   }
 
   /** «Показать новее» (#1445): the newer page above a focused one; focus moves to its first entry. */
   protected async newer(): Promise<void> {
     const first = await this.store.newer();
     this.announceShown();
-    if (first !== null) {
-      this.afterRender(() => this.titleOf(first)?.focus());
-    }
+    this.focusAfterPage(first, () => this.store.entries()[0]?.id);
   }
 
   /**
-   * The epic facets, read once per visit. A failed read leaves the choices the entries name (the pre-#1445 picker);
-   * an answer of the wrong shape is a defect and goes to the ErrorHandler, an HTTP failure is the network's.
+   * Focus goes to the page's first new entry. A page of repeats alone adds none, and when it was the last one its
+   * button is gone too (#1478): focus that fell to `<body>` with it goes to `edge`, the list's end the button stood at.
    */
-  private async loadEpicFacets(): Promise<void> {
+  private focusAfterPage(first: number | null, edge: () => number | undefined): void {
+    this.afterRender(() => {
+      if (first !== null) {
+        this.titleOf(first)?.focus();
+        return;
+      }
+      const active = this.document.activeElement;
+      const id = edge();
+      if (id !== undefined && (active === null || active === this.document.body)) {
+        this.titleOf(id)?.focus();
+      }
+    });
+  }
+
+  /** What the screen's scope needs and a failed read left out: whose log this is (#1478) and the archived projects. */
+  private retryScope(): void {
+    if (this.runners.status() === 'error' && this.runners.memberships().length === 0) {
+      void this.runners.load();
+    }
+    if (this.archivedRead() === 'failed') {
+      void this.readArchived();
+    }
+  }
+
+  /** An HTTP failure is the network's (asked again on return); an answer of the wrong shape is a defect. */
+  private async readArchived(): Promise<void> {
     try {
-      this.epicFacets.set(await this.decisionApi.epics());
+      const registered = await this.projects.registered();
+      this.archived.set(registered.filter((project) => project.archivedAt !== null));
+      this.archivedRead.set('done');
     } catch (error: unknown) {
+      this.archivedRead.set('failed');
       if (!(error instanceof HttpErrorResponse)) {
         this.errorHandler.handleError(error);
       }

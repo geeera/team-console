@@ -84,10 +84,13 @@ test('a focused link opens the older entry’s page, «Показать нове
   // Fifty newer entries on the first press, the last six on the second.
   await newer.click();
   await expect(entries(page)).toHaveCount(51);
+  // Focus moves to the first new entry (#1478), not to <body> with the pressed button.
+  await expect(entries(page).first().getByRole('heading')).toBeFocused();
   await newer.click();
   await expect(entries(page)).toHaveCount(SCOPE_ROWS + 1);
   await expect(entries(page).first()).toContainText('Решение без вида по задаче');
   await expect(newer).toHaveCount(0);
+  await expect(entries(page).first().getByRole('heading')).toBeFocused();
 
   // A return to the tab reads the focused page again and keeps what «Показать новее» added.
   const reread = page.waitForResponse((response) => response.url().includes(`focus=${String(oldestId)}`));
