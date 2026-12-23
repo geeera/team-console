@@ -142,6 +142,14 @@ export const AUDIT_EVENT_KINDS = [
   'chat.sent',
   'chat.replied',
   'chat.woken',
+  // #1553: a chat action proposed by the `chat` job, run (at once as Tier A, or on the owner's confirmation), confirmed
+  // (`via: word|tap`), ended stale or dismissed. Details hold ids, enums, the item number and the matched work word
+  // (from a closed list), never the PM's text.
+  'chat.action-proposed',
+  'chat.action-executed',
+  'chat.action-confirmed',
+  'chat.action-stale',
+  'chat.action-dismissed',
   // #1102 (2-C): a runner registered or rotated a role key, an owner revoked one, and a review job's signed verdict was
   // recorded. Details hold ids and enums only, never key material, a signature or the verdict's text.
   'runner.role-key-registered',
