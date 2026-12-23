@@ -1832,7 +1832,8 @@
       "nextBtn": "Iniciar",
       "unknown": "GitHub no devolvió los sprints, así que estos comandos están desactivados. Actualice el estado para volver a intentarlo.",
       "unavailable": "No se pudo leer el sprint desde GitHub. No se ha cambiado nada; inténtelo de nuevo en un momento.",
-      "noperm": "GitHub no está conectado: conéctelo en Configuración y reintente. No se ha cambiado nada."
+      "noperm": "GitHub no está conectado: conéctelo en Configuración y reintente. No se ha cambiado nada.",
+      "trackerForbidden": "Solo un propietario de la cuenta del proyecto puede cambiar sus sprints. No se cambió nada."
     },
     "demo": {
       "title": "¿Mover la demo de {{sprint}}?",

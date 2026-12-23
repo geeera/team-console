@@ -1832,7 +1832,8 @@
       "nextBtn": "Rozpocznij",
       "unknown": "GitHub nie zwrócił sprintów, więc te polecenia są wyłączone. Po odświeżeniu statusu można spróbować ponownie.",
       "unavailable": "Nie udało się odczytać sprintu z GitHuba. Nic nie zmieniono; można spróbować za chwilę.",
-      "noperm": "GitHub nie jest połączony: należy połączyć go w ustawieniach i ponowić. Nic nie zmieniono."
+      "noperm": "GitHub nie jest połączony: należy połączyć go w ustawieniach i ponowić. Nic nie zmieniono.",
+      "trackerForbidden": "Sprinty projektu może zmieniać tylko właściciel jego konta. Nic nie zmieniono."
     },
     "demo": {
       "title": "Przenieść demo {{sprint}}?",

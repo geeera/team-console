@@ -1832,7 +1832,8 @@
       "nextBtn": "Iniciar",
       "unknown": "O GitHub não informou os sprints, então estes comandos estão desativados. Atualize o status para tentar de novo.",
       "unavailable": "Não foi possível ler o sprint no GitHub. Nada foi alterado; tente de novo daqui a pouco.",
-      "noperm": "O GitHub não está conectado: conecte-o nos Ajustes e tente de novo. Nada foi alterado."
+      "noperm": "O GitHub não está conectado: conecte-o nos Ajustes e tente de novo. Nada foi alterado.",
+      "trackerForbidden": "Só um proprietário da conta do projeto pode mudar os sprints dele. Nada foi alterado."
     },
     "demo": {
       "title": "Reagendar a demo de {{sprint}}?",

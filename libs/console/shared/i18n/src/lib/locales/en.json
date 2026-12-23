@@ -1832,7 +1832,8 @@
       "nextBtn": "Start",
       "unknown": "GitHub didn’t give the sprints, so these commands are off. Refresh the status to try again.",
       "unavailable": "Couldn’t read the sprint from GitHub. Nothing changed; try again in a moment.",
-      "noperm": "GitHub isn’t connected: connect it in Settings, then try again. Nothing changed."
+      "noperm": "GitHub isn’t connected: connect it in Settings, then try again. Nothing changed.",
+      "trackerForbidden": "Only an owner of the project's account can change its sprints. Nothing was changed."
     },
     "demo": {
       "title": "Move the {{sprint}} demo?",

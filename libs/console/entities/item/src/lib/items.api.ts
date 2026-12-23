@@ -249,6 +249,23 @@ export class ItemsApi {
     return this.write('POST', sprintsUrl(slug), body, headers, isTrackerSprintDto);
   }
 
+  /** `PATCH …/sprints/:number`: the sprint's demo day (#1545, Move demo on the console tracker). */
+  async updateSprintDueOn(
+    slug: string,
+    number: number,
+    dueOn: string,
+    idempotencyKey: string,
+  ): Promise<TrackerWrite<TrackerSprintDto>> {
+    const headers = new HttpHeaders({ 'Idempotency-Key': idempotencyKey });
+    return this.write(
+      'PATCH',
+      `${sprintsUrl(slug)}/${String(number)}`,
+      { dueOn },
+      headers,
+      isTrackerSprintDto,
+    );
+  }
+
   /** A write of `body` to `url`, answered as `T`; the timeout makes a hanging write a `timeout` failure. */
   async write<T>(
     method: 'POST' | 'PATCH',

@@ -1832,7 +1832,8 @@
       "nextBtn": "Starten",
       "unknown": "GitHub hat die Sprints nicht geliefert, daher sind diese Befehle deaktiviert. Aktualisieren Sie den Status, um es erneut zu versuchen.",
       "unavailable": "Der Sprint konnte nicht von GitHub gelesen werden. Nichts geändert; versuchen Sie es gleich noch einmal.",
-      "noperm": "GitHub ist nicht verbunden: Verbinden Sie es in den Einstellungen und versuchen Sie es dann erneut. Nichts geändert."
+      "noperm": "GitHub ist nicht verbunden: Verbinden Sie es in den Einstellungen und versuchen Sie es dann erneut. Nichts geändert.",
+      "trackerForbidden": "Nur ein Inhaber des Projektkontos kann seine Sprints ändern. Es wurde nichts geändert."
     },
     "demo": {
       "title": "Demo von {{sprint}} verschieben?",
