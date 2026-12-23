@@ -298,6 +298,36 @@ describe('the upload', () => {
     expect(seen[0]).toBeInstanceOf(ReadableStream);
   });
 
+  it('finishes on a retry when the type check failed after R2 had put the parts together', async () => {
+    const { owner, slug } = await seedFileOwner();
+    const bytes = pngOf();
+    const upload = await createFile(slug, bytes, { as: owner });
+    const parts = await sendParts(slug, upload, bytes, { as: owner });
+    const real = files();
+    const failing: R2Bucket = new Proxy(real, {
+      get(target, property: string | symbol) {
+        if (property === 'get') {
+          return () => Promise.reject(new Error('R2 is away'));
+        }
+        const member: unknown = Reflect.get(target, property);
+        return typeof member === 'function'
+          ? (member as (...args: unknown[]) => unknown).bind(target)
+          : member;
+      },
+    });
+    const complete = (bindings?: ApiEnv): Promise<Response> =>
+      call(
+        'POST',
+        `${P}/${slug}/attachments/${upload.attachment.id}/complete`,
+        { parts },
+        { as: owner, ...(bindings === undefined ? {} : { bindings }) },
+      );
+    await expectProblem(await complete({ ...(env as ApiEnv), FILES: failing }), 503, 'attachment-storage');
+    const retried = await complete();
+    expect(retried.status).toBe(200);
+    expect(await retried.json()).toMatchObject({ state: 'ready', mediaType: 'image/png' });
+  });
+
   it('lets exactly one of two parallel creates take the last bytes of the account', async () => {
     const { owner, slug } = await seedFileOwner();
     // 1.9 GB stored long ago (outside the hourly limits), 100 MB left.

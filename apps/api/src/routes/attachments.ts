@@ -533,7 +533,7 @@ async function completeUpload(c: Context, files: R2Bucket, record: AttachmentRec
     return current?.state === 'uploading' ? budgetSpent(c, now) : attachmentNotFound(c);
   }
   const key = attachmentObjectKeyOf(record.accountId, record.id);
-  let stored: R2Object;
+  let stored: R2Object | null;
   try {
     stored = await files
       .resumeMultipartUpload(key, record.uploadId ?? '')
@@ -543,11 +543,20 @@ async function completeUpload(c: Context, files: R2Bucket, record: AttachmentRec
       attachment: record.id,
       error: error instanceof Error ? error.name : 'unknown',
     });
-    return attachmentInvalid(
-      c,
-      'parts',
-      'The parts do not make the file; send each part again or start over',
-    );
+    // R2 completes an upload once. An earlier attempt that stopped after that step left the whole object behind, and
+    // this retry carries on from it instead of losing the upload.
+    try {
+      stored = await files.head(key);
+    } catch (headError: unknown) {
+      return storageFailed(c, 'complete', headError);
+    }
+    if (stored === null) {
+      return attachmentInvalid(
+        c,
+        'parts',
+        'The parts do not make the file; send each part again or start over',
+      );
+    }
   }
   const at = new Date().toISOString();
   if (stored.size !== record.sizeBytes) {
