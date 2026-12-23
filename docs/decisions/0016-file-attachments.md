@@ -162,3 +162,37 @@ missing bucket fails. Until then the local stack and the specs use Miniflare's R
 5. Video: key frames, their fallback and copy.
 
 Slices 1–4 accept a video as a plain file that plays in the console; the agent learns that it has no frames yet.
+
+## Amendment (slice 1, #1555): what the implementation settled
+
+Nothing here loosens an access, budget or content rule; each point is a detail the text above left open.
+
+- **Measured rows.** `apps/api/src/attachments/rows-written.spec.ts` meters D1's `rows_written` through the real routes. For a
+  one-part image: create 5, part 2, complete 2, the owner's link 5 (the link is not an R2 operation, yet it is counted in
+  the average to stay on the safe side: 14 rows over 3 counted writes, about 4.7); a person's read 1, a job's read 2. The
+  spec fails above 5 per counted write and 2 per read, so the daily caps stand. A job's own identity costs rows on every
+  route it calls (its nonce and sighting, 5 measured); that is the runner door's cost, not the files', and is measured apart.
+- **Complete takes one write from the budget** and covers both R2 calls it makes: `complete` and the 4 KiB `get` the
+  sniffer reads. A mismatched size discards the file (422 `attachment-size-mismatch`); a key frame whose bytes are not an
+  image is discarded (422 `attachment-frame-invalid`).
+- **Images fail closed to a download.** An image whose header claims more than 50 megapixels, or whose size the first
+  4 KiB do not show, is stored as `application/octet-stream` (threat model F13), never as an inline image.
+- **A part carries `Content-Length`.** The route needs the exact length before it streams the body into R2
+  (`FixedLengthStream`); a part without it is 422 `attachment-part-length`, like one of the wrong length.
+- **R2 failing.** A create, part or complete that R2 refuses answers 503 `attachment-storage`; a reservation whose R2
+  upload could not start is moved to `deleted` (`abandoned`) at once, so it holds no quota.
+- **Replays.** A create replayed by its `clientKey` answers the first row; once that row is deleted the replay is 404
+  `attachment-not-found`, never a second reservation under the same key.
+- **A job's total counts each file's size,** also for a `Range` request, so 200 small ranges cannot read more than the
+  500 MB (64 MiB without the stream header) the limit names.
+- **The link route answers the item's files** (`AttachmentListDto`, as `GET items/:key/attachments`), so the PM sees what
+  the item now shows; it takes no `Idempotency-Key`, because linking the same file twice is refused by the link rule.
+- **Error slugs.** 404 `attachment-not-found`, `project-not-found`; 403 `attachment-link-role`; 409 `attachment-quota`
+  (with `scope`, `usedBytes`, `limitBytes`), `attachment-parts-exhausted`, `attachment-not-linkable`,
+  `attachment-frame-invalid` (a video with all its frames), `attachment-job-limit`, `runner-too-old`; 416 `range-not-satisfiable` (with `Content-Range: bytes */<size>`); 422 `attachment-invalid`
+  (with `field`), `attachment-empty`, `attachment-too-large` (with `limitBytes`), `attachment-part-length`, `attachment-size-mismatch`, `attachment-frame-invalid`;
+  429 `attachment-rate`; 503 `attachments-off`, `attachments-budget` (`Retry-After` until UTC midnight),
+  `attachment-storage`.
+- **CSRF.** The part route is the one write that takes a non-JSON body: `PUT`, exactly
+  `/api/v1/projects/<slug>/attachments/<ULID>/parts/<1–40>` and exactly `application/octet-stream`; the same-origin check
+  runs before it as on every write (threat model F10, `csrf.middleware.spec.ts`).

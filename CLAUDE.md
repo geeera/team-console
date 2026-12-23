@@ -150,6 +150,25 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   `sweepLimitReadings` keeps 8 days, a revoke deletes the runner's readings (0066 trigger). `accounts.limit_policy`
   is written only by `AccountsRepo.setLimitPolicy` (compare-and-set on `limit_policy_revision`, audited
   `limit-policy.changed`); the policy only ever lowers a cap and never touches a running job.
+- Files (#1555 slice 1, ADR 0016, threat model `docs/security/1555-file-attachments.md`, migration 0071;
+  `AttachmentsRepo` the only reader and writer of `attachments`, `attachment_links`, `attachment_purges`,
+  `attachment_usage`, `attachment_job_usage`): bytes in a private R2 bucket (`FILES?: R2Bucket`, absent → limits
+  `enabled: false`, every other route 503 `attachments-off`; the `wrangler.jsonc` binding is its own PR after the owner's
+  setup, runbook «Switching on files»), key `a/<account>/<id>` built by `attachmentObjectKeyOf`, never sent. Routes
+  (`routes/attachments.ts`, matrix rows): upload is create (the size reserved in one INSERT against the file, account,
+  environment and hourly caps) → `PUT parts/:n` (`application/octet-stream`, exact `Content-Length`, streamed through
+  `FixedLengthStream`, never buffered; the one CSRF exception, F10) → complete (R2 complete, 4 KiB `get`, `sniffFile` of
+  `@worker/read-models` decides the type by content; anything else, an SVG/HTML/XML, an image over 50 MP or of unknown
+  size is `application/octet-stream` served as a download), all the owner's; reads (`GET attachments/:id[/content]`,
+  `GET items/:key/attachments`) pass the comments' read row and then the one reader rule in SQL (a refusal is always 404
+  `attachment-not-found`): the account's people, an unsent file only its uploader, a live job only on a runner of the
+  project's own account and never `actions-ephemeral`, chat-only files only to a live `chat` job. Links: the owner via
+  `attachments: [ids]` on `POST items`/`POST items/:key/comments` (in the write's batch; `[files]` is an attachment-only
+  body), the `pm` job only via `POST items/:key/attachments`, any other job 403 `attachment-link-role`. Every R2 call
+  first takes one from the account's UTC-day counter (`attachments-budget` 503); `DELETE` never does and only moves the
+  row to `deleted`; triggers fill `attachment_purges` and `sweepAttachments` (Cron) aborts/deletes in R2, then the purge
+  row, and retires abandoned (24 h) and expired files. A job without `X-Runner-Proxy: stream` gets at most 8 MiB per file
+  (409 `runner-too-old`). `rows-written.spec.ts` holds the D1 cost (≤ 5 rows per counted write, ≤ 2 per read).
 - Account notices (#793, migrations 0050 and 0051, `AccountNoticesRepo` the only reader and writer of
   `account_notices`): the durable record that every owner of an account must be told of something; push is a nudge
   towards it, never the record. A trigger (`project.created` with `all` runners serving, a hosted → subscription save
