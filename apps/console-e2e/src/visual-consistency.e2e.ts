@@ -5,6 +5,7 @@ import { ru } from './support/i18n';
 import { settled } from './support/motion';
 import { enrolRunner } from './support/runner';
 import { apiClient, seed } from './support/stack';
+import { switchToConsoleTracker } from './support/tracker-seed';
 
 /**
  * S10f, visual consistency (#1549, UX audit P2-19, P3-9 to P3-15), measured on the real stack with the desktop
@@ -27,9 +28,11 @@ async function atWidth(page: Page, width: number): Promise<void> {
 test.describe('visual consistency (#1549)', () => {
   test.describe.configure({ mode: 'serial' });
 
-  test.beforeAll(async ({ stack }) => {
+  test.beforeAll(async ({ stack }, testInfo) => {
     requireLocalStack(stack);
     await seed(stack, ['geeera/team-console', 'geeera/private-product', 'geeera/design-board']);
+    // A console-tracker project, so Needs you's header holds New task beside the queue and bulk approve.
+    await switchToConsoleTracker(testInfo.workerIndex, 'private-product', 'PP');
     const api = await apiClient(stack);
     try {
       await enrolRunner(api, 'all');
@@ -93,6 +96,7 @@ test.describe('visual consistency (#1549)', () => {
 
       // The header: the summary under the title, the three actions grouped at the end and of one height.
       const head = await boxOf(page.locator('.needs-you__head'));
+      await expect(page.getByTestId('new-task-open')).toBeVisible();
       const actions = [
         page.getByTestId('queue-start'),
         page.getByTestId('batch-approve'),
@@ -108,7 +112,7 @@ test.describe('visual consistency (#1549)', () => {
         EPSILON_PX,
       );
       await expect(page.getByTestId('batch-approve')).toHaveClass(/tc-button--secondary/);
-      await expect(page.getByTestId('batch-approve')).toContainText(/· \d+$/);
+      await expect(page.getByTestId('batch-approve')).toContainText(/· \d+\s*$/);
 
       // Columns: item i in column i mod 2, and within a column one list gap between cards, never a void.
       const gap = await tokenPx(page, '--gap-log');
@@ -245,8 +249,18 @@ test.describe('visual consistency (#1549)', () => {
     await expect(page.getByTestId('limits-trend-toggle')).toHaveClass(/tc-button--quiet/);
   });
 
-  test('no screen scrolls sideways at 320', async ({ page }) => {
+  test('no screen scrolls sideways at 320', async ({ page, outsideRequests }) => {
     await atWidth(page, 320);
+    // The demo frames the fixture's Storybook story: a small page stands in for it, never the internet.
+    const storybook = 'https://team-console-storybook.pages.dev';
+    outsideRequests.allow(storybook);
+    await page.route(`${storybook}/**`, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'text/html; charset=utf-8',
+        body: '<!doctype html><html lang="en"><head><title>Storybook</title></head><body><main><h1>Storybook</h1></main></body></html>',
+      }),
+    );
     for (const url of ['/needs-you', '/overview', '/limits', '/p/team-console/demo', '/notices', '/analytics']) {
       await page.goto(url);
       await page.waitForLoadState('networkidle');
