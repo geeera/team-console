@@ -157,6 +157,7 @@ describe('migrations on a fresh D1', () => {
       '0067_labels_epic_blocked_external.sql',
       '0068_decision_log.sql',
       '0069_decision_log_hardening.sql',
+      '0070_decision_log_edits_newest.sql',
     ]);
   });
 
@@ -198,7 +199,7 @@ describe('migrations on a fresh D1', () => {
 
   // #1327: the decision log is append-only and never trimmed; what each guard refuses is
   // `libs/worker/db/src/lib/decision-log/decision-log.repo.spec.ts`.
-  it('guards the decision log, its links and its edit markers against every edit and delete (0068, 0069)', async () => {
+  it('guards the decision log, its links and its edit markers against every edit and delete (0068 to 0070)', async () => {
     const { results } = await env.DB.prepare(
       `SELECT tbl_name || '.' || name AS guard FROM sqlite_master
        WHERE type = 'trigger' AND tbl_name IN ('decision_log', 'decision_log_links', 'decision_log_edits') ORDER BY 1`,

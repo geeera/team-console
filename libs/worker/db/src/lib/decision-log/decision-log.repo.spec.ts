@@ -20,6 +20,7 @@ import { DECISION_LOG_EDIT_MARKERS_MAX, DecisionLogRepo } from './decision-log.r
 
 const log = (): DecisionLogRepo => new DecisionLogRepo(env.DB);
 const REVISION = 'a'.repeat(64);
+const OTHER_ACCOUNT = '01M6YSNJ0000000000001327A1';
 const OWNER = { kind: 'owner', login: 'acme-owner', userId: '4242' } as const;
 
 function context(slug: string, commentId: number, labels: readonly string[] = []): GitHubDecisionContext {
@@ -518,8 +519,6 @@ describe('decision_log is append-only and never deleted (#1327, #1332)', () => {
 });
 
 describe('decision_log_links (0068)', () => {
-  const OTHER_ACCOUNT = '01M6YSNJ0000000000001327A1';
-
   async function twoDecisions(): Promise<{ slug: string; earlier: number; later: number }> {
     const slug = await seedGitHubProject();
     await log().append(plain(slug, 9601), '2026-11-04T10:00:00.000Z');
@@ -688,7 +687,7 @@ describe('DecisionLogRepo.page with before (#1445)', () => {
 });
 
 describe('DecisionLogRepo.markEdited limits (#1445)', () => {
-  it('keeps at most DECISION_LOG_EDIT_MARKERS_MAX markers per entry', async () => {
+  it('keeps at most DECISION_LOG_EDIT_MARKERS_MAX markers per entry, the newest one following later edits (#1476)', async () => {
     const slug = await seedGitHubProject();
     await log().append(plain(slug, 9801), AT);
     const id = (await log().findByComment(slug, 9801))?.id ?? 0;
@@ -699,7 +698,31 @@ describe('DecisionLogRepo.markEdited limits (#1445)', () => {
         .bind(id, new Date(Date.UTC(2026, 10, 5, 0, n)).toISOString(), AT)
         .run();
     }
-    expect(await log().markEdited(slug, 9801, '2026-11-06T10:00:00Z', AT)).toBe(false);
+    const viewer = { ownedAccountIds: [OWNER_ACCOUNT_ID], memberAccountIds: [] };
+    const editedAfter = async () => (await log().findVisible(id, viewer))?.editedAfter;
+    expect(await log().markEdited(slug, 9801, '2026-11-20T10:00:00Z', AT)).toBe(true);
+    expect(await editedAfter()).toBe('2026-11-20T10:00:00.000Z');
+    expect(await log().markEdited(slug, 9801, '2026-11-21T10:00:00Z', AT)).toBe(true);
+    expect(await editedAfter()).toBe('2026-11-21T10:00:00.000Z');
+    // A redelivery, or a late delivery of an older edit, moves nothing back.
+    expect(await log().markEdited(slug, 9801, '2026-11-21T10:00:00Z', AT)).toBe(false);
+    expect(await log().markEdited(slug, 9801, '2026-11-19T10:00:00Z', AT)).toBe(false);
+    expect(await editedAfter()).toBe('2026-11-21T10:00:00.000Z');
+    // At the cap the schema lets the newest marker alone move, forward only.
+    await expect(
+      env.DB.prepare(
+        "UPDATE decision_log_edits SET edited_at = '2026-11-22T10:00:00.000Z' WHERE decision_id = ?1 AND edited_at = '2026-11-05T00:00:00.000Z'",
+      )
+        .bind(id)
+        .run(),
+    ).rejects.toThrow(/append-only/);
+    await expect(
+      env.DB.prepare(
+        "UPDATE decision_log_edits SET edited_at = '2026-11-10T10:00:00.000Z' WHERE decision_id = ?1 AND edited_at = '2026-11-21T10:00:00.000Z'",
+      )
+        .bind(id)
+        .run(),
+    ).rejects.toThrow(/append-only/);
     expect(await count('SELECT count(*) AS n FROM decision_log_edits WHERE decision_id = ?1', id)).toBe(
       DECISION_LOG_EDIT_MARKERS_MAX,
     );
@@ -708,7 +731,8 @@ describe('DecisionLogRepo.markEdited limits (#1445)', () => {
   it('answers false when a racing delivery of the same edit wrote the marker first, and rethrows anything else', async () => {
     const failing = (message: string): D1Database =>
       ({
-        prepare: () => ({ bind: () => ({ run: () => Promise.reject(new Error(message)) }) }),
+        prepare: () => ({ bind: () => ({}) }),
+        batch: () => Promise.reject(new Error(message)),
       }) as unknown as D1Database;
     await expect(
       new DecisionLogRepo(
@@ -734,5 +758,48 @@ describe('DecisionLogRepo.epicsOf (#1445)', () => {
     expect(await numbers(10)).toEqual([10, 20, 30]);
     expect(await numbers(2)).toEqual([10, 20]);
     expect(await log().epicsOf({ ownedAccountIds: [], memberAccountIds: [] }, slug, 10)).toEqual([]);
+  });
+
+  it('never names an epic by an entry of another account, even for a viewer who owns both (#1483)', async () => {
+    const slug = await seedGitHubProject();
+    await log().append({ ...plain(slug, 9820), epicNumber: 77 }, AT);
+    // No writer stores such a row (an entry carries its project's account); the read must not rely on that.
+    const foreign = plain(slug, 9821);
+    const outcome = await log().append(
+      { ...foreign, item: { ...foreign.item, number: 77 }, accountId: OTHER_ACCOUNT },
+      AT,
+    );
+    expect(outcome).toBe('appended');
+    const viewer = { ownedAccountIds: [OWNER_ACCOUNT_ID, OTHER_ACCOUNT], memberAccountIds: [] };
+    expect(await log().epicsOf(viewer, slug, 10)).toEqual([
+      { projectSlug: slug, number: 77, key: null, title: null },
+    ]);
+  });
+
+  it('holds the schema’s marker cap at DECISION_LOG_EDIT_MARKERS_MAX, so raising one alone fails here (#1476)', async () => {
+    const trigger = await env.DB.prepare(
+      "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'decision_log_edits_append_only_update'",
+    ).first<{ sql: string }>();
+    expect(trigger?.sql.match(/>= (\d+)/)?.[1]).toBe(String(DECISION_LOG_EDIT_MARKERS_MAX));
+  });
+
+  it('seeks the epic’s own entry by index instead of scanning the log (#1483)', async () => {
+    const statements: string[] = [];
+    const recording = {
+      prepare: (sql: string) => {
+        statements.push(sql);
+        return env.DB.prepare(sql);
+      },
+    } as unknown as D1Database;
+    const viewer = { ownedAccountIds: [OWNER_ACCOUNT_ID], memberAccountIds: [] };
+    await new DecisionLogRepo(recording).epicsOf(viewer, null, 10);
+    const { results } = await env.DB.prepare(`EXPLAIN QUERY PLAN ${statements[0] ?? ''}`)
+      .bind(JSON.stringify([OWNER_ACCOUNT_ID]), '[]', JSON.stringify([OWNER_ACCOUNT_ID]), '[]', 10)
+      .all<{ detail: string }>();
+    const lookups = results.map((row) => row.detail).filter((detail) => /\bx\b/.test(detail));
+    expect(lookups).toHaveLength(2);
+    for (const detail of lookups) {
+      expect(detail).toContain('USING INDEX decision_log_item (project_slug=? AND item_number=?)');
+    }
   });
 });

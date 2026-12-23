@@ -133,10 +133,6 @@ const toVisibleRecord = (row: VisibleRow): VisibleDecisionLogRecord => ({
   editedAfter: row.edited_after,
 });
 
-/**
- * An entry as the read API lists it: the record, its project's display name and the last time its GitHub comment was
- * edited after it was recorded (`decision_log_edits`, 0069), if ever.
- */
 /** One choice of the epic filter (`epicsOf`). */
 export interface DecisionLogEpicRecord {
   readonly projectSlug: string;
@@ -145,6 +141,10 @@ export interface DecisionLogEpicRecord {
   readonly title: string | null;
 }
 
+/**
+ * An entry as the read API lists it: the record, its project's display name and the last time its GitHub comment was
+ * edited after it was recorded (`decision_log_edits`, 0069), if ever.
+ */
 export interface VisibleDecisionLogRecord extends DecisionLogRecord {
   readonly projectName: string;
   readonly editedAfter: string | null;
@@ -323,7 +323,8 @@ export type DecisionLogDuplicate = 'duplicate' | 'duplicate-revision';
 
 /**
  * Markers kept per entry (#1445 SECURITY): anyone who can write to the repository can edit the owner's comment, and
- * markers are never deleted, so edits past this many add nothing. The newest marker still reads as «изменено».
+ * markers are never deleted, so edits past this many add no row: the newest marker moves to the later edit instead
+ * (#1476), so «изменено» always names the latest one. 0070's update trigger holds the same number.
  */
 export const DECISION_LOG_EDIT_MARKERS_MAX = 50;
 
@@ -618,7 +619,8 @@ export class DecisionLogRepo {
   /**
    * The epic filter's choices (#1445): the distinct epics of the entries the caller sees (of `project` alone when
    * given), project then number, at most `limit`. The name comes from the console tracker's item, else from the
-   * newest log entry about the epic itself that the caller also sees, so a hidden entry never lends its title.
+   * newest log entry about the epic itself, of the project's own account, that the caller also sees, so a hidden entry
+   * never lends its title.
    */
   async epicsOf(
     viewer: DecisionViewerScope,
@@ -643,9 +645,9 @@ export class DecisionLogRepo {
         `SELECT e.project_slug, e.epic_number,
            CASE WHEN i.number IS NOT NULL AND p.key_prefix IS NOT NULL THEN p.key_prefix || '-' || i.number
              ELSE (SELECT x.item_key FROM decision_log x WHERE x.project_slug = e.project_slug
-               AND x.item_number = e.epic_number AND ${own.sql} ORDER BY x.id DESC LIMIT 1) END AS epic_key,
+               AND x.item_number = e.epic_number AND x.account_id = p.account_id AND ${own.sql} ORDER BY x.id DESC LIMIT 1) END AS epic_key,
            COALESCE(i.title, (SELECT NULLIF(x.item_title, '') FROM decision_log x WHERE x.project_slug = e.project_slug
-               AND x.item_number = e.epic_number AND ${own.sql} ORDER BY x.id DESC LIMIT 1)) AS epic_title
+               AND x.item_number = e.epic_number AND x.account_id = p.account_id AND ${own.sql} ORDER BY x.id DESC LIMIT 1)) AS epic_title
          FROM (SELECT DISTINCT d.project_slug, d.epic_number FROM ${VISIBLE_FROM}
                WHERE ${where.terms.join(' AND ')} AND d.epic_number IS NOT NULL) e
          JOIN projects p ON p.slug = e.project_slug
@@ -787,23 +789,35 @@ export class DecisionLogRepo {
 
   /**
    * Marks the GitHub entry of comment `commentId` as edited at `editedAt` (#1445, 0069's `decision_log_edits`): one
-   * append-only marker row per edit GitHub reports, the entry itself untouched. `false` when the comment is not in the
-   * log (or not as a GitHub entry) or this edit is marked already; nothing is written then.
+   * marker row per edit GitHub reports, the entry itself untouched. An entry already at the cap gets no more rows; its
+   * newest marker moves to a later edit (#1476). `false` when the comment is not in the log (or not as a GitHub entry),
+   * or this edit is marked already or, at the cap, is not the newest; nothing is written then.
    */
   async markEdited(slug: string, commentId: number, editedAt: string, recordedAt: string): Promise<boolean> {
     const at = decidedAtOf(editedAt);
     try {
-      const result = await this.db
-        .prepare(
-          `INSERT INTO decision_log_edits (decision_id, edited_at, recorded_at)
-           SELECT d.id, ?3, ?4 FROM decision_log d
-           WHERE d.project_slug = ?1 AND d.comment_id = ?2 AND d.source = 'github'
-             AND NOT EXISTS (SELECT 1 FROM decision_log_edits e WHERE e.decision_id = d.id AND e.edited_at = ?3)
-             AND (SELECT COUNT(*) FROM decision_log_edits e WHERE e.decision_id = d.id) < ?5`,
-        )
-        .bind(slug, commentId, at, recordedAt, DECISION_LOG_EDIT_MARKERS_MAX)
-        .run();
-      return result.meta.changes === 1;
+      const results = await this.db.batch([
+        this.db
+          .prepare(
+            `INSERT INTO decision_log_edits (decision_id, edited_at, recorded_at)
+             SELECT d.id, ?3, ?4 FROM decision_log d
+             WHERE d.project_slug = ?1 AND d.comment_id = ?2 AND d.source = 'github'
+               AND NOT EXISTS (SELECT 1 FROM decision_log_edits e WHERE e.decision_id = d.id AND e.edited_at = ?3)
+               AND (SELECT COUNT(*) FROM decision_log_edits e WHERE e.decision_id = d.id) < ?5`,
+          )
+          .bind(slug, commentId, at, recordedAt, DECISION_LOG_EDIT_MARKERS_MAX),
+        // After an insert this finds nothing older than `at` to move, so one edit is never counted twice.
+        this.db
+          .prepare(
+            `UPDATE decision_log_edits SET edited_at = ?3, recorded_at = ?4
+             WHERE id = (SELECT e.id FROM decision_log_edits e JOIN decision_log d ON d.id = e.decision_id
+                         WHERE d.project_slug = ?1 AND d.comment_id = ?2 ORDER BY e.edited_at DESC LIMIT 1)
+               AND edited_at < ?3
+               AND (SELECT COUNT(*) FROM decision_log_edits n WHERE n.decision_id = decision_log_edits.decision_id) >= ?5`,
+          )
+          .bind(slug, commentId, at, recordedAt, DECISION_LOG_EDIT_MARKERS_MAX),
+      ]);
+      return results.some((result) => result.meta.changes === 1);
     } catch (error: unknown) {
       // Two deliveries of one edit raced past the NOT EXISTS: the other one marked it.
       if (
