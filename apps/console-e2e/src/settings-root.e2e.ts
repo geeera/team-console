@@ -5,6 +5,7 @@ import { seedConsoleProjects } from './support/console-project';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { settled } from './support/motion';
+import { emulatePush, fakePushDevice } from './support/push';
 
 /**
  * The Settings root as one grouped list (#1531; #1423 UX audit B2, S10 P3-16). A page-sized title only over a group
@@ -117,13 +118,17 @@ for (const [width, project] of [
 
 test('at the real phone size (390×844): «Это устройство» comes before «Подключения», and the push switch needs no scroll (#1544)', async ({
   page,
+  context,
+  stack,
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'iphone', 'the iphone project');
+  const subscription = await fakePushDevice(stack);
+  await emulatePush(context, subscription, { permission: 'default', isSubscribed: false });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/settings');
   await expect(page.getByTestId('env-entry')).toBeVisible();
   await expect(page.getByTestId('gh-loading')).toBeHidden();
-  await expect(page.getByTestId('push-section').locator('[tc-status-card]').first()).toBeVisible();
+  await expect(page.getByTestId('push-off')).toBeVisible();
   await settled(page);
 
   const deviceGroup = page.getByTestId('device-group');
@@ -144,8 +149,7 @@ test('at the real phone size (390×844): «Это устройство» comes b
   ).toBe(true);
 
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
-  const pushToggle = page.getByTestId('push-off').or(page.getByTestId('push-on'));
-  const box = await pushToggle.first().boundingBox();
+  const box = await page.getByTestId('push-off').boundingBox();
   expect(box, 'the push switch is rendered').not.toBeNull();
   if (box !== null) {
     expect(box.y, 'the push switch starts inside the first screen').toBeGreaterThanOrEqual(0);
