@@ -64,7 +64,7 @@ function newFile(slug: string, input: Partial<NewAttachment> = {}): NewAttachmen
     uploaderUserId: OWNER,
     name: 'shot.png',
     sizeBytes: 1000,
-    clientKey: `client-key-${String(++counter).padStart(4, "0")}`,
+    clientKey: `client-key-${String(++counter).padStart(4, '0')}`,
     parentId: null,
     frameMs: null,
     at: NOW,
@@ -89,7 +89,12 @@ async function seedFile(
 }
 
 /** A row stored directly (ready, created long ago), to fill a quota without the hourly limits. */
-async function seedStored(slug: string, accountId: string, sizeBytes: number, createdAt = '2026-10-01T00:00:00.000Z') {
+async function seedStored(
+  slug: string,
+  accountId: string,
+  sizeBytes: number,
+  createdAt = '2026-10-01T00:00:00.000Z',
+) {
   const id = ulid('ST');
   await env.DB.prepare(
     `INSERT INTO attachments (id, account_id, project_slug, uploader_user_id, name, size_bytes, media_type, kind, state,
@@ -101,8 +106,15 @@ async function seedStored(slug: string, accountId: string, sizeBytes: number, cr
   return id;
 }
 
-async function linkToItem(slug: string, itemId: number, ids: string[], linker: AttachmentLinker = owner(OWNER)) {
-  await env.DB.batch(repo.linkStatements(slug, ids, { column: 'item_id', sql: '?', params: [itemId] }, linker, NOW));
+async function linkToItem(
+  slug: string,
+  itemId: number,
+  ids: string[],
+  linker: AttachmentLinker = owner(OWNER),
+) {
+  await env.DB.batch(
+    repo.linkStatements(slug, ids, { column: 'item_id', sql: '?', params: [itemId] }, linker, NOW),
+  );
 }
 
 async function seedRunner(accountId: string, isolation = 'user'): Promise<string> {
@@ -138,7 +150,13 @@ async function seedJob(
       state,
       runnerId,
       live ? '2026-11-04T11:00:00.000Z' : null,
-      live ? id.toLowerCase().replace(/[^0-9a-f]/g, 'a').padEnd(64, '0').slice(0, 64) : null,
+      live
+        ? id
+            .toLowerCase()
+            .replace(/[^0-9a-f]/g, 'a')
+            .padEnd(64, '0')
+            .slice(0, 64)
+        : null,
       NOW,
     )
     .run();
@@ -229,7 +247,9 @@ describe('reserve (decision 3: the size is reserved before the first byte)', () 
     const slug = await seedGitHubProject();
     const otherAccount = await seedAccount();
     await seedStored(await seedProjectOf(otherAccount), otherAccount, 900);
-    expect(await repo.reserve(newFile(slug, { sizeBytes: 100 }), BIG_BUDGET, 1000)).toEqual({ kind: 'reserved' });
+    expect(await repo.reserve(newFile(slug, { sizeBytes: 100 }), BIG_BUDGET, 1000)).toEqual({
+      kind: 'reserved',
+    });
     expect(await repo.reserve(newFile(slug, { sizeBytes: 1 }), BIG_BUDGET, 1000)).toEqual({
       kind: 'environment-full',
       usedBytes: 1000,
@@ -255,7 +275,12 @@ describe('reserve (decision 3: the size is reserved before the first byte)', () 
   it('refuses the 121st upload of an hour and says when one frees', async () => {
     const slug = await seedGitHubProject();
     for (let index = 0; index < ATTACHMENT_UPLOADS_PER_HOUR; index += 1) {
-      await seedStored(slug, OWNER_ACCOUNT_ID, 1, index === 0 ? '2026-11-04T09:12:00.000Z' : '2026-11-04T09:30:00.000Z');
+      await seedStored(
+        slug,
+        OWNER_ACCOUNT_ID,
+        1,
+        index === 0 ? '2026-11-04T09:12:00.000Z' : '2026-11-04T09:30:00.000Z',
+      );
     }
     expect(await repo.reserve(newFile(slug), BIG_BUDGET, ENVIRONMENT_MAX)).toEqual({
       kind: 'hourly',
@@ -297,13 +322,17 @@ describe('reserve (decision 3: the size is reserved before the first byte)', () 
       const budget: AttachmentBudget = { day: DAY, environmentMax: 3, accountMax: 2 };
       await repo.reserve(newFile(slug), budget, ENVIRONMENT_MAX);
       await repo.reserve(newFile(slug), budget, ENVIRONMENT_MAX);
-      expect((await repo.reserve(newFile(otherSlug, { accountId: otherAccount }), budget, ENVIRONMENT_MAX)).kind).toBe(
-        'reserved',
-      );
-      expect(await repo.reserve(newFile(otherSlug, { accountId: otherAccount }), budget, ENVIRONMENT_MAX)).toEqual({
+      expect(
+        (await repo.reserve(newFile(otherSlug, { accountId: otherAccount }), budget, ENVIRONMENT_MAX)).kind,
+      ).toBe('reserved');
+      expect(
+        await repo.reserve(newFile(otherSlug, { accountId: otherAccount }), budget, ENVIRONMENT_MAX),
+      ).toEqual({
         kind: 'budget',
       });
-      expect(await env.DB.prepare(`SELECT count(*) AS n FROM attachments`).first<{ n: number }>()).toEqual({ n: 3 });
+      expect(await env.DB.prepare(`SELECT count(*) AS n FROM attachments`).first<{ n: number }>()).toEqual({
+        n: 3,
+      });
     });
 
     it('starts again on the next UTC day', async () => {
@@ -311,9 +340,9 @@ describe('reserve (decision 3: the size is reserved before the first byte)', () 
       const budget: AttachmentBudget = { day: DAY, environmentMax: 2, accountMax: 1 };
       await repo.reserve(newFile(slug), budget, ENVIRONMENT_MAX);
       expect((await repo.reserve(newFile(slug), budget, ENVIRONMENT_MAX)).kind).toBe('budget');
-      expect((await repo.reserve(newFile(slug), { ...budget, day: '2026-11-05' }, ENVIRONMENT_MAX)).kind).toBe(
-        'reserved',
-      );
+      expect(
+        (await repo.reserve(newFile(slug), { ...budget, day: '2026-11-05' }, ENVIRONMENT_MAX)).kind,
+      ).toBe('reserved');
     });
   });
 
@@ -322,9 +351,19 @@ describe('reserve (decision 3: the size is reserved before the first byte)', () 
       const slug = await seedGitHubProject();
       const video = await seedFile(slug, {}, { kind: 'video' });
       for (let index = 0; index < ATTACHMENT_FRAMES_MAX; index += 1) {
-        expect((await repo.reserve(newFile(slug, { parentId: video, frameMs: index * 1000 }), BIG_BUDGET, ENVIRONMENT_MAX)).kind).toBe('reserved');
+        expect(
+          (
+            await repo.reserve(
+              newFile(slug, { parentId: video, frameMs: index * 1000 }),
+              BIG_BUDGET,
+              ENVIRONMENT_MAX,
+            )
+          ).kind,
+        ).toBe('reserved');
       }
-      expect(await repo.reserve(newFile(slug, { parentId: video, frameMs: 99 }), BIG_BUDGET, ENVIRONMENT_MAX)).toEqual({
+      expect(
+        await repo.reserve(newFile(slug, { parentId: video, frameMs: 99 }), BIG_BUDGET, ENVIRONMENT_MAX),
+      ).toEqual({
         kind: 'frames',
       });
     });
@@ -336,7 +375,9 @@ describe('reserve (decision 3: the size is reserved before the first byte)', () 
     ])('refuse %s as their video', async (_label, options, uploader) => {
       const slug = await seedGitHubProject();
       const parent = await seedFile(slug, { uploaderUserId: uploader }, options);
-      expect(await repo.reserve(newFile(slug, { parentId: parent, frameMs: 0 }), BIG_BUDGET, ENVIRONMENT_MAX)).toEqual({
+      expect(
+        await repo.reserve(newFile(slug, { parentId: parent, frameMs: 0 }), BIG_BUDGET, ENVIRONMENT_MAX),
+      ).toEqual({
         kind: 'parent',
       });
     });
@@ -357,7 +398,9 @@ describe('takePart', () => {
     const slug = await seedGitHubProject();
     const id = await seedFile(slug, {}, { uploading: true });
     expect(await repo.takePart(slug, id, OTHER_OWNER, 2, OWNER_ACCOUNT_ID, BIG_BUDGET)).toBe('not-found');
-    expect(await repo.takePart(await seedGitHubProject(), id, OWNER, 2, OWNER_ACCOUNT_ID, BIG_BUDGET)).toBe('not-found');
+    expect(await repo.takePart(await seedGitHubProject(), id, OWNER, 2, OWNER_ACCOUNT_ID, BIG_BUDGET)).toBe(
+      'not-found',
+    );
     const ready = await seedFile(slug);
     expect(await repo.takePart(slug, ready, OWNER, 2, OWNER_ACCOUNT_ID, BIG_BUDGET)).toBe('not-found');
   });
@@ -384,11 +427,14 @@ describe('takeRead', () => {
     const caps = { jobId, fileBytes: 40, requestsMax: 3, bytesMax: 100 };
     expect(await repo.takeRead(OWNER_ACCOUNT_ID, BIG_BUDGET, caps)).toBe('taken');
     expect(await repo.takeRead(OWNER_ACCOUNT_ID, BIG_BUDGET, caps)).toBe('taken');
-    expect(await repo.takeRead(OWNER_ACCOUNT_ID, BIG_BUDGET, caps), '120 bytes would pass 100').toBe('job-limit');
-    expect(await repo.takeRead(OWNER_ACCOUNT_ID, BIG_BUDGET, { ...caps, fileBytes: 20 })).toBe('taken');
-    expect(await repo.takeRead(OWNER_ACCOUNT_ID, BIG_BUDGET, { ...caps, fileBytes: 0 }), 'the fourth request').toBe(
+    expect(await repo.takeRead(OWNER_ACCOUNT_ID, BIG_BUDGET, caps), '120 bytes would pass 100').toBe(
       'job-limit',
     );
+    expect(await repo.takeRead(OWNER_ACCOUNT_ID, BIG_BUDGET, { ...caps, fileBytes: 20 })).toBe('taken');
+    expect(
+      await repo.takeRead(OWNER_ACCOUNT_ID, BIG_BUDGET, { ...caps, fileBytes: 0 }),
+      'the fourth request',
+    ).toBe('job-limit');
     expect(await usageOf(OWNER_ACCOUNT_ID)).toEqual({ writes: 0, reads: 3 });
   });
 
@@ -411,10 +457,16 @@ describe('the reader rule (F1, F2)', () => {
     const id = await seedFile(slug);
     expect(await repo.findReadable(slug, id, person(OWNER))).not.toBeNull();
     expect(await repo.findReadable(slug, id, person(OTHER_OWNER))).toBeNull();
-    expect(await repo.findReadable(slug, id, person(null)), 'the NULL of the Access owner is not a wildcard').toBeNull();
+    expect(
+      await repo.findReadable(slug, id, person(null)),
+      'the NULL of the Access owner is not a wildcard',
+    ).toBeNull();
     await linkToItem(slug, itemId, [id]);
     expect(await repo.findReadable(slug, id, person(OTHER_OWNER))).not.toBeNull();
-    expect(await repo.findReadable(await seedGitHubProject(), id, person(OWNER)), 'another project').toBeNull();
+    expect(
+      await repo.findReadable(await seedGitHubProject(), id, person(OWNER)),
+      'another project',
+    ).toBeNull();
   });
 
   it('keeps an unfinished upload its uploader’s, and a deleted file from everyone', async () => {
@@ -434,11 +486,23 @@ describe('the reader rule (F1, F2)', () => {
       await linkToItem(slug, itemId, [onItem]);
       const onComment = await seedFile(slug);
       await env.DB.batch(
-        repo.linkStatements(slug, [onComment], { column: 'comment_id', sql: '?', params: [await seedComment(itemId)] }, owner(OWNER), NOW),
+        repo.linkStatements(
+          slug,
+          [onComment],
+          { column: 'comment_id', sql: '?', params: [await seedComment(itemId)] },
+          owner(OWNER),
+          NOW,
+        ),
       );
       const onChat = await seedFile(slug);
       await env.DB.batch(
-        repo.linkStatements(slug, [onChat], { column: 'chat_message_id', sql: '?', params: [await seedChatMessage(slug)] }, owner(OWNER), NOW),
+        repo.linkStatements(
+          slug,
+          [onChat],
+          { column: 'chat_message_id', sql: '?', params: [await seedChatMessage(slug)] },
+          owner(OWNER),
+          NOW,
+        ),
       );
       const unsent = await seedFile(slug);
       return { slug, onItem, onComment, onChat, unsent };
@@ -470,7 +534,8 @@ describe('the reader rule (F1, F2)', () => {
       ],
       [
         'a GitHub Actions job',
-        async (slug: string) => seedJob(slug, { runnerId: await seedRunner(OWNER_ACCOUNT_ID, 'actions-ephemeral') }),
+        async (slug: string) =>
+          seedJob(slug, { runnerId: await seedRunner(OWNER_ACCOUNT_ID, 'actions-ephemeral') }),
       ],
     ])('reads nothing as %s', async (_label, jobOf) => {
       const files = await world();
@@ -501,18 +566,29 @@ describe('the link rule (F3)', () => {
     const id = await seedFile(slug);
     await linkToItem(slug, itemId, [id]);
     await linkToItem(slug, itemId, [id]);
-    expect(await env.DB.prepare(`SELECT count(*) AS n FROM attachment_links WHERE attachment_id = ?1`).bind(id).first()).toEqual({ n: 1 });
+    expect(
+      await env.DB.prepare(`SELECT count(*) AS n FROM attachment_links WHERE attachment_id = ?1`)
+        .bind(id)
+        .first(),
+    ).toEqual({ n: 1 });
   });
 
   it.each([
     ['another owner’s unsent file', async (slug: string) => seedFile(slug, { uploaderUserId: OTHER_OWNER })],
     ['an unfinished upload', async (slug: string) => seedFile(slug, {}, { uploading: true })],
-    ['a deleted file', async (slug: string) => {
-      const id = await seedFile(slug);
-      await repo.discard(id, 'owner', NOW);
-      return id;
-    }],
-    ['a frame', async (slug: string) => seedFile(slug, { parentId: await seedFile(slug, {}, { kind: 'video' }), frameMs: 0 })],
+    [
+      'a deleted file',
+      async (slug: string) => {
+        const id = await seedFile(slug);
+        await repo.discard(id, 'owner', NOW);
+        return id;
+      },
+    ],
+    [
+      'a frame',
+      async (slug: string) =>
+        seedFile(slug, { parentId: await seedFile(slug, {}, { kind: 'video' }), frameMs: 0 }),
+    ],
     ['a file of another project', async () => seedFile(await seedGitHubProject())],
     ['an id that names nothing', async () => ulid('AT')],
   ])('refuses %s and rolls back the whole batch', async (_label, fileOf) => {
@@ -520,14 +596,27 @@ describe('the link rule (F3)', () => {
     const itemId = await seedTrackerItem(slug, 1);
     const good = await seedFile(slug);
     const bad = await fileOf(slug);
-    const marker = env.DB.prepare(`INSERT INTO attachment_usage (day, account_id, writes) VALUES ('2000-01-01', ?1, 7)`).bind(OWNER_ACCOUNT_ID);
+    const marker = env.DB.prepare(
+      `INSERT INTO attachment_usage (day, account_id, writes) VALUES ('2000-01-01', ?1, 7)`,
+    ).bind(OWNER_ACCOUNT_ID);
     const error = await env.DB.batch([
       marker,
-      ...repo.linkStatements(slug, [good, bad], { column: 'item_id', sql: '?', params: [itemId] }, owner(OWNER), NOW),
-    ]).then(() => null, (failure: unknown) => failure);
+      ...repo.linkStatements(
+        slug,
+        [good, bad],
+        { column: 'item_id', sql: '?', params: [itemId] },
+        owner(OWNER),
+        NOW,
+      ),
+    ]).then(
+      () => null,
+      (failure: unknown) => failure,
+    );
     expect(isAttachmentLinkRefusal(error)).toBe(true);
     expect(await env.DB.prepare(`SELECT count(*) AS n FROM attachment_links`).first()).toEqual({ n: 0 });
-    expect(await env.DB.prepare(`SELECT count(*) AS n FROM attachment_usage WHERE day = '2000-01-01'`).first()).toEqual({ n: 0 });
+    expect(
+      await env.DB.prepare(`SELECT count(*) AS n FROM attachment_usage WHERE day = '2000-01-01'`).first(),
+    ).toEqual({ n: 0 });
   });
 
   it('lets an owner link a file another owner already sent in this project', async () => {
@@ -537,7 +626,9 @@ describe('the link rule (F3)', () => {
     const id = await seedFile(slug, { uploaderUserId: OTHER_OWNER });
     await linkToItem(slug, first, [id], owner(OTHER_OWNER));
     await linkToItem(slug, second, [id], owner(OWNER));
-    expect(await repo.linkability(slug, [id], owner(OWNER))).toEqual([{ id, readable: true, linkable: true }]);
+    expect(await repo.linkability(slug, [id], owner(OWNER))).toEqual([
+      { id, readable: true, linkable: true },
+    ]);
   });
 
   it('lets a pm job link only what it can already read', async () => {
@@ -545,7 +636,13 @@ describe('the link rule (F3)', () => {
     const itemId = await seedTrackerItem(slug, 1);
     const chatFile = await seedFile(slug);
     await env.DB.batch(
-      repo.linkStatements(slug, [chatFile], { column: 'chat_message_id', sql: '?', params: [await seedChatMessage(slug)] }, owner(OWNER), NOW),
+      repo.linkStatements(
+        slug,
+        [chatFile],
+        { column: 'chat_message_id', sql: '?', params: [await seedChatMessage(slug)] },
+        owner(OWNER),
+        NOW,
+      ),
     );
     const pm = await seedJob(slug, { kind: 'slot-pm', role: 'pm' });
     expect(await repo.linkability(slug, [chatFile], { kind: 'job', jobId: pm })).toEqual([
@@ -565,19 +662,31 @@ describe('the schema', () => {
     const foreignItem = await seedTrackerItem(other.slug, 1);
     const id = await seedFile(slug);
     await expect(
-      env.DB.prepare(`INSERT INTO attachment_links (attachment_id, item_id, created_at) VALUES (?1, ?2, ?3)`).bind(id, foreignItem, NOW).run(),
+      env.DB.prepare(`INSERT INTO attachment_links (attachment_id, item_id, created_at) VALUES (?1, ?2, ?3)`)
+        .bind(id, foreignItem, NOW)
+        .run(),
     ).rejects.toThrow(/ready file of the target/);
     const itemId = await seedTrackerItem(slug, 1);
     await linkToItem(slug, itemId, [id]);
-    await expect(env.DB.prepare(`UPDATE attachment_links SET created_at = ?1`).bind(NOW).run()).rejects.toThrow(/never changed/);
+    await expect(
+      env.DB.prepare(`UPDATE attachment_links SET created_at = ?1`).bind(NOW).run(),
+    ).rejects.toThrow(/never changed/);
   });
 
   it.each([
     ['the name', `UPDATE attachments SET name = 'x' WHERE id = ?1`, /keeps what it is/],
     ['the size', `UPDATE attachments SET size_bytes = 5 WHERE id = ?1`, /keeps what it is/],
     ['the uploader', `UPDATE attachments SET uploader_user_id = NULL WHERE id = ?1`, /keeps what it is/],
-    ['the state back to uploading', `UPDATE attachments SET state = 'uploading' WHERE id = ?1`, /only ever deleted/],
-    ['the type after the sniff', `UPDATE attachments SET media_type = 'text/plain', kind = 'text' WHERE id = ?1`, /only ever deleted/],
+    [
+      'the state back to uploading',
+      `UPDATE attachments SET state = 'uploading' WHERE id = ?1`,
+      /only ever deleted/,
+    ],
+    [
+      'the type after the sniff',
+      `UPDATE attachments SET media_type = 'text/plain', kind = 'text' WHERE id = ?1`,
+      /only ever deleted/,
+    ],
   ])('refuses a change of %s', async (_label, sql, message) => {
     const id = await seedFile(await seedGitHubProject());
     await expect(env.DB.prepare(sql).bind(id).run()).rejects.toThrow(message);
@@ -586,15 +695,21 @@ describe('the schema', () => {
   it('keeps a deleted file final, an upload named once, and a row never replaced', async () => {
     const slug = await seedGitHubProject();
     const id = await seedFile(slug, {}, { uploading: true });
-    await expect(env.DB.prepare(`UPDATE attachments SET upload_id = 'other' WHERE id = ?1`).bind(id).run()).rejects.toThrow(/names its upload once/);
+    await expect(
+      env.DB.prepare(`UPDATE attachments SET upload_id = 'other' WHERE id = ?1`).bind(id).run(),
+    ).rejects.toThrow(/names its upload once/);
     await expect(
       env.DB.prepare(
         `INSERT OR REPLACE INTO attachments (id, account_id, project_slug, name, size_bytes, state, client_key, created_at)
          VALUES (?1, ?2, ?3, 'n', 1, 'uploading', 'replaced-1', ?4)`,
-      ).bind(id, OWNER_ACCOUNT_ID, slug, NOW).run(),
+      )
+        .bind(id, OWNER_ACCOUNT_ID, slug, NOW)
+        .run(),
     ).rejects.toThrow(/never replaced/);
     await repo.discard(id, 'owner', NOW);
-    await expect(env.DB.prepare(`UPDATE attachments SET deleted_reason = 'expired' WHERE id = ?1`).bind(id).run()).rejects.toThrow(/final/);
+    await expect(
+      env.DB.prepare(`UPDATE attachments SET deleted_reason = 'expired' WHERE id = ?1`).bind(id).run(),
+    ).rejects.toThrow(/final/);
   });
 
   it.each([
@@ -607,13 +722,24 @@ describe('the schema', () => {
       env.DB.prepare(
         `INSERT INTO attachments (id, account_id, project_slug, name, size_bytes, state, client_key, created_at)
          VALUES (?1, ?2, ?3, ?4, 1, 'uploading', ?5, ?6)`,
-      ).bind(ulid('AT'), OWNER_ACCOUNT_ID, slug, name, `client-key-${String(++counter).padStart(4, "0")}`, NOW).run(),
+      )
+        .bind(
+          ulid('AT'),
+          OWNER_ACCOUNT_ID,
+          slug,
+          name,
+          `client-key-${String(++counter).padStart(4, '0')}`,
+          NOW,
+        )
+        .run(),
     ).rejects.toThrow(/CHECK/);
   });
 
   it('refuses a row in another account than its project’s', async () => {
     const slug = await seedGitHubProject();
-    await expect(repo.reserve(newFile(slug, { accountId: await seedAccount() }), BIG_BUDGET, ENVIRONMENT_MAX)).rejects.toThrow(/project's account/);
+    await expect(
+      repo.reserve(newFile(slug, { accountId: await seedAccount() }), BIG_BUDGET, ENVIRONMENT_MAX),
+    ).rejects.toThrow(/project's account/);
   });
 });
 
@@ -634,9 +760,17 @@ describe('the purge outbox (decision 9)', () => {
     });
     expect(await purgesOf(uploading)).toEqual([{ upload_id: `upload-${uploading}`, size_bytes: 1000 }]);
     expect(await purgesOf(ready)).toEqual([{ upload_id: null, size_bytes: 1000 }]);
-    expect(await repo.deleteByOwner(slug, ready, NOW, {
-      accountId: OWNER_ACCOUNT_ID, at: NOW, actorKind: 'user', actor: OWNER, kind: 'attachment.deleted', target: ready,
-    }), 'a second delete moves nothing').toBe(false);
+    expect(
+      await repo.deleteByOwner(slug, ready, NOW, {
+        accountId: OWNER_ACCOUNT_ID,
+        at: NOW,
+        actorKind: 'user',
+        actor: OWNER,
+        kind: 'attachment.deleted',
+        target: ready,
+      }),
+      'a second delete moves nothing',
+    ).toBe(false);
     expect(await purgesOf(ready)).toHaveLength(1);
   });
 
@@ -668,7 +802,9 @@ describe('an account’s deletion', () => {
   async function deleteAccount(accountId: string, slug: string, chatFirst: boolean): Promise<void> {
     await env.DB.batch([
       env.DB.prepare(`PRAGMA defer_foreign_keys = true`),
-      ...(chatFirst ? [env.DB.prepare(`DELETE FROM chat_messages WHERE account_id = ?1`).bind(accountId)] : []),
+      ...(chatFirst
+        ? [env.DB.prepare(`DELETE FROM chat_messages WHERE account_id = ?1`).bind(accountId)]
+        : []),
       env.DB.prepare(`DELETE FROM projects WHERE slug = ?1`).bind(slug),
       env.DB.prepare(`DELETE FROM accounts WHERE id = ?1`).bind(accountId),
     ]);
@@ -688,23 +824,38 @@ describe('an account’s deletion', () => {
     await repo.discard(alreadyDeleted, 'owner', NOW);
     const message = await seedChatMessage(slug, accountId);
     await env.DB.batch(
-      repo.linkStatements(slug, [sent, video], { column: 'chat_message_id', sql: '?', params: [message] }, owner(OWNER), NOW),
+      repo.linkStatements(
+        slug,
+        [sent, video],
+        { column: 'chat_message_id', sql: '?', params: [message] },
+        owner(OWNER),
+        NOW,
+      ),
     );
     await repo.takeRead(accountId, BIG_BUDGET, null);
 
     await deleteAccount(accountId, slug, chatFirst);
 
     const keys = (
-      await env.DB.prepare(`SELECT object_key, upload_id FROM attachment_purges WHERE account_id = ?1 ORDER BY object_key`)
+      await env.DB.prepare(
+        `SELECT object_key, upload_id FROM attachment_purges WHERE account_id = ?1 ORDER BY object_key`,
+      )
         .bind(accountId)
         .all<{ object_key: string; upload_id: string | null }>()
     ).results;
     expect(keys).toEqual(
       [sent, video, frame, uploading, alreadyDeleted]
-        .map((id) => ({ object_key: attachmentObjectKeyOf(accountId, id), upload_id: id === uploading ? `upload-${id}` : null }))
+        .map((id) => ({
+          object_key: attachmentObjectKeyOf(accountId, id),
+          upload_id: id === uploading ? `upload-${id}` : null,
+        }))
         .sort((a, b) => a.object_key.localeCompare(b.object_key)),
     );
-    expect(await env.DB.prepare(`SELECT count(*) AS n FROM attachments WHERE account_id = ?1`).bind(accountId).first()).toEqual({ n: 0 });
+    expect(
+      await env.DB.prepare(`SELECT count(*) AS n FROM attachments WHERE account_id = ?1`)
+        .bind(accountId)
+        .first(),
+    ).toEqual({ n: 0 });
     expect(await env.DB.prepare(`SELECT count(*) AS n FROM attachment_links`).first()).toEqual({ n: 0 });
     expect(await usageOf(accountId)).toBeNull();
   });
@@ -726,7 +877,10 @@ describe('sweepRetention', () => {
 
     expect(await repo.sweepRetention(LATER, 50)).toEqual({ abandoned: 3, expired: 0, frames: 1 });
     const reasons = (
-      await env.DB.prepare(`SELECT id, deleted_reason FROM attachments ORDER BY id`).all<{ id: string; deleted_reason: string | null }>()
+      await env.DB.prepare(`SELECT id, deleted_reason FROM attachments ORDER BY id`).all<{
+        id: string;
+        deleted_reason: string | null;
+      }>()
     ).results;
     expect(Object.fromEntries(reasons.map((row) => [row.id, row.deleted_reason]))).toEqual({
       [uploading]: 'abandoned',
@@ -742,7 +896,9 @@ describe('sweepRetention', () => {
     const { slug } = await seedTrackerProject();
     const openItem = await seedTrackerItem(slug, 1);
     const closedItem = await seedTrackerItem(slug, 2);
-    await env.DB.prepare(`UPDATE items SET status = 'done', closed_at = '2026-01-01T00:00:00.000Z', closed_reason = 'done' WHERE id = ?1`)
+    await env.DB.prepare(
+      `UPDATE items SET status = 'done', closed_at = '2026-01-01T00:00:00.000Z', closed_reason = 'done' WHERE id = ?1`,
+    )
       .bind(closedItem)
       .run();
     const onOpen = await seedFile(slug);
@@ -751,17 +907,33 @@ describe('sweepRetention', () => {
     const recentClosedVideo = await seedFile(slug, {}, { kind: 'video' });
     await linkToItem(slug, openItem, [onOpen, onBoth]);
     await linkToItem(slug, closedItem, [onClosed, onBoth]);
-    await env.DB.prepare(`UPDATE items SET closed_at = '2026-10-20T00:00:00.000Z' WHERE id = ?1`).bind(closedItem).run();
+    await env.DB.prepare(`UPDATE items SET closed_at = '2026-10-20T00:00:00.000Z' WHERE id = ?1`)
+      .bind(closedItem)
+      .run();
     await linkToItem(slug, closedItem, [recentClosedVideo]);
     const oldChat = await seedFile(slug);
     await env.DB.batch(
-      repo.linkStatements(slug, [oldChat], { column: 'chat_message_id', sql: '?', params: [await seedChatMessage(slug, OWNER_ACCOUNT_ID, '2026-03-01T00:00:00.000Z')] }, owner(OWNER), NOW),
+      repo.linkStatements(
+        slug,
+        [oldChat],
+        {
+          column: 'chat_message_id',
+          sql: '?',
+          params: [await seedChatMessage(slug, OWNER_ACCOUNT_ID, '2026-03-01T00:00:00.000Z')],
+        },
+        owner(OWNER),
+        NOW,
+      ),
     );
 
     // Closed 2026-10-20: 16 days before LATER — inside 180 days for an image, inside 30 for a video.
     expect((await repo.sweepRetention(LATER, 50)).expired).toBe(1);
     const state = async (id: string) =>
-      (await env.DB.prepare(`SELECT state FROM attachments WHERE id = ?1`).bind(id).first<{ state: string }>())?.state;
+      (
+        await env.DB.prepare(`SELECT state FROM attachments WHERE id = ?1`)
+          .bind(id)
+          .first<{ state: string }>()
+      )?.state;
     expect(await state(oldChat)).toBe('deleted');
     expect(await state(onOpen)).toBe('ready');
     expect(await state(onBoth)).toBe('ready');
@@ -784,10 +956,22 @@ describe('pruneCounters', () => {
     const live = await seedJob(slug);
     const done = await seedJob(slug, { state: 'finished' });
     await repo.takeRead(OWNER_ACCOUNT_ID, { ...BIG_BUDGET, day: '2026-11-03' }, null);
-    await repo.takeRead(OWNER_ACCOUNT_ID, BIG_BUDGET, { jobId: live, fileBytes: 1, requestsMax: 9, bytesMax: 9 });
-    await repo.takeRead(OWNER_ACCOUNT_ID, BIG_BUDGET, { jobId: done, fileBytes: 1, requestsMax: 9, bytesMax: 9 });
+    await repo.takeRead(OWNER_ACCOUNT_ID, BIG_BUDGET, {
+      jobId: live,
+      fileBytes: 1,
+      requestsMax: 9,
+      bytesMax: 9,
+    });
+    await repo.takeRead(OWNER_ACCOUNT_ID, BIG_BUDGET, {
+      jobId: done,
+      fileBytes: 1,
+      requestsMax: 9,
+      bytesMax: 9,
+    });
     await repo.pruneCounters(DAY);
     expect((await env.DB.prepare(`SELECT day FROM attachment_usage`).all()).results).toEqual([{ day: DAY }]);
-    expect((await env.DB.prepare(`SELECT job_id FROM attachment_job_usage`).all()).results).toEqual([{ job_id: live }]);
+    expect((await env.DB.prepare(`SELECT job_id FROM attachment_job_usage`).all()).results).toEqual([
+      { job_id: live },
+    ]);
   });
 });

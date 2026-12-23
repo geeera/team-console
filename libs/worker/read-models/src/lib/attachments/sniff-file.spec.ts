@@ -12,14 +12,36 @@ const bytes = (...values: (number | string | Uint8Array)[]): Uint8Array =>
     ),
   );
 
-const be32 = (value: number): number[] => [(value >>> 24) & 255, (value >>> 16) & 255, (value >>> 8) & 255, value & 255];
+const be32 = (value: number): number[] => [
+  (value >>> 24) & 255,
+  (value >>> 16) & 255,
+  (value >>> 8) & 255,
+  value & 255,
+];
 const be16 = (value: number): number[] => [(value >> 8) & 255, value & 255];
 const le16 = (value: number): number[] => [value & 255, (value >> 8) & 255];
 
 const png = (width: number, height: number): Uint8Array =>
-  bytes(0x89, 'PNG', 0x0d, 0x0a, 0x1a, 0x0a, ...be32(13), 'IHDR', ...be32(width), ...be32(height), 8, 6, 0, 0, 0);
+  bytes(
+    0x89,
+    'PNG',
+    0x0d,
+    0x0a,
+    0x1a,
+    0x0a,
+    ...be32(13),
+    'IHDR',
+    ...be32(width),
+    ...be32(height),
+    8,
+    6,
+    0,
+    0,
+    0,
+  );
 
-const gif = (width: number, height: number): Uint8Array => bytes('GIF89a', ...le16(width), ...le16(height), 0, 0, 0);
+const gif = (width: number, height: number): Uint8Array =>
+  bytes('GIF89a', ...le16(width), ...le16(height), 0, 0, 0);
 
 /** A JPEG with an APP0 segment of `appBytes`, then a baseline start of frame. */
 const jpeg = (width: number, height: number, appBytes = 14): Uint8Array =>
@@ -40,12 +62,52 @@ const jpeg = (width: number, height: number, appBytes = 14): Uint8Array =>
   );
 
 const webpLossy = (width: number, height: number): Uint8Array =>
-  bytes('RIFF', 0, 0, 0, 0, 'WEBPVP8 ', 0, 0, 0, 0, 0, 0, 0, 0x9d, 0x01, 0x2a, ...le16(width), ...le16(height));
+  bytes(
+    'RIFF',
+    0,
+    0,
+    0,
+    0,
+    'WEBPVP8 ',
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0x9d,
+    0x01,
+    0x2a,
+    ...le16(width),
+    ...le16(height),
+  );
 
 const webpExtended = (width: number, height: number): Uint8Array => {
   const w = width - 1;
   const h = height - 1;
-  return bytes('RIFF', 0, 0, 0, 0, 'WEBPVP8X', 10, 0, 0, 0, 0, 0, 0, 0, w & 255, (w >> 8) & 255, w >> 16, h & 255, (h >> 8) & 255, h >> 16);
+  return bytes(
+    'RIFF',
+    0,
+    0,
+    0,
+    0,
+    'WEBPVP8X',
+    10,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    w & 255,
+    (w >> 8) & 255,
+    w >> 16,
+    h & 255,
+    (h >> 8) & 255,
+    h >> 16,
+  );
 };
 
 const webpLossless = (width: number, height: number): Uint8Array => {
@@ -93,7 +155,12 @@ describe('sniffFile', () => {
     ['an Ogg', bytes('OggS', 0, 2), 'audio/ogg', 'audio'],
     ['a FLAC', bytes('fLaC', 0, 0, 0, 0x22), 'audio/flac', 'audio'],
     ['a PDF', bytes('%PDF-1.7\n%\u00e2\u00e3'), 'application/pdf', 'pdf'],
-    ['a log', bytes('2026-12-23 10:00:01 INFO started\n\u001b[31merror\u001b[0m: <none>\n'), 'text/plain', 'text'],
+    [
+      'a log',
+      bytes('2026-12-23 10:00:01 INFO started\n\u001b[31merror\u001b[0m: <none>\n'),
+      'text/plain',
+      'text',
+    ],
     ['UTF-8 text with a BOM', bytes(0xef, 0xbb, 0xbf, 'Привет, мир'), 'text/plain', 'text'],
   ] as const)('recognises %s', (_label, leading, mediaType, kind) => {
     expect(sniffFile(leading)).toEqual({ mediaType, kind });

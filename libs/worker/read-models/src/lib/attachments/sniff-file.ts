@@ -42,7 +42,8 @@ function ascii(bytes: Uint8Array, offset: number, text: string): boolean {
 const at = (bytes: Uint8Array, offset: number): number => bytes[offset] ?? 0;
 const u16be = (bytes: Uint8Array, offset: number): number => (at(bytes, offset) << 8) | at(bytes, offset + 1);
 const u16le = (bytes: Uint8Array, offset: number): number => at(bytes, offset) | (at(bytes, offset + 1) << 8);
-const u24le = (bytes: Uint8Array, offset: number): number => u16le(bytes, offset) | (at(bytes, offset + 2) << 16);
+const u24le = (bytes: Uint8Array, offset: number): number =>
+  u16le(bytes, offset) | (at(bytes, offset + 2) << 16);
 const u32be = (bytes: Uint8Array, offset: number): number =>
   ((at(bytes, offset) << 24) >>> 0) + (at(bytes, offset + 1) << 16) + u16be(bytes, offset + 2);
 
@@ -247,8 +248,13 @@ export function sniffFile(leading: Uint8Array): SniffedFile {
   if (image !== null) {
     const size = imageDimensionsOf(image, bytes);
     const isBounded =
-      size !== null && size.width > 0 && size.height > 0 && size.width * size.height <= ATTACHMENT_IMAGE_MAX_PIXELS;
-    return isBounded ? { mediaType: imageMediaTypeOf(image) as AttachmentMediaType, kind: 'image' } : DOWNLOAD;
+      size !== null &&
+      size.width > 0 &&
+      size.height > 0 &&
+      size.width * size.height <= ATTACHMENT_IMAGE_MAX_PIXELS;
+    return isBounded
+      ? { mediaType: imageMediaTypeOf(image) as AttachmentMediaType, kind: 'image' }
+      : DOWNLOAD;
   }
   const media = isoMediaOf(bytes);
   if (media !== null) {

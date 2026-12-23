@@ -525,14 +525,20 @@ export class AttachmentsRepo {
   /** Names the multipart upload once (0071 refuses a second id). */
   async setUploadId(id: string, uploadId: string): Promise<boolean> {
     const result = await this.db
-      .prepare(`UPDATE attachments SET upload_id = ? WHERE id = ? AND state = 'uploading' AND upload_id IS NULL`)
+      .prepare(
+        `UPDATE attachments SET upload_id = ? WHERE id = ? AND state = 'uploading' AND upload_id IS NULL`,
+      )
       .bind(uploadId, id)
       .run();
     return result.meta.changes > 0;
   }
 
   /** The uploader's own file in the project, in any state (parts, complete and their replays). */
-  async findOwn(projectSlug: string, id: string, uploaderUserId: string | null): Promise<AttachmentRecord | null> {
+  async findOwn(
+    projectSlug: string,
+    id: string,
+    uploaderUserId: string | null,
+  ): Promise<AttachmentRecord | null> {
     const row = await this.db
       .prepare(
         `SELECT ${columnsOf('a')} FROM attachments a
@@ -693,7 +699,11 @@ export class AttachmentsRepo {
   }
 
   /** How each id of a link request stands for `linker` in the project (a missing id is neither). */
-  async linkability(projectSlug: string, ids: readonly string[], linker: AttachmentLinker): Promise<Linkability[]> {
+  async linkability(
+    projectSlug: string,
+    ids: readonly string[],
+    linker: AttachmentLinker,
+  ): Promise<Linkability[]> {
     const viewer: AttachmentViewer =
       linker.kind === 'owner' ? { kind: 'person', userId: linker.userId } : linker;
     const reads = readerRule('a', viewer, 'visible');
@@ -797,7 +807,10 @@ export class AttachmentsRepo {
    * always holds, a closed one for the kind's days after closing, a chat message for those days after it was sent);
    * then frames follow their video. Returns how many rows moved.
    */
-  async sweepRetention(now: Date, limit: number): Promise<{ abandoned: number; expired: number; frames: number }> {
+  async sweepRetention(
+    now: Date,
+    limit: number,
+  ): Promise<{ abandoned: number; expired: number; frames: number }> {
     const at = now.toISOString();
     const unsentBefore = new Date(now.getTime() - ATTACHMENT_UNSENT_HOURS * 3_600_000).toISOString();
     const days = (count: number): string => new Date(now.getTime() - count * 86_400_000).toISOString();
