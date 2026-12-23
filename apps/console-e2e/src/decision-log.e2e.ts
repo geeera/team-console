@@ -107,6 +107,16 @@ test('the owner finds a decision by a word form, keeps the search in the URL and
   await expectAccessible(page, 'Decisions');
   expect(await scrollsSideways(page)).toBe(false);
 
+  // #1423 S10 P3-15: the banner's action ends where its padding starts, not where the capped words stop.
+  const banner = page.getByTestId('import-banner');
+  const gapAtEnd = await banner.evaluate((node) => {
+    const action = node.querySelector('[tc-banner-actions]');
+    if (action === null) throw new Error('the import banner has no action');
+    const inner = node.getBoundingClientRect().right - parseFloat(getComputedStyle(node).paddingRight);
+    return Math.abs(inner - action.getBoundingClientRect().right);
+  });
+  expect(gapAtEnd, 'the action keeps to the end of the banner').toBeLessThanOrEqual(1);
+
   const search = page.getByTestId('decisions-search-field').locator('input');
   await search.fill('хранилище');
   await expect(page).toHaveURL(/[?&]q=%D1%85/);

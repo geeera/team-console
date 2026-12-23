@@ -40,6 +40,11 @@
   :host ::ng-deep [tc-banner-text] {
     max-width: var(--measure);
   }
+
+  /* So the actions keep to the banner's end instead of floating where the capped words stop (#1423 S10, P3-15). */
+  :host ::ng-deep [tc-banner-actions] {
+    margin-inline-start: auto;
+  }
 }
 
 :host ::ng-deep [tc-banner-actions] {

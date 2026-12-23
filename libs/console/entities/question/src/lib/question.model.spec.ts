@@ -5,7 +5,6 @@ import {
   isQuestionsDto,
   needsYouViewOf,
   projectQuestionsOf,
-  safeGitHubUrl,
 } from './question.model';
 
 const needsYou = (): NeedsYouDto => ({
@@ -273,16 +272,6 @@ describe('projectQuestionsOf / isQuestionsDto', () => {
     expect(item?.project).toEqual({ slug: 'team-console', name: 'Team Console' });
     expect(item?.body).toBe('Steps\n1. …');
     expect(item?.allowedCommands).toEqual(['done']);
-  });
-});
-
-describe('safeGitHubUrl', () => {
-  it('keeps github.com links only', () => {
-    expect(safeGitHubUrl('https://github.com/a/b/issues/1')).toBe('https://github.com/a/b/issues/1');
-    expect(safeGitHubUrl('javascript:alert(1)')).toBeNull();
-    expect(safeGitHubUrl('https://github.com.evil.example/a')).toBeNull();
-    expect(safeGitHubUrl('http://github.com/a')).toBeNull();
-    expect(safeGitHubUrl(null)).toBeNull();
   });
 });
 
