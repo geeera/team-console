@@ -378,7 +378,11 @@ export type {
   DecisionLogEpicRecord,
   VisibleDecisionLogRecord,
 } from './lib/decision-log/decision-log.repo';
-export { AttachmentsRepo, attachmentObjectKeyOf, isAttachmentLinkRefusal } from './lib/attachments/attachments.repo';
+export {
+  AttachmentsRepo,
+  attachmentObjectKeyOf,
+  isAttachmentLinkRefusal,
+} from './lib/attachments/attachments.repo';
 export type {
   AttachmentBudget,
   AttachmentLinker,
