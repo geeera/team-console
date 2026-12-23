@@ -111,6 +111,35 @@ describe('claudeLaunchArgv (#639)', () => {
     },
   );
 
+  it('confines Bash to the commands it is given, without a prompt for anything else (#1553)', () => {
+    const confined = claudeLaunchArgv({
+      prompt: 'P',
+      model: 'm',
+      settingsPath: '/s.json',
+      allowedCommands: ['/p/scripts/chat', '.claude/product-team/scripts/chat'],
+    });
+    const at = confined.indexOf('--permission-mode');
+    expect(confined.slice(at, at + 6)).toEqual([
+      '--permission-mode',
+      'dontAsk',
+      '--allowedTools',
+      'Bash(/p/scripts/chat:*)',
+      'Bash(.claude/product-team/scripts/chat:*)',
+      '--settings',
+    ]);
+    expect(argv).not.toContain('--permission-mode');
+    expect(argv).not.toContain('--allowedTools');
+  });
+
+  it.each(['', '*', '/p/scripts/chat:*) Bash(*', '/p/a b', '/p/$(x)', '/p/a,Write', 'chat\nenv'])(
+    'refuses %j as an allowed command: a plain path only',
+    (command) => {
+      expect(() =>
+        claudeLaunchArgv({ prompt: 'P', model: 'm', settingsPath: '/s.json', allowedCommands: [command] }),
+      ).toThrow(RangeError);
+    },
+  );
+
   it.each([0, -1, 1.5, Number.NaN])('refuses a turn limit of %d', (maxTurns) => {
     expect(() => claudeLaunchArgv({ prompt: 'P', model: 'm', settingsPath: '/s.json', maxTurns })).toThrow(
       RangeError,

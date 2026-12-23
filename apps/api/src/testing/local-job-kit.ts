@@ -4,6 +4,8 @@ import { LOCAL_JOB_PREFIX } from '../auth/local-job';
 export interface TestJob {
   readonly role: string;
   readonly jobId?: string;
+  /** The job kind (#1553); absent, the stand-in keeps its role's rows. */
+  readonly kind?: string;
   readonly items?: readonly number[];
   /** Defaults to the `:slug` of the request path, so a job is of the project it calls unless a case says otherwise. */
   readonly projectSlug?: string;
@@ -30,5 +32,6 @@ export function localJobHeader(job: TestJob, path: string): string {
     project_slug: job.projectSlug ?? slugOfPath(path),
     job_id: job.jobId ?? 'job-test-1',
     items: job.items ?? [],
+    ...(job.kind === undefined ? {} : { kind: job.kind }),
   })}`;
 }

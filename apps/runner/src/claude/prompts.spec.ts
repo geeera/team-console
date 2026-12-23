@@ -1,6 +1,6 @@
 import { JOB_KINDS } from '@shared/contracts';
 import { LaunchRefusal } from '../jobs/refusal';
-import { kindLaunchOf, promptOf } from './prompts';
+import { kindLaunchOf, promptOf, toolControlsOf } from './prompts';
 
 /**
  * The launch prompt (ADR 0008 decision 8, ADR 0010 decision 6, threat model C1/C8): one fixed template for every
@@ -49,6 +49,14 @@ describe('promptOf', () => {
     );
   });
 
+  it('names the skill file for a chat turn (#1553), and no message', () => {
+    expect(promptFor('chat', 'pm', []).split('\n').slice(2)).toEqual([
+      'Run the product-team skill `pm-chat` as the pm role for project team-console.',
+      'Its instructions are in .claude/skills/pm-chat/SKILL.md: read that file first and follow it.',
+      'No items were named.',
+    ]);
+  });
+
   it.each(JOB_KINDS)('shares the prefix byte for byte with a %s job', (kind) => {
     expect(prefixOf(promptFor(kind, 'orchestrator', [1, 2]))).toBe(
       prefixOf(promptFor('slot-dev', 'orchestrator', [568])),
@@ -62,6 +70,27 @@ describe('promptOf', () => {
 
   it('refuses a kind without a skill instead of naming an undefined one', () => {
     expect(() => promptFor('deploy', 'orchestrator', [])).toThrow(LaunchRefusal);
+  });
+});
+
+describe('toolControlsOf', () => {
+  it('leaves a chat turn the chat and backlog scripts, no subagent and no web tool (#1553)', () => {
+    expect(toolControlsOf(kindLaunchOf('chat'), PLUGIN_ROOT)).toEqual({
+      disallowedTools: ['Agent', 'Task', 'WebFetch', 'WebSearch'],
+      allowedCommands: [
+        `${PLUGIN_ROOT}/scripts/chat`,
+        '.claude/product-team/scripts/chat',
+        `${PLUGIN_ROOT}/scripts/backlog`,
+        '.claude/product-team/scripts/backlog',
+      ],
+    });
+  });
+
+  it.each(JOB_KINDS.filter((kind) => kind !== 'chat'))('confines no command of a %s job', (kind) => {
+    const launch = kindLaunchOf(kind);
+    expect(toolControlsOf(launch, PLUGIN_ROOT)).toEqual({
+      disallowedTools: launch.subagents ? [] : ['Agent', 'Task'],
+    });
   });
 });
 

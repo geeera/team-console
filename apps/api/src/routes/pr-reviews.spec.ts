@@ -131,8 +131,8 @@ describe('POST /api/v1/projects/:slug/prs/:number/reviews', () => {
   it('refuses a job of another role with 403 review-request-role, writing nothing', async () => {
     const project = await seedTrackerProject();
     await seedPullRequest(project.slug, 5, { headSha: HEAD });
-    // `chat` runs as the PM: a real token, the wrong role.
-    const pm = await seedClaimedJob(project.slug, 'chat');
+    // `digest` runs as the PM: a real token, the wrong role (a `chat` job is refused by its kind before, #1553).
+    const pm = await seedClaimedJob(project.slug, 'digest');
     const response = await sendAsJob(
       pm.runner,
       pm.jobToken,

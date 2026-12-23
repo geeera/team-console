@@ -16,10 +16,10 @@ import type { ExitStatus, IsolationBackend, RunningJob, Sandbox } from '../backe
 import { detectOutcome, type LimitReason } from '../budget/detect';
 import type { RunnerPause } from '../budget/state';
 import { launchPlanOf, teamConfigNoticeOf } from '../claude/job-team-config';
-import { SUBAGENT_TOOLS, claudeLaunchArgv } from '../claude/launch-argv';
+import { claudeLaunchArgv } from '../claude/launch-argv';
 import { writeManagedSettings } from '../claude/managed-settings';
 import { refuseProjectSettingsCommands } from '../claude/project-settings';
-import { kindLaunchOf, promptOf } from '../claude/prompts';
+import { kindLaunchOf, promptOf, toolControlsOf } from '../claude/prompts';
 import type { StreamResult } from '../claude/stream-json';
 import { stepNextMetricOf } from '../claude/step-next';
 import { RunnerApiError, type ClaimedJob } from '../client/runner-client';
@@ -400,7 +400,7 @@ export async function runJob(
                 model: plan.model,
                 settingsPath,
                 ...(session.maxTurns === undefined ? {} : { maxTurns: session.maxTurns }),
-                ...(kind.subagents ? {} : { disallowedTools: SUBAGENT_TOOLS }),
+                ...toolControlsOf(kind, pluginRoot),
                 ...(session.resume === undefined ? {} : { resume: session.resume }),
               }),
               env,

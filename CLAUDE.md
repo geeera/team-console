@@ -175,6 +175,12 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   `/p/<slug>/chat`). Contract fixtures `chat.*.json` are what the plugin's `pm-chat` skill is coded against.
   The runner's `finish` calls `wakeChatAfterFinish` after the orchestration wake: only a `chat` job that *finished*,
   and only for an unanswered owner message sent after it was claimed, so a PM that never replies cannot loop.
+  A `chat` job is narrower than its `pm` role (#1553, ADR 0011 d.12): the job identity carries `jobKind` from the job
+  row, and `jobScopeMiddleware` refuses it every write but `POST …/chat/replies` (403 `chat-kind`;
+  `isRefusedToJobKind` in `auth/tracker-matrix.ts`, an allow-list, so a new write row stays closed to it). The runner
+  launches it with `--permission-mode dontAsk` and Bash allowed for the plugin's `chat` and `backlog` scripts only
+  (`toolControlsOf` in `apps/runner/src/claude/prompts.ts`), no subagent and no web tool, and names the skill's file in
+  the prompt, since `--setting-sources user` loads no project skill.
   Console (slice 3, `CHAT_TAB_ENABLED = true`): `@console/entities/chat` (`ChatApi` — every answer through the
   contract guards; `chatFailureOf` maps the problem slugs once; `ChatStore`, provided by the thread: messages
   ascending by id, `older()` by `nextCursor`, the status polled with `pollWhileVisible` at the jobs cadence, the
