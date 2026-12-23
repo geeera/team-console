@@ -633,6 +633,7 @@ describe('runJob for a console run’s step and child (#1039)', () => {
   }, 30_000);
 
   it.each<[string, string, string[] | null]>([
+    ['chat', 'pm', ['Agent', 'Task', 'WebFetch', 'WebSearch']],
     ['review', 'reviewer', ['Agent', 'Task']],
     ['slot-dev', 'orchestrator', null],
     ['slot-qa', 'orchestrator', null],

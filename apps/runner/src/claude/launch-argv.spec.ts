@@ -111,6 +111,53 @@ describe('claudeLaunchArgv (#639)', () => {
     },
   );
 
+  it('confines Bash to the commands it is given and loads no setting source beside them (#1553)', () => {
+    const confined = claudeLaunchArgv({
+      prompt: 'P',
+      model: 'm',
+      settingsPath: '/s.json',
+      allowedCommands: [
+        { command: 's/chat reply --body-file -' },
+        { command: 's/chat thread', anyArguments: true },
+      ],
+    });
+    const at = confined.indexOf('--permission-mode');
+    expect(confined.slice(at, at + 8)).toEqual([
+      '--permission-mode',
+      'dontAsk',
+      '--allowedTools',
+      'Bash(s/chat reply --body-file -)',
+      'Bash(s/chat thread:*)',
+      '--settings',
+      '/s.json',
+      '--setting-sources',
+    ]);
+    // A user-settings rule would add to the list, so not even the user source is read.
+    expect(confined[confined.indexOf('--setting-sources') + 1]).toBe('');
+    expect(argv).not.toContain('--permission-mode');
+    expect(argv).not.toContain('--allowedTools');
+  });
+
+  it('stays confined with an empty list', () => {
+    const none = claudeLaunchArgv({ prompt: 'P', model: 'm', settingsPath: '/s.json', allowedCommands: [] });
+    expect(none).toContain('dontAsk');
+    expect(none[none.indexOf('--setting-sources') + 1]).toBe('');
+  });
+
+  it.each(['', '*', 'chat:*) Bash(*', 'chat ', '/p/$(x)', '/p/a,Write', 'chat\nenv', 'chat; env'])(
+    'refuses %j as an allowed command: plain words only',
+    (command) => {
+      expect(() =>
+        claudeLaunchArgv({
+          prompt: 'P',
+          model: 'm',
+          settingsPath: '/s.json',
+          allowedCommands: [{ command }],
+        }),
+      ).toThrow(RangeError);
+    },
+  );
+
   it.each([0, -1, 1.5, Number.NaN])('refuses a turn limit of %d', (maxTurns) => {
     expect(() => claudeLaunchArgv({ prompt: 'P', model: 'm', settingsPath: '/s.json', maxTurns })).toThrow(
       RangeError,
