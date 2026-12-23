@@ -50,14 +50,22 @@ A file with several links lives as long as its longest link. An expired file lea
 истёк срок хранения» instead of a broken picture. An owner can delete a file at any time. A file
 the PM links to a task that stays open is kept while it is open; its bytes still count in every cap.
 
-The daily numbers are sized by D1, the tightest of the three free allowances. A small file costs about 5 written rows per
-counted write (its row and indexes, the counter, the link), a read at most 2 (the counter, a job's total): 3,000 × 5 +
-5,000 × 2 = 25,000 rows, a quarter of D1's day. They are also 8% of the shared daily requests, and at most 93,000 writes and
-155,000 reads a month in R2, against 1 and 10 million free. These row counts are estimates: a spec in slice 1 asserts them from
-D1's `rows_written`, and the caps are cut if they do not hold.
+The daily numbers are sized by D1, the tightest of the free allowances. **Rows written** (100,000 a day), measured by
+`rows-written.spec.ts`: a one-part upload costs 6 (create: its row and indexes, the byte counter, the day's counter), 2 (part)
+and 2 (complete), and the owner's link 5: 15 rows over 3 counted writes, 5.0 per counted write; a person's read 1, a job's 2.
+At the caps that is 3,000 × 5 + 5,000 × 2 = 25,000 rows, a quarter of D1's day. **Rows read** (5 million a day, shared by
+every database of the Cloudflare account): no statement reads a number of rows that grows with the files ever written (#1577).
+Measured with 10,000 deleted and old rows and an outbox backlog, equal to a fresh table: create 25, part 11, complete 17, a
+person's read 12, a job's 27, limits 8, a refused create 10 (budget) or 17 (quota), the item's list 29 plus about 5 per file on
+the item, identity checks included. At production's caps about 131,000 rows read a day, 2.6 % of the allowance. The daily
+numbers are also 8% of the shared daily requests, and at most 93,000 writes and 155,000 reads a month in R2, against 1 and 10
+million free.
 
-The counters stop R2 operations and work after them. A refused request still spends one of the Worker's daily requests, as
-on every other route; only a signed-in account can send one here.
+The counters stop R2 operations and work after them. A refused request is not budgeted: it still spends one of the Worker's
+daily requests, as on every other route, and about 10 rows read; only a signed-in account can send one here, and the Worker's
+100,000 daily requests stop such a loop at about a fifth of D1's rows read. Two accounts at their half use up an environment's
+budget, and one member can use up an account's read share with `Range` requests: the share and a per-person read cap are
+revisited before the second customer.
 
 ## Data model (one migration, next free number at the time of the pull request)
 
@@ -69,7 +77,14 @@ on every other route; only a signed-in account can send one here.
   back to `uploading`, `deleted` is final, a frame's parent is a video of the same project.
 - `attachment_links`: `attachment_id`, exactly one of `item_id|comment_id|chat_message_id`, `created_at`. Triggers: the
   target is in the file's project and the file is `ready`.
-- `attachment_purges`: `object_key`, `upload_id`, `size_bytes`, `created_at`, `attempts`.
+- `attachment_purges`: `object_key`, `upload_id`, `size_bytes`, `created_at`, `attempts`; indexed by (`attempts`, `id`), the
+  Cron's order, so a tick reads only the 20 entries it takes even under a backlog.
+- `attachment_account_bytes`: `account_id`, `bytes`; `WITHOUT ROWID`, one row per account, written only by triggers: added
+  when an attachment row is inserted (its reservation), taken off when that file's purge row is deleted after R2 deleted the
+  object, removed at zero. The account cap reads one row, the environment's the rows of the accounts holding files (#1577).
+- `attachment_sweeps`: `name`, `at`, `ref`: where each Cron pass stopped. The abandoned pass walks attachment ids (creation
+  ULIDs) up to a day ago, hourly; the expiry pass walks items by `closed_at` (partial index `items_closed`) and chat messages by
+  id up to the retention days ago, once a day; 200 per tick each. A video's frames follow it by trigger when it is deleted.
 
 - `attachment_usage`: `day`, `account_id`, `writes`, `reads`; primary key (`day`, `account_id`), `WITHOUT ROWID`, no other
   index, so a counted request writes one row here.
@@ -167,9 +182,10 @@ Slices 1–4 accept a video as a plain file that plays in the console; the agent
 
 Nothing here loosens an access, budget or content rule; each point is a detail the text above left open.
 
-- **Measured rows.** `apps/api/src/attachments/rows-written.spec.ts` meters D1's `rows_written` through the real routes. For a
-  one-part image: create 5, part 2, complete 2, the owner's link 5 (the link is not an R2 operation, yet it is counted in
-  the average to stay on the safe side: 14 rows over 3 counted writes, about 4.7); a person's read 1, a job's read 2. The
+- **Measured rows.** `apps/api/src/attachments/rows-written.spec.ts` meters D1's `rows_written` and `rows_read` through the
+  real routes. Written, for a one-part image: create 6 (5 before the byte counter of #1577), part 2, complete 2, the owner's
+  link 5 (the link is not an R2 operation, yet it is counted in the average to stay on the safe side: 15 rows over 3 counted
+  writes, 5.0); a person's read 1, a job's read 2. Read: see the sizing paragraph. The
   spec fails above 5 per counted write and 2 per read, so the daily caps stand. A job's own identity costs rows on every
   route it calls (its nonce and sighting, 5 measured); that is the runner door's cost, not the files', and is measured apart.
 - **Complete takes one write from the budget** and covers both R2 calls it makes: `complete` and the 4 KiB `get` the
@@ -196,3 +212,15 @@ Nothing here loosens an access, budget or content rule; each point is a detail t
 - **CSRF.** The part route is the one write that takes a non-JSON body: `PUT`, exactly
   `/api/v1/projects/<slug>/attachments/<ULID>/parts/<1–40>` and exactly `application/octet-stream`; the same-origin check
   runs before it as on every write (threat model F10, `csrf.middleware.spec.ts`).
+- **Rows read (#1577).** Stored bytes are `attachment_account_bytes`, never a sum over `attachments`; a create judges the
+  daily budget first, and a refusal reads the budget alone before anything else; the Cron's passes start from
+  `attachment_sweeps` (data model). A video's frames are deleted with it by trigger, in the same statement, so no pass looks
+  for orphaned frames; an item's list shows the live frames of its videos.
+- **Hourly `Retry-After`.** It names the first moment enough of the last hour's uploads have left the window for both the
+  count and the bytes to admit the file, so a refusal by the 1 GB byte limit is not told to retry when only the oldest
+  upload leaves.
+- **`HEAD …/content`** answers the headers from the row (200, or 206 for a `Range`) and never reaches R2, so it spends no
+  read of the budget.
+- **`frameMs`** is at most 86,400,000 (a day), as 0071 CHECKs; more is 422 `attachment-invalid` with `field: frameMs`.
+- **`Range`**: anything but one well-formed range is answered 416, where RFC 9110 allows ignoring it and sending 200. A
+  deliberate choice: a malformed or multi-range request never fetches the whole object.

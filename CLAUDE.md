@@ -152,7 +152,7 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   `limit-policy.changed`); the policy only ever lowers a cap and never touches a running job.
 - Files (#1555 slice 1, ADR 0016, threat model `docs/security/1555-file-attachments.md`, migration 0071;
   `AttachmentsRepo` the only reader and writer of `attachments`, `attachment_links`, `attachment_purges`,
-  `attachment_usage`, `attachment_job_usage`): bytes in a private R2 bucket (`FILES?: R2Bucket`, absent → limits
+  `attachment_usage`, `attachment_job_usage`, `attachment_sweeps`; `attachment_account_bytes` written by 0071's triggers alone): bytes in a private R2 bucket (`FILES?: R2Bucket`, absent → limits
   `enabled: false`, every other route 503 `attachments-off`; the `wrangler.jsonc` binding is its own PR after the owner's
   setup, runbook «Switching on files»), key `a/<account>/<id>` built by `attachmentObjectKeyOf`, never sent. Routes
   (`routes/attachments.ts`, matrix rows): upload is create (the size reserved in one INSERT against the file, account,
@@ -167,8 +167,11 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   body), the `pm` job only via `POST items/:key/attachments`, any other job 403 `attachment-link-role`. Every R2 call
   first takes one from the account's UTC-day counter (`attachments-budget` 503); `DELETE` never does and only moves the
   row to `deleted`; triggers fill `attachment_purges` and `sweepAttachments` (Cron) aborts/deletes in R2, then the purge
-  row, and retires abandoned (24 h) and expired files. A job without `X-Runner-Proxy: stream` gets at most 8 MiB per file
-  (409 `runner-too-old`). `rows-written.spec.ts` holds the D1 cost (≤ 5 rows per counted write, ≤ 2 per read).
+  row, and retires abandoned (24 h, hourly) and expired (daily) files from cursors in `attachment_sweeps`. No statement may
+  read rows that grow with the files ever written (#1577): stored bytes are the per-account counter row (added at the
+  reservation, taken off when the purge row goes), the budget is judged first, lists start from links. A job without
+  `X-Runner-Proxy: stream` gets at most 8 MiB per file (409 `runner-too-old`). `rows-written.spec.ts` holds the D1 cost
+  (≤ 5 rows written per counted write, ≤ 2 per read, and rows read equal with and without thousands of old rows).
 - Account notices (#793, migrations 0050 and 0051, `AccountNoticesRepo` the only reader and writer of
   `account_notices`): the durable record that every owner of an account must be told of something; push is a nudge
   towards it, never the record. A trigger (`project.created` with `all` runners serving, a hosted → subscription save
