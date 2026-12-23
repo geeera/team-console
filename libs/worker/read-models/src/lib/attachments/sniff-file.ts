@@ -1,6 +1,7 @@
 import {
   ATTACHMENT_IMAGE_MAX_PIXELS,
   ATTACHMENT_SNIFF_BYTES,
+  isAttachmentMediaType,
   type AttachmentKind,
   type AttachmentMediaType,
   type DesignImageType,
@@ -252,9 +253,8 @@ export function sniffFile(leading: Uint8Array): SniffedFile {
       size.width > 0 &&
       size.height > 0 &&
       size.width * size.height <= ATTACHMENT_IMAGE_MAX_PIXELS;
-    return isBounded
-      ? { mediaType: imageMediaTypeOf(image) as AttachmentMediaType, kind: 'image' }
-      : DOWNLOAD;
+    const mediaType = imageMediaTypeOf(image);
+    return isBounded && isAttachmentMediaType(mediaType) ? { mediaType, kind: 'image' } : DOWNLOAD;
   }
   const media = isoMediaOf(bytes);
   if (media !== null) {

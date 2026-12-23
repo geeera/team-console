@@ -3,6 +3,7 @@ import {
   ATTACHMENT_BUFFERED_FILE_MAX_BYTES,
   ATTACHMENT_BUFFERED_JOB_MAX_BYTES,
   ATTACHMENT_FILE_MAX_BYTES,
+  ATTACHMENT_FRAME_MS_MAX,
   ATTACHMENT_JOB_REQUESTS_MAX,
   ATTACHMENT_ONLY_BODY,
   ATTACHMENT_PART_BYTES,
@@ -17,6 +18,7 @@ import {
   type AttachmentListDto,
   type CommentDto,
   type ItemDto,
+  type OidcExchangeResponse,
 } from '@shared/contracts';
 import { attachmentObjectKeyOf } from '@worker/db';
 import { JOB_ROLES } from '../auth/job-roles';
@@ -37,7 +39,18 @@ import {
   textOf,
   uploadFile,
 } from '../testing/attachment-kit';
-import { cancelJobsInFlight, sendAsJob } from '../testing/runner-kit';
+import {
+  actionsToken,
+  createTestIssuer,
+  dispatchedRunOf,
+  exchangeBodyOf,
+  postExchange,
+  runClaimsOf,
+  saveAccessSource,
+  seedActionsJob,
+  type ActionsProject,
+} from '../testing/actions-oidc-kit';
+import { cancelJobsInFlight, enrolRunner, sendAsJob } from '../testing/runner-kit';
 import { seedMembership, seedSession, seedUser, type SessionUser } from '../testing/session-kit';
 import { sendAsService } from '../testing/tracker-kit';
 
@@ -204,6 +217,24 @@ describe('the upload', () => {
       404,
       'attachment-not-found',
     );
+  });
+
+  it('takes a key frame up to a day into its video and refuses one later as invalid, not a 500 (#1577)', async () => {
+    const { owner, slug } = await seedFileOwner();
+    const mp4 = new Uint8Array(64);
+    mp4.set([0, 0, 0, 0x20, ...new TextEncoder().encode('ftypisom'), 0, 0, 2, 0]);
+    const video = await uploadFile(slug, mp4, { as: owner, name: 'clip.mp4' });
+    expect(video.kind).toBe('video');
+    const frame = (frameMs: number) =>
+      call(
+        'POST',
+        `${P}/${slug}/attachments`,
+        { name: 'f.png', sizeBytes: 64, clientKey: clientKeyOf(), parentId: video.id, frameMs },
+        { as: owner },
+      );
+    expect((await frame(ATTACHMENT_FRAME_MS_MAX)).status).toBe(201);
+    const late = await frame(ATTACHMENT_FRAME_MS_MAX + 1);
+    await expectProblem(late, 422, 'attachment-invalid');
   });
 
   it.each([
@@ -459,6 +490,53 @@ describe('Range (F12)', () => {
   );
 });
 
+describe('HEAD on the content route (#1577)', () => {
+  it('answers the headers from the row, never fetching the object or spending a read', async () => {
+    const { owner, slug } = await seedFileOwner();
+    const file = await uploadFile(slug, textOf('0123456789'), { as: owner, name: 'n.txt' });
+    const fetched: string[] = [];
+    const real = files();
+    const watched = new Proxy(real, {
+      get(target, property: string | symbol) {
+        if (property === 'get' || property === 'head') {
+          return (...args: unknown[]) => {
+            fetched.push(String(property));
+            return Reflect.apply(Reflect.get(target, property) as (...a: unknown[]) => unknown, target, args);
+          };
+        }
+        const member: unknown = Reflect.get(target, property);
+        return typeof member === 'function' ? (member as (...a: unknown[]) => unknown).bind(target) : member;
+      },
+    });
+    const bindings = { ...(env as ApiEnv), FILES: watched };
+    const before = await env.DB.prepare(`SELECT reads FROM attachment_usage WHERE account_id = ?1`)
+      .bind(owner.account.id)
+      .first<{ reads: number }>();
+    const path = `${P}/${slug}/attachments/${file.id}/content`;
+    const whole = await call('HEAD', path, undefined, { as: owner, bindings });
+    expect(whole.status).toBe(200);
+    expect(whole.headers.get('content-length')).toBe('10');
+    expect(whole.headers.get('content-type')).toBe('application/octet-stream');
+    expect(whole.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(await whole.text()).toBe('');
+    const part = await call('HEAD', path, undefined, {
+      as: owner,
+      bindings,
+      headers: { Range: 'bytes=2-4' },
+    });
+    expect(part.status).toBe(206);
+    expect(part.headers.get('content-range')).toBe('bytes 2-4/10');
+    expect(fetched, 'no R2 call').toEqual([]);
+    const after = await env.DB.prepare(`SELECT reads FROM attachment_usage WHERE account_id = ?1`)
+      .bind(owner.account.id)
+      .first<{ reads: number }>();
+    expect(after?.reads ?? 0, 'no read taken from the budget').toBe(before?.reads ?? 0);
+    // The reader rule still decides: a member does not see an unsent file (HEAD carries no body to name the problem).
+    const member = await memberOf(owner);
+    expect((await call('HEAD', path, undefined, { as: member })).status).toBe(404);
+  });
+});
+
 describe('who reads a file (F1, F2)', () => {
   it('keeps an unsent file its uploader’s, and shows a sent one to the account', async () => {
     const { owner, slug } = await seedFileOwner();
@@ -557,6 +635,74 @@ describe('who reads a file (F1, F2)', () => {
       return { ...seeded, item, onItem, onChat, unsent };
     }
     const content = (slug: string, id: string) => `${P}/${slug}/attachments/${id}/content`;
+
+    // #1577 (F21, F8): the reader rule over HTTP for the two runners it refuses, not only in the repo's spec.
+    it('reads nothing on a runner of another account (a grant, ADR 0013 decision 9, simulated)', async () => {
+      const w = await world();
+      const dev = await claimJobOf(w.owner, w.slug, 'slot-dev');
+      const stranger = await seedFileOwner();
+      const granted = await enrolRunner(stranger.owner.account.id, { as: stranger.owner });
+      // No claim hands another account's runner a job today, so the row is moved by hand to stand for the grant.
+      await env.DB.prepare(`UPDATE jobs SET runner_id = ?1 WHERE id = ?2`).bind(granted.id, dev.jobId).run();
+      const headers = { [RUNNER_PROXY_HEADER]: RUNNER_PROXY_STREAM };
+      // The job door refuses first: the claim's own scope term needs the runner's account to be the project's. The
+      // reader rule's same term behind it is proven in `attachments.repo.spec.ts`, which no identity can reach here.
+      await expectProblem(
+        await sendAsJob(granted, dev.jobToken, 'GET', content(w.slug, w.onItem.id), undefined, { headers }),
+        403,
+        'job-runner-mismatch',
+      );
+      await expectProblem(
+        await sendAsJob(
+          granted,
+          dev.jobToken,
+          'GET',
+          `${P}/${w.slug}/items/${String(w.item.number)}/attachments`,
+        ),
+        403,
+        'job-runner-mismatch',
+      );
+    });
+
+    it('reads nothing on a GitHub Actions runner', async () => {
+      const w = await world();
+      const repoId = 990_000 + Math.floor(Math.random() * 9_000);
+      await env.DB.prepare(
+        `UPDATE projects SET repo_id = ?1, default_branch = 'main', dispatch = 'actions' WHERE slug = ?2`,
+      )
+        .bind(repoId, w.slug)
+        .run();
+      const project: ActionsProject = {
+        slug: w.slug,
+        accountId: w.owner.account.id,
+        repoId,
+        repo: `acme/${w.slug}`,
+        defaultBranch: 'main',
+      };
+      expect(await saveAccessSource(project, 'api_key', 0)).toBe('saved');
+      const jobId = await seedActionsJob(project);
+      const issuer = await createTestIssuer();
+      const token = await actionsToken(issuer, runClaimsOf(project, dispatchedRunOf(jobId)));
+      const request = await exchangeBodyOf(token, jobId);
+      const exchanged = await postExchange(request.body, issuer.bindings);
+      expect(exchanged.status).toBe(200);
+      const answer = (await exchanged.json()) as OidcExchangeResponse;
+      const run = { id: answer.runner.id, privateKey: request.privateKey };
+      const headers = { [RUNNER_PROXY_HEADER]: RUNNER_PROXY_STREAM };
+      await expectProblem(
+        await sendAsJob(run, answer.jobToken, 'GET', content(w.slug, w.onItem.id), undefined, { headers }),
+        404,
+        'attachment-not-found',
+      );
+      const listed = await sendAsJob(
+        run,
+        answer.jobToken,
+        'GET',
+        `${P}/${w.slug}/items/${String(w.item.number)}/attachments`,
+      );
+      expect(listed.status).toBe(200);
+      expect(((await listed.json()) as AttachmentListDto).attachments).toEqual([]);
+    });
 
     it('reads its project’s item files, chat files only as the chat job, never an unsent one', async () => {
       const w = await world();

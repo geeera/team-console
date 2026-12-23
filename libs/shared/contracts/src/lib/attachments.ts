@@ -32,6 +32,9 @@ export const ATTACHMENT_PART_REQUESTS_FACTOR = 2;
 export const ATTACHMENT_FRAMES_MAX = 12;
 /** What complete reads to decide the type. */
 export const ATTACHMENT_SNIFF_BYTES = 4096;
+/** A key frame's time: at most a day into its video (0071 CHECKs the same bound). */
+export const ATTACHMENT_FRAME_MS_MAX = 86_400_000;
+
 /** An image whose header claims more pixels is served as a download (threat model F13). */
 export const ATTACHMENT_IMAGE_MAX_PIXELS = 50_000_000;
 /** One job's content requests and the bytes of the files it asked for (threat model F12/F20). */
@@ -358,8 +361,14 @@ export function checkCreateAttachmentInput(body: unknown): InputCheck<CreateAtta
     if (parentId !== null && !isUlid(parentId)) {
       throw new InputError('parentId', 'parentId must be an attachment id');
     }
-    if (frameMs !== null && (typeof frameMs !== 'number' || !Number.isSafeInteger(frameMs) || frameMs < 0)) {
-      throw new InputError('frameMs', 'frameMs must be a whole number of milliseconds');
+    if (
+      frameMs !== null &&
+      (typeof frameMs !== 'number' ||
+        !Number.isSafeInteger(frameMs) ||
+        frameMs < 0 ||
+        frameMs > ATTACHMENT_FRAME_MS_MAX)
+    ) {
+      throw new InputError('frameMs', 'frameMs must be a whole number of milliseconds, at most a day');
     }
     if ((parentId === null) !== (frameMs === null)) {
       throw new InputError('frameMs', 'parentId and frameMs go together');

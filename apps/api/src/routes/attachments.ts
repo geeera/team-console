@@ -258,6 +258,13 @@ export function createAttachmentRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
         refused.headers.set('Content-Range', `bytes */${String(record.sizeBytes)}`);
         return refused;
       }
+      if (c.req.method === 'HEAD') {
+        // The headers come from the row: a HEAD never reaches R2, so it spends no read of the budget either (#1577).
+        return new Response(null, {
+          status: range === null ? 200 : 206,
+          headers: contentHeadersOf(record, range),
+        });
+      }
       const identity = c.get('identity');
       const caps = identity.kind === 'job' ? jobReadCapsOf(c, identity.jobId, record.sizeBytes) : null;
       if (caps === 'runner-too-old') {
