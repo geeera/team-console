@@ -206,7 +206,7 @@ test('a member sees no «Лимиты» entry, is told the page is the owner’s
   // The task screen's last read is its jobs; by then an owner's screen would have asked for the cost too.
   const jobsRead = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/jobs'));
   await page.goto(`/p/${SLUG}/t/1`);
-  await expect(page.getByRole('heading', { level: 1, name: 'Canvas grid' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Canvas grid' })).toBeVisible();
   await jobsRead;
   await expect(page.getByTestId('task-assignee')).toBeVisible();
   expect(answers.filter((answer) => answer.path.endsWith('/cost'))).toEqual([]);

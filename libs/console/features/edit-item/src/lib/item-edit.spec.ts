@@ -159,6 +159,43 @@ describe('ItemEdit', () => {
     expect(closed).toHaveBeenCalledTimes(2);
   });
 
+  it('cancels on Escape in a field, asking first when the text changed, and keeps the event from the pane (#1517)', async () => {
+    const { fixture, root, type, sheet } = setup(false);
+    const closed = vi.fn();
+    fixture.componentInstance.closed.subscribe(closed);
+    const title = root.querySelector<HTMLInputElement>('[data-testid="edit-title"]');
+    const escape = (): KeyboardEvent => {
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      title?.dispatchEvent(event);
+      return event;
+    };
+
+    type('[data-testid="edit-title"]', 'Changed');
+    const kept = escape();
+    await settle();
+    expect(kept.defaultPrevented).toBe(true);
+    expect(sheet.confirm).toHaveBeenCalledTimes(1);
+    expect(closed).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(title);
+
+    sheet.confirm.mockResolvedValue(true);
+    escape();
+    await settle();
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes at once on Escape when nothing changed', async () => {
+    const { fixture, root, sheet } = setup();
+    const closed = vi.fn();
+    fixture.componentInstance.closed.subscribe(closed);
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    root.querySelector('[data-testid="edit-body"]')?.dispatchEvent(event);
+    await settle();
+    expect(event.defaultPrevented).toBe(true);
+    expect(sheet.confirm).not.toHaveBeenCalled();
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+
   it('refuses an empty title before sending anything', async () => {
     const { fixture, root, type, http } = setup();
     type('[data-testid="edit-title"]', '   ');

@@ -4561,7 +4561,7 @@
       "lead": "To merge",
       "rework": "Sent back after review",
       "firstPass": "QA first time",
-      "open": "{{label}}: show what makes up this number"
+      "open": "{{label}} {{value}}: show what makes up this number"
     },
     "srRanked": "Highest: {{name}}, {{value}}.",
     "stamp": "Merged",

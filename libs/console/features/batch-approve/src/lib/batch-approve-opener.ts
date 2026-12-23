@@ -37,8 +37,9 @@ export class BatchApproveOpener {
       const ref = this.sheet.open<void, BatchApproveData>(BatchApproveDialog, {
         title: this.transloco.translate(isAll ? 'commands.batch.titleAll' : 'commands.batch.title'),
         role: 'alertdialog',
+        // Focus starts on the title (the sheet's default), not «Одобрить N»: a second Enter from the key that opened
+        // it must not post N answers (#1517 P3-2).
         data: { candidates, leftOut, session },
-        autoFocus: '[data-testid="batch-ok"]',
       });
       await firstValueFrom(ref.closed);
     } finally {

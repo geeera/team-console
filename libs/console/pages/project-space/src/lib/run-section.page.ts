@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DOCUMENT,
   inject,
   viewChild,
 } from '@angular/core';
@@ -15,6 +16,7 @@ import { PastRunView, RunView } from '@console/widgets/run-view';
 import { TeamGraph } from '@console/widgets/team-graph';
 import { map } from 'rxjs';
 import { BoardSectionPage } from './board-section.page';
+import { closePane, closesPaneOn } from './pane-focus';
 
 /**
  * `/p/:slug/run` (#1036, UX spec D1): «Команда», the team run. With «Шаги» on a Mac the board stays on the left and the
@@ -98,6 +100,7 @@ export class RunSectionPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly projects = inject(ProjectsStore);
+  private readonly document = inject(DOCUMENT);
   private readonly view = viewChild(RunView);
   private readonly pastView = viewChild(PastRunView);
 
@@ -118,14 +121,17 @@ export class RunSectionPage {
   private readonly persisted = inject(PersistedStateStore);
   protected readonly isGraph = computed(() => this.persisted.teamView() === 'graph');
 
-  /** Escape closes the pane on a Mac (not modal, like a task); the phone page has Back. */
+  /**
+   * Escape closes the pane on a Mac (not modal, like a task) and focus goes back to the link that opened it; an
+   * Escape from a field is the field's own (#1517). The phone page has Back.
+   */
   protected onEscape(event: Event): void {
     const slug = this.slug();
-    if (this.isPhone() || event.defaultPrevented || slug === null) {
+    if (this.isPhone() || slug === null || !closesPaneOn(event)) {
       return;
     }
     event.preventDefault();
-    void this.router.navigate(['/p', slug, 'board']);
+    void closePane(this.router, this.document, ['/p', slug, 'board']);
   }
 
   constructor() {

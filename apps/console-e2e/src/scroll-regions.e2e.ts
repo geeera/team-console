@@ -435,7 +435,7 @@ test('a task beside the board is a pinned pane that ends at the screen edge; on 
   }
 
   await page.goto(`/p/team-console/t/${String(task)}`);
-  await expect(page.getByRole('heading', { level: 1, name: /case 6$/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: /case 6$/ })).toBeVisible();
   await page.waitForLoadState('networkidle');
   await animationsSettled(page);
   expect(await page.evaluate(clippedBlocksOf), 'no block cut off').toEqual([]);

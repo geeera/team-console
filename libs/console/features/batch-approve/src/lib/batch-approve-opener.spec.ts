@@ -42,9 +42,14 @@ describe('BatchApproveOpener', () => {
     const opener = await setup();
     const pending = opener.open([item(1), item(2, 'tc', { category: 'money' })]);
     expect(opener.isOpen()).toBe(true);
-    const [content, options] = open.mock.calls[0] as [unknown, { title: string; data: BatchApproveData }];
+    const [content, options] = open.mock.calls[0] as [
+      unknown,
+      { title: string; data: BatchApproveData; autoFocus?: string },
+    ];
     expect(content).toBe(BatchApproveDialog);
     expect(options.title).toBe('Одобрить советы команды?');
+    // #1517 P3-2: focus starts on the title, so a second Enter never approves the batch.
+    expect(options.autoFocus).toBeUndefined();
     expect(options.data.candidates.map((candidate) => candidate.number)).toEqual([1]);
     expect(options.data.leftOut.map((left) => left.reason)).toEqual(['money']);
     options.data.session.approved.set([item(1)]);

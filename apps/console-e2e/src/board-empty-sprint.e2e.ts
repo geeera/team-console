@@ -297,7 +297,7 @@ test('the run page header is one row: title, view switch and Start', async ({ pa
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`/p/${SLUG}/run`);
     const row = page.locator('.run-view__heading-row');
-    const title = row.getByRole('heading', { level: 1 });
+    const title = row.getByRole('heading', { level: 2 });
     await expect(title).toBeVisible();
     const tools = row.locator('.run-view__tools');
     await expect(tools.getByTestId('run-view-switch')).toBeVisible();
