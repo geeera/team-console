@@ -785,6 +785,7 @@
   },
   "item": {
     "loading": "Aufgabe wird geladen…",
+    "windowTitle": "Aufgabe #{{n}}",
     "notFound": {
       "title": "Keine Aufgabe {{key}} in {{name}}",
       "hint": "Vielleicht stimmt die Nummer nicht, oder die Aufgabe gehört zu einem anderen Projekt.",
@@ -4226,6 +4227,7 @@
       "failed": "Die Urteile konnten nicht gelesen werden"
     },
     "pr": {
+      "windowTitle": "PR #{{n}}",
       "breadcrumb": "PR-Navigation",
       "back": "Board",
       "openGithub": "Auf GitHub öffnen",

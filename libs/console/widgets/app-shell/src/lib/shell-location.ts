@@ -1,3 +1,4 @@
+import { itemNumberOfSegment } from '@console/entities/item';
 import { isVisibleSpaceSection, spaceLocationOf } from '@console/entities/project';
 
 export type ShellArea =
@@ -64,21 +65,37 @@ const SPACE_PAGE_TITLES: ReadonlyMap<string, string> = new Map([
   ['find', 'find.title'],
 ]);
 
+/**
+ * Screens named by the number in their own URL (`/p/:slug/t/:n`, `/p/:slug/prs/:number`, #1548): the window title
+ * takes the number from the route alone, never a task's or PR's own title text.
+ */
+const NUMBERED_SPACE_PAGE_TITLES: ReadonlyMap<string, string> = new Map([
+  ['t', 'item.windowTitle'],
+  ['prs', 'gate.pr.windowTitle'],
+]);
+
 /** What names a screen in the window title: the screen's copy key and, inside a space, the project. */
 export interface PageTitleSource {
-  /** `null` where the project's name (or the app's) is the whole title: a task, a pull request, an unknown path. */
+  /** `null` where the project's name (or the app's) is the whole title: an unrecognised path. */
   readonly key: string | null;
   readonly slug: string | null;
+  /** The `{{n}}` a numbered screen's key needs (a task or PR number from the URL); `null` for every other key. */
+  readonly n: number | null;
 }
 
 export function pageTitleSourceOf(url: string): PageTitleSource {
   const space = spaceLocationOf(url);
   if (space === null) {
-    return { key: areaTitleKeyOf(shellAreaOf(url)), slug: null };
+    return { key: areaTitleKeyOf(shellAreaOf(url)), slug: null, n: null };
   }
-  const segment = space.path.split(/[/?#]/, 1)[0] ?? '';
-  const key = isVisibleSpaceSection(segment) ? `space.${segment}` : (SPACE_PAGE_TITLES.get(segment) ?? null);
-  return { key, slug: space.slug };
+  const [segment, numberSegment] = space.path.split(/[/?#]/);
+  const numberedKey = NUMBERED_SPACE_PAGE_TITLES.get(segment ?? '');
+  if (numberedKey !== undefined) {
+    const n = itemNumberOfSegment(numberSegment);
+    return n === null ? { key: null, slug: space.slug, n: null } : { key: numberedKey, slug: space.slug, n };
+  }
+  const key = isVisibleSpaceSection(segment ?? '') ? `space.${segment}` : (SPACE_PAGE_TITLES.get(segment ?? '') ?? null);
+  return { key, slug: space.slug, n: null };
 }
 
 /** «Доска · Team Console — Team Console Dev»: the screen, then its project, then the app. */

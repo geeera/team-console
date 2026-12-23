@@ -40,7 +40,8 @@ export function syncDocumentTitle(appName: Signal<string | null>): Signal<string
     }
     catalogue();
     const source = pageTitleSourceOf(current);
-    const page = source.key === null ? null : transloco.translate(source.key);
+    const page =
+      source.key === null ? null : transloco.translate(source.key, source.n === null ? undefined : { n: source.n });
     const project = source.slug === null ? null : (projects.bySlug(source.slug)?.displayName ?? null);
     return { title: documentTitleOf(name, page, project), path: current.split(/[?#]/, 1)[0] ?? current };
   });

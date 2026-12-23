@@ -88,7 +88,7 @@ async function openLimits(page: Page, testInfo: TestInfo): Promise<void> {
     await page.getByRole('button', { name: ru('shell.openSwitcher') }).click();
     await page
       .getByRole('dialog')
-      .getByRole('button', { name: ru('shell.limits') })
+      .getByRole('link', { name: ru('shell.limits') })
       .click();
   } else {
     await page.getByTestId('sidebar-limits').click();
@@ -195,7 +195,7 @@ test('a member sees no «Лимиты» entry, is told the page is the owner’s
     await notices!;
     await page.getByRole('button', { name: ru('shell.openSwitcher') }).click();
     const sheet = page.getByRole('dialog');
-    await expect(sheet.getByRole('button', { name: ru('shell.analytics') })).toBeVisible();
+    await expect(sheet.getByRole('link', { name: ru('shell.analytics') })).toBeVisible();
     await expect(sheet.getByTestId('sheet-limits')).toHaveCount(0);
     await page.keyboard.press('Escape');
   }

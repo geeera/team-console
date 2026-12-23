@@ -785,6 +785,7 @@
   },
   "item": {
     "loading": "Loading the task…",
+    "windowTitle": "Task #{{n}}",
     "notFound": {
       "title": "There’s no task {{key}} in {{name}}",
       "hint": "The number may be different, or the task is in another project.",
@@ -4226,6 +4227,7 @@
       "failed": "Could not read the verdicts"
     },
     "pr": {
+      "windowTitle": "PR #{{n}}",
       "breadcrumb": "Pull request navigation",
       "back": "Board",
       "openGithub": "Open on GitHub",

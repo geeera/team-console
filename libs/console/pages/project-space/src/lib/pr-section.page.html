@@ -33,10 +33,10 @@
   </tc-state-block>
   } } @else {
   <header class="pr-section__head">
-    <h1 class="pr-section__title" data-testid="pr-title">
+    <h2 class="pr-section__title" data-testid="pr-title">
       <span class="pr-section__number">#{{ view.pr.value.number }}</span>
       <span dir="auto">{{ view.pr.value.title }}</span>
-    </h1>
+    </h2>
     <p class="pr-section__meta" data-testid="pr-meta">
       {{ 'gate.pr.state.' + view.pr.value.state | transloco }} ·
       <span class="pr-section__sha">{{ shortSha(view.pr.value.headSha) }}</span>

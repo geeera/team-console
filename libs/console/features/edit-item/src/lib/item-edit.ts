@@ -45,7 +45,10 @@ interface PendingSave {
   templateUrl: './item-edit.html',
   styleUrl: './item-edit.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'tc-item-edit' },
+  // The listener sits on the host, not the form (#1548): the conflict banner's own buttons (`conflict-theirs`,
+  // `conflict-mine`) are drawn outside the `<form>`, and an Escape there must still cancel the edit instead of
+  // bubbling past it to close the whole pane.
+  host: { class: 'tc-item-edit', '(keydown)': 'onKeydown($event)' },
 })
 export class ItemEdit implements OnInit {
   private readonly api = inject(ItemsApi);

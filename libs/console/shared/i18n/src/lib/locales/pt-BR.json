@@ -785,6 +785,7 @@
   },
   "item": {
     "loading": "Carregando a tarefa…",
+    "windowTitle": "Tarefa #{{n}}",
     "notFound": {
       "title": "Não há tarefa {{key}} em {{name}}",
       "hint": "O número pode ser outro, ou a tarefa está em outro projeto.",
@@ -4226,6 +4227,7 @@
       "failed": "Não foi possível ler os vereditos"
     },
     "pr": {
+      "windowTitle": "PR #{{n}}",
       "breadcrumb": "Navegação do pull request",
       "back": "Quadro",
       "openGithub": "Abrir no GitHub",

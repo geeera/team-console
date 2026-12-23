@@ -351,7 +351,7 @@ test('the owner reaches analytics from the nav, the project and the run, and the
     await page.getByRole('button', { name: ru('shell.openSwitcher') }).click();
     await page
       .getByRole('dialog')
-      .getByRole('button', { name: ru('shell.analytics') })
+      .getByRole('link', { name: ru('shell.analytics') })
       .click();
   } else {
     await page.getByTestId('sidebar-analytics').click();

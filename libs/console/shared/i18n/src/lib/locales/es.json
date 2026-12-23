@@ -785,6 +785,7 @@
   },
   "item": {
     "loading": "Cargando la tarea…",
+    "windowTitle": "Tarea #{{n}}",
     "notFound": {
       "title": "La tarea {{key}} no existe en {{name}}",
       "hint": "Puede que el número sea otro o que la tarea esté en otro proyecto.",
@@ -4226,6 +4227,7 @@
       "failed": "No se pudieron leer los veredictos"
     },
     "pr": {
+      "windowTitle": "PR #{{n}}",
       "breadcrumb": "Navegación del PR",
       "back": "Tablero",
       "openGithub": "Abrir en GitHub",
