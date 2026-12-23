@@ -52,6 +52,21 @@ needed this time.
 **Condition to remove them:** drop all four entries once every one of `eslint`, `typescript-eslint`,
 `nx` and `@nx/devkit` pins its own `minimatch` at `>= 11.0.10` by itself.
 
+## `css-select` and `htmlparser2` under `renderkid`
+
+`package.json`'s `overrides` pins `"css-select": "7.0.0"` and `"htmlparser2": "12.0.0"` inside the
+`renderkid` scope (`@storybook/angular` → `@storybook/builder-webpack5` → `html-webpack-plugin` →
+`pretty-error` → `renderkid`).
+
+**Why they exist:** `renderkid` `3.0.0` (the latest) asks for `css-select` 4 and `htmlparser2` 6, which bring
+`domutils` `2.8.0`. Every `domutils` up to `4.0.2` has two high advisories (GHSA-42h4-gpjh-8xhf,
+GHSA-67qx-9g9r-35qr, first fixed in `4.1.0`, #1550), with no fix on the 2.x or 3.x lines. Overriding
+`domutils` alone breaks `renderkid`: `css-select` 4 calls `domutils.isTag`, which 4.x no longer exports. So
+the two parents move together, to the versions `beasties` already resolves at the root.
+
+**Condition to remove them:** drop both entries once `renderkid` asks for a `css-select` and `htmlparser2` that
+use `domutils` `>= 4.1.0`, or once nothing in the lockfile pulls `renderkid` in.
+
 ## Minimum release age (7 days)
 
 Owner decision (geeera/team-console#1511, 2026-12-18), prompted by #1509 (#1503): minimatch `11.0.18` was
