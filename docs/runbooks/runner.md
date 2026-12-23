@@ -584,9 +584,10 @@ a branch a job checks out mid-run brings no project `env`, `enabledPlugins` or c
 repository's own `.claude/settings.json` `permissions` do not apply to a job. The launch-time refusal of command-type
 project settings stays as the first line.
 
-**A chat job's tools (#1553).** A `chat` job starts with `--permission-mode dontAsk` and may run only the plugin's
-`chat` and `backlog` scripts in Bash; subagents and the web tools are off, and it reads only inside its clone. It needs no
-permission rule in the job user's settings. Every other kind starts without a permission mode, so a CLI with no rules in
+**A chat job's tools (#1553).** A `chat` job starts with `--permission-mode dontAsk`, may run only the plugin
+commands its skill uses (`chat unanswered|thread|progress`, `chat reply --body-file -`, `backlog show|list`) and the CLI's
+built-in read-only commands inside its clone, and has no subagents and no web tools. It loads no user settings either
+(`--setting-sources ''`), because a permission rule there would add to that list. Every other kind starts without a permission mode, so a CLI with no rules in
 that user's `~/.claude/settings.json` refuses its Bash commands ("This command requires approval").
 
 **Git config allow-list (#645, #694).** Besides planted hooks, the runner refuses a mirror or clone that has an

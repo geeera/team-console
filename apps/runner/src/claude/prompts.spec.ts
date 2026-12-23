@@ -52,7 +52,7 @@ describe('promptOf', () => {
   it('names the skill file for a chat turn (#1553), and no message', () => {
     expect(promptFor('chat', 'pm', []).split('\n').slice(2)).toEqual([
       'Run the product-team skill `pm-chat` as the pm role for project team-console.',
-      'Its instructions are in .claude/skills/pm-chat/SKILL.md: read that file first and follow it.',
+      'Its instructions are in .claude/skills/pm-chat/SKILL.md: read that file first and follow it. Run its commands exactly as it spells them.',
       'No items were named.',
     ]);
   });
@@ -74,31 +74,36 @@ describe('promptOf', () => {
 });
 
 describe('toolControlsOf', () => {
-  it('leaves a chat turn the chat and backlog scripts, no subagent and no web tool (#1553)', () => {
-    expect(toolControlsOf(kindLaunchOf('chat'), PLUGIN_ROOT)).toEqual({
-      disallowedTools: ['Agent', 'Task', 'WebFetch', 'WebSearch'],
-      allowedCommands: [
-        `${PLUGIN_ROOT}/scripts/chat`,
-        '.claude/product-team/scripts/chat',
-        `${PLUGIN_ROOT}/scripts/backlog`,
-        '.claude/product-team/scripts/backlog',
-      ],
-    });
+  it('leaves a chat turn its own commands, no subagent and no web tool (#1553)', () => {
+    const { disallowedTools, allowedCommands = [] } = toolControlsOf(kindLaunchOf('chat'));
+    expect(disallowedTools).toEqual(['Agent', 'Task', 'WebFetch', 'WebSearch']);
+    expect(
+      allowedCommands.map(({ command, anyArguments }) => `${command}${anyArguments === true ? ' …' : ''}`),
+    ).toEqual([
+      '.claude/product-team/scripts/chat unanswered',
+      '.claude/product-team/scripts/chat thread …',
+      '.claude/product-team/scripts/chat progress',
+      '.claude/product-team/scripts/chat reply --body-file -',
+      '.claude/product-team/scripts/backlog show …',
+      '.claude/product-team/scripts/backlog list …',
+    ]);
   });
 
-  it.each(JOB_KINDS.filter((kind) => kind !== 'chat'))('confines no command of a %s job', (kind) => {
-    const launch = kindLaunchOf(kind);
-    expect(toolControlsOf(launch, PLUGIN_ROOT)).toEqual({
-      disallowedTools: launch.subagents ? [] : ['Agent', 'Task'],
-    });
-  });
+  it.each(JOB_KINDS.filter((kind) => kind !== 'chat'))(
+    'leaves the launch of a %s job as it was (#1567)',
+    (kind) => {
+      const launch = kindLaunchOf(kind);
+      expect(launch.commands).toBe('undecided');
+      expect(toolControlsOf(launch)).toEqual({ disallowedTools: launch.subagents ? [] : ['Agent', 'Task'] });
+    },
+  );
 });
 
 describe('kindLaunchOf', () => {
   it.each(['orchestrate', 'task', 'review'])(
     '%s launches without subagents (ADR 0010 decision 4)',
     (kind) => {
-      expect(kindLaunchOf(kind)).toEqual({ skill: kind, subagents: false });
+      expect(kindLaunchOf(kind)).toEqual({ skill: kind, subagents: false, commands: 'undecided' });
     },
   );
 

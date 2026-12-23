@@ -400,7 +400,7 @@ export async function runJob(
                 model: plan.model,
                 settingsPath,
                 ...(session.maxTurns === undefined ? {} : { maxTurns: session.maxTurns }),
-                ...toolControlsOf(kind, pluginRoot),
+                ...toolControlsOf(kind),
                 ...(session.resume === undefined ? {} : { resume: session.resume }),
               }),
               env,

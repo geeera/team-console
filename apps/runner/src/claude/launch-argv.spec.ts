@@ -111,31 +111,49 @@ describe('claudeLaunchArgv (#639)', () => {
     },
   );
 
-  it('confines Bash to the commands it is given, without a prompt for anything else (#1553)', () => {
+  it('confines Bash to the commands it is given and loads no setting source beside them (#1553)', () => {
     const confined = claudeLaunchArgv({
       prompt: 'P',
       model: 'm',
       settingsPath: '/s.json',
-      allowedCommands: ['/p/scripts/chat', '.claude/product-team/scripts/chat'],
+      allowedCommands: [
+        { command: 's/chat reply --body-file -' },
+        { command: 's/chat thread', anyArguments: true },
+      ],
     });
     const at = confined.indexOf('--permission-mode');
-    expect(confined.slice(at, at + 6)).toEqual([
+    expect(confined.slice(at, at + 8)).toEqual([
       '--permission-mode',
       'dontAsk',
       '--allowedTools',
-      'Bash(/p/scripts/chat:*)',
-      'Bash(.claude/product-team/scripts/chat:*)',
+      'Bash(s/chat reply --body-file -)',
+      'Bash(s/chat thread:*)',
       '--settings',
+      '/s.json',
+      '--setting-sources',
     ]);
+    // A user-settings rule would add to the list, so not even the user source is read.
+    expect(confined[confined.indexOf('--setting-sources') + 1]).toBe('');
     expect(argv).not.toContain('--permission-mode');
     expect(argv).not.toContain('--allowedTools');
   });
 
-  it.each(['', '*', '/p/scripts/chat:*) Bash(*', '/p/a b', '/p/$(x)', '/p/a,Write', 'chat\nenv'])(
-    'refuses %j as an allowed command: a plain path only',
+  it('stays confined with an empty list', () => {
+    const none = claudeLaunchArgv({ prompt: 'P', model: 'm', settingsPath: '/s.json', allowedCommands: [] });
+    expect(none).toContain('dontAsk');
+    expect(none[none.indexOf('--setting-sources') + 1]).toBe('');
+  });
+
+  it.each(['', '*', 'chat:*) Bash(*', 'chat ', '/p/$(x)', '/p/a,Write', 'chat\nenv', 'chat; env'])(
+    'refuses %j as an allowed command: plain words only',
     (command) => {
       expect(() =>
-        claudeLaunchArgv({ prompt: 'P', model: 'm', settingsPath: '/s.json', allowedCommands: [command] }),
+        claudeLaunchArgv({
+          prompt: 'P',
+          model: 'm',
+          settingsPath: '/s.json',
+          allowedCommands: [{ command }],
+        }),
       ).toThrow(RangeError);
     },
   );

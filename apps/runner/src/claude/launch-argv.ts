@@ -13,9 +13,11 @@ import { SESSION_ID } from './stream-json';
  *   session, so "developers and reviewers are console jobs" is a launch control, not a request in the skill's text.
  *   Checked on CLI 2.1.325 (the pinned one) and 2.1.322: the `init` event lists the tool as `Task` without the flag
  *   and not at all with it; `Agent` and `Task` both name it, and both are passed so a rename either way still denies.
- * - `--permission-mode dontAsk` with `--allowedTools` for a kind that names its commands (#1553): only those Bash
- *   commands run, everything else is refused without a prompt. Checked on CLI 2.1.322: a chained command, a pipe, `env`,
- *   `curl`, Write and a read outside the clone are refused; reads inside the clone need no rule.
+ * - A kind that names its commands (#1553) gets `--permission-mode dontAsk` with `--allowedTools`, and no setting source
+ *   at all: rules of every source add up, so a rule in the operator's own user settings would widen the list. Beside
+ *   those commands only the CLI's built-in read-only ones run, inside the clone. Checked on CLI 2.1.322: a chained
+ *   command, a pipe, a redirect, `$(…)`, an extra flag, `env`, `curl`, Write and a read outside the clone are refused,
+ *   and with `--setting-sources user` a user-settings rule for `env` did let it run.
  *
  * Every value is its own argv element and the CLI is spawned without a shell (ADR 0009 T5), so a model id or a turn
  * limit can never become a second flag.
@@ -30,8 +32,14 @@ export const SUBAGENT_TOOLS: readonly string[] = ['Agent', 'Task'];
 export const WEB_TOOLS: readonly string[] = ['WebFetch', 'WebSearch'];
 
 const TOOL_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
-/** A plain path: no space, quote, parenthesis, comma or glob that could widen a rule or end it early. */
-const COMMAND_PATH = /^[A-Za-z0-9._/-]+$/;
+/** Plain words: no quote, parenthesis, comma, colon or glob that could widen a rule or end it early. */
+const COMMAND = /^[A-Za-z0-9._/-]+(?: [A-Za-z0-9._/-]+)*$/;
+
+/** One command a confined session may run: exactly as written, or with any further arguments. */
+export interface AllowedCommand {
+  readonly command: string;
+  readonly anyArguments?: boolean;
+}
 
 export interface LaunchArgvInput {
   readonly prompt: string;
@@ -41,8 +49,8 @@ export interface LaunchArgvInput {
   readonly maxTurns?: number | undefined;
   /** Tools the session never gets; absent or empty leaves the CLI's set. */
   readonly disallowedTools?: readonly string[] | undefined;
-  /** The only commands Bash may run, with any arguments; absent leaves the job user's own permission rules. */
-  readonly allowedCommands?: readonly string[] | undefined;
+  /** Confines Bash to these commands; absent leaves the job user's own permission rules. */
+  readonly allowedCommands?: readonly AllowedCommand[] | undefined;
   /**
    * The session to continue (#1320): its id as the stream gave it, never from the console or a file. The CLI restores
    * no flag on a resume, so every control above is passed again exactly as on the first launch.
@@ -69,8 +77,8 @@ export function claudeLaunchArgv({
   if (!disallowedTools.every((tool) => TOOL_NAME.test(tool))) {
     throw new RangeError('disallowedTools must be tool names');
   }
-  if (allowedCommands?.every((command) => COMMAND_PATH.test(command)) === false) {
-    throw new RangeError('allowedCommands must be plain paths');
+  if (allowedCommands?.every(({ command }) => COMMAND.test(command)) === false) {
+    throw new RangeError('allowedCommands must be plain words');
   }
   return [
     '-p',
@@ -89,13 +97,16 @@ export function claudeLaunchArgv({
       : [
           '--permission-mode',
           'dontAsk',
-          '--allowedTools',
-          ...allowedCommands.map((command) => `Bash(${command}:*)`),
+          // An empty list still confines: the flag needs a value, so it is left out and `dontAsk` refuses everything.
+          ...(allowedCommands.length === 0 ? [] : ['--allowedTools']),
+          ...allowedCommands.map(
+            ({ command, anyArguments }) => `Bash(${command}${anyArguments === true ? ':*' : ''})`,
+          ),
         ]),
     '--settings',
     settingsPath,
     '--setting-sources',
-    'user',
+    allowedCommands === undefined ? 'user' : '',
     '--strict-mcp-config',
     '--mcp-config',
     EMPTY_MCP_CONFIG,
