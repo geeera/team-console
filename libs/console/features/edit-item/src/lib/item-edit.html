@@ -41,7 +41,6 @@
   novalidate
   [attr.aria-busy]="isSaving() ? 'true' : null"
   (submit)="$event.preventDefault(); save()"
-  (keydown)="onKeydown($event)"
 >
   <tc-field
     [label]="'item.title' | transloco"

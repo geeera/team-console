@@ -3,10 +3,12 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationInitStatus } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { ItemsApi, type TrackerWrite } from '@console/entities/item';
+import { ProjectsStore } from '@console/entities/project';
 import { TeamStatusStore, commandFailureOf, type CommandResult } from '@console/entities/team-run';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import { ConfirmFailure, Sheet, type ConfirmOptions } from '@console/shared/ui';
-import { PROBLEM_TYPE_PREFIX, type TeamStatusDto } from '@shared/contracts';
+import { PROBLEM_TYPE_PREFIX, type TeamStatusDto, type TrackerSprintDto } from '@shared/contracts';
 import { SprintControls } from './sprint-controls';
 import { SprintControlsClient } from './sprint-controls.client';
 
@@ -56,6 +58,10 @@ describe('SprintControls', () => {
   /** What each press sends from the field; the dialog would stay open on a ConfirmFailure. */
   let presses: string[];
   let refusals: { message: string; refill: string | undefined }[];
+  /** The project's tracker as the registry says it; `undefined` for a project it does not know (GitHub mode). */
+  let tracker: 'console' | undefined;
+  let trackerWrites: { slug: string; number: number; dueOn: string; key: string }[];
+  let trackerAnswers: TrackerWrite<TrackerSprintDto>[];
 
   const answer = async (_slug: string, body: unknown): Promise<CommandResult<unknown>> => {
     sent.push(body);
@@ -67,6 +73,7 @@ describe('SprintControls', () => {
   };
 
   async function setup(initial: TeamStatusDto | null = status()): Promise<void> {
+    trackerWrites = [];
     sent = [];
     shown = [];
     refusals = [];
@@ -94,6 +101,23 @@ describe('SprintControls', () => {
         provideConsoleI18n(),
         { provide: Sheet, useValue: sheet },
         { provide: SprintControlsClient, useValue: { moveDemo: answer, startNext: answer } },
+        {
+          provide: ProjectsStore,
+          useValue: { bySlug: () => (tracker === undefined ? undefined : { tracker }) },
+        },
+        {
+          provide: ItemsApi,
+          useValue: {
+            updateSprintDueOn: async (slug: string, number: number, dueOn: string, key: string) => {
+              trackerWrites.push({ slug, number, dueOn, key });
+              const next = trackerAnswers.shift();
+              if (next === undefined) {
+                throw new Error('no tracker answer scripted');
+              }
+              return next;
+            },
+          },
+        },
       ],
     });
     await TestBed.inject(ApplicationInitStatus).donePromise;
@@ -110,6 +134,40 @@ describe('SprintControls', () => {
 
   afterEach(() => {
     TestBed.resetTestingModule();
+    tracker = undefined;
+  });
+
+  it('moves a console-tracker sprint’s demo through the tracker, never the GitHub milestone (#1545 P1-3)', async () => {
+    tracker = 'console';
+    presses = ['2026-10-16', '2026-10-16'];
+    // Not connected to GitHub: the tracker's own write does not need it.
+    await setup(status({ ownerConnected: false }));
+    const moved: TrackerSprintDto = {
+      number: 4,
+      title: 'Sprint 04',
+      dueOn: '2026-10-16',
+      state: 'open',
+      description: '',
+      createdAt: '2026-10-01T00:00:00.000Z',
+      closedAt: null,
+      openCount: 2,
+    };
+    trackerAnswers = [
+      { ok: false, failure: { kind: 'network', field: null, retryAfter: null } },
+      { ok: true, value: moved, replayed: false },
+    ];
+    const outcome = await controls.moveDemo(TARGET);
+
+    expect(sent).toEqual([]);
+    expect(trackerWrites.map(({ slug, number, dueOn }) => ({ slug, number, dueOn }))).toEqual([
+      { slug: 'tc', number: 4, dueOn: '2026-10-16' },
+      { slug: 'tc', number: 4, dueOn: '2026-10-16' },
+    ]);
+    // The retry of the same day replays the first write: one key for both.
+    expect(trackerWrites[0]?.key).toBe(trackerWrites[1]?.key);
+    expect(refusals.map((refusal) => refusal.message)).toEqual(['Нет сети. Команда не отправлена.']);
+    expect(shown[0]?.input).toMatchObject({ type: 'date', value: '2026-10-14', min: '2026-10-05' });
+    expect(outcome).toMatchObject({ tone: 'positive', verb: 'Демо Sprint 04 перенесено на 16 октября' });
   });
 
   it('moves the demo: one dialog with the date, the freeze it means, and the result', async () => {

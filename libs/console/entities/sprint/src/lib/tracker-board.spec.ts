@@ -127,7 +127,9 @@ describe('trackerSprintPartOf (#556)', () => {
     // The tracker's order is the queue (#456): kept as listed, never re-sorted by number.
     expect(part.issues.map((issue) => issue.number)).toEqual([9, 8, 7]);
     expect(part.issues[2]).toMatchObject({ url: null, authorTrusted: false, request: null });
-    expect(part.issues[0]).toMatchObject({ tier: 'standard', state: 'closed' });
+    // #1545: an unsized task keeps no tier (never a default «standard») and is shown by its key, not `#N`.
+    expect(part.issues[0]).toMatchObject({ tier: null, state: 'closed', key: 'TC-9' });
+    expect(part.issues[1]).toMatchObject({ tier: 'standard', key: 'TC-8' });
     expect(part).toMatchObject({ planned: 2, shipped: 1, carriedOver: 1 });
   });
 
