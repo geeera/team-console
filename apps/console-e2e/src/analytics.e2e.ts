@@ -783,3 +783,17 @@ test('under 900 px the top bar names the page: the h1 is kept for screen readers
     await expectAccessible(page, `Analytics at ${String(width)}`);
   }
 });
+
+test('the monitor keeps the tablet-width padding at a tablet width (#1548 rework)', async ({
+  page,
+  stack,
+}, testInfo) => {
+  test.skip(isPhone(testInfo), 'the phone is already under the tablet breakpoint');
+  await seedAnalytics(stack, testInfo.workerIndex);
+  await page.setViewportSize({ width: 700, height: 900 });
+  await page.goto(`${PAGE}?range=30d`);
+  await loaded(page, 5);
+  // `tc-monitor`'s own frame rule is unconditional and more specific than a plain `.mon`, so the tablet/phone
+  // override must match it in specificity too, or the desktop padding wins here instead (#1548 rework).
+  await expect(page.locator('.mon')).toHaveCSS('padding', '16px');
+});

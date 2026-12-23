@@ -196,9 +196,11 @@
   animation: mon-stamp var(--dur-sig) var(--ease-emph) both;
 }
 
-/* Up to a tablet: two by two, a smaller figure, the stamp below the label. */
+/* Up to a tablet: two by two, a smaller figure, the stamp below the label. `.mon.mon` matches the two-selector
+   specificity of the unconditional `.mon[tc-monitor]` frame rule above (#1548 rework): a plain `.mon` here loses to
+   it regardless of the media query, since specificity decides over source order when both match. */
 @media (max-width: 899.98px) {
-  .mon {
+  .mon.mon {
     padding: var(--space-4);
   }
 

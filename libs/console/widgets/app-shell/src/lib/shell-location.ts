@@ -94,7 +94,9 @@ export function pageTitleSourceOf(url: string): PageTitleSource {
     const n = itemNumberOfSegment(numberSegment);
     return n === null ? { key: null, slug: space.slug, n: null } : { key: numberedKey, slug: space.slug, n };
   }
-  const key = isVisibleSpaceSection(segment ?? '') ? `space.${segment}` : (SPACE_PAGE_TITLES.get(segment ?? '') ?? null);
+  const key = isVisibleSpaceSection(segment ?? '')
+    ? `space.${segment}`
+    : (SPACE_PAGE_TITLES.get(segment ?? '') ?? null);
   return { key, slug: space.slug, n: null };
 }
 
