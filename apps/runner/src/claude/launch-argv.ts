@@ -7,7 +7,8 @@ import { SESSION_ID } from './stream-json';
  *   `-p` mode with no approval (reproduced on CLI 2.1.322). The roles use no MCP server.
  * - `--setting-sources user`: only the job HOME's user settings (and the `--settings` file and managed settings) are
  *   read, so a branch the job checks out mid-run cannot bring project `env`, `enabledPlugins` or command settings in
- *   after the launch-time check. Tradeoff: a repository's own project `permissions` do not apply to the job.
+ *   after the launch-time check. Tradeoff: a repository's own project `permissions` do not apply to the job. A kind that
+ *   names its commands reads no source at all, see below.
  *
  * - `--disallowedTools` for the kinds that must not start a subagent (ADR 0010 decision 4): the tool is absent from the
  *   session, so "developers and reviewers are console jobs" is a launch control, not a request in the skill's text.
@@ -15,9 +16,10 @@ import { SESSION_ID } from './stream-json';
  *   and not at all with it; `Agent` and `Task` both name it, and both are passed so a rename either way still denies.
  * - A kind that names its commands (#1553) gets `--permission-mode dontAsk` with `--allowedTools`, and no setting source
  *   at all: rules of every source add up, so a rule in the operator's own user settings would widen the list. Beside
- *   those commands only the CLI's built-in read-only ones run, inside the clone. Checked on CLI 2.1.322: a chained
- *   command, a pipe, a redirect, `$(…)`, an extra flag, `env`, `curl`, Write and a read outside the clone are refused,
- *   and with `--setting-sources user` a user-settings rule for `env` did let it run.
+ *   those commands only the CLI's built-in read-only ones run, inside the clone. Checked on CLI 2.1.325 (the pinned one)
+ *   and 2.1.322: a redirect, `$(…)`, an extra flag, `env`, `curl`, Write and a read outside the clone are refused. In a
+ *   pipe or a chain every part is judged on its own, so allowed commands may be combined and `| sh` is refused. With
+ *   `--setting-sources user` a user-settings rule for `env` did let it run.
  *
  * Every value is its own argv element and the CLI is spawned without a shell (ADR 0009 T5), so a model id or a turn
  * limit can never become a second flag.

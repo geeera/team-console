@@ -579,7 +579,7 @@ than the ones below is refused at `enrol` and again at every launch.
 ## Repository config and the git environment (#639, #645, #648)
 
 **Claude CLI launch.** Every job starts the CLI with `--strict-mcp-config --mcp-config '{"mcpServers":{}}'` and
-`--setting-sources user`. A project `.mcp.json` server therefore never starts (it did in `-p` mode with no approval), and
+`--setting-sources user` (a `chat` job with `--setting-sources ''`, below). A project `.mcp.json` server therefore never starts (it did in `-p` mode with no approval), and
 a branch a job checks out mid-run brings no project `env`, `enabledPlugins` or command setting into the CLI. The cost: a
 repository's own `.claude/settings.json` `permissions` do not apply to a job. The launch-time refusal of command-type
 project settings stays as the first line.
@@ -587,7 +587,8 @@ project settings stays as the first line.
 **A chat job's tools (#1553).** A `chat` job starts with `--permission-mode dontAsk`, may run only the plugin
 commands its skill uses (`chat unanswered|thread|progress`, `chat reply --body-file -`, `backlog show|list`) and the CLI's
 built-in read-only commands inside its clone, and has no subagents and no web tools. It loads no user settings either
-(`--setting-sources ''`), because a permission rule there would add to that list. Every other kind starts without a permission mode, so a CLI with no rules in
+(`--setting-sources ''`), because a permission rule there would add to that list. The job's `--settings` file (effort,
+prompt caching) and the managed settings still apply. Every other kind starts without a permission mode, so a CLI with no rules in
 that user's `~/.claude/settings.json` refuses its Bash commands ("This command requires approval").
 
 **Git config allow-list (#645, #694).** Besides planted hooks, the runner refuses a mirror or clone that has an
