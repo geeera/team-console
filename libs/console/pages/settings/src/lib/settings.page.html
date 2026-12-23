@@ -82,12 +82,10 @@
     </section>
   </ng-template>
 
-  @if (isPhone()) {
-  <ng-container *ngTemplateOutlet="deviceGroup" />
-  <ng-container *ngTemplateOutlet="connectionsGroup" />
-  } @else {
-  <ng-container *ngTemplateOutlet="connectionsGroup" />
-  <ng-container *ngTemplateOutlet="deviceGroup" />
+  <!-- #1544 rework: `@for` tracks the group key itself, so crossing the phone breakpoint moves the two existing
+       views instead of destroying and recreating them (ngTemplateOutlet otherwise would, under `@if`/`@else`). -->
+  @for (group of groupOrder(); track group) {
+  <ng-container *ngTemplateOutlet="group === 'device' ? deviceGroup : connectionsGroup" />
   }
 
   <!-- Last, above the version line (#750): it appears only once the status answered 200, so nothing above it shifts. -->

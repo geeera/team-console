@@ -60,8 +60,11 @@ export class SendMessage {
   /**
    * The exact text the last `fill()` (a chip tap) put in the field, or `null` once nothing has (#1544). The model is
    * deliberately simple: the draft *is* that text, so it is not a draft — a second chip tap replaces both at once,
-   * and typing anything else (or reloading, which starts this signal at `null` again: the persisted draft cannot
-   * say it came from a chip) leaves the draft and this value apart, which is what `hasDraft` below reads as "edited".
+   * and typing anything else leaves the draft and this value apart, which is what `hasDraft` below reads as
+   * "edited". This signal also starts over at `null` whenever this component instance does — a reload (the
+   * persisted draft cannot say it came from a chip), or simply leaving the chat and coming back (a fresh
+   * `SendMessage`, e.g. a project switch): either way a draft already in the field reads as edited, never as an
+   * untouched chip.
    */
   private readonly filledText = signal<string | null>(null);
   /** The field holds the owner's own words: a suggested message must not replace them (#1532, #1544). */
