@@ -3,6 +3,7 @@ import {
   RUNNER_LIMITS_REPORT_MIN_VERSION,
   RUNNER_ONLINE_WINDOW_SECONDS,
   isLimitReadingValid,
+  effectiveRunnerVersionOf,
   isRunnerVersionBelow,
   limitCapOf,
   type AccountLimitPolicyDto,
@@ -91,7 +92,10 @@ export function limitsRunnerOf(runner: RunnerRecord, facts: AccountLimitsFacts):
     reports:
       isApiKey ||
       windows.length > 0 ||
-      !isRunnerVersionBelow(runner.version, RUNNER_LIMITS_REPORT_MIN_VERSION),
+      !isRunnerVersionBelow(
+        effectiveRunnerVersionOf(runner.version, runner.capabilities),
+        RUNNER_LIMITS_REPORT_MIN_VERSION,
+      ),
     windows: isApiKey ? [] : windows,
     trend: isApiKey ? [] : (facts.trends.get(runner.id) ?? []),
     cap: isApiKey ? NO_CAP : limitCapOf(windows, facts.policy.policy, facts.now),

@@ -64,6 +64,9 @@ export type CreateCheckOutcome =
   /** The runner's row no longer admits a check (revoked, paused or undeclared since the caller read it). */
   | { readonly kind: 'refused' };
 
+/** The most runners one account lists a last check for (#1552): far above any real account, so a bound, not a page. */
+const LATEST_CHECKS_MAX = 500;
+
 /** The audit actor of the server's own expiry. */
 const EXPIRY_ACTOR = 'runner-checks';
 const HOUR_SECONDS = 60 * 60;
@@ -132,6 +135,31 @@ export class RunnerChecksRepo {
       .bind(id, runnerId, accountId)
       .first<RunnerCheckRow>();
     return row === null ? null : toRecord(row);
+  }
+
+  /**
+   * #1552: each runner's newest finished check in the account (or the one runner's), one row per runner at most, for
+   * the owner's runner list. One bounded read over `runner_checks_account`; finished rows older than the retention
+   * are pruned anyway. Display only: the claim, placement and `jobs` never call it (#1059 S8).
+   */
+  async latestFinishedOf(accountId: string, runnerId: string | null = null): Promise<RunnerCheckRecord[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT ${COLUMNS} FROM (
+           SELECT ${COLUMNS}, ROW_NUMBER() OVER (
+             PARTITION BY runner_id ORDER BY finished_at DESC, id DESC
+           ) AS newest
+           FROM runner_checks
+           WHERE account_id = ?1 AND (?2 IS NULL OR runner_id = ?2) AND state IN ('passed', 'failed')
+             AND finished_at IS NOT NULL
+         )
+         WHERE newest = 1
+         ORDER BY runner_id
+         LIMIT ${String(LATEST_CHECKS_MAX)}`,
+      )
+      .bind(accountId, runnerId)
+      .all<RunnerCheckRow>();
+    return results.map(toRecord);
   }
 
   /** The runner's check in flight, if any (at most one: the partial unique index). */
