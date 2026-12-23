@@ -1,4 +1,4 @@
-# 0014 — Files in chat, tasks and comments
+# 0016 — Files in chat, tasks and comments
 
 Status: proposed (architect note of #1555; the owner approved the feature on 2026-12-23: images, video and any other
 file, not only screenshots). Threat model: `docs/security/1555-file-attachments.md`. UX: `docs/design/ux/1555-attachments.md`.

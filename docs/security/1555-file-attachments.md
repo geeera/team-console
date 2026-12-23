@@ -1,4 +1,4 @@
-# Threat model — file attachments (#1555, ADR 0014)
+# Threat model — file attachments (#1555, ADR 0016)
 
 An addition to `309-threat-model.md`. The new asset is private files: screenshots and recordings that can show credentials,
 personal data and unreleased work. New boundary: untrusted bytes → R2 → the owner's browser and the job sandbox.
