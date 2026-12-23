@@ -251,7 +251,7 @@ describe('ChatThread', () => {
     http.expectNone(CHAT);
   });
 
-  it('a second tapped suggestion replaces the first chip\'s text, leaving every chip on (#1544)', async () => {
+  it("a second tapped suggestion replaces the first chip's text, leaving every chip on (#1544)", async () => {
     const { root, settle } = await render();
     http.expectOne((r) => r.url === CHAT).flush({ messages: [], nextCursor: null });
     http.expectOne(STATUS).flush(chatStatusFixture({ latestMessageId: null }));
