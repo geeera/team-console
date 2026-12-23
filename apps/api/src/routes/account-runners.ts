@@ -191,7 +191,12 @@ export function lastChecksOf(checks: readonly RunnerCheckRecord[]): ReadonlyMap<
   return new Map(
     checks.flatMap((check) =>
       (check.state === 'passed' || check.state === 'failed') && check.finishedAt !== null
-        ? [[check.runnerId, { state: check.state, reason: check.reason, finishedAt: check.finishedAt }] as const]
+        ? [
+            [
+              check.runnerId,
+              { state: check.state, reason: check.reason, finishedAt: check.finishedAt },
+            ] as const,
+          ]
         : [],
     ),
   );

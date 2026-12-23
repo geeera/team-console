@@ -5,6 +5,11 @@
   gap: var(--space-5);
 }
 
+.wizard__lead {
+  margin: 0;
+  max-width: var(--measure);
+}
+
 .wizard__decide {
   display: flex;
   flex-wrap: wrap;

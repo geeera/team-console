@@ -156,6 +156,44 @@ describe('RunnersStore', () => {
   });
 });
 
+describe('RunnersStore.refresh (#1552)', () => {
+  it('reads again without a loading state, keeps the list on a failed read and answers whether it read', async () => {
+    let answer: RunnerResult<RunnerListDto> = {
+      ok: true,
+      value: { runners: [runnerFixture()], pendingEnrolments: [], release: RELEASE, pullProjects: 2 },
+    };
+    const api = {
+      accounts: vi.fn(async () => ({ ok: true, value: [OWNER] }) as const),
+      list: vi.fn(async () => answer),
+    };
+    TestBed.configureTestingModule({ providers: [{ provide: RunnersApi, useValue: api }] });
+    const store = TestBed.inject(RunnersStore);
+    // Before the first read, a refresh is the load.
+    expect(await store.refresh()).toBe(true);
+    expect(store.pullProjects()).toBe(2);
+    const firstReadAt = store.readAt();
+    expect(firstReadAt).not.toBeNull();
+
+    answer = { ok: false, failure: { kind: 'offline', slug: null, field: null } };
+    const statuses: string[] = [];
+    const refreshing = store.refresh();
+    statuses.push(store.status());
+    expect(await refreshing).toBe(false);
+    expect(statuses).toEqual(['ready']);
+    expect(store.status()).toBe('ready');
+    expect(store.runners()).toEqual([runnerFixture()]);
+    expect(store.readAt()).toBe(firstReadAt);
+
+    const offline = runnerFixture({ online: false });
+    answer = { ok: true, value: { runners: [offline], pendingEnrolments: [], release: RELEASE } };
+    expect(await store.refresh()).toBe(true);
+    expect(store.runners()).toEqual([offline]);
+    // An API without the count leaves it unknown, never zero.
+    expect(store.pullProjects()).toBeUndefined();
+    expect(api.accounts).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('runner model', () => {
   it.each([
     [

@@ -229,7 +229,11 @@ describe('runner guards', () => {
 
   // #492: a pending code is named by its hash, never by the code.
   it('takes a list with or without pullProjects (#1552), never a negative or fractional count', () => {
-    const list = { runners: [RUNNER], pendingEnrolments: [], release: { version: null, minimumVersion: null } };
+    const list = {
+      runners: [RUNNER],
+      pendingEnrolments: [],
+      release: { version: null, minimumVersion: null },
+    };
     expect(isRunnerListDto({ ...list, pullProjects: 0 })).toBe(true);
     expect(isRunnerListDto({ ...list, pullProjects: 3 })).toBe(true);
     expect(isRunnerListDto({ ...list, pullProjects: -1 })).toBe(false);

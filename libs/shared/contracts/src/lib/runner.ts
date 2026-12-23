@@ -833,7 +833,9 @@ export function isRunnerLastCheckDto(value: unknown): value is RunnerLastCheckDt
     (value['state'] === 'passed' || value['state'] === 'failed') &&
     (value['reason'] === null
       ? value['state'] === 'passed'
-      : value['state'] === 'failed' && typeof value['reason'] === 'string' && REASON_CODE.test(value['reason'])) &&
+      : value['state'] === 'failed' &&
+        typeof value['reason'] === 'string' &&
+        REASON_CODE.test(value['reason'])) &&
     isTimestamp(value['finishedAt'])
   );
 }

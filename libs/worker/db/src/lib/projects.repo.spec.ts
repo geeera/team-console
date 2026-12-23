@@ -224,7 +224,13 @@ describe('ProjectsRepo.countActivePull (#1552)', () => {
       archivedAt: at,
       accountId: account,
     });
-    await seed({ slug: 'theirs', repo: 'acme/theirs', displayName: 'E', addedAt: at, accountId: OTHER_ACCOUNT });
+    await seed({
+      slug: 'theirs',
+      repo: 'acme/theirs',
+      displayName: 'E',
+      addedAt: at,
+      accountId: OTHER_ACCOUNT,
+    });
 
     expect(await repo.countActivePull(account)).toBe(2);
     expect(await repo.countActivePull('01M6YSNJ00000000000000PR09')).toBe(0);

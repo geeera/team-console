@@ -301,7 +301,13 @@ describe('runner list, allowed projects and revoke', () => {
         .bind(id, accountId, runner.id, reason, at)
         .run();
     };
-    await insert(checked, account.account.id, '01M6YSNJ00000000NASTCHK001', '2026-12-20T10:00:00.000Z', 'timeout');
+    await insert(
+      checked,
+      account.account.id,
+      '01M6YSNJ00000000NASTCHK001',
+      '2026-12-20T10:00:00.000Z',
+      'timeout',
+    );
     await insert(
       checked,
       account.account.id,

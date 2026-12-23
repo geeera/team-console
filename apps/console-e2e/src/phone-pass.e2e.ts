@@ -137,7 +137,10 @@ test.describe('#1423 S8: the phone pass', () => {
     await expect(bar.getByTestId('commands-open')).toBeVisible();
     const more = bar.getByTestId('action-bar-more');
     await expect(more).toBeVisible();
-    await expect(more).toHaveAccessibleName(ru('ui.moreActions'));
+    // The seeded runner never reported in, so the runner help's entry (#1552) folds here and «Ещё» says so.
+    await expect(more).toHaveAccessibleName(
+      ru('ui.moreActionsAttention', { attention: ru('runners.help.entry.attention') }),
+    );
     // Nothing in the bar reaches past the screen.
     const width = page.viewportSize()?.width ?? 0;
     expect((await boxOf(more)).right).toBeLessThanOrEqual(width);
@@ -267,7 +270,10 @@ test.describe('#1423 S8: the phone pass', () => {
     await page.goto(`/p/${SLUG}/board`);
     const bar = page.locator('header.shell__bar');
     const more = bar.getByTestId('action-bar-more');
-    const attention = ru('ui.moreActionsAttention', { attention: ru('shell.noticesAttention') });
+    // The runner help's entry (#1552) folds before the bell: the seeded runner never reported in.
+    const attention = ru('ui.moreActionsAttention', {
+      attention: `${ru('runners.help.entry.attention')}, ${ru('shell.noticesAttention')}`,
+    });
     await expect(more).toHaveAccessibleName(attention);
     await expect(more).toHaveClass(/tc-icon-button--dot/);
     await expect(more.locator('.tc-draft-dot')).toBeVisible();

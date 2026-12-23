@@ -14,8 +14,11 @@ import { SheetFooterSlot } from './sheet-footer';
 import { SheetScrollLocks, SheetScrollStrategy } from './sheet-scroll-lock';
 
 export interface SheetOptions<D> {
-  /** Already translated; becomes the heading and the dialog's accessible name. */
-  readonly title: string;
+  /**
+   * Already translated; becomes the heading and the dialog's accessible name. A signal when the content swaps its
+   * view in place and the heading follows (#1552: the runner help's «fixed» view).
+   */
+  readonly title: string | Signal<string>;
   /** Injected into the content component as `DIALOG_DATA`. */
   readonly data?: D;
   /** `alertdialog` for confirmations that interrupt; the default is a plain dialog. */
@@ -106,7 +109,7 @@ export class Sheet {
     const presentation = this.breakpoints.isMatched(BREAKPOINTS.phone) ? 'sheet' : 'dialog';
     const isFull = options.size === 'full';
     const frame: SheetFrame = {
-      title: options.title,
+      title: isSignal(options.title) ? options.title : signal(options.title).asReadonly(),
       titleId: `tc-sheet-title-${nextSheetId++}`,
       presentation,
       size: isFull ? 'full' : 'default',

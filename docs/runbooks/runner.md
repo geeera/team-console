@@ -802,7 +802,9 @@ must be logged in as that user. The image is separate. Take the new digest from 
 
 **`user` backend** (root-owned install directory): `update` refuses there by design, because `_tcrunner` must not be
 able to replace what root installed. `sudo … update` refuses too: root's fixed `PATH` holds no Homebrew `gh`, and the
-message points here. Update by hand, as an admin:
+message points here. Update by hand, as an admin. The console builds these exact commands for the runner: when no
+runner of the account is on the minimum, the runner help (#1552) opens with the release, the runner's processor and
+the right step 3 for its version, each step one copyable block. The steps below are the same commands:
 
 1. Download and verify the new tarball as in "Get a release and verify it".
 2. Run `sudo tar -xzf team-console-runner-<v>-<platform>.tar.gz --no-same-owner -C /usr/local/lib/team-console-runner`.
@@ -824,7 +826,10 @@ message points here. Update by hand, as an admin:
   sudo launchctl bootstrap system /Library/LaunchDaemons/com.team-console.runner.plist
   ```
 
-  `kickstart` does not reread a changed plist, hence `bootout` then `bootstrap`. Then
+  `kickstart` does not reread a changed plist, hence `bootout` then `bootstrap`. Leave a few seconds between them:
+  launchd may still be tearing the old job down, and a `bootstrap` too soon answers `Bootstrap failed: 5:
+  Input/output error`. Run `bootstrap` again after a pause if it does; the console's version of this step runs
+  `install --yes`, `bootout`, `sleep 5` and `bootstrap` as one block and offers `bootstrap` alone to repeat. Then
   `sudo grep 'starting with node' /Users/_tcrunner/logs/runner.log | tail -1` shows
   `/usr/local/lib/team-console-runner/node`, and the runner shows as online on Settings › Runners. `config.json`
   (`toolchain` included) is not touched. The old launcher cannot run as root with Homebrew's node, so run these with the

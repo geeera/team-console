@@ -3091,6 +3091,133 @@
         "passedNoVersion": "Verificação concluída: o Claude Code inicia no runner.",
         "failed": "A verificação falhou: {{title}}."
       }
+    },
+    "help": {
+      "later": "Mais tarde",
+      "openRunners": "Abrir runners",
+      "done": "Concluído",
+      "others": {
+        "one": "Mais {{n}} runner na conta — todos na página «Runners».",
+        "few": "Mais {{n}} runners na conta — todos na página «Runners».",
+        "many": "Mais {{n}} runners na conta — todos na página «Runners».",
+        "other": "Mais {{n}} runners na conta — todos na página «Runners»."
+      },
+      "phoneNote": "Estes comandos rodam no computador do runner «{{name}}», não neste telefone. Abra o console nele ou envie os comandos para você.",
+      "pollFailing": "Sem conexão com o console, tentando de novo.",
+      "copyAria": "Copiar o comando da etapa «{{step}}»",
+      "region": "Comando da etapa «{{step}}»",
+      "entry": {
+        "outdated": "Atualize o runner",
+        "offline": "Runner offline",
+        "signIn": "O runner precisa entrar no Claude",
+        "noProjects": "O runner não tem projetos",
+        "noRunner": "Conecte um runner",
+        "aria": "Runner não está pronto: {{label}}. Abrir ajuda",
+        "attention": "runner não está pronto"
+      },
+      "outdated": {
+        "title": "Atualize o runner «{{name}}»",
+        "body": "Ele roda a versão {{version}}; o console exige {{minimum}} ou mais recente. Atualize no Terminal desse Mac: cerca de cinco minutos, com senha de administrador.",
+        "why": "À mão, porque os arquivos do runner pertencem ao root: nem o runner nem uma tarefa podem substituí-los.",
+        "needGh": "Você precisa do GitHub CLI (gh). Se ainda não entrou nele, execute gh auth login uma vez.",
+        "arch": "Processador: {{arch}}, segundo o runner.",
+        "waiting": "Aguardando o runner se conectar com a versão {{target}}…",
+        "unknownRelease": "O console não sabe qual é a versão atual e não consegue montar os comandos. Atualize o runner para {{minimum}} ou mais recente pelo guia.",
+        "runbook": "Guia: atualizar o runner",
+        "linuxConsole": "Instalado com o comando do console",
+        "linuxManual": "Instalado à mão (contêiner)",
+        "linuxBody": "Ele roda a versão {{version}}; o console exige {{minimum}} ou mais recente. No Linux, uma versão nova é uma nova imagem do runner; como instalá-la depende de como você o configurou:",
+        "steps": {
+          "download": {
+            "title": "1. Baixe e verifique a versão {{target}}",
+            "body": "Com o seu próprio usuário, sem sudo, numa pasta temporária. Faça as etapas 1 e 2 na mesma janela do Terminal. Devem aparecer «✓ Verification succeeded!» e «OK». Se não, pare e apague o arquivo."
+          },
+          "unpack": {
+            "title": "2. Descompacte sobre a versão antiga",
+            "body": "Na mesma janela do Terminal. A última linha deve mostrar {{target}}."
+          },
+          "moveService": {
+            "title": "3. Passe o serviço para a nova versão",
+            "body": "A versão {{version}} iniciava o serviço com o node do Homebrew; a nova usa o próprio. O primeiro comando só mostra o plano: uma etapa, gravar com.team-console.runner.plist. O segundo grava o arquivo e reinicia o serviço para o macOS lê-lo de novo.",
+            "commands": {
+              "plan": "Primeiro o plano; este comando não muda nada:",
+              "apply": "Depois instale e reinicie o serviço (o macOS precisa da pausa de 5 segundos entre eles):",
+              "bootstrap": "Se o macOS respondeu «Bootstrap failed: 5», aguarde alguns segundos e execute de novo:"
+            }
+          },
+          "restartService": {
+            "title": "3. Reinicie o serviço",
+            "body": "O serviço inicia a nova versão."
+          },
+          "check": {
+            "title": "4. Verifique",
+            "body": "A última linha deve ser «Готово: раннер «{{name}}» на связи». Se não, ela diz o que corrigir."
+          }
+        }
+      },
+      "offline": {
+        "title": "O runner «{{name}}» está offline",
+        "titleNever": "O runner «{{name}}» ainda não se conectou",
+        "since": "Visto pela última vez {{ago}} ({{day}}, {{time}}). Enquanto isso, as tarefas esperam na fila.",
+        "sinceNever": "Conectado em {{day}}, {{time}}, mas nunca se comunicou.",
+        "reasonsMac": "Geralmente um de três motivos: o Mac está em repouso ou desligado; o serviço do runner parou; o Mac está sem rede.",
+        "reasonsLinux": "Geralmente um de três motivos: a máquina está desligada ou reiniciando; o serviço parou; sem rede.",
+        "waiting": "Assim que o runner se conectar, você verá aqui.",
+        "steps": {
+          "status": {
+            "title": "1. Verifique o serviço",
+            "body": "«state = running» significa que está rodando. «Could not find service» significa que não está carregado: use o segundo comando da etapa 3."
+          },
+          "statusLinux": {
+            "body": "«active (running)» significa que está rodando. «inactive» ou «failed» significa que parou: reinicie na etapa 3."
+          },
+          "log": {
+            "title": "2. Leia o fim do log",
+            "body": "As últimas linhas costumam dizer a causa."
+          },
+          "restartService": {
+            "title": "3. Reinicie o serviço",
+            "body": "O serviço inicia de novo, e o runner se conecta em até um minuto.",
+            "commands": {
+              "kickstart": "Se o serviço estiver carregado:",
+              "bootstrap": "Se a etapa 1 mostrou «Could not find service»:"
+            }
+          },
+          "check": {
+            "title": "4. Verifique",
+            "body": "A última linha deve ser «Готово: раннер «{{name}}» на связи». Se não, ela diz o que corrigir."
+          }
+        }
+      },
+      "silent": {
+        "title": "O runner ainda não se conectou",
+        "body": "Veja a saída do último comando e o log do serviço. O console parou de verificar sozinho — toque em «Verificar de novo» quando o runner reiniciar."
+      },
+      "fixed": {
+        "title": "O runner «{{name}}» está pronto",
+        "body": "Ele está online e pode receber tarefas.",
+        "bodyVersion": "Ele está online com a versão {{version}} e pode receber tarefas."
+      },
+      "noRunner": {
+        "lead": "Não há runner nesta conta, então as tarefas não rodam. Conecte uma máquina — leva alguns minutos."
+      },
+      "signIn": {
+        "lead": "O runner «{{name}}» está online, mas a última verificação não encontrou login no Claude."
+      },
+      "noProjects": {
+        "lead": "O runner «{{name}}» está online, mas não atende nenhum projeto. Escolha os projetos dele.",
+        "d3": "O runner «{{name}}» não atende projetos de outros donos da conta. Detalhes na página «Runners»."
+      },
+      "changed": {
+        "title": "Agora é outra coisa: {{label}}",
+        "body": "Este estado tem a sua própria janela de ajuda.",
+        "open": "Abrir"
+      },
+      "live": {
+        "fixed": "O runner {{name}} está pronto para tarefas.",
+        "changed": "Agora é outra coisa: {{label}}.",
+        "silent": "O runner ainda não se conectou."
+      }
     }
   },
   "jobs": {

@@ -28,6 +28,7 @@
     "../../../widgets/team-graph/src/**/*.ts",
     "../../../entities/team-graph/src/**/*.ts",
     "../../../widgets/goal/src/**/*.ts",
+    "../../../widgets/runner-help/src/**/*.ts",
     "../../../entities/goal/src/**/*.ts",
     "../../../widgets/analytics-dashboard/src/**/*.ts",
     "../../../widgets/limits-panel/src/**/*.ts",

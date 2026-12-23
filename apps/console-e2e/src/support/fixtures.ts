@@ -20,10 +20,17 @@ interface WorkerFixtures {
  * first sign-in finds it.
  */
 export type InstallPromptMemory = 'never' | 'fresh';
+/**
+ * The runner help's session memory (#1552): `answered` marks every state as already shown, so the help never opens by
+ * itself over a spec about something else (its quiet entry still shows); `fresh` leaves the session empty.
+ */
+export type RunnerHelpMemory = 'answered' | 'fresh';
 
 interface TestFixtures {
   installPrompt: InstallPromptMemory;
   installPromptMemory: void;
+  runnerHelp: RunnerHelpMemory;
+  runnerHelpMemory: void;
   accessHeaders: void;
   outsideRequests: OutsideRequests;
   /**
@@ -88,6 +95,26 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
   ],
 
   installPrompt: ['never', { option: true }],
+
+  runnerHelp: ['answered', { option: true }],
+
+  runnerHelpMemory: [
+    async ({ context, runnerHelp }, use) => {
+      if (runnerHelp === 'answered') {
+        await context.addInitScript(() => {
+          // The app's own document only, as for the install prompt above.
+          if (window === window.top && self.origin !== 'null') {
+            sessionStorage.setItem(
+              'tc.runner-help.v1',
+              JSON.stringify({ shown: ['no-runner', 'outdated', 'offline', 'sign-in', 'no-projects'] }),
+            );
+          }
+        });
+      }
+      await use();
+    },
+    { auto: true },
+  ],
 
   allowedPageErrors: [[], { option: true }],
 

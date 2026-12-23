@@ -1,0 +1,79 @@
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-4);
+}
+
+/* The full sheet on the phone hands the scrolling to its content (kit `size: 'full'`). */
+:host(.tc-runner-help--phone) {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-4) var(--space-5) var(--space-6);
+}
+
+p {
+  margin: 0;
+  max-width: var(--measure);
+}
+
+.help__meta,
+.help__command-note {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.help__links {
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  display: grid;
+  gap: var(--space-2);
+}
+
+.help__steps {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.help__step,
+.help__silent {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.help__step-title {
+  margin: 0;
+  font: var(--type-card-title);
+}
+
+.help__waiting,
+.help__fixed-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.help__dots {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host-context(:root:not([data-motion='full'])) .help__spinner {
+    display: none;
+  }
+
+  :host-context(:root:not([data-motion='full'])) .help__dots {
+    display: inline;
+  }
+}
+
+:host-context(:root[data-motion='reduce']) .help__spinner {
+  display: none;
+}
+
+:host-context(:root[data-motion='reduce']) .help__dots {
+  display: inline;
+}

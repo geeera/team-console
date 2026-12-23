@@ -87,6 +87,19 @@
   </div>
 
   <tc-list plain class="shell__foot">
+    @if (runnerHelpLabel(); as label) {
+    <!-- #1552: the runner help's quiet entry, while a runner problem holds the account's work back. -->
+    <tc-list-row button data-testid="sidebar-runner-help" (click)="openRunnerHelp($event)">
+      <tc-icon tc-row-leading name="server" />
+      <span tc-row-title
+        ><span aria-hidden="true">{{ label | transloco }}</span
+        ><span class="tc-sr-only"
+          >{{ 'runners.help.entry.aria' | transloco: { label: label | transloco } }}</span
+        ></span
+      >
+      <tc-chip tc-row-trailing tone="warning" aria-hidden="true">!</tc-chip>
+    </tc-list-row>
+    }
     <tc-list-row button data-testid="sidebar-add-project" (click)="go(addProjectUrl)">
       <tc-icon tc-row-leading name="plus" />
       <span tc-row-title>{{ 'shell.addProject' | transloco }}</span>
@@ -123,7 +136,20 @@
          pinned New task and Commands fold, Commands first, before the name would be cut. -->
     <tc-action-bar #bar compact foldPinned class="shell__bar-actions">
       <ng-container [ngTemplateOutlet]="screenAction()" [ngTemplateOutletInjector]="bar.outletInjector" />
-      @if (showsNotices()) {
+      @if (runnerHelpLabel(); as label) {
+      <button
+        tc-icon-button
+        type="button"
+        data-testid="bar-runner-help"
+        tcActionIcon="server"
+        [tcAction]="label | transloco"
+        [tcActionAttention]="'runners.help.entry.attention' | transloco"
+        [attr.aria-label]="'runners.help.entry.aria' | transloco: { label: label | transloco }"
+        (click)="openRunnerHelp($event)"
+      >
+        <tc-icon name="server" size="lg" />
+      </button>
+      } @if (showsNotices()) {
       <a
         tc-icon-button
         class="shell__notices"
