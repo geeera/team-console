@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:test';
 import {
+  DECISION_LOG_EPICS_MAX,
   isDecisionLogEntryDto,
   isDecisionLogEpicsDto,
   isDecisionLogListDto,
@@ -494,6 +495,41 @@ describe('GET /api/v1/decisions/epics (#1445)', () => {
     expect((await epicsOf(world.member)).projects).toEqual([
       { project: world.slug, epics: [{ number: 70, key: 'TC-70', title: 'Журнал решений' }] },
     ]);
+  });
+
+  it('says truncated past DECISION_LOG_EPICS_MAX, and a project of its own then lists whole (#1483)', async () => {
+    const world = await decisionWorld();
+    const { slug: second } = await seedAccountProject(world.account);
+    const [first, last] = [world.slug, second].sort();
+    // One entry per epic, the cap's worth, copied from a real one in a single insert.
+    const template = await seedDecision(world.account, first ?? '', { number: 1, kind: 'scope' });
+    await env.DB.prepare(
+      `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?2)
+       INSERT INTO decision_log (account_id, project_slug, source, comment_id, comment_url, item_number, item_title,
+         item_url, epic_number, epic_checked_at, form, command, owner_said, categories, kind, decided_by_kind,
+         decided_by, decided_at, via, search_text, recorded_at)
+       SELECT d.account_id, d.project_slug, d.source, 5000000 + n.i, d.comment_url, 10000 + n.i, d.item_title,
+         d.item_url, n.i, d.recorded_at, d.form, d.command, d.owner_said, d.categories, d.kind, d.decided_by_kind,
+         d.decided_by, d.decided_at, d.via, d.search_text, d.recorded_at
+       FROM decision_log d, n WHERE d.id = ?1`,
+    )
+      .bind(template, DECISION_LOG_EPICS_MAX)
+      .run();
+    const countOf = (dto: DecisionLogEpicsDto) =>
+      dto.projects.reduce((sum, group) => sum + group.epics.length, 0);
+
+    // Exactly the cap is the whole list.
+    const full = await epicsOf(world.owner);
+    expect([countOf(full), full.truncated]).toEqual([DECISION_LOG_EPICS_MAX, false]);
+
+    await setEpic(await seedDecision(world.account, last ?? '', { number: 2, kind: 'scope' }), 7);
+    const cut = await epicsOf(world.owner);
+    expect([countOf(cut), cut.truncated]).toEqual([DECISION_LOG_EPICS_MAX, true]);
+    expect(cut.projects.map((group) => group.project)).toEqual([first]);
+    expect(await epicsOf(world.owner, `?project=${last ?? ''}`)).toEqual({
+      projects: [{ project: last, epics: [{ number: 7, key: null, title: null }] }],
+      truncated: false,
+    });
   });
 
   it('answers 404 for another account’s project and 422 for an unknown parameter or a bad slug', async () => {

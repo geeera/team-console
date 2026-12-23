@@ -516,7 +516,8 @@ from the viewer is only `supersededByHidden: true` on the DTO, never its id or d
 Hardening (#1445, migration 0069): `decided_at` is one fixed-width UTC shape (`strftime('%Y-%m-%dT%H:%M:%fZ', x) IS x`,
 older rows rewritten once by 0069; `decidedAtOf` refuses an instant without a zone); the links trigger holds same
 project and strictly later too; the ownership check runs before an idempotent replay. «Изменено после решения» is
-`decision_log_edits` (append-only, GitHub entries only, one row per body edit keyed by GitHub's `updated_at`), written
+`decision_log_edits` (append-only, GitHub entries only, one row per body edit keyed by GitHub's `updated_at`; past
+`DECISION_LOG_EDIT_MARKERS_MAX` rows an entry's newest marker alone moves, forward only, migration 0070, #1476), written
 only by the hooks Worker's `markEditedDecision` on `issue_comment.edited` (before the own-write drop) through
 `DecisionLogRepo.markEdited`; the entry DTO's `editedAfter` is the newest marker and the entry's words never change.
 `GET /api/v1/decisions` also takes `kind=none` (owner only) and `before=<prev>` (the newer page above a focused one;
