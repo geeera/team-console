@@ -22,6 +22,14 @@ describe('parseLocalJobToken', () => {
     expect(parseLocalJobToken(localJobToken({ ...VALID, role }))?.role).toBe(role);
   });
 
+  it('carries a job kind when the payload names one (#1553), and refuses an unknown one', () => {
+    expect(parseLocalJobToken(localJobToken({ ...VALID, role: 'pm', kind: 'chat' }))?.jobKind).toBe('chat');
+    expect(parseLocalJobToken(localJobToken(VALID))).not.toHaveProperty('jobKind');
+    for (const kind of ['deploy', '', null, 7]) {
+      expect(parseLocalJobToken(localJobToken({ ...VALID, kind }))).toBeNull();
+    }
+  });
+
   it('keeps each item once and accepts a job that holds none', () => {
     expect(parseLocalJobToken(localJobToken({ ...VALID, items: [5, 5, 6] }))?.items).toEqual([5, 6]);
     expect(parseLocalJobToken(localJobToken({ ...VALID, items: [] }))?.items).toEqual([]);

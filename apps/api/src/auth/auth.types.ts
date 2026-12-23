@@ -31,6 +31,11 @@ export type Identity =
       readonly projectSlug: string;
       readonly jobId: string;
       readonly items: readonly number[];
+      /**
+       * The job row's `kind` (#1553): a kind with its own allow-list (`isRefusedToJobKind`) is confined below its role.
+       * Absent on a local stand-in that names none, which then keeps its role's rows.
+       */
+      readonly jobKind?: string;
       /** The runner that claimed the job (#546); absent on the local stand-in, which has no runner. */
       readonly runnerId?: string;
       /**
