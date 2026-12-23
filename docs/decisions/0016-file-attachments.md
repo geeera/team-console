@@ -11,7 +11,8 @@ The owner pastes screenshots and recordings into Claude Code today; the console 
 has D1 and static assets and no object storage, and the Cloudflare account has no R2 bucket. A D1 row cannot hold a video.
 The Worker runs under the Free plan's limits: 10 ms of CPU, 128 MB of memory, 50 subrequests, a 100 MB request body, and
 **100,000 requests a day shared by every Worker of the Cloudflare account** (dev, stage, production, the hooks Worker and the
-runners' polls). R2 has no spending cap of its own.
+runners' polls). R2 has no spending cap of its own, and D1 stops
+answering for the rest of the UTC day after 100,000 rows written.
 
 ## Decisions
 
@@ -24,9 +25,9 @@ runners' polls). R2 has no spending cap of its own.
 | 5 | **A file belongs to a project; links say where it shows.** `attachment_links` names an item, a comment or a chat message, written in the same batch as that comment, item or message. A file can have several links. | The PM can carry a chat screenshot over to the task it creates, without copying bytes. | One owner column per file; ids inside the text. |
 | 6 | **Jobs read through their own socket and job token, under one SQL rule ("Who reads a file").** A job reads files linked to its project's items and comments; files linked only to the chat are for a job with `jobs.kind = 'chat'` in a live state, judged by kind and never by the `pm` role. Jobs never upload or delete in the first version. | The existing job boundary is reused; no new credential, no URL that works by itself. | Presigned links in the prompt; the runner downloading everything before each job. |
 | 7 | **Files are fetched on demand to a directory outside the clone**, named by the server: `$TMPDIR/tc-files/<id>.<ext>`. The original name is only a field in the list. | The name cannot steer a path or a prompt; an agent cannot commit the file by `git add .`. | Placing files in the worktree. |
-| 8 | **Video reaches the agent as key frames made in the owner's browser**: up to 12 JPEG frames spread evenly, at most 1568 px on the long side, stored as child files with their time. | Works on every runner backend with no ffmpeg, no server CPU and no cost; the browser's sandbox decodes the untrusted media. | ffmpeg in the runner process (parses untrusted media beside the keys); Workers cannot decode video; Cloudflare Stream (paid). |
+| 8 | **Video reaches the agent as key frames made in the owner's browser**: up to 12 JPEG frames spread evenly, at most 1568 px on the long side, stored as child files with their time. | Works on every runner backend with no ffmpeg, no server CPU and no cost; the untrusted media is decoded by the owner's browser, in the console's own page (F13). | ffmpeg in the runner process (parses untrusted media beside the keys); Workers cannot decode video; Cloudflare Stream (paid). |
 | 9 | **Deletion is an outbox.** A file is deleted by moving its row to `deleted`; the row stays. One trigger on `UPDATE OF state` to `deleted` and one on the row's `DELETE` (an account's deletion, 0053's `accounts_delete_*` pattern) put the key, and an unfinished upload's `upload_id`, in `attachment_purges`. The Cron deletes the object or aborts the multipart upload, and only then the purge row. | An object never outlives its row unnoticed, even when R2 fails. | Deleting in R2 inside the request only. |
-| 10 | **Traffic is budgeted, not only bytes.** Every route that touches R2 first takes one from a D1 counter for its environment and UTC day, in one conditional statement, and answers 503 `attachments-budget` when none is left. | R2 bills operations and the Worker's daily requests are shared, so a byte cap alone lets upload-delete loops cost money or stop the console. | Per-account rate limits alone; watching the bill. |
+| 10 | **Traffic is budgeted, not only bytes.** Every route that touches R2 first takes one from its account's D1 counter for the UTC day, in one conditional statement that judges the environment's sum and the account's half of it, and answers 503 `attachments-budget` when none is left. `DELETE` never takes one: it changes the row, and the Cron's deletes are free in R2 and never list the bucket. | R2 bills operations, and the daily Worker requests and D1 writes are shared with the whole console, so a byte cap alone lets upload-delete loops cost money or stop the console. | Per-account rate limits alone; watching the bill. |
 
 ## Limits
 
@@ -36,17 +37,24 @@ runners' polls). R2 has no spending cap of its own.
 | Files in one message, comment or new task | 10 |
 | One account | 2 GB |
 | One environment (every account together) | dev 3 GB, stage 1 GB, production 5 GB: 9 GB in all, under R2's free 10 GB |
+| New uploads | 120 per account per hour |
 | Uploaded bytes | 1 GB per account per hour, by declared size, whether or not the file is deleted afterwards |
 | Part requests | `2 × parts` per upload, then 409 `attachment-parts-exhausted` |
-| Writes to R2 per day | dev 3,000, stage 1,000, production 10,000 (at most 434,000 a month of R2's free 1 million) |
-| Reads from R2 per day, each `Range` request counted | dev 2,000, stage 1,000, production 8,000 (11% of the shared daily requests) |
-| One job | 500 MB fetched in all, counted by the size of each file asked for |
-| Unfinished or unsent upload | removed after 24 hours |
+| Writes to R2 per day | dev 800, stage 200, production 2,000; one account at most half of each |
+| Reads from R2 per day, each `Range` request counted | dev 1,000, stage 500, production 3,500; one account at most half of each |
+| One job | 200 content requests and 500 MB in all, counted by the size of each file asked for; 64 MiB on a runner that does not stream |
+| Unfinished or unsent upload | moved to `deleted` (`abandoned`) and purged after 24 hours |
 | Kept after sending | video 30 days, everything else 180 days; counted from closing for a file on a task, so a file on an open task never expires |
 
 A file with several links lives as long as its longest link. An expired file leaves its row, so the thread says «Файл удалён:
 истёк срок хранения» instead of a broken picture. An owner can delete a file at any time. A file
 the PM links to a task that stays open is kept while it is open; its bytes still count in every cap.
+
+The daily numbers are sized by D1, the tightest of the three free allowances. A small file costs about 5 written rows per
+counted write (its row and indexes, the counter, the link), a read at most 2 (the counter, a job's total): 3,000 × 5 +
+5,000 × 2 = 25,000 rows, a quarter of D1's day. They are also 8% of the shared daily requests, and at most 93,000 writes and
+155,000 reads a month in R2, against 1 and 10 million free. These row counts are estimates: a spec in slice 1 asserts them from
+D1's `rows_written`, and the caps are cut if they do not hold.
 
 The counters stop R2 operations and work after them. A refused request still spends one of the Worker's daily requests, as
 on every other route; only a signed-in account can send one here.
@@ -63,7 +71,9 @@ on every other route; only a signed-in account can send one here.
   target is in the file's project and the file is `ready`.
 - `attachment_purges`: `object_key`, `upload_id`, `size_bytes`, `created_at`, `attempts`.
 
-- `attachment_usage`: `day`, `writes`, `reads`; one row per UTC day of the environment's own database.
+- `attachment_usage`: `day`, `account_id`, `writes`, `reads`; primary key (`day`, `account_id`), `WITHOUT ROWID`, no other
+  index, so a counted request writes one row here.
+- `attachment_job_usage`: `job_id`, `requests`, `bytes`, of the same shape.
 
 `AttachmentsRepo` in `@worker/db` is the only reader and writer. Audit rows carry ids, sizes and enums, never a name.
 
@@ -72,7 +82,7 @@ on every other route; only a signed-in account can send one here.
 One SQL fragment in `AttachmentsRepo` answers this for metadata, content and lists; a refusal is always 404
 `attachment-not-found`.
 
-- **People**: whoever may read the items and comments of the project. Today that is the project's account; when ADR 0013's
+- **People**: whoever passes the route matrix's row for `GET items/:key/comments`, the same check and not a copy of it. Today that is the project's account; when ADR 0013's
   project membership lands, its "see items and comments" row replaces it here as everywhere.
 - **An unsent file**: only the person who uploaded it (`uploader_user_id IS` the caller's, the NULL of the Access owner
   matching only that owner).
@@ -106,8 +116,7 @@ opener would no longer be the author.
 | `POST items/:key/attachments {ids}` | "Who links a file" |
 
 `POST items`, `POST items/:key/comments` and `POST chat` take an optional `attachments: [ids]` from the owner. A message with files and no
-text stores the constant body `[files]`, which the console does not draw. Members read; their writes stay refused until T-3,
-as for comments. Without the `FILES` binding the limits route answers `enabled: false`, every other route 503
+text stores the constant body `[files]`, which the console does not draw. Members read; their writes stay refused, after T-3 too ("Who links a file"). Without the `FILES` binding the limits route answers `enabled: false`, every other route 503
 `attachments-off`, and the console shows no attach control.
 
 ## Runner and plugin
@@ -118,8 +127,10 @@ as for comments. Without the `FILES` binding the limits route answers `enabled: 
 - A plugin script, `files list|get`, fetches into `$TMPDIR/tc-files` with mode 0600 and prints the paths. For a video it
   fetches the frames and prints their times; it takes the video itself only on request. The agent opens images, PDFs and
   text with its own Read tool.
-- An older runner's proxy buffers the whole answer in the process that holds the keys. The Worker therefore judges
-  `runners.version`: below the first streaming release a job gets at most 8 MiB per file, else 409 `runner-too-old`.
+- An older runner's proxy buffers the whole answer in the process that holds the keys. The
+  streaming runner therefore adds `X-Runner-Proxy: stream` to every request it forwards; without it a job gets at most 8 MiB
+  per file, else 409 `runner-too-old`. The socket forwards five allow-listed request headers, so a job cannot set this one.
+  `runners.version` is not used: it is written at enrolment only, so an update or a rollback never changes it.
 - The skill's rule, `ui-designer` included: never copy a file, or a crop of it, into the clone (`docs/design/**` too), an issue
   or a pull request.
 
