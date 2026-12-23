@@ -1,6 +1,6 @@
 import { BUDGET_PAUSER } from '@shared/contracts';
 import { FAILURE_STREAK_PAUSER } from '@worker/db';
-import { teamStateOf } from './console-team-state';
+import { teamRunStateOf, teamStateOf } from './console-team-state';
 
 const AT = '2026-11-17T09:00:00.000Z';
 
@@ -27,5 +27,14 @@ describe('teamStateOf', () => {
       pausedAt: AT,
     });
     expect(teamStateOf({ pausedAt: AT, pausedBy: null })).toEqual({ state: 'paused-by-owner', pausedAt: AT });
+  });
+});
+
+describe('teamRunStateOf (#1545)', () => {
+  it('maps team_state to the overview’s run state', () => {
+    expect(teamRunStateOf('running')).toBe('running');
+    expect(teamRunStateOf('paused-by-owner')).toBe('paused');
+    expect(teamRunStateOf('paused-by-budget')).toBe('paused');
+    expect(teamRunStateOf('paused-by-team')).toBe('failing');
   });
 });

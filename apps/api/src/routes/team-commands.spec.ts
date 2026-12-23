@@ -740,6 +740,17 @@ describe('a console-tracker project: the state is team_state (#738), and Run now
     });
   });
 
+  it('carries what the team is doing and its runners, and the tracker’s sprint instead of milestones (#1545)', async () => {
+    const h = harness();
+    const body = await status(h);
+    // No run is on and no runner may serve the project: the panel and the questions say so, never «at work».
+    expect(body.consoleTeam).toEqual({ activity: 'idle', runnerAvailability: 'none' });
+    // The tracker holds no sprint yet, so none is current and the next is the tracker's first, whatever GitHub has.
+    expect(body.sprint).toBeNull();
+    expect(body.progress).toBeNull();
+    expect(body.calendar).toMatchObject({ nextTitle: 'Sprint 01' });
+  });
+
   it('the owner’s pause from the console reads paused by the owner, with when, and Run now is 409 run-paused', async () => {
     const h = harness();
     expect((await call(h, 'POST', '/team/pause', {})).status).toBe(201);

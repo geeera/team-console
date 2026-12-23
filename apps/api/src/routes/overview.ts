@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import {
+  DEFAULT_FREEZE_DAYS,
   isTimezone,
   type InboxDto,
   type OverviewDto,
@@ -9,9 +10,9 @@ import {
 } from '@shared/contracts';
 import { mergedWindowOf } from '@worker/analytics';
 import { problem, type Logger, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
-import { AnalyticsRepo, snoozeOf, type ProjectRow } from '@worker/db';
+import { AnalyticsRepo, snoozeOf, type ProjectRow, type TrackerProject } from '@worker/db';
 import { InvalidRepoNameError, parseRepoName } from '@worker/github';
-import { buildOverviewRow } from '@worker/read-models';
+import { buildOverviewRow, buildTrackerOverviewRow, sprintToday } from '@worker/read-models';
 import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
 import { scopedProjectsOf, trackerProjectOf } from '../projects/lookup';
@@ -20,7 +21,9 @@ import { githubGoalLineOf } from '../read-models/goal-facts';
 import { FAN_OUT_CONCURRENCY, mapInOrder, OVERVIEW_GITHUB_BUDGET } from '../read-models/fan-out';
 import { ProjectReads } from '../read-models/project-reads';
 import { SubrequestBudget } from '../read-models/subrequest-budget';
-import { readsRows } from '../read-models/tracker-reads';
+import { TrackerReads, readsRows } from '../read-models/tracker-reads';
+import { consoleTeamReadOf, teamRunStateOf } from '../team/console-team-state';
+import { trackerOverviewSprintOf, trackerSprintReadOf } from '../team/tracker-sprint';
 
 /** The first failure among settled reads, after all of them have stopped spending the budget. */
 function valuesOrThrow<A, B, C>(
@@ -46,18 +49,54 @@ interface RowContext {
   readonly logger: Logger;
 }
 
+/**
+ * A project on the console tracker (#1545): every value from D1, the ones its board, Needs you and the Commands pane
+ * read — the tracker's inbox, its current sprint with the board's counts, `team_state`, the run lock and the runners —
+ * so the card and the hero say the state those screens say. No GitHub subrequest, so it spends none of the budget.
+ */
+async function consoleTrackerRowOf(
+  context: RowContext,
+  row: ProjectRow,
+  tracker: TrackerProject,
+): Promise<OverviewProjectDto> {
+  const { c, github, logger } = context;
+  const nowMs = github.now();
+  const [inbox, sprint, team] = await Promise.all([
+    TrackerReads.of(c.env.DB, tracker, logger).inbox(),
+    // The overview shows no freeze, so the default stands in for project.yml's (a GitHub read this row never makes).
+    trackerSprintReadOf(c.env.DB, row.slug, sprintToday(nowMs), DEFAULT_FREEZE_DAYS),
+    consoleTeamReadOf(c.env.DB, row.slug, new Date(nowMs)),
+  ]);
+  return buildTrackerOverviewRow({
+    slug: row.slug,
+    name: row.display_name,
+    team: teamRunStateOf(team.state.state),
+    consoleTeam: team.consoleTeam,
+    inbox,
+    sprint: trackerOverviewSprintOf(sprint),
+    snooze: snoozeOf(row, nowMs),
+  });
+}
+
 async function overviewRowOf(context: RowContext, row: ProjectRow): Promise<OverviewProjectDto> {
   const { c, github, budget, logger } = context;
   const project = { slug: row.slug, name: row.display_name };
+  const tracker = trackerProjectOf(row);
+  if (readsRows(tracker) && tracker.tracker === 'console') {
+    return consoleTrackerRowOf(context, row, tracker);
+  }
   try {
     const repo = parseRepoName(row.repo);
     const connection = await budget.connectionFor(await github.connect(c.env), repo);
     const reads = new ProjectReads(github, c.env, row, repo, github.now, connection);
     // #1324 §9: the goal line counts the inbox's own open-issues read (one shared fill), so it costs no subrequest.
     const inboxAndGoal = async (): Promise<[InboxDto, OverviewGoalDto]> => {
+      // A project in cutover reads its inbox from D1 as Needs you does (#1545 P2-1), so both agree on setup.
+      if (readsRows(tracker)) {
+        return [await TrackerReads.of(c.env.DB, tracker, logger).inbox(), null];
+      }
       const [inbox, open] = await Promise.all([reads.inbox(), reads.goalOpenIssues()]);
-      // The console tracker's items live in D1, not in these issues: no count rather than a wrong one.
-      return [inbox, readsRows(trackerProjectOf(row)) ? null : githubGoalLineOf(open)];
+      return [inbox, githubGoalLineOf(open)];
     };
     const [[inbox, goal], sprint, teamRun] = valuesOrThrow(
       await Promise.allSettled([inboxAndGoal(), reads.currentSprint(), reads.teamRun()]),

@@ -62,6 +62,12 @@ export interface OpenItemCounts {
   readonly backlog: number;
 }
 
+/** A sprint's work items (`kind:feature|bug|chore|finding`) and those of them closed as done, as the board counts them. */
+export interface SprintWorkCounts {
+  readonly planned: number;
+  readonly shipped: number;
+}
+
 /** A project's sprints (migration 0013), numbered per project like `backlog sprint create`'s `Sprint NN`. */
 export class SprintsRepo {
   constructor(private readonly db: D1Database) {}
@@ -96,6 +102,22 @@ export class SprintsRepo {
       }
     }
     return { bySprintId, backlog };
+  }
+
+  /**
+   * One sprint's work counts (#1545: the overview and the status card), counted as the console board counts the
+   * tracker sprint (`trackerSprintPartOf`): work kinds only, `shipped` closed with status `done`.
+   */
+  async workCountsOf(slug: string, sprintId: number): Promise<SprintWorkCounts> {
+    const row = await this.db
+      .prepare(
+        `SELECT COUNT(*) AS planned,
+                COALESCE(SUM(CASE WHEN closed_at IS NOT NULL AND status = 'done' THEN 1 ELSE 0 END), 0) AS shipped
+         FROM items WHERE project_slug = ?1 AND sprint_id = ?2 AND kind IN ('feature', 'bug', 'chore', 'finding')`,
+      )
+      .bind(slug, sprintId)
+      .first<{ planned: number; shipped: number }>();
+    return { planned: row?.planned ?? 0, shipped: row?.shipped ?? 0 };
   }
 
   async findByNumber(slug: string, number: number): Promise<SprintRecord | null> {
