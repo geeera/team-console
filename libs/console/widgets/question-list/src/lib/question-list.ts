@@ -46,7 +46,6 @@ import {
   QuestionProjectSetup,
   QuestionsApi,
   QuestionStalledJob,
-  safeGitHubUrl,
   STAMP_HOLD_MS,
   type AnswerQueueSource,
 } from '@console/entities/question';
@@ -94,6 +93,7 @@ import {
   staggerIndex,
   StateBlock,
 } from '@console/shared/ui';
+import { safeGitHubUrl } from '@console/shared/utils';
 import type { AnswerCommand, NeedsYouProjectRef, Section } from '@shared/contracts';
 import { PERMISSION_NOT_ACCEPTED_PROBLEM, problemSlugOf } from '@shared/contracts';
 

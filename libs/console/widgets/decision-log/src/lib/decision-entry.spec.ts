@@ -29,6 +29,8 @@ function render(
 }
 
 describe('DecisionEntry', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it('is an article labelled by its title, with the words verbatim and every question', () => {
     const root = render(decisionEntryFixture());
     const article = root.querySelector('article');
@@ -93,9 +95,16 @@ describe('DecisionEntry', () => {
     });
 
     it('marks a comment edited after the decision, with its date, never naming who edited it', () => {
+      // jsdom has no matchMedia; the date's hover label asks it whether the device hovers.
+      vi.stubGlobal('matchMedia', () => ({ matches: false }));
       const chip = testid(render(EDITED_DECISION), 'decision-edited');
       expect(chip?.textContent).toContain('Комментарий изменён после решения');
-      expect(chip?.getAttribute('title')).toMatch(/^Изменён .+ в .+$/);
+      expect(chip?.textContent).toMatch(/, Изменён .+ в .+$/);
+      // The date is said once (#1478): no `title`, and the hover label is hidden from the accessible tree.
+      expect(chip?.hasAttribute('title')).toBe(false);
+      const tooltip = chip?.parentElement?.querySelector('tc-tooltip');
+      expect(tooltip?.textContent).toMatch(/^Изменён .+ в .+$/);
+      expect(tooltip?.getAttribute('aria-hidden')).toBe('true');
       expect(chip?.textContent).not.toMatch(/\bвы\b/);
     });
 
