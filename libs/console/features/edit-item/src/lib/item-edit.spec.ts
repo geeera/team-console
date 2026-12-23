@@ -130,6 +130,37 @@ describe('ItemEdit', () => {
     mine.flush({ ...ITEM, body: 'My body', version: 6 });
   });
 
+  it('cancels on Escape from the conflict banner’s own buttons too, outside the form (#1548)', async () => {
+    const { fixture, root, type, http, sheet } = setup(false);
+    const closed = vi.fn();
+    fixture.componentInstance.closed.subscribe(closed);
+    type('[data-testid="edit-body"]', 'My body');
+    const done = fixture.componentInstance.save();
+    http
+      .expectOne(URL)
+      .flush(
+        { type: 'https://team-console/problems/item-version', title: 'x', status: 412 },
+        { status: 412, statusText: 'Precondition Failed' },
+      );
+    await settle();
+    http
+      .expectOne((request) => request.method === 'GET' && request.url === URL)
+      .flush({ ...ITEM, body: 'PM body', version: 5 });
+    await done;
+    fixture.detectChanges();
+
+    // `conflict-theirs`/`conflict-mine` are drawn before the `<form>`, so Escape there must still reach `onKeydown`
+    // through the host rather than bubble past the editor to the pane around it.
+    const theirsButton = root.querySelector<HTMLButtonElement>('[data-testid="conflict-theirs"]');
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    theirsButton?.dispatchEvent(event);
+    await settle();
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(sheet.confirm).toHaveBeenCalledTimes(1);
+    expect(closed).not.toHaveBeenCalled();
+  });
+
   it('retries a dropped save with the same idempotency key', async () => {
     const { fixture, root, type, http } = setup();
     type('[data-testid="edit-title"]', 'New title');

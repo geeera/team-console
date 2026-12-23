@@ -797,6 +797,7 @@
   },
   "item": {
     "loading": "Ładowanie zadania…",
+    "windowTitle": "Zadanie #{{n}}",
     "notFound": {
       "title": "Brak zadania {{key}} w: {{name}}",
       "hint": "Numer może być inny albo zadanie należy do innego projektu.",
@@ -4257,6 +4258,7 @@
       "failed": "Nie udało się odczytać werdyktów"
     },
     "pr": {
+      "windowTitle": "PR #{{n}}",
       "breadcrumb": "Nawigacja po pull requeście",
       "back": "Tablica",
       "openGithub": "Otwórz na GitHubie",

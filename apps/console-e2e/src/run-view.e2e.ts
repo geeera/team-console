@@ -229,3 +229,31 @@ test('an earlier run opens by ?run= from «Прошлые прогоны», read
     await api.dispose();
   }
 });
+
+test('Escape from a field in the run pane closes it, and focus returns to «Открыть прогон» (#1548, #1517 P2-7)', async ({
+  page,
+  stack,
+}) => {
+  test.skip((page.viewportSize()?.width ?? 0) < 900, 'the phone shows the run as a page with Back');
+  await seed(stack, ['geeera/team-console']);
+
+  // Opened from the board's own «Прогоны» section, as an owner would.
+  await page.goto(`/p/${SLUG}/board?tab=runs`);
+  const open = page.getByTestId('runs').getByTestId('run-open');
+  const href = await open.getAttribute('href');
+  await open.click();
+  await expect(page).toHaveURL(new RegExp(`${RUN}$`));
+
+  // The view switch is the one field inside the pane: a radio has no Escape of its own (#1517 P1-7), so it still
+  // closes the pane, unlike a text field.
+  const view = page.getByTestId('run-view');
+  await view
+    .getByTestId('run-view-switch')
+    .getByRole('radio', { name: ru('teamGraph.view.steps') })
+    .focus();
+  await page.keyboard.press('Escape');
+
+  await expect(page).toHaveURL(new RegExp(`/p/${SLUG}/board$`));
+  await expect(page.locator(`#tc-main a[href="${String(href)}"]`)).toBeFocused();
+  await expectAccessible(page, 'Board after closing the run pane with Escape');
+});

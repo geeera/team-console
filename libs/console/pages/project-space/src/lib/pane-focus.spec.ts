@@ -97,4 +97,23 @@ describe('returnFocusToOpener (#1517 P2-7)', () => {
     vi.advanceTimersByTime(1000);
     expect(document.activeElement).toBe(main);
   });
+
+  it(
+    'stops a still-pending watch once another one starts (#1548): no page owns its lifetime, so a later ' +
+      'navigation that never opened this file is the only thing left to cancel it, else a stale watch could ' +
+      'steal focus back to the first pane once its row reappears',
+    async () => {
+      returnFocusToOpener(main, '/p/tc/t/7');
+      returnFocusToOpener(main, '/p/tc/t/9');
+      // The first pane's own row reappearing (e.g. the board redrawing while the owner is already on task 9)
+      // must not pull focus away from wherever task 9 sits it.
+      main.innerHTML = '<a href="/p/tc/t/7">TC-7</a>';
+      await flushMutations();
+      expect(document.activeElement).toBe(document.body);
+
+      main.innerHTML += '<a href="/p/tc/t/9">TC-9</a>';
+      await flushMutations();
+      expect(document.activeElement?.textContent).toBe('TC-9');
+    },
+  );
 });

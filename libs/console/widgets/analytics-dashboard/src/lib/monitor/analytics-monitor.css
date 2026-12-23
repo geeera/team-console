@@ -1,25 +1,21 @@
-/* The «Пульт» monitor (#783): `tc-night` on the host remaps every token inside, so only the layout and the hues live
-   here. Loops stop under reduced motion; one-shot motion collapses with the duration tokens. */
-:host {
+/* The «Пульт» monitor (#783): the `tc-monitor` directive on `.mon` (#1548) gives the frame, the instrument grid and
+   the token remap, so only the layout, the fill and the hues live here. `tc-monitor`'s own `--focus` is for a glow
+   ring on ink that reads as a link; this screen's picks keep the plain night ring instead. Loops stop under
+   reduced motion; one-shot motion collapses with the duration tokens. */
+:host,
+.mon__svg {
   display: block;
 }
 
-.mon {
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
+/* The attribute in the selector beats the directive's own `:host` rule on specificity, whatever order the two
+   stylesheets load in, so `--focus` always stays the plain night ring here, not the directive's intake glow. */
+.mon[tc-monitor] {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
   padding: var(--space-5) var(--space-6) var(--space-6);
-  border: var(--border-w) solid var(--night-border-strong);
-  border-radius: var(--r-surface);
   background-color: var(--night-bg);
-  background-image:
-    linear-gradient(var(--night-border) 1px, transparent 1px),
-    linear-gradient(90deg, var(--night-border) 1px, transparent 1px);
-  background-size: var(--space-10) var(--space-10);
-  box-shadow: var(--shadow-2);
+  --focus: var(--night-text);
 }
 
 .mon__field {
@@ -35,12 +31,22 @@
   animation: mon-drift calc(var(--dur-pulse) * 14) var(--ease-standard) infinite alternate;
 }
 
-.mon__caption {
-  margin: 0;
-  color: var(--text-2);
-  font-size: var(--fs-2xs);
+.mon__caption,
+.mon__label,
+.mon__stamp {
   letter-spacing: var(--ls-caps);
   text-transform: uppercase;
+}
+
+.mon__caption,
+.mon__label,
+.mon__chip {
+  color: var(--text-2);
+}
+
+.mon__caption {
+  margin: 0;
+  font-size: var(--fs-2xs);
 }
 
 .mon__tiles {
@@ -77,11 +83,9 @@
   margin: 0;
 }
 
-.mon__label {
-  color: var(--text-2);
+.mon__label,
+.mon__chip {
   font-size: var(--fs-xs);
-  letter-spacing: var(--ls-caps);
-  text-transform: uppercase;
 }
 
 .mon__value {
@@ -92,14 +96,15 @@
   white-space: nowrap;
 }
 
+/* `color`/`font` already come from base.css's reset of every `button`; the ring is the `::after` below, never the
+   browser's own, so `outline` stays off here rather than only while focused. */
 .mon__pick {
   margin: 0;
   padding: 0;
   border: none;
   border-radius: var(--r-sm);
   background: none;
-  color: inherit;
-  font: inherit;
+  outline: none;
   cursor: pointer;
   text-decoration: underline dotted var(--border-strong);
   text-underline-offset: var(--space-1);
@@ -117,10 +122,6 @@
   text-decoration-color: currentColor;
 }
 
-.mon__pick:focus-visible {
-  outline: none;
-}
-
 .mon__pick:focus-visible::after {
   outline: var(--focus-w) solid var(--focus);
   outline-offset: var(--focus-offset);
@@ -131,8 +132,6 @@
 }
 
 .mon__chip {
-  color: var(--text-2);
-  font-size: var(--fs-xs);
   font-weight: var(--fw-medium);
 }
 
@@ -153,7 +152,6 @@
 }
 
 .mon__svg {
-  display: block;
   inline-size: 100%;
   block-size: 100%;
   overflow: visible;
@@ -194,15 +192,15 @@
   color: var(--night-ship);
   font-size: var(--fs-2xs);
   font-weight: var(--fw-bold);
-  letter-spacing: var(--ls-caps);
-  text-transform: uppercase;
   transform: rotate(-8deg);
   animation: mon-stamp var(--dur-sig) var(--ease-emph) both;
 }
 
-/* Up to a tablet: two by two, a smaller figure, the stamp below the label. */
+/* Up to a tablet: two by two, a smaller figure, the stamp below the label. `.mon.mon` matches the two-selector
+   specificity of the unconditional `.mon[tc-monitor]` frame rule above (#1548 rework): a plain `.mon` here loses to
+   it regardless of the media query, since specificity decides over source order when both match. */
 @media (max-width: 899.98px) {
-  .mon {
+  .mon.mon {
     padding: var(--space-4);
   }
 
