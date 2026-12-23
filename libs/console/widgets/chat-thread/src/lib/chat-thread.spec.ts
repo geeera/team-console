@@ -251,6 +251,53 @@ describe('ChatThread', () => {
     http.expectNone(CHAT);
   });
 
+  it('a second tapped suggestion replaces the first chip\'s text, leaving every chip on (#1544)', async () => {
+    const { root, settle } = await render();
+    http.expectOne((r) => r.url === CHAT).flush({ messages: [], nextCursor: null });
+    http.expectOne(STATUS).flush(chatStatusFixture({ latestMessageId: null }));
+    await settle();
+    const chip = (): HTMLButtonElement[] => [
+      ...root.querySelectorAll<HTMLButtonElement>('[data-testid="chat-suggestion"]'),
+    ];
+    const field = root.querySelector('[data-testid="chat-field"]') as HTMLTextAreaElement;
+
+    chip()[0]?.click();
+    await settle();
+    expect(field.value).toBe('Что сейчас в работе?');
+    expect(chip().every((c) => !c.hasAttribute('aria-disabled'))).toBe(true);
+
+    chip()[1]?.click();
+    await settle();
+    expect(field.value).toBe('Что мешает команде?');
+    expect(chip().every((c) => !c.hasAttribute('aria-disabled'))).toBe(true);
+    http.expectNone(CHAT);
+  });
+
+  it('editing a filled suggestion turns the chips off (#1544)', async () => {
+    const { root, settle } = await render();
+    http.expectOne((r) => r.url === CHAT).flush({ messages: [], nextCursor: null });
+    http.expectOne(STATUS).flush(chatStatusFixture({ latestMessageId: null }));
+    await settle();
+    const chip = (): HTMLButtonElement[] => [
+      ...root.querySelectorAll<HTMLButtonElement>('[data-testid="chat-suggestion"]'),
+    ];
+    const field = root.querySelector('[data-testid="chat-field"]') as HTMLTextAreaElement;
+
+    chip()[0]?.click();
+    await settle();
+    expect(chip().every((c) => !c.hasAttribute('aria-disabled'))).toBe(true);
+
+    field.value = 'Что сейчас в работе? Срочно';
+    field.dispatchEvent(new Event('input'));
+    await settle();
+    expect(chip().every((c) => c.getAttribute('aria-disabled') === 'true')).toBe(true);
+
+    field.value = '';
+    field.dispatchEvent(new Event('input'));
+    await settle();
+    expect(chip().every((c) => !c.hasAttribute('aria-disabled'))).toBe(true);
+  });
+
   it.each<ChatSuggestionAction>(['fill', 'send'])(
     "with %s, the chips are off while the owner's own draft is in the field, and on again once it is cleared",
     async (action) => {

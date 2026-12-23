@@ -88,6 +88,42 @@ test('an empty thread offers suggestions right above the composer; a chip fills 
   expect(posts).toEqual([]);
 });
 
+test('a chip never becomes a draft by itself: a second chip replaces its text, and editing it turns the chips off (#1544)', async ({
+  page,
+  stack,
+}) => {
+  await seed(stack, ['geeera/team-console']);
+  const posts = chatPosts(page);
+  await page.goto(`/p/${SLUG}/chat`);
+
+  const group = page.getByRole('group', { name: ru('chat.suggest.label') });
+  const chips = group.getByRole('button');
+  await expect(chips).toHaveCount(SUGGESTION_KEYS.length);
+  const field = page.getByTestId('chat-field');
+
+  // A chip's own text leaves every chip active, and a second chip replaces it outright.
+  await group.getByRole('button', { name: ru('chat.suggest.status') }).click();
+  await expect(field).toHaveValue(ru('chat.suggest.status'));
+  for (const key of SUGGESTION_KEYS) {
+    await expect(group.getByRole('button', { name: ru(key) })).toBeEnabled();
+  }
+  await group.getByRole('button', { name: ru('chat.suggest.blockers') }).click();
+  await expect(field).toHaveValue(ru('chat.suggest.blockers'));
+  for (const key of SUGGESTION_KEYS) {
+    await expect(group.getByRole('button', { name: ru(key) })).toBeEnabled();
+  }
+  await expectAccessible(page, 'Chat, a second chip replaced the first');
+
+  // Editing that text by hand makes it the owner's draft: the chips go off, same as any other typed text.
+  await field.press('End');
+  await field.pressSequentially(' срочно');
+  for (const key of SUGGESTION_KEYS) {
+    await expect(group.getByRole('button', { name: ru(key) })).toBeDisabled();
+  }
+  await expect(page.getByTestId('chat-suggestions-off')).toBeVisible();
+  expect(posts).toEqual([]);
+});
+
 test("a chip never replaces the owner's own draft: the chips are off while the field holds text, on again once cleared", async ({
   page,
   stack,
