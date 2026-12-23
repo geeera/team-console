@@ -5375,9 +5375,12 @@
     "filter": {
       "project": "Project",
       "projectAll": "All projects",
+      "projectArchived": "Archived",
       "epic": "Epic",
       "epicAll": "All epics",
       "epicNone": "No epic",
+      "epicPartial": "This list is incomplete. Choose a project to see all of its epics.",
+      "epicPartialProject": "This list is incomplete: some of the project's epics are missing.",
       "kind": "Kind",
       "kindAll": "All kinds",
       "epicReset": "Epic filter reset.",

@@ -5375,9 +5375,12 @@
     "filter": {
       "project": "Projekt",
       "projectAll": "Alle Projekte",
+      "projectArchived": "Archiviert",
       "epic": "Epic",
       "epicAll": "Alle Epics",
       "epicNone": "Ohne Epic",
+      "epicPartial": "Die Liste ist unvollständig. Wählen Sie ein Projekt, um alle seine Epics zu sehen.",
+      "epicPartialProject": "Die Liste ist unvollständig: Es fehlen Epics des Projekts.",
       "kind": "Art",
       "kindAll": "Alle Arten",
       "epicReset": "Epic-Filter zurückgesetzt.",

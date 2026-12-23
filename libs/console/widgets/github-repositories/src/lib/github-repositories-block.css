@@ -4,60 +4,23 @@
 
 .byname {
   margin-top: var(--space-2);
+  padding-top: var(--space-2);
   border-top: var(--border-w) solid var(--border);
 }
 
-.byname__toggle {
-  display: flex;
-  align-items: center;
+/* The kit's quiet button as the section's heading line: its words start at the edge, the chevron keeps to the end. */
+.byname .byname__toggle {
   justify-content: space-between;
-  gap: var(--space-3);
-  width: 100%;
-  min-height: calc(var(--control-h) + var(--space-2));
-  padding: var(--space-2) var(--space-1);
-  border: 0;
-  border-radius: var(--r-md);
-  background: none;
+  padding-inline: var(--space-1);
   color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color var(--dur-fast) var(--ease-standard);
-}
-
-.byname__toggle:hover {
-  background: var(--hover);
-}
-
-.byname__toggle:focus-visible {
-  outline: var(--focus-w) solid var(--focus);
-  outline-offset: calc(-1 * var(--focus-w));
-}
-
-.byname__text {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-px);
-}
-
-.byname__title {
-  font-size: var(--fs-md);
-  font-weight: var(--fw-semibold);
+  text-align: start;
 }
 
 .byname__lead {
+  margin: 0;
+  padding: 0 var(--space-1);
   color: var(--text-2);
   font-size: var(--fs-xs);
-}
-
-.byname__chevron {
-  flex: none;
-  color: var(--text-2);
-  transition: transform var(--dur-base) var(--ease-standard);
-}
-
-.byname__toggle[aria-expanded='true'] .byname__chevron {
-  transform: rotate(180deg);
 }
 
 .byname__panel {

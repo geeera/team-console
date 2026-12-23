@@ -5375,9 +5375,12 @@
     "filter": {
       "project": "Projeto",
       "projectAll": "Todos os projetos",
+      "projectArchived": "Arquivados",
       "epic": "Épico",
       "epicAll": "Todos os épicos",
       "epicNone": "Sem épico",
+      "epicPartial": "A lista está incompleta. Escolha um projeto para ver todos os seus épicos.",
+      "epicPartialProject": "A lista está incompleta: faltam épicos do projeto.",
       "kind": "Tipo",
       "kindAll": "Todos os tipos",
       "epicReset": "Filtro de épico redefinido.",
