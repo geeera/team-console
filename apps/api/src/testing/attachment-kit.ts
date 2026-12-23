@@ -30,14 +30,14 @@ export interface FileRequest {
 }
 
 export async function call(
-  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  method: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'DELETE',
   path: string,
   body?: unknown,
   options: FileRequest = {},
 ): Promise<Response> {
   const isBytes = body instanceof Uint8Array;
   const headers: Record<string, string> =
-    method === 'GET'
+    method === 'GET' || method === 'HEAD'
       ? {}
       : {
           'Sec-Fetch-Site': 'same-origin',

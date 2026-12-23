@@ -381,7 +381,9 @@ export type {
 export {
   AttachmentsRepo,
   attachmentObjectKeyOf,
+  hourlyRetryAtOf,
   isAttachmentLinkRefusal,
+  ulidFloorOf,
 } from './lib/attachments/attachments.repo';
 export type {
   AttachmentBudget,

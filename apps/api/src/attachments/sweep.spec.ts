@@ -122,7 +122,7 @@ describe('sweepAttachments', () => {
       .bind(slug, item.number)
       .run();
     const key = attachmentObjectKeyOf(owner.account.id, file.id);
-    await sweepAttachments(env as ApiEnv, new Date('2026-12-23T11:00:00.000Z'), logged().logger);
+    await sweepAttachments(env as ApiEnv, new Date('2026-12-24T03:00:00.000Z'), logged().logger);
     expect(await files().head(key)).toBeNull();
     expect(
       await env.DB.prepare(`SELECT deleted_reason FROM attachments WHERE id = ?1`).bind(file.id).first(),

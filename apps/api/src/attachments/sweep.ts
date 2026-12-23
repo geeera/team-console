@@ -5,8 +5,10 @@ import { utcDayOf } from './attachment-http';
 
 /** Outbox entries per tick: each costs at most two free R2 calls and two D1 writes. */
 export const ATTACHMENT_PURGES_PER_TICK = 20;
-/** Rows each retention step moves per hourly tick; the rest wait for the next hour. */
+/** Rows each retention pass examines per tick (files, or holders for expiry); the rest wait for the next one. */
 export const ATTACHMENT_RETENTION_PER_TICK = 200;
+/** The UTC hour of the daily expiry pass. */
+export const ATTACHMENT_EXPIRY_HOUR = 3;
 /** From this many failed attempts an entry is logged as an error on every further failure (threat model F17). */
 export const ATTACHMENT_PURGE_ALARM_ATTEMPTS = 5;
 
@@ -18,8 +20,8 @@ function isNoSuchUpload(error: unknown): boolean {
 /**
  * The Cron's part of files (#1555, ADR 0016 decision 9 and "Limits"). Every tick drains the purge outbox: abort the
  * unfinished upload, delete the object, then the entry; a failure counts an attempt and stays. Once an hour it moves
- * unfinished and unsent uploads and expired files to `deleted` (whose triggers fill the outbox) and drops counters no
- * limit reads. It never lists the bucket: the outbox names every object. Without the bucket it does nothing.
+ * unfinished and unsent uploads to `deleted` (whose triggers fill the outbox) and drops counters no limit reads; once a
+ * day it retires expired files. Each pass starts where the last stopped (threat model F20: no scan of the history). It never lists the bucket: the outbox names every object. Without the bucket it does nothing.
  */
 export async function sweepAttachments(env: ApiEnv, now: Date, logger: Logger): Promise<void> {
   const files = env.FILES;
@@ -28,9 +30,13 @@ export async function sweepAttachments(env: ApiEnv, now: Date, logger: Logger): 
   }
   const repo = new AttachmentsRepo(env.DB);
   if (now.getUTCMinutes() < 5) {
-    const moved = await repo.sweepRetention(now, ATTACHMENT_RETENTION_PER_TICK);
-    if (moved.abandoned + moved.expired + moved.frames > 0) {
-      logger.info('attachments retired', moved);
+    const { abandoned } = await repo.sweepAbandoned(now, ATTACHMENT_RETENTION_PER_TICK);
+    const { expired } =
+      now.getUTCHours() === ATTACHMENT_EXPIRY_HOUR
+        ? await repo.sweepExpired(now, ATTACHMENT_RETENTION_PER_TICK)
+        : { expired: 0 };
+    if (abandoned + expired > 0) {
+      logger.info('attachments retired', { abandoned, expired });
     }
     await repo.pruneCounters(utcDayOf(now));
   }

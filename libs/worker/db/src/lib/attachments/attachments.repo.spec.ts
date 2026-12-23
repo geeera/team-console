@@ -6,6 +6,7 @@ import {
   ATTACHMENT_UPLOADS_PER_HOUR,
   OWNER_ACCOUNT_ID,
 } from '@shared/contracts';
+import type { NewAuditEvent } from '../accounts/audit.repo';
 import { seedGitHubProject, seedTrackerItem, seedTrackerProject } from '../../testing/tracker-kit';
 import {
   AttachmentsRepo,
@@ -15,6 +16,8 @@ import {
   type AttachmentLinker,
   type AttachmentViewer,
   type NewAttachment,
+  hourlyRetryAtOf,
+  ulidFloorOf,
 } from './attachments.repo';
 
 // #1555 (ADR 0016, threat model F1–F3, F11, F17, F20): the reader and link rules, every limit judged inside its write,
@@ -33,6 +36,15 @@ let counter = 0;
 const ulid = (tag: string): string => {
   counter += 1;
   return `01M6YSNJ0000000000${tag}${String(counter).padStart(6, '0')}`.slice(0, 26);
+};
+
+/** A ULID of `at`'s millisecond, as the routes make them: the Cron's passes walk ids in time order. */
+const timedUlid = (tag: string, at: string): string => {
+  counter += 1;
+  return `${ulidFloorOf(new Date(at)).slice(0, 10)}00000000${tag}${String(counter).padStart(6, '0')}`.slice(
+    0,
+    26,
+  );
 };
 
 const person = (userId: string | null): AttachmentViewer => ({ kind: 'person', userId });
@@ -58,7 +70,7 @@ async function seedProjectOf(accountId: string): Promise<string> {
 
 function newFile(slug: string, input: Partial<NewAttachment> = {}): NewAttachment {
   return {
-    id: ulid('AT'),
+    id: timedUlid('AT', input.at ?? NOW),
     accountId: OWNER_ACCOUNT_ID,
     projectSlug: slug,
     uploaderUserId: OWNER,
@@ -95,7 +107,7 @@ async function seedStored(
   sizeBytes: number,
   createdAt = '2026-10-01T00:00:00.000Z',
 ) {
-  const id = ulid('ST');
+  const id = timedUlid('ST', createdAt);
   await env.DB.prepare(
     `INSERT INTO attachments (id, account_id, project_slug, uploader_user_id, name, size_bytes, media_type, kind, state,
        client_key, created_at, ready_at)
@@ -164,7 +176,7 @@ async function seedJob(
 }
 
 async function seedChatMessage(slug: string, accountId = OWNER_ACCOUNT_ID, at = NOW): Promise<string> {
-  const id = ulid('CM');
+  const id = timedUlid('CM', at);
   await env.DB.prepare(
     `INSERT INTO chat_messages (id, account_id, project_slug, author_kind, body, created_at) VALUES (?1, ?2, ?3, 'owner', 'x', ?4)`,
   )
@@ -189,6 +201,23 @@ const purgesOf = async (id: string): Promise<{ upload_id: string | null; size_by
       .all<{ upload_id: string | null; size_bytes: number }>()
   ).results;
 
+const auditOf = (target: string): NewAuditEvent => ({
+  accountId: OWNER_ACCOUNT_ID,
+  at: NOW,
+  actorKind: 'user',
+  actor: OWNER,
+  kind: 'attachment.deleted',
+  target,
+  details: { attachment: target },
+});
+
+const storedOf = async (accountId: string): Promise<number | null> =>
+  (
+    await env.DB.prepare(`SELECT bytes FROM attachment_account_bytes WHERE account_id = ?1`)
+      .bind(accountId)
+      .first<{ bytes: number }>()
+  )?.bytes ?? null;
+
 const usageOf = async (accountId: string): Promise<{ writes: number; reads: number } | null> =>
   env.DB.prepare(`SELECT writes, reads FROM attachment_usage WHERE day = ?1 AND account_id = ?2`)
     .bind(DAY, accountId)
@@ -204,6 +233,7 @@ beforeEach(async () => {
     env.DB.prepare(`DELETE FROM attachments WHERE parent_id IS NOT NULL`),
     env.DB.prepare(`DELETE FROM attachments`),
     env.DB.prepare(`DELETE FROM attachment_purges`),
+    env.DB.prepare(`DELETE FROM attachment_sweeps`),
   ]);
 });
 
@@ -298,6 +328,19 @@ describe('reserve (decision 3: the size is reserved before the first byte)', () 
       kind: 'hourly',
     });
     expect(ATTACHMENT_BYTES_PER_HOUR).toBe(1_000_000_000);
+  });
+
+  it('says when enough bytes have left the hour when the bytes refused it, not when the oldest upload leaves (#1577)', async () => {
+    const slug = await seedGitHubProject();
+    await seedStored(slug, OWNER_ACCOUNT_ID, 1, '2026-11-04T09:05:00.000Z');
+    for (let index = 0; index < 4; index += 1) {
+      await seedStored(slug, OWNER_ACCOUNT_ID, 200_000_000, '2026-11-04T09:20:00.000Z');
+    }
+    await seedStored(slug, OWNER_ACCOUNT_ID, 150_000_000, '2026-11-04T09:40:00.000Z');
+    // 950,000,001 bytes this hour: 100 MB more fits once the 09:20 uploads leave, not the 09:05 byte.
+    expect(
+      await repo.reserve(newFile(slug, { sizeBytes: 100_000_000 }), BIG_BUDGET, ENVIRONMENT_MAX),
+    ).toEqual({ kind: 'hourly', retryAt: '2026-11-04T10:20:00.000Z' });
   });
 
   describe('the daily write budget (decision 10)', () => {
@@ -858,10 +901,106 @@ describe('an account’s deletion', () => {
     ).toEqual({ n: 0 });
     expect(await env.DB.prepare(`SELECT count(*) AS n FROM attachment_links`).first()).toEqual({ n: 0 });
     expect(await usageOf(accountId)).toBeNull();
+    // The counter outlives the account while its objects wait in the outbox, then goes with the last purge.
+    expect(await storedOf(accountId)).toBe(5000);
+    const purges = await repo.duePurges(50);
+    for (const purge of purges) {
+      await repo.purgeDone(purge.id);
+    }
+    expect(await storedOf(accountId)).toBeNull();
   });
 });
 
-describe('sweepRetention', () => {
+describe('attachment_account_bytes (#1577: stored bytes as one row per account, kept by 0071’s triggers)', () => {
+  it('adds a file at its reservation and takes it off only when its purge leaves the outbox', async () => {
+    const slug = await seedGitHubProject();
+    const uploading = await seedFile(slug, { sizeBytes: 100 }, { uploading: true });
+    const ready = await seedFile(slug, { sizeBytes: 200 });
+    expect(await storedOf(OWNER_ACCOUNT_ID)).toBe(300);
+    expect(await repo.usedBytes(OWNER_ACCOUNT_ID)).toBe(300);
+
+    await repo.discard(uploading, 'abandoned', NOW);
+    expect(await repo.deleteByOwner(slug, ready, NOW, auditOf(ready))).toBe(true);
+    expect(await storedOf(OWNER_ACCOUNT_ID), 'objects waiting for deletion still count').toBe(300);
+
+    const [first, second] = await repo.duePurges(10);
+    expect(await repo.purgeFailed(first?.id ?? 0, NOW)).toBe(1);
+    expect(await storedOf(OWNER_ACCOUNT_ID), 'a failing purge keeps counting while it retries').toBe(300);
+    await repo.purgeDone(first?.id ?? 0);
+    expect(await storedOf(OWNER_ACCOUNT_ID)).toBe(300 - (first?.objectKey.endsWith(uploading) ? 100 : 200));
+    await repo.purgeDone(second?.id ?? 0);
+    expect(await storedOf(OWNER_ACCOUNT_ID), 'back at zero, the row goes').toBeNull();
+  });
+
+  it('follows the Cron: an abandoned upload, an expired file and the frames of a deleted video', async () => {
+    const { slug } = await seedTrackerProject();
+    const itemId = await seedTrackerItem(slug, 1);
+    await seedFile(slug, { sizeBytes: 10 }, { uploading: true });
+    const video = await seedFile(slug, { sizeBytes: 20 }, { kind: 'video' });
+    await seedFile(slug, { sizeBytes: 30, parentId: video, frameMs: 0 });
+    await linkToItem(slug, itemId, [video]);
+    await env.DB.prepare(
+      `UPDATE items SET status = 'done', closed_at = '2026-01-01T00:00:00.000Z', closed_reason = 'done' WHERE id = ?1`,
+    )
+      .bind(itemId)
+      .run();
+    const later = new Date('2026-11-05T11:00:00.000Z');
+    expect((await repo.sweepAbandoned(later, 50)).abandoned).toBe(1);
+    expect((await repo.sweepExpired(later, 50)).expired).toBe(1);
+    expect(await purgesOf(video)).toHaveLength(1);
+    expect(await storedOf(OWNER_ACCOUNT_ID)).toBe(60);
+    for (const purge of await repo.duePurges(10)) {
+      await repo.purgeDone(purge.id);
+    }
+    expect(await storedOf(OWNER_ACCOUNT_ID)).toBeNull();
+  });
+
+  it('never goes below zero', async () => {
+    await expect(
+      env.DB.prepare(`INSERT INTO attachment_account_bytes (account_id, bytes) VALUES (?1, -1)`)
+        .bind(OWNER_ACCOUNT_ID)
+        .run(),
+    ).rejects.toThrow(/CHECK/);
+  });
+
+  it('is written by no library statement: 0071’s triggers are its only writers', () => {
+    const writes =
+      /\b(?:INSERT\s+(?:OR\s+\w+\s+)?INTO|UPDATE|DELETE\s+FROM|REPLACE\s+INTO)\s+attachment_account_bytes\b/i;
+    const offenders = Object.entries(env.TEST_LIBRARY_SOURCES)
+      .filter(([path, text]) => !path.endsWith('.spec.ts') && writes.test(text))
+      .map(([path]) => path);
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe('hourlyRetryAtOf (#1577)', () => {
+  const at = '2026-11-04T10:00:00.000Z';
+  const minute = (n: number): string =>
+    new Date(Date.parse('2026-11-04T09:00:00.000Z') + n * 60_000).toISOString();
+
+  it('waits for the oldest upload when the count is full', () => {
+    const window = Array.from({ length: ATTACHMENT_UPLOADS_PER_HOUR }, (_, i) => ({
+      createdAt: minute(1 + (i % 50)),
+      sizeBytes: 1,
+    }));
+    expect(hourlyRetryAtOf(window, 1, at)).toBe('2026-11-04T10:01:00.000Z');
+  });
+
+  it('waits until enough bytes have left the window when the bytes refused it, not only the oldest upload', () => {
+    const window = [
+      { createdAt: minute(5), sizeBytes: 100 },
+      { createdAt: minute(10), sizeBytes: 400_000_000 },
+      { createdAt: minute(20), sizeBytes: 400_000_000 },
+      { createdAt: minute(30), sizeBytes: 150_000_000 },
+    ];
+    // 950,000,100 bytes; 200,000,000 more fits only once the 10th minute's upload has left the window.
+    expect(hourlyRetryAtOf(window, 200_000_000, at)).toBe('2026-11-04T10:10:00.000Z');
+    expect(hourlyRetryAtOf(window, 50_000_000, at)).toBe('2026-11-04T10:05:00.000Z');
+    expect(hourlyRetryAtOf(window, 49_999_900, at), 'it fits now').toBe(at);
+  });
+});
+
+describe('sweepAbandoned', () => {
   const LATER = new Date('2026-11-05T11:00:00.000Z');
 
   it('abandons unfinished and unsent uploads after a day, and frames follow their video', async () => {
@@ -875,7 +1014,8 @@ describe('sweepRetention', () => {
     await linkToItem(slug, itemId, [sent]);
     const fresh = await seedFile(slug, { at: '2026-11-05T10:30:00.000Z' });
 
-    expect(await repo.sweepRetention(LATER, 50)).toEqual({ abandoned: 3, expired: 0, frames: 1 });
+    // The frame is judged too (it is a ready frame, never linked, so the pass leaves it) and follows its video.
+    expect(await repo.sweepAbandoned(LATER, 50)).toEqual({ abandoned: 3, examined: 5 });
     const reasons = (
       await env.DB.prepare(`SELECT id, deleted_reason FROM attachments ORDER BY id`).all<{
         id: string;
@@ -890,7 +1030,28 @@ describe('sweepRetention', () => {
       [sent]: null,
       [fresh]: null,
     });
+    expect(await repo.sweepAbandoned(LATER, 50), 'the next pass starts where this one stopped').toEqual({
+      abandoned: 0,
+      examined: 0,
+    });
   });
+
+  it('walks at most `limit` files per pass and goes on from there', async () => {
+    const slug = await seedGitHubProject();
+    const ids = [await seedFile(slug), await seedFile(slug), await seedFile(slug)];
+    expect(await repo.sweepAbandoned(LATER, 2)).toEqual({ abandoned: 2, examined: 2 });
+    expect(await repo.sweepAbandoned(LATER, 2)).toEqual({ abandoned: 1, examined: 1 });
+    const states = await env.DB.prepare(
+      `SELECT count(*) AS n FROM attachments WHERE id IN (?1, ?2, ?3) AND state = 'deleted'`,
+    )
+      .bind(...ids)
+      .first();
+    expect(states).toEqual({ n: 3 });
+  });
+});
+
+describe('sweepExpired', () => {
+  const LATER = new Date('2026-11-05T11:00:00.000Z');
 
   it('keeps a file while any link holds it: an open task forever, a closed one and a chat message for the kind’s days', async () => {
     const { slug } = await seedTrackerProject();
@@ -927,7 +1088,7 @@ describe('sweepRetention', () => {
     );
 
     // Closed 2026-10-20: 16 days before LATER — inside 180 days for an image, inside 30 for a video.
-    expect((await repo.sweepRetention(LATER, 50)).expired).toBe(1);
+    expect((await repo.sweepExpired(LATER, 50)).expired).toBe(1);
     const state = async (id: string) =>
       (
         await env.DB.prepare(`SELECT state FROM attachments WHERE id = ?1`)
@@ -941,12 +1102,38 @@ describe('sweepRetention', () => {
     expect(await state(recentClosedVideo)).toBe('ready');
 
     const muchLater = new Date('2026-12-01T00:00:00.000Z');
-    expect((await repo.sweepRetention(muchLater, 50)).expired, 'the video, 42 days after closing').toBe(1);
+    expect((await repo.sweepExpired(muchLater, 50)).expired, 'the video, 42 days after closing').toBe(1);
     expect(await state(recentClosedVideo)).toBe('deleted');
     expect(await state(onClosed)).toBe('ready');
-    expect((await repo.sweepRetention(new Date('2027-05-01T00:00:00.000Z'), 50)).expired).toBe(1);
+    expect((await repo.sweepExpired(new Date('2027-05-01T00:00:00.000Z'), 50)).expired).toBe(1);
     expect(await state(onClosed)).toBe('deleted');
     expect(await state(onBoth), 'its open task holds it').toBe('ready');
+  });
+
+  it('judges a reopened task again when it closes again, and a file on a closed task’s comment', async () => {
+    const { slug } = await seedTrackerProject();
+    const itemId = await seedTrackerItem(slug, 1);
+    const onItem = await seedFile(slug);
+    const onComment = await seedFile(slug);
+    await linkToItem(slug, itemId, [onItem]);
+    await env.DB.batch(
+      repo.linkStatements(
+        slug,
+        [onComment],
+        { column: 'comment_id', sql: '?', params: [await seedComment(itemId)] },
+        owner(OWNER),
+        NOW,
+      ),
+    );
+    const close = async (at: string | null) =>
+      env.DB.prepare(`UPDATE items SET status = ?2, closed_at = ?3, closed_reason = ?4 WHERE id = ?1`)
+        .bind(itemId, at === null ? 'proposed' : 'done', at, at === null ? null : 'done')
+        .run();
+    await close('2026-01-01T00:00:00.000Z');
+    await close(null);
+    expect((await repo.sweepExpired(LATER, 50)).expired, 'reopened: held').toBe(0);
+    await close('2026-04-01T00:00:00.000Z');
+    expect((await repo.sweepExpired(LATER, 50)).expired, 'closed again, 218 days before').toBe(2);
   });
 });
 

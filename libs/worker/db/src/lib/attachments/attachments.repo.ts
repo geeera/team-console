@@ -21,12 +21,15 @@ import { isConstraintError } from '../tracker/constraint-error';
 
 /**
  * Files on tasks, comments and chat messages (#1555, ADR 0016, migration 0071): the only reader and writer of
- * `attachments`, `attachment_links`, `attachment_purges`, `attachment_usage` and `attachment_job_usage`.
+ * `attachments`, `attachment_links`, `attachment_purges`, `attachment_usage`, `attachment_job_usage`,
+ * `attachment_sweeps` and the reader of `attachment_account_bytes` (written by 0071's triggers alone).
  *
  * Two SQL fragments decide access, and every read and write goes through them: `readerRule` ("Who reads a file") and
  * `linkRule` ("Who links a file"). Every limit (quotas, hourly uploads, the daily R2 budgets, a job's totals, the part
  * cap) is judged inside the conditional write that spends it, so two requests can never both pass a limit one of
- * them would reach. Project and account come from the caller's scoped project row, the uploader from the identity,
+ * them would reach. No statement reads a number of rows that grows with the files ever written (threat model F20):
+ * stored bytes are a counter row per account, the hourly limits read the last hour's rows, and the Cron's passes walk
+ * from where they stopped. Project and account come from the caller's scoped project row, the uploader from the identity,
  * never from a request body. Statements use positional `?` parameters, in the order each fragment lists them.
  */
 
@@ -313,10 +316,35 @@ function takeStatement(
 // "The previous statement wrote" (as `JobsRepo.finish` uses it): the take sits directly after the write it pays for.
 const AFTER_PREVIOUS: Fragment = { sql: AUDITED_WRITE_HAPPENED_SQL, params: [] };
 
-const USED_BY_ACCOUNT = `(SELECT COALESCE(SUM(size_bytes), 0) FROM attachments WHERE account_id = ? AND state <> 'deleted')
-  + (SELECT COALESCE(SUM(size_bytes), 0) FROM attachment_purges WHERE account_id = ?)`;
-const USED_IN_ENVIRONMENT = `(SELECT COALESCE(SUM(size_bytes), 0) FROM attachments WHERE state <> 'deleted')
-  + (SELECT COALESCE(SUM(size_bytes), 0) FROM attachment_purges)`;
+// One counter row per account (0071, kept by triggers); the environment's total is one row per account holding files.
+const USED_BY_ACCOUNT = `COALESCE((SELECT bytes FROM attachment_account_bytes WHERE account_id = ?), 0)`;
+const USED_IN_ENVIRONMENT = `(SELECT COALESCE(SUM(bytes), 0) FROM attachment_account_bytes)`;
+
+/** The account's uploads of the last hour, oldest first: at most `ATTACHMENT_UPLOADS_PER_HOUR` rows by construction. */
+const HOUR_ROWS = `SELECT created_at, size_bytes FROM attachments WHERE account_id = ? AND created_at > ?`;
+
+/**
+ * When an hourly refusal ends: the first moment enough of the last hour's uploads have left the window for both the
+ * count and the bytes to admit `sizeBytes` (#1577: the byte limit can be the reason, not only the count).
+ */
+export function hourlyRetryAtOf(
+  window: readonly { readonly createdAt: string; readonly sizeBytes: number }[],
+  sizeBytes: number,
+  at: string,
+): string {
+  const oldestFirst = [...window].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  let count = oldestFirst.length;
+  let bytes = oldestFirst.reduce((sum, row) => sum + row.sizeBytes, 0);
+  for (const row of oldestFirst) {
+    if (count < ATTACHMENT_UPLOADS_PER_HOUR && bytes + sizeBytes <= ATTACHMENT_BYTES_PER_HOUR) {
+      break;
+    }
+    count -= 1;
+    bytes -= row.sizeBytes;
+    at = new Date(Date.parse(row.createdAt) + 3_600_000).toISOString();
+  }
+  return at;
+}
 
 function parentFits(input: NewAttachment): Fragment {
   if (input.parentId === null) {
@@ -339,6 +367,21 @@ function framesFit(input: NewAttachment): Fragment {
         sql: `(SELECT COUNT(*) FROM attachments f WHERE f.parent_id = ? AND f.state <> 'deleted') < ?`,
         params: [input.parentId, ATTACHMENT_FRAMES_MAX],
       };
+}
+
+type SweepName =
+  'abandoned' | 'expired-items-video' | 'expired-items-other' | 'expired-chat-video' | 'expired-chat-other';
+
+/** The smallest ULID of `instant`'s millisecond: every id made earlier sorts below it (Crockford base 32). */
+export function ulidFloorOf(instant: Date): string {
+  const alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+  let time = Math.max(0, Math.floor(instant.getTime()));
+  let prefix = '';
+  for (let index = 0; index < 10; index += 1) {
+    prefix = (alphabet[time % 32] ?? '0') + prefix;
+    time = Math.floor(time / 32);
+  }
+  return `${prefix}${'0'.repeat(16)}`;
 }
 
 const hourBefore = (at: string): string => new Date(Date.parse(at) - 3_600_000).toISOString();
@@ -370,19 +413,20 @@ export class AttachmentsRepo {
     return row === null ? null : toRecord(row);
   }
 
-  /** The bytes the account holds against its cap: live files and objects still waiting for deletion. */
+  /** The bytes the account holds against its cap: live files and objects still waiting for deletion (one row). */
   async usedBytes(accountId: string): Promise<number> {
     const row = await this.db
       .prepare(`SELECT ${USED_BY_ACCOUNT} AS used`)
-      .bind(accountId, accountId)
+      .bind(accountId)
       .first<{ used: number }>();
     return row?.used ?? 0;
   }
 
   /**
-   * Reserves a file's bytes before its first byte arrives (decision 3): one INSERT that judges the replay key, the
-   * account's daily write budget, its hourly uploads and bytes, its stored bytes and the environment's, and a frame's
-   * video, then takes one write from the budget in the same batch. A refusal reads once more to say which limit.
+   * Reserves a file's bytes before its first byte arrives (decision 3): one INSERT that judges the account's daily
+   * write budget first (so a spent budget reads nothing else), then the replay key, its hourly uploads and bytes, its
+   * stored bytes and the environment's, and a frame's video, then takes one write from the budget in the same batch.
+   * A refusal reads the budget alone before anything else to say which limit.
    */
   async reserve(
     input: NewAttachment,
@@ -399,8 +443,8 @@ export class AttachmentsRepo {
         `INSERT INTO attachments (id, account_id, project_slug, uploader_user_id, name, size_bytes, state, client_key,
            parent_id, frame_ms, created_at)
          SELECT ?, ?, ?, ?, ?, ?, 'uploading', ?, ?, ?, ?
-         WHERE NOT EXISTS (SELECT 1 FROM attachments WHERE project_slug = ? AND client_key = ?)
-           AND ${left.sql}
+         WHERE ${left.sql}
+           AND NOT EXISTS (SELECT 1 FROM attachments WHERE project_slug = ? AND client_key = ?)
            AND (SELECT COUNT(*) FROM attachments WHERE account_id = ? AND created_at > ?) < ?
            AND (SELECT COALESCE(SUM(size_bytes), 0) FROM attachments WHERE account_id = ? AND created_at > ?) + ? <= ?
            AND ${USED_BY_ACCOUNT} + ? <= ?
@@ -418,9 +462,9 @@ export class AttachmentsRepo {
         input.parentId,
         input.frameMs,
         input.at,
+        ...left.params,
         input.projectSlug,
         input.clientKey,
-        ...left.params,
         input.accountId,
         since,
         ATTACHMENT_UPLOADS_PER_HOUR,
@@ -428,7 +472,6 @@ export class AttachmentsRepo {
         since,
         input.sizeBytes,
         ATTACHMENT_BYTES_PER_HOUR,
-        input.accountId,
         input.accountId,
         input.sizeBytes,
         ATTACHMENT_ACCOUNT_MAX_BYTES,
@@ -453,49 +496,40 @@ export class AttachmentsRepo {
     environmentMaxBytes: number,
     isRetry: boolean,
   ): Promise<ReserveOutcome> {
+    // The budget first and alone: a request the day has already refused costs the counter rows and nothing more.
+    const left = budgetLeft('writes', budget, input.accountId);
+    const first = await this.db
+      .prepare(`SELECT (${left.sql}) AS budget_left`)
+      .bind(...left.params)
+      .first<{ budget_left: number }>();
+    if (first === null || first.budget_left === 0) {
+      return { kind: 'budget' };
+    }
     const earlier = await this.findByClientKey(input.projectSlug, input.clientKey);
     if (earlier !== null) {
       return { kind: 'replay', record: earlier };
     }
     const since = hourBefore(input.at);
-    const left = budgetLeft('writes', budget, input.accountId);
     const parent = parentFits(input);
     const frames = framesFit(input);
-    const row = await this.db
-      .prepare(
-        `SELECT (${left.sql}) AS budget_left,
-           (${parent.sql}) AS parent_fits,
-           (${frames.sql}) AS frames_fit,
-           (SELECT COUNT(*) FROM attachments WHERE account_id = ? AND created_at > ?) AS hour_count,
-           (SELECT COALESCE(SUM(size_bytes), 0) FROM attachments WHERE account_id = ? AND created_at > ?) AS hour_bytes,
-           (SELECT MIN(created_at) FROM attachments WHERE account_id = ? AND created_at > ?) AS hour_oldest,
-           ${USED_BY_ACCOUNT} AS account_bytes,
-           ${USED_IN_ENVIRONMENT} AS environment_bytes`,
-      )
-      .bind(
-        ...left.params,
-        ...parent.params,
-        ...frames.params,
-        input.accountId,
-        since,
-        input.accountId,
-        since,
-        input.accountId,
-        since,
-        input.accountId,
-        input.accountId,
-      )
-      .first<{
-        budget_left: number;
-        parent_fits: number;
-        frames_fit: number;
-        hour_count: number;
-        hour_bytes: number;
-        hour_oldest: string | null;
-        account_bytes: number;
-        environment_bytes: number;
-      }>();
-    if (row === null || row.budget_left === 0) {
+    const [limits, hour] = await this.db.batch<{
+      parent_fits?: number;
+      frames_fit?: number;
+      account_bytes?: number;
+      environment_bytes?: number;
+      created_at?: string;
+      size_bytes?: number;
+    }>([
+      this.db
+        .prepare(
+          `SELECT (${parent.sql}) AS parent_fits, (${frames.sql}) AS frames_fit,
+             ${USED_BY_ACCOUNT} AS account_bytes, ${USED_IN_ENVIRONMENT} AS environment_bytes`,
+        )
+        .bind(...parent.params, ...frames.params, input.accountId),
+      this.db.prepare(HOUR_ROWS).bind(input.accountId, since),
+    ]);
+    const row = limits?.results[0];
+    if (row === undefined) {
       return { kind: 'budget' };
     }
     if (row.parent_fits === 0) {
@@ -504,18 +538,24 @@ export class AttachmentsRepo {
     if (row.frames_fit === 0) {
       return { kind: 'frames' };
     }
+    const window = (hour?.results ?? []).map((entry) => ({
+      createdAt: entry.created_at ?? input.at,
+      sizeBytes: entry.size_bytes ?? 0,
+    }));
+    const hourBytes = window.reduce((sum, entry) => sum + entry.sizeBytes, 0);
     if (
-      row.hour_count >= ATTACHMENT_UPLOADS_PER_HOUR ||
-      row.hour_bytes + input.sizeBytes > ATTACHMENT_BYTES_PER_HOUR
+      window.length >= ATTACHMENT_UPLOADS_PER_HOUR ||
+      hourBytes + input.sizeBytes > ATTACHMENT_BYTES_PER_HOUR
     ) {
-      const oldest = row.hour_oldest ?? input.at;
-      return { kind: 'hourly', retryAt: new Date(Date.parse(oldest) + 3_600_000).toISOString() };
+      return { kind: 'hourly', retryAt: hourlyRetryAtOf(window, input.sizeBytes, input.at) };
     }
-    if (row.account_bytes + input.sizeBytes > ATTACHMENT_ACCOUNT_MAX_BYTES) {
-      return { kind: 'account-full', usedBytes: row.account_bytes, maxBytes: ATTACHMENT_ACCOUNT_MAX_BYTES };
+    const accountBytes = row.account_bytes ?? 0;
+    if (accountBytes + input.sizeBytes > ATTACHMENT_ACCOUNT_MAX_BYTES) {
+      return { kind: 'account-full', usedBytes: accountBytes, maxBytes: ATTACHMENT_ACCOUNT_MAX_BYTES };
     }
-    if (row.environment_bytes + input.sizeBytes > environmentMaxBytes) {
-      return { kind: 'environment-full', usedBytes: row.environment_bytes, maxBytes: environmentMaxBytes };
+    const environmentBytes = row.environment_bytes ?? 0;
+    if (environmentBytes + input.sizeBytes > environmentMaxBytes) {
+      return { kind: 'environment-full', usedBytes: environmentBytes, maxBytes: environmentMaxBytes };
     }
     // Every limit fits now: a concurrent request freed room between the INSERT and this read. Ask once more; a
     // second miss is answered as a full budget rather than looping.
@@ -630,15 +670,16 @@ export class AttachmentsRepo {
     const result = await this.db
       .prepare(
         `UPDATE attachments SET state = 'deleted', deleted_at = ?, deleted_reason = ?
-         WHERE (id = ? OR parent_id = ?) AND state <> 'deleted'`,
+         WHERE id = ? AND state <> 'deleted'`,
       )
-      .bind(at, reason, id, id)
+      .bind(at, reason, id)
       .run();
     return result.meta.changes > 0;
   }
 
   /**
-   * An owner's delete (never budgeted, so a leaked secret can always be removed): the file and its frames, with an
+   * An owner's delete (never budgeted, so a leaked secret can always be removed): the file, and its frames by 0071's
+   * `attachments_frames_follow_video`, with an
    * audit row written only when a row moved. The caller has found the file readable for this owner.
    */
   async deleteByOwner(projectSlug: string, id: string, at: string, audit: NewAuditEvent): Promise<boolean> {
@@ -648,9 +689,9 @@ export class AttachmentsRepo {
         this.db
           .prepare(
             `UPDATE attachments SET state = 'deleted', deleted_at = ?, deleted_reason = 'owner'
-             WHERE project_slug = ? AND (id = ? OR parent_id = ?) AND state <> 'deleted'`,
+             WHERE project_slug = ? AND id = ? AND state <> 'deleted'`,
           )
-          .bind(at, projectSlug, id, id),
+          .bind(at, projectSlug, id),
         audit,
       ),
     ]);
@@ -767,21 +808,24 @@ export class AttachmentsRepo {
   async listForItem(projectSlug: string, itemId: number, viewer: AttachmentViewer): Promise<ItemAttachments> {
     const rule = readerRule('a', viewer, 'listed');
     const frameRule = readerRule('f', viewer, 'listed');
+    // From the item's links to their files (`CROSS JOIN` fixes that order): never from the project's files, which
+    // would read every file the project ever had (threat model F20).
     const onItem = `(l.item_id = ? OR l.comment_id IN (SELECT id FROM comments WHERE item_id = ?))`;
     const [placed, frames] = await this.db.batch<AttachmentRow & { comment_id: number | null }>([
       this.db
         .prepare(
           `SELECT ${columnsOf('a')}, l.comment_id AS comment_id FROM attachment_links l
-           JOIN attachments a ON a.id = l.attachment_id
+           CROSS JOIN attachments a ON a.id = l.attachment_id
            WHERE ${onItem} AND a.project_slug = ? AND ${rule.sql}
            ORDER BY a.created_at, a.id, l.id`,
         )
         .bind(itemId, itemId, projectSlug, ...rule.params),
       this.db
         .prepare(
-          `SELECT DISTINCT ${columnsOf('f')}, NULL AS comment_id FROM attachments f
-           JOIN attachment_links l ON l.attachment_id = f.parent_id
-           WHERE ${onItem} AND f.project_slug = ? AND f.state <> 'uploading' AND ${frameRule.sql}
+          `SELECT DISTINCT ${columnsOf('f')}, NULL AS comment_id FROM attachment_links l
+           CROSS JOIN attachments f ON f.parent_id = l.attachment_id
+           WHERE ${onItem} AND f.project_slug = ? AND f.parent_id IS NOT NULL AND f.state <> 'deleted' AND f.state = 'ready'
+             AND ${frameRule.sql}
            ORDER BY f.frame_ms, f.id`,
         )
         .bind(itemId, itemId, projectSlug, ...frameRule.params),
@@ -802,83 +846,173 @@ export class AttachmentsRepo {
   }
 
   /**
-   * The Cron's retention (ADR 0016 "Limits"), at most `limit` rows per step: unfinished or unsent uploads after
-   * `ATTACHMENT_UNSENT_HOURS` (`abandoned`); sent files once none of their links holds them (`expired`: an open item
-   * always holds, a closed one for the kind's days after closing, a chat message for those days after it was sent);
-   * then frames follow their video. Returns how many rows moved.
+   * The Cron's hourly pass over unfinished and unsent uploads (ADR 0016 "Limits"): a file is judged once, when it is
+   * `ATTACHMENT_UNSENT_HOURS` old: still uploading, or ready and never linked (links are append-only, so the answer
+   * never changes after), and moved to `deleted` (`abandoned`), its frames with it (0071's trigger). The pass walks
+   * attachment ids (ULIDs of their creation, `reserve`'s caller makes them from the same instant as `created_at`) from
+   * where it stopped, at most `limit` per tick, so it reads the rows created in one hour and never the history.
    */
-  async sweepRetention(
-    now: Date,
-    limit: number,
-  ): Promise<{ abandoned: number; expired: number; frames: number }> {
+  async sweepAbandoned(now: Date, limit: number): Promise<{ abandoned: number; examined: number }> {
     const at = now.toISOString();
-    const unsentBefore = new Date(now.getTime() - ATTACHMENT_UNSENT_HOURS * 3_600_000).toISOString();
-    const days = (count: number): string => new Date(now.getTime() - count * 86_400_000).toISOString();
-    const [abandoned, expired, frames] = await this.db.batch([
+    const unsentBefore = new Date(now.getTime() - ATTACHMENT_UNSENT_HOURS * 3_600_000);
+    const cursor = await this.sweepCursor('abandoned');
+    const { results } = await this.db
+      .prepare(`SELECT id FROM attachments WHERE id > ? AND id < ? ORDER BY id LIMIT ?`)
+      .bind(cursor?.ref ?? '', ulidFloorOf(unsentBefore), limit)
+      .all<{ id: string }>();
+    const last = results.at(-1)?.id;
+    if (last === undefined) {
+      return { abandoned: 0, examined: 0 };
+    }
+    const ids = JSON.stringify(results.map((row) => row.id));
+    const [abandoned] = await this.db.batch([
       this.db
         .prepare(
           `UPDATE attachments SET state = 'deleted', deleted_at = ?, deleted_reason = 'abandoned'
-           WHERE id IN (
-             SELECT a.id FROM attachments a
-             WHERE a.created_at < ? AND (
-               a.state = 'uploading' OR (a.state = 'ready' AND a.parent_id IS NULL AND NOT ${HAS_LINK('a')})
-             )
-             LIMIT ?
+           WHERE id IN (SELECT value FROM json_each(?)) AND created_at < ? AND (
+             state = 'uploading' OR (state = 'ready' AND parent_id IS NULL AND NOT ${HAS_LINK('attachments')})
            )
            RETURNING id`,
         )
-        .bind(at, unsentBefore, limit),
-      this.db
-        .prepare(
-          `UPDATE attachments SET state = 'deleted', deleted_at = ?, deleted_reason = 'expired'
-           WHERE id IN (
-             SELECT a.id FROM attachments a
-             WHERE a.state = 'ready' AND a.parent_id IS NULL AND ${HAS_LINK('a')} AND NOT EXISTS (
-               SELECT 1 FROM attachment_links l
-               LEFT JOIN items i ON i.id = l.item_id
-               LEFT JOIN comments c ON c.id = l.comment_id
-               LEFT JOIN items ci ON ci.id = c.item_id
-               LEFT JOIN chat_messages m ON m.id = l.chat_message_id
-               WHERE l.attachment_id = a.id AND (
-                 (l.item_id IS NOT NULL AND (i.closed_at IS NULL OR i.closed_at > (CASE WHEN a.kind = 'video' THEN ? ELSE ? END)))
-                 OR (l.comment_id IS NOT NULL AND (ci.closed_at IS NULL OR ci.closed_at > (CASE WHEN a.kind = 'video' THEN ? ELSE ? END)))
-                 OR (l.chat_message_id IS NOT NULL AND m.created_at > (CASE WHEN a.kind = 'video' THEN ? ELSE ? END))
-               )
-             )
-             LIMIT ?
-           )
-           RETURNING id`,
-        )
-        .bind(
-          at,
-          days(ATTACHMENT_VIDEO_RETENTION_DAYS),
-          days(ATTACHMENT_RETENTION_DAYS),
-          days(ATTACHMENT_VIDEO_RETENTION_DAYS),
-          days(ATTACHMENT_RETENTION_DAYS),
-          days(ATTACHMENT_VIDEO_RETENTION_DAYS),
-          days(ATTACHMENT_RETENTION_DAYS),
-          limit,
-        ),
-      this.db
-        .prepare(
-          `UPDATE attachments
-           SET state = 'deleted', deleted_at = ?,
-             deleted_reason = (SELECT v.deleted_reason FROM attachments v WHERE v.id = attachments.parent_id)
-           WHERE id IN (
-             SELECT f.id FROM attachments f JOIN attachments v ON v.id = f.parent_id
-             WHERE f.state <> 'deleted' AND v.state = 'deleted'
-             LIMIT ?
-           )
-           RETURNING id`,
-        )
-        .bind(at, limit),
+        .bind(at, ids, unsentBefore.toISOString()),
+      this.cursorStatement('abandoned', at, last),
     ]);
     // Counted from RETURNING: D1's `meta.changes` includes the purge rows the triggers insert.
-    return {
-      abandoned: abandoned?.results.length ?? 0,
-      expired: expired?.results.length ?? 0,
-      frames: frames?.results.length ?? 0,
-    };
+    return { abandoned: abandoned?.results.length ?? 0, examined: results.length };
+  }
+
+  /**
+   * The Cron's daily expiry (ADR 0016 "Limits"): a sent file is kept while any link holds it (an open item, an item
+   * closed for less than the kind's days, a chat message younger than them). It can only lose its last holder when a
+   * holder's time runs out, so each pass walks the holders whose time ran out since the last pass (items by
+   * `closed_at`, chat messages by id), at most `limit` each, and judges only their files. Video and other files run
+   * apart, since their days differ. A reopened item drops out (its `closed_at` is NULL or later), so it is judged
+   * again when it closes again.
+   */
+  async sweepExpired(now: Date, limit: number): Promise<{ expired: number; holders: number }> {
+    let expired = 0;
+    let holders = 0;
+    for (const isVideo of [true, false]) {
+      const days = isVideo ? ATTACHMENT_VIDEO_RETENTION_DAYS : ATTACHMENT_RETENTION_DAYS;
+      const cutoff = new Date(now.getTime() - days * 86_400_000);
+      const items = await this.expireItems(now, cutoff, isVideo, limit);
+      const chat = await this.expireChat(now, cutoff, isVideo, limit);
+      expired += items.expired + chat.expired;
+      holders += items.holders + chat.holders;
+    }
+    return { expired, holders };
+  }
+
+  private async expireItems(
+    now: Date,
+    cutoff: Date,
+    isVideo: boolean,
+    limit: number,
+  ): Promise<{ expired: number; holders: number }> {
+    const name = isVideo ? 'expired-items-video' : 'expired-items-other';
+    const cursor = await this.sweepCursor(name);
+    const { results } = await this.db
+      .prepare(
+        `SELECT id, closed_at FROM items
+         WHERE closed_at IS NOT NULL AND (closed_at, id) > (?, ?) AND closed_at <= ?
+         ORDER BY closed_at, id LIMIT ?`,
+      )
+      .bind(cursor?.at ?? '', Number(cursor?.ref ?? 0), cutoff.toISOString(), limit)
+      .all<{ id: number; closed_at: string }>();
+    const last = results.at(-1);
+    if (last === undefined) {
+      return { expired: 0, holders: 0 };
+    }
+    const ids = JSON.stringify(results.map((row) => row.id));
+    const [moved] = await this.db.batch([
+      this.expireStatement(
+        now,
+        isVideo,
+        `SELECT l.attachment_id FROM attachment_links l WHERE l.item_id IN (SELECT value FROM json_each(?1))
+         UNION SELECT l.attachment_id FROM attachment_links l
+         WHERE l.comment_id IN (SELECT c.id FROM comments c WHERE c.item_id IN (SELECT value FROM json_each(?1)))`,
+        ids,
+      ),
+      this.cursorStatement(name, last.closed_at, String(last.id)),
+    ]);
+    return { expired: moved?.results.length ?? 0, holders: results.length };
+  }
+
+  private async expireChat(
+    now: Date,
+    cutoff: Date,
+    isVideo: boolean,
+    limit: number,
+  ): Promise<{ expired: number; holders: number }> {
+    const name = isVideo ? 'expired-chat-video' : 'expired-chat-other';
+    const cursor = await this.sweepCursor(name);
+    // An hour short of the cutoff: a message's id and its `created_at` come from instants a few milliseconds apart.
+    const { results } = await this.db
+      .prepare(`SELECT id FROM chat_messages WHERE id > ? AND id < ? ORDER BY id LIMIT ?`)
+      .bind(cursor?.ref ?? '', ulidFloorOf(new Date(cutoff.getTime() - 3_600_000)), limit)
+      .all<{ id: string }>();
+    const last = results.at(-1);
+    if (last === undefined) {
+      return { expired: 0, holders: 0 };
+    }
+    const [moved] = await this.db.batch([
+      this.expireStatement(
+        now,
+        isVideo,
+        `SELECT l.attachment_id FROM attachment_links l
+         WHERE l.chat_message_id IN (SELECT value FROM json_each(?1))`,
+        JSON.stringify(results.map((row) => row.id)),
+      ),
+      this.cursorStatement(name, now.toISOString(), last.id),
+    ]);
+    return { expired: moved?.results.length ?? 0, holders: results.length };
+  }
+
+  /** Moves the candidates (`?1` is bound to `candidatesParam`) that no link holds any more to `deleted` (`expired`). */
+  private expireStatement(
+    now: Date,
+    isVideo: boolean,
+    candidates: string,
+    candidatesParam: string,
+  ): D1PreparedStatement {
+    const days = isVideo ? ATTACHMENT_VIDEO_RETENTION_DAYS : ATTACHMENT_RETENTION_DAYS;
+    const cutoff = new Date(now.getTime() - days * 86_400_000).toISOString();
+    return this.db
+      .prepare(
+        `UPDATE attachments SET state = 'deleted', deleted_at = ?2, deleted_reason = 'expired'
+         WHERE id IN (${candidates}) AND state = 'ready' AND parent_id IS NULL
+           AND ${isVideo ? `kind = 'video'` : `kind <> 'video'`}
+           AND NOT EXISTS (
+             SELECT 1 FROM attachment_links l
+             LEFT JOIN items i ON i.id = l.item_id
+             LEFT JOIN comments c ON c.id = l.comment_id
+             LEFT JOIN items ci ON ci.id = c.item_id
+             LEFT JOIN chat_messages m ON m.id = l.chat_message_id
+             WHERE l.attachment_id = attachments.id AND (
+               (l.item_id IS NOT NULL AND (i.closed_at IS NULL OR i.closed_at > ?3))
+               OR (l.comment_id IS NOT NULL AND (ci.closed_at IS NULL OR ci.closed_at > ?3))
+               OR (l.chat_message_id IS NOT NULL AND m.created_at > ?3)
+             )
+           )
+         RETURNING id`,
+      )
+      .bind(candidatesParam, now.toISOString(), cutoff);
+  }
+
+  private async sweepCursor(name: SweepName): Promise<{ at: string; ref: string } | null> {
+    return this.db
+      .prepare(`SELECT at, ref FROM attachment_sweeps WHERE name = ?`)
+      .bind(name)
+      .first<{ at: string; ref: string }>();
+  }
+
+  private cursorStatement(name: SweepName, at: string, ref: string): D1PreparedStatement {
+    return this.db
+      .prepare(
+        `INSERT INTO attachment_sweeps (name, at, ref) VALUES (?, ?, ?)
+         ON CONFLICT (name) DO UPDATE SET at = excluded.at, ref = excluded.ref`,
+      )
+      .bind(name, at, ref);
   }
 
   /** The outbox's oldest entries, fewest attempts first. */

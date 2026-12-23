@@ -61,10 +61,12 @@ CREATE TABLE attachments (
 ) WITHOUT ROWID;
 -- The replay guard: one file per key per project.
 CREATE UNIQUE INDEX attachments_client_key ON attachments (project_slug, client_key);
--- The account's hourly uploads and stored bytes, judged inside the create's INSERT.
+-- The account's hourly uploads and bytes, judged inside the create's INSERT over the last hour's rows alone (at most
+-- `ATTACHMENT_UPLOADS_PER_HOUR`), and an account's deletion. Stored bytes are `attachment_account_bytes`, never a sum.
 CREATE INDEX attachments_account ON attachments (account_id, created_at);
--- A video's frames; written for frames only.
-CREATE INDEX attachments_frames ON attachments (parent_id) WHERE parent_id IS NOT NULL;
+-- A video's live frames (the frame cap, the frames' deletion with their video); written for frames only, and left
+-- when a frame is deleted, so no read of it walks deleted frames.
+CREATE INDEX attachments_frames ON attachments (parent_id) WHERE parent_id IS NOT NULL AND state <> 'deleted';
 
 -- Tenant (ADR 0008): the row's account is its project's, always.
 CREATE TRIGGER attachments_account_of_project
@@ -196,6 +198,10 @@ CREATE TABLE attachment_purges (
   last_attempt_at TEXT
 );
 
+-- The Cron's order (fewest attempts first), so each tick reads only the entries it takes even while R2 keeps
+-- refusing a backlog (threat model F20); one index row per purge, written on the deletion path, never budgeted.
+CREATE INDEX attachment_purges_due ON attachment_purges (attempts, id);
+
 CREATE TRIGGER attachments_purge_when_deleted
 AFTER UPDATE OF state ON attachments
 WHEN NEW.state = 'deleted' AND OLD.state <> 'deleted'
@@ -219,6 +225,63 @@ BEGIN
     CASE WHEN OLD.state = 'uploading' THEN OLD.upload_id END, OLD.size_bytes, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
   );
 END;
+
+-- Bytes each account holds against its cap (decision 3, threat model F20): added in the statement that inserts an
+-- attachment row (its reservation), taken off only when that file's purge row leaves the outbox after R2 deleted the
+-- object, so an unfinished upload, a live file and an object waiting for deletion all count, and a failing purge keeps
+-- counting while it retries. One row per account, so a create reads its cap in one row and the environment's in one
+-- row per account, however many files were ever written. Only the triggers below write it; the row goes once it is
+-- back at zero (an account's deletion: once its last purge is done).
+CREATE TABLE attachment_account_bytes (
+  account_id TEXT PRIMARY KEY NOT NULL CHECK (length(account_id) = 26 AND account_id NOT GLOB '*[^0-9A-HJKMNP-TV-Z]*'),
+  bytes      INTEGER NOT NULL CHECK (bytes >= 0)
+) WITHOUT ROWID;
+
+CREATE TRIGGER attachments_bytes_reserved
+AFTER INSERT ON attachments
+BEGIN
+  INSERT INTO attachment_account_bytes (account_id, bytes) VALUES (NEW.account_id, NEW.size_bytes)
+  ON CONFLICT (account_id) DO UPDATE SET bytes = bytes + excluded.bytes;
+END;
+
+-- Every attachment row queues exactly one purge (on `deleted`, or on its removal while not deleted), so the bytes it
+-- added leave exactly once. A purge row is only ever deleted after its object is gone (`AttachmentsRepo.purgeDone`).
+CREATE TRIGGER attachment_purges_bytes_released
+AFTER DELETE ON attachment_purges
+BEGIN
+  UPDATE attachment_account_bytes SET bytes = bytes - OLD.size_bytes WHERE account_id = OLD.account_id;
+  DELETE FROM attachment_account_bytes WHERE account_id = OLD.account_id AND bytes = 0;
+END;
+
+-- A purge's size and account are what was added; nothing rewrites them.
+CREATE TRIGGER attachment_purges_size_kept
+BEFORE UPDATE OF account_id, object_key, size_bytes ON attachment_purges
+BEGIN
+  SELECT RAISE(ABORT, 'a purge keeps its object and size');
+END;
+
+-- A video's frames follow it when it is deleted, in the same statement, with its reason (ADR 0016 "Limits").
+CREATE TRIGGER attachments_frames_follow_video
+AFTER UPDATE OF state ON attachments
+WHEN NEW.state = 'deleted' AND OLD.state <> 'deleted' AND NEW.parent_id IS NULL AND NEW.kind = 'video'
+BEGIN
+  UPDATE attachments SET state = 'deleted', deleted_at = NEW.deleted_at, deleted_reason = NEW.deleted_reason
+  WHERE parent_id = NEW.id AND state <> 'deleted';
+END;
+
+-- Where each retention pass of the Cron stopped (`AttachmentsRepo.sweepRetention`), so a pass reads only the rows
+-- that became due since, never the history: `abandoned` walks attachment ids (creation ULIDs) up to a day ago; the
+-- `expired-*` passes walk items by `closed_at` and chat messages by id up to the retention days ago.
+CREATE TABLE attachment_sweeps (
+  name TEXT PRIMARY KEY NOT NULL CHECK (name IN (
+    'abandoned', 'expired-items-video', 'expired-items-other', 'expired-chat-video', 'expired-chat-other'
+  )),
+  at   TEXT NOT NULL,
+  ref  TEXT NOT NULL
+) WITHOUT ROWID;
+
+-- Items by closing, for the expiry pass; only closed items have an entry, so an open item's writes never touch it.
+CREATE INDEX items_closed ON items (closed_at, id) WHERE closed_at IS NOT NULL;
 
 -- R2 operations per UTC day per account (decision 10): one row per counted request, judged against the environment's
 -- sum and the account's half of it inside the same statement.

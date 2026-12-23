@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:test';
 import { RUNNER_PROXY_HEADER, RUNNER_PROXY_STREAM, type AttachmentPartDto } from '@shared/contracts';
+import { AttachmentsRepo, ulidFloorOf } from '@worker/db';
 import type { ApiEnv } from '../env';
 import {
   P,
@@ -9,6 +10,8 @@ import {
   pngOf,
   resetFileCounters,
   seedFileOwner,
+  setUsage,
+  uploadFile,
 } from '../testing/attachment-kit';
 import { cancelJobsInFlight, sendAsJob } from '../testing/runner-kit';
 
@@ -17,11 +20,13 @@ import { cancelJobsInFlight, sendAsJob } from '../testing/runner-kit';
 // the link) and at most 2 per read. This measures D1's own `rows_written` per route and fails above the estimate, so
 // the caps are cut rather than this test loosened.
 
-/** A D1 binding that adds up `meta.rows_written` of every statement the request runs. */
-function meteredDb(real: D1Database): { db: D1Database; taken: () => number } {
+/** A D1 binding that adds up `meta.rows_written` and `meta.rows_read` of every statement the request runs. */
+function meteredDb(real: D1Database): { db: D1Database; taken: () => number; read: () => number } {
   let rows = 0;
+  let read = 0;
   const count = (meta: D1Meta | undefined): void => {
     rows += meta?.rows_written ?? 0;
+    read += meta?.rows_read ?? 0;
   };
   const wrap = (statement: D1PreparedStatement): D1PreparedStatement => {
     const wrapped = {
@@ -65,13 +70,15 @@ function meteredDb(real: D1Database): { db: D1Database; taken: () => number } {
     },
     dump: () => real.dump(),
   };
-  return { db: db as unknown as D1Database, taken: () => rows };
+  return { db: db as unknown as D1Database, taken: () => rows, read: () => read };
 }
 
-async function measured<T>(step: (bindings: ApiEnv) => Promise<T>): Promise<{ value: T; rows: number }> {
+async function measured<T>(
+  step: (bindings: ApiEnv) => Promise<T>,
+): Promise<{ value: T; rows: number; read: number }> {
   const meter = meteredDb((env as ApiEnv).DB);
   const value = await step({ ...(env as ApiEnv), DB: meter.db });
-  return { value, rows: meter.taken() };
+  return { value, rows: meter.taken(), read: meter.read() };
 }
 
 beforeEach(async () => {
@@ -175,5 +182,231 @@ describe('D1 rows written per counted request', () => {
     expect((rows.create + rows.part + rows.complete + rows.link) / countedWrites).toBeLessThanOrEqual(5);
     expect(rows.personRead).toBeLessThanOrEqual(2);
     expect(rows.jobRead).toBeLessThanOrEqual(2);
+  });
+});
+
+/**
+ * #1577 (threat model F20): D1's 5 million rows read a day are shared by every database of the Cloudflare account, so
+ * no file route and no Cron pass may read a number of rows that grows with the files ever written. Each request is
+ * measured once on a fresh table and again after a few thousand deleted and old files were added to the same
+ * accounts (behind the Cron's cursors, as history is), and must read exactly as many rows both times.
+ */
+describe('D1 rows read per request (#1577)', () => {
+  const HISTORY = 3_000;
+  const AT = new Date(Date.now() + 25 * 3_600_000);
+
+  /** `count` files of `accountId`'s project made in 2025, deleted (or ready and never sent), all 1 byte. */
+  async function seedHistory(
+    accountId: string,
+    slug: string,
+    count: number,
+    state: 'deleted' | 'ready',
+    tag: string,
+  ) {
+    const prefix = ulidFloorOf(new Date('2025-06-01T00:00:00.000Z')).slice(0, 10);
+    await env.DB.prepare(
+      `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1)
+       INSERT INTO attachments (id, account_id, project_slug, name, size_bytes, media_type, kind, state, client_key,
+         created_at, ready_at, deleted_at, deleted_reason)
+       SELECT ?2 || ?6 || printf('%015d', i), ?3, ?4, 'f', 1, 'image/png', 'image', ?5, 'history-' || ?6 || i,
+         '2025-06-01T00:00:00.000Z', '2025-06-01T00:00:00.000Z',
+         CASE WHEN ?5 = 'deleted' THEN '2025-06-02T00:00:00.000Z' END, CASE WHEN ?5 = 'deleted' THEN 'owner' END
+       FROM n`,
+    )
+      .bind(count, prefix, accountId, slug, state, tag)
+      .run();
+  }
+
+  /** `count` outbox entries of `accountId` that R2 has refused `attempts` times. */
+  async function seedPurges(accountId: string, count: number, attempts: number, tag: string) {
+    await env.DB.prepare(
+      `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1)
+       INSERT INTO attachment_purges (account_id, object_key, size_bytes, created_at, attempts)
+       SELECT ?2, 'a/' || ?2 || '/' || ?3 || printf('%025d', i), 0, '2025-06-01T00:00:00.000Z', ?4 FROM n`,
+    )
+      .bind(count, accountId, tag, attempts)
+      .run();
+  }
+
+  it('reads as many rows with thousands of deleted and old files as without them', async () => {
+    const { owner, slug } = await seedFileOwner();
+    const item = await call('POST', `${P}/${slug}/items`, { kind: 'chore', title: 'x' }, { as: owner });
+    const number = ((await item.json()) as { number: number }).number;
+    const sent = await uploadFile(slug, pngOf(), { as: owner });
+    expect(
+      (
+        await call(
+          'POST',
+          `${P}/${slug}/items/${String(number)}/attachments`,
+          { ids: [sent.id] },
+          { as: owner },
+        )
+      ).status,
+    ).toBe(200);
+    const full = await seedFileOwner();
+    // The account is full by its counter: ten 200 MB files of last year.
+    const fullPrefix = ulidFloorOf(new Date('2025-07-01T00:00:00.000Z')).slice(0, 10);
+    for (let index = 0; index < 10; index += 1) {
+      await env.DB.prepare(
+        `INSERT INTO attachments (id, account_id, project_slug, name, size_bytes, media_type, kind, state, client_key,
+           created_at, ready_at)
+         VALUES (?1, ?2, ?3, 'big', 200000000, 'image/png', 'image', 'ready', ?4, '2025-07-01T00:00:00.000Z',
+           '2025-07-01T00:00:00.000Z')`,
+      )
+        .bind(
+          `${fullPrefix}FFFF${String(index).padStart(12, '0')}`,
+          full.owner.account.id,
+          full.slug,
+          `full-${String(index)}0000`,
+        )
+        .run();
+    }
+    const job = await claimJobOf(owner, slug, 'slot-dev');
+    // More entries due than one tick takes, so the drain reads a full tick both times.
+    await seedPurges(full.owner.account.id, 25, 0, 'P');
+    // The Cron's passes catch up first; from then on each starts where the last stopped.
+    const repo = new AttachmentsRepo(env.DB);
+    while ((await repo.sweepAbandoned(AT, 200)).examined > 0) {
+      /* catching up */
+    }
+    while ((await repo.sweepExpired(AT, 200)).holders > 0) {
+      /* catching up */
+    }
+
+    const measureAll = async () => {
+      const bytes = pngOf();
+      const create = await measured((bindings) => createFile(slug, bytes, { as: owner, bindings }));
+      const id = create.value.attachment.id;
+      const part = await measured(async (bindings) => {
+        const response = await call('PUT', `${P}/${slug}/attachments/${id}/parts/1`, bytes, {
+          as: owner,
+          bindings,
+        });
+        expect(response.status).toBe(200);
+        return (await response.json()) as AttachmentPartDto;
+      });
+      const complete = await measured(async (bindings) => {
+        const response = await call(
+          'POST',
+          `${P}/${slug}/attachments/${id}/complete`,
+          { parts: [part.value] },
+          { as: owner, bindings },
+        );
+        expect(response.status).toBe(200);
+      });
+      const link = await measured(async (bindings) => {
+        const response = await call(
+          'POST',
+          `${P}/${slug}/items/${String(number)}/attachments`,
+          { ids: [id] },
+          { as: owner, bindings },
+        );
+        expect(response.status).toBe(200);
+      });
+      const quota = await measured(async (bindings) => {
+        const response = await call(
+          'POST',
+          `${P}/${full.slug}/attachments`,
+          { name: 'a', sizeBytes: 1, clientKey: `quota-${crypto.randomUUID().slice(0, 12)}` },
+          { as: full.owner, bindings },
+        );
+        expect(response.status).toBe(409);
+      });
+      await setUsage(owner.account.id, { writes: 1_000_000 });
+      const budget = await measured(async (bindings) => {
+        const response = await call(
+          'POST',
+          `${P}/${slug}/attachments`,
+          { name: 'a', sizeBytes: 1, clientKey: `budget-${crypto.randomUUID().slice(0, 12)}` },
+          { as: owner, bindings },
+        );
+        expect(response.status).toBe(503);
+      });
+      await setUsage(owner.account.id, { writes: 0 });
+      const limits = await measured(async (bindings) => {
+        expect(
+          (await call('GET', `${P}/${slug}/attachments/limits`, undefined, { as: owner, bindings })).status,
+        ).toBe(200);
+      });
+      const personRead = await measured(async (bindings) => {
+        const response = await call('GET', `${P}/${slug}/attachments/${sent.id}/content`, undefined, {
+          as: owner,
+          bindings,
+        });
+        expect(response.status).toBe(200);
+        await response.arrayBuffer();
+      });
+      const jobRead = await measured(async (bindings) => {
+        const response = await sendAsJob(
+          job.runner,
+          job.jobToken,
+          'GET',
+          `${P}/${slug}/attachments/${sent.id}/content`,
+          undefined,
+          { bindings, headers: { [RUNNER_PROXY_HEADER]: RUNNER_PROXY_STREAM } },
+        );
+        expect(response.status).toBe(200);
+        await response.arrayBuffer();
+      });
+      const itemList = await measured(async (bindings) => {
+        const response = await call('GET', `${P}/${slug}/items/${String(number)}/attachments`, undefined, {
+          as: owner,
+          bindings,
+        });
+        expect(response.status).toBe(200);
+      });
+      const abandoned = await measured(async (bindings) => {
+        // The file this round sent is the only one new since the last pass: judged, and kept.
+        expect(await new AttachmentsRepo(bindings.DB).sweepAbandoned(AT, 200)).toEqual({
+          abandoned: 0,
+          examined: 1,
+        });
+      });
+      const expired = await measured(async (bindings) => {
+        await new AttachmentsRepo(bindings.DB).sweepExpired(AT, 200);
+      });
+      const drain = await measured(async (bindings) => {
+        expect(await new AttachmentsRepo(bindings.DB).duePurges(20)).toHaveLength(20);
+      });
+      const entries = {
+        drain,
+        create,
+        part,
+        complete,
+        link,
+        quota,
+        budget,
+        limits,
+        personRead,
+        jobRead,
+        itemList,
+        abandoned,
+        expired,
+      };
+      return Object.fromEntries(Object.entries(entries).map(([name, value]) => [name, value.read]));
+    };
+
+    // One round first, so both measured rounds start from the same counters (the day's usage and the job's total
+    // exist from then on): what differs between them is the history alone.
+    await measureAll();
+    const fresh = await measureAll();
+    await seedHistory(owner.account.id, slug, HISTORY, 'deleted', 'D');
+    await seedHistory(owner.account.id, slug, HISTORY / 3, 'ready', 'R');
+    await seedHistory(full.owner.account.id, full.slug, HISTORY, 'deleted', 'E');
+    // A backlog R2 keeps refusing.
+    await seedPurges(full.owner.account.id, HISTORY, 9, 'Q');
+    const withHistory = await measureAll();
+    console.info('attachment rows_read', JSON.stringify({ history: (HISTORY * 10) / 3, fresh, withHistory }));
+    // Each round leaves one more upload in the account's last hour, which the hourly count and bytes read (two rows,
+    // bounded by `ATTACHMENT_UPLOADS_PER_HOUR`), and one more file on the item, which its list reads (the link route
+    // answers the same list); the history adds nothing anywhere.
+    const listGrowth = (withHistory['itemList'] ?? 0) - (fresh['itemList'] ?? 0);
+    expect(withHistory).toEqual({
+      ...fresh,
+      create: (fresh['create'] ?? 0) + 2,
+      link: (fresh['link'] ?? 0) + listGrowth,
+      itemList: (fresh['itemList'] ?? 0) + listGrowth,
+    });
+    expect(listGrowth, 'one file more on the item, not the history').toBeLessThanOrEqual(5);
   });
 });
