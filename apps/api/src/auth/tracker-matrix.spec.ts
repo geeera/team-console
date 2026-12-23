@@ -68,6 +68,8 @@ interface Row {
   readonly expect: (who: Who) => Expected;
   /** What an admitted read answers a session member and owner, when it is not 200 on this stack. */
   readonly admittedRead?: Expected;
+  /** What a session owner meets when it is not the local owner's answer (#1555: only the uploader continues an upload). */
+  readonly sessionOwner?: Expected;
 }
 
 async function item(
@@ -120,6 +122,53 @@ const accountReads = (route: TrackerRoute, path: (project: SeededProject) => Pro
   route,
   setup: async (project) => ({ method: 'GET', path: await path(project) }),
   expect: (who) => (who === 'owner' ? ok(200) : refused('owner-only')),
+});
+
+/**
+ * #1555: a file of the project written straight to D1 and R2 (created long ago, so the account's hourly upload limit
+ * never sees the many scenarios of this file), sent on a fresh item unless `uploading`, whose multipart upload it names.
+ */
+let seededFiles = 0;
+async function seededFile(
+  project: SeededProject,
+  options: { uploading?: boolean } = {},
+): Promise<{ id: string; number: number }> {
+  seededFiles += 1;
+  const id = `01M6YSNJ0000000000FS${String(seededFiles).padStart(6, '0')}`;
+  const key = `a/${OWNER_ACCOUNT_ID}/${id}`;
+  const bucket = (env as unknown as { FILES: R2Bucket }).FILES;
+  const { number } = await item(project);
+  if (options.uploading === true) {
+    const upload = await bucket.createMultipartUpload(key);
+    await env.DB.prepare(
+      `INSERT INTO attachments (id, account_id, project_slug, name, size_bytes, state, upload_id, client_key, created_at)
+       VALUES (?1, ?2, ?3, 'shot.png', 10, 'uploading', ?4, ?5, '2026-01-01T00:00:00.000Z')`,
+    )
+      .bind(id, OWNER_ACCOUNT_ID, project.slug, upload.uploadId, `matrix-file-${String(seededFiles)}`)
+      .run();
+    return { id, number };
+  }
+  await bucket.put(key, new Uint8Array(10));
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO attachments (id, account_id, project_slug, name, size_bytes, media_type, kind, state, client_key,
+         created_at, ready_at)
+       VALUES (?1, ?2, ?3, 'shot.png', 10, 'image/png', 'image', 'ready', ?4, '2026-01-01T00:00:00.000Z',
+         '2026-01-01T00:00:00.000Z')`,
+    ).bind(id, OWNER_ACCOUNT_ID, project.slug, `matrix-file-${String(seededFiles)}`),
+    env.DB.prepare(
+      `INSERT INTO attachment_links (attachment_id, item_id, created_at)
+       SELECT ?1, id, '2026-01-01T00:00:00.000Z' FROM items WHERE project_slug = ?2 AND number = ?3`,
+    ).bind(id, project.slug, number),
+  ]);
+  return { id, number };
+}
+
+/** #1555: the people read a sent file; a stand-in job has no runner, so the reader rule finds nothing for it. */
+const fileRead = (route: TrackerRoute, path: (project: SeededProject) => Promise<string>): Row => ({
+  route,
+  setup: async (project) => ({ method: 'GET', path: await path(project) }),
+  expect: (who) => (who === 'owner' ? ok(200) : refused('attachment-not-found', 404)),
 });
 
 const ROWS: readonly Row[] = [
@@ -308,6 +357,81 @@ const ROWS: readonly Row[] = [
     },
     // The `pm` role alone, the owner included among the refused; the route then requires a live `chat` job.
     expect: (who) => (who === 'pm' ? ok(201) : refused('chat-reply-role')),
+  },
+  // #1555 (ADR 0016): files. Upload and delete are the owner's; the account reads the limits; reads pass the comments'
+  // read row and then the reader rule; the owner and the `pm` job link a file to an item (the link rule after).
+  accountReads(
+    `GET ${P}/:slug/attachments/limits`,
+    async (project) => `${P}/${project.slug}/attachments/limits`,
+  ),
+  {
+    route: `POST ${P}/:slug/attachments`,
+    setup: async (project) => ({
+      method: 'POST',
+      path: `${P}/${project.slug}/attachments`,
+      body: { name: 'shot.png', sizeBytes: 10, clientKey: newKey().slice(0, 60) },
+    }),
+    expect: (who) => (who === 'owner' ? ok(201) : refused('owner-only')),
+  },
+  {
+    // The owner is admitted; a JSON body is not the part's octets, so the route answers the part length.
+    route: `PUT ${P}/:slug/attachments/:id/parts/:n`,
+    setup: async (project) => ({
+      method: 'PUT',
+      path: `${P}/${project.slug}/attachments/${(await seededFile(project, { uploading: true })).id}/parts/1`,
+      body: {},
+    }),
+    expect: (who) => (who === 'owner' ? refused('attachment-part-length', 422) : refused('owner-only')),
+    // Another owner of the account did not start this upload, so it is not there for them.
+    sessionOwner: refused('attachment-not-found', 404),
+  },
+  {
+    route: `POST ${P}/:slug/attachments/:id/complete`,
+    setup: async (project) => ({
+      method: 'POST',
+      path: `${P}/${project.slug}/attachments/${(await seededFile(project, { uploading: true })).id}/complete`,
+      body: {},
+    }),
+    expect: (who) => (who === 'owner' ? refused('attachment-invalid', 422) : refused('owner-only')),
+    sessionOwner: refused('attachment-not-found', 404),
+  },
+  {
+    route: `DELETE ${P}/:slug/attachments/:id`,
+    setup: async (project) => ({
+      method: 'DELETE',
+      path: `${P}/${project.slug}/attachments/${(await seededFile(project)).id}`,
+    }),
+    expect: (who) => (who === 'owner' ? ok(204) : refused('owner-only')),
+  },
+  fileRead(
+    `GET ${P}/:slug/attachments/:id`,
+    async (project) => `${P}/${project.slug}/attachments/${(await seededFile(project)).id}`,
+  ),
+  fileRead(
+    `GET ${P}/:slug/attachments/:id/content`,
+    async (project) => `${P}/${project.slug}/attachments/${(await seededFile(project)).id}/content`,
+  ),
+  reads(`GET ${P}/:slug/items/:key/attachments`, async (project) => {
+    const { number } = await seededFile(project);
+    return `${P}/${project.slug}/items/${String(number)}/attachments`;
+  }),
+  {
+    route: `POST ${P}/:slug/items/:key/attachments`,
+    setup: async (project) => {
+      const file = await seededFile(project);
+      const { number } = await item(project);
+      return {
+        method: 'POST',
+        path: `${P}/${project.slug}/items/${String(number)}/attachments`,
+        body: { ids: [file.id] },
+      };
+    },
+    expect: (who) =>
+      who === 'owner'
+        ? ok(200)
+        : who === 'pm'
+          ? refused('attachment-not-found', 404)
+          : refused('attachment-link-role'),
   },
   // #1171: design revisions. The owner and the `ui-designer` job holding the issue read (#1266); the owner creates
   // and withdraws; that job answers. Admitted, each meets the route's own answer on a fresh project (none of them
@@ -722,7 +846,7 @@ describe('the route matrix covers the tracker', () => {
           (route) =>
             route.method !== 'ALL' &&
             !route.path.startsWith('/api/v1/projects/:slug/decisions/import') &&
-            /^\/api\/v1\/projects\/:slug\/(items|sprints|labels|prs|requests|decisions|jobs|runner-policy|team-config|dispatch|gate-source|schedule|actions-setup|orchestration|chat|team\/graph|goal|designs\/:issue\/revisions)\b/.test(
+            /^\/api\/v1\/projects\/:slug\/(items|sprints|labels|prs|requests|decisions|jobs|runner-policy|team-config|dispatch|gate-source|schedule|actions-setup|orchestration|chat|team\/graph|goal|attachments|designs\/:issue\/revisions)\b/.test(
               route.path,
             ),
         )
@@ -820,6 +944,12 @@ const OWNER_ROWS: readonly TrackerRoute[] = [
   // #1171: a design revision is created and withdrawn by the owner alone.
   `POST ${P}/:slug/designs/:issue/revisions`,
   `POST ${P}/:slug/designs/:issue/revisions/:id/withdraw`,
+  // #1555: files are uploaded and deleted by the owner; the limits are the account's to read.
+  `GET ${P}/:slug/attachments/limits`,
+  `POST ${P}/:slug/attachments`,
+  `PUT ${P}/:slug/attachments/:id/parts/:n`,
+  `POST ${P}/:slug/attachments/:id/complete`,
+  `DELETE ${P}/:slug/attachments/:id`,
 ];
 const PLANNING_ROWS: readonly TrackerRoute[] = [
   `POST ${P}/:slug/sprints`,
@@ -861,21 +991,24 @@ const UI_DESIGNER_REFUSED: readonly TrackerRoute[] = NON_LINKERS_AND_VERDICT.fil
   (route) => !DESIGN_ROWS.includes(route),
 );
 
+// #1555: a file is linked to an item by the owner and the `pm` job alone.
+const FILE_LINK_ROW: TrackerRoute = `POST ${P}/:slug/items/:key/attachments`;
+
 const REFUSED_ROWS: Readonly<Record<JobRole, readonly TrackerRoute[]>> = {
   pm: [...OWNER_ROWS, ...DESIGN_ROWS, PR_LINK_ROW, REVIEW_ROW, CHILD_ROW, VERDICT_ROW],
-  architect: [...NON_LINKERS, VERDICT_ROW],
-  orchestrator: [...TEAM_REFUSED, VERDICT_ROW],
-  dev: [...TEAM_REFUSED, ASK_ROW, REVIEW_ROW, CHILD_ROW, VERDICT_ROW],
-  'dev-light': [...TEAM_REFUSED, ASK_ROW, REVIEW_ROW, CHILD_ROW, VERDICT_ROW],
-  'dev-heavy': [...TEAM_REFUSED, ASK_ROW, REVIEW_ROW, CHILD_ROW, VERDICT_ROW],
-  qa: NON_LINKERS,
-  reviewer: NON_LINKERS,
-  security: NON_LINKERS,
-  devops: [...NON_LINKERS, VERDICT_ROW],
-  analyst: [...NON_LINKERS, VERDICT_ROW],
-  scribe: [...NON_LINKERS, VERDICT_ROW],
-  'ux-designer': [...NON_LINKERS, VERDICT_ROW],
-  'ui-designer': UI_DESIGNER_REFUSED,
+  architect: [...NON_LINKERS, VERDICT_ROW, FILE_LINK_ROW],
+  orchestrator: [...TEAM_REFUSED, VERDICT_ROW, FILE_LINK_ROW],
+  dev: [...TEAM_REFUSED, ASK_ROW, REVIEW_ROW, CHILD_ROW, VERDICT_ROW, FILE_LINK_ROW],
+  'dev-light': [...TEAM_REFUSED, ASK_ROW, REVIEW_ROW, CHILD_ROW, VERDICT_ROW, FILE_LINK_ROW],
+  'dev-heavy': [...TEAM_REFUSED, ASK_ROW, REVIEW_ROW, CHILD_ROW, VERDICT_ROW, FILE_LINK_ROW],
+  qa: [...NON_LINKERS, FILE_LINK_ROW],
+  reviewer: [...NON_LINKERS, FILE_LINK_ROW],
+  security: [...NON_LINKERS, FILE_LINK_ROW],
+  devops: [...NON_LINKERS, VERDICT_ROW, FILE_LINK_ROW],
+  analyst: [...NON_LINKERS, VERDICT_ROW, FILE_LINK_ROW],
+  scribe: [...NON_LINKERS, VERDICT_ROW, FILE_LINK_ROW],
+  'ux-designer': [...NON_LINKERS, VERDICT_ROW, FILE_LINK_ROW],
+  'ui-designer': [...UI_DESIGNER_REFUSED, FILE_LINK_ROW],
 };
 
 // #466: the `member` actor is decided on every row — reads only until the tables know a `user` actor (T-3).
@@ -947,7 +1080,7 @@ describe('the member actor is decided on every row', () => {
         expect(await snapshot(project.slug), 'a refusal writes nothing').toEqual(before);
       }
 
-      const expected = row.expect('owner');
+      const expected = row.sessionOwner ?? row.expect('owner');
       await expectOutcome(await sendAs(owner), expected, 'session owner');
     });
   });

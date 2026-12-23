@@ -2,14 +2,7 @@ import { looksBlank, withoutInvisibles } from '@shared/plain-text';
 import { isUlid } from './account';
 import { isNullable, isString, isTimestamp } from './guards';
 import { isOneOf } from './one-of';
-import {
-  InputError,
-  attachmentIdsOf,
-  checked,
-  isRecord,
-  record,
-  type InputCheck,
-} from './tracker/inputs';
+import { InputError, attachmentIdsOf, checked, isRecord, record, type InputCheck } from './tracker/inputs';
 
 export { ATTACHMENTS_PER_MESSAGE_MAX, ATTACHMENT_ONLY_BODY } from './tracker/inputs';
 
@@ -65,8 +58,16 @@ export interface AttachmentEnvironmentLimits {
   readonly readsPerDay: number;
 }
 
-const DEV_LIMITS: AttachmentEnvironmentLimits = { storageBytes: 3 * GB, writesPerDay: 800, readsPerDay: 1000 };
-const STAGE_LIMITS: AttachmentEnvironmentLimits = { storageBytes: 1 * GB, writesPerDay: 200, readsPerDay: 500 };
+const DEV_LIMITS: AttachmentEnvironmentLimits = {
+  storageBytes: 3 * GB,
+  writesPerDay: 800,
+  readsPerDay: 1000,
+};
+const STAGE_LIMITS: AttachmentEnvironmentLimits = {
+  storageBytes: 1 * GB,
+  writesPerDay: 200,
+  readsPerDay: 500,
+};
 const PRODUCTION_LIMITS: AttachmentEnvironmentLimits = {
   storageBytes: 5 * GB,
   writesPerDay: 2000,
@@ -95,7 +96,8 @@ export const isAttachmentKind = (value: unknown): value is AttachmentKind => isO
 
 export const ATTACHMENT_STATES = ['uploading', 'ready', 'deleted'] as const;
 export type AttachmentState = (typeof ATTACHMENT_STATES)[number];
-export const isAttachmentState = (value: unknown): value is AttachmentState => isOneOf(ATTACHMENT_STATES, value);
+export const isAttachmentState = (value: unknown): value is AttachmentState =>
+  isOneOf(ATTACHMENT_STATES, value);
 
 export const ATTACHMENT_DELETED_REASONS = ['owner', 'expired', 'abandoned'] as const;
 export type AttachmentDeletedReason = (typeof ATTACHMENT_DELETED_REASONS)[number];
@@ -201,7 +203,7 @@ export interface AttachmentWithFramesDto extends AttachmentDto {
 }
 
 /**
- * `GET …/items/:key/attachments`: the files of an item and of its comments, oldest first, frames under their video;
+ * `GET …/items/:key/attachments`, and the answer of `POST …/items/:key/attachments` after its links: the files of an item and of its comments, oldest first, frames under their video;
  * `placements` says where each shows (`commentId` `null`: on the item itself). Deleted files stay, so the console says
  * «Файл удалён» instead of drawing nothing.
  */
@@ -210,13 +212,11 @@ export interface AttachmentListDto {
   readonly placements: readonly { readonly attachmentId: string; readonly commentId: number | null }[];
 }
 
-/** `POST …/items/:key/attachments`: the ids linked by this request (already linked ones included). */
-export interface AttachmentLinkDto {
-  readonly linked: readonly string[];
-}
-
 const isSize = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 && value <= ATTACHMENT_FILE_MAX_BYTES;
+  typeof value === 'number' &&
+  Number.isSafeInteger(value) &&
+  value >= 1 &&
+  value <= ATTACHMENT_FILE_MAX_BYTES;
 
 export function isAttachmentDto(value: unknown): value is AttachmentDto {
   if (!isRecord(value)) return false;
@@ -297,10 +297,6 @@ export function isAttachmentListDto(value: unknown): value is AttachmentListDto 
           (typeof entry['commentId'] === 'number' && Number.isSafeInteger(entry['commentId']))),
     )
   );
-}
-
-export function isAttachmentLinkDto(value: unknown): value is AttachmentLinkDto {
-  return isRecord(value) && Array.isArray(value['linked']) && value['linked'].every(isUlid);
 }
 
 /** The console's per-file key, the replay guard of create (0071 CHECKs the same shape). */

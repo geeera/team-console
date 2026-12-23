@@ -141,7 +141,7 @@ export function accessEnv(
 export interface ApiRequest {
   readonly method?: string;
   readonly headers?: Record<string, string>;
-  readonly body?: string;
+  readonly body?: string | Uint8Array | ReadableStream<Uint8Array>;
   /** The origin the request is sent to (default `http://api.test`), for routes that read their own origin. */
   readonly origin?: string;
   readonly logSink?: (line: string) => void;
