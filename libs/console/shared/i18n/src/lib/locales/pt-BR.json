@@ -1627,6 +1627,9 @@
     "status": {
       "h": "Status",
       "running": "Em andamento",
+      "idle": "Parada: nenhuma execução em andamento",
+      "runnerOffline": "Parada: o runner está offline",
+      "noRunner": "Parada: o projeto não tem runner",
       "owner": "Em pausa a seu pedido desde {{time}}",
       "ownerNoTime": "Em pausa a seu pedido",
       "team": "Pausa automática: três execuções seguidas falharam",
@@ -1661,11 +1664,13 @@
     "pause": {
       "title": "Pausar o desenvolvimento",
       "hint": "As execuções agendadas vão terminar na hora. Para desligar o agendamento por completo, use o chat da equipe.",
+      "hintTracker": "Os runners não pegarão tarefas deste projeto e o início agendado será pulado. O agendamento em si é definido nas configurações da equipe.",
       "btn": "Pausar"
     },
     "resume": {
       "title": "Retomar o desenvolvimento",
       "hint": "As execuções agendadas voltam a trabalhar a partir da próxima. Para começar antes, use “Executar agora”.",
+      "hintTracker": "Os runners voltarão a pegar tarefas e o agendamento voltará a iniciar a equipe. Você pode iniciá-la antes no quadro.",
       "btn": "Retomar"
     },
     "unknown": {
@@ -1991,6 +1996,12 @@
       "open": "Abrir a issue",
       "closeBtn": "Fechar",
       "reads": "O PM lê o pedido no próximo planejamento e responde na issue: atende ou explica por que não."
+    },
+    "tracker": {
+      "title": "Iniciar a equipe",
+      "hint": "Este projeto roda em runners: a equipe é iniciada e parada no quadro, onde também aparecem as tarefas.",
+      "schedule": "Agendamento: Configurações › Equipe › Agendamento",
+      "open": "Abrir tarefas"
     }
   },
   "ui": {

@@ -1627,6 +1627,9 @@
     "status": {
       "h": "Status",
       "running": "W toku",
+      "idle": "Nie pracuje: żaden przebieg nie trwa",
+      "runnerOffline": "Stoi: runner jest offline",
+      "noRunner": "Stoi: projekt nie ma runnera",
       "owner": "Wstrzymano na prośbę właściciela od {{time}}",
       "ownerNoTime": "Wstrzymano na prośbę właściciela",
       "team": "Zatrzymał się sam: trzy przebiegi z rzędu zakończyły się błędem",
@@ -1661,11 +1664,13 @@
     "pause": {
       "title": "Wstrzymaj rozwój",
       "hint": "Zaplanowane przebiegi będą się od razu kończyć. Harmonogram można wyłączyć całkowicie na czacie zespołu.",
+      "hintTracker": "Runnery nie będą brać zadań tego projektu, a start według harmonogramu zostanie pominięty. Sam harmonogram ustawia się w ustawieniach zespołu.",
       "btn": "Wstrzymaj"
     },
     "resume": {
       "title": "Wznów rozwój",
       "hint": "Zaplanowane przebiegi wznowią pracę od następnego. Aby ruszyć wcześniej, należy użyć „Uruchom teraz”.",
+      "hintTracker": "Runnery znów będą brać zadania, a harmonogram uruchamiać zespół. Wcześniej można go uruchomić na tablicy.",
       "btn": "Wznów"
     },
     "unknown": {
@@ -1991,6 +1996,12 @@
       "open": "Otwórz zadanie",
       "closeBtn": "Zamknij",
       "reads": "PM przeczyta prośbę na najbliższym planowaniu i odpowie w zadaniu: wykona ją albo wyjaśni, dlaczego nie."
+    },
+    "tracker": {
+      "title": "Uruchomienie zespołu",
+      "hint": "Ten projekt działa na runnerach: zespół uruchamia się i zatrzymuje na tablicy, tam też widać zadania.",
+      "schedule": "Harmonogram: Ustawienia › Zespół › Harmonogram",
+      "open": "Otwórz zadania"
     }
   },
   "ui": {

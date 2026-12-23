@@ -1627,6 +1627,9 @@
     "status": {
       "h": "Status",
       "running": "Running",
+      "idle": "Not working: no run is on",
+      "runnerOffline": "Stopped: the runner is offline",
+      "noRunner": "Stopped: the project has no runner",
       "owner": "Paused by you since {{time}}",
       "ownerNoTime": "Paused by you",
       "team": "Paused itself: three runs in a row failed",
@@ -1661,11 +1664,13 @@
     "pause": {
       "title": "Pause development",
       "hint": "Scheduled runs will exit at once. To switch the schedule off entirely, use the team chat.",
+      "hintTracker": "Runners will take no jobs of this project, and a scheduled start will be skipped. The schedule itself is set in the team settings.",
       "btn": "Pause"
     },
     "resume": {
       "title": "Resume development",
       "hint": "Scheduled runs pick up work again from the next one. To start sooner, use Run now.",
+      "hintTracker": "Runners will take jobs again, and the schedule will start the team again. You can start it sooner on the board.",
       "btn": "Resume"
     },
     "unknown": {
@@ -1991,6 +1996,12 @@
       "open": "Open the issue",
       "closeBtn": "Close",
       "reads": "The PM reads the request at the next planning run and answers on the issue: done, or why not."
+    },
+    "tracker": {
+      "title": "Start the team",
+      "hint": "This project runs on runners: the team is started and stopped on the board, where its jobs are shown too.",
+      "schedule": "Schedule: Settings › Team › Schedule",
+      "open": "Open jobs"
     }
   },
   "ui": {

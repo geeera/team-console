@@ -1627,6 +1627,9 @@
     "status": {
       "h": "Status",
       "running": "Läuft",
+      "idle": "Arbeitet nicht: Kein Durchlauf läuft",
+      "runnerOffline": "Steht: Der Runner ist offline",
+      "noRunner": "Steht: Das Projekt hat keinen Runner",
       "owner": "Von Ihnen pausiert seit {{time}}",
       "ownerNoTime": "Von Ihnen pausiert",
       "team": "Selbst angehalten: drei Läufe in Folge fehlgeschlagen",
@@ -1661,11 +1664,13 @@
     "pause": {
       "title": "Entwicklung pausieren",
       "hint": "Geplante Läufe beenden sich sofort. Um den Zeitplan ganz abzuschalten, nutzen Sie den Team-Chat.",
+      "hintTracker": "Runner nehmen keine Aufträge dieses Projekts an, und ein geplanter Start wird übersprungen. Der Zeitplan selbst wird in den Team-Einstellungen festgelegt.",
       "btn": "Pausieren"
     },
     "resume": {
       "title": "Entwicklung fortsetzen",
       "hint": "Geplante Läufe nehmen die Arbeit mit dem nächsten Lauf wieder auf. Früher starten Sie mit „Jetzt starten“.",
+      "hintTracker": "Runner nehmen wieder Aufträge an, und der Zeitplan startet das Team wieder. Früher starten können Sie es auf dem Board.",
       "btn": "Fortsetzen"
     },
     "unknown": {
@@ -1991,6 +1996,12 @@
       "open": "Aufgabe öffnen",
       "closeBtn": "Schließen",
       "reads": "Der PM liest die Anfrage beim nächsten Planungslauf und antwortet an der Aufgabe: erledigt oder warum nicht."
+    },
+    "tracker": {
+      "title": "Team starten",
+      "hint": "Dieses Projekt läuft auf Runnern: Das Team wird auf dem Board gestartet und gestoppt, dort sind auch seine Aufträge zu sehen.",
+      "schedule": "Zeitplan: Einstellungen › Team › Zeitplan",
+      "open": "Aufträge öffnen"
     }
   },
   "ui": {
