@@ -409,6 +409,26 @@ describe('who may write', () => {
   );
 });
 
+describe('a console-tracker project (#1545)', () => {
+  it.each([
+    ['/sprint/demo-date', { due: '2026-10-16', expectedDue: '2026-10-14' }],
+    ['/sprint/next', { due: '2026-10-28', expectedCurrent: 'Sprint 04' }],
+  ])(
+    'POST %s answers 409 sprint-on-console-tracker before any GitHub read; nothing written',
+    async (path, body) => {
+      await env.DB.prepare(
+        `UPDATE projects SET tracker = 'console', key_prefix = 'TC' WHERE slug = 'tc'`,
+      ).run();
+      const h = harness();
+      await seedConnection(h.fake, { nowMs: h.clock });
+      const response = await call(h, 'POST', path, body);
+      expect(response.status).toBe(409);
+      await expect(problemOf(response)).resolves.toMatchObject({ slug: 'sprint-on-console-tracker' });
+      expect(h.calls).toEqual([]);
+    },
+  );
+});
+
 describe('GET /team/status: sprint and progress (#218)', () => {
   const RUN_LOG_YML = `${PROJECT_YML}team:\n  run_log_issue: 22\n`;
 

@@ -16,7 +16,14 @@ import type { ApiEnv } from '../env';
 import type { ApiGitHub, GitHubConnection } from '../github';
 import { jsonBody } from '../json-body';
 import { ownerWriter } from '../owner/owner-writer';
-import { findProject, projectNotFound, projectOwnerRefusal, repoOf } from '../projects/lookup';
+import {
+  findProject,
+  projectNotFound,
+  projectOwnerRefusal,
+  repoOf,
+  trackerProjectOf,
+} from '../projects/lookup';
+import { readsRows } from '../read-models/tracker-reads';
 import { repositoryClient } from '../projects/repository-checks';
 import { ProjectReads, freezeDaysOfFile, readAllMilestones } from '../read-models/project-reads';
 import {
@@ -193,6 +200,15 @@ export function createSprintCommandsRoutes(github: ApiGitHub): Hono<WorkerHonoEn
     const ownerRefusal = projectOwnerRefusal(c, project);
     if (ownerRefusal !== null) {
       return ownerRefusal;
+    }
+    // #1545: a console-tracker project's sprints are D1 rows, never milestones; refused before anything is read.
+    if (readsRows(trackerProjectOf(project))) {
+      return problem(c, {
+        type: 'sprint-on-console-tracker',
+        title: 'This project plans its sprints in the console tracker',
+        status: 409,
+        detail: 'Change the demo day with PATCH …/sprints/:number and start a sprint with POST …/sprints',
+      });
     }
     const repo = repoOf(c, project);
     if (repo instanceof Response) {

@@ -376,8 +376,19 @@
       "failingBody": "Varios jobs seguidos terminaron con error y el equipo se detuvo. Revise qué falló y luego reanúdelo.",
       "budgetTitle": "No hay preguntas: el presupuesto del mes se ha agotado",
       "budgetBody": "El equipo queda detenido hasta el mes que viene. Aumente el presupuesto o continúe este mes.",
+      "idleTitle": "Sin preguntas: el equipo no está trabajando ahora",
+      "idleBody": "No hay ninguna ejecución en marcha, así que no llegarán preguntas nuevas. Inicie el equipo en el tablero cuando esté listo.",
+      "runnerPausedTitle": "Sin preguntas: el runner está en pausa",
+      "runnerPausedBody": "Mientras el runner está en pausa, el equipo no toma trabajos. Cuando termine la pausa, el trabajo seguirá solo.",
+      "runnerLimitedTitle": "Sin preguntas: el runner está en su límite",
+      "runnerLimitedBody": "Los límites de la cuenta impiden ahora que el runner tome trabajos. Los trabajos esperarán en la cola hasta que el límite se restablezca.",
+      "runnerOfflineTitle": "Sin preguntas: el runner está desconectado",
+      "runnerOfflineBody": "Sin un runner conectado, el equipo no toma trabajos. Revise el runner en el equipo donde está instalado.",
+      "noRunnerTitle": "Sin preguntas: el proyecto no tiene runner",
+      "noRunnerBody": "El equipo no tiene con qué trabajar: conecte un runner o permita que uno existente atienda este proyecto.",
       "openRuns": "Abrir los jobs del equipo",
-      "openLimits": "Abrir límites"
+      "openLimits": "Abrir límites",
+      "openRunners": "Abrir runners"
     }
   },
   "answer": {
@@ -553,6 +564,7 @@
       "standard": "medio",
       "heavy": "alto"
     },
+    "tierUnset": "sin marca — aún sin estimar",
     "untrusted": "No es del equipo",
     "draft": "Borrador",
     "ci": {
@@ -1218,7 +1230,12 @@
       "running": "En marcha",
       "paused": "En pausa",
       "failing": "Con fallos",
-      "unknown": "Estado desconocido"
+      "unknown": "Estado desconocido",
+      "idle": "Sin trabajar",
+      "runner-paused": "Runner en pausa",
+      "runner-limited": "Runner en su límite",
+      "runner-offline": "Runner desconectado",
+      "no-runner": "Sin runner"
     },
     "demo": "demo {{date}}",
     "noSprint": "Sin sprint actual",
@@ -1616,6 +1633,11 @@
     "status": {
       "h": "Estado",
       "running": "En marcha",
+      "idle": "Sin trabajar: no hay ninguna ejecución en marcha",
+      "runnerPaused": "Detenido: el runner está en pausa",
+      "runnerLimited": "Detenido: el runner llegó al límite de la cuenta",
+      "runnerOffline": "Detenido: el runner está desconectado",
+      "noRunner": "Detenido: el proyecto no tiene runner",
       "owner": "En pausa por usted desde {{time}}",
       "ownerNoTime": "En pausa por usted",
       "team": "Se detuvo solo: fallaron tres ejecuciones seguidas",
@@ -1650,11 +1672,13 @@
     "pause": {
       "title": "Pausar el desarrollo",
       "hint": "Las ejecuciones programadas terminarán de inmediato. Para desactivar el calendario por completo, use el chat del equipo.",
+      "hintTracker": "Los runners no tomarán trabajos de este proyecto y se omitirá el inicio programado. La programación se configura en los ajustes del equipo.",
       "btn": "Pausar"
     },
     "resume": {
       "title": "Reanudar el desarrollo",
       "hint": "Las ejecuciones programadas volverán a trabajar desde la siguiente. Para adelantarla, use «Ejecutar ahora».",
+      "hintTracker": "Los runners volverán a tomar trabajos y la programación volverá a iniciar el equipo. Puede iniciarlo antes en el tablero.",
       "btn": "Reanudar"
     },
     "unknown": {
@@ -1821,7 +1845,8 @@
       "nextBtn": "Iniciar",
       "unknown": "GitHub no devolvió los sprints, así que estos comandos están desactivados. Actualice el estado para volver a intentarlo.",
       "unavailable": "No se pudo leer el sprint desde GitHub. No se ha cambiado nada; inténtelo de nuevo en un momento.",
-      "noperm": "GitHub no está conectado: conéctelo en Configuración y reintente. No se ha cambiado nada."
+      "noperm": "GitHub no está conectado: conéctelo en Configuración y reintente. No se ha cambiado nada.",
+      "trackerForbidden": "Solo un propietario de la cuenta del proyecto puede cambiar sus sprints. No se cambió nada."
     },
     "demo": {
       "title": "¿Mover la demo de {{sprint}}?",
@@ -1979,6 +2004,12 @@
       "open": "Abrir la tarea",
       "closeBtn": "Cerrar",
       "reads": "El PM leerá la petición en la próxima planificación y responderá en la tarea: la cumplirá o explicará por qué no."
+    },
+    "tracker": {
+      "title": "Iniciar el equipo",
+      "hint": "Este proyecto funciona con runners: el equipo se inicia y se detiene en el tablero, donde también se ven sus trabajos.",
+      "schedule": "Programación: Ajustes › Equipo › Programación",
+      "open": "Abrir trabajos"
     }
   },
   "ui": {

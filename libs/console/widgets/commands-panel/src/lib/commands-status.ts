@@ -17,6 +17,8 @@ export interface SprintFacts {
  * progress, when it was read, Refresh and the run log. The panel decides every word; this draws them. Its own
  * component so its styles are its own (#123: the panel's stylesheet stays under the per-component budget).
  */
+export type StateDotTone = 'success' | 'neutral' | 'warning';
+
 @Component({
   selector: 'tc-commands-status',
   imports: [Icon, LocalTimePipe, Meter, TranslocoPipe],
@@ -29,6 +31,8 @@ export class CommandsStatus {
   readonly stateText = input.required<string>();
   readonly sprintFacts = input.required<SprintFacts>();
   readonly paused = input.required<boolean>();
+  /** #1571: green only while the team is at work; muted while idle, amber while it cannot work. */
+  readonly dotTone = input<StateDotTone>('success');
   /** A read is running or the device is offline: Refresh says so and does nothing. */
   readonly refreshOff = input.required<boolean>();
   readonly refreshing = input.required<boolean>();

@@ -1,11 +1,49 @@
 import { env } from 'cloudflare:test';
-import { AT, seedTrackerProject } from '../../testing/tracker-kit';
+import type { ItemKind, ItemStatus } from '@shared/contracts';
+import { AT, OWNER_ACTOR, seedTrackerProject } from '../../testing/tracker-kit';
+import { ItemsRepo } from './items.repo';
 import { SprintsRepo } from './sprints.repo';
 
 const sprints = (): SprintsRepo => new SprintsRepo(env.DB);
 const LATER = '2026-11-18T09:00:00.000Z';
 
 describe('SprintsRepo', () => {
+  it("counts a sprint's work items and those done as the board does, other sprints and kinds aside (#1545)", async () => {
+    const { slug } = await seedTrackerProject();
+    await sprints().create(slug, 1, { dueOn: '2026-11-17', description: '', at: AT });
+    await sprints().create(slug, 2, { dueOn: '2026-12-01', description: '', at: AT });
+    const [one, two] = await sprints().list(slug, 'all');
+    if (one === undefined || two === undefined) {
+      throw new Error('the seeded sprints are missing');
+    }
+    const items = new ItemsRepo(env.DB);
+    const add = async (number: number, kind: ItemKind, status: ItemStatus, sprint = one): Promise<void> =>
+      items.create(
+        slug,
+        {
+          number,
+          kind,
+          status,
+          severity: null,
+          tier: null,
+          sprint: { id: sprint.id, number: sprint.number },
+          title: `Item ${String(number)}`,
+          body: '',
+          flags: [],
+        },
+        OWNER_ACTOR,
+        AT,
+      );
+    await add(1, 'feature', 'done');
+    await add(2, 'bug', 'in-progress');
+    await add(3, 'question', 'done');
+    await add(4, 'chore', 'done', two);
+
+    await expect(sprints().workCountsOf(slug, one.id)).resolves.toEqual({ planned: 2, shipped: 1 });
+    await expect(sprints().workCountsOf(slug, two.id)).resolves.toEqual({ planned: 1, shipped: 1 });
+    await expect(sprints().workCountsOf(slug, two.id + 1000)).resolves.toEqual({ planned: 0, shipped: 0 });
+  });
+
   it('numbers sprints per project and titles them Sprint NN', async () => {
     const { slug } = await seedTrackerProject();
     const other = await seedTrackerProject();
