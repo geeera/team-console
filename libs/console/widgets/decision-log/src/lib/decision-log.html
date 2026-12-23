@@ -59,7 +59,8 @@
       appearance="chip"
       data-testid="decisions-filter-project"
       [label]="'decisions.filter.project' | transloco"
-      [options]="projectChoices()"
+      [options]="projectPicker().options"
+      [groups]="projectPicker().groups"
       [value]="projectChipValue()"
       [on]="projectChipValue() !== ''"
       (valueChange)="onProject($event)"
@@ -246,7 +247,7 @@
     <tc-decision-entry
       [entry]="entry"
       [terms]="terms()"
-      [viewer]="viewer()"
+      [viewer]="viewerOf(entry)"
       [canMark]="canMark(entry)"
       (superseded)="onMarked($event)"
     />

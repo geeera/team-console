@@ -109,18 +109,30 @@ export class ProjectsStore {
   }
 
   /**
-   * The registered project (active or archived) that holds this repository or slug, read from the Worker with
-   * `?include=archived` — how New project tells "already on the list" from "archived" after a 409 (#24).
+   * Every registered project of the caller, archived ones included, read from the Worker each time and not kept here:
+   * `active` stays what the switcher and the spaces show. Rejects when the read fails.
    */
-  async findRegistered(repo: string, slug: string): Promise<ProjectDto | null> {
+  async registered(): Promise<readonly ProjectDto[]> {
     const body = await firstValueFrom(
       this.http.get<unknown>(PROJECTS_URL, { params: new HttpParams().set('include', 'archived') }),
     );
     if (!isProjectDtoList(body)) {
       throw new Error('projects: unexpected response shape');
     }
+    return body;
+  }
+
+  /**
+   * The registered project (active or archived) that holds this repository or slug — how New project tells "already on
+   * the list" from "archived" after a 409 (#24).
+   */
+  async findRegistered(repo: string, slug: string): Promise<ProjectDto | null> {
     const wanted = repo.toLowerCase();
-    return body.find((project) => project.repo.toLowerCase() === wanted || project.slug === slug) ?? null;
+    return (
+      (await this.registered()).find(
+        (project) => project.repo.toLowerCase() === wanted || project.slug === slug,
+      ) ?? null
+    );
   }
 
   bySlug(slug: string): ProjectDto | undefined {

@@ -18,9 +18,10 @@ import {
   SupersedeAction,
   type SupersedeMarked,
 } from '@console/features/supersede-decision';
-import { OwnerQuestionsReadOnly, safeGitHubUrl, type ReadOnlyQuestion } from '@console/entities/question';
+import { OwnerQuestionsReadOnly, type ReadOnlyQuestion } from '@console/entities/question';
 import { LocalDayPipe, LocalTimePipe, TranslocoPipe } from '@console/shared/i18n';
-import { Chip, Icon, type ChipTone } from '@console/shared/ui';
+import { Chip, Icon, Tooltip, type ChipTone } from '@console/shared/ui';
+import { safeGitHubUrl } from '@console/shared/utils';
 import type { DecisionLogEntryDto } from '@shared/contracts';
 
 let nextEntryId = 0;
@@ -52,6 +53,7 @@ const VERDICT_TONES: Readonly<Record<DecisionLogEntryDto['command'], ChipTone>> 
     OwnerQuestionsReadOnly,
     RouterLink,
     SupersedeAction,
+    Tooltip,
     TranslocoPipe,
   ],
   templateUrl: './decision-entry.html',

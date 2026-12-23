@@ -39,14 +39,14 @@
     >
     } @if (entry().editedAfter; as editedAt) {
     <!-- Who edited the comment is not recorded, so the words never name the owner as its author. -->
-    <tc-chip
-      data-testid="decision-edited"
-      [attr.title]="'decisions.edited.when' | transloco: { date: (editedAt | localDay), time: (editedAt | localTime) }"
-      >{{ 'decisions.edited.chip' | transloco }}<span class="tc-sr-only"
-        >, {{ 'decisions.edited.when' | transloco: { date: (editedAt | localDay), time: (editedAt | localTime)
-        } }}</span
-      ></tc-chip
-    >
+    @let editedWhen = ('decisions.edited.when' | transloco: { date: (editedAt | localDay), time: (editedAt |
+    localTime) });
+    <span class="entry__edited">
+      <tc-chip data-testid="decision-edited"
+        >{{ 'decisions.edited.chip' | transloco }}<span class="tc-sr-only">, {{ editedWhen }}</span></tc-chip
+      >
+      <tc-tooltip>{{ editedWhen }}</tc-tooltip>
+    </span>
     }
   </p>
 
