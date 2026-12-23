@@ -553,6 +553,7 @@
       "standard": "padrão",
       "heavy": "pesado"
     },
+    "tierUnset": "sem marca — ainda não estimada",
     "untrusted": "Não é da equipe",
     "draft": "Rascunho",
     "ci": {

@@ -553,6 +553,7 @@
       "standard": "Standard",
       "heavy": "schwer"
     },
+    "tierUnset": "ohne Zeichen — noch nicht eingeschätzt",
     "untrusted": "Nicht vom Team",
     "draft": "Entwurf",
     "ci": {

@@ -553,6 +553,7 @@
       "standard": "średni",
       "heavy": "ciężki"
     },
+    "tierUnset": "bez znaku — jeszcze nie oszacowana",
     "untrusted": "Spoza zespołu",
     "draft": "Szkic",
     "ci": {

@@ -553,6 +553,7 @@
       "standard": "standard",
       "heavy": "heavy"
     },
+    "tierUnset": "no mark — not sized yet",
     "untrusted": "Not from the team",
     "draft": "Draft",
     "ci": {
