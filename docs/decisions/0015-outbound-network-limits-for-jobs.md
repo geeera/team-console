@@ -2,9 +2,9 @@
 
 Status: proposed (owner request in the hub chat beside #1554, 2026-12-23; a team decision under
 `reference/decision-policy.md`. Design only; reviewed by SECURITY as part of component **C14** of
-`docs/security/309-threat-model.md`, residuals RR25, RR26, RR29, worked in below). Date: 2026-12-23. Amends
+`docs/security/309-threat-model.md`, residuals RR25, RR26, RR28, RR29, worked in below). Date: 2026-12-23. Amends
 [ADR 0008](0008-multi-tenant-console.md) row 2-B (the `container` backend's "egress allow-listing is H-2's",
-**Verified** `apps/runner/src/config/config.ts:110-112`). Companion: [ADR 0014](0014-parallel-jobs-on-one-runner.md);
+**Verified** `apps/runner/src/config/config.ts:133-134`). Companion: [ADR 0014](0014-parallel-jobs-on-one-runner.md);
 the root-level step here joins its one admin step.
 
 Marks as in ADR 0014: **Verified** (code on `dev` `2120fd31`, or a command on the owner's Mac on 2026-12-23; "C14"
@@ -45,7 +45,7 @@ control and not a boundary between slots** (C14's verdict); the console's text n
 | `HTTPS_PROXY`/`HTTP_PROXY` alone | **advisory**: a client may ignore or unset it | yes | no | Claude Code honours them, no SOCKS (**Documented** code.claude.com/docs/en/network-config); npm/git/pip/curl **Assumed** standard, N1 confirms |
 | pf per uid on macOS | **real for TCP and UDP sockets the slot owns**, nothing else (section 3) | yes | at install | `user` is a pf qualifier (**Documented** `man pf.conf`); per-uid matching on macOS 26 **Assumed**, proven by N2's probes |
 | Seatbelt network rules | address and port only; deprecated; nested `sandbox-exec` fails (**Verified** exit 71) | per process | no | rejected as primary |
-| `container`: per-job internal network, the proxy the only route | **real**, loopback, DNS and ICMP closed too | yes | no | `--network` is a config value (**Verified** `config.ts:110-112`); `--internal` networks **Assumed** (N4) |
+| `container`: per-job internal network, the proxy the only route | **real**, loopback, DNS and ICMP closed too | yes | no | `--network` is a config value (**Verified** `config.ts:133-134`); `--internal` networks **Assumed** (N4) |
 | rootless podman / nftables `meta skuid` (Linux) | internal network real / real | yes | no / at install | **Assumed** (N4) |
 | GitHub Actions ephemeral | advisory only; GitHub's egress is open (RR29) | — | — | required hosts **Documented** docs.github.com (`github.com`, `api.github.com`, `*.actions.githubusercontent.com`, `codeload.github.com`, `results-receiver.actions.githubusercontent.com`, `*.blob.core.windows.net`, `ghcr.io`, `*.pkg.github.com`, `pkg-containers.githubusercontent.com`); `enforce` and the `actions` dispatch exclude each other (section 7) |
 
@@ -58,14 +58,14 @@ TCP way out.
 
 **The proxy is a door of its own (C14).**
 
-- *Per-job secret.* It listens on `127.0.0.1:<port>` in the runner process; loopback is shared between slots
-  (ADR 0014 §1), so without a secret slot 2 could use slot 3's proxy and list and pollute its report. The job's proxy
-  URL carries `tcx_` + 43 base64url characters (256 bits): `HTTPS_PROXY=http://job:tcx_…@127.0.0.1:<port>`,
-  `HTTP_PROXY` the same, `NO_PROXY=127.0.0.1,localhost,::1`; the proxy answers 407 to any request whose
-  `Proxy-Authorization` does not match in constant time. The `tcx_` prefix is known to `@shared/redaction` (strict and
-  loose), so a tool that prints the proxy URL into the job's output is masked by the event redactor; the secret is
-  never in argv (arguments are visible to every uid, **Verified** C14) and dies with the job. A Unix-socket listener in
-  `sock/` is offered for clients that can use one.
+- *Per-job secret.* It listens on `127.0.0.1:<port>` in the runner process; loopback is shared between slots (ADR
+  0014 §1), so without a secret slot 2 could use slot 3's proxy and list and pollute its report. The job's proxy URL
+  carries `tcx_` + 43 base64url characters (256 bits): `HTTPS_PROXY=http://job:tcx_…@127.0.0.1:<port>`, `HTTP_PROXY`
+  the same, `NO_PROXY=127.0.0.1,localhost,::1`; the proxy answers 407 to any request whose `Proxy-Authorization`
+  does not match in constant time. The `tcx_` prefix is known to `@shared/redaction` (strict and loose), so a tool
+  that prints the proxy URL into the job's output is masked by the event redactor; the secret is never in argv
+  (arguments are visible to every uid, **Verified** C14) and dies with the job. A Unix-socket listener in `sock/` is
+  offered for clients that can use one.
 - *Only global unicast, as an allow rule.* The proxy runs as `_tcrunner`, outside pf, so it is where a job would aim
   at the host, the LAN or a cloud metadata address. After the list check it resolves and passes an address only if it
   is **global unicast** and **not inside a network the host itself is on** (LAN devices have global IPv6 addresses);
@@ -75,7 +75,10 @@ TCP way out.
   literal as the CONNECT host is refused.
 - *Ports.* 443 only; 80 only for a host the owner marks `insecure: true` (expected: none).
 - *Resource limits.* At most 64 open tunnels and 16 pending CONNECTs per job (503 beyond), a 30 s connect and a
-  10 min idle timeout, no buffering beyond the socket's own; a job that floods it hurts only its own quota (RR27).
+  10 min idle timeout, no buffering beyond the socket's own. **Only authenticated connections count towards a job's
+  limits**: any uid can open idle connections to the port, which would otherwise take a neighbour's places. An
+  unauthenticated connection has 5 s to send its header and counts against a separate runner-wide cap; the port is
+  ephemeral, never predictable. What stays is load on the one process (RR27).
 
 **macOS `user` backend: the pf shape.** `/etc/pf.conf` evaluates `anchor "com.apple/*"` and nothing else, and loads
 only `/etc/pf.anchors/com.apple` (**Verified** `cat /etc/pf.conf`); a top-level anchor of our own would load and never
@@ -93,14 +96,18 @@ return` so a refused client fails at once. N2 also tries, for ADR 0014's RR24, a
 on `lo0` for another slot's listener (**Documented** `man pf.conf`: for incoming packets to the host itself `user` is
 the listener's user; **Assumed** the tag survives loopback).
 
-**Proven means probed, before every claim that declares `enforced`.** The runner runs `job-exec` as a slot user to
-connect TCP over IPv4 and IPv6 and send UDP to a fixed public address (`1.1.1.1:443`, `[2606:4700:4700::1111]:443`,
-UDP 53) and expects each refused at once **by the filter**, while a **control connection from the runner itself** to
-the same target succeeds — so an offline Mac is never read as filtered. Loopback from the slot must succeed. The
-same probes run at install (plus `pfctl -a … -s rules` as root) and in `self-check`. A probe is three connects and a
-datagram; the claim poll is at most once a minute while idle, so the cost is nothing. The daemon also writes a
-root-owned, world-readable status file (`<prefix>/pf/status`: `pfctl`'s exit code and time), since `pfctl -s` needs
-root (**Verified** Permission denied); the probes, not the file, are the proof.
+**Proven means probed, before every claim that declares `enforced`.** The runner runs `job-exec` as **every healthy
+slot user** (the rules are per uid, so slot 1 proves nothing for slot 3) to connect TCP over IPv4 and IPv6 and send
+UDP to a fixed public address (`1.1.1.1:443`, `[2606:4700:4700::1111]:443`, UDP 53) and expects each refused at once
+**by the filter**, while a **control connection from the runner itself** to the same target succeeds — so an offline
+Mac is never read as filtered. `enforced` is declared only when every healthy slot passed. **While an `enforce` job
+is live the probe repeats with the heartbeat** (60 s): a slot that gets through means the filter is gone, so the
+runner stops its live `enforce` jobs, emits a notice and declares `report`; a failed control connection proves
+nothing and changes nothing. Loopback from the slot must succeed. The same probes run at install (plus `pfctl -a …
+-s rules` as root) and in `self-check`. A probe is two connects and a datagram per slot, plus the control and
+loopback connects; once a minute, so the cost is small. The daemon also writes a root-owned, world-readable status
+file (`<prefix>/pf/status`: `pfctl`'s exit code and time), since `pfctl -s` needs root (**Verified** Permission
+denied); the probes, not the file, are the proof.
 
 ### 3. What the firewall misses on the `user` backend (RR25, Medium)
 
@@ -114,8 +121,14 @@ ignored for other protocols). Open, and tested and listed by N2 in the runbook:
   job's behalf removes the *need* to resolve, not the ability.
 - **ICMP**: an unprivileged process opens ICMP sockets (**Verified** C14) and `user` does not apply to them.
 - **System services that connect under their own uid**: `nsurlsessiond`, `trustd`, `automountd` are running
-  (**Verified** C14); **Assumed** that a job can make them fetch for it (a network mount, a certificate URL); N2 tests.
-- **Loopback relays**: a service of the login user or of another slot that forwards (RR28).
+  (**Verified** C14); **Assumed** that a job can make them fetch for it (a network mount, a certificate URL); N2
+  tests.
+- **Loopback relays**: a service of the login user or of another slot that forwards (RR28, Medium). This one matters
+  when `report` and `enforce` projects share a runner: a compromised dependency present in both can relay the
+  `enforce` job through the `report` job's open proxy. **`enforce` therefore holds only while no `report` job runs
+  beside it.** The claim does not keep the two apart, because a steady flow of `report` jobs would starve the
+  `enforce` project; the Team page says it in words and names the other projects of the runner still on `report`,
+  and the advice is to switch all projects of one Mac together.
 
 All of these are closed by `container`/L4 (N4). The owner question 4 asks whether this set is acceptable on the Mac.
 IPv6: rules in both families. UDP and QUIC: a CONNECT proxy is TCP; HTTP/3 falls back to TCP; WebRTC, mDNS, NTP from a
@@ -153,12 +166,12 @@ browsers, the e2e stack's fakes (**Verified** `apps/console-e2e/src/stack/stack-
   | `codeload.github.com`, `objects.githubusercontent.com` | tarballs and release assets some installs fetch | **Assumed**; N1's report decides |
   | `registry.npmjs.org` | `npm ci` | **Verified** `npm config get registry` |
 
-  Deliberately **not** in the base, each **Documented** on the same page as a Claude Code host: `storage.googleapis.com`
-  (any bucket: an exfiltration target; listed for the native installer, which a job never runs), `claude.ai`,
-  `platform.claude.com`, `sso.claude.com`, `hcaptcha.com`, `challenges.cloudflare.com` (sign-in), `downloads.claude.ai`
-  (installer), `statsig.anthropic.com` and the Datadog intake hosts (telemetry; the job env sets
-  `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, **Assumed** to cover Statsig; N1's report shows it). If N1 shows a
-  session failing without one, it is added with the reason recorded here.
+  Deliberately **not** in the base, each **Documented** on the same page as a Claude Code host:
+  `storage.googleapis.com` (any bucket: an exfiltration target; listed for the native installer, which a job never
+  runs), `claude.ai`, `platform.claude.com`, `sso.claude.com`, `hcaptcha.com`, `challenges.cloudflare.com`
+  (sign-in), `downloads.claude.ai` (installer), `statsig.anthropic.com` and the Datadog intake hosts (telemetry; the
+  job env sets `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, **Assumed** to cover Statsig; N1's report shows it). If
+  N1 shows a session failing without one, it is added with the reason recorded here.
 - **A job may only propose.** No route lets a job write `network.hosts`; a refused host reaches the owner as data
   (section 6).
 
@@ -177,40 +190,42 @@ browsers, the e2e stack's fakes (**Verified** `apps/console-e2e/src/stack/stack-
 
 ### 6. How a refused host reaches the owner, and how the owner approves
 
-- **Record.** The **runner** (never the job) emits a `notice` event `{ network: { mode, refused: [{ host, count }] } }`:
-  the host as checked text, the count, never the URL path, query, port or body; at most `NETWORK_REFUSED_HOSTS_MAX`
-  (20) distinct hosts per job, the rest `other`; flushed with the job's event batch at most once a minute and at
-  finish (**Verified** `apps/runner/src/jobs/event-queue.ts`). A job's own events through the socket **may not carry a
-  `network` member** — the runner refuses them as it refuses `limits` on a job's heartbeat (a job can post `events`,
-  **Verified** C14 `router.ts`), so a job cannot put a host before the owner by forgery; it can still cause a real
-  refusal, which is why the host stays untrusted text: interpolated with `dir="auto"`, never a link, never in a push.
+- **Record.** The **runner** (never the job) emits a `notice` event `{ network: { mode, refused: [{ host, count }] }
+  }`: the host as checked text, the count, never the URL path, query, port or body; at most
+  `NETWORK_REFUSED_HOSTS_MAX` (20) distinct hosts per job, the rest `other`; flushed with the job's event batch at
+  most once a minute and at finish (**Verified** `apps/runner/src/jobs/event-queue.ts`). A job's own events through
+  the socket **may not carry a `network` member** — the runner refuses them as it refuses `limits` on a job's
+  heartbeat (a job can post `events`, **Verified** C14 `router.ts`), so a job cannot put a host before the owner by
+  forgery; it can still cause a real refusal, which is why the host stays untrusted text: interpolated with
+  `dir="auto"`, never a link, never in a push.
 - **Where.** The job card's event tail, and one Needs-you row per project «Задания просили доступ к N адресам»
   (inbox kind `network-refused`, last 7 days, `canManage` only) opening a sheet with hosts, counts and job kinds —
   never prompt or output. Under `report` the row says «пока только наблюдение».
 - **Approval is a confirm.** Choosing a host opens `Sheet.confirm` that shows the **whole host** in a code block,
-  nothing emphasised (bolding the registrable part would show the platform and hide the attacker's label), its Unicode
-  rendering when it is `xn--` with the warning «имя содержит не-латинские символы», a warning «общий хостинг: этот
-  адрес может принадлежать кому угодно» when its suffix is on the shared-hosting list, the count and job kinds, and a
-  checkbox «Я проверил(а), что этот адрес нужен проекту». Only the **exact host** can be approved from a proposal —
-  never a wildcard, never a parent domain. Confirming `PUT`s the team config with the host appended (ordinary revision,
-  audit, `If-Match`; a 412 shows the conflict banner). There is no approvals table: the revision is the record.
-  «Скрыть» hides the host from the row for 7 days on the device only (`localStorage`, like `AnsweredItems`). Residual
-  Low–Medium: the owner can still approve a bad host.
+  nothing emphasised (bolding the registrable part would show the platform and hide the attacker's label), its
+  Unicode rendering when it is `xn--` with the warning «имя содержит не-латинские символы», a warning «общий
+  хостинг: этот адрес может принадлежать кому угодно» when its suffix is on the shared-hosting list, the count and
+  job kinds, and a checkbox «Я проверил(а), что этот адрес нужен проекту». Only the **exact host** can be approved
+  from a proposal — never a wildcard, never a parent domain. Confirming `PUT`s the team config with the host
+  appended (ordinary revision, audit, `If-Match`; a 412 shows the conflict banner). There is no approvals table: the
+  revision is the record. «Скрыть» hides the host from the row for 7 days on the device only (`localStorage`, like
+  `AnsweredItems`). Residual Low–Medium: the owner can still approve a bad host.
 - A job never learns the outcome; the next job reads the new config through its claim's `teamConfig`.
 
 ### 7. Fail closed: an `enforce` project runs only where the filter is proven, in every admission path
 
 The runner declares on every claim body `egress: 'enforced' | 'report'` — `enforced` only when section 2's probes
-passed just before, or on `container` with the internal network up. The claim admits a job of a project whose current
-config says `enforce` only to a runner that declared `enforced`: one term in the family of `accessSources`,
+passed just before, or on `container` with the internal network up. The claim admits a job of a project whose
+current config says `enforce` only to a runner that declared `enforced`: one term in the family of `accessSources`,
 `(json_extract(tc.config, '$.network.egress') IS NOT 'enforce' OR json_extract(me.capabilities, '$.egress') =
 'enforced')`, over the `team_configs tc` the claim already joins (**Verified** `jobs.repo.ts:839`), the declaration
 stored before the claim reads it (**Verified** the pattern `runner-jobs.ts:239-256`). The same term goes into
 **`markDispatched`** and the **OIDC exchange** (C14), so an Actions path cannot admit what the pull claim refuses —
 and the 422 of section 4 keeps `enforce` and `actions` apart in the first place. The job waits visibly:
 `JOB_HELD_REASONS` gains `egress-filter`, the job card says «ждёт раннер с сетевым фильтром», the runner card
-«сетевой фильтр не активен» with the fix line. Nothing silently runs open. Under `report` the term admits every
-runner.
+«сетевой фильтр не активен» with the fix line. The runner sends `egress` only once `/runner/self` advertises it, as
+ADR 0014 §6 does for `slots`: an older console refuses unknown claim members (422). Nothing silently runs open.
+Under `report` the term admits every runner.
 
 ### 8. Rollout
 
@@ -234,9 +249,9 @@ Acceptance rows point at C14's "Mitigations by phase" rather than repeating it.
 
 | # | Slice | Size | SECURITY | Acceptance |
 | - | ----- | ---- | -------- | ---------- |
-| N1 | **Contract and report-only proxy.** `network` member, `checkNetworkHosts` (punycode, shared-hosting list, wildcards from Settings only), fixtures and lock bump; the base list; the per-job proxy (`tcx_` secret in `@shared/redaction`, order secret → port → list → resolve, global-unicast allow rule minus the host's networks, limits); env vars + `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`; the runner's `notice` and the refusal of a job-posted `network` member; the Team page shows the list, mode fixed at `report`. | M | yes | C14 "ADR 0015 N1" row; specs on `none`: an allowed host passes; **an unlisted public host passes and is recorded** with the host only; a wrong or missing `Proxy-Authorization` → 407; a host resolving to `127.0.0.1`, `10.0.0.5`, `169.254.169.254` or a LAN address of the host is refused in report mode too and never looked up before the list check; port 25 refused; a URL path never appears in an event or log; `tcx_` masked by the redactor; a host with path, port, IP, trailing dot or mixed scripts is 422 with `field`; a job's event carrying `network` is refused; a job cannot `PUT` team config. |
-| N2 | **The firewall on macOS `user`.** Sub-anchor and daemon templates per slot uid, install steps, the probe set (TCP v4/v6, UDP, with the runner's control connection) at install, in `self-check` and before each `enforced` claim; the `egress` declaration; the `lo0` tag trial for RR24; the report-mode wording. | M | yes | C14 "ADR 0015 N2" row: probes `in` and `out` on both families with a control connection; ICMP, DNS, `nsurlsessiond`, `trustd`, network mounts and loopback relays tested and listed in the runbook; the `lo0` tag trial recorded; with the daemon unloaded the runner declares `report`; `report` with pf loaded described to the owner. |
-| N3 | **Enforce.** `egress: enforce` in the proxy; the claim body's `egress` accepted and stored; the term in the claim, `markDispatched` and the OIDC exchange; `egress-filter` hold; the 422 pair for Actions; the Needs-you row and the confirm; the SNI check; the console text on what the list does not stop. | M | yes | C14 "ADR 0015 N3" row; e2e: the row to the owner and not a member; the confirm shows the whole host, warns on a shared-hosting suffix and refuses a wildcard; an `enforce` project's job is not claimed, dispatched or exchanged for a `report` runner and shows `egress-filter`; saving `enforce` on an `actions` project is 422 and the reverse; a ClientHello naming another host is refused and recorded under the SNI host. |
+| N1 | **Contract and report-only proxy.** `network` member, `checkNetworkHosts` (punycode, shared-hosting list, wildcards from Settings only), fixtures and lock bump; the base list; the per-job proxy (`tcx_` secret in `@shared/redaction`, order secret → port → list → resolve, global-unicast allow rule minus the host's networks, limits); env vars + `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`; the runner's `notice` and the refusal of a job-posted `network` member; the Team page shows the list, mode fixed at `report`. | M | yes | C14 "ADR 0015 N1" row; specs on `none`: an allowed host passes; **an unlisted public host passes and is recorded** with the host only; a wrong or missing `Proxy-Authorization` → 407; a host resolving to `127.0.0.1`, `10.0.0.5`, `169.254.169.254` or a LAN address of the host is refused in report mode too and never looked up before the list check; port 25 refused; with 100 idle loopback connections from another process the job still gets a tunnel; a URL path never appears in an event or log; `tcx_` masked by the redactor; a host with path, port, IP, trailing dot or mixed scripts is 422 with `field`; a job's event carrying `network` is refused; a job cannot `PUT` team config. |
+| N2 | **The firewall on macOS `user`.** Sub-anchor and daemon templates per slot uid, install steps, the probe set (TCP v4/v6, UDP, with the runner's control connection) at install, in `self-check` and before each `enforced` claim; the `egress` declaration; the `lo0` tag trial for RR24; the report-mode wording. | M | yes | C14 "ADR 0015 N2" row: probes `in` and `out` on both families with a control connection; ICMP, DNS, `nsurlsessiond`, `trustd`, network mounts and loopback relays tested and listed in the runbook; the `lo0` tag trial recorded; with the daemon unloaded, or one slot's rule missing, the runner declares `report`; unloading it under a live `enforce` job stops that job; `report` with pf loaded described to the owner. |
+| N3 | **Enforce.** `egress: enforce` in the proxy; the claim body's `egress` accepted and stored; the term in the claim, `markDispatched` and the OIDC exchange; `egress-filter` hold; the 422 pair for Actions; the Needs-you row and the confirm; the SNI check; the console text on what the list does not stop and on `report` projects sharing the runner. | M | yes | C14 "ADR 0015 N3" row; e2e: the row to the owner and not a member; the confirm shows the whole host, warns on a shared-hosting suffix and refuses a wildcard; an `enforce` project's job is not claimed, dispatched or exchanged for a `report` runner and shows `egress-filter`; saving `enforce` on an `actions` project is 422 and the reverse; a ClientHello naming another host is refused and recorded under the SNI host. |
 | N4 | **`container` and Linux.** Per-job internal network with the proxy as the only route and no resolver but the proxy's; ICMP refused; nftables/pasta notes; runbook. | M | yes | C14 "N4": no route and no resolver but the proxy; ICMP refused; the Linux one-command install documents the equivalent. |
 
 Order with ADR 0014: **S1a → S1b → S2 → S1c → S3 → N1 → N2 → S4 → N3 → S5 → S6 → N4.** N1 does not need slots;
@@ -262,13 +277,15 @@ N2 needs the slot uids final (S1b).
 ## Questions for the owner
 
 1. **Default mode for new projects after the trial sprint.** Recommendation: `enforce` for console-tracker projects,
-   `report` for GitHub-Issues projects, per project in Settings › Team.
+   `report` for GitHub-Issues projects, per project in Settings › Team; but switch all projects of one Mac together,
+   since a `report` job beside an `enforce` job opens it (RR28).
 2. **Research tasks under `enforce`.** WebFetch to an unlisted host fails; recommendation: accept, add hosts from
    the Needs-you row; WebSearch keeps working.
 3. **The SNI check (N3)**: recommendation yes, else an allowed CDN is an open front.
 4. **What the filter leaves open on the Mac** (RR25: DNS, ICMP, system services that connect under their own uid,
    loopback relays). Nothing reasonable closes them without containers. Recommendation: accept for your own
-   projects, named in the threat model; untrusted work goes to the `container` backend (N4).
+   projects, named in the threat model; untrusted work goes to the `container` backend (N4, whose Linux part is
+   still entirely unproven).
 5. **GitHub Actions dispatch never enforces** (the two settings exclude each other). Recommendation: say so on both.
 
 ## Consequences
@@ -279,4 +296,4 @@ N2 needs the slot uids final (S1b).
   the claim, `markDispatched` and the OIDC exchange gain one capability term; two 422s keep `enforce` and `actions`
   apart.
 - The install gains one root-owned anchor file, one status file and one LaunchDaemon; `assertAllowedPaths` grows.
-- C14's rows RR25, RR26, RR29 are the recorded residuals; the runbook lists what N2 found open.
+- C14's rows RR25, RR26, RR28, RR29 are the recorded residuals; the runbook lists what N2 found open.
