@@ -373,11 +373,12 @@ test.describe('Settings › App', () => {
     test.skip(testInfo.project.name !== 'iphone', 'the iPhone Safari agent');
     await page.goto('/settings');
     await expect(page.getByTestId('push-section')).toBeVisible();
-    // #1531: the rows' kickers, in order — App opens the device group, Notifications follows it.
+    // #1531: the rows' kickers, in order — App opens the device group, Notifications follows it. #1544: the device
+    // group is first on the phone, so GitHub's kicker now follows Notifications instead of leading App.
     const titles = await page.locator('h3.tc-kicker').allTextContents();
     const at = (title: string): number => titles.map((text) => text.trim()).indexOf(title);
-    expect(at(ru('settings.app.title'))).toBe(at(ru('settings.gh.title')) + 1);
     expect(at(ru('push.title'))).toBe(at(ru('settings.app.title')) + 1);
+    expect(at(ru('settings.gh.title'))).toBe(at(ru('push.title')) + 1);
     await expect(page.getByTestId('install-entry-chip')).toHaveText(ru('settings.app.chipOff'));
     await expect(page.getByTestId('push-install-guide')).toHaveCount(0);
 
