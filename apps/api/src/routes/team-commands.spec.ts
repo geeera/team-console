@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test';
 import { OwnWritesRepo } from '@worker/db';
 import {
+  DEFAULT_FREEZE_DAYS,
   OWNER_ACCOUNT_ID,
   isProblemDetails,
   problemSlugOf,
@@ -65,6 +66,11 @@ interface Harness {
   afterCall?: (call: GitHubCall) => void | Promise<void>;
   /** GitHub's answer to a call instead of the fake's, when it returns one. */
   replyTo?: ((call: GitHubCall) => Response | undefined) | undefined;
+  /**
+   * #1545: project.yml reads GitHub answers before it starts failing with a 500 (the run log's own read stays whole,
+   * so only the sprint's freeze-days read fails); unset, every read is answered.
+   */
+  projectYmlReadsBeforeFailure?: number;
 }
 
 function toRequest(call: GitHubCall): Request {
@@ -95,6 +101,12 @@ function harness(labels: string[] = ['team:run-log'], author: string = OWNER.log
   });
   const stub = stubGitHub(async (call) => {
     if (call.url.pathname === `/repos/${REPO}/contents/.product-team/project.yml`) {
+      if (h.projectYmlReadsBeforeFailure !== undefined) {
+        if (h.projectYmlReadsBeforeFailure <= 0) {
+          return json(500, { message: 'Server Error' });
+        }
+        h.projectYmlReadsBeforeFailure -= 1;
+      }
       return json(200, {
         type: 'file',
         encoding: 'base64',
@@ -718,6 +730,7 @@ describe('a console-tracker project: the state is team_state (#738), and Run now
     await env.DB.batch([
       env.DB.prepare(`DELETE FROM team_state WHERE project_slug = 'tc'`),
       env.DB.prepare(`DELETE FROM project_spend WHERE project_slug = 'tc'`),
+      env.DB.prepare(`DELETE FROM sprints WHERE project_slug = 'tc'`),
     ]);
   });
 
@@ -749,6 +762,25 @@ describe('a console-tracker project: the state is team_state (#738), and Run now
     expect(body.sprint).toBeNull();
     expect(body.progress).toBeNull();
     expect(body.calendar).toMatchObject({ nextTitle: 'Sprint 01' });
+  });
+
+  it('keeps the tracker’s sprint with the default freeze days when project.yml cannot be read (#1545)', async () => {
+    await env.DB.prepare(
+      `INSERT INTO sprints (project_slug, number, title, title_key, due_on, state, description, created_at)
+       VALUES ('tc', 1, 'Sprint 01', 'sprint 01', '2026-10-14', 'open', '', '2026-09-30T00:00:00.000Z')`,
+    ).run();
+    const h = harness();
+    h.projectYmlReadsBeforeFailure = 1;
+    const body = await status(h);
+    expect(body.sprint).toMatchObject({
+      number: 1,
+      title: 'Sprint 01',
+      due: '2026-10-14',
+      freeze: { from: '2026-10-12', to: '2026-10-14' },
+    });
+    expect(body.calendar).toMatchObject({ freezeDays: DEFAULT_FREEZE_DAYS });
+    // The default came from the failed read, not from a file that names none.
+    expect(h.logs.some((line) => line.includes('tracker sprint with the default freeze days'))).toBe(true);
   });
 
   it('the owner’s pause from the console reads paused by the owner, with when, and Run now is 409 run-paused', async () => {

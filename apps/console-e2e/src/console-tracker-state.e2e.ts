@@ -8,7 +8,7 @@ import { createItem, createSprint, switchToConsoleTracker } from './support/trac
 /**
  * One state per console-tracker project (#1545, UX audit S10): All projects, Questions, the commands pane and the
  * board say the same thing about a project whose team runs on runners. The stack has no runner, so the team is
- * "no runner" everywhere and never «В работе»; the pane offers the board instead of routine-token setup; Move demo
+ * "no runner" everywhere and never "at work"; the pane offers the board instead of routine-token setup; Move demo
  * writes the tracker's sprint; the board shows a task by its key and without a tier mark until it is sized.
  */
 
@@ -18,7 +18,7 @@ const DUE = addDays(TODAY, 9);
 let task = 0;
 
 const dialog = (page: Page) => page.getByRole('alertdialog');
-/** The kit DatePicker's typed form (#307): `ДД.ММ.ГГГГ`. */
+/** The kit DatePicker's typed form (#307): day.month.year. */
 const shown = (day: string): string => day.split('-').reverse().join('.');
 
 async function typeDate(field: Locator, day: string): Promise<void> {
@@ -47,7 +47,7 @@ test.beforeAll(async ({ stack }, testInfo) => {
   }
 });
 
-test('All projects says the team has no runner, not «В работе» (P1-1)', async ({ page }) => {
+test('All projects says the team has no runner, not at work (P1-1)', async ({ page }) => {
   await page.goto('/overview');
   const tile = page.locator(`[data-testid="overview-row"][data-project="${SLUG}"]`);
   await expect(tile.getByTestId('team')).toHaveText(ru('overview.team.no-runner'));
@@ -55,14 +55,15 @@ test('All projects says the team has no runner, not «В работе» (P1-1)',
   await expectAccessible(page, 'All projects with a console-tracker project');
 });
 
-test('Questions with nothing waiting names the missing runner, never «Команды работают» (P1-1)', async ({
+test('Questions with nothing waiting names the missing runner, never the teams-at-work hint (P1-1)', async ({
   page,
 }) => {
   await page.goto(`/p/${SLUG}/questions`);
   const empty = page.getByTestId('empty');
   await expect(empty).toHaveAttribute('data-health', 'noRunner');
   await expect(empty).toContainText(ru('questions.empty.noRunnerTitle'));
-  await expect(empty).not.toContainText('Команды работают');
+  await expect(empty).not.toContainText(ru('needsYou.emptyHint'));
+  await expect(empty).not.toContainText(ru('questions.empty.hint'));
   await expect(empty.getByTestId('empty-hold-action')).toHaveAttribute('href', '/settings/runners');
   await expectAccessible(page, 'Questions of a console-tracker project without a runner');
 });
@@ -91,7 +92,9 @@ test('Move demo writes the tracker sprint’s demo day (P1-3)', async ({ page, s
   await typeDate(field, moved);
   await dialog(page).locator('.tc-confirm__ok').click();
   await expect(dialog(page)).toHaveCount(0);
-  await expect(page.locator('.cp-result')).toContainText('Демо Sprint 01 перенесено на');
+  await expect(page.locator('.cp-result')).toContainText(
+    ru('commands.demo.done', { sprint: 'Sprint 01', date: '' }).trim(),
+  );
 
   const api = await apiClient(stack);
   try {

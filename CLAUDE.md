@@ -724,6 +724,20 @@ card (`isCommandsShortcut`, shared with the space) opens it for that card, closi
 `OverviewProjectReadDto.snooze` (D1, `snoozeOf`) feeds the card's struck-bell line and is pushed into
 `ProjectsStore.applySnooze`, which the cards then read, so a snooze changed from the panel shows at once.
 
+One state per console-tracker project (#1545, UX audit S10): on `tracker = 'console'` the overview row is
+`consoleTrackerRowOf` → `buildTrackerOverviewRow`, D1 only and no GitHub subrequest (the tracker's current sprint with
+`SprintsRepo.workCountsOf`, the D1 inbox, `team_state`), and `team/status` takes the tracker sprint
+(`trackerSprintPlanOf`; `sprint.freeze_days` from project.yml, `DEFAULT_FREEZE_DAYS` when that read fails; the overview
+shows no freeze and uses the default) instead of milestones. Both carry `consoleTeam {activity, runnerAvailability}`
+(`console-team.ts` of `@shared/contracts`: `working` while `team_state.orchestrate_run_id` is set; absent on a GitHub or
+cutover project, so old payloads pass), and every screen words the team through `teamShownStateOf` — exhaustive over
+`RunnerAvailability`, so only a ready runner with a run on is «В работе»: the overview card and hero
+(`overviewTeamOf`), the commands pane's line and dot, and Questions' empty state (`teamHoldOf`). A cutover project keeps
+the run log's team state. The GitHub sprint commands answer 409 `sprint-on-console-tracker` there; Move demo is
+`PATCH …/sprints/:number {dueOn}` (`ItemsApi.updateSprintDueOn`). The commands pane shows no routine setup or rows on
+the console tracker, only the board's Runs and Settings › Team › Schedule; Needs-you setup rows always open
+`projectSetupRouteOf`.
+
 Repositories from GitHub (#194, ADR 0003 decisions 2(a)/6 as amended): `GET /api/v1/github/installation/repositories[?fresh=1]`
 (`routes/installation-repositories.ts`, a read mounted before the owner-only connection routes) → 403 `github-owner-not-connected`
 before any JWT when no owner is connected; the installation by `account.id` = the pinned `user_id` (`installationIdForAccount`,

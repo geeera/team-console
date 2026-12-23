@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import {
+  DEFAULT_FREEZE_DAYS,
   PAUSE_REASON_MAX_LENGTH,
   TEAM_SLOTS,
   isTeamSlot,
@@ -358,15 +359,15 @@ async function sprintStatusOrNull(
   trackerSlug: string | null,
   nowMs: number,
 ): Promise<SprintStatus | null> {
+  if (trackerSlug !== null) {
+    // #1545: a console-tracker project's sprint is the tracker's, the one its board shows; only the freeze days come
+    // from project.yml, and a failed read of it falls back to the default instead of hiding a sprint D1 holds.
+    const freezeDays = await trackerFreezeDaysOf(c, reads);
+    return trackerSprintStatusOf(
+      await trackerSprintReadOf(c.env.DB, trackerSlug, sprintToday(nowMs), freezeDays),
+    );
+  }
   try {
-    if (trackerSlug !== null) {
-      // #1545: a console-tracker project's sprint is the tracker's, the one its board shows; only the freeze days
-      // come from project.yml.
-      const freezeDays = freezeDaysOfFile(await reads.projectYmlFile());
-      return trackerSprintStatusOf(
-        await trackerSprintReadOf(c.env.DB, trackerSlug, sprintToday(nowMs), freezeDays),
-      );
-    }
     return await reads.sprintStatus();
   } catch (error: unknown) {
     if (!(error instanceof GitHubError)) {
@@ -377,6 +378,22 @@ async function sprintStatusOrNull(
       githubStatus: error.githubStatus,
     });
     return null;
+  }
+}
+
+/** `sprint.freeze_days` of project.yml, or `DEFAULT_FREEZE_DAYS` when GitHub does not answer the read. */
+async function trackerFreezeDaysOf(c: Context, reads: ProjectReads): Promise<number> {
+  try {
+    return freezeDaysOfFile(await reads.projectYmlFile());
+  } catch (error: unknown) {
+    if (!(error instanceof GitHubError)) {
+      throw error;
+    }
+    c.get('logger').warn('tracker sprint with the default freeze days', {
+      type: error.problem.type,
+      githubStatus: error.githubStatus,
+    });
+    return DEFAULT_FREEZE_DAYS;
   }
 }
 

@@ -97,8 +97,14 @@
   [title]="'questions.empty.' + hold + 'Title' | transloco"
   [description]="'questions.empty.' + hold + 'Body' | transloco"
 >
-  @if (hold === 'runnerOffline' || hold === 'noRunner') {
-  <a tc-button tc-state-action variant="primary" data-testid="empty-hold-action" routerLink="/settings/runners"
+  @if (hold === 'runnerPaused' || hold === 'runnerLimited' || hold === 'runnerOffline' || hold === 'noRunner')
+  {
+  <a
+    tc-button
+    tc-state-action
+    variant="primary"
+    data-testid="empty-hold-action"
+    routerLink="/settings/runners"
     >{{ 'questions.empty.openRunners' | transloco }}</a
   >
   } @else if (hold === 'budget') {

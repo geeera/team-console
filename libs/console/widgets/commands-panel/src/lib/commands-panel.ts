@@ -55,10 +55,11 @@ import {
   TEAM_SLOTS,
   teamShownStateOf,
   type SlotStatusDto,
+  type TeamShownState,
   type TeamSlot,
 } from '@shared/contracts';
 import { CommandsSetup, type SetupLine, type SetupView } from './commands-setup';
-import { CommandsStatus, type SprintFacts } from './commands-status';
+import { CommandsStatus, type SprintFacts, type StateDotTone } from './commands-status';
 import { ProjectBatch } from './project-batch';
 import { listOf, secretCommandOf, whenOf } from './when';
 
@@ -126,6 +127,34 @@ const PUSH_OFF: ReadonlySet<PushView> = new Set<PushView>([
  * result of the last command as a margin note at the top. The pane on a wide screen, the body of a sheet on the
  * phone (`mode`). Commands stay focusable when off and say why instead of acting.
  */
+/**
+ * The state line of an unpaused team (#1545), one key per shown state so a new one fails the build until worded.
+ * `paused` is a pause the runners saw before the status did; `failing`/`unknown` never come from a running state.
+ */
+const RUNNING_STATE_KEYS: Readonly<Record<TeamShownState, string>> = {
+  running: 'commands.status.running',
+  idle: 'commands.status.idle',
+  paused: 'commands.status.ownerNoTime',
+  failing: 'commands.status.team',
+  unknown: 'commands.status.running',
+  'runner-paused': 'commands.status.runnerPaused',
+  'runner-limited': 'commands.status.runnerLimited',
+  'runner-offline': 'commands.status.runnerOffline',
+  'no-runner': 'commands.status.noRunner',
+};
+
+const RUNNING_DOT_TONES: Readonly<Record<TeamShownState, StateDotTone>> = {
+  running: 'success',
+  unknown: 'success',
+  idle: 'neutral',
+  paused: 'warning',
+  failing: 'warning',
+  'runner-paused': 'warning',
+  'runner-limited': 'warning',
+  'runner-offline': 'warning',
+  'no-runner': 'warning',
+};
+
 @Component({
   selector: 'tc-commands-panel',
   imports: [
@@ -228,18 +257,17 @@ export class CommandsPanel {
     }
     if (status.state === 'running') {
       // #1545: an unpaused console-tracker team is worded as its board words it, never «at work» while idle.
-      switch (teamShownStateOf('running', status.consoleTeam)) {
-        case 'idle':
-          return this.t('commands.status.idle');
-        case 'runner-offline':
-          return this.t('commands.status.runnerOffline');
-        case 'no-runner':
-          return this.t('commands.status.noRunner');
-        default:
-          return this.t('commands.status.running');
-      }
+      return this.t(RUNNING_STATE_KEYS[teamShownStateOf('running', status.consoleTeam)]);
     }
     return this.t('commands.status.team');
+  });
+  /** #1571: the state dot's tone follows the words — green only while the team is at work. */
+  protected readonly dotTone = computed<StateDotTone>(() => {
+    const status = this.status();
+    if (status === null || status.state !== 'running') {
+      return 'success';
+    }
+    return RUNNING_DOT_TONES[teamShownStateOf('running', status.consoleTeam)];
   });
 
   /** Why Pause / Resume is off. Run now writes nothing to GitHub, so only these need the owner connection. */

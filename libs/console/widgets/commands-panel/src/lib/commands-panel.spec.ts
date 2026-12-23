@@ -187,6 +187,8 @@ describe('CommandsPanel', () => {
     expect(root.querySelector('[data-testid="setup-card"]')).toBeNull();
     expect(root.querySelector('[data-slot]')).toBeNull();
     expect(text(root.querySelector('[data-testid="team-state"]'))).toBe('Не работает: прогон не запущен');
+    // #1571: never the green «at work» dot beside an idle team.
+    expect(root.querySelector('[data-testid="team-state-dot"]')?.classList).toContain('cp-dot--neutral');
     expect(root.querySelector('[data-testid="tracker-board-runs"]')?.getAttribute('href')).toBe(
       '/p/tc/board?tab=runs',
     );
@@ -198,6 +200,21 @@ describe('CommandsPanel', () => {
     expect(pause.getAttribute('aria-disabled')).toBeNull();
     expect(text(root.querySelector('.cmd__hint'))).toContain('Раннеры не будут брать задания');
   });
+
+  it.each([
+    ['paused', 'Стоит: раннер на паузе'],
+    ['limited', 'Стоит: раннер упёрся в лимит аккаунта'],
+  ] as const)(
+    '#1545: a console-tracker team whose runners are %s is not «В работе», with an amber dot',
+    async (runnerAvailability, words) => {
+      const { root } = await render(
+        status({ consoleTeam: { activity: 'working', runnerAvailability } }),
+        'console',
+      );
+      expect(text(root.querySelector('[data-testid="team-state"]'))).toBe(words);
+      expect(root.querySelector('[data-testid="team-state-dot"]')?.classList).toContain('cp-dot--paused');
+    },
+  );
 
   it('#1545: a console-tracker team without a runner online is not «В работе»', async () => {
     const { root } = await render(

@@ -18,6 +18,8 @@ export const TEAM_SHOWN_TONES: Readonly<Record<TeamShownState, ChipTone>> = {
   failing: 'danger',
   unknown: 'warning',
   idle: 'neutral',
+  'runner-paused': 'warning',
+  'runner-limited': 'warning',
   'runner-offline': 'warning',
   'no-runner': 'warning',
 };

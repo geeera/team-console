@@ -574,6 +574,7 @@ export class QuestionList implements AnswerQueueSource {
       case 'noRunner':
         return 'offline';
       case 'idle':
+      case 'runnerLimited':
         return 'clock';
       default:
         return 'pause';

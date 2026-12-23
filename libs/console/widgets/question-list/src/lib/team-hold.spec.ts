@@ -18,6 +18,11 @@ describe('teamHoldOf on the console tracker (#1545)', () => {
       'runnerOffline',
     );
     expect(teamHoldOf('running', { activity: 'idle', runnerAvailability: 'none' })).toBe('noRunner');
+    expect(teamHoldOf('running', { activity: 'working', runnerAvailability: 'paused' })).toBe('runnerPaused');
+    expect(teamHoldOf('running', { activity: 'working', runnerAvailability: 'limited' })).toBe(
+      'runnerLimited',
+    );
+    expect(teamHoldOf('running', { activity: 'working', runnerAvailability: 'team-paused' })).toBe('paused');
   });
 
   it('holds nothing while a run is on with a runner to take it, and a pause stays a pause', () => {

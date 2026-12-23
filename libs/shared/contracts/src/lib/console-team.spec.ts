@@ -1,3 +1,4 @@
+import { RUNNER_AVAILABILITIES } from './job';
 import { isConsoleTeamDto, isOptionalConsoleTeamDto, teamShownStateOf } from './console-team';
 
 describe('isConsoleTeamDto (#1545)', () => {
@@ -39,5 +40,21 @@ describe('teamShownStateOf (#1545)', () => {
     );
     expect(teamShownStateOf('running', { activity: 'idle', runnerAvailability: 'ready' })).toBe('idle');
     expect(teamShownStateOf('running', { activity: 'working', runnerAvailability: 'ready' })).toBe('running');
+  });
+
+  it.each([
+    ['paused', 'runner-paused'],
+    ['limited', 'runner-limited'],
+    ['team-paused', 'paused'],
+  ] as const)('never says «at work» while every runner is %s', (runnerAvailability, shown) => {
+    expect(teamShownStateOf('running', { activity: 'working', runnerAvailability })).toBe(shown);
+  });
+
+  it('words every runner availability, and only a ready one as «at work»', () => {
+    const working = RUNNER_AVAILABILITIES.filter(
+      (runnerAvailability) =>
+        teamShownStateOf('running', { activity: 'working', runnerAvailability }) === 'running',
+    );
+    expect(working).toEqual(['ready']);
   });
 });

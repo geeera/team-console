@@ -38,12 +38,23 @@ export function isOptionalConsoleTeamDto(value: unknown): value is ConsoleTeamDt
 }
 
 /**
- * How the console words a team (#1545): the team's run state, refined for a console-tracker team that is not paused —
- * `runner-offline` when its runners exist but none is online, `no-runner` when none may serve it, `idle` when no
- * console run is on. A GitHub-tracker team, or a paused, failing or unknown one, keeps its own state.
+ * How the console words a team (#1545): the team's run state, refined for a console-tracker team that is not paused by
+ * every value of `runnerAvailability`, as the board's availability line words it — `runner-paused` while every online
+ * runner is paused, `runner-limited` while the account's limits hold them all at zero, `runner-offline` when its runners
+ * exist but none is online, `no-runner` when none may serve it, `paused` when the runners see the team paused (a pause
+ * the state has not caught up with yet), and with a runner ready, `running` or `idle` by whether a console run is on.
+ * A GitHub-tracker team, or a paused, failing or unknown one, keeps its own state.
  */
 export type TeamShownState =
-  'running' | 'paused' | 'failing' | 'unknown' | 'idle' | 'runner-offline' | 'no-runner';
+  | 'running'
+  | 'paused'
+  | 'failing'
+  | 'unknown'
+  | 'idle'
+  | 'runner-paused'
+  | 'runner-limited'
+  | 'runner-offline'
+  | 'no-runner';
 
 export function teamShownStateOf(
   state: 'running' | 'paused' | 'failing' | 'unknown',
@@ -52,11 +63,24 @@ export function teamShownStateOf(
   if (state !== 'running' || consoleTeam === null || consoleTeam === undefined) {
     return state;
   }
-  if (consoleTeam.runnerAvailability === 'none') {
-    return 'no-runner';
+  const availability = consoleTeam.runnerAvailability;
+  switch (availability) {
+    case 'ready':
+      return consoleTeam.activity === 'working' ? 'running' : 'idle';
+    case 'team-paused':
+      return 'paused';
+    case 'paused':
+      return 'runner-paused';
+    case 'limited':
+      return 'runner-limited';
+    case 'offline':
+      return 'runner-offline';
+    case 'none':
+      return 'no-runner';
+    default: {
+      // A new availability must be worded here before it builds.
+      const unhandled: never = availability;
+      return unhandled;
+    }
   }
-  if (consoleTeam.runnerAvailability === 'offline') {
-    return 'runner-offline';
-  }
-  return consoleTeam.activity === 'working' ? 'running' : 'idle';
 }

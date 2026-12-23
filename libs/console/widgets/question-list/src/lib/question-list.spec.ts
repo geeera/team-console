@@ -772,6 +772,18 @@ describe('QuestionList', () => {
           'у проекта нет раннера',
           '/settings/runners',
         ],
+        [
+          { activity: 'working', runnerAvailability: 'paused' },
+          'runnerPaused',
+          'раннер на паузе',
+          '/settings/runners',
+        ],
+        [
+          { activity: 'working', runnerAvailability: 'limited' },
+          'runnerLimited',
+          'раннер упёрся в лимит',
+          '/settings/runners',
+        ],
       ] as const;
       for (const [consoleTeam, health, words, href] of cases) {
         team.status.set({ state: 'running', consoleTeam } as TeamStatusDto);

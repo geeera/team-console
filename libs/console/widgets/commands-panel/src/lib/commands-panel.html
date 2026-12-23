@@ -43,6 +43,7 @@
       [stateText]="stateText()"
       [sprintFacts]="sprintFacts()"
       [paused]="paused()"
+      [dotTone]="dotTone()"
       [refreshOff]="store.refreshing() || isOffline()"
       [refreshing]="store.refreshing()"
       (refresh)="refresh()"
@@ -81,7 +82,8 @@
             {{ (paused() ? 'commands.resume.title' : 'commands.pause.title') | transloco }}
           </p>
           <p class="cmd__hint" [id]="id + '-team-hint'">
-            {{ (paused() ? 'commands.resume.' : 'commands.pause.') + (isTracker() ? 'hintTracker' : 'hint') | transloco }}
+            {{ (paused() ? 'commands.resume.' : 'commands.pause.') + (isTracker() ? 'hintTracker' : 'hint') |
+            transloco }}
           </p>
           @if (pauseWhy(); as why) {
           <p class="cmd__why" [id]="id + '-team-why'" data-testid="team-why">
@@ -119,9 +121,9 @@
           <p class="cmd__title">{{ 'commands.tracker.title' | transloco }}</p>
           <p class="cmd__hint" [id]="id + '-tracker-hint'">{{ 'commands.tracker.hint' | transloco }}</p>
           <p class="cmd__fix">
-            <a data-testid="tracker-schedule" [routerLink]="teamSettingsUrl()">{{
-              'commands.tracker.schedule' | transloco
-            }}</a>
+            <a data-testid="tracker-schedule" [routerLink]="teamSettingsUrl()"
+              >{{ 'commands.tracker.schedule' | transloco }}</a
+            >
           </p>
         </div>
         <a
