@@ -10,3 +10,18 @@ describe('teamHoldOf', () => {
     expect(teamHoldOf(undefined)).toBeNull();
   });
 });
+
+describe('teamHoldOf on the console tracker (#1545)', () => {
+  it('names an idle team and missing or offline runners, never «at work»', () => {
+    expect(teamHoldOf('running', { activity: 'idle', runnerAvailability: 'ready' })).toBe('idle');
+    expect(teamHoldOf('running', { activity: 'working', runnerAvailability: 'offline' })).toBe(
+      'runnerOffline',
+    );
+    expect(teamHoldOf('running', { activity: 'idle', runnerAvailability: 'none' })).toBe('noRunner');
+  });
+
+  it('holds nothing while a run is on with a runner to take it, and a pause stays a pause', () => {
+    expect(teamHoldOf('running', { activity: 'working', runnerAvailability: 'ready' })).toBeNull();
+    expect(teamHoldOf('paused-by-owner', { activity: 'idle', runnerAvailability: 'none' })).toBe('paused');
+  });
+});

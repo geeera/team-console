@@ -376,8 +376,15 @@
       "failingBody": "Kilka jobów z rzędu zakończyło się błędem, więc zespół stanął. Sprawdź, co się zepsuło, a potem go wznów.",
       "budgetTitle": "Brak pytań: budżet miesiąca się wyczerpał",
       "budgetBody": "Zespół stoi do następnego miesiąca. Zwiększ budżet albo kontynuuj pracę w tym miesiącu.",
+      "idleTitle": "Brak pytań: zespół teraz nie pracuje",
+      "idleBody": "Żaden przebieg nie trwa, więc nowe pytania nie przyjdą. Uruchom zespół na tablicy, gdy będziesz gotowy.",
+      "runnerOfflineTitle": "Brak pytań: runner jest offline",
+      "runnerOfflineBody": "Bez runnera online zespół nie bierze zadań. Sprawdź runnera na komputerze, na którym jest zainstalowany.",
+      "noRunnerTitle": "Brak pytań: projekt nie ma runnera",
+      "noRunnerBody": "Zespół nie ma na czym pracować: podłącz runnera albo pozwól istniejącemu obsługiwać ten projekt.",
       "openRuns": "Otwórz joby zespołu",
-      "openLimits": "Otwórz limity"
+      "openLimits": "Otwórz limity",
+      "openRunners": "Otwórz runnery"
     }
   },
   "answer": {
@@ -1219,7 +1226,10 @@
       "running": "Pracuje",
       "paused": "Wstrzymano",
       "failing": "Awaria",
-      "unknown": "Status nieznany"
+      "unknown": "Status nieznany",
+      "idle": "Nie pracuje",
+      "runner-offline": "Runner offline",
+      "no-runner": "Brak runnera"
     },
     "demo": "demo {{date}}",
     "noSprint": "Brak bieżącego sprintu",

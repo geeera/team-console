@@ -376,8 +376,15 @@
       "failingBody": "Several jobs in a row ended in an error, so the team stopped. See what broke, then resume it.",
       "budgetTitle": "No questions: this month's budget is used up",
       "budgetBody": "The team stands still until next month. Raise the budget or continue this month.",
+      "idleTitle": "No questions: the team is not working right now",
+      "idleBody": "No run is on, so no new questions will come. Start the team on the board when you are ready.",
+      "runnerOfflineTitle": "No questions: the runner is offline",
+      "runnerOfflineBody": "Without a runner online the team takes no jobs. Check the runner on the machine it is installed on.",
+      "noRunnerTitle": "No questions: the project has no runner",
+      "noRunnerBody": "The team has nothing to work on: connect a runner or let an existing one serve this project.",
       "openRuns": "Open team jobs",
-      "openLimits": "Open limits"
+      "openLimits": "Open limits",
+      "openRunners": "Open runners"
     }
   },
   "answer": {
@@ -1219,7 +1226,10 @@
       "running": "Running",
       "paused": "Paused",
       "failing": "Failing",
-      "unknown": "Status unknown"
+      "unknown": "Status unknown",
+      "idle": "Not working",
+      "runner-offline": "Runner offline",
+      "no-runner": "No runner"
     },
     "demo": "demo {{date}}",
     "noSprint": "No current sprint",

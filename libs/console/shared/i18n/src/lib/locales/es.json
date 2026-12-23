@@ -376,8 +376,15 @@
       "failingBody": "Varios jobs seguidos terminaron con error y el equipo se detuvo. Revise qué falló y luego reanúdelo.",
       "budgetTitle": "No hay preguntas: el presupuesto del mes se ha agotado",
       "budgetBody": "El equipo queda detenido hasta el mes que viene. Aumente el presupuesto o continúe este mes.",
+      "idleTitle": "Sin preguntas: el equipo no está trabajando ahora",
+      "idleBody": "No hay ninguna ejecución en marcha, así que no llegarán preguntas nuevas. Inicie el equipo en el tablero cuando esté listo.",
+      "runnerOfflineTitle": "Sin preguntas: el runner está desconectado",
+      "runnerOfflineBody": "Sin un runner conectado, el equipo no toma trabajos. Revise el runner en el equipo donde está instalado.",
+      "noRunnerTitle": "Sin preguntas: el proyecto no tiene runner",
+      "noRunnerBody": "El equipo no tiene con qué trabajar: conecte un runner o permita que uno existente atienda este proyecto.",
       "openRuns": "Abrir los jobs del equipo",
-      "openLimits": "Abrir límites"
+      "openLimits": "Abrir límites",
+      "openRunners": "Abrir runners"
     }
   },
   "answer": {
@@ -1219,7 +1226,10 @@
       "running": "En marcha",
       "paused": "En pausa",
       "failing": "Con fallos",
-      "unknown": "Estado desconocido"
+      "unknown": "Estado desconocido",
+      "idle": "Sin trabajar",
+      "runner-offline": "Runner desconectado",
+      "no-runner": "Sin runner"
     },
     "demo": "demo {{date}}",
     "noSprint": "Sin sprint actual",

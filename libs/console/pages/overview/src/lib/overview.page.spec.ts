@@ -271,6 +271,24 @@ describe('OverviewPage', () => {
     http.expectNone(isHeroRead);
   });
 
+  it('counts an idle or runnerless console-tracker team out of the hero and words it on its card (#1545)', async () => {
+    const idle: OverviewProjectDto = {
+      ...alpha,
+      slug: 'pp',
+      name: 'Private product',
+      setup: false,
+      consoleTeam: { activity: 'idle', runnerAvailability: 'offline' },
+    };
+    const { root, fixture } = await render([projectDto('alpha'), projectDto('pp')]);
+    await answer(fixture, { projects: [alpha, idle], merged: null, checkedAt: '2026-10-01T12:00:00Z' });
+
+    const hero = root.querySelector('[data-testid="overview-hero"]') as HTMLElement;
+    expect(heroFigure(hero, 'hero-running')).toBe('1');
+    const chip = tile(root, 'pp').querySelector('[data-testid="team"]') as HTMLElement;
+    expect(chip.dataset['team']).toBe('runner-offline');
+    expect(chip.textContent?.trim()).toBe('Раннер не в сети');
+  });
+
   it('asks for the overview in the device’s zone, so «today» is the owner’s day (#1299)', async () => {
     const { fixture } = await render([projectDto('alpha')]);
     const request = http.expectOne(isOverviewRead);

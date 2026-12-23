@@ -376,8 +376,15 @@
       "failingBody": "Vários jobs seguidos terminaram com erro e a equipe parou. Veja o que quebrou e depois retome-a.",
       "budgetTitle": "Nenhuma pergunta: o orçamento do mês acabou",
       "budgetBody": "A equipe fica parada até o próximo mês. Aumente o orçamento ou continue neste mês.",
+      "idleTitle": "Sem perguntas: a equipe não está trabalhando agora",
+      "idleBody": "Nenhuma execução está em andamento, então não virão novas perguntas. Inicie a equipe no quadro quando estiver pronto.",
+      "runnerOfflineTitle": "Sem perguntas: o runner está offline",
+      "runnerOfflineBody": "Sem um runner online, a equipe não pega tarefas. Verifique o runner na máquina em que ele está instalado.",
+      "noRunnerTitle": "Sem perguntas: o projeto não tem runner",
+      "noRunnerBody": "A equipe não tem com o que trabalhar: conecte um runner ou deixe um existente atender este projeto.",
       "openRuns": "Abrir os jobs da equipe",
-      "openLimits": "Abrir limites"
+      "openLimits": "Abrir limites",
+      "openRunners": "Abrir runners"
     }
   },
   "answer": {
@@ -1219,7 +1226,10 @@
       "running": "Em execução",
       "paused": "Em pausa",
       "failing": "Com falhas",
-      "unknown": "Status desconhecido"
+      "unknown": "Status desconhecido",
+      "idle": "Parada",
+      "runner-offline": "Runner offline",
+      "no-runner": "Sem runner"
     },
     "demo": "demo {{date}}",
     "noSprint": "Sem sprint atual",

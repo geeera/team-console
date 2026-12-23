@@ -3,21 +3,15 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   OverviewApi,
+  overviewTeamOf,
   spaceUrlOf,
+  TEAM_SHOWN_TONES,
   UnexpectedOverviewResponse,
   type OverviewProject,
 } from '@console/entities/project';
 import { demoDayOf } from '@console/entities/sprint';
 import { localDayOf, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { Chip, type ChipTone, List, ListRow } from '@console/shared/ui';
-import type { OverviewTeamState } from '@shared/contracts';
-
-const TEAM_TONE: Readonly<Record<OverviewTeamState, ChipTone>> = {
-  running: 'success',
-  paused: 'neutral',
-  failing: 'danger',
-  unknown: 'warning',
-};
 
 type ReadProject = Extract<OverviewProject, { readonly kind: 'read' }>;
 
@@ -53,8 +47,8 @@ type TeamsState =
                     {{ 'overview.noSprint' | transloco }}
                   }
                 </span>
-                <tc-chip tc-row-trailing dot [tone]="toneOf(project.team)" data-testid="caught-up-team">{{
-                  'overview.team.' + project.team | transloco
+                <tc-chip tc-row-trailing dot [tone]="toneOf(project)" data-testid="caught-up-team">{{
+                  'overview.team.' + teamOf(project) | transloco
                 }}</tc-chip>
               </tc-list-row>
             }
@@ -107,8 +101,12 @@ export class CaughtUpTeams {
     return localDayOf(demoDayOf(dueOn), this.lang());
   }
 
-  protected toneOf(team: OverviewTeamState): ChipTone {
-    return TEAM_TONE[team];
+  protected teamOf(project: ReadProject): string {
+    return overviewTeamOf(project);
+  }
+
+  protected toneOf(project: ReadProject): ChipTone {
+    return TEAM_SHOWN_TONES[overviewTeamOf(project)];
   }
 
   private async load(): Promise<void> {

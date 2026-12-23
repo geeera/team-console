@@ -376,8 +376,15 @@
       "failingBody": "Mehrere Jobs hintereinander endeten mit einem Fehler, daher hat das Team angehalten. Sehen Sie nach, was kaputt ist, und setzen Sie es dann fort.",
       "budgetTitle": "Keine Fragen: Das Monatsbudget ist aufgebraucht",
       "budgetBody": "Das Team steht bis zum nächsten Monat. Erhöhen Sie das Budget oder machen Sie in diesem Monat weiter.",
+      "idleTitle": "Keine Fragen: Das Team arbeitet gerade nicht",
+      "idleBody": "Es läuft kein Durchlauf, daher kommen keine neuen Fragen. Starten Sie das Team auf dem Board, wenn Sie bereit sind.",
+      "runnerOfflineTitle": "Keine Fragen: Der Runner ist offline",
+      "runnerOfflineBody": "Ohne einen Runner online nimmt das Team keine Aufträge an. Prüfen Sie den Runner auf dem Rechner, auf dem er installiert ist.",
+      "noRunnerTitle": "Keine Fragen: Das Projekt hat keinen Runner",
+      "noRunnerBody": "Das Team hat nichts, womit es arbeiten kann: Verbinden Sie einen Runner oder lassen Sie einen vorhandenen dieses Projekt bedienen.",
       "openRuns": "Team-Jobs öffnen",
-      "openLimits": "Limits öffnen"
+      "openLimits": "Limits öffnen",
+      "openRunners": "Runner öffnen"
     }
   },
   "answer": {
@@ -1219,7 +1226,10 @@
       "running": "Läuft",
       "paused": "Pausiert",
       "failing": "Fehler",
-      "unknown": "Status unbekannt"
+      "unknown": "Status unbekannt",
+      "idle": "Arbeitet nicht",
+      "runner-offline": "Runner offline",
+      "no-runner": "Kein Runner"
     },
     "demo": "Demo {{date}}",
     "noSprint": "Kein aktueller Sprint",
