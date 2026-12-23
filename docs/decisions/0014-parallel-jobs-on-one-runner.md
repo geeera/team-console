@@ -1,17 +1,17 @@
 # 0014 — Parallel jobs on one runner (3–4 jobs at once on the owner's Mac)
 
 Status: proposed (owner request on #1554, 2026-12-23: 3–4 team jobs at the same time on the Mac, chat and parallel
-tasks together; a team decision under `reference/decision-policy.md`. Design only, reviewed by SECURITY together
-with the threat model update the security agent writes next). Date: 2026-12-23. Amends [ADR 0006](0006-console-source-of-truth.md)
-"Runner and job queue" (`max_concurrency = 1` on the `user` backend), the one-slot reasoning in the context of
-[ADR 0010](0010-console-driven-orchestration.md) decision 1 and [ADR 0011](0011-pm-chat.md) decision 2, and the
-#1326 amendment of [ADR 0008](0008-multi-tenant-console.md) (the limit policy gains a priority band and a forecast).
-Threat model rows touched (updated by the security agent, not here): C3 "a job on a concurrent slot reads another
-job's token", C4, "Dedicated macOS user for jobs", RR6, RR10, RR11. Companion: [ADR 0015](0015-outbound-network-limits-for-jobs.md).
+tasks together; a team decision under `reference/decision-policy.md`. Design only; reviewed by SECURITY as component
+**C14** of `docs/security/309-threat-model.md` with residuals RR24–RR29, whose findings are worked in below). Date:
+2026-12-23. Amends [ADR 0006](0006-console-source-of-truth.md) "Runner and job queue" (`max_concurrency = 1` on the
+`user` backend), the one-slot reasoning in the context of [ADR 0010](0010-console-driven-orchestration.md) decision 1
+and [ADR 0011](0011-pm-chat.md) decision 2, and the #1326 amendment of [ADR 0008](0008-multi-tenant-console.md) (the
+limit policy gains a priority band and a forecast). Companion: [ADR 0015](0015-outbound-network-limits-for-jobs.md).
 
 Marks: **Verified** = read in code on `dev` `2120fd31` (file:line) or shown by a command or experiment on the owner's
-Mac on 2026-12-23 (throwaway, in a scratch directory, the installed runner untouched); **Documented (source)** = a
-vendor page or man page read that day; **Assumed** = not checked, with how and in which slice.
+Mac on 2026-12-23 (throwaway, in a scratch directory, the installed runner untouched; "C14" names a check the security
+review made); **Documented (source)** = a vendor page or man page read that day; **Assumed** = not checked, with how
+and in which slice.
 
 ## Context
 
@@ -20,7 +20,7 @@ The runner takes one job at a time: `enrol` declares `capabilities.maxConcurrenc
 `apps/runner/src/jobs/loop.ts:154-250`), and the `user` backend assumes one job user: before and after every job it
 runs `pkill -9 -u _tcjob` and refuses to start while any `_tcjob` process remains (**Verified**
 `apps/runner/src/backends/user.ts:195-218`, `apps/runner/bin/job-exec:21`). The threat model says why:
-"Concurrency above 1 needs a uid per slot or L4" (**Verified** `docs/security/309-threat-model.md:134, 406`).
+"Concurrency above 1 needs a uid per slot or L4" (**Verified** `docs/security/309-threat-model.md`, C3 row 6).
 
 The Mac: macOS 26.3, 10 cores, 32 GiB, ~264 GB free (**Verified** `sw_vers`, `sysctl hw.ncpu hw.memsize`).
 
@@ -32,121 +32,137 @@ entitled concurrency (`free` 1, `team` 3, override `entitlements.max_concurrency
 readings (`DEFAULT_LIMIT_POLICY`: 4 sessions under 50 %, 2 under 75 %, 1 under 90 %, 0 above — **Verified**
 `libs/shared/contracts/src/lib/runner-limits.ts:230-236`), and the order `priority DESC, created_at` (**Verified**
 `libs/worker/db/src/lib/jobs/jobs.repo.ts:858`). `chat` is the one kind with priority 2 (**Verified**
-`libs/shared/contracts/src/lib/chat.ts:118-119`; every other enqueue passes 1: `apps/api/src/routes/jobs.ts:282`,
-`jobs/orchestration-start.ts:55`, `routes/pull-requests.ts:363`, `routes/design-revisions.ts:427`). The claim already
-joins the project's team config (`LEFT JOIN team_configs tc`, **Verified** `jobs.repo.ts:839`).
+`libs/shared/contracts/src/lib/chat.ts:118-119`; every other enqueue site passes 1). The claim already joins the
+project's team config (`LEFT JOIN team_configs tc`, **Verified** `jobs.repo.ts:839`).
 
 ## Decisions
 
-### 1. Isolation: one macOS user and group per slot, a shared read group
+### 1. Isolation: one macOS user and group per slot, everything a job reads inside its own root
 
 **Verified** by experiment: a process reads the environment of another process **of the same uid** (`ps -E`,
-`KERN_PROCARGS2`), can signal it and can read its 0700 directory; across uids `KERN_PROCARGS2` fails with EINVAL.
-So "chat beside a dev job on the one `_tcjob` uid" hands the chat job's `TC_JOB_TOKEN` and the subscription token
-to the repository code the dev job runs. That configuration is never offered.
+`KERN_PROCARGS2`), can signal it and can read its 0700 directory; across uids `KERN_PROCARGS2` fails with EINVAL,
+while arguments stay visible to every uid (C14), so no secret is ever in argv. "Chat beside a dev job on the one
+`_tcjob` uid" would hand the chat job's `TC_JOB_TOKEN` and the subscription token to the repository code the dev job
+runs; that configuration is never offered.
 
 | Option | Isolation between live jobs | Cost for a customer | Credential kinds (`CREDENTIAL_BACKENDS`, **Verified** `apps/runner/src/env/credential.ts:36-40`) |
 | ------ | --------------------------- | ------------------- | ------------------------------------------------------------------------------------------------ |
 | A. All slots as `_tcjob` | none (above) | — | `setup-token`, `api-key` |
-| **B. One uid + group per slot** | kernel: env, signals and files closed across slots; shared: loopback TCP, the resolver, the one runner process | the existing `sudo … install --yes`, no new software | `setup-token`, `api-key` |
+| **B. One uid + group per slot** | kernel: env, signals and files closed across slots; shared: loopback, DNS, system services, the one runner process | the existing `sudo … install --yes`, no new software | `setup-token`, `api-key` |
 | C. Containers (Docker Desktop, OrbStack, Apple `container`) | kernel plus network namespaces (loopback closed too), real memory and pid limits (**Verified** `apps/runner/src/backends/container.ts:139-142`) | a second product: OrbStack is free for personal use only (**Documented** docs.orbstack.dev/licensing); Docker Desktop is paid above 250 staff / $10M (**Documented** docs.docker.com); Apple `container` needs Apple silicon and macOS 26 and is **not installed** here (**Verified** `which container`); a daemon must be up when the LaunchDaemon starts (OrbStack's was not); Linux toolchain, no macOS-only work | `api-key`, `claude-config-dir` (a `setup-token` is refused) |
 | D. Seatbelt on one uid | **Verified**: file denies work, `(deny signal)` works, but no tried profile hides another process's environment without a flat `(deny sysctl-read)` that stops Node; `sandbox-exec` is deprecated (**Documented** man page) and a nested one fails (exit 71), so it collides with Claude Code's own sandbox | settings only | as A |
 | E. Several enrolled runners on one Mac | as B per runner | N enrolments, credentials, mirrors, cards, updates | as B |
 | F. A throwaway uid per job | as B | root (`dscl`) in the job path at every launch | as B |
 
-**Recommendation: B.** C stays the later L4 for the Mac and the path for Linux (owner question 5).
+**Recommendation: B.** It separates environments, signals and private files; it does not separate loopback, DNS,
+shared temp directories or system services — only L4 does (RR24, RR25). C stays the later L4 for the Mac and the path
+for Linux (owner question 5).
 
 **Design of B.**
 
 - *Names.* `_tcjob` stays slot 1 (an installed Mac is not rebuilt); slots 2..N are users `_tcjob2`…`_tcjobN`, each
-  with its own primary group of the same name; a new group `_tcjobs` holds every slot user and `_tcrunner`. Ids from
-  the installer's range 400–499 (**Verified** `apps/runner/src/install/install.ts:104, 372-382`); hidden, shell
-  `/usr/bin/false`, home `/var/empty`, no password (**Verified** lines 339-353, 397-402).
-- *How many slot users.* **Proposal: five**, created once at install (`RUNNER_SLOTS_MAX = 5`). The engineering reason:
-  a user needs root, so creating all the slots a project can ever use (`maxParallel.max` is 5) at the one admin step
-  means the console setting (section 6) never needs an admin again; a user that is never used costs a `dscl` record
-  and nothing else. The owner asked for 3–4 jobs; the number of *used* slots is the setting, default 1. Owner
-  question 4 asks whether five users is acceptable or four is preferred.
-- *Groups and modes.* `_tcrunner`'s primary group becomes `_tcjobs` (LaunchDaemon `GroupName`, **Verified**
-  `apps/runner/src/install/templates.ts:120-126`), so with umask 027 the mirror it fetches and the plugin it
-  extracts are readable by every slot and nobody else: home `_tcrunner:_tcjobs 0710`; `work/`, `plugin/`, `jobs/`
-  `0750`. A slot user has primary group `_tcjobN` and supplementary `_tcjobs`. Each `jobs/<id>` is
-  `_tcrunner:_tcjobN 1770`, its `sock/` `_tcrunner:_tcjobN 0750`, the socket 0660: slot 2 cannot enter slot 3's
-  root. A shared *primary* group would have let every slot into every sticky group-writable root; this is what the
-  per-slot group avoids.
+  with its own primary group of the same name; a group `_tcjobs` holds every slot user and `_tcrunner` and is used
+  for **traversal only**. Ids from the installer's range 400–499 (**Verified** `apps/runner/src/install/install.ts:104,
+  372-382`); hidden, shell `/usr/bin/false`, home `/var/empty`, no password (**Verified** lines 339-353, 397-402). An
+  account that already carries a slot's name is accepted only with the installer's id range, shell, home and group
+  and no unexpected group member; anything else stops the install (C14).
+- *How many slot users.* **Proposal: five**, created once at install (`RUNNER_SLOTS_MAX = 5`): a user needs root, so
+  creating every slot a project can ever use (`maxParallel.max` is 5) at the one admin step means the setting never
+  needs an admin again; an unused user costs a `dscl` record. The owner asked for 3–4 jobs; the number of *used*
+  slots is the console setting (default 1) under a host ceiling `install --slots N` (default 5) that the runner
+  clamps to, so a second owner or a stolen session cannot raise a host past what its admin allowed (C14). Owner
+  question 4.
+- *Nothing shared but traversal.* Every file a job reads is inside `jobs/<id>`, owned `_tcrunner:_tcjobN`: the
+  clone, a **copy of its own project's mirror** (`cp -c`: an APFS clone at no cost, **Verified** C14) and its own
+  plugin copy, the job's `managed-settings.json`, `sock/`. The shared `work/<slug>/mirror` becomes `_tcrunner` 0700,
+  so a slot no longer reads other projects' source (today every mirror is 0750 to the job group, **Verified**
+  `syncMirror`). Modes: home `_tcrunner:_tcjobs 0710`, `jobs/` 0710, `work/` and `plugin/` 0700, each `jobs/<id>`
+  1770 with that slot's group, `sock/` 0750, the socket 0660. `_tcjobs` therefore grants only the `x` on `home` and
+  `jobs/`; `_tcrunner`'s primary group stays `_tcjobs` (LaunchDaemon `GroupName`, **Verified**
+  `apps/runner/src/install/templates.ts:120-126`) so that it may `chgrp` to it; a shared *primary* group for the
+  slot users would have let every slot into every sticky root, hence the per-slot group.
 - *chown without root.* A non-root owner can `chgrp` only to a group it belongs to (**Verified**: `chgrp admin f1`
-  succeeds, `chgrp _www f1` → "you are not a member of group _www"). So `_tcrunner` is a supplementary member of
-  the five slot groups and `_tcjobs`: 7 groups under `kern.ngroups` 16 (**Verified**). Letting the slot user create
-  its own root would make it the owner of a sticky directory and able to delete `sock/`; rejected.
-- *Does launchd hand the daemon its supplementary groups?* `launchd.plist` documents `UserName`, `GroupName` and
-  `InitGroups` (**Documented** `man launchd.plist`); one forum report disputes the vector under some settings.
-  **Assumed** (slice S1b): `process.getgroups()` in the daemon holds the six job gids. `preflight` checks it at start
-  and refuses to claim otherwise, naming the fix (`install --yes`, then `bootout`/`bootstrap`).
-- *sudoers.* Today `_tcrunner ALL=(_tcjob) NOPASSWD: <prefix>/bin/job-exec` (**Verified** `templates.ts:65-74`).
-  It becomes one rule with an explicit Runas list, `_tcrunner ALL=(_tcjob, _tcjob2, _tcjob3, _tcjob4, _tcjob5)
-  NOPASSWD: /usr/local/lib/team-console-runner/bin/job-exec`, `Defaults:_tcrunner !use_pty, !lecture` kept,
-  `visudo -c` before the write kept (**Verified** `install.ts:434-437`). `%group` is legal there (**Documented**
-  `man sudoers`) but moves the authority to `dseditgroup`; rejected.
-- *job-exec's own check.* It already refuses uid 0 (**Verified** `apps/runner/src/backends/job-exec.ts:96-98`).
-  It additionally refuses to run unless `id -un` is one of the five fixed names compiled into the release
-  (`_tcjob`, `_tcjob2`…`_tcjob5`); `job-exec` is root-owned under the root-owned prefix, so the list cannot be edited
-  by `_tcrunner`, and it reads nothing from the runner's home (which, at 0710 with `config.json` 0600, it could not).
-- *Reap, sweep, preflight per slot.* `job-exec reap` is `pkill -9 -u "$uid"` of the user it runs as and `sweep`
-  removes that user's files from `/tmp`, `/private/var/tmp`, `/Users/Shared`, `/dev/shm` and its `/var/folders`
-  directories (**Verified** `bin/job-exec:21-31`): both act on one uid, so run as `_tcjobN` they act on slot N.
-  `UserBackend` becomes `SlotBackend(slot)`: `preflight(slot)` reaps slot N, requires no `_tcjobN` process, sweeps,
-  and wipes only the `jobs/<id>` roots whose gid is slot N's (the group is the slot marker). *Start-up recovery* runs
-  it for every installed slot before the first claim: sudo's children outlive the runner process, and launchd
-  restarts it within 30 s (**Verified** `templates.ts:108-110`).
+  succeeds, `chgrp _www f1` fails "not a member"). So `_tcrunner` is a supplementary member of the five slot groups
+  and `_tcjobs`: 7 groups under `kern.ngroups` 16 (**Verified**). The `chgrp -R` of a fresh mirror copy runs as
+  `_tcrunner` on a tree no job has touched yet — never as root, and never into a tree a job wrote (C14: a job can
+  hard-link files it does not own into its root).
+- *Does launchd hand the daemon its supplementary groups?* `InitGroups` is documented (**Documented** `man
+  launchd.plist`); **Assumed** (S1b) that `process.getgroups()` holds the six job gids; `preflight` checks it at
+  start and refuses to claim otherwise, naming the fix.
+- *sudoers.* `_tcrunner ALL=(_tcjob, _tcjob2, _tcjob3, _tcjob4, _tcjob5) NOPASSWD: /usr/local/lib/team-console-runner/bin/job-exec`
+  with `Defaults:_tcrunner !use_pty, !lecture` (today's one-user rule: **Verified** `templates.ts:65-74`), `visudo -c`
+  before the write (**Verified** `install.ts:434-437`); `%group` rejected (authority would move to `dseditgroup`).
+- *job-exec's own check.* It refuses uid 0 (**Verified** `apps/runner/src/backends/job-exec.ts:96-98`). **On macOS
+  only** it additionally refuses to run unless `id -un` is one of the five fixed names compiled into the release —
+  the same script is the container image's entrypoint, where the user is `job` (**Verified** C14, `Dockerfile`). It
+  is root-owned under the root-owned prefix and reads nothing from the runner's home (0710, `config.json` 0600).
+- *Reap, sweep, preflight per slot.* `job-exec reap` is `pkill -9 -u "$uid"` of the user it runs as; `sweep` removes
+  that user's files from `/tmp`, `/private/var/tmp`, `/Users/Shared`, `/dev/shm` and its `/var/folders` directories
+  (**Verified** `bin/job-exec:21-31`): run as `_tcjobN` they act on slot N. `UserBackend` becomes `SlotBackend(slot)`:
+  `preflight(slot)` reaps, requires no `_tcjobN` process (`pgrep -U` as well as `-u`, so a setuid child is seen),
+  sweeps, and wipes the `jobs/<id>` roots whose gid is slot N's. **Undeletable files:** `chflags uchg` or a deny-delete
+  ACL makes `rm -rf` fail and `find -delete` hide it (**Verified** C14), which would quarantine slots one by one; the
+  wipe and sweep first clear flags (`chflags -R nouchg,noschg`) and ACLs (`chmod -RN`) as the slot user, and anything
+  left is a failure. *Start-up recovery* runs it for every installed slot before the first claim (sudo's children
+  outlive the runner; launchd restarts it within 30 s, **Verified** `templates.ts:108-110`); roots whose group is no
+  slot's (a crash between `mkdir` and `chown`) and plugin or mirror copies of no known job are wiped **there only**.
+- *Registrations the uid kill does not reach (C14, High until proven closed).* `launchctl submit`, `launchctl
+  bootstrap user/<uid>`, `crontab` and `at` outlive `pkill` and start inside the next job of the same slot — if that is
+  a review, a forged verdict. `crontab` and `at` are setuid root and `cron.deny` does not name the job users
+  (**Verified** C14). The installer adds every slot user to `/usr/lib/cron/cron.deny` and `at.deny`; S1b runs each
+  registration as a slot user on a real Mac, twice in one slot; whatever works is listed and cleared before and after
+  each job (`launchctl print user/<uid>`, `bootout`), or the slot refuses to run; if launchd cannot be cleared without
+  root, the verdict roles get slot uids no other role ever uses. **This exists today at concurrency 1** and deserves
+  its own issue regardless of this ADR.
 - *A failing slot quarantines itself.* A `BackendError` from slot N marks it `quarantined` in memory; the loop stops
   polling for it, others go on, the next start-up recovery retries it, and the claim body reports `slots:
-  {installed, healthy}` so the card says «4 из 5 слотов». Today a preflight throw ends the whole loop (**Verified**
-  `loop.ts:180` is not caught).
-- */tmp and /var/folders.* `/private/tmp` is `root:wheel 1777` (**Verified** `ls -ld`) and on BSD a new file takes
-  the directory's group, so a job's file there is `_tcjobN:wheel` with umask 027 (**Verified** `bin/job-exec:10`)
-  → mode 640: readable by its owner and by `wheel` (root), not by another slot. Only a job that explicitly widens a
-  mode exposes a file until its sweep — RR10's class, now between live jobs. `TMPDIR` is the job's own `tmp/`
-  (**Verified** `apps/runner/src/env/env-builder.ts:93`); `/var/folders` per-user directories are 0700 per uid.
-- *Loopback TCP is shared.* Slot 2 can connect to a dev server slot 3 started on `127.0.0.1:3000` and two jobs may
-  pick one port. No credential travels over loopback: the console is a Unix socket in the per-slot `sock/`
-  (**Verified** `apps/runner/src/proxy/socket-server.ts:13-21`, `env-builder.ts:88-91`). pf cannot close it: a pf
-  `user` rule knows the sender's uid, never the listener's (**Documented** `man pf.conf`). Residual (Low–Medium:
-  a job steering another job's local test run) until L4; port collisions are flakiness, met by a per-job port base
-  as the e2e stack does (`E2E_PORT_BASE`).
+  {installed, healthy}`. Today a preflight throw ends the whole loop (**Verified** `loop.ts:180` is not caught).
+- *Temp directories.* `/private/tmp` is `root:wheel 1777` (**Verified**) and a new file takes the directory's group,
+  so a job's file there is `_tcjobN:wheel` 640 under umask 027 (**Verified** `bin/job-exec:10`): not readable by another
+  slot unless the job widens it (RR10's class, now between live jobs). Squatting on predictable names (Claude Code uses
+  `/tmp/claude-<uid>`, **Verified** C14): `TMPDIR` is the job's own `tmp/` (**Verified** `env-builder.ts:93`) and
+  `CLAUDE_CODE_TMPDIR` is set to it too (its effect **Assumed**, S1a). `/Library/Caches` and other world-writable
+  directories are outside the sweep list; the runbook names them (RR10).
+- *Loopback is shared (RR24, Medium).* Slot A can listen first on the port a `qa` or `reviewer` job in slot B expects,
+  or answer its test run; two jobs may pick one port. No credential travels over loopback (the console is a Unix socket
+  in the per-slot `sock/`, **Verified** `apps/runner/src/proxy/socket-server.ts:13-21`, `env-builder.ts:88-91`).
+  Controls: a per-slot port range in the job env (`TC_PORT_RANGE`, 1000 ports per slot), told to the review roles,
+  and reviews never reuse a server they did not start (S1c); pf's `user` qualifier *does* know the listener for
+  incoming packets to the host itself (**Documented** `man pf.conf`), so N2 tries a tag by the sending slot and a
+  block on `lo0` for another slot's listener (**Assumed** the tag survives loopback). Fully closed only by L4.
 - *The shared subscription token.* Every slot gets the same `CLAUDE_CODE_OAUTH_TOKEN` (**Verified**
-  `credential.ts:77-80, 95-99`); RR11 already says any job reads it while it runs. N slots multiply the holders, not
-  what one holder can do. Limits are shared across the account (**Documented** support.claude.com).
-- *Role keys and the key agent.* Keys stay in `_tcrunner`'s store (`keys/role-<role>.key` 0600, **Verified**
-  `apps/runner/src/config/role-key.ts:20-27`); a review job signs only with the key on its own registry entry
-  (**Verified** `apps/runner/src/proxy/job-registry.ts:55-70`). New: `RoleKeyring.keyFor` races when two review
-  jobs of one role start together (both `load()` null, both `create()`, the second meets `role-key-exists` →
-  `role-key-mismatch`; **Verified** `apps/runner/src/jobs/role-keyring.ts:61-81, 99-109`) → one in-process lock per role.
-- *The runner process is the shared thing.* One `_tcrunner` process holds N token digests (**Verified**
-  `job-registry.ts:41-50`), N sockets, N heartbeats; a job reaches it only through its own socket. If it dies,
-  launchd restarts it and start-up recovery reaps every slot; the jobs end `lost` after their lease — today's
-  behaviour times N.
+  `credential.ts:77-80, 95-99`); RR6/RR11: more holders, no new power for any of them.
+- *Role keys.* Keys stay in `_tcrunner`'s store (**Verified** `apps/runner/src/config/role-key.ts:20-27`); a review
+  job signs only with the key on its own registry entry (**Verified** `apps/runner/src/proxy/job-registry.ts:55-70`).
+  New: `RoleKeyring.keyFor` races when two review jobs of one role start together (**Verified**
+  `apps/runner/src/jobs/role-keyring.ts:61-81, 99-109`) → one in-process lock per role.
+- *The runner process is the common point (RR27).* One `_tcrunner` process holds N token digests (**Verified**
+  `job-registry.ts:41-50`), N sockets, N heartbeats, N egress proxies; a job reaches it only through its own socket.
+  A job that never returns from `git` while holding the project's mirror lock would stall every job of that project:
+  a timeout on `git` under the lock. A crash ends N jobs instead of one; launchd restarts, start-up recovery reaps.
 
 ### 2. Every one-job-at-a-time assumption and what it becomes
 
 | Where (**Verified**) | Assumes | Becomes |
 | -------------------- | ------- | ------- |
-| `loop.ts:154-250` `runLoop` | claim → awaited `runJob` → next | a slot table; `runJob` starts into a free healthy slot without `await`; the loop polls again at once while a slot is free |
+| `loop.ts:154-250` `runLoop` | claim → awaited `runJob` → next | a slot table; `runJob` starts into a free healthy slot without `await`; the loop polls again while a slot is free |
 | `loop.ts:180` `preflight()` per claim | one job user | `preflight(slot)` for the slot about to be filled; start-up recovery for all once |
-| `loop.ts:177-179` `beforeClaim` (auto-update) | idle before a claim | only with zero live jobs; a found update sets `draining` (no claims, exit after the last job) |
-| `loop.ts:199-214` `runCheck`, T14 "never beside a job" | one slot | a check only with zero live jobs, holding the loop for its ≤ 30 s (`run-check.ts:69`) |
-| `loop.ts:82-93` `stateAfter`, `limitStreak`; `loop.ts:235-237` `announcePause` | one report per turn | section 4: one pause per limit event; later reports inside it change nothing |
-| `run-job.ts:343` `syncMirror`; `workspace.ts:98-117` | one fetch per mirror at a time | one lock per project slug around `syncMirror` + `cloneForJob`; a second job of the project waits for the fetch in flight (two `git fetch --prune` + `symbolic-ref HEAD` on one bare mirror race on `packed-refs.lock` and `HEAD`) |
-| `run-job.ts:346`, `workspace.ts:216-246` `vendorPlugin` (`removeTree` at 235) | re-extracts `plugin/<tree>` per job | would delete a running job's plugin → extracted **per job** into `plugin/<jobId>/<tree>` (0555, `_tcrunner:_tcjobs`), removed at that job's cleanup |
-| `run-job.ts:347`, `managed-settings.ts:44-64` one `<home>/managed-settings.json` per job (per-role `effortLevel`) | one job | a later job overwrites it and a session restart of the earlier job re-reads the wrong one → `jobs/<id>/managed-settings.json`, `_tcrunner` 0444 inside the sticky root; `assertManagedSettings` keeps checking the root-owned system copy |
-| `user.ts:31, 109-121` `JOB_USER`, `jobGid()`; `195-218` preflight; `220-238` prepare; `267-288` kill/settle/cleanup | one user and gid | a `Slot {user, uid, gid}` per instance; per-slot reap/wipe; chown `_tcrunner:_tcjobN`; `mkdir` as `_tcjobN` |
-| `templates.ts:65-74, 120-126`; `install.ts:385-419` | one Runas, `GroupName _tcjob`, one group, two users | the Runas list; `GroupName _tcjobs`; five users and groups, memberships, regrouped `work/`/`plugin/`/`jobs/` (through directory handles, #598) |
-| `budget/state.ts` `state.json` | one pause | unchanged: the pause is the runner's |
+| `loop.ts:177-179` `beforeClaim` (auto-update) | idle before a claim | only with zero live jobs; a found update sets `draining` |
+| `loop.ts:199-214` `runCheck`, T14 | one slot | a check only with zero live jobs, holding the loop ≤ 30 s (`run-check.ts:69`) |
+| `loop.ts:82-93` `stateAfter`, `limitStreak`; `loop.ts:235-237` `announcePause` | one report per turn | one pause per limit event (section 4) |
+| `run-job.ts:343` `syncMirror`; `workspace.ts:98-117` | one fetch per mirror at a time | one lock per project slug around fetch + `cp -c` of the mirror into `jobs/<id>/mirror` + clone, with a timeout on `git`; a second job of the project waits for the fetch in flight (two `git fetch --prune` on one bare mirror race on `packed-refs.lock` and `HEAD`) |
+| `run-job.ts:346`, `workspace.ts:216-246` `vendorPlugin` (`removeTree` at 235) | re-extracts `plugin/<tree>` per job | would delete a running job's plugin → extracted per job into `jobs/<id>/plugin/<tree>` (0555, that slot's group), gone with the root |
+| `run-job.ts:347`, `managed-settings.ts:44-64` one `<home>/managed-settings.json` per job | one job | a later job overwrites it and a session restart re-reads the wrong one → `jobs/<id>/managed-settings.json`, created `O_EXCL \| O_NOFOLLOW` **before** the root is chowned to the slot, 0444; the root goes back to 0700 before the runner deletes anything in it (no link a slot planted is followed); `assertManagedSettings` keeps checking the root-owned system copy |
+| `user.ts:31, 109-121`, `195-218`, `220-238`, `267-288` | one user and gid | a `Slot {user, uid, gid}` per instance; per-slot reap/wipe; chown `_tcrunner:_tcjobN`; `mkdir` as `_tcjobN` |
+| `templates.ts:65-74, 120-126`; `install.ts:385-419` | one Runas, one group, two users | the Runas list; five users and groups; `cron.deny`/`at.deny`; `work/` and `plugin/` to 0700; the daemon stopped and `jobs/` wiped before any mode change; **no recursion as root** into `jobs/` or `work/` (today's installer sets named directories through handles and never recurses, **Verified** C14 `settleDirectory`); mirrors carrying the old group are re-cloned by the runner, not re-owned |
+| `run-job.ts:146-153, 218-220` heartbeat refusal; `JobsRepo.heartbeat`/`appendEvents`/`finish` match job id and runner id only (**Verified** C14) | one attempt per runner at a time | section 3: attempt 1 ended completely before attempt 2 registers; `attempt` compared inside the server write |
+| `budget/state.ts` | one pause | unchanged: the pause is the runner's |
 | `run-check.ts:267-268` | the one user | the check runs in slot 1 after its own preflight |
-| `run-job.ts:204-205`, `cli.ts:63, 536` shutdown | one job gets `runner-shutdown` | every live job's `stop('runner-shutdown')`; start-up recovery reaps what stayed |
+| `run-job.ts:204-205`, `cli.ts:63, 536` shutdown | one job gets `runner-shutdown` | every live job's `stop('runner-shutdown')` |
 | `role-keyring.ts:61-81` | one review job | the per-role lock |
-| `event-queue.ts`, heartbeat `run-job.ts:237-239`, `JobLimits` `run-job.ts:209`, `socket-server.ts` | — | already per job; the socket path stays under `SOCKET_PATH_MAX_BYTES` |
+| `event-queue.ts`, heartbeat, `JobLimits`, `socket-server.ts` | — | already per job |
 | `enrol.ts:208-210` `maxConcurrency: 1` | fixed at enrol | declared on every claim body (section 6) |
-| `backends/none.ts` (fixtures, e2e) | the runner's own uid | stays at one slot (two would be option A); a test-only two-slot `none` under `ENVIRONMENT=local` is decided in S1a if e2e needs it |
+| `backends/none.ts` | the runner's own uid | stays at one slot; a test-only two-slot `none` under `ENVIRONMENT=local` is decided in S1a if e2e needs it |
 
 ### 3. Claims: N slots, a reserve judged in the claim, priority 2 for urgent work
 
@@ -177,20 +193,27 @@ to the repository code the dev job runs. That configuration is never offered.
 - *How an urgent fix gets priority 2.* Only an enqueue sets `jobs.priority`, and only the owner's `POST
   …/projects/:slug/jobs` (Run now) accepts `urgent: true` → priority 2 (the Run-now sheet's «Срочно» switch, owner
   only, audited `job.dispatched {priority}`). `chat` keeps its constant. The children route and every job-reachable
-  route enqueue at 1 and never take a priority from a body; there is no route that changes a stored priority, so a
-  job cannot raise itself or a sibling. A member's Run now has no switch (the route is owner-only anyway).
+  route enqueue at 1 and never take a priority from a body; no route changes a stored priority, so a job cannot
+  raise itself or a sibling. **`urgent` changes the order and the reserve only**: the team pause, an account
+  suspension, the budget stop, a switched-off role, `max_parallel`, the entitlement and #1559's stop apply to it
+  exactly as to any job (a spec each, S2).
 - *Steps and review rounds.* A step never waits for a child (**Verified** ADR 0010 decision 1); reviews are
-  top-level jobs enqueued before the step ends (`routes/pull-requests.ts:360-374`). No parent waits on children, so
-  N slots cannot deadlock.
-- *Never the same files or branch.* Holds: a clone per job (`cloneForJob` into `jobs/<id>/clone`, **Verified**
-  `run-job.ts:311, 344`); one live `task` per item (`<slug>:task:<item>`); one orchestrator-class job per project
-  (`<slug>:orchestrator`, **Verified** `routes/jobs.ts:185-190`); reviews read-only; held items judged by the
-  matrix. Missing: the branch name `feature/<n>-…` is a plugin convention, so two tasks on different items may touch
-  the same files — a merge conflict, not corruption; and the Stage A shared push credential (ADR 0010 residual).
-- *Requeue after a lost lease.* `requeueLapsed` requeues once, then `lost` (**Verified** `jobs.repo.ts:750-792`).
-  The old attempt may still run on the Mac until its next beat is refused (`lease-lost`, **Verified**
-  `run-job.ts:146-153, 218-220`). New: a claim that hands this runner a job id it still holds in `JobRegistry` first
-  kills and cleans that slot, then launches attempt 2. Across two runners the heartbeat refusal stays the bound.
+  top-level jobs enqueued before the step ends (`routes/pull-requests.ts:360-374`), so N slots cannot deadlock.
+- *Never the same files or branch.* Holds: a clone per job (**Verified** `run-job.ts:311, 344`); one live `task` per
+  item (`<slug>:task:<item>`); one orchestrator-class job per project (**Verified** `routes/jobs.ts:185-190`); reviews
+  read-only; held items judged by the matrix. Missing: the branch name `feature/<n>-…` is a plugin convention, so two
+  tasks on different items may touch the same files — a merge conflict, not corruption; and the Stage A shared push
+  credential (ADR 0010 residual).
+- *Requeue after a lost lease (C14).* `requeueLapsed` requeues once, then `lost` (**Verified** `jobs.repo.ts:750-792`).
+  Today the server's `heartbeat`, `appendEvents` and `finish` match job id and runner id only, and `run-job.ts` sends
+  `finish` after a lost lease too (**Verified** C14): with two slots, attempt 1 could beat, post events and finish for
+  attempt 2 — impossible with one slot. Decisions: (a) a claim that hands this runner a job id it still holds ends
+  attempt 1 **completely** — killed, its event queue dropped, its root wiped, its registry entry removed — before
+  attempt 2 is registered; (b) the runner's heartbeat, events and finish carry `attempt`, which the server compares
+  with `jobs.attempt` inside the write (a mismatch is 409 `job-attempt-stale`, logged by ids). An old runner sends no
+  `attempt`; the server accepts a missing one, because the overlap exists only on a runner with two slots, which is new
+  and always sends it; across two runners the runner id already differs (404). Verdicts are unaffected: the INSERT
+  checks the token hash.
 
 ### 4. Subscription limits: pause once, a priority band, a forecast
 
@@ -220,93 +243,96 @@ Existing: the runner pauses after a limit (**Verified** `loop.ts:82-93`), mirror
   `prioritySessions` reads it as equal to `sessions`, so nobody's policy changes until they save it. With plan 3 the plan
   binds first at 30 %. The server computes two caps per runner in `capsOf` and the claim picks by the candidate's
   priority; the Limits page shows both columns. One policy, one place.
-- *Forecast.* Data that exists: `runner_limit_readings` (window, status, rounded
-  utilization, `resets_at`, `observed_at`, 8 days); `jobs.result.metrics` (`total_cost_usd`, `contextTokensMax`,
-  `sessions`, `restarts`… **Verified** `watch/session-loop.ts:176-201`); `jobs.role`, `kind`, timings, the model by
-  revision. No per-job token count or percentage exists; `tier:` is a tracker label (**Assumed** joinable via
-  `payload.items`; S4 decides whether it adds to role×model). Estimate: per account a conversion `k` = window
-  percentage points per dollar, from intervals between two readings of one window with a rising percentage,
-  Δpercent over the summed cost of **all** jobs live in the interval (overlap is not attributed to one job; the
-  owner's own use inflates `k`, which errs safe); per role×model the median cost and duration of finished jobs (30
-  days, ≥ 5 samples). Projected = measured + Σ live jobs' remaining (median cost × max(0, 1 − elapsed/median
-  duration) × k) + the candidate's (median cost × k); the tier lookup uses the projection. Enforced in `capsOf`, so
-  the claim's `MIN` can only lower. Floors: the forecast never takes a cap below 1 while the *measured* percent is
-  under the tier that gives 1; only the measured percent or `rejected` reaches 0. Missing data (no `k`, no samples,
-  stale readings, API-key sign-in) → forecast 0, today's behaviour. Error sources shown on the Limits page: cold
-  start, 1-point rounding (short intervals skipped), the owner's own use, Opus vs Sonnet dollars (±2×, bounded by the
-  floors). Owner switch `forecast: false`; the measured tiers are never switchable.
+- *Forecast.* Data that exists: `runner_limit_readings` (window, status, rounded utilization, `resets_at`,
+  `observed_at`, 8 days); `jobs.result.metrics` (`total_cost_usd`, `contextTokensMax`, `sessions`, `restarts`…
+  **Verified** `watch/session-loop.ts:176-201`); `jobs.role`, `kind`, timings, the model by revision. No per-job
+  token count or percentage exists; `tier:` is a tracker label (**Assumed** joinable via `payload.items`; S4
+  decides). Estimate: per account a conversion `k` = window percentage points per dollar, from intervals between two
+  readings of one window with a rising percentage, Δpercent over the summed cost of **all** jobs live in the interval
+  (overlap is not attributed; the owner's own use inflates `k`, which errs safe); per role×model the median cost and
+  duration of finished jobs (30 days, ≥ 5 samples). Projected = measured + Σ live jobs' remaining (median cost ×
+  max(0, 1 − elapsed/median duration) × k) + the candidate's (median cost × k); the tier lookup uses the projection.
+  **The inputs come from inside jobs** (the CLI's cost figure), so a false cost of 0 or 10 000 could hold every
+  project at one job (C14). Therefore: the forecast lowers **`sessions` only, never `prioritySessions`**; `k` is a
+  clamped median over intervals, medians and `k` are per account, and one project contributes at most a capped share
+  of the samples; a spec runs costs 0 and 10 000 (S4). Enforced in `capsOf`, so the claim's `MIN` can only lower.
+  Floors: the forecast never takes `sessions` below 1 while the *measured* percent is under the tier that gives 1;
+  only the measured percent or `rejected` reaches 0. Missing data → forecast 0, today's behaviour. Error sources shown
+  on the Limits page: cold start, 1-point rounding, the owner's own use, Opus vs Sonnet dollars. Owner switch
+  `forecast: false`; the measured tiers are never switchable.
 - *Lowering and raising.* Recomputed at every claim from readings and `resets_at`; nothing stored.
 
-### 5. CPU, memory, disk, power
+### 5. CPU, memory, disk, power (RR27)
 
-- macOS cannot cap a process's memory: `ulimit -v` fails (**Verified** "setrlimit failed: invalid argument"); no
-  cgroups, no APFS user quotas. It can: `taskpolicy -c utility` / `-b` to keep the owner's own work responsive
-  (**Documented** `man taskpolicy`; **Assumed** it preserves env and signals, S5 spec on `none`); `ulimit -u 512`
-  per slot uid in `job-exec` (a fork bomb bounded to one slot — a gain of per-slot uids); `maxMinutes` (unchanged).
-  Real memory and pid limits exist on `container` only (**Verified** `container.ts:139-142`).
+- macOS cannot cap a process's memory: `ulimit -v` fails (**Verified**); no cgroups, no APFS user quotas. It can:
+  `taskpolicy -c utility` / `-b` (**Documented** `man taskpolicy`; **Assumed** it preserves env and signals, S5 spec
+  on `none`); `ulimit -u 512` per slot uid in `job-exec` (a fork bomb bounded to one slot); `maxMinutes`. Real limits
+  exist on `container` only (**Verified** `container.ts:139-142`). S5 changes `job-exec`, the command the sudoers rule
+  names, so it needs SECURITY.
 - Admission in the runner before a poll: no claim under memory pressure (**Assumed** `memory_pressure` or
-  `kern.memorystatus_level` readable without root, S5) or under `RUNNER_MIN_FREE_DISK_GB` (10) on the home volume;
-  numbers reach the console only as a `heldLocally` count for the card. S5 samples RSS per job (`metrics.peakRssMb`).
-- Disk: a clone with `node_modules` ~1–2 GB (**Assumed**, S5 measures), five slots ~10 GB plus one mirror per
-  project, wiped at cleanup. No shared cache between slots (a writable shared directory is a channel); a per-slot
-  persistent cache is owner question 6.
-- Sleep: a LaunchDaemon runs while awake; asleep, leases lapse after 5 min and the old processes get 409 on wake.
-  The runner holds `caffeinate -i` while a job is live (**Assumed** `/usr/bin/caffeinate`, S5), which stops idle
-  sleep, not a closed lid. Restart: `KeepAlive` plus start-up recovery. Battery: one slot, nothing under 20 %
-  (**Assumed** `pmset -g batt` parsing; owner question 3).
+  `kern.memorystatus_level` without root, S5) or under `RUNNER_MIN_FREE_DISK_GB` (10); numbers reach the console only
+  as a `heldLocally` count. S5 samples RSS per job (`metrics.peakRssMb`). Admission is judged before a claim, not
+  during a job: one job can still slow the others (RR27; #1560's territory).
+- Disk: a clone with `node_modules` ~1–2 GB (**Assumed**, S5 measures); the per-job mirror copy is an APFS clone and
+  costs nothing until written. No shared cache between slots (owner question 6).
+- Sleep: leases lapse after 5 min and the old processes get 409 on wake; the runner holds `caffeinate -i` while a job
+  is live (**Assumed**, S5). Battery: one slot, nothing under 20 % (**Assumed** `pmset -g batt`; owner question 3).
 
 ### 6. The console setting and the upgrade
 
 - *Storage.* `runners.slots_wanted` (1..5, default 1; one migration), written only by `RunnersRepo.setSlotsWanted`
-  through `PUT /api/v1/accounts/:id/runners/:runner/slots {slots}` — owner of the account (the scope `PATCH` keeps
-  its exact two keys, **Verified** `routes/account-runners.ts:523-530`); member 403 `account-owner-only`; 422
-  `runner-slots-invalid` for a hosted, Actions or `none` identity or out of bounds; a no-op writes and audits
-  nothing; audit `runner.slots-changed {from, to}`.
-- *To the runner.* `RunnerSelfDto.slots.wanted` and the claim answer (the #775 pattern, no restart; **Verified**
-  `loop.ts:216-218`). The runner declares on every claim body `maxConcurrency = min(wanted, installed, healthy)` and
-  `slots: {installed, healthy}`; the server stores the declaration before the claim reads it, as `setAccessSources`
-  (**Verified** `runner-jobs.ts:239-256`). `capabilities.maxConcurrency` stays the claim's cap term; `slots_wanted`
-  is the owner's wish. Effective: `MIN(declared, policy cap)`, then role `max_parallel`, then entitlement, then
-  section 3's reserve.
+  through `PUT /api/v1/accounts/:id/runners/:runner/slots {slots}` — owner of the account (the scope `PATCH` keeps its
+  exact two keys, **Verified** `routes/account-runners.ts:523-530`); member 403 `account-owner-only`; another
+  account's runner 404; 422 `runner-slots-invalid` for a hosted, Actions or `none` identity or out of bounds; a no-op
+  writes and audits nothing; audit `runner.slots-changed {from, to}`.
+- *To the runner.* `RunnerSelfDto.slots.wanted` and the claim answer (the #775 pattern, **Verified** `loop.ts:216-218`).
+  The runner declares on every claim body `maxConcurrency = min(wanted, ceiling, installed, healthy)` and `slots:
+  {installed, healthy}`; the server stores the declaration before the claim reads it, as `setAccessSources`
+  (**Verified** `runner-jobs.ts:239-256`). Effective: `MIN(declared, policy cap)`, then role `max_parallel`, then
+  entitlement, then section 3's reserve.
 - *Bounds.* `RUNNER_SLOTS_MAX = 5`; `RUNNER_MAX_CONCURRENCY_MAX` stays 32 for other backends (**Verified**
-  `runner.ts:106`). `team` entitles 3 (**Verified** `account.ts:190`): 4 slots need `entitlements.max_concurrency`
-  (owner question 1); a job held for it shows `plan-cap` (**Verified** `JOB_HELD_REASONS`, `job.ts:442`). The card
-  shows wanted / installed / healthy and the binding cap in words.
+  `runner.ts:106`). `team` entitles 3 (**Verified** `account.ts:190`): more needs `entitlements.max_concurrency`
+  (owner question 1); a job held for it shows `plan-cap` (**Verified** `job.ts:442`). The card shows wanted /
+  installed / healthy and the binding cap in words; a member sees none of the controls.
 - *Upgrade: one admin step.* The `user` backend is updated by hand by an admin anyway (root-owned prefix,
-  **Verified** runbook "Update"); the slot step rides on it: `sudo … install --backend user --yes` plans only what is
-  missing (idempotent, **Verified** `install.ts:30-35`) — users, groups, memberships, regrouped home, sudoers,
-  plist — then `bootout`/`bootstrap` (`kickstart` does not reread a plist, runbook). ADR 0015's pf step joins the
-  same run. A new release on an old install sees `_tcjobs` missing, runs with one slot and reports `installed: 1`;
-  the card shows the fix line (#1059 pattern).
-- *Old runner, new console*: no `slots` declared → treated as `installed: 1`, the card says «нужен раннер ≥ v…».
-  *New runner, old console*: `checkClaimRunnerInput` takes exactly `accessSources` and `checks` (**Verified**
-  `runner.ts:536`), so the runner sends the new members only when `/runner/self` advertised `slots`.
+  **Verified** runbook "Update"); the slot step rides on it: `sudo … install --backend user --yes [--slots N]` plans
+  only what is missing (idempotent, **Verified** `install.ts:30-35`) — users, groups, memberships, deny files, modes,
+  sudoers, plist — with the daemon stopped and `jobs/` wiped first, then `bootout`/`bootstrap`. ADR 0015's pf step
+  joins the same run. A new release on an old install sees `_tcjobs` missing, runs with one slot and reports
+  `installed: 1`; the card shows the fix line (#1059 pattern).
+- *Old runner, new console*: no `slots` declared → `installed: 1`, «нужен раннер ≥ v…». *New runner, old console*:
+  `checkClaimRunnerInput` takes exactly `accessSources` and `checks` (**Verified** `runner.ts:536`), so the runner
+  sends the new members only when `/runner/self` advertised `slots`.
 
 ### 7. What #1559 and #1560 need (left open)
 
-#1559 (stop everything, revoke tokens): a per-slot kill (`SlotBackend.kill`/`cleanup`) and an all-slots kill
-(start-up recovery's loop, callable on demand), plus the existing one-job stop on a refused heartbeat. #1560
-(runaway guard): a running cost total on the heartbeat's `watch` DTO (cost reaches the console only at `finish`
-today) and section 4's role×model medians as "usual spend", plus a per-slot pause at a safe point from the stall
-watcher's resume hook. Nothing here blocks either; both stay with their issues.
+#1559 (stop everything, revoke tokens): a per-slot kill and an all-slots kill (`SlotBackend.kill`/`cleanup`, the
+start-up recovery loop callable on demand). A runner with no free slot does not poll, so a stop reaches it through
+each job's refused heartbeat — up to 60 s — and it must cover quarantined slots too; it cannot revoke the shared
+subscription token. #1560 (runaway guard): a running cost total on the heartbeat's `watch` DTO (cost reaches the
+console only at `finish` today), section 4's per-account medians as "usual spend", and a per-slot pause at a safe
+point from the stall watcher's resume hook — a job paused for the owner must **give its slot back** (killed, the
+handoff kept), or a few looping jobs hold every slot. Nothing here blocks either; both stay with their issues.
 
 ## Slices
 
-Each shippable alone; "SECURITY" = the `security` label and reviewer.
+Each shippable alone. Acceptance rows point at C14 (`docs/security/309-threat-model.md`, "Mitigations by phase")
+rather than repeating it. **S1c is the gate for two live jobs**: it stays shut until every "before S1c" criterion in
+C14 holds.
 
 | # | Slice | Size | SECURITY | Safe alone because | Acceptance |
 | - | ----- | ---- | -------- | ------------------ | ---------- |
-| S1a | **Remove the one-job assumptions, runner still one slot, no root change.** `SlotBackend` abstraction with one slot; per-job plugin dir; per-job managed-settings path; mirror lock; role-key lock; start-up recovery; drain for update; checks only when idle; shutdown of all; quarantine; the attempt-2 kill. | M | yes (managed settings path, plugin path) | behaviour with one slot is unchanged; every change is a path or an ordering, covered by `run-job.spec.ts`, `user.spec.ts`, `workspace.spec.ts` | the existing specs pass with the new paths; a spec with two `none` jobs in one process (test-only) proves no shared file; `assertManagedSettings` still refuses a writable system copy |
-| S1b | **Slot users and installer.** Five users and groups, `_tcjobs`, memberships, regrouped home, Runas list, plist group, `job-exec` fixed-name check, `preflight` group-vector check; the runner detects `installed` and still uses **one** slot. | M | yes | root changes only add accounts and narrow `job-exec`; the runner still runs one job | `install --dry-run` on an installed Mac lists exactly the new steps; `self-check` passes; `job-exec` run as a sixth name is refused; the manual plant-then-verify check holds between `_tcjob` and `_tcjob2` |
-| S2 | **Server: setting, claim terms, priority 2.** Migration `slots_wanted`, `PUT …/slots`, audit; `RunnerSelfDto.slots`; claim body `maxConcurrency` and `slots` stored and judged; `reserveAdmittedSql`; `urgent: true` on Run now; `prioritySessions` in the policy and `capsOf`. | M | yes (claim code) | the runner still declares 1 until S1c | `runner-jobs.spec.ts`: a runner declaring 3 holds ≤ 3; a priority-1 job never takes the last declared or entitled place when there are two or more, a chat job does; a role with `max_parallel` 2 runs two; the limits band is not reduced twice; cap 1 admits in priority order; two runners on entitlement 3 run ≤ 2 normal jobs; a job cannot set or change a priority; a repeat `PUT` writes nothing |
-| S1c | **Allow more than one.** The runner uses `min(wanted, installed, healthy)`; the loop fills slots. | S | yes | first moment two jobs run at once: **after S1a, S1b, S2 and this slice, when the owner sets ≥ 2** (S3 gives it a screen; until then the `PUT` is the way) | two jobs run as two uids; neither reads the other's `sock/`, `home/`, environment; one quarantined slot leaves the other working; a restart reaps both before claiming |
-| S3 | **Console: Settings › Runners.** Slots control (owner), wanted / installed / healthy, binding cap in words, fix line, «нужен раннер ≥ v…»; Run now's «Срочно». | S | no | UI over S2 | e2e `runners.e2e.ts`; member sees text; i18n; design-lint |
-| S4 | **Limits with several jobs.** Pause once per event; the forecast with floors and the switch; the Limits page's two columns and basis. | M | yes | only lowers caps | four jobs failing inside one pause → streak 1; no `k` → measured cap; floors hold on replayed readings and costs; the switch removes the forecast term |
-| S5 | **Resources and power.** Memory-pressure and disk admission; `taskpolicy`, `ulimit -u`; `caffeinate`; battery; `peakRssMb`. | S | no | local admission only | specs on `none` with fake readings; `job-exec` keeps env, cwd, signals through the wrapper |
-| S6 | **Runbook and rendered fixtures.** | S | no | docs | QA reads them against the shipped behaviour |
+| S1a | **Remove the one-job assumptions; still one slot; no root change.** `SlotBackend` with one slot; per-job mirror copy, plugin copy and managed settings inside `jobs/<id>`; mirror lock with a `git` timeout; role-key lock; wipe and sweep clearing flags and ACLs; start-up recovery (unknown roots and copies wiped there only); drain; checks only when idle; shutdown of all; quarantine; attempt 1 ended completely before attempt 2; `attempt` on heartbeat/events/finish; `CLAUDE_CODE_TMPDIR`. | **L** | yes | behaviour with one slot is unchanged; every change is a path, a mode or an ordering | C14 "ADR 0014 S1a" row in full; plus: specs for `uchg`, a deny-delete ACL and a mode-000 directory; a spec with two `none` jobs in one process proving no shared file |
+| S1b | **Slot users and installer.** Five users and groups, `_tcjobs` (traversal only), memberships, `work/`/`plugin/` 0700, `jobs/` 0710, Runas list, `cron.deny`/`at.deny`, `job-exec` name check (macOS only), group-vector check, `--slots` ceiling, existing accounts verified in full, no recursion as root; the runner still uses **one** slot. | **L** | yes | root changes add accounts, deny files and narrower modes; one job still runs | C14 "ADR 0014 S1b" row in full: the registration test (`launchctl submit`, `bootstrap user/<uid>`, `crontab`, `at`, a setuid child) on a real Mac as a slot user, twice in one slot, each result written down; `install --dry-run` lists exactly the new steps; the container entrypoint spec stays green |
+| S2 | **Server: setting, claim terms, priority 2, attempt.** `slots_wanted`, `PUT …/slots`, audit; `RunnerSelfDto.slots`; claim body `maxConcurrency`/`slots`; `reserveAdmittedSql`; `urgent`; `prioritySessions`; `attempt` compared in heartbeat, events and finish. | M | yes (claim code) | the runner still declares 1 until S1c | C14 "ADR 0014 S2" row; `runner-jobs.spec.ts`: a runner declaring 3 holds ≤ 3; a priority-1 job never takes the last declared or entitled place when there are two or more, a chat job does; a role with `max_parallel` 2 runs two; the limits band is not reduced twice; cap 1 admits in priority order; two runners on entitlement 3 run ≤ 2 normal jobs; a job cannot set or change a priority; `urgent` is stopped by pause, budget, role switch, `max_parallel` and entitlement (one spec each); a stale `attempt` is 409; a repeat `PUT` writes nothing; a second account's runner is 404 |
+| **S1c** | **The gate: allow more than one.** `min(wanted, ceiling, installed, healthy)`; the loop fills slots; `TC_PORT_RANGE` per slot and the review roles' "never a server you did not start". | S | yes | opens only when C14's S1c conditions hold; the owner first gets two jobs at once **after S1a, S1b, S2 and this slice, when they set ≥ 2** (S3 gives it a screen) | C14 "ADR 0014 S1c" row in full: two live jobs of two projects read nothing of each other (environment, `jobs/<id>`, socket, mirror or plugin copy); a review beside a hostile dev job on the same port does not pass; a quarantined slot never takes a job; a restart clears every slot first; no registration survived the S1b test, or verdict roles have their own uids |
+| S3 | **Console: Settings › Runners.** Slots control, wanted / installed / healthy, binding cap in words, fix line, «нужен раннер ≥ v…»; Run now's «Срочно». | S | no | UI over S2 | the owner's controls absent for a member (C14); e2e `runners.e2e.ts`; i18n; design-lint |
+| S4 | **Limits with several jobs.** Pause once per event; the forecast (normal work only, clamped, per account, per-project cap) with floors and the switch; the Limits page's two columns. | M | yes | only lowers `sessions` | C14 "S4": a spec with costs 0 and 10 000; four jobs failing inside one pause → streak 1; no `k` → measured cap; the switch removes the forecast term |
+| S5 | **Resources and power.** Admission; `taskpolicy`, `ulimit -u` in `job-exec`; `caffeinate`; battery; `peakRssMb`. | S | **yes** (changes `job-exec`, the sudoers command) | local admission only | specs on `none`; `job-exec` keeps env, cwd, signals through the wrapper |
+| S6 | **Runbook and rendered fixtures.** | S | no | docs | the runbook states RR24–RR28 in plain words (C14) |
 
-Order with ADR 0015's slices: **S1a → S1b → S2 → S1c → S3 → N1 → N2 → S4 → N3 → S5 → S6 → N4** (N2's root
-step joins S1b's `install --yes` when both land in one release).
+Order with ADR 0015's slices: **S1a → S1b → S2 → S1c → S3 → N1 → N2 → S4 → N3 → S5 → S6 → N4** (N2's root step
+joins S1b's `install --yes` when both land in one release).
 
 ## Rejected alternatives
 
@@ -317,13 +343,12 @@ step joins S1b's `install --yes` when both land in one release).
 | Containers now | license and daemon questions, no `setup-token`, no macOS-only work; kept as L4 |
 | Several enrolled runners | five of everything for the same isolation |
 | A throwaway uid per job | root in the job path |
-| A reserve decided on free slots in the runner | the binding cap is often lower than the slot count, so the reserved slot idles while normal jobs fill the cap; the server knows declared capacity and health from the claim body, so the claim is the right judge |
+| Shared read-only mirrors and plugin for all slots (the first draft) | every slot could read every project's source (C14, Medium); the APFS clone per job costs nothing |
+| A reserve decided on free slots in the runner | the binding cap is often lower than the slot count; the server knows declared capacity and health |
 | A reserved *kind* (the chat slot) | the reserve is by priority, so an urgent fix shares it |
-| Killing other slots' jobs on a usage limit | their next request fails anyway; a kill loses a finished push |
 | A second policy for the forecast or the band | one cap source (`capsOf`), only lowering |
 | A shared npm/Playwright cache | a writable shared directory between slot users is a channel |
-| Slot users created on demand from the setting | every slot needs root; create them once |
-| `%_tcjobs` in sudoers | authority would move to group membership |
+| A recursive `chgrp` at upgrade | root re-owning inside a tree a job wrote, where it can hard-link (C14, High) |
 
 ## Questions for the owner
 
@@ -333,15 +358,18 @@ step joins S1b's `install --yes` when both land in one release).
 2. **Where normal work stops and where you keep the window for yourself.** Recommendation: normal work stops at
    75 %, chat and urgent fixes at 90 %, the rest is yours; both numbers editable on the Limits page.
 3. **On battery.** Recommendation: one slot, nothing under 20 %.
-4. **Five slot users at install, or four?** Recommendation: five, so the installer never needs an admin again when
-   you raise the setting; the setting itself starts at 1 — raise it to 3 after a day, 4 if the Mac stays responsive.
+4. **Five slot users at install, or four?** Recommendation: five, with the `--slots` ceiling left at 5 on your own
+   Mac; the setting starts at 1 — raise it to 3 after a day, 4 if the Mac stays responsive.
 5. **Containers later.** Recommendation: no spike on Apple `container` before the slots ran a sprint.
 6. **A persistent per-slot cache** for npm and Playwright browsers. Recommendation: no; measure install time first.
+7. **What the Mac cannot separate** (C14 open question 9: shared loopback, DNS, ICMP and some system services between
+   jobs side by side). Recommendation: acceptable for your own projects; work you do not trust goes to the `container`
+   backend or a second runner.
 
 ## Consequences
 
 - ADR 0006/0010/0011 no longer hold `max_concurrency = 1` on the Mac; ADR 0011's priority 2 becomes "priority 2 and
   the reserve judged in the claim".
-- The threat model gains rows for: the loopback residual, `/tmp` files a job widens, N holders of the shared token,
-  `_tcrunner`'s group memberships, the forecast as a cap input that only lowers, the owner-only priority switch.
-- Every job costs its own clone and plugin copy; nothing but the read-only mirror is shared.
+- The threat model's C14 rows become the acceptance criteria of S1a–S6; RR24 (loopback), RR27 (the common process),
+  RR28 (cooperating slots) and RR10's launchd/cron finding are recorded residuals, the last one an issue of its own.
+- Every job costs its own clone, mirror clone and plugin copy; nothing is shared between slots but traversal.
