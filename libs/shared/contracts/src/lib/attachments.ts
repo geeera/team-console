@@ -310,6 +310,7 @@ export function isAttachmentClientKey(value: unknown): value is string {
 }
 
 // C0 and C1 controls and DEL; `withoutInvisibles` already drops most of them, the name never keeps any.
+// eslint-disable-next-line no-control-regex -- control characters are what this removes
 const CONTROLS = /[\u0000-\u001f\u007f-\u009f]/g;
 const SEPARATORS = /[/\\]/g;
 

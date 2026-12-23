@@ -206,6 +206,7 @@ function audioOf(bytes: Uint8Array): SniffedFile | null {
 }
 
 // Any control character but tab, line feed, form feed, carriage return and escape (ANSI colours in logs).
+// eslint-disable-next-line no-control-regex -- control characters are what this looks for
 const BINARY = /[\u0000-\u0008\u000b\u000e-\u001a\u001c-\u001f\u007f]/;
 // Markup a browser could take for a document: never text, whatever else the file holds.
 const MARKUP =
@@ -227,7 +228,7 @@ function isPlainText(bytes: Uint8Array): boolean {
   }
   let text: string;
   try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, end));
+    text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(bytes.subarray(0, end));
   } catch {
     // Not UTF-8: a binary file, which is a download.
     return false;
