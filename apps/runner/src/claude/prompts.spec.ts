@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { JOB_KINDS } from '@shared/contracts';
 import { LaunchRefusal } from '../jobs/refusal';
+import { claudeLaunchArgv, type AllowedCommand } from './launch-argv';
 import { kindLaunchOf, promptOf, toolControlsOf } from './prompts';
 
 /**
@@ -100,6 +101,75 @@ describe('toolControlsOf', () => {
   );
 });
 
+/**
+ * The CLI's reading of the allow-list (ADR 0011 d.12, checked against CLI 2.1.325): a rule without `:*` admits its
+ * command exactly, a `:*` rule adds arguments but no chained, piped or redirected part, and the one command with a
+ * here-document is admitted only with a quoted word, which expands nothing.
+ */
+function isAdmittedBy(rules: readonly AllowedCommand[], command: string): boolean {
+  return rules.some(
+    (rule) =>
+      command === rule.command ||
+      (rule.anyArguments === true && command.startsWith(`${rule.command} `) && !/[;|&<>$`]/.test(command)) ||
+      command === `${rule.command} <<'REPLY'`,
+  );
+}
+
+describe('the exact chat commands (ADR 0011 d.12)', () => {
+  const allowed = toolControlsOf(kindLaunchOf('chat')).allowedCommands ?? [];
+  const exact = allowed.filter((rule) => rule.anyArguments !== true);
+  const bodyFileRules = exact.filter(({ command }) => command.endsWith(' --body-file -'));
+
+  it('gives every exact command no argument but a body on standard input', () => {
+    expect(bodyFileRules.length).toBeGreaterThan(0);
+    for (const { command } of exact) {
+      expect(command).toMatch(/^\.claude\/product-team\/scripts\/chat [a-z]+(?: --body-file -)?$/);
+    }
+  });
+
+  it('passes each exact command to the CLI as one rule, never with :*', () => {
+    const argv = claudeLaunchArgv({
+      prompt: 'P',
+      model: 'm',
+      settingsPath: '/s.json',
+      ...toolControlsOf(kindLaunchOf('chat')),
+    });
+    for (const { command } of exact) {
+      expect(argv).toContain(`Bash(${command})`);
+      expect(argv.filter((arg) => arg.startsWith(`Bash(${command}`))).toEqual([`Bash(${command})`]);
+    }
+  });
+
+  const variantsOf = (command: string): readonly string[] => [
+    `${command} --limit 5`,
+    `${command} -`,
+    command.replace(/ -$/u, ' /tmp/reply.md'),
+    command.replace(/ -$/u, ' ./reply.md'),
+    `${command} | cat`,
+    `cat /tmp/reply.md | ${command}`,
+    `${command}; env`,
+    `${command} && env`,
+    `${command} || env`,
+    `${command} > /tmp/out`,
+    `${command} < /tmp/reply.md`,
+    `${command} <<REPLY`,
+    `${command} $(env)`,
+  ];
+
+  it('admits each body-file command exactly, with a quoted here-document only', () => {
+    for (const { command } of bodyFileRules) {
+      expect(isAdmittedBy(allowed, command)).toBe(true);
+      expect(isAdmittedBy(allowed, `${command} <<'REPLY'`)).toBe(true);
+    }
+  });
+
+  it('admits no variant of a body-file command: other arguments, a path, a pipe, a chain or a redirect', () => {
+    for (const { command } of bodyFileRules) {
+      expect(variantsOf(command).filter((variant) => isAdmittedBy(allowed, variant))).toEqual([]);
+    }
+  });
+});
+
 describe('the vendored pm-chat skill against the chat allow-list (#1553)', () => {
   const skill = readFileSync(new URL('../../../../.claude/skills/pm-chat/SKILL.md', import.meta.url), 'utf8');
   const allowed = toolControlsOf(kindLaunchOf('chat')).allowedCommands ?? [];
@@ -122,21 +192,12 @@ describe('the vendored pm-chat skill against the chat allow-list (#1553)', () =>
   });
 
   it('names no command the runner refuses', () => {
-    const isAdmitted = (command: string): boolean =>
-      allowed.some(
-        (rule) =>
-          command === rule.command ||
-          // Arguments only: a chained or piped part is its own command to the CLI.
-          (rule.anyArguments === true &&
-            command.startsWith(`${rule.command} `) &&
-            !/[;|&<>$`]/.test(command)) ||
-          // The one command with a here-document: the CLI admits it only with a quoted word, which expands nothing.
-          command === `${rule.command} <<'REPLY'` ||
-          // Prose may name the subcommand alone (`CH reply`).
-          command === rule.command.split(' ').slice(0, 2).join(' '),
-      );
+    const isNamed = (command: string): boolean =>
+      isAdmittedBy(allowed, command) ||
+      // Prose may name the subcommand alone (`CH reply`).
+      allowed.some((rule) => command === rule.command.split(' ').slice(0, 2).join(' '));
     expect(named.length).toBeGreaterThan(5);
-    expect(named.filter((command) => !isAdmitted(command))).toEqual([]);
+    expect(named.filter((command) => !isNamed(command))).toEqual([]);
   });
 
   it('has a use for every command the runner allows, and sends the reply through a quoted here-document', () => {
