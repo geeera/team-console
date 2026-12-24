@@ -5601,5 +5601,88 @@
       "chip": "Comment edited after the decision",
       "when": "Edited {{date}} at {{time}}"
     }
+  },
+  "attachments": {
+    "attach": "Attach files",
+    "drop": "Drop to attach",
+    "screenshot": "Screenshot",
+    "unnamed": "File",
+    "list": "Attached files",
+    "count": "Files attached: {{n}}",
+    "sendWaiting": "Will send after the upload",
+    "blocked": "One of the files didn’t upload. Try it again or remove it",
+    "onlyFiles": "Files attached",
+    "row": {
+      "queued": "Waiting",
+      "checking": "Checking",
+      "percent": "{{n}}%",
+      "progress": "Uploading: {{name}}",
+      "remove": "Remove",
+      "cancel": "Cancel",
+      "retry": "Try again",
+      "removeAria": "Remove {{name}}",
+      "cancelAria": "Cancel the upload: {{name}}",
+      "retryAria": "Try the upload again: {{name}}"
+    },
+    "said": {
+      "ready": "{{name}}: uploaded",
+      "failed": "{{name}}: {{reason}}"
+    },
+    "err": {
+      "tooLarge": "The file is over {{max}}. Compress it or send a part of it",
+      "tooMany": "You can attach up to {{max}} files at a time",
+      "folder": "A folder can’t be attached. Choose files",
+      "empty": "The file is empty",
+      "quota": "Storage is full: {{used}} of {{max}} used. Delete files you no longer need",
+      "rate": "Too many uploads in a row. Try again in {{n}} min",
+      "budget": "Today’s upload limit is used up. Try again tomorrow",
+      "check": "The file couldn’t be checked. Upload it again",
+      "connection": "The connection dropped",
+      "offline": "You’re offline. The upload will go on when the connection is back",
+      "metadata": "We couldn’t remove the location data from this photo, so it wasn’t sent. Save the photo again, for example as PNG",
+      "name": "This file name can’t be used. Rename the file and attach it again",
+      "forbidden": "Only the account owner can attach files",
+      "off": "Files aren’t switched on here yet",
+      "error": "The file didn’t upload. Try again"
+    },
+    "kind": {
+      "image": "Image",
+      "video": "Video",
+      "audio": "Audio",
+      "pdf": "PDF",
+      "text": "Text",
+      "file": "File"
+    },
+    "file": {
+      "group": "Files",
+      "deleted": "File deleted",
+      "expired": "File deleted: its storage period ended",
+      "notShown": "Couldn’t show the file",
+      "budget": "No more files can be opened today: the daily limit is used up",
+      "open": "Open {{name}}",
+      "play": "Open the video {{name}}",
+      "more": "{{n}} more",
+      "menu": "Actions for {{name}}",
+      "download": "Download",
+      "downloadAria": "Download {{name}}",
+      "delete": "Delete"
+    },
+    "remove": {
+      "title": "Delete the file?",
+      "message": "The team won’t be able to open it any more. A deleted file can’t be restored",
+      "ok": "Delete",
+      "cancel": "Cancel",
+      "busy": "Deleting…",
+      "failed": "The file wasn’t deleted. Try again"
+    },
+    "viewer": {
+      "prev": "Previous file",
+      "next": "Next file",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "position": "{{i}} of {{n}}",
+      "loading": "Loading the file",
+      "stage": "File view"
+    }
   }
 }

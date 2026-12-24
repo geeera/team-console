@@ -1,0 +1,103 @@
+@if (media().length > 0) {
+<ul #grid class="files__grid" data-testid="attachment-grid" [attr.aria-label]="'attachments.file.group' | transloco">
+  @for (file of shown(); track file.id) {
+  <li>
+    @if (lookOf(file) === 'video') {
+    <button
+      type="button"
+      class="files__tile files__tile--video"
+      data-testid="attachment-tile"
+      [attr.aria-label]="'attachments.file.play' | transloco: { name: file.name }"
+      (click)="opened.emit(file.id)"
+    >
+      <tc-icon name="play" size="lg" />
+      <tc-attachment-name class="files__caption" [name]="file.name" />
+      <span class="files__caption">{{ file.sizeBytes | localSize }}</span>
+    </button>
+    } @else if (failed().has(file.id)) {
+    <button
+      type="button"
+      class="files__tile files__tile--failed"
+      data-testid="attachment-tile-failed"
+      [attr.aria-disabled]="isBudgetSpent() ? 'true' : null"
+      (click)="retryThumb(file)"
+    >
+      <span>{{ 'attachments.file.notShown' | transloco }}</span>
+      <tc-attachment-name class="files__caption" [name]="file.name" />
+      @if (!isBudgetSpent()) {
+      <span class="files__retry"><tc-icon name="refresh" size="sm" />{{ 'ui.error.retry' | transloco }}</span>
+      }
+    </button>
+    } @else {
+    <button
+      type="button"
+      class="files__tile"
+      data-testid="attachment-tile"
+      [attr.aria-label]="'attachments.file.open' | transloco: { name: file.name }"
+      (click)="opened.emit(file.id)"
+    >
+      <img
+        class="files__img"
+        loading="lazy"
+        decoding="async"
+        [src]="thumbUrl(file)"
+        [alt]="file.name"
+        (error)="onThumbFailed(file)"
+      />
+    </button>
+    }
+  </li>
+  } @if (restCount() > 0) {
+  <li>
+    <button type="button" class="files__tile" data-testid="attachment-more" (click)="isFull.set(true)">
+      {{ 'attachments.file.more' | transloco: { n: restCount() } }}
+    </button>
+  </li>
+  }
+</ul>
+} @if (isBudgetSpent()) {
+<p class="files__note" role="status" data-testid="attachment-budget">{{ 'attachments.file.budget' | transloco }}</p>
+} @if (others().length > 0) {
+<ul class="files__rows" data-testid="attachment-rows" [attr.aria-label]="'attachments.file.group' | transloco">
+  @for (file of others(); track file.id) {
+  <li class="files__row">
+    <a
+      class="files__link"
+      data-testid="attachment-download"
+      [href]="contentUrl(file)"
+      [attr.download]="file.name"
+      [attr.aria-label]="'attachments.file.downloadAria' | transloco: { name: file.name }"
+    >
+      <tc-icon name="file" />
+      <span class="files__about">
+        <tc-attachment-name [name]="file.name" />
+        <span class="files__meta">{{ kindKey(file) | transloco }} · {{ file.sizeBytes | localSize }}</span>
+      </span>
+      <tc-icon name="download" size="sm" />
+    </a>
+    @if (canRemove()) {
+    <button
+      #opener
+      tc-icon-button
+      type="button"
+      aria-haspopup="menu"
+      data-testid="attachment-menu"
+      [attr.aria-label]="'attachments.file.menu' | transloco: { name: file.name }"
+      (click)="openMenu(opener, file)"
+    >
+      <tc-icon name="more" />
+    </button>
+    }
+  </li>
+  }
+</ul>
+} @if (gone().length > 0) {
+<ul class="files__rows" data-testid="attachment-gone">
+  @for (file of gone(); track file.id) {
+  <li class="files__gone">
+    <tc-attachment-name [name]="file.name" />
+    <span>{{ deletedKeyOf(file.deletedReason) | transloco }}</span>
+  </li>
+  }
+</ul>
+}

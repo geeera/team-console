@@ -93,14 +93,24 @@ describe('ngsw-config.json', () => {
       ...(group.urls ?? []),
     ]);
 
-    expect(patterns.length).toBeGreaterThan(0);
-    for (const pattern of patterns) {
+    const included = patterns.filter((pattern) => !pattern.startsWith('!'));
+    expect(included.length).toBeGreaterThan(0);
+    for (const pattern of included) {
       expect(pattern, `${pattern} would match /api/`).not.toMatch(/(^|\/)api(\/|$)/);
       expect(pattern, `${pattern} is a catch-all that would swallow /api/`).not.toMatch(
         /^\/\*\*$|^\/\*\*\/\*$/,
       );
     }
     expect(config.dataGroups ?? []).toEqual([]);
+  });
+
+  // #1555 (threat model F17): the lazy group's `/**/*.png` would otherwise match an api path that ends in an extension,
+  // and a private file would outlive its deletion in the worker's cache.
+  it('excludes /api from every asset group, so a private file is never stored', () => {
+    expect(config.assetGroups?.length).toBeGreaterThan(0);
+    for (const group of config.assetGroups ?? []) {
+      expect(group.resources?.files, group.name).toContain('!/api/**');
+    }
   });
 
   it('never hashes what the Worker answers per environment, or a dev or stage install would fail its hash check', () => {

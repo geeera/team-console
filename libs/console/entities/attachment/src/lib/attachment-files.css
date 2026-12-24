@@ -1,0 +1,130 @@
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.files__grid,
+.files__rows {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.files__grid {
+  grid-template-columns: repeat(auto-fill, minmax(var(--thumb-grid-min), 1fr));
+}
+
+.files__rows {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.files__grid > li {
+  min-width: 0;
+}
+
+.files__tile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.files__tile--video,
+.files__tile--failed {
+  padding: var(--space-2);
+}
+
+.files__tile--failed {
+  font-size: var(--fs-xs);
+}
+
+.files__tile:hover {
+  border-color: var(--border-strong);
+}
+
+.files__tile:focus-visible,
+.files__link:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.files__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.files__caption {
+  max-width: 100%;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+
+.files__retry {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--accent-text);
+}
+
+.files__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.files__link {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--control-h-touch);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--r-md);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  text-decoration: none;
+}
+
+.files__about {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.files__meta,
+.files__note {
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+
+.files__note {
+  margin: 0;
+}
+
+.files__gone {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: var(--space-1) var(--space-3);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+}

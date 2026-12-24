@@ -1,0 +1,87 @@
+@if (isOn()) {
+<input #picker type="file" multiple hidden data-testid="attach-input" (change)="onPicked($event)" />
+@if (isOver()) {
+<div class="attach__drop" data-testid="attach-drop" aria-hidden="true">
+  {{ 'attachments.drop' | transloco }}
+</div>
+} @if (rows().length > 0) {
+<!-- `data-unsaved`: an app update must not reload the page over files on their way (`hasUnsavedField`). -->
+<ul
+  class="attach__rows"
+  data-unsaved
+  data-testid="attach-rows"
+  [attr.aria-label]="'attachments.list' | transloco"
+>
+  @for (row of rows(); track row.key) {
+  <li class="attach__row" data-testid="attach-row" [attr.data-state]="row.state.kind">
+    <span class="attach__look">
+      @if (thumbOf(row); as src) {
+      <img
+        class="attach__thumb"
+        alt=""
+        loading="lazy"
+        decoding="async"
+        [src]="src"
+        (error)="onThumbFailed(row)"
+      />
+      } @else { @let look = lookOf(row);
+      <tc-icon [name]="look === 'video' ? 'play' : look" />
+      }
+    </span>
+    <span class="attach__body">
+      <tc-attachment-name class="attach__name" [name]="row.name" />
+      @if (isWaitingForNetwork(row)) {
+      <span class="attach__state">{{ 'attachments.err.offline' | transloco }}</span>
+      } @else { @switch (row.state.kind) { @case ('queued') {
+      <span class="attach__state">{{ 'attachments.row.queued' | transloco }}</span>
+      } @case ('uploading') {
+      <span class="attach__state attach__state--bar">
+        <span
+          class="attach__bar"
+          role="progressbar"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          [attr.aria-valuenow]="row.state.percent"
+          [attr.aria-label]="'attachments.row.progress' | transloco: { name: row.name }"
+        >
+          <tc-meter [value]="row.state.percent" [max]="100" />
+        </span>
+        <span aria-hidden="true">{{ 'attachments.row.percent' | transloco: { n: row.state.percent } }}</span>
+      </span>
+      } @case ('checking') {
+      <span class="attach__state">{{ 'attachments.row.checking' | transloco }}</span>
+      } @case ('ready') {
+      <span class="attach__state">{{ row.state.attachment.sizeBytes | localSize }}</span>
+      } @case ('failed') {
+      <span class="attach__state attach__state--failed" data-testid="attach-reason">{{ failureText(row) }}</span>
+      } } }
+    </span>
+    @if (canRetry(row)) {
+    <button
+      tc-icon-button
+      type="button"
+      data-testid="attach-retry"
+      [attr.aria-label]="'attachments.row.retryAria' | transloco: { name: row.name }"
+      [attr.aria-disabled]="locked() ? 'true' : null"
+      (click)="retry(row)"
+    >
+      <tc-icon name="refresh" />
+    </button>
+    } @if (row.state.kind !== 'checking') {
+    <button
+      tc-icon-button
+      type="button"
+      data-testid="attach-remove"
+      [attr.aria-label]="removeKey(row) | transloco: { name: row.name }"
+      [attr.aria-disabled]="locked() ? 'true' : null"
+      (click)="remove(row)"
+    >
+      <tc-icon name="x" />
+    </button>
+    }
+  </li>
+  }
+</ul>
+} @if (noticeText(); as text) {
+<p class="attach__notice" data-testid="attach-notice">{{ text }}</p>
+} }

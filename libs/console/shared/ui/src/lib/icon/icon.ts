@@ -70,6 +70,10 @@ const GLYPHS = {
   pencil: 'M15.5 4.5a2.1 2.1 0 013 3L8 18l-4 1 1-4zM13.5 6.5l3 3',
   // Settings › Runners (#1531): the machines the team works on, two stacked units with a status light each.
   server: 'M4 4h16v6H4zM4 14h16v6H4zM8 7v.5M8 17v.5M12 7h4M12 17h4',
+  // Files on tasks and comments (#1555): any file, a picture, and saving one.
+  file: 'M6 3.5h8.5L18 7v13.5H6zM14.5 3.5V7H18',
+  image: 'M4 5h16v14H4zM8.5 10.5v.5M4 16.5l5-4 4 3.5 3-2.5 4 3.5',
+  download: 'M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14',
 } as const;
 
 export type IconName = keyof typeof GLYPHS;

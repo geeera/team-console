@@ -140,6 +140,10 @@
       "@console/features/actions-setup": ["./libs/console/features/actions-setup/src/index.ts"],
       "@console/shared/utils": ["./libs/console/shared/utils/src/index.ts"],
       "@console/entities/chat": ["./libs/console/entities/chat/src/index.ts"],
+      "@console/entities/attachment": ["./libs/console/entities/attachment/src/index.ts"],
+      "@console/features/attachment-viewer": [
+        "./libs/console/features/attachment-viewer/src/index.ts"
+      ],
       "@console/features/send-message": ["./libs/console/features/send-message/src/index.ts"],
       "@console/widgets/chat-thread": ["./libs/console/widgets/chat-thread/src/index.ts"],
       "@console/widgets/chat-thread/testing": ["./libs/console/widgets/chat-thread/src/testing/index.ts"],
