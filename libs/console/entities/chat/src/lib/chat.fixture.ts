@@ -1,4 +1,4 @@
-import type { ChatMessageDto, ChatStatusDto } from '@shared/contracts';
+import type { ChatActionDto, ChatMessageDto, ChatStatusDto } from '@shared/contracts';
 
 /** Fixed ids for specs and stories: ULIDs, so the contracts guards accept them; ascending as the thread is. */
 export const CHAT_FIXTURE_IDS = {
@@ -8,6 +8,8 @@ export const CHAT_FIXTURE_IDS = {
   fourth: '01M6YSNJ00000000000000C004',
   job: '01M6YSNJ00000000000000J001',
   owner: '01M6YSNJ00000000000000W001',
+  action: '01M6YSNJ00000000000000A001',
+  otherAction: '01M6YSNJ00000000000000A002',
 } as const;
 
 /** An owner message of team-console; override what a case needs. */
@@ -45,6 +47,33 @@ export function chatStatusFixture(overrides: Partial<ChatStatusDto> = {}): ChatS
     runnerAvailability: 'ready',
     pausedBy: null,
     latestMessageId: CHAT_FIXTURE_IDS.second,
+    ...overrides,
+  };
+}
+
+/**
+ * A proposal to create a task, carried by the PM reply `second` and authorised by the owner message `first`; open for
+ * the usual 30 minutes from 10:42. Override what a case needs.
+ */
+export function chatActionFixture(overrides: Partial<ChatActionDto> = {}): ChatActionDto {
+  return {
+    id: CHAT_FIXTURE_IDS.action,
+    kind: 'item.create',
+    target: {},
+    change: { kind: 'feature', severity: 'medium' },
+    text: { title: 'Export the board to CSV', body: 'As the owner I download the board as CSV.' },
+    state: 'proposed',
+    confirmWith: 'word',
+    link: null,
+    authorisedBy: CHAT_FIXTURE_IDS.first,
+    messageId: CHAT_FIXTURE_IDS.second,
+    jobId: CHAT_FIXTURE_IDS.job,
+    matchedWord: null,
+    confirmedByMessageId: null,
+    createdAt: '2026-11-30T10:42:00.000Z',
+    expiresAt: '2026-11-30T11:12:00.000Z',
+    endedAt: null,
+    changedAt: '2026-11-30T10:42:00.000Z',
     ...overrides,
   };
 }

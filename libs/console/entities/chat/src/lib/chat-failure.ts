@@ -8,6 +8,13 @@ import { httpFailureOf, kindBySlug, type HttpFailureTable } from '@console/share
  * - `nothing-pending` — 409 `chat-nothing-pending`: every message has its reply, nothing to wake;
  * - `role-disabled` — 409 `role-disabled`: the team configuration has the PM switched off;
  * - `forbidden` — 403: a member may read but not write; `not-found` — 404: not the caller's project;
+ * - a card's tap or a confirming send (#1553, `routes/chat-actions.ts`), each refusal writing nothing:
+ *   `action-stale` — 409 `chat-action-stale`: the item changed since the PM proposed it (the card is now `stale`);
+ *   `action-expired` — 409 `chat-action-expired`: past `expiresAt`; `action-ended` — 409 `chat-action-ended`: no
+ *   longer open; `action-console-only` — 409 `chat-action-console-only`: only the console's own dialog confirms it;
+ *   `action-conflict` — 409 `chat-action-conflict`: another write changed the item at once, a retry may pass;
+ *   `action-not-found` — 404 `chat-action-not-found`; `confirm-word` — 422 `chat-confirm-word`: the text with the
+ *   card is not a confirmation word alone;
  * - `offline` — no answer; `timeout` — none in `CHAT_CALL_TIMEOUT_MS`;
  * - `session-expired` — Access wants a new login (the app root takes over); `error` — anything else.
  */
@@ -19,6 +26,13 @@ export type ChatFailureKind =
   | 'role-disabled'
   | 'forbidden'
   | 'not-found'
+  | 'action-stale'
+  | 'action-expired'
+  | 'action-ended'
+  | 'action-console-only'
+  | 'action-conflict'
+  | 'action-not-found'
+  | 'confirm-word'
   | 'offline'
   | 'timeout'
   | 'session-expired'
@@ -47,6 +61,15 @@ const CHAT_FAILURES: HttpFailureTable<ChatFailureKind> = {
   unexpected: 'error',
   sessionExpired: 'session-expired',
   offline: 'offline',
+  bySlug: {
+    'chat-action-stale': 'action-stale',
+    'chat-action-expired': 'action-expired',
+    'chat-action-ended': 'action-ended',
+    'chat-action-console-only': 'action-console-only',
+    'chat-action-conflict': 'action-conflict',
+    'chat-action-not-found': 'action-not-found',
+    'chat-confirm-word': 'confirm-word',
+  },
   byStatus: {
     403: 'forbidden',
     404: 'not-found',
@@ -86,6 +109,13 @@ const FAILURE_KEYS: Readonly<Record<ChatFailureKind, string>> = {
   'role-disabled': 'jobs.err.error',
   forbidden: 'jobs.err.forbidden',
   'not-found': 'jobs.err.notFound',
+  'action-stale': 'chat.actionErr.stale',
+  'action-expired': 'chat.actionErr.expired',
+  'action-ended': 'chat.actionErr.ended',
+  'action-console-only': 'chat.actionErr.consoleOnly',
+  'action-conflict': 'chat.actionErr.conflict',
+  'action-not-found': 'chat.actionErr.notFound',
+  'confirm-word': 'chat.actionErr.confirmWord',
   offline: 'commands.error.offline',
   timeout: 'jobs.err.timeout',
   'session-expired': 'jobs.err.sessionExpired',
@@ -94,4 +124,28 @@ const FAILURE_KEYS: Readonly<Record<ChatFailureKind, string>> = {
 
 export function chatFailureKeyOf(failure: ChatFailure): string {
   return FAILURE_KEYS[failure.kind];
+}
+
+/**
+ * The refusals after which the card is not open any more, so repeating the same confirmation can only be refused
+ * again: the composer drops its card and keeps the text, the card shows its new state. `action-conflict` is not one.
+ */
+const CARD_CLOSED_KINDS: ReadonlySet<ChatFailureKind> = new Set([
+  'action-stale',
+  'action-expired',
+  'action-ended',
+  'action-console-only',
+  'action-not-found',
+]);
+
+export function closesChatCard(failure: ChatFailure): boolean {
+  return CARD_CLOSED_KINDS.has(failure.kind);
+}
+
+/**
+ * A refusal of a confirming send that stored nothing and would be refused again (the card closed, or the text is not
+ * a confirmation word): the send is over, the text goes back to the owner with the reason.
+ */
+export function endsChatConfirmation(failure: ChatFailure): boolean {
+  return closesChatCard(failure) || failure.kind === 'confirm-word';
 }

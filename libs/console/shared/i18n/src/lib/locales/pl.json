@@ -82,6 +82,113 @@
       "nextSprint": "Co jest zaplanowane na następny sprint?",
       "demo": "Co zostanie pokazane na demo?",
       "off": "Wyczyść pole, aby wybrać przykład"
+    },
+    "chip": {
+      "label": "Potwierdzam: {{action}}",
+      "remove": "Usuń potwierdzenie",
+      "hint": "Odpowiedź „ok” albo „yes” potwierdzi tę kartę. Każdy inny tekst pójdzie jako zwykła wiadomość.",
+      "gone": "Potwierdzenie usunięte: pojawiła się inna karta albo ta została zamknięta. Odpowiedz na samej karcie – przyciskiem albo „Odpowiedz „ok” w polu wiadomości”.",
+      "textKept": "Nie wysłano, tekst został w polu.",
+      "do": {
+        "create": "utworzyć zadanie",
+        "edit": "zmienić {{key}}",
+        "plan": "przenieść {{key}}",
+        "note": "notatkę do {{key}}",
+        "unknown": "akcję „{{kind}}”"
+      },
+      "subject": "„{{title}}”"
+    },
+    "actionErr": {
+      "stale": "Nic nie zrobiono: zadanie zmieniło się po propozycji albo PM zaproponował coś innego.",
+      "expired": "Nic nie zrobiono: czas na potwierdzenie minął. Poproś PM jeszcze raz.",
+      "ended": "Nic nie zrobiono: ta karta jest już zamknięta.",
+      "consoleOnly": "Tę akcję potwierdza się tylko na ekranie konsoli, nie w czacie.",
+      "conflict": "Zadanie zmieniono w tej samej chwili. Nic nie zrobiono — spróbuj ponownie.",
+      "notFound": "Nie znaleziono karty. Nic nie zrobiono.",
+      "confirmWord": "Z kartą wysyła się tylko „ok” albo „yes”. Usuń potwierdzenie, aby napisać do PM."
+    },
+    "action": {
+      "state": {
+        "proposed": "Propozycja PM",
+        "confirmed": "Potwierdzono",
+        "executed": "Zrobione",
+        "stale": "Nieaktualne",
+        "dismissed": "Odrzucono",
+        "expired": "Wygasło"
+      },
+      "title": {
+        "create": "Utwórz zadanie",
+        "edit": "Zmień {{key}}",
+        "plan": "Przenieś {{key}}",
+        "note": "Notatka do {{key}}",
+        "unknown": "Akcja „{{kind}}”"
+      },
+      "yes": {
+        "create": "Tak, utwórz zadanie",
+        "edit": "Tak, zmień {{key}}",
+        "plan": "Tak, przenieś {{key}}",
+        "note": "Tak, dodaj notatkę",
+        "unknown": "Tak, wykonaj „{{kind}}”"
+      },
+      "no": "Nie, nie trzeba",
+      "field": {
+        "title": "Tytuł",
+        "newTitle": "Nowy tytuł",
+        "kind": "Typ",
+        "newKind": "Nowy typ",
+        "severity": "Waga",
+        "newSeverity": "Nowa waga",
+        "sprint": "Sprint",
+        "queue": "Kolejka",
+        "body": "Opis",
+        "newBody": "Nowy opis",
+        "note": "Treść notatki"
+      },
+      "severity": {
+        "critical": "Krytyczna",
+        "high": "Wysoka",
+        "medium": "Średnia",
+        "low": "Niska"
+      },
+      "severityNone": "Bez oceny wagi",
+      "sprintN": "Sprint {{n}}",
+      "sprintNone": "Poza sprintem, do backlogu",
+      "move": {
+        "first": "Na początek kolejki",
+        "up": "Wyżej w kolejce",
+        "down": "Niżej w kolejce"
+      },
+      "pmWords": "Tytuł i tekst napisał PM — sprawdź je przed potwierdzeniem.",
+      "more": {
+        "one": "Pokaż cały tekst · {{n}} znak",
+        "few": "Pokaż cały tekst · {{n}} znaki",
+        "many": "Pokaż cały tekst · {{n}} znaków",
+        "other": "Pokaż cały tekst · {{n}} znaku"
+      },
+      "less": "Zwiń tekst",
+      "details": {
+        "show": {
+          "one": "Szczegóły · {{n}} pole",
+          "few": "Szczegóły · {{n}} pola",
+          "many": "Szczegóły · {{n}} pól",
+          "other": "Szczegóły · {{n}} pola"
+        },
+        "hide": "Ukryj szczegóły"
+      },
+      "status": {
+        "proposed": "Nic się nie zmieni, dopóki nie potwierdzisz.",
+        "waiting": "Czeka na potwierdzenie właściciela.",
+        "consoleOnly": "Tę akcję potwierdza się tylko na ekranie konsoli, nie w czacie.",
+        "confirmed": "Potwierdzono, w toku.",
+        "executed": "Gotowe.",
+        "stale": "Nic nie zrobiono: zadanie zmieniło się po propozycji albo PM zaproponował coś innego.",
+        "dismissed": "Odmówiono. Nic nie zrobiono.",
+        "expired": "Czas na potwierdzenie minął. Nic nie zrobiono — poproś PM jeszcze raz.",
+        "unknown": "Ta wersja konsoli nie pokaże tej karty w całości, więc nie można jej tu potwierdzić. Zaktualizuj aplikację; odmówić można już teraz.",
+        "proposedChip": "Nic się nie zmieni, dopóki nie potwierdzisz. Odpowiedź „ok” w polu wiadomości potwierdzi tę kartę."
+      },
+      "chipMark": "· „ok” w polu",
+      "useField": "Odpowiedz „ok” w polu wiadomości"
     }
   },
   "notFound": {

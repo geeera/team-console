@@ -1,0 +1,122 @@
+/* The card under a PM reply (#1553): the kit's paper card, its fields as a ruled list, the state line under them. */
+:host {
+  display: block;
+  margin-top: var(--space-3);
+}
+
+.action__fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.action__field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: var(--border-w) solid var(--border);
+}
+
+.action__field dt {
+  font: var(--type-meta);
+  color: var(--text-3);
+}
+
+.action__field dd {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-md);
+  line-height: var(--lh-snug);
+}
+
+/* A task link reads as one, in either theme and skin: the accent's text colour, not the browser's blue. */
+.action__link {
+  color: var(--accent-text);
+  text-underline-offset: var(--space-1);
+}
+
+.action__link:hover {
+  text-decoration-thickness: var(--border-w-strong);
+}
+
+.action__link:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: var(--focus-offset);
+  border-radius: var(--r-xs);
+}
+
+/* On the state word's centre line: an inline icon otherwise sits on the baseline, above the capitals' middle. */
+.action__mark {
+  vertical-align: middle;
+}
+
+.action__chipMark {
+  color: var(--accent-text);
+}
+
+/* The control is as wide as its words, not the card. */
+.action__useField {
+  justify-self: start;
+}
+
+.action__mark--positive {
+  color: var(--success-text);
+}
+
+.action__mark--negative {
+  color: var(--danger-text);
+}
+
+.action__mark--neutral {
+  color: var(--text-3);
+}
+
+/* The details control is as wide as its words, not the card. */
+.action__details {
+  justify-self: start;
+}
+
+/* The PM's words keep their own line breaks and never widen the thread. */
+.action__text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.action__text--folded {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
+  overflow: hidden;
+}
+
+.action__note,
+.action__status,
+.action__error {
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+
+.action__note {
+  color: var(--text-3);
+}
+
+.action__status {
+  color: var(--text-2);
+}
+
+.action__status:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.action__error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--danger-text);
+}

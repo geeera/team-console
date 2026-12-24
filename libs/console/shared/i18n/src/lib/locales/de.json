@@ -82,6 +82,113 @@
       "nextSprint": "Was ist für den nächsten Sprint geplant?",
       "demo": "Was zeigen Sie in der Demo?",
       "off": "Leeren Sie das Feld, um einen Vorschlag auszuwählen"
+    },
+    "chip": {
+      "label": "Ich bestätige: {{action}}",
+      "remove": "Bestätigung entfernen",
+      "hint": "Die Antwort „ok“ oder „yes“ bestätigt diese Karte. Jeder andere Text geht als normale Nachricht.",
+      "gone": "Bestätigung entfernt: Eine andere Karte kam oder diese wurde geschlossen. Antworten Sie auf der Karte selbst – mit ihrer Schaltfläche oder „Mit „ok“ im Nachrichtenfeld antworten“.",
+      "textKept": "Nicht gesendet, Ihr Text steht noch im Feld.",
+      "do": {
+        "create": "Aufgabe anlegen",
+        "edit": "{{key}} ändern",
+        "plan": "{{key}} verschieben",
+        "note": "Notiz zu {{key}}",
+        "unknown": "Aktion „{{kind}}“"
+      },
+      "subject": "„{{title}}“"
+    },
+    "actionErr": {
+      "stale": "Nichts wurde getan: Die Aufgabe hat sich nach dem Vorschlag geändert, oder der PM hat etwas anderes vorgeschlagen.",
+      "expired": "Nichts wurde getan: Die Zeit zum Bestätigen ist abgelaufen. Fragen Sie den PM erneut.",
+      "ended": "Nichts wurde getan: Diese Karte ist bereits geschlossen.",
+      "consoleOnly": "Diese Aktion wird nur auf einer Konsolenseite bestätigt, nicht im Chat.",
+      "conflict": "Die Aufgabe wurde im selben Moment geändert. Nichts wurde getan – versuchen Sie es erneut.",
+      "notFound": "Die Karte wurde nicht gefunden. Nichts wurde getan.",
+      "confirmWord": "Mit einer Karte wird nur „ok“ oder „yes“ gesendet. Entfernen Sie die Bestätigung, um dem PM zu schreiben."
+    },
+    "action": {
+      "state": {
+        "proposed": "Vorschlag des PM",
+        "confirmed": "Bestätigt",
+        "executed": "Erledigt",
+        "stale": "Veraltet",
+        "dismissed": "Abgelehnt",
+        "expired": "Abgelaufen"
+      },
+      "title": {
+        "create": "Aufgabe anlegen",
+        "edit": "{{key}} ändern",
+        "plan": "{{key}} verschieben",
+        "note": "Notiz zu {{key}}",
+        "unknown": "Aktion „{{kind}}“"
+      },
+      "yes": {
+        "create": "Ja, Aufgabe anlegen",
+        "edit": "Ja, {{key}} ändern",
+        "plan": "Ja, {{key}} verschieben",
+        "note": "Ja, Notiz hinzufügen",
+        "unknown": "Ja, „{{kind}}“ ausführen"
+      },
+      "no": "Nein, lieber nicht",
+      "field": {
+        "title": "Titel",
+        "newTitle": "Neuer Titel",
+        "kind": "Typ",
+        "newKind": "Neuer Typ",
+        "severity": "Schweregrad",
+        "newSeverity": "Neuer Schweregrad",
+        "sprint": "Sprint",
+        "queue": "Warteschlange",
+        "body": "Beschreibung",
+        "newBody": "Neue Beschreibung",
+        "note": "Notiztext"
+      },
+      "severity": {
+        "critical": "Kritisch",
+        "high": "Hoch",
+        "medium": "Mittel",
+        "low": "Niedrig"
+      },
+      "severityNone": "Ohne Schweregrad",
+      "sprintN": "Sprint {{n}}",
+      "sprintNone": "Außerhalb des Sprints, ins Backlog",
+      "move": {
+        "first": "An den Anfang der Warteschlange",
+        "up": "Weiter oben in der Warteschlange",
+        "down": "Weiter unten in der Warteschlange"
+      },
+      "pmWords": "Titel und Text hat der PM geschrieben – prüfen Sie sie vor dem Bestätigen.",
+      "more": {
+        "one": "Ganzen Text zeigen · {{n}} Zeichen",
+        "few": "Ganzen Text zeigen · {{n}} Zeichen",
+        "many": "Ganzen Text zeigen · {{n}} Zeichen",
+        "other": "Ganzen Text zeigen · {{n}} Zeichen"
+      },
+      "less": "Text einklappen",
+      "details": {
+        "show": {
+          "one": "Details · {{n}} Feld",
+          "few": "Details · {{n}} Felder",
+          "many": "Details · {{n}} Felder",
+          "other": "Details · {{n}} Felder"
+        },
+        "hide": "Details ausblenden"
+      },
+      "status": {
+        "proposed": "Nichts ändert sich, bis Sie bestätigen.",
+        "waiting": "Wartet auf die Bestätigung des Eigentümers.",
+        "consoleOnly": "Diese Aktion wird nur auf einer Konsolenseite bestätigt, nicht im Chat.",
+        "confirmed": "Bestätigt, wird ausgeführt.",
+        "executed": "Erledigt.",
+        "stale": "Nichts wurde getan: Die Aufgabe hat sich nach dem Vorschlag geändert, oder der PM hat etwas anderes vorgeschlagen.",
+        "dismissed": "Sie haben abgelehnt. Nichts wurde getan.",
+        "expired": "Die Zeit zum Bestätigen ist abgelaufen. Nichts wurde getan – fragen Sie den PM erneut.",
+        "unknown": "Diese Version der Konsole kann die Karte nicht vollständig zeigen, daher lässt sie sich hier nicht bestätigen. Aktualisieren Sie die App; ablehnen können Sie schon jetzt.",
+        "proposedChip": "Nichts ändert sich, bis Sie bestätigen. Ein „ok“ im Nachrichtenfeld bestätigt diese Karte."
+      },
+      "chipMark": "· „ok“ im Feld",
+      "useField": "Mit „ok“ im Nachrichtenfeld antworten"
     }
   },
   "notFound": {

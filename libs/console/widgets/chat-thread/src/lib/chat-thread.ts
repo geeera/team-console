@@ -7,10 +7,12 @@ import {
   ElementRef,
   inject,
   input,
+  signal,
   untracked,
   viewChild,
 } from '@angular/core';
 import {
+  ChatActionCard,
   ChatMessageRow,
   ChatStore,
   chatFailureKeyOf,
@@ -53,13 +55,15 @@ interface ScrollAnchor {
  * the top comes into view (the scroll position kept), the one wake line under the last message, and the composer.
  * Composes `ChatStore`, `ChatMessageRow`, `ChatWakeLine` and `SendMessage`; the store is provided here, so the
  * composer and the rows share one thread. A member reads and never writes: the composer is hidden by `canWrite` or
- * after the Worker's 403. An empty thread offers suggested first messages over the composer (#1532).
+ * after the Worker's 403. An empty thread offers suggested first messages over the composer (#1532). A PM reply's
+ * action card (#1553) sits under it; its buttons are the owner's alone, by the same rule as the composer.
  */
 @Component({
   selector: 'tc-chat-thread',
   imports: [
     ActionChip,
     Button,
+    ChatActionCard,
     ChatMessageRow,
     ChatWakeLine,
     PinnedColumn,
@@ -80,7 +84,10 @@ export class ChatThread {
   private readonly top = viewChild<ElementRef<HTMLElement>>('top');
   private readonly end = viewChild<ElementRef<HTMLElement>>('end');
   private readonly list = viewChild<ElementRef<HTMLElement>>('list');
-  private readonly composer = viewChild(SendMessage);
+  protected readonly composer = viewChild(SendMessage);
+  /** Counts the thread's own scrolls; the cards re-arm their tap guard on each. */
+  protected readonly scrollEpoch = signal(0);
+  private readonly composerBox = viewChild<ElementRef<HTMLElement>>('composerBox');
   private readonly transloco = inject(TranslocoService);
 
   readonly slug = input.required<string>();
@@ -185,9 +192,35 @@ export class ChatThread {
       });
       this.observeTop();
     });
+
+    effect((onCleanup) => this.followComposer(onCleanup));
   }
 
   private observer: IntersectionObserver | null = null;
+
+  /**
+   * The composer is sticky over the thread's end: when it grows (a chip, a longer draft, an error line) under a reader
+   * at the end, the thread goes on to its end so the newest row, a card's buttons included, stays above it. A reader
+   * who scrolled up is not moved. Only growth acts, and scrolling never resizes the composer, so this cannot loop.
+   */
+  private followComposer(onCleanup: (cleanup: () => void) => void): void {
+    const box = this.composerBox()?.nativeElement;
+    if (box === undefined || typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    let height: number | null = null;
+    const observer = new ResizeObserver((entries) => {
+      const next = entries.at(-1)?.contentRect.height ?? height;
+      const grew = height !== null && next !== null && next > height;
+      height = next;
+      const end = this.end()?.nativeElement;
+      if (grew && this.scrolledFor === this.slug() && end !== undefined && isInView(end)) {
+        this.scrollToEnd();
+      }
+    });
+    observer.observe(box);
+    onCleanup(() => observer.disconnect());
+  }
 
   /** A suggested first message, tapped: into the composer (and sent, if the switch says so). */
   protected async suggest(key: string): Promise<void> {
@@ -246,10 +279,17 @@ export class ChatThread {
     }
   }
 
+  /** The scroller's own end, not `#end` aligned to the window's bottom, where the sticky composer covers it. */
   private scrollToEnd(): void {
     const end = this.end()?.nativeElement;
-    if (end !== undefined && typeof end.scrollIntoView === 'function') {
-      end.scrollIntoView({ block: 'end' });
+    if (end === undefined) {
+      return;
+    }
+    // Every card on screen may have moved under the finger: each ignores taps for its guard time again.
+    this.scrollEpoch.update((epoch) => epoch + 1);
+    const scroller = scrollParentOf(end);
+    if (typeof scroller.scrollTo === 'function') {
+      scroller.scrollTo({ top: scroller.scrollHeight });
     }
   }
 }

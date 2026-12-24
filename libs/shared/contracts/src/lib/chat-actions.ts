@@ -127,15 +127,159 @@ const TEXT_EDIT_WORDS: readonly string[] = [
   'rewrite',
 ];
 
+/**
+ * Text verbs that say nothing of which text or how: without a field they run only with how the text should change
+ * («перепиши TC-12 короче»), never with what follows a comma, a colon or a dash ("rewrite TC-12: in Rust").
+ */
+const BARE_REWRITE_WORDS: readonly string[] = ['перепиши', 'rewrite'];
+
+/** Verbs that rename: the new name follows the key with «в» or `to` («переименуй TC-12 в Экспорт»). */
+const RENAME_WORDS: readonly string[] = ['переименуй', 'rename'];
+
 /** What follows the verb of an order, on its first line: ` новую задачу`, ` описание задачи`, ` в спринт 2`. */
 const NEW_ITEM =
   /^ (?:(?:новую|новые|новый|a|an|new|a new) )?(?:задачу|задачи|баг|фичу|task|tasks|bug|feature)(?=$|[ :.,])/u;
 const ITEM_FIELD =
   /^ (?:the )?(?:заголовок|название|описание|текст|опечатку|title|name|description|text|typo)(?= )(?: (?:в|у|для|in|of|for))?/u;
 const ITEM_NOUN = /^ (?:the )?(?:задачу|задачи|задаче|задача|баг|task|item|issue|bug)(?= )/u;
-const PLAN_PLACE =
-  /(?:^|[^\p{L}])(?:спринт|sprint|очеред|queue|бэклог|backlog|(?:выше|ниже|вверх|вниз|наверх|up|down|top|bottom)(?!\p{L}))/u;
-const ANY_ITEM_KEY = /^ \p{L}[\p{L}\p{N}]*-\p{N}+/u;
+
+/**
+ * What may follow the object of an order, so a longer phrase is not read as one: «задачу в Jira», "a task list" and
+ * "TC-12 in Rust" order something else. The end of the line or a `:`/`,`/`.` always may; then, per kind, a few words
+ * that start the order's own detail. Anything else is a card: a missed order costs a tap, a misread one runs.
+ */
+const ORDER_END = /^(?:$|[:.,]| [—–-] )/u;
+/** A new item's order ends at the noun, or names the item after a colon: «заведи задачу: экспорт», never «— в Jira». */
+const NEW_ITEM_END = /^(?:\.?$|:)/u;
+/**
+ * Words that take the order back or put it off («нет, не надо», «не сейчас», "never mind"), anywhere on the first
+ * line: the owner did not order it after all, or not now.
+ */
+const RETRACTION =
+  /(?:^|[^\p{L}])(?:нет|не надо|не нужно|не сейчас|потом|отмена|отбой|забудь|not now|never mind|nevermind|forget it|scratch that|cancel that)(?=$|[^\p{L}])/u;
+/** What starts a second order in a later clause («…, потом закрой», "…, then close it"): more than one order is a card. */
+const SECOND_ORDER_WORDS: ReadonlySet<string> = new Set([
+  'then',
+  'and',
+  'also',
+  'plus',
+  'after',
+  'и',
+  'а',
+  'затем',
+  'потом',
+  'после',
+  'ещё',
+  'еще',
+  'close',
+  'delete',
+  'remove',
+  'cancel',
+  'merge',
+  'add',
+  'закрой',
+  'удали',
+  'убери',
+  'отмени',
+  'добавь',
+  'смёрджи',
+  'смерджи',
+]);
+const AFTER_NEW_ITEM = /^ (?:про|о|об|на тему|чтобы|about|for|to)(?: |$)/u;
+const AFTER_EDITED_FIELD = /^ (?:на|to)(?: |$)/u;
+const AFTER_RENAMED_ITEM = /^ (?:в|to)(?: |$)/u;
+/** How the text should change, for an edit that names no new value: «перепиши TC-12 короче», "rewrite TC-12 shorter". */
+const AFTER_EDITED_TEXT =
+  /^ (?:короче|понятнее|проще|яснее|подробнее|покороче|shorter|clearer|simpler|more clearly|in plain words)(?=$|[.,;:!])/u;
+/**
+ * The places an owner's plan order names exactly, in the action's own terms (PR #1590): a sprint by its number, out of
+ * the sprint, or one queue move. «В конец»/"to the bottom" has no move in the contract and a relative sprint («в
+ * следующий спринт», "current sprint", «в спринт» without a number) cannot be checked against the text, so neither is
+ * listed here and both leave a card.
+ */
+const EXACT_PLAN_PLACES: readonly (readonly [RegExp, (match: RegExpExecArray) => ChatActionChange])[] = [
+  [/^ (?:в спринт|(?:to|into|for) (?:the )?sprint) (\d+)$/u, (match) => ({ sprint: Number(match[1]) })],
+  [
+    /^ (?:из спринта|в бэклог|out of (?:the )?sprint|(?:to|into) (?:the )?backlog)$/u,
+    () => ({ sprint: null }),
+  ],
+  [
+    /^ (?:в начало(?: очереди)?|наверх|first|to the (?:top|front)(?: of the (?:queue|backlog))?)$/u,
+    () => ({ move: 'first' }),
+  ],
+  [/^ (?:вверх|выше|up|higher)$/u, () => ({ move: 'up' })],
+  [/^ (?:вниз|ниже|down|lower)$/u, () => ({ move: 'down' })],
+];
+
+/** The place a plan order names, from the tail after the key up to the end of its clause; `null` when not exact. */
+function exactPlanPlaceOf(tail: string): ChatActionChange | null {
+  const place = /^[^.,;:!]*/u.exec(tail)?.[0] ?? '';
+  for (const [pattern, changeOf] of EXACT_PLAN_PLACES) {
+    const match = pattern.exec(place);
+    if (match !== null) {
+      return changeOf(match);
+    }
+  }
+  return null;
+}
+
+/** Whether the action's `change` is exactly `wanted`: the same members with the same values, nothing more. */
+function isExactChange(change: ChatActionChange, wanted: ChatActionChange): boolean {
+  const given = Object.entries(change).filter(([, value]) => value !== undefined);
+  const named = Object.entries(wanted);
+  return (
+    given.length === named.length &&
+    named.every(([key, value]) => given.some(([k, v]) => k === key && v === value))
+  );
+}
+
+/** The text members an edit order may change, by the field it names (or its verb when it names none). */
+function editableMembersOf(field: string, word: string): readonly (keyof ChatActionText)[] {
+  if (
+    / (?:заголовок|название|title|name)(?= |$)/u.test(field) ||
+    (field === '' && RENAME_WORDS.includes(word))
+  ) {
+    return ['title'];
+  }
+  if (/ (?:описание|текст|description|text)(?= |$)/u.test(field)) {
+    return ['body'];
+  }
+  // «Опечатку», "typo" and a bare text verb («перепиши», "edit"): either text, never anything else.
+  return ['title', 'body'];
+}
+
+/**
+ * Whether an immediate edit changes only what the order named: some of `members`, no `change` member (kind, severity)
+ * and at least one text member, so «измени заголовок TC-12» never also rewrites the body or the severity.
+ */
+function isNamedEdit(action: ChatActionOrdered, members: readonly (keyof ChatActionText)[]): boolean {
+  const changed = Object.entries(action.text ?? {}).filter(([, value]) => value !== undefined);
+  return (
+    isExactChange(action.change, {}) &&
+    changed.length > 0 &&
+    changed.every(([key]) => (members as readonly string[]).includes(key))
+  );
+}
+
+/** What of the action the owner's order is checked against: its own `change` and `text`, as stored. */
+export interface ChatActionOrdered {
+  readonly change: ChatActionChange;
+  readonly text: ChatActionText | null;
+}
+
+/** The place of a plan, right after the key and ending its clause: «в спринт 2», «в начало очереди», "to the top". */
+const PLAN_PLACE = new RegExp(
+  [
+    '^ (?:',
+    'в (?:(?:следующий|текущий|этот|новый) )?спринт(?: \\d+)?|из спринта|в бэклог|',
+    'в (?:начало|конец)(?: очереди)?|наверх|вверх|вниз|выше|ниже|',
+    '(?:to|into|for) (?:the )?(?:(?:next|current|this|new) )?sprint(?: \\d+)?|out of (?:the )?sprint|',
+    '(?:to|into) (?:the )?backlog|to the (?:top|bottom|front|end)(?: of the (?:queue|backlog))?|',
+    'up|down|higher|lower|first',
+    ')(?=$|[.,;:!])',
+  ].join(''),
+  'u',
+);
 
 /** The whole normalised body of a confirming send must be one of these (d.9); a decision needs its own word later. */
 export const CHAT_CONFIRM_WORDS = ['да', 'ок', 'ok', 'yes', 'давай', 'подтверждаю', 'confirm'] as const;
@@ -161,13 +305,29 @@ function afterItemKey(rest: string, key: string): string | null {
  * The verb of `body` when the message orders exactly `kind`, or `null`, which means a card the owner confirms. The
  * order is the start of the first line, in one of these shapes, and a message with a question mark never is one:
  *
- * - `item.create`: verb + «задачу»|`task`… (a key right after it names an existing item, so no order to create);
- * - `item.edit`: verb + the item's key, for a verb that is about text, or any edit verb + a field + the key;
- * - `item.plan`: verb + the key + a sprint or queue word before the first punctuation mark.
+ * - `item.create`: verb + «задачу»|`task`…, then the end, a colon and the item, or «про»|`about`… (never «— в Jira»,
+ *   «, но …», "list");
+ * - `item.edit`: verb + the item's key, for a verb that is about text, or any edit verb + a field + the key; then the
+ *   end, `:`/`,`/`.`/a dash, how the text should change («короче»), «на»|`to` after a field («заголовок TC-12 на …»)
+ *   and «в»|`to` after a rename; a bare «перепиши»|`rewrite` only with how the text should change;
+ * - `item.plan`: verb + the key + its place right after it («в спринт 2», «выше», "to the top"), ending the clause.
+ *
+ * The order must also name exactly what `action` does (PR #1590), or it is a card, never a refusal: a plan's place
+ * equals `action.change` (`exactPlanPlaceOf`: a sprint number, out of the sprint, one queue move; a relative sprint or
+ * «в конец» is never exact), and an edit changes only the text the order named (`editableMembersOf`) and no `change`
+ * member at all.
+ *
+ * Never with a retraction or a delay on the first line («нет, не надо», «не сейчас», "never mind"), nor with a
+ * second order in a later clause («…, потом закрой TC-3», "…, then close it").
  *
  * The key is therefore the order's own object, never one in quoted or pasted text. `comment.note` always gets a card.
  */
-export function workWordOf(kind: ChatActionKind, body: string, itemKey: string | null): string | null {
+export function workWordOf(
+  kind: ChatActionKind,
+  body: string,
+  itemKey: string | null,
+  action: ChatActionOrdered,
+): string | null {
   const word = firstWordOf(body);
   if (kind === 'comment.note' || word === null || !CHAT_WORK_WORDS[kind].includes(word)) {
     return null;
@@ -178,9 +338,13 @@ export function workWordOf(kind: ChatActionKind, body: string, itemKey: string |
   }
   const firstLine = text.split(/[\n\r\u2028\u2029]/u, 1)[0] ?? '';
   const rest = firstLine.slice(word.length).replace(/\s+/gu, ' ');
+  if (RETRACTION.test(rest) || hasSecondOrder(rest)) {
+    return null;
+  }
   if (kind === 'item.create') {
     const noun = NEW_ITEM.exec(rest);
-    return noun !== null && !ANY_ITEM_KEY.test(rest.slice(noun[0].length)) ? word : null;
+    const after = noun === null ? null : rest.slice(noun[0].length);
+    return after !== null && (NEW_ITEM_END.test(after) || AFTER_NEW_ITEM.test(after)) ? word : null;
   }
   if (itemKey === null) {
     return null;
@@ -191,10 +355,32 @@ export function workWordOf(kind: ChatActionKind, body: string, itemKey: string |
   if (tail === null) {
     return null;
   }
-  if (kind === 'item.edit') {
-    return field !== '' || TEXT_EDIT_WORDS.includes(word) ? word : null;
+  if (kind === 'item.plan') {
+    const place = PLAN_PLACE.test(tail) ? exactPlanPlaceOf(tail) : null;
+    return place !== null && isExactChange(action.change, place) ? word : null;
   }
-  return PLAN_PLACE.test(tail.split(/[.,;:!]/u, 1)[0] ?? '') ? word : null;
+  if (field === '' && !TEXT_EDIT_WORDS.includes(word)) {
+    return null;
+  }
+  const isOrderEnd =
+    field === '' && BARE_REWRITE_WORDS.includes(word)
+      ? AFTER_EDITED_TEXT.test(tail)
+      : ORDER_END.test(tail) ||
+        AFTER_EDITED_TEXT.test(tail) ||
+        (field !== '' && AFTER_EDITED_FIELD.test(tail)) ||
+        (RENAME_WORDS.includes(word) && AFTER_RENAMED_ITEM.test(tail));
+  return isOrderEnd && isNamedEdit(action, editableMembersOf(field, word)) ? word : null;
+}
+
+/** Whether a clause after a comma, a semicolon or a spaced dash starts with a word that begins another order. */
+function hasSecondOrder(rest: string): boolean {
+  return rest
+    .split(/[,;]| [—–-] /u)
+    .slice(1)
+    .some((clause) => {
+      const first = /^\s*(\p{L}+)/u.exec(clause)?.[1];
+      return first !== undefined && SECOND_ORDER_WORDS.has(first);
+    });
 }
 
 /** Whether the whole body, trailing punctuation off, is a confirmation word: «да», never «да, но потом». */
@@ -474,19 +660,24 @@ export interface ChatActionListDto {
 const isPositive = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 
+/** The members of a card this contract knows; a newer Worker may send more (see `isChatActionUnderstood`). */
+const TARGET_MEMBERS: ReadonlySet<string> = new Set(['item']);
+const TEXT_MEMBERS: ReadonlySet<string> = new Set(['title', 'body']);
+const CHANGE_MEMBERS: ReadonlySet<string> = new Set(['kind', 'severity', 'sprint', 'move']);
+
+/*
+ * The card guards check the members they know and let others through, so one card from a newer Worker cannot fail
+ * the message list it rides on; the console then offers no confirmation for it.
+ */
 function isTarget(value: unknown): value is ChatActionTarget {
-  return (
-    isRecord(value) &&
-    Object.keys(value).every((key) => key === 'item') &&
-    (value['item'] === undefined || isPositive(value['item']))
-  );
+  return isRecord(value) && (value['item'] === undefined || isPositive(value['item']));
 }
 
 function isText(value: unknown): value is ChatActionText {
   return (
     isRecord(value) &&
-    Object.keys(value).every((key) => key === 'title' || key === 'body') &&
-    Object.values(value).every(isString)
+    (value['title'] === undefined || isString(value['title'])) &&
+    (value['body'] === undefined || isString(value['body']))
   );
 }
 
@@ -497,6 +688,23 @@ function isChange(value: unknown): value is ChatActionChange {
     (value['severity'] === undefined || isNullable(value['severity'], isItemSeverity)) &&
     (value['sprint'] === undefined || isNullable(value['sprint'], isPositive)) &&
     (value['move'] === undefined || isQueueMove(value['move']))
+  );
+}
+
+const hasOnly = (value: object, members: ReadonlySet<string>): boolean =>
+  Object.keys(value).every((key) => members.has(key));
+
+/**
+ * Whether this contract knows everything the card says: its kind and every member of `target`, `text` and `change`.
+ * A card that says more (a newer Worker, an older cached console) may still be dismissed, never confirmed here: the
+ * owner would confirm a change they cannot see.
+ */
+export function isChatActionUnderstood(action: ChatActionDto): boolean {
+  return (
+    isOneOf(CHAT_ACTION_KINDS, action.kind) &&
+    hasOnly(action.target, TARGET_MEMBERS) &&
+    hasOnly(action.change, CHANGE_MEMBERS) &&
+    (action.text === null || hasOnly(action.text, TEXT_MEMBERS))
   );
 }
 

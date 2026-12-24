@@ -8,6 +8,8 @@
   <div class="chat-msg__bubble" data-testid="chat-body">
     <tc-markdown [text]="message().body" />
   </div>
+  <!-- The action card this reply carries (#1553), under the reply it belongs to. -->
+  <ng-content />
 </div>
 } @else {
 <div class="chat-msg__body">

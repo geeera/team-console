@@ -227,14 +227,28 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   `owner` message of the project ≤ 30 min old (3 actions per message, 5 per job, counted inside the INSERT by triggers)
   and writes the card's `reply` in the same batch. A Tier-A kind runs at once as the job actor through the item routes'
   planning and transition code only when the cited message's first line is an order of exactly that kind
-  (`workWordOf`: verb + object, for edit and plan the item's own key; never a question; a new verb needs negative
-  cases in `chat-actions.spec.ts`), on an item without `approved_at`; otherwise it is a `proposed` card. The owner
-  confirms one by `POST …/chat {body, clientKey, confirms}` (the whole body a `CHAT_CONFIRM_WORDS` word; judged before
+  (`workWordOf`: verb + object, for edit and plan the item's own key, then only a closed list of followers; never a
+  question, a retraction or delay («нет, не надо», «не сейчас») or a second order in a later clause; and the action's
+  own `change`/`text` must be exactly what the order names — a plan's sprint number, out of the sprint or queue move,
+  an edit's named text field with no `kind`/`severity`, PR #1590; a new verb or follower needs negative cases in
+  `chat-actions.spec.ts`), on an item without `approved_at`;
+  otherwise it is a `proposed` card. The owner confirms one by `POST …/chat {body, clientKey, confirms}` (the whole body a `CHAT_CONFIRM_WORDS` word; judged before
   anything is stored, so a refusal stores nothing) or by `POST …/chat/actions/:id/confirm|dismiss`; the binding (the
   item's `version`) is re-judged inside the `proposed → executed` compare-and-set, and a confirmed note is the job's
   `note` headed with the authorising message id. Message, transition, effect and audit rows are one batch; a replayed
   `clientKey` answers the stored outcome. Cards reach the console on their reply (`ChatMessageDto.action`) and, once
   `ChatStatusDto.actionsChangedAt` moves, through `GET …/chat/actions?changedSince=`. Audit rows and logs carry ids only.
+  Console (slice 2b): `ChatStore` reads the changed cards once `actionsChangedAt` passes the last change it read (paged,
+  inclusive bound; the cursor moves only with what that read returned) and patches them onto their messages, turns an open proposal `expired` at `expiresAt` by one timer, and
+  taps through `tap(id, confirm|dismiss)`; `ChatActionCard` (projected under the PM reply) words every field from kind,
+  target and enums (`chatActionFieldsOf`), shows the PM's text by `textContent` with `dir="auto"`, folds a long one with
+  its length, offers a yes naming the action only for `confirmWith: 'word'` and the owner, and moves focus to its state
+  line after an answer; `SendMessage` attaches the «Подтверждаю: … «title»» chip by itself only over an empty field to
+  the newest open word card it understands and only until a chip has gone (then only `attachChip` from the card's own
+  «Ответить «да» в поле сообщения», PR #1590), never retargets it, re-checks it at send, and sends `confirms` only when
+  `isChatConfirmBody` holds; a refused confirmation keeps the text and leaves no "not sent" row. The problem slugs are mapped once in `chatFailureOf`. `ChatThread` follows a
+  composer that grows while the reader is at the thread's end (a `ResizeObserver`), so the sticky composer never covers
+  the newest card's buttons; a reader who scrolled up is not moved.
   Console (slice 3, `CHAT_TAB_ENABLED = true`): `@console/entities/chat` (`ChatApi` — every answer through the
   contract guards; `chatFailureOf` maps the problem slugs once; `ChatStore`, provided by the thread: messages
   ascending by id, `older()` by `nextCursor`, the status polled with `pollWhileVisible` at the jobs cadence, the
