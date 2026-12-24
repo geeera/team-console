@@ -121,8 +121,11 @@ describe('claudeLaunchArgv (#639)', () => {
         { command: 's/chat thread', anyArguments: true },
       ],
     });
-    const at = confined.indexOf('--permission-mode');
-    expect(confined.slice(at, at + 8)).toEqual([
+    const at = confined.indexOf('--tools');
+    expect(confined.slice(at, at + 10)).toEqual([
+      // Tools that ask for no permission (SendMessage, CronCreate) are out of `dontAsk`'s reach: an allow-list.
+      '--tools',
+      'Bash,Read',
       '--permission-mode',
       'dontAsk',
       '--allowedTools',
@@ -134,6 +137,7 @@ describe('claudeLaunchArgv (#639)', () => {
     ]);
     // A user-settings rule would add to the list, so not even the user source is read.
     expect(confined[confined.indexOf('--setting-sources') + 1]).toBe('');
+    expect(argv).not.toContain('--tools');
     expect(argv).not.toContain('--permission-mode');
     expect(argv).not.toContain('--allowedTools');
   });
@@ -141,6 +145,7 @@ describe('claudeLaunchArgv (#639)', () => {
   it('stays confined with an empty list', () => {
     const none = claudeLaunchArgv({ prompt: 'P', model: 'm', settingsPath: '/s.json', allowedCommands: [] });
     expect(none).toContain('dontAsk');
+    expect(none[none.indexOf('--tools') + 1]).toBe('Bash,Read');
     expect(none[none.indexOf('--setting-sources') + 1]).toBe('');
   });
 
@@ -239,13 +244,17 @@ describe.skipIf(!hasClaude)('the subagent tool with the real CLI (#1039)', () =>
     await rm(dir, { recursive: true, force: true });
   });
 
-  const toolsOf = (disallowedTools: readonly string[]): string[] => {
+  const toolsOf = (
+    disallowedTools: readonly string[],
+    allowedCommands?: readonly { command: string }[],
+  ): string[] => {
     const flags = claudeLaunchArgv({
       prompt: 'reply ok',
       model: 'haiku',
       settingsPath: join(dir, 'managed.json'),
       maxTurns: 1,
       disallowedTools,
+      allowedCommands,
     });
     const run = spawnSync('claude', flags, {
       cwd: dir,
@@ -283,4 +292,8 @@ describe.skipIf(!hasClaude)('the subagent tool with the real CLI (#1039)', () =>
     expect(headless.filter((tool) => SUBAGENT_TOOLS.includes(tool))).toEqual([]);
     expect(headless).toEqual(offered.filter((tool) => !SUBAGENT_TOOLS.includes(tool)));
   }, 150_000);
+
+  it('gives a session confined to named commands Bash and Read alone (#1553)', () => {
+    expect(toolsOf([], [{ command: 's/chat progress' }]).sort()).toEqual(['Bash', 'Read']);
+  }, 80_000);
 });

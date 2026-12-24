@@ -216,8 +216,9 @@
     "title": "Avisos",
     "loading": "Cargando avisos…",
     "loadFailed": "No se pudieron cargar los avisos. Inténtelo de nuevo.",
-    "forbidden": "Solo los propietarios de la cuenta ven los avisos.",
-    "empty": "No hay avisos nuevos.",
+    "loadFailedTitle": "No se pudieron cargar los avisos",
+    "forbidden": "Solo los propietarios de la cuenta ven los avisos",
+    "empty": "No hay avisos nuevos",
     "unread": "Sin leer",
     "at": "{{day}}, {{time}}",
     "kind": {
@@ -437,9 +438,9 @@
       "thumbAria": "Pantalla {{i}} de {{n}}: {{caption}}. Abrir",
       "all": "Todas las pantallas ({{n}})",
       "none": "El equipo no adjuntó pantallas a este diseño. Vea qué cambió en el PR de GitHub.",
-      "noneNoPr": "El equipo no adjuntó pantallas a este diseño.",
+      "noneNoPr": "El equipo no adjuntó pantallas a este diseño",
       "openPr": "Abrir el PR en GitHub",
-      "failed": "No se pudieron cargar las pantallas."
+      "failed": "No se pudieron cargar las pantallas"
     },
     "opensGitHub": "(se abre en una pestaña nueva)",
     "openTask": "Abrir la tarea {{key}}",
@@ -1642,7 +1643,7 @@
       "loadFailed": "No se pudo comprobar la configuración",
       "notFound": {
         "title": "Proyecto no encontrado",
-        "body": "«{{slug}}» no está en la lista de proyectos o está archivado."
+        "body": "«{{slug}}» no está en la lista de proyectos o está archivado"
       },
       "readyWaiting": {
         "title": "Proyecto listo. Esperando el primer evento de GitHub",
@@ -1879,7 +1880,7 @@
     },
     "external": "(se abre en GitHub)",
     "batch": {
-      "approve": "Aprobar recomendaciones ({{n}})",
+      "approve": "Aprobar recomendaciones · {{n}}",
       "approveNone": "Nada que aprobar por lotes",
       "title": "¿Aprobar las recomendaciones del equipo?",
       "titleAll": "¿Aprobar las recomendaciones del equipo en todos los proyectos?",
@@ -2037,8 +2038,8 @@
     "pick": {
       "title": "¿Sobre qué tarea?",
       "find": "Buscar por número o título",
-      "empty": "No hay tareas abiertas.",
-      "none": "No se encontró nada para «{{q}}».",
+      "empty": "No hay tareas abiertas",
+      "none": "No se encontró nada para «{{q}}»",
       "loading": "Cargando tareas…",
       "error": "No se pudieron cargar las tareas de GitHub. Inténtelo de nuevo.",
       "pending": "espera al PM",
@@ -3648,7 +3649,7 @@
       "back": "Volver a la ejecución actual",
       "latest": "Es la última ejecución del proyecto.",
       "noEnding": "Cómo terminó una ejecución solo se registra para la última.",
-      "notFound": "Este proyecto no tiene esa ejecución.",
+      "notFound": "Este proyecto no tiene esa ejecución",
       "tasks": "Tareas de la ejecución"
     },
     "watch": {
@@ -3855,7 +3856,7 @@
       "slow": "La configuración del equipo sigue cargando",
       "failTitle": "No se cargó la configuración del equipo",
       "fail": "La configuración en el servidor está bien. Compruebe la red e inténtelo de nuevo.",
-      "notFound": "Este proyecto no existe o no tiene acceso a él."
+      "notFound": "Este proyecto no existe o no tiene acceso a él"
     },
     "preset": {
       "economy": "Económico",
@@ -4126,7 +4127,7 @@
       "loading": "Cargando el historial",
       "failedTitle": "No se cargó el historial",
       "failed": "Los ajustes de la página están al día; solo falló la lista de versiones.",
-      "empty": "Aún no hay cambios.",
+      "empty": "Aún no hay cambios",
       "back": "Historial",
       "revision": "Versión {{n}}",
       "revisionLoading": "Cargando la versión {{n}}",
@@ -4365,7 +4366,7 @@
       "copyAria": "Copiar el archivo team-console-runner.yml",
       "create": "Crear el archivo en GitHub",
       "protected": "Si {{branch}} está protegida, GitHub le ofrece crear una rama y un PR; fusiónelo.",
-      "err": "No se cargó el archivo.",
+      "err": "No se cargó el archivo",
       "blob": "Ver el archivo en GitHub",
       "misconfigured": "La consola no puede generar el archivo ahora. El problema es nuestro; su repositorio está bien. Inténtelo más tarde."
     },
@@ -5345,7 +5346,6 @@
       "sr": "Semana en {{runner}}: pico de la ventana de 5 horas {{peak}} el {{day}}; semanal de {{from}} a {{to}}.",
       "srSpend": "Gasto de {{runner}} en 7 días: {{total}}.",
       "table": "Como tabla",
-      "chart": "Como gráfico",
       "statusStrip": "Estado por día"
     },
     "table": {
@@ -5618,7 +5618,7 @@
       },
       "showSkipped": "Mostrar comentarios ({{n}})",
       "addProject": "Importar {{name}}",
-      "ownerOnly": "Solo el propietario de la cuenta puede importar."
+      "ownerOnly": "Solo el propietario de la cuenta puede importar"
     },
     "redacted": "[secreto oculto]",
     "redactedSr": "secreto oculto",

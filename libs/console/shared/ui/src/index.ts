@@ -15,6 +15,7 @@ export * from './lib/card/card';
 export * from './lib/check-row/check-row';
 export * from './lib/choice/choice';
 export * from './lib/chip/chip';
+export * from './lib/column-stacks/column-stacks';
 export * from './lib/copy-code/copy-code';
 export * from './lib/count-badge/count-badge';
 export * from './lib/date-picker/date-picker';

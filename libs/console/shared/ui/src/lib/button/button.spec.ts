@@ -49,6 +49,16 @@ describe('Button', () => {
     expect(button.classList.contains('tc-button--secondary')).toBe(false);
   });
 
+  it('draws danger-outline apart from the filled danger (#1549)', async () => {
+    const { host, button, stabilise } = await render();
+
+    host.variant.set('danger-outline');
+    await stabilise();
+
+    expect(button.classList.contains('tc-button--danger-outline')).toBe(true);
+    expect(button.classList.contains('tc-button--danger')).toBe(false);
+  });
+
   it('announces aria-busy and shows the spinner while loading', async () => {
     const { host, button, stabilise } = await render();
     expect(button.getAttribute('aria-busy')).toBeNull();

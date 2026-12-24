@@ -14,6 +14,13 @@
         "commands": ["tsc -p apps/runner/tsconfig.app.json --noEmit", "node apps/runner/build.mjs"],
         "parallel": false
       }
+    },
+    "test": {
+      "inputs": [
+        "...",
+        "{workspaceRoot}/.claude/skills/pm-chat/SKILL.md",
+        "{workspaceRoot}/.claude/product-team/reference/schedule-and-models.md"
+      ]
     }
   }
 }

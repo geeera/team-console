@@ -56,6 +56,16 @@
   background: var(--danger-hover);
 }
 
+:host(.tc-button--danger-outline) {
+  border-color: var(--danger-text);
+  background: var(--surface);
+  color: var(--danger-text);
+}
+
+:host(.tc-button--danger-outline:hover) {
+  background: var(--danger-soft);
+}
+
 :host(.tc-button--quiet) {
   border-color: transparent;
   background: none;
@@ -66,6 +76,13 @@
 :host(.tc-button--quiet[aria-expanded='true']) {
   background: var(--hover);
   color: var(--text);
+}
+
+/* A quiet toggle that is on («Таблицей», #1549): one look wherever it stands. */
+:host(.tc-button--quiet[aria-pressed='true']),
+:host(.tc-button--quiet[aria-pressed='true']:hover) {
+  background: var(--accent-soft);
+  color: var(--accent-text);
 }
 
 :host(.tc-button--sm) {

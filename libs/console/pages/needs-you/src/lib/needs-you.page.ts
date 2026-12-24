@@ -16,6 +16,7 @@ import { InstallCard, InstallOffer } from '@console/features/install-app';
 import { PushNudge } from '@console/features/push-subscribe';
 import { TranslocoPipe } from '@console/shared/i18n';
 import {
+  ActionBar,
   ActionBarItem,
   Button,
   isPhoneSignal,
@@ -39,6 +40,7 @@ import { QuestionList } from '@console/widgets/question-list';
 @Component({
   selector: 'tc-needs-you-page',
   imports: [
+    ActionBar,
     ActionBarItem,
     AnswerQueueButton,
     BatchApprove,
@@ -56,22 +58,34 @@ import { QuestionList } from '@console/widgets/question-list';
   ],
   template: `
     <div class="tc-page needs-you">
-      <div class="needs-you__head">
-        <h1 #heading tcSrOnlyWithTopBar class="tc-page__title" tabindex="-1">
-          {{ 'needsYou.title' | transloco }}
-        </h1>
-        @if (list(); as questions) {
-          <tc-answer-queue-button [source]="questions" />
-          <tc-batch-approve [items]="questions.waitingItems()" (closed)="onBatch($event)" />
-        }
-        @if (!isPhone()) {
-          <tc-new-task-button />
-        } @else {
-          <ng-template tcTopBarAction>
-            <tc-new-task-button compact tcActionPinned [tcAction]="'quickTask.new' | transloco" />
-          </ng-template>
-        }
-      </div>
+      <!-- #1549: the title with its summary as the subtitle, the actions grouped at the end in one height. -->
+      <header class="needs-you__head">
+        <div class="needs-you__titles">
+          <h1 #heading tcSrOnlyWithTopBar class="tc-page__title" tabindex="-1">
+            {{ 'needsYou.title' | transloco }}
+          </h1>
+          @if (list()?.lead(); as lead) {
+            <p class="needs-you__summary" data-testid="lead">
+              {{ 'needsYou.lead' | transloco: { n: lead.n, k: lead.k } }}
+            </p>
+          }
+        </div>
+        <tc-action-bar class="needs-you__actions" [collapse]="false">
+          @if (list(); as questions) {
+            <tc-answer-queue-button size="md" [source]="questions" />
+            <tc-batch-approve size="md" [items]="questions.waitingItems()" (closed)="onBatch($event)" />
+          }
+          @if (!isPhone()) {
+            <tc-new-task-button />
+          }
+        </tc-action-bar>
+      </header>
+      @if (isPhone()) {
+        <!-- Outside the bar: the top bar's own bar takes this action, never the header's. -->
+        <ng-template tcTopBarAction>
+          <tc-new-task-button compact tcActionPinned [tcAction]="'quickTask.new' | transloco" />
+        </ng-template>
+      }
       @if (batchDone(); as done) {
         <tc-receipt #batchReceipt data-testid="batch-receipt">
           <span tc-receipt-verb>{{ 'commands.batch.done' | transloco: { n: done } }}</span>
@@ -110,12 +124,42 @@ import { QuestionList } from '@console/widgets/question-list';
     </div>
   `,
   styles: `
+    /* #1549: an install card or push nudge with nothing to say is an empty grid item, and each one still took a page
+       gap: with the ink band gone that left about three gaps between the header and the first row. */
+    .needs-you > :empty {
+      display: none;
+    }
+
     .needs-you__head {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      justify-content: space-between;
       gap: var(--space-3);
+    }
+
+    .needs-you__titles {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-1);
+      min-width: 0;
+    }
+
+    .needs-you__summary {
+      margin: 0;
+      color: var(--text-2);
+      font-size: var(--fs-sm);
+    }
+
+    /* The phone: the title is the top bar's, the summary then the actions, each a full-width row. */
+    @media (max-width: 519.98px) {
+      .needs-you__head {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .needs-you__actions {
+        flex: none;
+      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

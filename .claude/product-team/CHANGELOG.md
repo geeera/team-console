@@ -6,6 +6,23 @@ first `slot-pm` of the day runs `vendor self-update` and opens a PR with the ent
 
 ## Unreleased
 
+## 0.13.0
+
+The PM chat for the console and a minimum release age for dependency bumps (team-console#1553, #85). No breaking
+changes.
+
+- **The PM answers in the console chat (team-console#1553).** New headless skill `pm-chat` for the console's `chat`
+  job (team-console ADR 0011) and new script `chat` (`unanswered`, `thread`, `progress`, `reply`). This version reads
+  and replies only: it changes no item, run or decision, and tells the owner where to do that in the console. A reply
+  is keyed by its job and text, so a rerun never posts it twice. On a runner that does not set `TC_JOB_ID` (0.1.0)
+  `chat` finds the project's one live chat job itself.
+- **Dependency bumps wait 7 days (#85).** `fullstack-dev`, `-light`, `-heavy` and `devops` pick versions published at
+  least 7 days ago and record the age in the PR; `security` treats a younger version as a blocker. Exception: the first
+  patched version of a published advisory, once SECURITY verifies its provenance and the PR records the publish date.
+  The exception needs a GHSA/OSV advisory and verified provenance (`npm audit signatures` alone is not enough).
+  `reviewer` and the QA checklist carry a one-line pointer. Guidance only: no new script, no CI check. The plugin ships
+  no Dependabot template, so there is no `cooldown` to add.
+
 ## 0.12.3
 
 Security-routing fixes and a console lock bump (#77, #80, #82). No breaking changes.

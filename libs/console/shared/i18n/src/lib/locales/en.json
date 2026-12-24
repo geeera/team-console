@@ -216,8 +216,9 @@
     "title": "Notices",
     "loading": "Loading notices…",
     "loadFailed": "Could not load notices. Try again.",
-    "forbidden": "Only account owners see notices.",
-    "empty": "No new notices.",
+    "loadFailedTitle": "Could not load notices",
+    "forbidden": "Only account owners see notices",
+    "empty": "No new notices",
     "unread": "Unread",
     "at": "{{day}}, {{time}}",
     "kind": {
@@ -437,9 +438,9 @@
       "thumbAria": "Screen {{i}} of {{n}}: {{caption}}. Open",
       "all": "All screens ({{n}})",
       "none": "The team attached no screens to this design. See what changed in the PR on GitHub.",
-      "noneNoPr": "The team attached no screens to this design.",
+      "noneNoPr": "The team attached no screens to this design",
       "openPr": "Open the PR on GitHub",
-      "failed": "Couldn't load the screens."
+      "failed": "Couldn't load the screens"
     },
     "opensGitHub": "(opens in a new tab)",
     "openTask": "Open task {{key}}",
@@ -1642,7 +1643,7 @@
       "loadFailed": "Couldn’t check the setup",
       "notFound": {
         "title": "Project not found",
-        "body": "“{{slug}}” isn’t on the project list, or it is archived."
+        "body": "“{{slug}}” isn’t on the project list, or it is archived"
       },
       "readyWaiting": {
         "title": "Project ready. Waiting for the first event from GitHub",
@@ -1879,7 +1880,7 @@
     },
     "external": "(opens GitHub)",
     "batch": {
-      "approve": "Approve team recommendations ({{n}})",
+      "approve": "Approve team recommendations · {{n}}",
       "approveNone": "Nothing can be approved in a batch",
       "title": "Approve team recommendations?",
       "titleAll": "Approve team recommendations in every project?",
@@ -2037,8 +2038,8 @@
     "pick": {
       "title": "Which issue is it about?",
       "find": "Find by number or title",
-      "empty": "No open issues.",
-      "none": "Nothing matches “{{q}}”.",
+      "empty": "No open issues",
+      "none": "Nothing matches “{{q}}”",
       "loading": "Loading issues…",
       "error": "Couldn't load the issues from GitHub. Try again.",
       "pending": "waiting for the PM",
@@ -3648,7 +3649,7 @@
       "back": "Back to the current run",
       "latest": "This is the project's latest run.",
       "noEnding": "How a run ended is recorded for the latest one only.",
-      "notFound": "This project has no such run.",
+      "notFound": "This project has no such run",
       "tasks": "Tasks of the run"
     },
     "watch": {
@@ -3855,7 +3856,7 @@
       "slow": "Still loading the team setup",
       "failTitle": "Team setup did not load",
       "fail": "The setup on the server is fine. Check the network and try again.",
-      "notFound": "There is no such project, or you cannot reach it."
+      "notFound": "There is no such project, or you cannot reach it"
     },
     "preset": {
       "economy": "Economy",
@@ -4126,7 +4127,7 @@
       "loading": "Loading the history",
       "failedTitle": "History did not load",
       "failed": "The settings on the page are current; only the list of revisions did not load.",
-      "empty": "No changes yet.",
+      "empty": "No changes yet",
       "back": "History",
       "revision": "Revision {{n}}",
       "revisionLoading": "Loading revision {{n}}",
@@ -4365,7 +4366,7 @@
       "copyAria": "Copy the team-console-runner.yml file",
       "create": "Create the file on GitHub",
       "protected": "If {{branch}} is protected, GitHub offers to create a branch and a PR; merge it.",
-      "err": "The file didn't load.",
+      "err": "The file didn't load",
       "blob": "View the file on GitHub",
       "misconfigured": "The console can't build the file right now. The problem is on our side; your repository is fine. Try again later."
     },
@@ -5345,7 +5346,6 @@
       "sr": "Week on {{runner}}: 5-hour peak {{peak}} on {{day}}; weekly from {{from}} to {{to}}.",
       "srSpend": "{{runner}} spend over 7 days: {{total}}.",
       "table": "As a table",
-      "chart": "As a chart",
       "statusStrip": "State by day"
     },
     "table": {
@@ -5618,7 +5618,7 @@
       },
       "showSkipped": "Show comments ({{n}})",
       "addProject": "Import {{name}}",
-      "ownerOnly": "Only the account owner can import."
+      "ownerOnly": "Only the account owner can import"
     },
     "redacted": "[secret hidden]",
     "redactedSr": "secret hidden",

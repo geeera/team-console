@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { batchCandidatesOf, type QuestionItem } from '@console/entities/question';
 import { TranslocoPipe } from '@console/shared/i18n';
-import { Button, Icon } from '@console/shared/ui';
+import { Button, Icon, type ButtonSize } from '@console/shared/ui';
 import { BatchApproveOpener, type BatchApproved } from './batch-approve-opener';
 
 /**
- * "Approve team recommendations (N)" (#220): opens the batch dialog over the waiting items it is given. With
- * nothing safe to batch it stays visible but off, and says so. Hidden while nothing waits at all.
+ * "Approve team recommendations · N" (#220): opens the batch dialog over the waiting items it is given. With
+ * nothing safe to batch it stays visible but off, and says so. Hidden while nothing waits at all. Secondary (#1549):
+ * a bulk answer is never the loudest control on the screen; the dialog's own confirm is the primary.
  */
 @Component({
   selector: 'tc-batch-approve',
@@ -16,10 +17,10 @@ import { BatchApproveOpener, type BatchApproved } from './batch-approve-opener';
       <button
         tc-button
         type="button"
-        size="sm"
+        variant="secondary"
         class="batch-approve"
         data-testid="batch-approve"
-        [variant]="count() > 0 ? 'primary' : 'secondary'"
+        [size]="size()"
         [off]="count() === 0"
         [attr.aria-disabled]="count() === 0 || isOpen() ? 'true' : null"
         aria-haspopup="dialog"
@@ -52,6 +53,8 @@ export class BatchApprove {
 
   /** The items waiting in the list the button sits over (Needs you: every project's). */
   readonly items = input.required<readonly QuestionItem[]>();
+  /** A page header's actions are `md`, like the header's other buttons; a toolbar keeps `sm`. */
+  readonly size = input<ButtonSize>('sm');
   readonly closed = output<BatchApproved>();
 
   protected readonly count = computed(() => batchCandidatesOf(this.items()).candidates.length);

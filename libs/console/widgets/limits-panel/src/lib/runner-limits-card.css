@@ -1,6 +1,7 @@
 :host {
   display: block;
   min-width: 0;
+  container: tc-limits-card / inline-size;
 }
 
 .card {
@@ -152,5 +153,50 @@
 
   .card__spend {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/*
+ * #1549 (UX audit P3-13): a runner card alone in its row spans it (`tc-grid--fit`), so from two card widths its windows
+ * and its seven days sit side by side instead of one tall column beside a half-empty row. The number repeats
+ * `--card-min-w` × 2 less the card's padding: custom properties cannot drive @container.
+ */
+@container tc-limits-card (min-width: 880px) {
+  .card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'head head'
+      'takes takes'
+      'main trend'
+      'note trend'
+      'foot foot';
+    align-items: start;
+    column-gap: var(--space-8);
+  }
+
+  .card > [tc-status-card-row] {
+    grid-area: head;
+  }
+
+  .card__takes {
+    grid-area: takes;
+  }
+
+  .card__windows,
+  .card__spend {
+    grid-area: main;
+  }
+
+  .card__note {
+    grid-area: note;
+  }
+
+  .card > tc-limits-trend {
+    grid-area: trend;
+  }
+
+  .card__foot {
+    grid-area: foot;
   }
 }

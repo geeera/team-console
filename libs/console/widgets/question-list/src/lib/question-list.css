@@ -4,7 +4,6 @@
   gap: var(--space-4);
 }
 
-.questions__lead,
 .questions__omitted {
   margin: 0;
   color: var(--text-2);
@@ -52,11 +51,6 @@ a.questions__attention-row:hover [tc-banner-text] {
 
 /* #766: from 900 px the lead's text keeps a readable measure and the attention rows take the cards' columns. */
 @media (min-width: 900px) {
-  .questions__lead-text {
-    display: inline-block;
-    max-width: var(--measure);
-  }
-
   .questions__omitted {
     max-width: var(--measure);
   }
@@ -84,11 +78,6 @@ a.questions__attention-row:hover [tc-banner-text] {
 }
 
 .questions__receipt-verb tc-seal {
-  margin-inline-end: var(--space-2);
-}
-
-/* Under «Пульт» the lead is a monitor line: the live dot leads the count. */
-.questions__lead tc-live-dot {
   margin-inline-end: var(--space-2);
 }
 
