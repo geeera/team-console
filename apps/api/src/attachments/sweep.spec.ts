@@ -87,12 +87,15 @@ describe('sweepAttachments', () => {
     const upload = await createFile(slug, pngOf(), { as: owner });
     const key = attachmentObjectKeyOf(owner.account.id, upload.attachment.id);
     const created = Date.parse(upload.attachment.createdAt);
-    await sweepAttachments(env as ApiEnv, new Date(created + 25 * 3_600_000 + 10 * 60_000), logged().logger);
+    // The minute is set, not added: ten minutes on from :50 to :54 is the next hour's own tick.
+    const between = new Date(created + 26 * 3_600_000);
+    between.setUTCMinutes(10);
+    await sweepAttachments(env as ApiEnv, between, logged().logger);
     const still = await env.DB.prepare(`SELECT state FROM attachments WHERE id = ?1`)
       .bind(upload.attachment.id)
       .first();
     expect(still, 'not at minute 10').toEqual({ state: 'uploading' });
-    const hourly = new Date(created + 26 * 3_600_000);
+    const hourly = new Date(created + 27 * 3_600_000);
     hourly.setUTCMinutes(0);
     await sweepAttachments(env as ApiEnv, hourly, logged().logger);
     expect(
