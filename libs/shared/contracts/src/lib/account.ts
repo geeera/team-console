@@ -150,6 +150,10 @@ export const AUDIT_EVENT_KINDS = [
   'chat.action-confirmed',
   'chat.action-stale',
   'chat.action-dismissed',
+  // #1555: an owner deleted a file, and a file was linked to an item through `POST …/items/:key/attachments`. Details
+  // hold ids, sizes and enums, never a file name or object key.
+  'attachment.deleted',
+  'attachment.linked',
   // #1102 (2-C): a runner registered or rotated a role key, an owner revoked one, and a review job's signed verdict was
   // recorded. Details hold ids and enums only, never key material, a signature or the verdict's text.
   'runner.role-key-registered',

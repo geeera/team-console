@@ -6,7 +6,7 @@ import {
   type ChatActionTarget,
   type ChatActionText,
 } from '@shared/contracts';
-import { auditEventStatement, type NewAuditEvent } from '../accounts/audit.repo';
+import { auditEventStatement, auditedWrite, type NewAuditEvent } from '../accounts/audit.repo';
 import { isConstraintError } from '../tracker/constraint-error';
 
 /**
@@ -214,13 +214,16 @@ export class ChatActionsRepo {
     audit: NewAuditEvent,
   ): D1PreparedStatement[] {
     return [
-      this.db
-        .prepare(
-          `UPDATE chat_actions SET state = 'stale', ended_at = ?4, changed_at = ?4
+      ...auditedWrite(
+        this.db,
+        this.db
+          .prepare(
+            `UPDATE chat_actions SET state = 'stale', ended_at = ?4, changed_at = ?4
            WHERE project_slug = ?1 AND kind = ?2 AND target = ?3 AND state = 'proposed'`,
-        )
-        .bind(projectSlug, kind, chatActionTargetText(target), at),
-      auditEventStatement(this.db, audit, { exists: 'SELECT 1 WHERE changes() > 0', params: [] }),
+          )
+          .bind(projectSlug, kind, chatActionTargetText(target), at),
+        audit,
+      ),
     ];
   }
 
@@ -265,13 +268,16 @@ export class ChatActionsRepo {
     audit: NewAuditEvent,
   ): D1PreparedStatement[] {
     return [
-      this.db
-        .prepare(
-          `UPDATE chat_actions SET state = ?3, ended_at = ?4, changed_at = ?4
+      ...auditedWrite(
+        this.db,
+        this.db
+          .prepare(
+            `UPDATE chat_actions SET state = ?3, ended_at = ?4, changed_at = ?4
            WHERE id = ?1 AND project_slug = ?2 AND state = 'proposed'`,
-        )
-        .bind(id, projectSlug, to, at),
-      auditEventStatement(this.db, audit, { exists: 'SELECT 1 WHERE changes() > 0', params: [] }),
+          )
+          .bind(id, projectSlug, to, at),
+        audit,
+      ),
     ];
   }
 

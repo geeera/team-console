@@ -199,6 +199,16 @@ export const ROUTE_SCOPES = {
   [`GET ${P}/jobs/:id/events`]: PROJECT,
   [`GET ${P}/runner-policy`]: PROJECT,
   [`PUT ${P}/runner-policy`]: PROJECT,
+  // #1555 (ADR 0016): files on tasks, comments and chat messages, in the project's bucket.
+  [`GET ${P}/attachments/limits`]: PROJECT,
+  [`POST ${P}/attachments`]: PROJECT,
+  [`PUT ${P}/attachments/:id/parts/:n`]: PROJECT,
+  [`POST ${P}/attachments/:id/complete`]: PROJECT,
+  [`DELETE ${P}/attachments/:id`]: PROJECT,
+  [`GET ${P}/attachments/:id`]: PROJECT,
+  [`GET ${P}/attachments/:id/content`]: PROJECT,
+  [`GET ${P}/items/:key/attachments`]: PROJECT,
+  [`POST ${P}/items/:key/attachments`]: PROJECT,
   // #17: the PM chat of the project.
   [`GET ${P}/chat`]: PROJECT,
   [`GET ${P}/chat/status`]: PROJECT,

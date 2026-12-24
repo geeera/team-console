@@ -44,6 +44,7 @@ import {
   type SprintState,
 } from './vocabulary';
 import { isItemKind, type ItemKind } from './item-kinds';
+import { isUlid } from '../account';
 
 /**
  * Request bodies of the tracker routes and their checks (#410). A check never trusts the shape: unknown members,
@@ -62,6 +63,8 @@ export interface CreateItemInput {
   readonly sprint: number | null;
   /** Flags only; status, kind, tier and severity are their own fields. */
   readonly labels: readonly string[];
+  /** #1555: the owner's files, linked in the item's batch; present only when the request named them. */
+  readonly attachments?: readonly string[];
 }
 
 /** `PATCH …/items/:key` with `If-Match`. An absent member is left as it is. */
@@ -107,6 +110,11 @@ export interface UpdateSprintInput {
 export interface CreateCommentInput {
   readonly kind: CommentKind;
   readonly body: string;
+  /**
+   * #1555: the owner's files, linked in the comment's batch; present only when the request named them. A comment with
+   * files may have no text: its body is then `ATTACHMENT_ONLY_BODY`.
+   */
+  readonly attachments?: readonly string[];
 }
 
 /** `POST …/labels`: a custom flag of the owner's. */
@@ -186,6 +194,26 @@ export class InputError extends Error {
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** #1555: files in one message, comment, new task or link request (re-exported by `attachments.ts`). */
+export const ATTACHMENTS_PER_MESSAGE_MAX = 10;
+/** #1555: the body of a comment or message that carries files and no text; the console does not draw it. */
+export const ATTACHMENT_ONLY_BODY = '[files]';
+
+/**
+ * An `attachments` member (a new task, a comment, a link request): 1 to `ATTACHMENTS_PER_MESSAGE_MAX` attachment ids,
+ * repeats dropped. Here rather than in `attachments.ts`, so the tracker's checks do not import that module.
+ */
+export function attachmentIdsOf(value: unknown, field = 'attachments'): string[] {
+  if (!Array.isArray(value) || value.length === 0 || !value.every(isUlid)) {
+    throw new InputError(field, `${field} must be a list of attachment ids`);
+  }
+  const ids = [...new Set(value)];
+  if (ids.length > ATTACHMENTS_PER_MESSAGE_MAX) {
+    throw new InputError(field, `${field} may name at most ${String(ATTACHMENTS_PER_MESSAGE_MAX)} files`);
+  }
+  return ids;
 }
 
 function codePoints(text: string): number {
@@ -331,7 +359,17 @@ const isCreateStatus = (value: unknown): value is Exclude<ItemStatus, 'done'> =>
 
 export function checkCreateItemInput(body: unknown): InputCheck<CreateItemInput> {
   return checked(() => {
-    const input = record(body, ['title', 'body', 'kind', 'status', 'severity', 'tier', 'sprint', 'labels']);
+    const input = record(body, [
+      'title',
+      'body',
+      'kind',
+      'status',
+      'severity',
+      'tier',
+      'sprint',
+      'labels',
+      'attachments',
+    ]);
     return {
       title: title(input['title']),
       body: input['body'] === undefined ? '' : text('body', input['body'], ITEM_BODY_MAX_LENGTH),
@@ -342,6 +380,7 @@ export function checkCreateItemInput(body: unknown): InputCheck<CreateItemInput>
       tier: input['tier'] === undefined ? null : nullable('tier', input['tier'], isItemTier),
       sprint: input['sprint'] === undefined ? null : sprintNumber(input['sprint']),
       labels: input['labels'] === undefined ? [] : labels('labels', input['labels']),
+      ...(input['attachments'] === undefined ? {} : { attachments: attachmentIdsOf(input['attachments']) }),
     };
   });
 }
@@ -437,13 +476,19 @@ export function checkUpdateSprintInput(body: unknown): InputCheck<UpdateSprintIn
 
 export function checkCreateCommentInput(body: unknown): InputCheck<CreateCommentInput> {
   return checked(() => {
-    const input = record(body, ['kind', 'body']);
+    const input = record(body, ['kind', 'body', 'attachments']);
     const kind = input['kind'] === undefined ? 'comment' : oneOf('kind', input['kind'], isCommentKind);
-    const value = text('body', input['body'], COMMENT_BODY_MAX_LENGTH, 1);
+    const attachments =
+      input['attachments'] === undefined ? undefined : attachmentIdsOf(input['attachments']);
+    // #1555: files are enough to send; the row still needs a body, so a file-only comment stores the constant.
+    const isFileOnly =
+      attachments !== undefined &&
+      (input['body'] === undefined || (typeof input['body'] === 'string' && input['body'].trim() === ''));
+    const value = isFileOnly ? ATTACHMENT_ONLY_BODY : text('body', input['body'], COMMENT_BODY_MAX_LENGTH, 1);
     if (value.trim().length === 0) {
       throw new InputError('body', 'body must not be blank');
     }
-    return { kind, body: value };
+    return { kind, body: value, ...(attachments === undefined ? {} : { attachments }) };
   });
 }
 

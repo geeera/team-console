@@ -3,6 +3,12 @@ import type { WorkerBaseEnv } from '@worker/core';
 /** Bindings of the `api` Worker. Vars are in wrangler.jsonc; secrets only in `wrangler secret`. */
 export interface ApiEnv extends WorkerBaseEnv {
   readonly ASSETS: Fetcher;
+  /**
+   * Files on tasks, comments and chat messages (#1555, ADR 0016): the environment's private R2 bucket. Absent until
+   * the owner has created the buckets and the binding PR adds it to wrangler.jsonc; without it `GET …/attachments/
+   * limits` answers `enabled: false` and every other attachment route 503 `attachments-off`.
+   */
+  readonly FILES?: R2Bucket;
   /** Secret (`wrangler secret put`, #7/#8): the Access login identity is never committed to this public repo. */
   readonly OWNER_EMAIL?: string;
   /** Non-secret vars, empty in the repository; #21/#25 fill them per environment. */

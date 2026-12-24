@@ -17,18 +17,22 @@ import { withoutInvisibles } from '@shared/plain-text';
 import { problem, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
 import {
   AsksRepo,
+  AttachmentsRepo,
   CommentsRepo,
   ItemEventsRepo,
   ItemRequestsRepo,
   ItemsRepo,
   LabelsRepo,
   TrackerProjectsRepo,
+  isAttachmentLinkRefusal,
   planQueueMove,
   scrubIdsMissing,
   type ItemFilter,
   type ScrubRowKind,
   type TrackerProject,
 } from '@worker/db';
+import { linkerOf } from '../../attachments/attachment-http';
+import { linkRaceProblem, messageAttachmentsOf } from '../../attachments/attachment-links';
 import { transitionRefusal, type ItemTransition } from '../../auth/policy';
 import { policyActorOfContext, trackerAccess } from '../../auth/tracker-access.middleware';
 import type { ApiEnv } from '../../env';
@@ -226,6 +230,11 @@ export function createTrackerItemRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<A
               return invalid(c, 'item-invalid', input.field, input.detail);
             }
             const { value } = input;
+            // #1555: files ride in the item's own batch; a job never sends them (403 `attachment-link-role`).
+            const attachments = await messageAttachmentsOf(c, project.slug, value.attachments);
+            if (attachments instanceof Response) {
+              return attachments;
+            }
             const sprint = await sprintOf(c, project, value.sprint);
             if (sprint instanceof Response) {
               return sprint;
@@ -271,23 +280,41 @@ export function createTrackerItemRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<A
               return trackerNotCutOver(c);
             }
             const at = new Date().toISOString();
-            await new ItemsRepo(c.env.DB).create(
+            const links = new AttachmentsRepo(c.env.DB).linkStatements(
               project.slug,
+              attachments,
               {
-                number,
-                kind: value.kind,
-                status: value.status,
-                severity: value.severity,
-                tier: value.tier,
-                sprint,
-                title: withoutInvisibles(value.title),
-                body: value.body,
-                flags: value.labels,
+                column: 'item_id',
+                sql: '(SELECT id FROM items WHERE project_slug = ? AND number = ?)',
+                params: [project.slug, number],
               },
-              actor,
+              linkerOf(c),
               at,
-              [complete(201, 'item', { value: String(number) })],
             );
+            try {
+              await new ItemsRepo(c.env.DB).create(
+                project.slug,
+                {
+                  number,
+                  kind: value.kind,
+                  status: value.status,
+                  severity: value.severity,
+                  tier: value.tier,
+                  sprint,
+                  title: withoutInvisibles(value.title),
+                  body: value.body,
+                  flags: value.labels,
+                },
+                actor,
+                at,
+                [complete(201, 'item', { value: String(number) }), ...links],
+              );
+            } catch (error: unknown) {
+              if (isAttachmentLinkRefusal(error)) {
+                return linkRaceProblem(c);
+              }
+              throw error;
+            }
             c.get('logger').info('tracker item created', { slug: project.slug, number });
             return itemResponse(c, project, number, 201);
           },

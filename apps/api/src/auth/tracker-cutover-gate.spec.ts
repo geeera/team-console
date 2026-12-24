@@ -35,6 +35,11 @@ const NOT_TRACKER_WRITES: ReadonlySet<TrackerRoute> = new Set<TrackerRoute>([
   'POST /api/v1/projects/:slug/designs/:issue/revisions',
   'POST /api/v1/projects/:slug/designs/:issue/revisions/:id/withdraw',
   'POST /api/v1/projects/:slug/designs/:issue/revisions/:id/outcome',
+  // #1555: a file is its own D1 row and R2 object, for the chat as for tasks; linking one to an item keeps the gate.
+  'POST /api/v1/projects/:slug/attachments',
+  'PUT /api/v1/projects/:slug/attachments/:id/parts/:n',
+  'POST /api/v1/projects/:slug/attachments/:id/complete',
+  'DELETE /api/v1/projects/:slug/attachments/:id',
 ]);
 
 const WRITES = (Object.keys(TRACKER_MATRIX) as TrackerRoute[]).filter(
