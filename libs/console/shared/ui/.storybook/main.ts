@@ -77,6 +77,8 @@ const config: StorybookConfig = {
     '../../../features/answer-question/src/**/*.stories.ts',
     // «По очереди»: the queue's card, stamp, leave question and end screens (#1323 slice 3).
     '../../../widgets/answer-queue/src/**/*.stories.ts',
+    // The runner help's views (#1552).
+    '../../../widgets/runner-help/src/**/*.stories.ts',
   ],
   // One design render on the api's file route, so the preview and viewer stories show a real image (#277).
   staticDirs: [

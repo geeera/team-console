@@ -46,11 +46,13 @@ describe('RunnerCheckDialog (#1062)', () => {
       ok: true,
       value: runnerCheckFixture({ state: 'passed', claudeVersion: '2.1.4' }),
     }),
+    extra = {},
   }: {
     runner?: RunnerDto;
     online?: boolean;
     startCheck?: () => RunnerResult<RunnerCheck>;
     readCheck?: () => RunnerResult<RunnerCheck>;
+    extra?: Partial<RunnerCheckData>;
   } = {}) {
     const close = vi.fn();
     const api = {
@@ -65,7 +67,7 @@ describe('RunnerCheckDialog (#1062)', () => {
         { provide: NetworkStatus, useValue: { online: signal(online) } },
         {
           provide: DIALOG_DATA,
-          useValue: { accountId: OWNER_ACCOUNT_ID, runner } satisfies RunnerCheckData,
+          useValue: { accountId: OWNER_ACCOUNT_ID, runner, ...extra } satisfies RunnerCheckData,
         },
       ],
     });
@@ -105,6 +107,32 @@ describe('RunnerCheckDialog (#1062)', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  // #1552 UX §4.5: the runner help opens the panel on the stored check; an automatic open must not act on the machine.
+  it('opens on a stored failed check with its lead and starts none until «Проверить снова»', async () => {
+    const { find, api } = await render({
+      extra: {
+        stored: { state: 'failed', reason: 'credential-missing', finishedAt: '2026-12-23T10:00:00.000Z' },
+        lead: 'Раннер «Mac» на связи, но последняя проверка не нашла вход в Claude.',
+      },
+    });
+    expect(api.startCheck).not.toHaveBeenCalled();
+    expect(find('runner-check-lead')?.textContent).toContain('последняя проверка не нашла вход');
+    expect(find('runner-check')?.getAttribute('data-state')).toBe('credential');
+    find('runner-check-start')?.click();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(api.startCheck).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads a stored failure with a code this build does not know as the generic state', async () => {
+    const { find, api } = await render({
+      extra: {
+        stored: { state: 'failed', reason: 'brand-new-code', finishedAt: '2026-12-23T10:00:00.000Z' },
+      },
+    });
+    expect(api.startCheck).not.toHaveBeenCalled();
+    expect(find('runner-check')?.getAttribute('data-state')).toBe('unknown');
   });
 
   it('words the fixes for Linux on a container runner', async () => {

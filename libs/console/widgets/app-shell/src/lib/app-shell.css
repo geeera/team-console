@@ -169,6 +169,13 @@
   position: relative;
 }
 
+/* #1552: the runner help's entry in the warning ink, its visible mark; the name says it in words. A colour only, no
+   badge or dot, so the bar's row keeps one line box per action. */
+.shell__runner-help,
+.shell__runner-help:hover {
+  color: var(--warning-text);
+}
+
 .shell__notices-badge {
   position: absolute;
   inset-block-start: 0;

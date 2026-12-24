@@ -5,11 +5,13 @@ import {
   checkRegisterRoleKeyInput,
   ed25519JwkThumbprintOf,
   compareRunnerVersions,
+  effectiveRunnerVersionOf,
   enrolCommandOf,
   isEnrolmentCodeDto,
   isEnrolmentId,
   isPendingEnrolmentDto,
   isRunnerDto,
+  isRunnerLastCheckDto,
   isRoleKeyDto,
   isRunnerListDto,
   isRunnerSelfDto,
@@ -49,6 +51,21 @@ const RUNNER: RunnerDto = {
   canWiden: true,
   unattributedProjects: 0,
 };
+
+describe('effectiveRunnerVersionOf (#1552)', () => {
+  it('reads a runner that declares the smoke check as at least 0.2.0, whatever enrolment stored', () => {
+    expect(effectiveRunnerVersionOf('0.1.0', { checks: ['smoke'] })).toBe('0.2.0');
+    expect(effectiveRunnerVersionOf('0.2.0-rc.1', { checks: ['smoke'] })).toBe('0.2.0');
+  });
+
+  it('keeps the stored version without the declaration, at or above 0.2.0, or when it is not SemVer', () => {
+    expect(effectiveRunnerVersionOf('0.1.0', {})).toBe('0.1.0');
+    expect(effectiveRunnerVersionOf('0.1.0', { checks: [] })).toBe('0.1.0');
+    expect(effectiveRunnerVersionOf('0.3.1', { checks: ['smoke'] })).toBe('0.3.1');
+    expect(effectiveRunnerVersionOf('0.2.0', { checks: ['smoke'] })).toBe('0.2.0');
+    expect(effectiveRunnerVersionOf('dev', { checks: ['smoke'] })).toBe('dev');
+  });
+});
 
 describe('runnerReleaseChannelOf', () => {
   it.each([
@@ -211,6 +228,34 @@ describe('runner guards', () => {
   });
 
   // #492: a pending code is named by its hash, never by the code.
+  it('takes a list with or without pullProjects (#1552), never a negative or fractional count', () => {
+    const list = {
+      runners: [RUNNER],
+      pendingEnrolments: [],
+      release: { version: null, minimumVersion: null },
+    };
+    expect(isRunnerListDto({ ...list, pullProjects: 0 })).toBe(true);
+    expect(isRunnerListDto({ ...list, pullProjects: 3 })).toBe(true);
+    expect(isRunnerListDto({ ...list, pullProjects: -1 })).toBe(false);
+    expect(isRunnerListDto({ ...list, pullProjects: 1.5 })).toBe(false);
+  });
+
+  it('takes a runner with or without lastCheck (#1552), and a check only in its exact shape', () => {
+    const finishedAt = '2026-12-23T10:00:00.000Z';
+    expect(isRunnerDto({ ...RUNNER, lastCheck: null })).toBe(true);
+    expect(isRunnerDto({ ...RUNNER, lastCheck: { state: 'passed', reason: null, finishedAt } })).toBe(true);
+    expect(
+      isRunnerDto({ ...RUNNER, lastCheck: { state: 'failed', reason: 'credential-missing', finishedAt } }),
+    ).toBe(true);
+    // A newer API's reason reads as unknown later, it is not refused here.
+    expect(isRunnerLastCheckDto({ state: 'failed', reason: 'some-new-code', finishedAt })).toBe(true);
+    expect(isRunnerLastCheckDto({ state: 'failed', reason: null, finishedAt })).toBe(false);
+    expect(isRunnerLastCheckDto({ state: 'passed', reason: 'timeout', finishedAt })).toBe(false);
+    expect(isRunnerLastCheckDto({ state: 'queued', reason: null, finishedAt })).toBe(false);
+    expect(isRunnerLastCheckDto({ state: 'failed', reason: '<b>', finishedAt })).toBe(false);
+    expect(isRunnerDto({ ...RUNNER, lastCheck: { state: 'passed', reason: null } })).toBe(false);
+  });
+
   describe('pending enrolments', () => {
     const PENDING = {
       id: 'a1'.repeat(32),

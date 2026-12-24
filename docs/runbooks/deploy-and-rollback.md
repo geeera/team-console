@@ -360,6 +360,32 @@ The console reads the installation's grants (app JWT, no token) only after a ref
 502 `github-unexpected`. A 403 "Resource not accessible by integration" on a read or an owner write is reported the
 same way, without the settings link (the client does not know the installation there).
 
+## Switching on files: R2, the buckets, then the binding (#1555, ADR 0016)
+
+Files stay off (`GET …/attachments/limits` answers `enabled: false`, every other file route 503 `attachments-off`) until the
+api Worker has a `FILES` binding. The binding comes last, in its own pull request, because a deploy that names a bucket
+that does not exist fails. Owner steps, in order, on the Cloudflare dashboard (an agent creates no cloud resource):
+
+1. **Enable R2** on the account (Storage & databases › R2). R2 asks for a payment method; usage inside the free allowance
+   (10 GB stored, 1 million writes, 10 million reads a month) costs nothing, and the console's caps keep the three
+   environments at 9 GB.
+2. **Create three private buckets**: `team-console-files-dev`, `team-console-files-stage`,
+   `team-console-files-production`. No public access, no custom domain, no `r2.dev` URL, no CORS rule, no S3 API token:
+   only the Worker reads them, through the binding.
+3. **Let the deploy token bind R2**: the API token behind `deploy.yml` needs *Workers R2 Storage: Read* (Edit only if a
+   deploy refuses with Read). The token stays a GitHub Environment secret; nothing else changes.
+4. **Ask for the binding pull request**: it adds an `r2_buckets` entry `{ binding: "FILES", bucket_name:
+   "team-console-files-<env>" }` to each `env.*` block of `apps/api/wrangler.jsonc`. It goes through the usual gate and
+   reaches dev, then stage, then production with the normal promotions.
+
+Check after each deploy: `GET /api/v1/projects/<slug>/attachments/limits` as the owner answers `enabled: true` with the
+environment's limits. The daily R2 budgets (`attachments-budget`) and the Cron's purge alarm (an `error` log line,
+`attachment purge failing`, after five failed attempts on one object) are the signals to watch.
+
+Switching off again: remove the binding in a pull request. The rows stay; the routes answer `attachments-off`, and the
+Cron stops purging until the binding is back, so objects of files deleted in between are removed then. Do not empty or
+delete a bucket while the binding exists: rows would name objects that are gone, and their reads would fail.
+
 ## What this does not cover
 
 - **Production** is out of scope for #25 (`stage` → `main` only after the owner's recorded **go** on the

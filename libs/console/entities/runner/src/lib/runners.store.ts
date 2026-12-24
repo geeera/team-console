@@ -3,6 +3,7 @@ import type {
   AccountMembershipDto,
   PendingEnrolmentDto,
   RunnerDto,
+  RunnerListDto,
   RunnerReleaseDto,
 } from '@shared/contracts';
 import { liveRunnersOf, managedAccountOf, runnersInDisplayOrder } from './runner.model';
@@ -40,6 +41,10 @@ export class RunnersStore {
   /** Codes that can still enrol a machine (#492), oldest first: the owner can withdraw one. */
   readonly pendingEnrolments = signal<readonly PendingEnrolmentDto[]>([]);
   readonly release = signal<RunnerReleaseDto>({ version: null, minimumVersion: null });
+  /** #1552: the account's active pull projects; `undefined` until read, or from an API older than #1552. */
+  readonly pullProjects = signal<number | undefined>(undefined);
+  /** When the managed account's runners were last read successfully (`Date.now()`); `null` before the first read. */
+  readonly readAt = signal<number | null>(null);
 
   /** The other owned accounts' runners by account id (#847): a project's board reads its own account's, not the first's. */
   private readonly otherAccountRunners = signal<ReadonlyMap<string, readonly RunnerDto[]>>(new Map());
@@ -76,6 +81,29 @@ export class RunnersStore {
       }
     })();
     return this.pending;
+  }
+
+  /**
+   * Reads the managed account's runners again without a loading state (#1552: the help's poll), so every screen keeps
+   * what it shows meanwhile. Answers whether the read succeeded; a failed one changes nothing. Before the first
+   * successful read it is `load()`.
+   */
+  async refresh(): Promise<boolean> {
+    const account = this.account();
+    if (this.status() !== 'ready' || account === null) {
+      await this.load();
+      return this.status() === 'ready';
+    }
+    if (this.pending !== null) {
+      await this.pending;
+      return this.status() === 'ready';
+    }
+    const read = await this.api.list(account.id);
+    if (!read.ok || this.account()?.id !== account.id) {
+      return false;
+    }
+    this.applyList(read.value);
+    return true;
   }
 
   /** A runner the Worker answered after a change (allowed projects, revoke): replaces its row in place. */
@@ -137,12 +165,18 @@ export class RunnersStore {
       this.fail(read.failure);
       return;
     }
-    this.list.set(read.value.runners);
-    this.pendingEnrolments.set(read.value.pendingEnrolments);
-    this.release.set(read.value.release);
+    this.applyList(read.value);
     this.failure.set(null);
     this.forbidden.set(null);
     this.status.set('ready');
+  }
+
+  private applyList(list: RunnerListDto): void {
+    this.list.set(list.runners);
+    this.pendingEnrolments.set(list.pendingEnrolments);
+    this.release.set(list.release);
+    this.pullProjects.set(list.pullProjects);
+    this.readAt.set(Date.now());
   }
 
   private fail(failure: RunnerFailure): void {

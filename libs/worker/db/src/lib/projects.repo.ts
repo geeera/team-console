@@ -117,6 +117,20 @@ export class ProjectsRepo {
     return results;
   }
 
+  /**
+   * #1552: how many active projects of the account a runner must serve, the ones whose jobs a runner pulls
+   * (`dispatch = 'pull'`, migration 0031); an Actions project needs none. A count for the owner's runner list.
+   */
+  async countActivePull(accountId: string): Promise<number> {
+    const row = await this.db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM projects WHERE archived_at IS NULL AND account_id = ?1 AND dispatch = 'pull'`,
+      )
+      .bind(accountId)
+      .first<{ n: number }>();
+    return row?.n ?? 0;
+  }
+
   /** Every project of these accounts, archived ones after the active ones (Settings). */
   async listAll(accountIds: readonly string[]): Promise<ProjectRow[]> {
     const filter = accountFilter(accountIds);

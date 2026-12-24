@@ -69,6 +69,8 @@ export interface AddRunnerData {
   readonly projects: readonly RunnerProjectOption[];
   /** The release the environment names, for the runbook path. */
   readonly releaseVersion: string | null;
+  /** #1552: why the runner help opened the wizard, shown above its first step; already translated. */
+  readonly lead?: string;
 }
 
 /** What the API answered at create: kept in this sheet's memory only, never in a URL or storage. */
@@ -118,6 +120,9 @@ let nextWizardId = 0;
   providers: [EnrolmentWatch, RunnerCheckWatch, RunnerCheckFlow],
   template: `
     <div class="wizard" [attr.aria-busy]="busy() === 'rereading' ? 'true' : null">
+      @if (data.lead && phase() === 'params') {
+        <p class="wizard__lead" data-testid="wizard-help-lead">{{ data.lead }}</p>
+      }
       <tc-add-runner-step-indicator [step]="step()" [compact]="isPhone()" />
       @if (!online()) {
         <div tc-banner tone="warning" role="status" data-testid="wizard-offline" [id]="wizardId + '-offline'">

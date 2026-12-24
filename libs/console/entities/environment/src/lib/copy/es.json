@@ -7,7 +7,7 @@
   },
   "console": {
     "title": "Entorno de la consola",
-    "lead": "Secretos y variables de la propia consola: Workers, GitHub, ejecución local. La consola no muestra ni guarda sus valores.",
+    "lead": "Secretos y variables de la propia consola: ejecutores, GitHub, ejecución local. La consola no muestra ni guarda sus valores.",
     "sub": "{{env}} · las claves y direcciones que la consola necesita para funcionar",
     "forbidden": "Solo el operador de la consola ve su entorno"
   },
@@ -85,15 +85,15 @@
   },
   "group": {
     "api": {
-      "title": "Worker de la consola (api)",
+      "title": "Ejecutor de la consola (api)",
       "hint": "La consola los comprueba por sí misma."
     },
     "github-vars": {
       "title": "Variables de entorno de GitHub",
-      "hint": "Comprobado en el Worker: el valor le llegó con el último despliegue."
+      "hint": "Comprobado en el ejecutor: el valor le llegó con el último despliegue."
     },
     "hooks": {
-      "title": "Worker de webhooks (hooks)",
+      "title": "Ejecutor de webhooks (hooks)",
       "hint": "La consola no los ve; los comprueba setup."
     },
     "github-secrets": {
@@ -159,10 +159,10 @@
       "fixed": "Definido en el repositorio"
     },
     "place": {
-      "api": "Worker de la consola (api)",
+      "api": "Ejecutor de la consola (api)",
       "github-vars": "Variable de entorno de GitHub {{env}}",
-      "projects": "Worker de la consola (api), proyecto {{project}}",
-      "hooks": "Worker de webhooks (hooks)",
+      "projects": "Ejecutor de la consola (api), proyecto {{project}}",
+      "hooks": "Ejecutor de webhooks (hooks)",
       "github-secrets": "Secreto de entorno de GitHub {{env}}",
       "repo": "Secreto del repositorio",
       "local": "En su máquina"

@@ -115,6 +115,8 @@ export {
 } from './lib/designs/design-board';
 export type { BoardFeatureSource, BoardRoundsInput, DecisionRead } from './lib/designs/design-board';
 export { IMAGE_MAGIC_LENGTH, imageMediaTypeOf, imageTypeOfBytes } from './lib/designs/image-magic';
+export { imageDimensionsOf, sniffFile } from './lib/attachments/sniff-file';
+export type { ImageDimensions, SniffedFile } from './lib/attachments/sniff-file';
 export type { ProjectConfig, ProjectConfigFailure } from './lib/project-config';
 export {
   SPRINT_TIME_ZONE,

@@ -27,7 +27,8 @@ export type TrackerRefusalType =
   | 'chat-role'
   | 'chat-reply-role'
   | 'chat-action-role'
-  | 'design-revision-role';
+  | 'design-revision-role'
+  | 'attachment-link-role';
 
 export interface TrackerRouteRule {
   readonly owner: boolean;
@@ -101,13 +102,19 @@ const QUEUE_WRITE: TrackerRouteRule = {
   detail: 'The queue is ordered by the owner and the PM',
 };
 
+/**
+ * #1555 (ADR 0016 "Who reads a file"): the people who read a file are exactly those who read the item's comments, by
+ * the same rule object, not a copy; any job of the project passes here and `AttachmentsRepo`'s reader rule decides.
+ */
+const ITEM_TEXT_READ = READ;
+
 const P = '/api/v1/projects/:slug';
 
 export const TRACKER_MATRIX = {
   [`GET ${P}/items`]: READ,
   [`GET ${P}/items/:key`]: READ,
   [`GET ${P}/items/:key/events`]: READ,
-  [`GET ${P}/items/:key/comments`]: READ,
+  [`GET ${P}/items/:key/comments`]: ITEM_TEXT_READ,
   [`GET ${P}/items/:key/asks`]: READ,
   [`GET ${P}/items/:key/decisions`]: READ,
   [`GET ${P}/items/:key/requests`]: READ,
@@ -254,6 +261,24 @@ export const TRACKER_MATRIX = {
     refusal: 'design-revision-role',
     detail: 'A design revision is answered by the ui-designer job',
   },
+  // #1555 (ADR 0016): files. Uploading and deleting are the owner's (members' uploads need their own threat model
+  // round, F22); reading is `ITEM_TEXT_READ` and then the reader rule; only the owner and a `pm` job link a file to
+  // an item, judged further by the link rule.
+  [`GET ${P}/attachments/limits`]: ACCOUNT_READ('Whether files are on is read by the account'),
+  [`POST ${P}/attachments`]: OWNER_ONLY('Files are uploaded by the owner'),
+  [`PUT ${P}/attachments/:id/parts/:n`]: OWNER_ONLY('Files are uploaded by the owner'),
+  [`POST ${P}/attachments/:id/complete`]: OWNER_ONLY('Files are uploaded by the owner'),
+  [`DELETE ${P}/attachments/:id`]: OWNER_ONLY('Files are deleted by the owner'),
+  [`GET ${P}/attachments/:id`]: ITEM_TEXT_READ,
+  [`GET ${P}/attachments/:id/content`]: ITEM_TEXT_READ,
+  [`GET ${P}/items/:key/attachments`]: ITEM_TEXT_READ,
+  [`POST ${P}/items/:key/attachments`]: {
+    owner: true,
+    member: false,
+    job: PM_ONLY,
+    refusal: 'attachment-link-role',
+    detail: 'Files are linked to an item by the owner and the PM',
+  },
   // #670: pull or GitHub Actions; the account reads it, the owner switches it (it spends the owner's Actions minutes).
   [`GET ${P}/dispatch`]: ACCOUNT_READ('How the project’s jobs run is read by the account'),
   [`PUT ${P}/dispatch`]: OWNER_ONLY('Dispatch is the owner’s'),
@@ -372,7 +397,7 @@ const JOB_QUERY_REQUIRED: Partial<Readonly<Record<TrackerRoute, string>>> = {
 /**
  * The writes of a job kind that is narrower than its role (#1553, ADR 0011 decision 12). A `chat` job reads the owner's
  * messages and every task text with a `pm` token, so it is assumed steerable: it reads what a `pm` job reads and
- * writes its replies, nothing else. An allow-list: a write row added to the matrix later is refused until it is listed.
+ * writes its replies and its chat actions, nothing else (no file link either, #1555). An allow-list: a write row added to the matrix later is refused until it is listed.
  */
 const JOB_KIND_WRITES: ReadonlyMap<string, ReadonlyMap<TrackerRoute, RoutePattern>> = new Map([
   ['chat', routePatternsOf<TrackerRoute>([`POST ${P}/chat/replies`, `POST ${P}/chat/actions`])],

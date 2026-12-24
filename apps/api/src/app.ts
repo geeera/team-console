@@ -21,6 +21,7 @@ import { createAccountRoleKeyRoutes, createRunnerKeyRoutes } from './routes/runn
 import { createVerdictRoutes } from './routes/pr-verdicts';
 import { createGateRoutes } from './routes/pr-gate';
 import { createRunnerOidcRoutes } from './routes/runner-oidc';
+import { createAttachmentRoutes } from './routes/attachments';
 import { createChatRoutes } from './routes/chat';
 import { createChatActionRoutes } from './routes/chat-actions';
 import { createJobRoutes } from './routes/jobs';
@@ -169,6 +170,7 @@ export function createApiApp(options: CreateApiAppOptions = {}): Hono<WorkerHono
   // identity exists only under the local bypass until Phase 2.
   v1.route('/projects', createTrackerItemRoutes(github));
   v1.route('/projects', createTrackerCommentRoutes());
+  v1.route('/projects', createAttachmentRoutes());
   v1.route('/projects', createTrackerSprintRoutes());
   v1.route('/projects', createTrackerLabelRoutes());
   v1.route('/projects', createTrackerAskRoutes());

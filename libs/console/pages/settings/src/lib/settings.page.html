@@ -2,75 +2,91 @@
   <h1 #heading tcSrOnlyWithTopBar class="tc-page__title" tabindex="-1">{{ 'settings.title' | transloco }}</h1>
 
   <!-- #1531 (UX audit B2): two groups of rows instead of a page-sized heading over each single row. -->
-  <section class="settings__group" aria-labelledby="settings-connections" data-testid="connections-group">
-    <tc-split-section>
-      <h2 tcSplitLabel id="settings-connections" class="settings__group-title">
-        {{ 'settings.groups.connections' | transloco }}
-      </h2>
-      <div class="settings__items">
-        <section class="settings__item" aria-labelledby="settings-gh" data-testid="gh-section">
-          <h3 id="settings-gh" class="settings__item-title tc-kicker">
-            {{ 'settings.gh.title' | transloco }}
-          </h3>
-          <tc-github-connection-card [outcome]="outcome()" />
-        </section>
-        <tc-list [attr.aria-labelledby]="'settings-connections'" data-testid="runners-section">
-          <tc-list-row link="/settings/runners" data-testid="runners-entry">
-            <tc-icon tc-row-leading name="server" />
-            <span tc-row-title>{{ 'runners.entry.row' | transloco }}</span>
-            <span tc-row-subtitle>{{ 'runners.entry.sub' | transloco }}</span>
-          </tc-list-row>
-        </tc-list>
-      </div>
-    </tc-split-section>
-  </section>
-
-  <section
-    class="settings__group"
-    aria-labelledby="settings-device"
-    aria-describedby="settings-device-lead"
-    data-testid="device-group"
-  >
-    <tc-split-section>
-      <div tcSplitLabel>
-        <h2 id="settings-device" class="settings__group-title">{{ 'settings.groups.device' | transloco }}</h2>
-        <!-- Said once for the whole group: every setting below lives on this device only. -->
-        <p id="settings-device-lead" class="settings__lead">{{ 'settings.groups.deviceLead' | transloco }}</p>
-      </div>
-      <div class="settings__items">
-        <section class="settings__item" aria-labelledby="settings-app" data-testid="app-section">
-          <h3 #appHeading id="settings-app" class="settings__item-title tc-kicker" tabindex="-1">
-            {{ 'settings.app.title' | transloco }}
-          </h3>
-          <tc-install-settings labelledBy="settings-app" (focusLost)="focusAppHeading()" />
-        </section>
-
-        <section class="settings__item" aria-labelledby="settings-push" data-testid="push-section">
-          <div>
-            <h3 id="settings-push" class="settings__item-title tc-kicker" tabindex="-1">
-              {{ 'push.title' | transloco }}
+  <!-- #1544: on a phone «Это устройство» (push included) goes first, so the DOM order below follows `isPhone()` — see
+       the comment on it in settings.page.ts for why `order` in CSS alone is not enough. -->
+  <ng-template #connectionsGroup>
+    <section class="settings__group" aria-labelledby="settings-connections" data-testid="connections-group">
+      <tc-split-section>
+        <h2 tcSplitLabel id="settings-connections" class="settings__group-title">
+          {{ 'settings.groups.connections' | transloco }}
+        </h2>
+        <div class="settings__items">
+          <section class="settings__item" aria-labelledby="settings-gh" data-testid="gh-section">
+            <h3 id="settings-gh" class="settings__item-title tc-kicker">
+              {{ 'settings.gh.title' | transloco }}
             </h3>
-            <p class="settings__lead">{{ 'push.lead' | transloco }}</p>
-          </div>
-          <tc-push-settings-card (installGuideRequested)="openInstallGuide()" />
-        </section>
-
-        <!-- Two short device preferences side by side where they fit (#1531), one under the other on a phone. -->
-        <div class="tc-grid tc-grid--tile" data-testid="look-row">
-          <!-- #1423 V8: seven languages are a Select; a segmented control holds four values at most. -->
-          <tc-field [optionalHint]="false" [label]="'settings.languageChoose' | transloco">
-            <tc-select
-              data-testid="interface-language"
-              [options]="languageOptions"
-              [value]="active()"
-              (valueChange)="choose($event)"
-            />
-          </tc-field>
-          <tc-skin-setting data-testid="skin-section" describedBy="settings-device-lead" />
+            <tc-github-connection-card [outcome]="outcome()" />
+          </section>
+          <tc-list [attr.aria-labelledby]="'settings-connections'" data-testid="runners-section">
+            <tc-list-row link="/settings/runners" data-testid="runners-entry">
+              <tc-icon tc-row-leading name="server" />
+              <span tc-row-title>{{ 'runners.entry.row' | transloco }}</span>
+              <span tc-row-subtitle>{{ 'runners.entry.sub' | transloco }}</span>
+            </tc-list-row>
+          </tc-list>
         </div>
-      </div>
-    </tc-split-section>
-  </section>
+      </tc-split-section>
+    </section>
+  </ng-template>
+
+  <ng-template #deviceGroup>
+    <section
+      class="settings__group"
+      aria-labelledby="settings-device"
+      aria-describedby="settings-device-lead"
+      data-testid="device-group"
+    >
+      <tc-split-section>
+        <div tcSplitLabel>
+          <h2 id="settings-device" class="settings__group-title">
+            {{ 'settings.groups.device' | transloco }}
+          </h2>
+          <!-- Said once for the whole group: every setting below lives on this device only. -->
+          <p id="settings-device-lead" class="settings__lead">
+            {{ 'settings.groups.deviceLead' | transloco }}
+          </p>
+        </div>
+        <div class="settings__items">
+          <section class="settings__item" aria-labelledby="settings-app" data-testid="app-section">
+            <h3 #appHeading id="settings-app" class="settings__item-title tc-kicker" tabindex="-1">
+              {{ 'settings.app.title' | transloco }}
+            </h3>
+            <tc-install-settings labelledBy="settings-app" (focusLost)="focusAppHeading()" />
+          </section>
+
+          <section class="settings__item" aria-labelledby="settings-push" data-testid="push-section">
+            <div>
+              <h3 id="settings-push" class="settings__item-title tc-kicker" tabindex="-1">
+                {{ 'push.title' | transloco }}
+              </h3>
+              <p class="settings__lead">{{ 'push.lead' | transloco }}</p>
+            </div>
+            <tc-push-settings-card (installGuideRequested)="openInstallGuide()" />
+          </section>
+
+          <!-- Two short device preferences side by side where they fit (#1531), one under the other on a phone. -->
+          <div class="tc-grid tc-grid--tile" data-testid="look-row">
+            <!-- #1423 V8: seven languages are a Select; a segmented control holds four values at most. -->
+            <tc-field [optionalHint]="false" [label]="'settings.languageChoose' | transloco">
+              <tc-select
+                data-testid="interface-language"
+                [options]="languageOptions"
+                [value]="active()"
+                (valueChange)="choose($event)"
+              />
+            </tc-field>
+            <tc-skin-setting data-testid="skin-section" describedBy="settings-device-lead" />
+          </div>
+        </div>
+      </tc-split-section>
+    </section>
+  </ng-template>
+
+  <!-- #1544 rework: `@for` tracks the group key itself, so crossing the phone breakpoint moves the two existing
+       views instead of destroying and recreating them (ngTemplateOutlet otherwise would, under `@if`/`@else`). -->
+  @for (group of groupOrder(); track group) {
+  <ng-container *ngTemplateOutlet="group === 'device' ? deviceGroup : connectionsGroup" />
+  }
 
   <!-- Last, above the version line (#750): it appears only once the status answered 200, so nothing above it shifts. -->
   @if (isOperator()) {

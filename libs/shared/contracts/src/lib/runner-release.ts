@@ -53,6 +53,10 @@ export const RUNNER_INSTALL_PREFIX = '/usr/local/lib/team-console-runner';
 /** The installed launcher: what the runbook and the console's `setup` command run with sudo. */
 export const RUNNER_INSTALLED_LAUNCHER = `${RUNNER_INSTALL_PREFIX}/bin/${RUNNER_BINARY}`;
 
+/** The `user` backend's LaunchDaemon (#576): its label and the plist `install --backend user` writes. */
+export const LAUNCH_LABEL = 'com.team-console.runner';
+export const LAUNCH_DAEMON_PATH = `/Library/LaunchDaemons/${LAUNCH_LABEL}.plist`;
+
 export const BUNDLE_FILE = `${RUNNER_BINARY}.mjs`;
 /**
  * The Node.js binary each tarball ships for its platform (#634 PR 5, R-NODE-1): pinned and verified in the release

@@ -214,3 +214,87 @@ describe('the api app', () => {
     expect(response.headers.get('access-control-allow-credentials')).toBeNull();
   });
 });
+
+// #1555, threat model F10: the attachment part route is the one write that takes `application/octet-stream`.
+describe('the attachment part exception', () => {
+  const PART = '/api/v1/projects/acme/attachments/01M6YSNJ0000000000000000AT/parts/1';
+  const OWNER: Identity = {
+    kind: 'user',
+    door: 'access',
+    userId: null,
+    memberships: ACCESS_OWNER_MEMBERSHIPS,
+  };
+
+  async function sendTo(path: string, method: string, headers: Record<string, string>): Promise<Response> {
+    const app = createWorkerApp<ApiEnv>({ service: 'csrf-probe' });
+    app.use('/api/*', async (c, next) => {
+      c.set('identity', OWNER);
+      await next();
+    });
+    app.use('/api/*', csrfMiddleware);
+    app.all('/api/*', (c) => c.json({ reached: true }));
+    const ctx = createExecutionContext();
+    const response = await app.fetch(
+      new Request(`${ORIGIN}${path}`, { method, headers, body: new Uint8Array([1, 2, 3]) }),
+      env,
+      ctx,
+    );
+    await waitOnExecutionContext(ctx);
+    return response;
+  }
+
+  const SAME = { 'Sec-Fetch-Site': 'same-origin' };
+  const OCTETS = { 'Content-Type': 'application/octet-stream' };
+
+  it('lets a same-origin PUT of octets reach the part route, parameters included', async () => {
+    expect((await sendTo(PART, 'PUT', { ...SAME, ...OCTETS })).status).toBe(200);
+    expect(
+      (
+        await sendTo(PART.replace(/1$/, '40'), 'PUT', {
+          ...SAME,
+          'Content-Type': 'Application/Octet-Stream; x=1',
+        })
+      ).status,
+    ).toBe(200);
+  });
+
+  it('keeps the same-origin check binding on it', async () => {
+    await expectProblem(
+      await sendTo(PART, 'PUT', { 'Sec-Fetch-Site': 'cross-site', ...OCTETS }),
+      'csrf',
+      403,
+    );
+    await expectProblem(await sendTo(PART, 'PUT', { 'Sec-Fetch-Site': 'same-site', ...OCTETS }), 'csrf', 403);
+    await expectProblem(
+      await sendTo(PART, 'PUT', { Origin: 'https://evil.example', ...OCTETS }),
+      'csrf',
+      403,
+    );
+  });
+
+  it.each([
+    ['text/plain', { 'Content-Type': 'text/plain' }],
+    ['a form', { 'Content-Type': 'application/x-www-form-urlencoded' }],
+    ['multipart', { 'Content-Type': 'multipart/form-data; boundary=x' }],
+    ['no type', {}],
+  ])('refuses %s there with 415', async (_label, type) => {
+    await expectProblem(await sendTo(PART, 'PUT', { ...SAME, ...type }), 'unsupported-media-type', 415);
+  });
+
+  it.each([
+    ['POST', PART],
+    ['PATCH', PART],
+    ['PUT', PART.replace(/1$/, '0')],
+    ['PUT', PART.replace(/1$/, '41')],
+    ['PUT', PART.replace(/1$/, '01')],
+    // One trailing slash is the same route (`strict: false` strips it before `c.req.path`); two are no route.
+    ['PUT', `${PART}//`],
+    ['PUT', PART.replace('01M6YSNJ0000000000000000AT', '01M6YSNJ0000000000000000aT')],
+    ['PUT', PART.replace('01M6YSNJ0000000000000000AT', '01M6YSNJ0000000000000000ATX')],
+    ['PUT', PART.replace('/acme/', '/Acme/')],
+    ['PUT', PART.replace('/parts/1', '/complete')],
+    ['PUT', `/api/v1/projects/acme/items/1/parts/1`],
+  ])('keeps every other write JSON only: %s %s', async (method, path) => {
+    await expectProblem(await sendTo(path, method, { ...SAME, ...OCTETS }), 'unsupported-media-type', 415);
+  });
+});

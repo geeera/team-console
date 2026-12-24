@@ -17,6 +17,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import type { NoticesStore } from '@console/entities/notice';
 import { ADD_PROJECT_URL, NeedsYouCounts, ProjectsStore, spaceLocationOf } from '@console/entities/project';
+import { RUNNER_HELP_KEYS, RunnerHelpEntry } from '@console/entities/runner';
 import {
   LocalNumberPipe,
   localNumberOf,
@@ -31,6 +32,7 @@ import {
   ActionBar,
   ActionBarItem,
   Button,
+  Chip,
   CountBadge,
   Icon,
   IconButton,
@@ -66,6 +68,7 @@ interface LoadedNotices {
     ActionBar,
     ActionBarItem,
     Button,
+    Chip,
     CountBadge,
     EnvironmentMark,
     Icon,
@@ -126,6 +129,12 @@ export class AppShell {
   private readonly sheetNotices = computed(() =>
     this.showsNotices() ? { count: this.noticeCount(), text: this.noticeBadgeText() } : null,
   );
+  private readonly runnerHelp = inject(RunnerHelpEntry);
+  /** #1552: the runner help's entry label (an i18n key) while a runner problem lasts; `null` hides the entry. */
+  protected readonly runnerHelpLabel = computed(() => {
+    const problem = this.runnerHelp.problem();
+    return problem === null ? null : `runners.help.entry.${RUNNER_HELP_KEYS[problem]}`;
+  });
   /** The current screen's own action in the phone's top bar (#114: Commands in a project space). */
   protected readonly screenAction = inject(TopBarActions).template;
 
@@ -247,6 +256,12 @@ export class AppShell {
     } finally {
       this.openingProjects = false;
     }
+  }
+
+  /** The entry was pressed: the help opens the current problem's dialog, and focus comes back to the entry. */
+  protected openRunnerHelp(event: Event): void {
+    const target = event.target instanceof Element ? event.target.closest<HTMLElement>('button') : null;
+    this.runnerHelp.open(target);
   }
 
   /** Rows are buttons (a RouterLink on the row host would add a second tab stop); the phone's Settings icon stays a link. */
