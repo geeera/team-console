@@ -16,7 +16,7 @@ import {
   PERSISTED_STATE_STORAGE,
   PersistedStateStore,
 } from '@console/shared/persisted-state';
-import { PROBLEM_TYPE_PREFIX } from '@shared/contracts';
+import { PROBLEM_TYPE_PREFIX, type ChatActionDto } from '@shared/contracts';
 import { SendMessage } from './send-message';
 
 const SLUG = 'team-console';
@@ -295,6 +295,26 @@ describe('SendMessage', () => {
       await sent;
       fixture.detectChanges();
       expect(chip(root)).toBeNull();
+    });
+
+    it('attaches no chip to a card this console does not understand (#1590)', () => {
+      const parts = setup();
+      parts.store.messages.set([
+        ownerMessageFixture(),
+        pmMessageFixture({ action: chatActionFixture({ kind: 'decision.approve' }) }),
+      ]);
+      parts.fixture.detectChanges();
+      expect(chip(parts.root)).toBeNull();
+      parts.store.messages.set([
+        ownerMessageFixture(),
+        pmMessageFixture({
+          action: chatActionFixture({
+            change: { kind: 'feature', label: 'urgent' } as ChatActionDto['change'],
+          }),
+        }),
+      ]);
+      parts.fixture.detectChanges();
+      expect(chip(parts.root)).toBeNull();
     });
 
     it('sends any other text as an ordinary message, keeping the chip', async () => {

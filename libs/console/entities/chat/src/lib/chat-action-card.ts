@@ -15,7 +15,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { Button, Card, Icon, type IconName } from '@console/shared/ui';
-import type { ChatActionDto, ChatActionViewState } from '@shared/contracts';
+import { isChatActionUnderstood, type ChatActionDto, type ChatActionViewState } from '@shared/contracts';
 import {
   chatActionFieldsOf,
   chatActionItemNumberOf,
@@ -100,8 +100,10 @@ export class ChatActionCard {
   protected readonly yes = computed(() => chatActionYesOf(this.action()));
   protected readonly mark = computed(() => MARK_OF_STATE[this.state()]);
   protected readonly isOpen = computed(() => this.state() === 'proposed');
+  /** A card from a newer Worker says more than this console can show: it may be dismissed, never confirmed here. */
+  protected readonly isUnderstood = computed(() => isChatActionUnderstood(this.action()));
   protected readonly offersYes = computed(
-    () => this.isOpen() && this.canAct() && this.action().confirmWith === 'word',
+    () => this.isOpen() && this.canAct() && this.action().confirmWith === 'word' && this.isUnderstood(),
   );
   protected readonly offersNo = computed(() => this.isOpen() && this.canAct());
   protected readonly isBusy = computed(() => this.tap() !== null);
@@ -128,6 +130,9 @@ export class ChatActionCard {
     const state = this.state();
     if (state !== 'proposed') {
       return `chat.action.status.${state}`;
+    }
+    if (!this.isUnderstood()) {
+      return 'chat.action.status.unknown';
     }
     if (this.action().confirmWith === 'console') {
       return 'chat.action.status.consoleOnly';

@@ -172,7 +172,8 @@
         "executed": "Gotowe.",
         "stale": "Nic nie zrobiono: zadanie zmieniło się po propozycji albo PM zaproponował coś innego.",
         "dismissed": "Odmówiono. Nic nie zrobiono.",
-        "expired": "Czas na potwierdzenie minął. Nic nie zrobiono — poproś PM jeszcze raz."
+        "expired": "Czas na potwierdzenie minął. Nic nie zrobiono — poproś PM jeszcze raz.",
+        "unknown": "Ta wersja konsoli nie pokaże tej karty w całości, więc nie można jej tu potwierdzić. Zaktualizuj aplikację; odmówić można już teraz."
       }
     }
   },

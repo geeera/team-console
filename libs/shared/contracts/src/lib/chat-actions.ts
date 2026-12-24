@@ -574,19 +574,24 @@ export interface ChatActionListDto {
 const isPositive = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 
+/** The members of a card this contract knows; a newer Worker may send more (see `isChatActionUnderstood`). */
+const TARGET_MEMBERS: ReadonlySet<string> = new Set(['item']);
+const TEXT_MEMBERS: ReadonlySet<string> = new Set(['title', 'body']);
+const CHANGE_MEMBERS: ReadonlySet<string> = new Set(['kind', 'severity', 'sprint', 'move']);
+
+/*
+ * The card guards check the members they know and let others through, so one card from a newer Worker cannot fail
+ * the message list it rides on; the console then offers no confirmation for it.
+ */
 function isTarget(value: unknown): value is ChatActionTarget {
-  return (
-    isRecord(value) &&
-    Object.keys(value).every((key) => key === 'item') &&
-    (value['item'] === undefined || isPositive(value['item']))
-  );
+  return isRecord(value) && (value['item'] === undefined || isPositive(value['item']));
 }
 
 function isText(value: unknown): value is ChatActionText {
   return (
     isRecord(value) &&
-    Object.keys(value).every((key) => key === 'title' || key === 'body') &&
-    Object.values(value).every(isString)
+    (value['title'] === undefined || isString(value['title'])) &&
+    (value['body'] === undefined || isString(value['body']))
   );
 }
 
@@ -597,6 +602,23 @@ function isChange(value: unknown): value is ChatActionChange {
     (value['severity'] === undefined || isNullable(value['severity'], isItemSeverity)) &&
     (value['sprint'] === undefined || isNullable(value['sprint'], isPositive)) &&
     (value['move'] === undefined || isQueueMove(value['move']))
+  );
+}
+
+const hasOnly = (value: object, members: ReadonlySet<string>): boolean =>
+  Object.keys(value).every((key) => members.has(key));
+
+/**
+ * Whether this contract knows everything the card says: its kind and every member of `target`, `text` and `change`.
+ * A card that says more (a newer Worker, an older cached console) may still be dismissed, never confirmed here: the
+ * owner would confirm a change they cannot see.
+ */
+export function isChatActionUnderstood(action: ChatActionDto): boolean {
+  return (
+    isOneOf(CHAT_ACTION_KINDS, action.kind) &&
+    hasOnly(action.target, TARGET_MEMBERS) &&
+    hasOnly(action.change, CHANGE_MEMBERS) &&
+    (action.text === null || hasOnly(action.text, TEXT_MEMBERS))
   );
 }
 

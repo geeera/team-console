@@ -5,6 +5,7 @@ import {
   checkChatActionInput,
   firstWordOf,
   isChatActionDto,
+  isChatActionUnderstood,
   isChatConfirmBody,
   workWordOf,
   type ChatActionDto,
@@ -360,5 +361,22 @@ describe('isChatActionDto', () => {
     expect(isChatActionDto(dto)).toBe(true);
     expect(isChatActionDto({ ...dto, state: 'running' })).toBe(false);
     expect(isChatActionDto({ ...dto, confirmWith: 'tap' })).toBe(false);
+  });
+
+  it('lets a newer Worker’s card through, and says the console does not understand it (#1590)', () => {
+    expect(isChatActionUnderstood(dto)).toBe(true);
+    const newer = [
+      { ...dto, kind: 'decision.approve' },
+      { ...dto, target: { item: 3, decision: 7 } },
+      { ...dto, change: { kind: 'feature', label: 'urgent' } },
+      { ...dto, text: { title: 'Export', footnote: 'more' } },
+    ];
+    for (const card of newer) {
+      expect(isChatActionDto(card)).toBe(true);
+      expect(isChatActionUnderstood(card as ChatActionDto)).toBe(false);
+    }
+    // A member it knows still has to have its type.
+    expect(isChatActionDto({ ...dto, text: { title: 7 } })).toBe(false);
+    expect(isChatActionDto({ ...dto, target: { item: 0 } })).toBe(false);
   });
 });

@@ -23,7 +23,12 @@ import { NetworkStatus } from '@console/shared/api';
 import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { PersistedStateStore } from '@console/shared/persisted-state';
 import { Button, Chip, Icon, IconButton } from '@console/shared/ui';
-import { CHAT_BODY_MAX_CHARS, isChatConfirmBody, type ChatActionDto } from '@shared/contracts';
+import {
+  CHAT_BODY_MAX_CHARS,
+  isChatActionUnderstood,
+  isChatConfirmBody,
+  type ChatActionDto,
+} from '@shared/contracts';
 
 let nextId = 0;
 
@@ -140,6 +145,7 @@ export class SendMessage {
           isEmpty &&
           newest !== null &&
           newest.confirmWith === 'word' &&
+          isChatActionUnderstood(newest) &&
           !this.spentChips.has(newest.id)
         ) {
           this.chip.set(newest);

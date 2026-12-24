@@ -172,7 +172,8 @@
         "executed": "Done.",
         "stale": "Nothing was done: the task changed after the proposal, or the PM proposed something else.",
         "dismissed": "You declined. Nothing was done.",
-        "expired": "The time to confirm ran out. Nothing was done — ask the PM again."
+        "expired": "The time to confirm ran out. Nothing was done — ask the PM again.",
+        "unknown": "This version of the console cannot show this card in full, so it cannot be confirmed here. Update the app; you can still say no now."
       }
     }
   },

@@ -172,7 +172,8 @@
         "executed": "Erledigt.",
         "stale": "Nichts wurde getan: Die Aufgabe hat sich nach dem Vorschlag geändert, oder der PM hat etwas anderes vorgeschlagen.",
         "dismissed": "Sie haben abgelehnt. Nichts wurde getan.",
-        "expired": "Die Zeit zum Bestätigen ist abgelaufen. Nichts wurde getan – fragen Sie den PM erneut."
+        "expired": "Die Zeit zum Bestätigen ist abgelaufen. Nichts wurde getan – fragen Sie den PM erneut.",
+        "unknown": "Diese Version der Konsole kann die Karte nicht vollständig zeigen, daher lässt sie sich hier nicht bestätigen. Aktualisieren Sie die App; ablehnen können Sie schon jetzt."
       }
     }
   },

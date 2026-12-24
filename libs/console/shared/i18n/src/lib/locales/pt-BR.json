@@ -172,7 +172,8 @@
         "executed": "Feito.",
         "stale": "Nada foi feito: a tarefa mudou depois da proposta, ou o PM propôs outra coisa.",
         "dismissed": "Você recusou. Nada foi feito.",
-        "expired": "O prazo para confirmar acabou. Nada foi feito — peça ao PM de novo."
+        "expired": "O prazo para confirmar acabou. Nada foi feito — peça ao PM de novo.",
+        "unknown": "Esta versão do console não consegue mostrar o cartão por inteiro, então ele não pode ser confirmado aqui. Atualize o app; recusar você já pode agora."
       }
     }
   },

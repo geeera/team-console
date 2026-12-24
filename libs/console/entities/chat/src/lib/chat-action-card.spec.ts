@@ -217,6 +217,23 @@ describe('ChatActionCard', () => {
     expect(q('chat-action-status')?.textContent).toContain('Ничего не сделано');
   });
 
+  it.each([
+    ['an unknown kind', chatActionFixture({ kind: 'decision.approve' })],
+    [
+      'an unknown change',
+      chatActionFixture({ change: { kind: 'feature', label: 'urgent' } as ChatActionDto['change'] }),
+    ],
+    [
+      'an unknown text member',
+      chatActionFixture({ text: { title: 'Export', footnote: 'more' } as ChatActionDto['text'] }),
+    ],
+  ])('offers only «Нет» and asks to update the console for %s (#1590)', async (_, action) => {
+    const { q } = await render((host) => host.action.set(action));
+    expect(q('chat-action-yes')).toBeNull();
+    expect(q('chat-action-no')).not.toBeNull();
+    expect(q('chat-action-status')?.textContent).toContain('Обновите приложение');
+  });
+
   it('words an edit, a plan and a note with their item', async () => {
     const edit = await render((host) =>
       host.action.set(

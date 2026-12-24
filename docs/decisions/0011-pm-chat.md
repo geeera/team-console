@@ -177,6 +177,10 @@ design more strictly, or a condition of the approval adds to it:
 - **A refused confirmation stores nothing on screen either**: no "not sent" row, the text stays in the field with the
   reason, and the card is read again (or marked expired at once on `chat-action-expired`). A raced write
   (`chat-action-conflict`) keeps the row and Retry, with the same card.
+- **A card this console does not understand is never confirmed here** (PR #1590): an unknown `kind`, or a member of
+  `target`, `text` or `change` the contract does not name (`isChatActionUnderstood`), gets «Нет» and a line asking to
+  update the app, no «Да» and no chip. The DTO guards check the members they know and let the others through, so one
+  such card cannot fail the message list it rides on.
 - **Expiry needs no read**: an open proposal shows `expired` at `expiresAt` by the client's clock, one timer for the
   soonest one.
 

@@ -172,7 +172,8 @@
         "executed": "Hecho.",
         "stale": "No se hizo nada: la tarea cambió después de la propuesta, o el PM propuso otra cosa.",
         "dismissed": "Usted lo rechazó. No se hizo nada.",
-        "expired": "Se acabó el tiempo para confirmar. No se hizo nada; pídaselo al PM de nuevo."
+        "expired": "Se acabó el tiempo para confirmar. No se hizo nada; pídaselo al PM de nuevo.",
+        "unknown": "Esta versión de la consola no puede mostrar la tarjeta completa, así que no se puede confirmar aquí. Actualice la aplicación; rechazarla ya puede ahora."
       }
     }
   },

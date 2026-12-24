@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { PROBLEM_TYPE_PREFIX } from '@shared/contracts';
+import { PROBLEM_TYPE_PREFIX, type ChatActionDto } from '@shared/contracts';
 import {
   ChatApi,
   chatActionsUrl,
@@ -56,6 +56,23 @@ describe('ChatApi', () => {
     expect(tailRequest.request.params.get('limit')).toBe('10');
     tailRequest.flush({ messages: [], nextCursor: null });
     expect((await tail).ok).toBe(true);
+  });
+
+  it('reads a page whose card a newer Worker extended, instead of failing the whole thread (#1590)', async () => {
+    const read = api.page('team-console');
+    const newer = {
+      ...chatActionFixture(),
+      text: { title: 'Export', footnote: 'more' },
+      kind: 'decision.approve',
+    };
+    http
+      .expectOne((r) => r.url === projectChatUrl('team-console'))
+      .flush({
+        messages: [ownerMessageFixture(), pmMessageFixture({ action: newer as ChatActionDto })],
+        nextCursor: null,
+      });
+    const result = await read;
+    expect(result.ok && result.value.messages[1]?.action?.kind).toBe('decision.approve');
   });
 
   it('encodes the slug so it cannot add a path segment', async () => {
