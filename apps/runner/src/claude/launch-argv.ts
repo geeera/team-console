@@ -19,7 +19,8 @@ import { SESSION_ID } from './stream-json';
  *   those commands only the CLI's built-in read-only ones run, inside the clone. Checked on CLI 2.1.325 (the pinned one)
  *   and 2.1.322: a redirect, `$(…)`, an extra flag, `env`, `curl`, Write and a read outside the clone are refused. In a
  *   pipe or a chain every part is judged on its own, so allowed commands may be combined and `| sh` is refused. With
- *   `--setting-sources user` a user-settings rule for `env` did let it run.
+ *   `--setting-sources user` a user-settings rule for `env` did let it run. `--tools` leaves the session Bash and Read
+ *   alone: without it SendMessage, ListAgents, CronCreate and ScheduleWakeup ran unasked under `dontAsk` on 2.1.325.
  *
  * Every value is its own argv element and the CLI is spawned without a shell (ADR 0009 T5), so a model id or a turn
  * limit can never become a second flag.
@@ -32,6 +33,12 @@ export const SUBAGENT_TOOLS: readonly string[] = ['Agent', 'Task'];
 
 /** The tools that reach the web (#1553): a chat turn needs none, and they are a way out for what it read. */
 export const WEB_TOOLS: readonly string[] = ['WebFetch', 'WebSearch'];
+
+/**
+ * The whole tool set of a session confined to named commands (#1553). An allow-list: several of the CLI's tools ask for
+ * no permission, so `dontAsk` never refuses them, and a CLI update or a signed-in account adds more.
+ */
+export const CONFINED_TOOLS: readonly string[] = ['Bash', 'Read'];
 
 const TOOL_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 /** Plain words: no quote, parenthesis, comma, colon or glob that could widen a rule or end it early. */
@@ -97,6 +104,8 @@ export function claudeLaunchArgv({
     ...(allowedCommands === undefined
       ? []
       : [
+          '--tools',
+          CONFINED_TOOLS.join(','),
           '--permission-mode',
           'dontAsk',
           // An empty list still confines: the flag needs a value, so it is left out and `dontAsk` refuses everything.
