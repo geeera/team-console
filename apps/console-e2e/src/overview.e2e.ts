@@ -69,14 +69,19 @@ test.describe('with two active projects', () => {
     await expect(pp.getByText(ru('overview.team.running'), { exact: true })).toHaveCount(0);
     await expect(pp.getByTestId('needs-you')).toHaveCount(0);
 
-    // #1547 P1-4: «Нужна настройка» opens the project's own setup page, not the board the rest of the card links to.
-    // The link sits beside `overview-row`, not inside it (a link holds no link), so it is reached from the card.
+    // #1547 P1-4 (amended #1591/#1592): «Нужна настройка» opens the owner checklist setupUrl names, straight on
+    // GitHub, not the board the rest of the card links to. The link sits beside `overview-row`, not inside it (a
+    // link holds no link), so it is reached from the card.
     const ppCard = page.locator('[data-card-slug="private-product"]');
-    await expect(ppCard.getByTestId('overview-setup')).toHaveText(ru('settings.setup.openSetup'));
-    await expect(ppCard.getByTestId('overview-setup')).toHaveAttribute(
-      'href',
-      '/settings/projects/private-product',
+    const ppSetup = ppCard.getByTestId('overview-setup');
+    await expect(ppSetup).toHaveAccessibleName(
+      `${ru('settings.setup.openSetup')} ${ru('push.arrive.external')}`,
     );
+    await expect(ppSetup).toHaveAttribute(
+      'href',
+      'https://github.com/geeera/private-product/blob/HEAD/.product-team/owner-checklist.md',
+    );
+    await expect(ppSetup).toHaveAttribute('target', '_blank');
 
     await expectAccessible(page, 'All projects');
 

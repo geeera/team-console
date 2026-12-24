@@ -159,49 +159,56 @@ const KNOWN_PROBLEMS: ReadonlySet<string> = new Set([
         </span>
       }
     </a>
-    @if (row.kind === 'read' && row.setup) {
+    @if ((row.kind === 'read' && row.setup) || goalLine() !== null) {
       <!-- #1547 P1-4 (amended by REVIEW/QA #1591, tracked as #1592): an empty team.reviewer_logins still runs
-           the team normally, so the goal line below is unchanged and independent of this row. The card's own
-           link holds no link, so the chip above cannot open the checklist itself — this row does, the way
-           Needs you opens a raw GitHub URL (#1423 C3): target=_blank with the external-link treatment, or
-           plain text when the row names none, or the parser refuses it (safeGitHubUrl). -->
-      @if (setupLink(); as url) {
-        <a
-          class="ov-goal ov-goal--busy"
-          data-testid="overview-setup"
-          [href]="url"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <tc-icon class="ov-goal__flag" name="alert" size="sm" />
-          <span class="ov-goal__text"
-            >{{ 'settings.setup.openSetup' | transloco
-            }}<span class="tc-sr-only">{{ 'push.arrive.external' | transloco }}</span></span
+           the team normally, so the goal line below is unchanged and independent of this row — both can show at
+           once. They stack inside one wrapper, which keeps the grid at a single trailing row whether it holds
+           one line or two, so cards whose siblings have a different combination still meet at the same footer
+           line (#1591 visual-consistency). -->
+      <div class="ov-goals">
+        @if (row.kind === 'read' && row.setup) {
+          <!-- The card's own link holds no link, so the chip above cannot open the checklist itself — this row
+               does, the way Needs you opens a raw GitHub URL (#1423 C3): target=_blank with the external-link
+               treatment, or plain text when the row names none, or the parser refuses it (safeGitHubUrl). -->
+          @if (setupLink(); as url) {
+            <a
+              class="ov-goal ov-goal--busy"
+              data-testid="overview-setup"
+              [href]="url"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <tc-icon class="ov-goal__flag" name="alert" size="sm" />
+              <span class="ov-goal__text"
+                >{{ 'settings.setup.openSetup' | transloco
+                }}<span class="tc-sr-only"> {{ 'push.arrive.external' | transloco }}</span></span
+              >
+              <tc-icon class="ov-goal__chevron" name="external" size="sm" />
+            </a>
+          } @else {
+            <span class="ov-goal ov-goal--busy" data-testid="overview-setup">
+              <tc-icon class="ov-goal__flag" name="alert" size="sm" />
+              <span class="ov-goal__text">{{ 'settings.setup.openSetup' | transloco }}</span>
+            </span>
+          }
+        }
+        @if (goalLine(); as line) {
+          <!-- #1324 §2.2: its own link, outside the card's board link (a link holds no link). -->
+          <a
+            class="ov-goal"
+            data-testid="overview-goal"
+            [class.ov-goal--busy]="line.isBusy"
+            [class.ov-goal--clear]="line.isClear"
+            [attr.data-goal]="line.key"
+            [routerLink]="goalUrl()"
+            [attr.aria-label]="'goal.overview.aria' | transloco: { name: row.name, line: line.text }"
           >
-          <tc-icon class="ov-goal__chevron" name="external" size="sm" />
-        </a>
-      } @else {
-        <span class="ov-goal ov-goal--busy" data-testid="overview-setup">
-          <tc-icon class="ov-goal__flag" name="alert" size="sm" />
-          <span class="ov-goal__text">{{ 'settings.setup.openSetup' | transloco }}</span>
-        </span>
-      }
-    }
-    @if (goalLine(); as line) {
-      <!-- #1324 §2.2: its own link, outside the card's board link (a link holds no link). -->
-      <a
-        class="ov-goal"
-        data-testid="overview-goal"
-        [class.ov-goal--busy]="line.isBusy"
-        [class.ov-goal--clear]="line.isClear"
-        [attr.data-goal]="line.key"
-        [routerLink]="goalUrl()"
-        [attr.aria-label]="'goal.overview.aria' | transloco: { name: row.name, line: line.text }"
-      >
-        <tc-icon class="ov-goal__flag" name="flag" size="sm" />
-        <span class="ov-goal__text">{{ line.text }}</span>
-        <tc-icon class="ov-goal__chevron" name="chevron-right" size="sm" />
-      </a>
+            <tc-icon class="ov-goal__flag" name="flag" size="sm" />
+            <span class="ov-goal__text">{{ line.text }}</span>
+            <tc-icon class="ov-goal__chevron" name="chevron-right" size="sm" />
+          </a>
+        }
+      </div>
     }
     <ng-content select="[tc-tile-actions]" />
   `,

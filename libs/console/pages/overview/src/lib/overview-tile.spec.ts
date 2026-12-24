@@ -148,6 +148,11 @@ describe('OverviewTile «Нужна настройка» opens the owner checkli
     );
     expect(link?.getAttribute('target')).toBe('_blank');
     expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
+    // The visible text and the sr-only "opens on GitHub" suffix need a real space between them, or a screen
+    // reader runs the words together (REVIEW on #1591): «Открыть настройку проекта (откроется на GitHub)».
+    expect(link?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Открыть настройку проекта (откроется на GitHub)',
+    );
     expect(link?.closest('[data-testid="overview-row"]')).toBeNull();
     // An empty `team.reviewer_logins` still runs the team: the goal line is unchanged and independent of setup.
     expect(root.querySelector('[data-testid="overview-goal"]')).not.toBeNull();

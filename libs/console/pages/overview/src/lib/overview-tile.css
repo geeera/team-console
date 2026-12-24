@@ -35,9 +35,9 @@
   box-shadow: none;
 }
 
-/* With actions or the goal line, the host draws the card and the link fills its upper part, so both sit inside it. */
+/* With actions or the goal area, the host draws the card and the link fills its upper part, so both sit inside it. */
 :host(:has([tc-tile-actions])),
-:host(:has(.ov-goal)) {
+:host(:has(.ov-goals)) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 1fr auto;
@@ -50,25 +50,25 @@
 }
 
 :host(:has([tc-tile-actions]):has(.ov:hover)),
-:host(:has(.ov-goal):has(.ov:hover)) {
+:host(:has(.ov-goals):has(.ov:hover)) {
   border-color: var(--border-strong);
 }
 
 :host(.ov--quiet:has([tc-tile-actions])),
-:host(.ov--quiet:has(.ov-goal)) {
+:host(.ov--quiet:has(.ov-goals)) {
   background: transparent;
   box-shadow: none;
 }
 
 :host(:has([tc-tile-actions])) .ov,
-:host(:has(.ov-goal)) .ov {
+:host(:has(.ov-goals)) .ov {
   border-color: transparent;
   background: transparent;
   box-shadow: none;
 }
 
 :host(:has([tc-tile-actions])) .ov:hover,
-:host(:has(.ov-goal)) .ov:hover {
+:host(:has(.ov-goals)) .ov:hover {
   border-color: transparent;
 }
 
@@ -76,21 +76,21 @@
  * #1145 X8: when the tile ends with its footer, the actions share that line instead of a row of their own. The link
  * still covers the whole card; the actions sit over its end, and the footer keeps their width (set by the tile) free.
  */
-:host(:has([tc-tile-actions]):has(.ov > .ov__foot:last-child):not(:has(.ov-goal))) {
+:host(:has([tc-tile-actions]):has(.ov > .ov__foot:last-child):not(:has(.ov-goals))) {
   grid-template-rows: minmax(0, 1fr);
 }
 
-:host(:has(.ov > .ov__foot:last-child):not(:has(.ov-goal))) > .ov,
-:host(:has(.ov > .ov__foot:last-child):not(:has(.ov-goal))) ::ng-deep > [tc-tile-actions] {
+:host(:has(.ov > .ov__foot:last-child):not(:has(.ov-goals))) > .ov,
+:host(:has(.ov > .ov__foot:last-child):not(:has(.ov-goals))) ::ng-deep > [tc-tile-actions] {
   grid-area: 1 / 1;
 }
 
-:host(:has(.ov > .ov__foot:last-child):not(:has(.ov-goal))) ::ng-deep > [tc-tile-actions] {
+:host(:has(.ov > .ov__foot:last-child):not(:has(.ov-goals))) ::ng-deep > [tc-tile-actions] {
   align-self: end;
   justify-self: end;
 }
 
-:host(:has([tc-tile-actions]):not(:has(.ov-goal))) .ov__foot:last-child {
+:host(:has([tc-tile-actions]):not(:has(.ov-goals))) .ov__foot:last-child {
   min-block-size: var(--control-h-sm);
   padding-inline-end: calc(var(--tile-actions-w, 0px) - var(--space-4));
 }
@@ -181,23 +181,21 @@
   overflow-wrap: break-word;
 }
 
-/* #1324 §2.2: the goal line, its own link on its own row under the card's link; a hairline above, the flag in front. */
-:host(:has(.ov-goal)) {
+/* #1324 §2.2, #1547 P1-4 (amended #1591/#1592): the setup row and/or the goal line, in one wrapper under the
+   card's link — one trailing row whether it holds one line or two, so a card next to one with the other
+   combination still keeps its footer at the same line (#1591 visual-consistency: a trailing row's own count must
+   not bite into the `1fr` area the stretch-to-equal-height row sharing hands back for a shorter title). */
+:host(:has(.ov-goals)) {
   grid-template-rows: 1fr auto;
 }
 
-:host(:has(.ov-goal):has([tc-tile-actions])) {
+:host(:has(.ov-goals):has([tc-tile-actions])) {
   grid-template-rows: 1fr auto auto;
 }
 
-/* #1547 P1-4 (amended #1591/#1592): the setup row and the goal line are independent, so both can show at once —
-   one more row than either alone, found by two `.ov-goal`-styled rows sitting side by side. */
-:host(:has(.ov-goal + .ov-goal)) {
-  grid-template-rows: 1fr auto auto;
-}
-
-:host(:has(.ov-goal + .ov-goal):has([tc-tile-actions])) {
-  grid-template-rows: 1fr auto auto auto;
+.ov-goals {
+  display: flex;
+  flex-direction: column;
 }
 
 .ov-goal {
@@ -215,8 +213,9 @@
   transition: background-color var(--dur-fast) var(--ease-standard);
 }
 
-/* The last row of a card with no actions keeps the card's lower corners. */
-.ov-goal:last-child {
+/* The last row of a card with no actions keeps the card's lower corners: `.ov-goal:last-child` is the bottom-most
+   row inside `.ov-goals` (one or two), scoped to no actions following the wrapper at the host level. */
+:host(:not(:has([tc-tile-actions]))) .ov-goal:last-child {
   border-end-start-radius: var(--r-surface);
   border-end-end-radius: var(--r-surface);
 }
