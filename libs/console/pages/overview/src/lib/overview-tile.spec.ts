@@ -123,6 +123,35 @@ describe('OverviewTile «До цели» line (#1324 §2.2)', () => {
   });
 });
 
+describe('OverviewTile «Нужна настройка» opens setup, outside the board link (#1547 P1-4)', () => {
+  async function render(row: OverviewProject): Promise<HTMLElement> {
+    TestBed.configureTestingModule({ providers: [provideConsoleI18n(), provideRouter([])] });
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+    const fixture = TestBed.createComponent(OverviewTile);
+    fixture.componentRef.setInput('project', row);
+    fixture.componentRef.setInput('now', NOW);
+    await fixture.whenStable();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('links to the project’s own setup page, never the board, in the goal row’s place', async () => {
+    const root = await render({ ...project('2026-10-16'), setup: true, goal: { inTheWay: 3, complete: true } });
+    const link = root.querySelector<HTMLAnchorElement>('[data-testid="overview-setup"]');
+    expect(link?.getAttribute('href')).toBe('/settings/projects/alpha');
+    expect(link?.getAttribute('aria-label')).toBe('Alpha: нужна настройка. Открыть настройку проекта');
+    expect(link?.closest('[data-testid="overview-row"]')).toBeNull();
+    // A project still mid-setup shows no goal line: setup comes first.
+    expect(root.querySelector('[data-testid="overview-goal"]')).toBeNull();
+    expect(root.querySelector('[data-testid="overview-row"]')?.getAttribute('href')).toBe('/p/alpha/board');
+  });
+
+  it('shows the goal line instead once setup is done', async () => {
+    const root = await render({ ...project('2026-10-16'), setup: false, goal: { inTheWay: 0, complete: true } });
+    expect(root.querySelector('[data-testid="overview-setup"]')).toBeNull();
+    expect(root.querySelector('[data-testid="overview-goal"]')).not.toBeNull();
+  });
+});
+
 describe('OverviewTile problem (#792)', () => {
   it('names the console app’s new permissions to accept instead of “GitHub didn’t respond”', async () => {
     TestBed.configureTestingModule({ providers: [provideConsoleI18n(), provideRouter([])] });

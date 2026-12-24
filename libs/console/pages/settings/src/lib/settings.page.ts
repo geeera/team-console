@@ -43,8 +43,8 @@ import {
 import { CONSOLE_ENVIRONMENT_PATH } from './environment/environment-paths';
 import { readNavigationState } from './settings-navigation';
 
-/** The two row groups above the operator section, named so `@for` can track and reorder them (#1544 rework). */
-export type SettingsGroupKey = 'connections' | 'device';
+/** The row groups above the operator section, named so `@for` can track and reorder them (#1544 rework). */
+export type SettingsGroupKey = 'connections' | 'device' | 'projects';
 
 /**
  * `/settings` (#24): a «Проекты» group (#1547 P1-4) leading to each project's own settings, then the GitHub
@@ -90,12 +90,14 @@ export class SettingsPage {
   protected readonly isPhone = isPhoneSignal();
   /**
    * Which group's `ng-template` comes first, as a `@for` track value (#1544 rework): on `isPhone()` toggling across a
-   * resize or a rotation, `@for` tracks `'connections'`/`'device'` themselves, so Angular moves the two existing
-   * views instead of destroying and recreating them — crossing the breakpoint must not lose the GitHub card's
-   * post-disconnect `manageUrl`, replay the OAuth outcome, close an open install guide, or drop focus.
+   * resize or a rotation, `@for` tracks the group keys themselves, so Angular moves the existing views instead of
+   * destroying and recreating them — crossing the breakpoint must not lose the GitHub card's post-disconnect
+   * `manageUrl`, replay the OAuth outcome, close an open install guide, or drop focus. «Проекты» (#1547 P1-4) leads
+   * on the desktop, where it is the page's prominent entry point, but trails behind «Это устройство» on the phone so
+   * the push switch still needs no scroll on the first screen (#1544).
    */
   protected readonly groupOrder = computed<readonly SettingsGroupKey[]>(() =>
-    this.isPhone() ? ['device', 'connections'] : ['connections', 'device'],
+    this.isPhone() ? ['device', 'connections', 'projects'] : ['projects', 'connections', 'device'],
   );
 
   /** «Проекты» (#1547 P1-4): every project leads to its own settings page from here, next to Add project. */

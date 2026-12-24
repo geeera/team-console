@@ -14,6 +14,7 @@ import { overviewGoalLineOf } from '@console/entities/goal';
 import {
   overviewTeamOf,
   projectHueOf,
+  projectSetupRouteOf,
   spaceUrlOf,
   TEAM_SHOWN_TONES,
   type OverviewProject,
@@ -158,7 +159,20 @@ const KNOWN_PROBLEMS: ReadonlySet<string> = new Set([
         </span>
       }
     </a>
-    @if (goalLine(); as line) {
+    @if (row.kind === 'read' && row.setup) {
+      <!-- #1547 P1-4: the card's own link holds no link, so the card's «Нужна настройка» chip (above) cannot open
+           setup itself — this row does, in the goal row's place (a project still mid-setup has no goal to show). -->
+      <a
+        class="ov-goal ov-goal--busy"
+        data-testid="overview-setup"
+        [routerLink]="setupUrl()"
+        [attr.aria-label]="'overview.setupOpenAria' | transloco: { name: row.name }"
+      >
+        <tc-icon class="ov-goal__flag" name="alert" size="sm" />
+        <span class="ov-goal__text">{{ 'settings.setup.openSetup' | transloco }}</span>
+        <tc-icon class="ov-goal__chevron" name="chevron-right" size="sm" />
+      </a>
+    } @else if (goalLine(); as line) {
       <!-- #1324 §2.2: its own link, outside the card's board link (a link holds no link). -->
       <a
         class="ov-goal"
@@ -244,6 +258,8 @@ export class OverviewTile {
 
   protected readonly boardUrl = computed(() => spaceUrlOf(this.project().slug, 'board'));
   protected readonly goalUrl = computed(() => spaceUrlOf(this.project().slug, 'goal'));
+  /** «Нужна настройка» (#1547 P1-4): the chip alone cannot be a link inside the card's own link. */
+  protected readonly setupUrl = computed(() => projectSetupRouteOf(this.project().slug));
 
   /** «До цели · мешает: 3» (#1324 §2.2), for a project that was read; the number is in the text, never a colour only. */
   protected readonly goalLine = computed(() => {

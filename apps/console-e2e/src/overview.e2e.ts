@@ -69,6 +69,15 @@ test.describe('with two active projects', () => {
     await expect(pp.getByText(ru('overview.team.running'), { exact: true })).toHaveCount(0);
     await expect(pp.getByTestId('needs-you')).toHaveCount(0);
 
+    // #1547 P1-4: «Нужна настройка» opens the project's own setup page, not the board the rest of the card links to.
+    // The link sits beside `overview-row`, not inside it (a link holds no link), so it is reached from the card.
+    const ppCard = page.locator('[data-card-slug="private-product"]');
+    await expect(ppCard.getByTestId('overview-setup')).toHaveText(ru('settings.setup.openSetup'));
+    await expect(ppCard.getByTestId('overview-setup')).toHaveAttribute(
+      'href',
+      '/settings/projects/private-product',
+    );
+
     await expectAccessible(page, 'All projects');
 
     await tc.click();
