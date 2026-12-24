@@ -123,7 +123,7 @@ async function answerLoad(
 }
 
 describe('TaskScreen', () => {
-  it('shows the owner the task’s cost at API prices with its families, and a member no cost row (#1326)', async () => {
+  it('shows the owner what the task cost, and a member no cost row (#1326, #1562)', async () => {
     const owner = setup(true, true);
     await answerLoad(owner.http, ITEM, [], {
       usd: 12.4,
@@ -136,13 +136,9 @@ describe('TaskScreen', () => {
     });
     owner.fixture.detectChanges();
     const row = owner.root.querySelector('[data-testid="task-cost"]');
-    expect(
-      row?.querySelector('[data-testid="task-cost-value"]')?.textContent?.replace(/\s/g, ' ').trim(),
-    ).toBe('12,40 $');
-    expect(row?.querySelector('[data-testid="task-cost-pricing"]')?.textContent?.trim()).toBe('по ценам API');
-    expect(row?.textContent?.replace(/\s+/g, ' ')).toContain(
-      '7 запусков: разработка 9,10 $, проверки 3,30 $',
-    );
+    const text = row?.textContent?.replace(/\s+/g, ' ');
+    expect(text).toContain('12,40 $ по ценам API');
+    expect(text).toContain('7 запусков');
   });
 
   it('never reads the cost for a member, so no row and no 403', async () => {

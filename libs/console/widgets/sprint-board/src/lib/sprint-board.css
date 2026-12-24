@@ -20,6 +20,17 @@
   font-size: var(--fs-sm);
 }
 
+.board__cost {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.board__cost-label {
+  margin: 0;
+}
+
 .board__head {
   display: flex;
   flex-wrap: wrap;

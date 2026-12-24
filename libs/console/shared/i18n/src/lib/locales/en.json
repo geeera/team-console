@@ -5499,13 +5499,114 @@
       "many": "at least {{usd}} — {{n}} runs have no cost data",
       "other": "at least {{usd}} — {{n}} runs have no cost data"
     },
-    "breakdown": {
-      "one": "{{n}} run: build {{build}}, checks {{check}}",
-      "few": "{{n}} runs: build {{build}}, checks {{check}}",
-      "many": "{{n}} runs: build {{build}}, checks {{check}}",
-      "other": "{{n}} runs: build {{build}}, checks {{check}}"
+    "run": "Run cost: {{usd}}",
+    "sprintLabel": "Sprint cost",
+    "unknown": {
+      "one": "unknown — {{n}} run has no cost data",
+      "few": "unknown — {{n}} runs have no cost data",
+      "many": "unknown — {{n}} runs have no cost data",
+      "other": "unknown — {{n}} runs have no cost data"
     },
-    "run": "Run cost: {{usd}}"
+    "estimate": "≈ {{usd}} at API prices",
+    "runs": {
+      "one": "{{n}} run",
+      "few": "{{n}} runs",
+      "many": "{{n}} runs",
+      "other": "{{n}} runs"
+    },
+    "runsRework": {
+      "one": "{{n}} run, {{usd}} of it on rework",
+      "few": "{{n}} runs, {{usd}} of it on rework",
+      "many": "{{n}} runs, {{usd}} of it on rework",
+      "other": "{{n}} runs, {{usd}} of it on rework"
+    },
+    "tasks": {
+      "one": "{{n}} task",
+      "few": "{{n}} tasks",
+      "many": "{{n}} tasks",
+      "other": "{{n}} tasks"
+    },
+    "reworkShare": "{{share}} on rework",
+    "error": "Could not load the cost",
+    "details": "What it is made of",
+    "stage": {
+      "title": "By stage",
+      "dev": "Development",
+      "qa": "QA",
+      "review": "Review",
+      "security": "Security",
+      "rework": "Rework",
+      "other": "Other",
+      "noRework": "no returns",
+      "reworkHint": "Rework: fixes to a PR after it was sent back, and the repeat checks",
+      "otherHint": "Other: the other roles that worked on the task"
+    },
+    "row": {
+      "one": "{{n}} run · {{share}}",
+      "few": "{{n}} runs · {{share}}",
+      "many": "{{n}} runs · {{share}}",
+      "other": "{{n}} runs · {{share}}"
+    },
+    "atLeastValue": "at least {{value}}",
+    "model": {
+      "title": "By model",
+      "unknown": "Model unknown",
+      "configured": {
+        "one": "{{n}} run has no split by model: its cost counts under the role’s configured model",
+        "few": "{{n}} runs have no split by model: their cost counts under the role’s configured model",
+        "many": "{{n}} runs have no split by model: their cost counts under the role’s configured model",
+        "other": "{{n}} runs have no split by model: their cost counts under the role’s configured model"
+      }
+    },
+    "tokens": {
+      "title": "Tokens",
+      "input": "Input",
+      "output": "Output",
+      "cacheRead": "Cache read",
+      "cacheWrite": "Cache write",
+      "none": "No token data",
+      "atLeast": {
+        "one": "{{n}} run has incomplete token data — these are minimums",
+        "few": "{{n}} runs have incomplete token data — these are minimums",
+        "many": "{{n}} runs have incomplete token data — these are minimums",
+        "other": "{{n}} runs have incomplete token data — these are minimums"
+      }
+    },
+    "limit": {
+      "title": "Share of the weekly limit",
+      "share": "≈ {{share}} of the weekly limit",
+      "tiny": "under 1% of the weekly limit",
+      "atLeast": {
+        "one": "at least ≈ {{share}} of the weekly limit — the share of {{n}} run is unknown",
+        "few": "at least ≈ {{share}} of the weekly limit — the share of {{n}} runs is unknown",
+        "many": "at least ≈ {{share}} of the weekly limit — the share of {{n}} runs is unknown",
+        "other": "at least ≈ {{share}} of the weekly limit — the share of {{n}} runs is unknown"
+      },
+      "unknown": "share of the weekly limit unknown",
+      "manyRunners": "limit share: per runner in the breakdown",
+      "hint": "An estimate: how far the runner’s weekly limit rose while the task’s runs ran, shared with the other runs at the same time. If the subscription was also used outside the console then or shortly before, the share is too high.",
+      "unknownWhy": "There is no share for runs before this feature, lost runs, runners that do not report limits, or runs during which the weekly limit reset."
+    },
+    "running": {
+      "one": "{{n}} run is in progress — the sums are still growing",
+      "few": "{{n}} runs are in progress — the sums are still growing",
+      "many": "{{n}} runs are in progress — the sums are still growing",
+      "other": "{{n}} runs are in progress — the sums are still growing"
+    },
+    "missingNote": {
+      "one": "{{n}} run has no cost data: it was lost, cancelled or ran on an old runner. The sums are at least what is shown.",
+      "few": "{{n}} runs have no cost data: they were lost, cancelled or ran on an old runner. The sums are at least what is shown.",
+      "many": "{{n}} runs have no cost data: they were lost, cancelled or ran on an old runner. The sums are at least what is shown.",
+      "other": "{{n}} runs have no cost data: they were lost, cancelled or ran on an old runner. The sums are at least what is shown."
+    },
+    "sprint": {
+      "scope": "Every run of the tasks now in the sprint. Shared spend (slots, chat, audits) is in Analytics.",
+      "top": "The sprint’s most expensive tasks",
+      "analytics": "Sprint spend in Analytics"
+    },
+    "sr": {
+      "estimate": "about"
+    }
   },
   "decisions": {
     "title": "Decisions",

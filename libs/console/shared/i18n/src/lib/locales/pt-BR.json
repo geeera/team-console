@@ -5499,13 +5499,114 @@
       "many": "pelo menos {{usd}} — {{n}} execuções sem dados de custo",
       "other": "pelo menos {{usd}} — {{n}} execuções sem dados de custo"
     },
-    "breakdown": {
-      "one": "{{n}} execução: desenvolvimento {{build}}, verificações {{check}}",
-      "few": "{{n}} execuções: desenvolvimento {{build}}, verificações {{check}}",
-      "many": "{{n}} execuções: desenvolvimento {{build}}, verificações {{check}}",
-      "other": "{{n}} execuções: desenvolvimento {{build}}, verificações {{check}}"
+    "run": "Custo da execução: {{usd}}",
+    "sprintLabel": "Custo do sprint",
+    "unknown": {
+      "one": "desconhecido — {{n}} execução sem dados de custo",
+      "few": "desconhecido — {{n}} execuções sem dados de custo",
+      "many": "desconhecido — {{n}} execuções sem dados de custo",
+      "other": "desconhecido — {{n}} execuções sem dados de custo"
     },
-    "run": "Custo da execução: {{usd}}"
+    "estimate": "≈ {{usd}} a preços da API",
+    "runs": {
+      "one": "{{n}} execução",
+      "few": "{{n}} execuções",
+      "many": "{{n}} execuções",
+      "other": "{{n}} execuções"
+    },
+    "runsRework": {
+      "one": "{{n}} execução, {{usd}} em retrabalho",
+      "few": "{{n}} execuções, {{usd}} em retrabalho",
+      "many": "{{n}} execuções, {{usd}} em retrabalho",
+      "other": "{{n}} execuções, {{usd}} em retrabalho"
+    },
+    "tasks": {
+      "one": "{{n}} tarefa",
+      "few": "{{n}} tarefas",
+      "many": "{{n}} tarefas",
+      "other": "{{n}} tarefas"
+    },
+    "reworkShare": "{{share}} em retrabalho",
+    "error": "Não foi possível carregar o custo",
+    "details": "Do que é composto",
+    "stage": {
+      "title": "Por etapa",
+      "dev": "Desenvolvimento",
+      "qa": "QA",
+      "review": "Revisão",
+      "security": "Segurança",
+      "rework": "Retrabalho",
+      "other": "Outros",
+      "noRework": "sem devoluções",
+      "reworkHint": "Retrabalho: correções de um PR após a devolução e as verificações repetidas",
+      "otherHint": "Outros: as demais funções que trabalharam na tarefa"
+    },
+    "row": {
+      "one": "{{n}} execução · {{share}}",
+      "few": "{{n}} execuções · {{share}}",
+      "many": "{{n}} execuções · {{share}}",
+      "other": "{{n}} execuções · {{share}}"
+    },
+    "atLeastValue": "pelo menos {{value}}",
+    "model": {
+      "title": "Por modelo",
+      "unknown": "Modelo desconhecido",
+      "configured": {
+        "one": "{{n}} execução sem divisão por modelo: o custo entra no modelo configurado da função",
+        "few": "{{n}} execuções sem divisão por modelo: o custo entra no modelo configurado da função",
+        "many": "{{n}} execuções sem divisão por modelo: o custo entra no modelo configurado da função",
+        "other": "{{n}} execuções sem divisão por modelo: o custo entra no modelo configurado da função"
+      }
+    },
+    "tokens": {
+      "title": "Tokens",
+      "input": "Entrada",
+      "output": "Saída",
+      "cacheRead": "Leitura do cache",
+      "cacheWrite": "Gravação no cache",
+      "none": "Sem dados de tokens",
+      "atLeast": {
+        "one": "{{n}} execução com dados de tokens incompletos — estes são valores mínimos",
+        "few": "{{n}} execuções com dados de tokens incompletos — estes são valores mínimos",
+        "many": "{{n}} execuções com dados de tokens incompletos — estes são valores mínimos",
+        "other": "{{n}} execuções com dados de tokens incompletos — estes são valores mínimos"
+      }
+    },
+    "limit": {
+      "title": "Parte do limite semanal",
+      "share": "≈ {{share}} do limite semanal",
+      "tiny": "menos de 1% do limite semanal",
+      "atLeast": {
+        "one": "pelo menos ≈ {{share}} do limite semanal — a parte de {{n}} execução é desconhecida",
+        "few": "pelo menos ≈ {{share}} do limite semanal — a parte de {{n}} execuções é desconhecida",
+        "many": "pelo menos ≈ {{share}} do limite semanal — a parte de {{n}} execuções é desconhecida",
+        "other": "pelo menos ≈ {{share}} do limite semanal — a parte de {{n}} execuções é desconhecida"
+      },
+      "unknown": "parte do limite semanal desconhecida",
+      "manyRunners": "parte do limite: por runner no detalhamento",
+      "hint": "Uma estimativa: quanto o limite semanal do runner subiu durante as execuções da tarefa, dividido com as outras execuções simultâneas. Se a assinatura também foi usada fora do console nesse período ou pouco antes, a parte está alta demais.",
+      "unknownWhy": "Não têm parte as execuções anteriores a este recurso, as perdidas, os runners que não informam limites e as execuções durante as quais o limite semanal foi reiniciado."
+    },
+    "running": {
+      "one": "{{n}} execução em andamento — as somas ainda estão crescendo",
+      "few": "{{n}} execuções em andamento — as somas ainda estão crescendo",
+      "many": "{{n}} execuções em andamento — as somas ainda estão crescendo",
+      "other": "{{n}} execuções em andamento — as somas ainda estão crescendo"
+    },
+    "missingNote": {
+      "one": "{{n}} execução sem dados de custo: foi perdida, cancelada ou rodou em um runner antigo. As somas são valores mínimos.",
+      "few": "{{n}} execuções sem dados de custo: foram perdidas, canceladas ou rodaram em um runner antigo. As somas são valores mínimos.",
+      "many": "{{n}} execuções sem dados de custo: foram perdidas, canceladas ou rodaram em um runner antigo. As somas são valores mínimos.",
+      "other": "{{n}} execuções sem dados de custo: foram perdidas, canceladas ou rodaram em um runner antigo. As somas são valores mínimos."
+    },
+    "sprint": {
+      "scope": "Todas as execuções das tarefas que estão agora no sprint. Os gastos comuns (slots, chat, auditorias) ficam em Análises.",
+      "top": "As tarefas mais caras do sprint",
+      "analytics": "Gastos do sprint em Análises"
+    },
+    "sr": {
+      "estimate": "aproximadamente"
+    }
   },
   "decisions": {
     "title": "Decisões",

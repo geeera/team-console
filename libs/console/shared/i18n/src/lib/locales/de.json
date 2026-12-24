@@ -5499,13 +5499,114 @@
       "many": "mindestens {{usd}} — für {{n}} Läufe fehlen Kostendaten",
       "other": "mindestens {{usd}} — für {{n}} Läufe fehlen Kostendaten"
     },
-    "breakdown": {
-      "one": "{{n}} Lauf: Entwicklung {{build}}, Prüfungen {{check}}",
-      "few": "{{n}} Läufe: Entwicklung {{build}}, Prüfungen {{check}}",
-      "many": "{{n}} Läufe: Entwicklung {{build}}, Prüfungen {{check}}",
-      "other": "{{n}} Läufe: Entwicklung {{build}}, Prüfungen {{check}}"
+    "run": "Kosten des Laufs: {{usd}}",
+    "sprintLabel": "Kosten des Sprints",
+    "unknown": {
+      "one": "unbekannt — für {{n}} Lauf fehlen Kostendaten",
+      "few": "unbekannt — für {{n}} Läufe fehlen Kostendaten",
+      "many": "unbekannt — für {{n}} Läufe fehlen Kostendaten",
+      "other": "unbekannt — für {{n}} Läufe fehlen Kostendaten"
     },
-    "run": "Kosten des Laufs: {{usd}}"
+    "estimate": "≈ {{usd}} zu API-Preisen",
+    "runs": {
+      "one": "{{n}} Lauf",
+      "few": "{{n}} Läufe",
+      "many": "{{n}} Läufe",
+      "other": "{{n}} Läufe"
+    },
+    "runsRework": {
+      "one": "{{n}} Lauf, davon {{usd}} für Nacharbeit",
+      "few": "{{n}} Läufe, davon {{usd}} für Nacharbeit",
+      "many": "{{n}} Läufe, davon {{usd}} für Nacharbeit",
+      "other": "{{n}} Läufe, davon {{usd}} für Nacharbeit"
+    },
+    "tasks": {
+      "one": "{{n}} Aufgabe",
+      "few": "{{n}} Aufgaben",
+      "many": "{{n}} Aufgaben",
+      "other": "{{n}} Aufgaben"
+    },
+    "reworkShare": "{{share}} für Nacharbeit",
+    "error": "Die Kosten konnten nicht geladen werden",
+    "details": "Woraus sie bestehen",
+    "stage": {
+      "title": "Nach Etappe",
+      "dev": "Entwicklung",
+      "qa": "QA",
+      "review": "Review",
+      "security": "Sicherheit",
+      "rework": "Nacharbeit",
+      "other": "Sonstiges",
+      "noRework": "keine Rückgaben",
+      "reworkHint": "Nacharbeit: Korrekturen an einem PR nach der Rückgabe und die erneuten Prüfungen",
+      "otherHint": "Sonstiges: die anderen Rollen, die an der Aufgabe gearbeitet haben"
+    },
+    "row": {
+      "one": "{{n}} Lauf · {{share}}",
+      "few": "{{n}} Läufe · {{share}}",
+      "many": "{{n}} Läufe · {{share}}",
+      "other": "{{n}} Läufe · {{share}}"
+    },
+    "atLeastValue": "mindestens {{value}}",
+    "model": {
+      "title": "Nach Modell",
+      "unknown": "Modell unbekannt",
+      "configured": {
+        "one": "{{n}} Lauf ohne Aufteilung nach Modell: Seine Kosten zählen zum eingestellten Modell der Rolle",
+        "few": "{{n}} Läufe ohne Aufteilung nach Modell: Ihre Kosten zählen zum eingestellten Modell der Rolle",
+        "many": "{{n}} Läufe ohne Aufteilung nach Modell: Ihre Kosten zählen zum eingestellten Modell der Rolle",
+        "other": "{{n}} Läufe ohne Aufteilung nach Modell: Ihre Kosten zählen zum eingestellten Modell der Rolle"
+      }
+    },
+    "tokens": {
+      "title": "Tokens",
+      "input": "Eingabe",
+      "output": "Ausgabe",
+      "cacheRead": "Aus dem Cache gelesen",
+      "cacheWrite": "In den Cache geschrieben",
+      "none": "Keine Token-Daten",
+      "atLeast": {
+        "one": "{{n}} Lauf hat unvollständige Token-Daten — das sind Mindestwerte",
+        "few": "{{n}} Läufe haben unvollständige Token-Daten — das sind Mindestwerte",
+        "many": "{{n}} Läufe haben unvollständige Token-Daten — das sind Mindestwerte",
+        "other": "{{n}} Läufe haben unvollständige Token-Daten — das sind Mindestwerte"
+      }
+    },
+    "limit": {
+      "title": "Anteil am Wochenlimit",
+      "share": "≈ {{share}} des Wochenlimits",
+      "tiny": "unter 1 % des Wochenlimits",
+      "atLeast": {
+        "one": "mindestens ≈ {{share}} des Wochenlimits — der Anteil von {{n}} Lauf ist unbekannt",
+        "few": "mindestens ≈ {{share}} des Wochenlimits — der Anteil von {{n}} Läufen ist unbekannt",
+        "many": "mindestens ≈ {{share}} des Wochenlimits — der Anteil von {{n}} Läufen ist unbekannt",
+        "other": "mindestens ≈ {{share}} des Wochenlimits — der Anteil von {{n}} Läufen ist unbekannt"
+      },
+      "unknown": "Anteil am Wochenlimit unbekannt",
+      "manyRunners": "Limitanteil: je Runner in der Aufschlüsselung",
+      "hint": "Eine Schätzung: wie stark das Wochenlimit des Runners stieg, während die Läufe der Aufgabe liefen, geteilt mit den gleichzeitigen Läufen. Wurde das Abo dabei oder kurz davor auch außerhalb der Konsole genutzt, ist der Anteil zu hoch.",
+      "unknownWhy": "Keinen Anteil haben Läufe vor dieser Funktion, verlorene Läufe, Runner ohne Limitmeldung und Läufe, während derer das Wochenlimit zurückgesetzt wurde."
+    },
+    "running": {
+      "one": "{{n}} Lauf ist in Arbeit — die Summen steigen noch",
+      "few": "{{n}} Läufe sind in Arbeit — die Summen steigen noch",
+      "many": "{{n}} Läufe sind in Arbeit — die Summen steigen noch",
+      "other": "{{n}} Läufe sind in Arbeit — die Summen steigen noch"
+    },
+    "missingNote": {
+      "one": "{{n}} Lauf hat keine Kostendaten: Er ging verloren, wurde abgebrochen oder lief auf einem alten Runner. Die Summen sind Mindestwerte.",
+      "few": "{{n}} Läufe haben keine Kostendaten: Sie gingen verloren, wurden abgebrochen oder liefen auf einem alten Runner. Die Summen sind Mindestwerte.",
+      "many": "{{n}} Läufe haben keine Kostendaten: Sie gingen verloren, wurden abgebrochen oder liefen auf einem alten Runner. Die Summen sind Mindestwerte.",
+      "other": "{{n}} Läufe haben keine Kostendaten: Sie gingen verloren, wurden abgebrochen oder liefen auf einem alten Runner. Die Summen sind Mindestwerte."
+    },
+    "sprint": {
+      "scope": "Alle Läufe der Aufgaben, die jetzt im Sprint sind. Gemeinsame Ausgaben (Slots, Chat, Audits) stehen in den Analysen.",
+      "top": "Die teuersten Aufgaben des Sprints",
+      "analytics": "Sprint-Ausgaben in den Analysen"
+    },
+    "sr": {
+      "estimate": "ungefähr"
+    }
   },
   "decisions": {
     "title": "Entscheidungen",

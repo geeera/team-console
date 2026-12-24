@@ -32,22 +32,15 @@ import {
 } from '@console/entities/item';
 import { heldOf, JobHeldLine, JobsApi, LIMITS_PAGE_ROUTE, runnerLabelOf } from '@console/entities/job';
 import { RunnersStore } from '@console/entities/runner';
-import { costBreakdownOf, costTextOf, ProjectCostApi } from '@console/entities/analytics';
 import { SprintTierIcon } from '@console/entities/sprint';
 import { glyphOfRole } from '@console/entities/team-graph';
 import { AttachmentViewer } from '@console/features/attachment-viewer';
 import { ItemComment } from '@console/features/comment-item';
+import { CostBreakdown, CostLoader } from '@console/features/cost-breakdown';
 import { ItemEdit, ItemFieldPicker, ItemReopen } from '@console/features/edit-item';
 import { ItemSprintPicker } from '@console/features/move-item';
 import { NetworkStatus } from '@console/shared/api';
-import {
-  LocalDayPipe,
-  LocalTimePipe,
-  localUsdOf,
-  pluralKeyOf,
-  TranslocoPipe,
-  TranslocoService,
-} from '@console/shared/i18n';
+import { LocalDayPipe, LocalTimePipe, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { Button, Chip, Icon, IconButton, Ledger, LedgerRow, TeamGlyph } from '@console/shared/ui';
 import {
   currentSprintOf,
@@ -56,7 +49,6 @@ import {
   type AttachmentListDto,
   type ItemDto,
   type JobDto,
-  type ProjectCostDto,
   type TrackerSprintDto,
 } from '@shared/contracts';
 import { assigneeOf } from './task-assignee';
@@ -86,6 +78,7 @@ export const ASSIGNEE_JOBS_LIMIT = 100;
     AttachmentFiles,
     Button,
     Chip,
+    CostBreakdown,
     Icon,
     IconButton,
     ItemComment,
@@ -107,6 +100,7 @@ export const ASSIGNEE_JOBS_LIMIT = 100;
     TrackerFailureBlock,
     TranslocoPipe,
   ],
+  providers: [CostLoader],
   templateUrl: './task-screen.html',
   styleUrl: './task-screen.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -121,7 +115,8 @@ export const ASSIGNEE_JOBS_LIMIT = 100;
 export class TaskScreen {
   private readonly api = inject(ItemsApi);
   private readonly jobsApi = inject(JobsApi);
-  private readonly costApi = inject(ProjectCostApi);
+  /** The task's cost (#1326, #1562): read for the account owner alone. */
+  protected readonly cost = inject(CostLoader);
   private readonly attachmentsApi = inject(AttachmentsApi);
   private readonly limits = inject(AttachmentLimits);
   private readonly viewer = inject(AttachmentViewer);
@@ -147,8 +142,6 @@ export class TaskScreen {
   protected readonly sprints = signal<readonly TrackerSprintDto[]>([]);
   protected readonly asks = signal<readonly AskDto[]>([]);
   protected readonly jobs = signal<readonly JobDto[]>([]);
-  /** The task's cost (#1326): read for the account owner alone; a failed read leaves the row out. */
-  protected readonly cost = signal<ProjectCostDto | null>(null);
   /** Every file of the task and its comments with where each sits; `null` while files are off or the list is unknown. */
   private readonly attachments = signal<AttachmentListDto | null>(null);
   protected readonly itemFiles = computed(() => this.filesAt(null));
@@ -298,16 +291,12 @@ export class TaskScreen {
     }
   }
 
-  /** «12,40 $», «8,20 $ пока · работа идёт» or «не меньше 5,10 $ — у 2 запусков нет данных о стоимости». */
   private async loadCost(slug: string, number: number): Promise<void> {
     if (!this.ownsAccount()) {
-      this.cost.set(null);
+      this.cost.clear();
       return;
     }
-    const cost = await this.costApi.get(slug, { kind: 'item', item: number });
-    if (slug === this.slug() && number === this.number()) {
-      this.cost.set(cost.ok ? cost.value : null);
-    }
+    await this.cost.load(slug, { kind: 'item', item: number });
   }
 
   /** Nothing is asked where files are off. A failed read keeps what the screen already shows of the same task. */
@@ -357,18 +346,6 @@ export class TaskScreen {
             ...list,
             attachments: list.attachments.map((file) => (file.id === id ? deletedByOwner(file, now) : file)),
           },
-    );
-  }
-
-  protected costText(cost: ProjectCostDto): string {
-    return costTextOf(cost, this.transloco.getActiveLang(), (key, params) =>
-      this.transloco.translate(key, params),
-    );
-  }
-
-  protected costBreakdown(cost: ProjectCostDto): string {
-    return costBreakdownOf(cost, this.transloco.getActiveLang(), (key, params) =>
-      this.transloco.translate(key, params),
     );
   }
 
