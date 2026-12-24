@@ -87,7 +87,7 @@
       "label": "Confirmo: {{action}}",
       "remove": "Quitar la confirmación",
       "hint": "Responder «ok» o «yes» confirma esta tarjeta. Cualquier otro texto se envía como mensaje normal.",
-      "gone": "Confirmación quitada: llegó una tarjeta más nueva o esta se cerró. Responda en la propia tarjeta.",
+      "gone": "Confirmación quitada: llegó otra tarjeta o esta se cerró. Responda en la propia tarjeta, con su botón o con «Responder «ok» en el campo del mensaje».",
       "textKept": "No se envió; su texto sigue en el campo.",
       "do": {
         "create": "crear una tarea",
@@ -95,7 +95,8 @@
         "plan": "mover {{key}}",
         "note": "una nota en {{key}}",
         "unknown": "la acción «{{kind}}»"
-      }
+      },
+      "subject": "«{{title}}»"
     },
     "actionErr": {
       "stale": "No se hizo nada: la tarea cambió después de la propuesta, o el PM propuso otra cosa.",
@@ -165,7 +166,7 @@
         "hide": "Ocultar detalles"
       },
       "status": {
-        "proposed": "Nada cambia hasta que usted confirme. También puede responder «ok» en el campo del mensaje.",
+        "proposed": "Nada cambia hasta que usted confirme.",
         "waiting": "Esperando la confirmación del propietario.",
         "consoleOnly": "Esta acción solo se confirma en una pantalla de la consola, no en el chat.",
         "confirmed": "Confirmado, en curso.",
@@ -173,8 +174,11 @@
         "stale": "No se hizo nada: la tarea cambió después de la propuesta, o el PM propuso otra cosa.",
         "dismissed": "Usted lo rechazó. No se hizo nada.",
         "expired": "Se acabó el tiempo para confirmar. No se hizo nada; pídaselo al PM de nuevo.",
-        "unknown": "Esta versión de la consola no puede mostrar la tarjeta completa, así que no se puede confirmar aquí. Actualice la aplicación; rechazarla ya puede ahora."
-      }
+        "unknown": "Esta versión de la consola no puede mostrar la tarjeta completa, así que no se puede confirmar aquí. Actualice la aplicación; rechazarla ya puede ahora.",
+        "proposedChip": "Nada cambia hasta que usted confirme. Responder «ok» en el campo del mensaje confirma esta tarjeta."
+      },
+      "chipMark": "· «ok» en el campo",
+      "useField": "Responder «ok» en el campo del mensaje"
     }
   },
   "notFound": {

@@ -83,7 +83,7 @@ export class ChatThread {
   private readonly top = viewChild<ElementRef<HTMLElement>>('top');
   private readonly end = viewChild<ElementRef<HTMLElement>>('end');
   private readonly list = viewChild<ElementRef<HTMLElement>>('list');
-  private readonly composer = viewChild(SendMessage);
+  protected readonly composer = viewChild(SendMessage);
   private readonly composerBox = viewChild<ElementRef<HTMLElement>>('composerBox');
   private readonly transloco = inject(TranslocoService);
 

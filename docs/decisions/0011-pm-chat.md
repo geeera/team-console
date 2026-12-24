@@ -170,10 +170,18 @@ design more strictly, or a condition of the approval adds to it:
   («Да, создать задачу»); a `console` card has none; a member sees the card without buttons. A finished card is a
   compact receipt: title, state with a small mark (not the kit's side stamp, which would take a column on the phone)
   and the task link stay in view, the fields wait behind one Details control.
-- **The chip never moves.** It attaches only while the field is empty, to the newest open proposal on screen whose
-  `confirmWith` is `word`. When another card becomes the newest open one, or this one closes, the chip goes, a line says
-  so if the owner has typed, and no chip is attached for the newer card until the field is empty again. A send carries
-  `confirms` only with the chip and `isChatConfirmBody`; anything else is an ordinary message.
+- **The chip never moves, and never comes back by itself** (PR #1590). It names the newest open proposal on screen
+  whose `confirmWith` is `word` and which this console understands, by its action and the PM's title («Подтверждаю:
+  создать задачу «Экспорт доски в CSV»», the title folded to one line, cut at 48 characters and bidi-isolated), and
+  that card says «· «да» в поле» and is the only one whose status line promises a «да» in the field. It attaches by
+  itself only over an empty field and only until a chip has gone in this view. When another card becomes the newest
+  open one, or the chip's card closes (expiry, staleness, an answer by tap), the chip goes and a line says so whatever
+  the field holds; the same happens when the owner removes it with ×. From then on a chip comes only from the owner's
+  own act on a card: «Ответить «да» в поле сообщения», offered on the newest open card a word confirms while no chip is
+  up. Typing and clearing the field is not such an act, since a replacement can read the same. A chip's own landed
+  confirmation lets the next card get one by itself again. At send the chip must still name the newest open card, or
+  nothing is sent and the line says the chip went. A send carries `confirms` only with that chip and
+  `isChatConfirmBody`; anything else is an ordinary message.
 - **A refused confirmation stores nothing on screen either**: no "not sent" row, the text stays in the field with the
   reason, and the card is read again (or marked expired at once on `chat-action-expired`). A raced write
   (`chat-action-conflict`) keeps the row and Retry, with the same card.

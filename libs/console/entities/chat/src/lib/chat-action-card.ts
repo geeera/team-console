@@ -93,7 +93,13 @@ export class ChatActionCard {
   /** The tap on its way, if any: both buttons stay focusable and say they are busy. */
   readonly tap = input<ChatActionTap | null>(null);
   readonly failure = input<ChatFailure | null>(null);
+  /** The composer's chip names this card: a «да» in the field confirms it, and the card says so. */
+  readonly hasChip = input(false);
+  /** The owner may put the chip on this card by hand (it is the newest open one a word confirms, and no chip is up). */
+  readonly offersField = input(false);
   readonly answer = output<ChatActionTap>();
+  /** The owner asked to answer this card with a word in the message field. */
+  readonly useField = output<void>();
 
   protected readonly id = `tc-chat-action-${String(nextId++)}`;
   protected readonly title = computed(() => chatActionTitleOf(this.action()));
@@ -137,7 +143,11 @@ export class ChatActionCard {
     if (this.action().confirmWith === 'console') {
       return 'chat.action.status.consoleOnly';
     }
-    return this.canAct() ? 'chat.action.status.proposed' : 'chat.action.status.waiting';
+    if (!this.canAct()) {
+      return 'chat.action.status.waiting';
+    }
+    // Only the card the chip names may promise that a «да» in the field confirms it.
+    return this.hasChip() ? 'chat.action.status.proposedChip' : 'chat.action.status.proposed';
   });
   protected readonly failureKey = computed(() => {
     const failure = this.failure();

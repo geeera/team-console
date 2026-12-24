@@ -87,7 +87,7 @@
       "label": "Potwierdzam: {{action}}",
       "remove": "Usuń potwierdzenie",
       "hint": "Odpowiedź „ok” albo „yes” potwierdzi tę kartę. Każdy inny tekst pójdzie jako zwykła wiadomość.",
-      "gone": "Potwierdzenie usunięte: pojawiła się nowsza karta albo ta została zamknięta. Odpowiedz na samej karcie.",
+      "gone": "Potwierdzenie usunięte: pojawiła się inna karta albo ta została zamknięta. Odpowiedz na samej karcie – przyciskiem albo „Odpowiedz „ok” w polu wiadomości”.",
       "textKept": "Nie wysłano, tekst został w polu.",
       "do": {
         "create": "utworzyć zadanie",
@@ -95,7 +95,8 @@
         "plan": "przenieść {{key}}",
         "note": "notatkę do {{key}}",
         "unknown": "akcję „{{kind}}”"
-      }
+      },
+      "subject": "„{{title}}”"
     },
     "actionErr": {
       "stale": "Nic nie zrobiono: zadanie zmieniło się po propozycji albo PM zaproponował coś innego.",
@@ -165,7 +166,7 @@
         "hide": "Ukryj szczegóły"
       },
       "status": {
-        "proposed": "Dopóki nie potwierdzisz, nic się nie zmieni. Możesz też odpowiedzieć „ok” w polu wiadomości.",
+        "proposed": "Nic się nie zmieni, dopóki nie potwierdzisz.",
         "waiting": "Czeka na potwierdzenie właściciela.",
         "consoleOnly": "Tę akcję potwierdza się tylko na ekranie konsoli, nie w czacie.",
         "confirmed": "Potwierdzono, w toku.",
@@ -173,8 +174,11 @@
         "stale": "Nic nie zrobiono: zadanie zmieniło się po propozycji albo PM zaproponował coś innego.",
         "dismissed": "Odmówiono. Nic nie zrobiono.",
         "expired": "Czas na potwierdzenie minął. Nic nie zrobiono — poproś PM jeszcze raz.",
-        "unknown": "Ta wersja konsoli nie pokaże tej karty w całości, więc nie można jej tu potwierdzić. Zaktualizuj aplikację; odmówić można już teraz."
-      }
+        "unknown": "Ta wersja konsoli nie pokaże tej karty w całości, więc nie można jej tu potwierdzić. Zaktualizuj aplikację; odmówić można już teraz.",
+        "proposedChip": "Nic się nie zmieni, dopóki nie potwierdzisz. Odpowiedź „ok” w polu wiadomości potwierdzi tę kartę."
+      },
+      "chipMark": "· „ok” w polu",
+      "useField": "Odpowiedz „ok” w polu wiadomości"
     }
   },
   "notFound": {

@@ -227,9 +227,10 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   taps through `tap(id, confirm|dismiss)`; `ChatActionCard` (projected under the PM reply) words every field from kind,
   target and enums (`chatActionFieldsOf`), shows the PM's text by `textContent` with `dir="auto"`, folds a long one with
   its length, offers a yes naming the action only for `confirmWith: 'word'` and the owner, and moves focus to its state
-  line after an answer; `SendMessage` attaches the «Подтверждаю: …» chip only over an empty field to the newest open
-  word card, never retargets it, and sends `confirms` only when `isChatConfirmBody` holds; a refused confirmation keeps
-  the text and leaves no "not sent" row. The problem slugs are mapped once in `chatFailureOf`. `ChatThread` follows a
+  line after an answer; `SendMessage` attaches the «Подтверждаю: … «title»» chip by itself only over an empty field to
+  the newest open word card it understands and only until a chip has gone (then only `attachChip` from the card's own
+  «Ответить «да» в поле сообщения», PR #1590), never retargets it, re-checks it at send, and sends `confirms` only when
+  `isChatConfirmBody` holds; a refused confirmation keeps the text and leaves no "not sent" row. The problem slugs are mapped once in `chatFailureOf`. `ChatThread` follows a
   composer that grows while the reader is at the thread's end (a `ResizeObserver`), so the sticky composer never covers
   the newest card's buttons; a reader who scrolled up is not moved.
   Console (slice 3, `CHAT_TAB_ENABLED = true`): `@console/entities/chat` (`ChatApi` — every answer through the

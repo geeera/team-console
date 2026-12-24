@@ -87,7 +87,7 @@
       "label": "Confirming: {{action}}",
       "remove": "Remove the confirmation",
       "hint": "Replying “yes” confirms this card. Any other text goes as an ordinary message.",
-      "gone": "Confirmation removed: a newer card arrived or this one closed. Answer on the card itself.",
+      "gone": "Confirmation removed: another card arrived or this one closed. Answer on the card itself, with its button or “Answer “yes” in the message field”.",
       "textKept": "Not sent; your text is still in the field.",
       "do": {
         "create": "create a task",
@@ -95,7 +95,8 @@
         "plan": "move {{key}}",
         "note": "a note on {{key}}",
         "unknown": "the action “{{kind}}”"
-      }
+      },
+      "subject": "“{{title}}”"
     },
     "actionErr": {
       "stale": "Nothing was done: the task changed after the proposal, or the PM proposed something else.",
@@ -165,7 +166,7 @@
         "hide": "Hide details"
       },
       "status": {
-        "proposed": "Nothing changes until you confirm. You can also reply “yes” in the message field.",
+        "proposed": "Nothing changes until you confirm.",
         "waiting": "Waiting for the owner to confirm.",
         "consoleOnly": "This action is confirmed only on a console screen, not in the chat.",
         "confirmed": "Confirmed, running.",
@@ -173,8 +174,11 @@
         "stale": "Nothing was done: the task changed after the proposal, or the PM proposed something else.",
         "dismissed": "You declined. Nothing was done.",
         "expired": "The time to confirm ran out. Nothing was done — ask the PM again.",
-        "unknown": "This version of the console cannot show this card in full, so it cannot be confirmed here. Update the app; you can still say no now."
-      }
+        "unknown": "This version of the console cannot show this card in full, so it cannot be confirmed here. Update the app; you can still say no now.",
+        "proposedChip": "Nothing changes until you confirm. Answering “yes” in the message field confirms this card."
+      },
+      "chipMark": "· “yes” in the field",
+      "useField": "Answer “yes” in the message field"
     }
   },
   "notFound": {

@@ -19,7 +19,10 @@ import { chatActionFixture } from './chat.fixture';
       [canAct]="canAct()"
       [tap]="tap()"
       [failure]="failure()"
+      [hasChip]="hasChip()"
+      [offersField]="offersField()"
       (answer)="answers.push($event)"
+      (useField)="fieldAsks = fieldAsks + 1"
     />
   `,
 })
@@ -29,7 +32,10 @@ class Host {
   readonly canAct = signal(true);
   readonly tap = signal<ChatActionTap | null>(null);
   readonly failure = signal<ChatFailure | null>(null);
+  readonly hasChip = signal(false);
+  readonly offersField = signal(false);
   readonly answers: ChatActionTap[] = [];
+  fieldAsks = 0;
 }
 
 const failure = (kind: ChatFailure['kind']): ChatFailure => ({
@@ -232,6 +238,31 @@ describe('ChatActionCard', () => {
     expect(q('chat-action-yes')).toBeNull();
     expect(q('chat-action-no')).not.toBeNull();
     expect(q('chat-action-status')?.textContent).toContain('Обновите приложение');
+  });
+
+  it('promises an answer in the field only on the card the chip names, and marks that card (#1590)', async () => {
+    const { q, host, fixture } = await render();
+    expect(q('chat-action-status')?.textContent?.trim()).toBe('Пока вы не подтвердите, ничего не изменится.');
+    expect(q('chat-action-chip-mark')).toBeNull();
+    host.hasChip.set(true);
+    fixture.detectChanges();
+    expect(q('chat-action-status')?.textContent).toContain(
+      'Ответ «да» в поле сообщения подтвердит эту карточку',
+    );
+    expect(q('chat-action-chip-mark')?.textContent).toContain('«да» в поле');
+  });
+
+  it('offers «Ответить «да» в поле сообщения» when the thread allows it, and says so once tapped (#1590)', async () => {
+    const { q, host, fixture } = await render();
+    expect(q('chat-action-use-field')).toBeNull();
+    host.offersField.set(true);
+    fixture.detectChanges();
+    q('chat-action-use-field')?.click();
+    expect(host.fieldAsks).toBe(1);
+    // A member, or a card only the console confirms, never gets it.
+    host.canAct.set(false);
+    fixture.detectChanges();
+    expect(q('chat-action-use-field')).toBeNull();
   });
 
   it('words an edit, a plan and a note with their item', async () => {

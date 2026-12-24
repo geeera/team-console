@@ -52,6 +52,15 @@
   vertical-align: middle;
 }
 
+.action__chipMark {
+  color: var(--accent-text);
+}
+
+/* The control is as wide as its words, not the card. */
+.action__useField {
+  justify-self: start;
+}
+
 .action__mark--positive {
   color: var(--success-text);
 }

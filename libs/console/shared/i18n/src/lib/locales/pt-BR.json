@@ -87,7 +87,7 @@
       "label": "Confirmo: {{action}}",
       "remove": "Remover a confirmação",
       "hint": "Responder “ok” ou “yes” confirma este cartão. Qualquer outro texto vai como mensagem comum.",
-      "gone": "Confirmação removida: chegou um cartão mais novo ou este foi fechado. Responda no próprio cartão.",
+      "gone": "Confirmação removida: chegou outro cartão ou este foi fechado. Responda no próprio cartão, pelo botão ou por “Responder “ok” no campo de mensagem”.",
       "textKept": "Não enviado; seu texto continua no campo.",
       "do": {
         "create": "criar uma tarefa",
@@ -95,7 +95,8 @@
         "plan": "mover {{key}}",
         "note": "uma nota em {{key}}",
         "unknown": "a ação “{{kind}}”"
-      }
+      },
+      "subject": "“{{title}}”"
     },
     "actionErr": {
       "stale": "Nada foi feito: a tarefa mudou depois da proposta, ou o PM propôs outra coisa.",
@@ -165,7 +166,7 @@
         "hide": "Ocultar detalhes"
       },
       "status": {
-        "proposed": "Nada muda até você confirmar. Você também pode responder “ok” no campo de mensagem.",
+        "proposed": "Nada muda até você confirmar.",
         "waiting": "Aguardando a confirmação do dono.",
         "consoleOnly": "Esta ação é confirmada só numa tela do console, não no chat.",
         "confirmed": "Confirmado, em execução.",
@@ -173,8 +174,11 @@
         "stale": "Nada foi feito: a tarefa mudou depois da proposta, ou o PM propôs outra coisa.",
         "dismissed": "Você recusou. Nada foi feito.",
         "expired": "O prazo para confirmar acabou. Nada foi feito — peça ao PM de novo.",
-        "unknown": "Esta versão do console não consegue mostrar o cartão por inteiro, então ele não pode ser confirmado aqui. Atualize o app; recusar você já pode agora."
-      }
+        "unknown": "Esta versão do console não consegue mostrar o cartão por inteiro, então ele não pode ser confirmado aqui. Atualize o app; recusar você já pode agora.",
+        "proposedChip": "Nada muda até você confirmar. Responder “ok” no campo de mensagem confirma este cartão."
+      },
+      "chipMark": "· “ok” no campo",
+      "useField": "Responder “ok” no campo de mensagem"
     }
   },
   "notFound": {

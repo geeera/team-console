@@ -12,6 +12,11 @@
     />
     }
     <span data-testid="chat-action-state">{{ 'chat.action.state.' + state() | transloco }}</span>
+    @if (hasChip() && isOpen()) {
+    <span class="action__chipMark" data-testid="chat-action-chip-mark"
+      >{{ 'chat.action.chipMark' | transloco }}</span
+    >
+    }
   </span>
   @if (link(); as link) {
   <a tc-card-number class="action__link" data-testid="chat-action-link" [routerLink]="link.route"
@@ -86,6 +91,18 @@
     </button>
     }
   </p>
+  } @if (offersField() && offersYes()) {
+  <button
+    tc-button
+    size="sm"
+    variant="quiet"
+    type="button"
+    class="action__useField"
+    data-testid="chat-action-use-field"
+    (click)="useField.emit()"
+  >
+    {{ 'chat.action.useField' | transloco }}
+  </button>
   } @if (offersYes()) {
   <button
     tc-button

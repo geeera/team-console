@@ -87,7 +87,7 @@
       "label": "Ich bestätige: {{action}}",
       "remove": "Bestätigung entfernen",
       "hint": "Die Antwort „ok“ oder „yes“ bestätigt diese Karte. Jeder andere Text geht als normale Nachricht.",
-      "gone": "Bestätigung entfernt: Eine neuere Karte ist da oder diese wurde geschlossen. Antworten Sie direkt auf der Karte.",
+      "gone": "Bestätigung entfernt: Eine andere Karte kam oder diese wurde geschlossen. Antworten Sie auf der Karte selbst – mit ihrer Schaltfläche oder „Mit „ok“ im Nachrichtenfeld antworten“.",
       "textKept": "Nicht gesendet, Ihr Text steht noch im Feld.",
       "do": {
         "create": "Aufgabe anlegen",
@@ -95,7 +95,8 @@
         "plan": "{{key}} verschieben",
         "note": "Notiz zu {{key}}",
         "unknown": "Aktion „{{kind}}“"
-      }
+      },
+      "subject": "„{{title}}“"
     },
     "actionErr": {
       "stale": "Nichts wurde getan: Die Aufgabe hat sich nach dem Vorschlag geändert, oder der PM hat etwas anderes vorgeschlagen.",
@@ -165,7 +166,7 @@
         "hide": "Details ausblenden"
       },
       "status": {
-        "proposed": "Bis Sie bestätigen, ändert sich nichts. Sie können auch im Nachrichtenfeld „ok“ antworten.",
+        "proposed": "Nichts ändert sich, bis Sie bestätigen.",
         "waiting": "Wartet auf die Bestätigung des Eigentümers.",
         "consoleOnly": "Diese Aktion wird nur auf einer Konsolenseite bestätigt, nicht im Chat.",
         "confirmed": "Bestätigt, wird ausgeführt.",
@@ -173,8 +174,11 @@
         "stale": "Nichts wurde getan: Die Aufgabe hat sich nach dem Vorschlag geändert, oder der PM hat etwas anderes vorgeschlagen.",
         "dismissed": "Sie haben abgelehnt. Nichts wurde getan.",
         "expired": "Die Zeit zum Bestätigen ist abgelaufen. Nichts wurde getan – fragen Sie den PM erneut.",
-        "unknown": "Diese Version der Konsole kann die Karte nicht vollständig zeigen, daher lässt sie sich hier nicht bestätigen. Aktualisieren Sie die App; ablehnen können Sie schon jetzt."
-      }
+        "unknown": "Diese Version der Konsole kann die Karte nicht vollständig zeigen, daher lässt sie sich hier nicht bestätigen. Aktualisieren Sie die App; ablehnen können Sie schon jetzt.",
+        "proposedChip": "Nichts ändert sich, bis Sie bestätigen. Ein „ok“ im Nachrichtenfeld bestätigt diese Karte."
+      },
+      "chipMark": "· „ok“ im Feld",
+      "useField": "Mit „ok“ im Nachrichtenfeld antworten"
     }
   },
   "notFound": {

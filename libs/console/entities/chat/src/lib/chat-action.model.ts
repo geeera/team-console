@@ -1,3 +1,4 @@
+import { withoutInvisibles } from '@shared/plain-text';
 import type { ChatActionDto, ChatActionViewState, ChatMessageDto } from '@shared/contracts';
 
 /**
@@ -206,6 +207,26 @@ function copyOf(prefix: string, action: ChatActionDto): ChatCopy {
   return copyKind === 'unknown'
     ? { key: `${prefix}.unknown`, params: { kind: action.kind } }
     : { key: `${prefix}.${copyKind}`, params: { key } };
+}
+
+/** How many characters of the PM's title the chip quotes before it cuts the rest to «…». */
+export const CHAT_CHIP_SUBJECT_CHARS = 48;
+
+/**
+ * The PM's title as the chip quotes it, so two cards of one kind and item never read the same (PR #1590): invisible
+ * characters out, whitespace folded to single spaces, cut at `CHAT_CHIP_SUBJECT_CHARS`. `null` without a title.
+ */
+export function chatActionChipSubjectOf(action: ChatActionDto): string | null {
+  const title = withoutInvisibles(action.text?.title ?? '')
+    .replace(/\s+/gu, ' ')
+    .trim();
+  if (title === '') {
+    return null;
+  }
+  const chars = [...title];
+  return chars.length > CHAT_CHIP_SUBJECT_CHARS
+    ? `${chars.slice(0, CHAT_CHIP_SUBJECT_CHARS).join('').trimEnd()}…`
+    : title;
 }
 
 /** A PM text longer than this, or with more lines, starts folded with a control that says how long it is. */

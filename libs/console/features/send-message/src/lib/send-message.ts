@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import {
   chatActionChipOf,
+  chatActionChipSubjectOf,
   ChatStore,
   chatFailureKeyOf,
   endsChatConfirmation,
@@ -46,11 +47,14 @@ interface PendingMessage {
  * network posts once. A 429 shows the wait and is never retried by itself; a 422 marks the field; offline turns
  * Send off with the reason. Members never see this: the thread hides it by role or on the Worker's 403.
  *
- * The confirmation chip (#1553, ADR 0011 d.9): «Подтверждаю: …» is attached while the field is empty and a card is
- * the newest open proposal on screen that a word may confirm. It keeps the card it was attached with: once another
- * card is newer, or this one closes, the chip goes (never moved to the newer card) and a line says so. A send carries
- * `confirms` only when the chip is there and the whole text is a confirmation word; anything else is an ordinary
- * message. A refused confirmation keeps the text and says why. The owner removes the chip with its ×.
+ * The confirmation chip (#1553, ADR 0011 d.9): «Подтверждаю: … «title»» names the newest open proposal on screen
+ * that a word may confirm, by its action and the PM's title. It attaches by itself only while the field is empty and
+ * no chip has gone yet in this view. It keeps its card: once another card is newer, or this one closes, the chip goes
+ * (never moved to the newer card), a line says so whatever the field holds, and from then on a chip comes only from
+ * the owner's own «Ответить «да» в поле» on a card (`attachChip`), until a chip's confirmation lands (PR #1590). A send
+ * carries `confirms` only when the chip is there, still names the newest open card at that moment, and the whole text
+ * is a confirmation word; anything else is an ordinary message. A refused confirmation keeps the text and says why.
+ * The owner removes the chip with its ×.
  */
 @Component({
   selector: 'tc-send-message',
@@ -116,36 +120,48 @@ export class SendMessage {
     return failure !== null && endsChatConfirmation(failure);
   });
   private pending: PendingMessage | null = null;
-  private isSendingOwn = false;
+  /** This composer's own send is out: its answer, not the effects, decides the pending row and the chip. */
+  private readonly isSendingOwn = signal(false);
   /** The card the chip names; it is never retargeted, only removed. */
   protected readonly chip = signal<ChatActionDto | null>(null);
   protected readonly chipCopy = computed(() => {
     const chip = this.chip();
-    return chip === null ? null : chatActionChipOf(chip);
+    return chip === null ? null : { ...chatActionChipOf(chip), subject: chatActionChipSubjectOf(chip) };
   });
-  /** The chip went because its card stopped being the newest open one: the owner is told, until they type. */
+  /** The card the chip names, for the thread to mark that card; `null` without a chip. */
+  readonly chipActionId = computed(() => this.chip()?.id ?? null);
+  /** The chip went without its confirmation landing: the owner is told, until the next send or chip. */
   protected readonly isChipGone = signal(false);
-  /** Cards whose chip the owner removed or already used: never attached again. */
+  /**
+   * Once a chip has gone without its confirmation landing, none attaches by itself again: a newer card (even one that
+   * reads the same) gets a chip only from the owner's own act on it, so a «да» meant for one card never meets another.
+   */
+  private readonly isAutoChipHeld = signal(false);
+  /** Cards whose chip the owner removed or already used: never attached again by themselves. */
   private readonly spentChips = new Set<string>();
 
   constructor() {
     effect(() => {
       const newest = this.store.newestOpenProposal();
       const isEmpty = this.isEmpty();
+      const isHeld = this.isAutoChipHeld();
+      const isSendingOwn = this.isSendingOwn();
       untracked(() => {
+        // While this composer's own confirmation is out, its answer decides what becomes of the chip.
+        if (isSendingOwn) {
+          return;
+        }
         const chip = this.chip();
         if (chip !== null && newest?.id !== chip.id) {
-          this.spentChips.add(chip.id);
-          this.chip.set(null);
-          // Only worth a line while the owner has words in the field that may have been meant for that card.
-          this.isChipGone.set(!isEmpty);
+          this.loseChip(chip.id);
+          return;
         }
         if (
-          this.chip() === null &&
+          chip === null &&
+          !isHeld &&
           isEmpty &&
           newest !== null &&
-          newest.confirmWith === 'word' &&
-          isChatActionUnderstood(newest) &&
+          this.canChip(newest) &&
           !this.spentChips.has(newest.id)
         ) {
           this.chip.set(newest);
@@ -160,7 +176,7 @@ export class SendMessage {
       untracked(() => {
         const mine = this.pending;
         // While this composer's own send is out, its answer decides (a refused confirmation also leaves the list).
-        if (mine !== null && !this.isSendingOwn && !pending.some((send) => send.clientKey === mine.key)) {
+        if (mine !== null && !this.isSendingOwn() && !pending.some((send) => send.clientKey === mine.key)) {
           this.pending = null;
           this.failure.set(null);
           if (this.draft() === mine.body) {
@@ -171,10 +187,25 @@ export class SendMessage {
     });
   }
 
+  /** Whether the owner's own «Ответить «да» в поле» may put the chip on `action`: the newest open card a word confirms. */
+  canAttachChipTo(action: ChatActionDto): boolean {
+    return this.chip() === null && this.store.newestOpenProposal()?.id === action.id && this.canChip(action);
+  }
+
+  /** The owner's deliberate act on a card: the chip names that card, and the field takes the focus for the word. */
+  attachChip(action: ChatActionDto): void {
+    if (!this.canAttachChipTo(action)) {
+      return;
+    }
+    this.spentChips.delete(action.id);
+    this.chip.set(action);
+    this.isChipGone.set(false);
+    this.field().nativeElement.focus();
+  }
+
   protected setText(value: string): void {
     this.drafts.setChatDraft(this.slug(), value);
     this.failure.set(null);
-    this.isChipGone.set(false);
     // A changed text is a new message: never send it under the key of the one that failed.
     if (this.pending !== null && this.pending.body !== value) {
       this.pending = null;
@@ -207,6 +238,11 @@ export class SendMessage {
     }
     const body = this.draft();
     const chip = this.chip();
+    // The chip as rendered must still name the newest open card now; if that moved since, nothing is sent.
+    if (chip !== null && this.store.newestOpenProposal()?.id !== chip.id) {
+      this.loseChip(chip.id);
+      return;
+    }
     const confirms = chip !== null && isChatConfirmBody(body) ? chip.id : undefined;
     const pending =
       this.pending !== null && this.pending.body === body && this.pending.confirms === confirms
@@ -214,12 +250,12 @@ export class SendMessage {
         : { body, key: newChatClientKey(), confirms };
     this.pending = pending;
     this.failure.set(null);
-    this.isSendingOwn = true;
+    this.isSendingOwn.set(true);
     let result: Awaited<ReturnType<ChatStore['send']>>;
     try {
       result = await this.store.send(pending.body, pending.key, pending.confirms);
     } finally {
-      this.isSendingOwn = false;
+      this.isSendingOwn.set(false);
     }
     if (!result.ok) {
       this.failure.set(result.failure);
@@ -227,12 +263,16 @@ export class SendMessage {
         // Nothing was stored and the same send would be refused again: the text stays, the chip goes.
         this.pending = null;
         this.spendChip(pending.confirms);
+        this.isAutoChipHeld.set(true);
       }
       return;
     }
     if (pending.confirms !== undefined) {
+      // The chip's confirmation landed: the next card may get a chip by itself again.
       this.spendChip(pending.confirms);
+      this.isAutoChipHeld.set(false);
     }
+    this.isChipGone.set(false);
     this.pending = null;
     // Cleared only now: a refused or dropped send keeps the text for Retry.
     if (this.draft() === body) {
@@ -247,8 +287,20 @@ export class SendMessage {
     const chip = this.chip();
     if (chip !== null) {
       this.spendChip(chip.id);
+      this.isAutoChipHeld.set(true);
     }
     this.field().nativeElement.focus();
+  }
+
+  private canChip(action: ChatActionDto): boolean {
+    return action.confirmWith === 'word' && isChatActionUnderstood(action);
+  }
+
+  /** The chip's card was replaced or closed: the chip goes, the owner is told, and no chip comes back by itself. */
+  private loseChip(id: string): void {
+    this.spendChip(id);
+    this.isChipGone.set(true);
+    this.isAutoChipHeld.set(true);
   }
 
   private spendChip(id: string): void {

@@ -2,12 +2,14 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import {
   CHAT_FIXTURE_IDS,
   chatActionFixture,
   chatActionUrl,
   chatStatusFixture,
+  ChatStore,
   chatStatusUrl,
   ownerMessageFixture,
   pmMessageFixture,
@@ -234,6 +236,49 @@ describe('ChatThread', () => {
       fixture.detectChanges();
       expect(root.querySelector('tc-chat-action-card')).not.toBeNull();
       expect(root.querySelector('[data-testid="chat-action-no"]')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('marks the card the chip names; after a replacing card, only that card’s own control brings the chip back (#1590)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-30T10:45:00.000Z'));
+    try {
+      const card = chatActionFixture();
+      const replacing = chatActionFixture({
+        id: CHAT_FIXTURE_IDS.otherAction,
+        messageId: CHAT_FIXTURE_IDS.fourth,
+      });
+      const { root, settle, fixture } = await render();
+      http
+        .expectOne((r) => r.url === CHAT)
+        .flush({ messages: [pmMessageFixture({ action: card }), ownerMessageFixture()], nextCursor: null });
+      http.expectOne(STATUS).flush(chatStatusFixture({ actionsChangedAt: card.changedAt }));
+      await settle();
+      const marks = () => [...root.querySelectorAll('[data-testid="chat-action-chip-mark"]')];
+      expect(marks()).toHaveLength(1);
+
+      const store = fixture.debugElement.query(By.directive(ChatThread)).injector.get(ChatStore);
+      store.messages.set([
+        pmMessageFixture({ action: { ...card, state: 'stale', changedAt: '2026-11-30T10:44:00.000Z' } }),
+        ownerMessageFixture(),
+        pmMessageFixture({ id: CHAT_FIXTURE_IDS.fourth, action: replacing }),
+      ]);
+      await settle();
+      expect(root.querySelector('[data-testid="chat-confirm-chip"]')).toBeNull();
+      expect(marks()).toHaveLength(0);
+      const controls = root.querySelectorAll<HTMLButtonElement>('[data-testid="chat-action-use-field"]');
+      expect(controls).toHaveLength(1);
+      expect(controls[0]?.closest('[data-message-id]')?.getAttribute('data-message-id')).toBe(
+        CHAT_FIXTURE_IDS.fourth,
+      );
+      controls[0]?.click();
+      await settle();
+      expect(root.querySelector('[data-testid="chat-confirm-chip"]')).not.toBeNull();
+      expect(marks()[0]?.closest('[data-message-id]')?.getAttribute('data-message-id')).toBe(
+        CHAT_FIXTURE_IDS.fourth,
+      );
     } finally {
       vi.useRealTimers();
     }

@@ -346,6 +346,87 @@ describe('SendMessage', () => {
       expect(http.expectOne(URL).request.body).not.toHaveProperty('confirms');
     });
 
+    describe('a card that replaces the chip’s card (PR #1590)', () => {
+      // The same kind, target and title: the chip would read exactly the same on it.
+      const REPLACING = chatActionFixture({
+        id: CHAT_FIXTURE_IDS.otherAction,
+        messageId: CHAT_FIXTURE_IDS.fourth,
+      });
+      const gone = (root: HTMLElement) => root.querySelector('[data-testid="chat-confirm-chip-gone"]');
+
+      function replaced(): ReturnType<typeof setup> {
+        const parts = withCard();
+        parts.store.messages.set([
+          ownerMessageFixture(),
+          pmMessageFixture({ action: { ...CARD, state: 'stale', changedAt: '2026-11-30T10:44:00.000Z' } }),
+          pmMessageFixture({ id: CHAT_FIXTURE_IDS.fourth, action: REPLACING }),
+        ]);
+        parts.fixture.detectChanges();
+        return parts;
+      }
+
+      it('names its card by the PM’s title, isolated for either direction', () => {
+        const { root } = withCard();
+        const subject = root.querySelector('[data-testid="chat-confirm-chip-subject"]');
+        expect(subject?.tagName).toBe('BDI');
+        expect(subject?.getAttribute('dir')).toBe('auto');
+        expect(subject?.textContent?.trim()).toBe(`«${CARD.text?.title ?? ''}»`);
+      });
+
+      it('with an empty field, attaches no chip to the newer card by itself, says so, and a «да» confirms nothing', async () => {
+        const { fixture, root, type, http } = replaced();
+        expect(chip(root)).toBeNull();
+        expect(gone(root)).not.toBeNull();
+        // Typing and clearing the field is no act on a card: still no chip.
+        type('x');
+        type('');
+        expect(chip(root)).toBeNull();
+        type('да');
+        const sent = fixture.componentInstance.send();
+        const request = http.expectOne(URL);
+        expect(request.request.body).not.toHaveProperty('confirms');
+        request.flush(
+          {
+            message: ownerMessageFixture({ id: CHAT_FIXTURE_IDS.third, body: 'да' }),
+            status: chatStatusFixture(),
+          },
+          { status: 201, statusText: 'Created' },
+        );
+        await sent;
+      });
+
+      it('puts the chip on the newer card only by the owner’s own act on it, and then «да» confirms that card', () => {
+        const { fixture, root, type, http, field } = replaced();
+        const composer = fixture.componentInstance;
+        expect(composer.canAttachChipTo(CARD)).toBe(false);
+        expect(composer.canAttachChipTo(REPLACING)).toBe(true);
+        composer.attachChip(REPLACING);
+        fixture.detectChanges();
+        expect(composer.chipActionId()).toBe(REPLACING.id);
+        expect(gone(root)).toBeNull();
+        expect(document.activeElement).toBe(field);
+        type('да');
+        void composer.send();
+        expect(http.expectOne(URL).request.body).toMatchObject({ body: 'да', confirms: REPLACING.id });
+      });
+
+      it('re-checks the chip at send: one whose card is no longer the newest sends nothing at all', () => {
+        const { fixture, root, store, type, http, drafts } = withCard();
+        type('да');
+        // The newer card lands between the last render and the tap on Send.
+        store.messages.update((held) => [
+          ...held,
+          pmMessageFixture({ id: CHAT_FIXTURE_IDS.fourth, action: REPLACING }),
+        ]);
+        void fixture.componentInstance.send();
+        http.expectNone(URL);
+        fixture.detectChanges();
+        expect(chip(root)).toBeNull();
+        expect(gone(root)).not.toBeNull();
+        expect(drafts.projects()[SLUG]?.chatDraft).toBe('да');
+      });
+    });
+
     it('attaches no chip over the owner’s draft, and none to a card only the console confirms', () => {
       const parts = setup();
       parts.type('мой вопрос');

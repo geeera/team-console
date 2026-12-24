@@ -44,7 +44,10 @@
             [canAct]="showsComposer()"
             [tap]="store.tapOf(action.id)"
             [failure]="store.tapFailureOf(action.id)"
+            [hasChip]="composer()?.chipActionId() === action.id"
+            [offersField]="composer()?.canAttachChipTo(action) ?? false"
             (answer)="store.tap(action.id, $event)"
+            (useField)="composer()?.attachChip(action)"
           />
           }
         </tc-chat-message>

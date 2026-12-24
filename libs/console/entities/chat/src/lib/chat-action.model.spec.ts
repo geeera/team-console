@@ -6,6 +6,8 @@ import {
   chatActionTitleOf,
   chatActionYesOf,
   isLongChatActionText,
+  chatActionChipSubjectOf,
+  CHAT_CHIP_SUBJECT_CHARS,
   earliestChatActionOf,
   newestOpenProposalOf,
   nextChatActionExpiryOf,
@@ -122,5 +124,19 @@ describe('chat action cards, pure parts', () => {
     expect(isLongChatActionText('short')).toBe(false);
     expect(isLongChatActionText('x'.repeat(281))).toBe(true);
     expect(isLongChatActionText('a\nb\nc\nd\ne\nf\ng')).toBe(true);
+  });
+});
+
+describe('chatActionChipSubjectOf (#1590)', () => {
+  it('quotes the PM’s title folded to one line, without invisible characters, cut with «…»', () => {
+    expect(
+      chatActionChipSubjectOf(chatActionFixture({ text: { title: ' Export\n the\u200b board ' } })),
+    ).toBe('Export the board');
+    const long = 'a'.repeat(CHAT_CHIP_SUBJECT_CHARS + 10);
+    expect(chatActionChipSubjectOf(chatActionFixture({ text: { title: long } }))).toBe(
+      `${'a'.repeat(CHAT_CHIP_SUBJECT_CHARS)}…`,
+    );
+    expect(chatActionChipSubjectOf(chatActionFixture({ text: null }))).toBeNull();
+    expect(chatActionChipSubjectOf(chatActionFixture({ text: { body: 'only a body' } }))).toBeNull();
   });
 });

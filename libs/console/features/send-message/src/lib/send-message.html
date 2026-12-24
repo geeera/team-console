@@ -2,7 +2,12 @@
   @if (chipCopy(); as copy) {
   <div class="composer__chip" data-testid="chat-confirm-chip">
     <tc-chip tone="accent">
-      {{ 'chat.chip.label' | transloco: { action: (copy.key | transloco: copy.params) } }}
+      {{ 'chat.chip.label' | transloco: { action: (copy.key | transloco: copy.params) } }} @if (copy.subject;
+      as subject) {
+      <bdi dir="auto" data-testid="chat-confirm-chip-subject"
+        >{{ 'chat.chip.subject' | transloco: { title: subject } }}</bdi
+      >
+      }
     </tc-chip>
     <button
       tc-icon-button
