@@ -21,6 +21,18 @@
   </button>
   } @if (cost(); as cost) { @if (moneyNote(); as note) {
   <p class="money-note" data-testid="analytics-money-note">{{ note }}</p>
+  } @if (budgetLink(); as budget) {
+  <a
+    tc-button
+    variant="quiet"
+    size="sm"
+    data-card-tool
+    data-testid="analytics-open-budget"
+    [routerLink]="budget.path"
+    [queryParams]="budget.queryParams"
+  >
+    {{ format().translate('analytics.spend.openBudget') }}
+  </a>
   } @if (isTable()) {
   <div class="tables">
     <tc-analytics-table

@@ -278,6 +278,17 @@ describe('AnalyticsDashboard', () => {
       expect(root.querySelector('[data-testid="analytics-by-project"]')).toBeNull();
     });
 
+    it('opens that project’s own budget on a project’s own scope, never on the account scope (#1547 P1-4)', async () => {
+      const { root: accountRoot } = await render();
+      expect(accountRoot.querySelector('[data-testid="analytics-open-budget"]')).toBeNull();
+
+      TestBed.resetTestingModule();
+      const { root } = await render('project');
+      const link = root.querySelector('[data-testid="analytics-open-budget"]');
+      expect(link?.textContent?.trim()).toBe('Бюджет проекта');
+      expect(link?.getAttribute('href')).toBe('/settings/projects/team-console/team?focus=budget');
+    });
+
     it('tabulates spend by bucket, model and project', async () => {
       const { root } = await render('owner', (host) => host.tables.set(new Set(['spend'])));
       const tables = root.querySelectorAll('tc-spend-card table');
