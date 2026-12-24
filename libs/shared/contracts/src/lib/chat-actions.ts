@@ -127,6 +127,12 @@ const TEXT_EDIT_WORDS: readonly string[] = [
   'rewrite',
 ];
 
+/**
+ * Text verbs that say nothing of which text or how: without a field they run only with how the text should change
+ * («перепиши TC-12 короче»), never with what follows a comma, a colon or a dash ("rewrite TC-12: in Rust").
+ */
+const BARE_REWRITE_WORDS: readonly string[] = ['перепиши', 'rewrite'];
+
 /** Verbs that rename: the new name follows the key with «в» or `to` («переименуй TC-12 в Экспорт»). */
 const RENAME_WORDS: readonly string[] = ['переименуй', 'rename'];
 
@@ -143,6 +149,42 @@ const ITEM_NOUN = /^ (?:the )?(?:задачу|задачи|задаче|зада
  * that start the order's own detail. Anything else is a card: a missed order costs a tap, a misread one runs.
  */
 const ORDER_END = /^(?:$|[:.,]| [—–-] )/u;
+/** A new item's order ends at the noun, or names the item after a colon: «заведи задачу: экспорт», never «— в Jira». */
+const NEW_ITEM_END = /^(?:\.?$|:)/u;
+/**
+ * Words that take the order back or put it off («нет, не надо», «не сейчас», "never mind"), anywhere on the first
+ * line: the owner did not order it after all, or not now.
+ */
+const RETRACTION =
+  /(?:^|[^\p{L}])(?:нет|не надо|не нужно|не сейчас|потом|отмена|отбой|забудь|not now|never mind|nevermind|forget it|scratch that|cancel that)(?=$|[^\p{L}])/u;
+/** What starts a second order in a later clause («…, потом закрой», "…, then close it"): more than one order is a card. */
+const SECOND_ORDER_WORDS: ReadonlySet<string> = new Set([
+  'then',
+  'and',
+  'also',
+  'plus',
+  'after',
+  'и',
+  'а',
+  'затем',
+  'потом',
+  'после',
+  'ещё',
+  'еще',
+  'close',
+  'delete',
+  'remove',
+  'cancel',
+  'merge',
+  'add',
+  'закрой',
+  'удали',
+  'убери',
+  'отмени',
+  'добавь',
+  'смёрджи',
+  'смерджи',
+]);
 const AFTER_NEW_ITEM = /^ (?:про|о|об|на тему|чтобы|about|for|to)(?: |$)/u;
 const AFTER_EDITED_FIELD = /^ (?:на|to)(?: |$)/u;
 const AFTER_RENAMED_ITEM = /^ (?:в|to)(?: |$)/u;
@@ -187,11 +229,15 @@ function afterItemKey(rest: string, key: string): string | null {
  * The verb of `body` when the message orders exactly `kind`, or `null`, which means a card the owner confirms. The
  * order is the start of the first line, in one of these shapes, and a message with a question mark never is one:
  *
- * - `item.create`: verb + «задачу»|`task`…, then the end, `:`/`,`/`.`/a dash or «про»|`about`… (never «в Jira», "list");
+ * - `item.create`: verb + «задачу»|`task`…, then the end, a colon and the item, or «про»|`about`… (never «— в Jira»,
+ *   «, но …», "list");
  * - `item.edit`: verb + the item's key, for a verb that is about text, or any edit verb + a field + the key; then the
  *   end, `:`/`,`/`.`/a dash, how the text should change («короче»), «на»|`to` after a field («заголовок TC-12 на …»)
- *   and «в»|`to` after a rename;
+ *   and «в»|`to` after a rename; a bare «перепиши»|`rewrite` only with how the text should change;
  * - `item.plan`: verb + the key + its place right after it («в спринт 2», «выше», "to the top"), ending the clause.
+ *
+ * Never with a retraction or a delay on the first line («нет, не надо», «не сейчас», "never mind"), nor with a
+ * second order in a later clause («…, потом закрой TC-3», "…, then close it").
  *
  * The key is therefore the order's own object, never one in quoted or pasted text. `comment.note` always gets a card.
  */
@@ -206,10 +252,13 @@ export function workWordOf(kind: ChatActionKind, body: string, itemKey: string |
   }
   const firstLine = text.split(/[\n\r\u2028\u2029]/u, 1)[0] ?? '';
   const rest = firstLine.slice(word.length).replace(/\s+/gu, ' ');
+  if (RETRACTION.test(rest) || hasSecondOrder(rest)) {
+    return null;
+  }
   if (kind === 'item.create') {
     const noun = NEW_ITEM.exec(rest);
     const after = noun === null ? null : rest.slice(noun[0].length);
-    return after !== null && (ORDER_END.test(after) || AFTER_NEW_ITEM.test(after)) ? word : null;
+    return after !== null && (NEW_ITEM_END.test(after) || AFTER_NEW_ITEM.test(after)) ? word : null;
   }
   if (itemKey === null) {
     return null;
@@ -226,12 +275,26 @@ export function workWordOf(kind: ChatActionKind, body: string, itemKey: string |
   if (field === '' && !TEXT_EDIT_WORDS.includes(word)) {
     return null;
   }
+  if (field === '' && BARE_REWRITE_WORDS.includes(word)) {
+    return AFTER_EDITED_TEXT.test(tail) ? word : null;
+  }
   const isOrderEnd =
     ORDER_END.test(tail) ||
     AFTER_EDITED_TEXT.test(tail) ||
     (field !== '' && AFTER_EDITED_FIELD.test(tail)) ||
     (RENAME_WORDS.includes(word) && AFTER_RENAMED_ITEM.test(tail));
   return isOrderEnd ? word : null;
+}
+
+/** Whether a clause after a comma, a semicolon or a spaced dash starts with a word that begins another order. */
+function hasSecondOrder(rest: string): boolean {
+  return rest
+    .split(/[,;]| [—–-] /u)
+    .slice(1)
+    .some((clause) => {
+      const first = /^\s*(\p{L}+)/u.exec(clause)?.[1];
+      return first !== undefined && SECOND_ORDER_WORDS.has(first);
+    });
 }
 
 /** Whether the whole body, trailing punctuation off, is a confirmation word: «да», never «да, но потом». */

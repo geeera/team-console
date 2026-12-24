@@ -214,7 +214,8 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   and writes the card's `reply` in the same batch. A Tier-A kind runs at once as the job actor through the item routes'
   planning and transition code only when the cited message's first line is an order of exactly that kind
   (`workWordOf`: verb + object, for edit and plan the item's own key, then only a closed list of followers; never a
-  question; a new verb or follower needs negative cases in `chat-actions.spec.ts`), on an item without `approved_at`;
+  question, a retraction or delay («нет, не надо», «не сейчас») or a second order in a later clause; a new verb or
+  follower needs negative cases in `chat-actions.spec.ts`), on an item without `approved_at`;
   otherwise it is a `proposed` card. The owner confirms one by `POST …/chat {body, clientKey, confirms}` (the whole body a `CHAT_CONFIRM_WORDS` word; judged before
   anything is stored, so a refusal stores nothing) or by `POST …/chat/actions/:id/confirm|dismiss`; the binding (the
   item's `version`) is re-judged inside the `proposed → executed` compare-and-set, and a confirmed note is the job's

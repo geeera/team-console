@@ -77,7 +77,6 @@ describe('the work word judge (d.8)', () => {
 
   it.each([
     'Переименуй TC-12: экспорт',
-    'перепиши задачу tc-12, коротко',
     'Rename TC-12 to Export',
     'Исправь опечатку в TC-12',
     'Измени описание задачи TC-12: нужен CSV',
@@ -154,7 +153,6 @@ describe('the work word judge (d.8)', () => {
     ['item.create', 'Создай задачи: экспорт и импорт'],
     ['item.create', 'Create a task: export the board'],
     ['item.create', 'Create task to export the board'],
-    ['item.create', 'Заведи задачу — экспорт в CSV'],
     ['item.edit', 'Переименуй TC-12 в «Экспорт»'],
     ['item.edit', 'Переименуй задачу TC-12 в «Экспорт»'],
     ['item.edit', 'ПЕРЕИМЕНУЙ tc-12: Экспорт'],
@@ -177,6 +175,31 @@ describe('the work word judge (d.8)', () => {
     ['item.plan', 'Prioritise TC-12 to the top'],
   ] as const)('keeps the natural order %s %j', (kind, body) => {
     expect(workWordOf(kind, body, kind === 'item.create' ? null : 'TC-12')).not.toBeNull();
+  });
+
+  // SECURITY finding 4 and QA finding 3 on PR #1590: a clause after the object, a retraction or a second order.
+  it.each([
+    ['item.edit', 'Rewrite TC-12, in Rust'],
+    ['item.edit', 'Rewrite TC-12: in Rust'],
+    ['item.edit', 'Перепиши TC-12, на Go'],
+    ['item.edit', 'Перепиши TC-12. На Go.'],
+    ['item.edit', 'Перепиши TC-12 — на Go'],
+    ['item.create', 'Создай задачу — в Jira'],
+    ['item.create', 'Create a bug - report it to Jira'],
+    ['item.plan', 'Перенеси TC-12 в спринт 2, нет, не надо'],
+    ['item.create', 'Создай задачу, хотя нет, не надо'],
+    ['item.create', 'Создай задачу — нет, не надо'],
+    ['item.create', 'Заведи задачу, но не сейчас'],
+    // Pinned as orders before #1590; a bare «перепиши» needs how, and a new item's dash may start another object.
+    ['item.edit', 'перепиши задачу tc-12, коротко'],
+    ['item.create', 'Заведи задачу — экспорт в CSV'],
+    ['item.create', 'Заведи задачу!'],
+    ['item.plan', 'Move TC-12 first, then close it'],
+    ['item.edit', 'Переименуй TC-12 в «Экспорт», never mind'],
+    ['item.plan', 'Move TC-12 to the top, not now'],
+    ['item.create', 'Заведи задачу про экспорт, потом закрой TC-3'],
+  ] as const)('gives a card for %s %j', (kind, body) => {
+    expect(workWordOf(kind, body, kind === 'item.create' ? null : 'TC-12')).toBeNull();
   });
 
   it('never asks for a note', () => {
