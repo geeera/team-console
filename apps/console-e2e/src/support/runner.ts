@@ -40,11 +40,15 @@ export function runnerJwt(runner: E2eRunner): string {
  * The owner's code, then the runner's own enrolment with a fresh key pair: for `slug` alone, or with `'all'` for
  * every project of the account, present and future (#775).
  */
-export async function enrolRunner(api: APIRequestContext, slug: string | 'all'): Promise<E2eRunner> {
+export async function enrolRunner(
+  api: APIRequestContext,
+  slug: string | 'all',
+  options: { readonly version?: string; readonly name?: string } = {},
+): Promise<E2eRunner> {
   const scope =
     slug === 'all' ? { projectScope: 'all' } : { projectScope: 'selected', allowedProjects: [slug] };
   const code = await api.post(`/api/v1/accounts/${OWNER_ACCOUNT_ID}/runners/enrolment-code`, {
-    data: { name: 'E2E Mac', ...scope },
+    data: { name: options.name ?? 'E2E Mac', ...scope },
   });
   expect(code.status(), await code.text()).toBe(201);
   const { publicKey, privateKey } = generateKeyPairSync('ed25519');
@@ -55,7 +59,7 @@ export async function enrolRunner(api: APIRequestContext, slug: string | 'all'):
       host: { os: 'darwin', arch: 'arm64', hostname: 'e2e-mac.local' },
       capabilities: { local: true, maxConcurrency: 1 },
       isolation: 'user',
-      version: '0.3.0',
+      version: options.version ?? '0.3.0',
     },
   });
   expect(enrolled.status(), await enrolled.text()).toBe(201);

@@ -103,11 +103,6 @@ export type CardHue = 'ship' | 'plan' | 'check' | 'build';
       font-weight: var(--fw-display);
     }
 
-    [aria-pressed='true'] {
-      background: var(--accent-soft);
-      color: var(--accent-text);
-    }
-
     @media (max-width: 519.98px) {
       .card {
         gap: var(--space-4);

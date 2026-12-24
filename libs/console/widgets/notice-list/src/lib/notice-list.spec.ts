@@ -205,7 +205,7 @@ describe('NoticeList (#793 slice 5)', () => {
 
   it('is the empty line when there are no notices, with nothing to mark', async () => {
     await load({ notices: [], unreadCount: 0 });
-    expect(byTestId('notices-empty')?.textContent).toContain('Новых уведомлений нет.');
+    expect(byTestId('notices-empty')?.textContent).toContain('Новых уведомлений нет');
     expect(byTestId('notices-mark-all')).toBeNull();
   });
 
@@ -218,7 +218,10 @@ describe('NoticeList (#793 slice 5)', () => {
     await read;
     await settle();
     const block = byTestId('notices-error') as HTMLElement;
-    expect(block.textContent).toContain('Не удалось загрузить уведомления. Повторите попытку.');
+    // #1549: a state title carries no full stop; the retry button says what to do.
+    expect(block.querySelector('.tc-state-block__title')?.textContent?.trim()).toBe(
+      'Не удалось загрузить уведомления',
+    );
 
     (block.querySelector('button') as HTMLButtonElement).click();
     http.expectOne(NOTICES_URL).flush({ notices: [notice(1)], unreadCount: 1 });
@@ -244,7 +247,7 @@ describe('NoticeList (#793 slice 5)', () => {
     await read;
     await settle();
     expect(byTestId('notices-forbidden')?.textContent).toContain(
-      'Уведомления видят только владельцы аккаунта.',
+      'Уведомления видят только владельцы аккаунта',
     );
     expect(byTestId('notices-empty')).toBeNull();
   });

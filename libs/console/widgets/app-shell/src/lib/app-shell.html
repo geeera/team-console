@@ -87,6 +87,19 @@
   </div>
 
   <tc-list plain class="shell__foot">
+    @if (runnerHelpLabel(); as label) {
+    <!-- #1552: the runner help's quiet entry, while a runner problem holds the account's work back. -->
+    <tc-list-row button data-testid="sidebar-runner-help" (click)="openRunnerHelp($event)">
+      <tc-icon tc-row-leading name="server" />
+      <span tc-row-title
+        ><span aria-hidden="true">{{ label | transloco }}</span
+        ><span class="tc-sr-only"
+          >{{ 'runners.help.entry.aria' | transloco: { label: label | transloco } }}</span
+        ></span
+      >
+      <tc-chip tc-row-trailing tone="warning" aria-hidden="true">!</tc-chip>
+    </tc-list-row>
+    }
     <tc-list-row button data-testid="sidebar-add-project" (click)="go(addProjectUrl)">
       <tc-icon tc-row-leading name="plus" />
       <span tc-row-title>{{ 'shell.addProject' | transloco }}</span>
@@ -163,6 +176,22 @@
       >
         <tc-icon name="settings" size="lg" />
       </a>
+      @if (runnerHelpLabel(); as label) {
+      <!-- #1552: last, so it stays in the bar longest (unpinned actions fold from the left: Notices, then Settings).
+           It sets no tcActionAttention: the «Ещё» dot stays the notices' mark. -->
+      <button
+        tc-icon-button
+        class="shell__runner-help"
+        type="button"
+        data-testid="bar-runner-help"
+        tcActionIcon="server"
+        [tcAction]="label | transloco"
+        [attr.aria-label]="'runners.help.entry.aria' | transloco: { label: label | transloco }"
+        (click)="openRunnerHelp($event)"
+      >
+        <tc-icon name="server" size="lg" />
+      </button>
+      }
     </tc-action-bar>
   </span>
 </header>

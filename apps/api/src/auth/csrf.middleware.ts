@@ -9,6 +9,22 @@ function isJsonMediaType(contentType: string): boolean {
   return mediaType === 'application/json';
 }
 
+/**
+ * The one write that is not JSON (#1555, threat model F10): a part of an attachment upload, `PUT` of exactly
+ * `/api/v1/projects/<slug>/attachments/<ULID>/parts/<1–40>`, as `application/octet-stream` and nothing else. The
+ * middleware runs before routing, so the path is matched whole here. The same-origin check above still binds it;
+ * `text/plain`, a form or a missing type stays 415, so a cross-site form still cannot send it.
+ */
+const ATTACHMENT_PART_PATH =
+  /^\/api\/v1\/projects\/[a-z0-9][a-z0-9-]{1,38}\/attachments\/[0-9A-HJKMNP-TV-Z]{26}\/parts\/(?:[1-9]|[1-3][0-9]|40)$/;
+
+function isAttachmentPart(request: Request, path: string, contentType: string | undefined): boolean {
+  const mediaType = contentType?.split(';', 1)[0]?.trim().toLowerCase();
+  return (
+    request.method === 'PUT' && ATTACHMENT_PART_PATH.test(path) && mediaType === 'application/octet-stream'
+  );
+}
+
 function hasBody(request: Request): boolean {
   return request.body !== null && request.headers.get('content-length') !== '0';
 }
@@ -45,7 +61,9 @@ export const csrfMiddleware: MiddlewareHandler<WorkerHonoEnv<ApiEnv>> = async (c
   }
 
   const contentType = c.req.header('Content-Type');
-  const isAcceptableBody = contentType === undefined ? !hasBody(c.req.raw) : isJsonMediaType(contentType);
+  const isAcceptableBody =
+    isAttachmentPart(c.req.raw, c.req.path, contentType) ||
+    (contentType === undefined ? !hasBody(c.req.raw) : isJsonMediaType(contentType));
   if (!isAcceptableBody) {
     return problem(c, {
       type: 'unsupported-media-type',

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { JOB_KINDS } from '@shared/contracts';
 import { LaunchRefusal } from '../jobs/refusal';
 import { kindLaunchOf, promptOf, toolControlsOf } from './prompts';
@@ -97,6 +98,53 @@ describe('toolControlsOf', () => {
       expect(toolControlsOf(launch)).toEqual({ disallowedTools: launch.subagents ? [] : ['Agent', 'Task'] });
     },
   );
+});
+
+describe('the vendored pm-chat skill against the chat allow-list (#1553)', () => {
+  const skill = readFileSync(new URL('../../../../.claude/skills/pm-chat/SKILL.md', import.meta.url), 'utf8');
+  const allowed = toolControlsOf(kindLaunchOf('chat')).allowedCommands ?? [];
+  /** `CH` and `B` as the skill defines them; a definition the runner does not allow fails below. */
+  const aliases = new Map(
+    [...skill.matchAll(/`(CH|B)` = `([^`]+)`/g)].map(([, name = '', path = '']) => [name, path]),
+  );
+  /** Every command the text names, inline or in a fence, with the alias written out. */
+  const named = [...skill.matchAll(/(?:^|`)(CH|B) ([^`\n]+)/gm)].map(
+    ([, name = '', rest = '']) => `${aliases.get(name) ?? name} ${rest}`,
+  );
+
+  it('defines both scripts by their path in the clone', () => {
+    expect([...aliases]).toEqual([
+      ['CH', '.claude/product-team/scripts/chat'],
+      ['B', '.claude/product-team/scripts/backlog'],
+    ]);
+    // A command spelled by its path instead of an alias would slip past the checks below.
+    expect(skill.match(/product-team\/scripts\//g)).toHaveLength(2);
+  });
+
+  it('names no command the runner refuses', () => {
+    const isAdmitted = (command: string): boolean =>
+      allowed.some(
+        (rule) =>
+          command === rule.command ||
+          // Arguments only: a chained or piped part is its own command to the CLI.
+          (rule.anyArguments === true &&
+            command.startsWith(`${rule.command} `) &&
+            !/[;|&<>$`]/.test(command)) ||
+          // The one command with a here-document: the CLI admits it only with a quoted word, which expands nothing.
+          command === `${rule.command} <<'REPLY'` ||
+          // Prose may name the subcommand alone (`CH reply`).
+          command === rule.command.split(' ').slice(0, 2).join(' '),
+      );
+    expect(named.length).toBeGreaterThan(5);
+    expect(named.filter((command) => !isAdmitted(command))).toEqual([]);
+  });
+
+  it('has a use for every command the runner allows, and sends the reply through a quoted here-document', () => {
+    for (const { command } of allowed) {
+      expect(named.some((used) => used.startsWith(command))).toBe(true);
+    }
+    expect(named).toContain(".claude/product-team/scripts/chat reply --body-file - <<'REPLY'");
+  });
 });
 
 describe('kindLaunchOf', () => {

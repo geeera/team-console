@@ -1,7 +1,7 @@
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationInitStatus, Component, signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { queuedJobFixture } from '@console/entities/job';
@@ -17,7 +17,7 @@ import {
 import { NEEDS_YOU_ITEMS_URL, projectQuestionsUrl, type QuestionItem } from '@console/entities/question';
 import { answerUrl } from '@console/features/answer-question';
 import { TeamStatusStore, teamStatusUrl } from '@console/entities/team-run';
-import { localShortDayOf, provideConsoleI18n } from '@console/shared/i18n';
+import { localShortDayOf, provideConsoleI18n, TranslocoService } from '@console/shared/i18n';
 import { ANSWERS } from '@shared/owner-grammar';
 import type {
   TeamStatusDto,
@@ -49,17 +49,26 @@ function goldenInbox(name: string): GoldenItem[] {
   return expected.inbox.items;
 }
 
+/** Needs you's summary (#1549: the page header's subtitle), as the list hands it over. */
+function leadOf(fixture: ComponentFixture<unknown>): { readonly n: number; readonly k: number } | null {
+  return (fixture.debugElement.query(By.directive(QuestionList)).componentInstance as QuestionList).lead();
+}
+
+function leadTextOf(fixture: ComponentFixture<unknown>): string {
+  const lead = leadOf(fixture);
+  return lead === null ? '' : TestBed.inject(TranslocoService).translate('needsYou.lead', lead);
+}
+
 const TC: NeedsYouProjectRef = { slug: 'team-console', name: 'Team Console' };
 /** `questions.empty.hint`: the empty list's words while the team's state is not known. */
 const NEUTRAL_HINT = 'Когда команде понадобится ваше решение';
 
-/** #1423 C1: with nothing waiting, the attention rows sit inside «Всё отвечено», and there is no lead line. */
+/** #1423 C1: with nothing waiting, the attention rows sit inside «Всё отвечено». */
 function expectCaughtUpWithRows(root: HTMLElement): void {
   const panel = root.querySelector('[data-testid="caught-up"]') as HTMLElement;
   expect(panel.textContent).toContain('Всё отвечено');
   expect(panel.textContent).toContain('Вопросов нет, но проектам ниже нужно ваше внимание.');
   expect(panel.querySelector('[data-testid="project-attention"]')).not.toBeNull();
-  expect(root.querySelector('[data-testid="lead"]')).toBeNull();
 }
 
 function needsYouItem(
@@ -191,7 +200,7 @@ describe('QuestionList', () => {
 
   it('Needs you keeps the server order (inbox order, then project), tags each card and counts what waits', async () => {
     const storify = { slug: 'storify', name: 'Storify' };
-    const { settle, numbers, root } = await render(null);
+    const { settle, numbers, root, fixture } = await render(null);
     http
       .expectOne(NEEDS_YOU_ITEMS_URL)
       .flush(
@@ -208,7 +217,7 @@ describe('QuestionList', () => {
     expect(
       [...root.querySelectorAll('[data-testid="project-tag"]')].map((tag) => tag.textContent?.trim()),
     ).toEqual(['Team Console', 'Team Console', 'Storify', 'Team Console']);
-    expect(root.querySelector('[data-testid="lead"]')?.textContent).toContain('Ждут ответа: 4 · проектов: 2');
+    expect(leadTextOf(fixture)).toContain('Ждут ответа: 4 · проектов: 2');
   });
 
   it('answering from Needs you stamps the card, then folds it into a receipt linking the comment', async () => {
@@ -258,8 +267,7 @@ describe('QuestionList', () => {
     const seal = receipt.querySelector('[data-testid="receipt-seal"]') as HTMLElement;
     expect(seal.classList).toContain('tc-pult-only');
     expect(seal.textContent).toContain('Принято');
-    expect(root.querySelector('[data-testid="lead"]')?.textContent).toContain('Ждут ответа: 1');
-    expect(root.querySelector('[data-testid="lead"]')?.classList).toContain('tc-monitor--plain');
+    expect(leadTextOf(fixture)).toContain('Ждут ответа: 1');
     expect(root.querySelector('li[data-number="73"] tc-question-card')).not.toBeNull();
   });
 
@@ -328,7 +336,7 @@ describe('QuestionList', () => {
       expect(requested).toEqual([72]);
     });
 
-    it('focusLead() lands on the lead line', async () => {
+    it('focusLead() lands on the list once the lead is the page header’s (#1549)', async () => {
       const { fixture, settle, root } = await render(null);
       const list = fixture.debugElement.query(By.directive(QuestionList)).componentInstance as QuestionList;
       http.expectOne(NEEDS_YOU_ITEMS_URL).flush(needsYouBody([needsYouItem(TC, 72)]));
@@ -336,7 +344,7 @@ describe('QuestionList', () => {
       document.body.appendChild(fixture.nativeElement as HTMLElement);
 
       list.focusLead();
-      expect(document.activeElement).toBe(root.querySelector('[data-testid="lead"]'));
+      expect(document.activeElement).toBe(root.querySelector('.questions__list'));
       (fixture.nativeElement as HTMLElement).remove();
     });
   });
@@ -930,7 +938,7 @@ describe('QuestionList', () => {
     };
 
     it('a project that needs setup is a Banner row above the cards opening its console checklist (#1545 P2-1)', async () => {
-      const { settle, root } = await render(null);
+      const { settle, root, fixture } = await render(null);
       const body = needsYouBody([needsYouItem(TC, 72)]);
       http.expectOne(NEEDS_YOU_ITEMS_URL).flush({ ...body, projects: [...body.projects, PRIVATE] });
       await settle();
@@ -950,9 +958,7 @@ describe('QuestionList', () => {
       // Above the cards, and counted in the summary line.
       const list = root.querySelector('.questions__list') as HTMLElement;
       expect(row.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(root.querySelector('[data-testid="lead"]')?.textContent).toContain(
-        'Ждут ответа: 1 · проектов: 2',
-      );
+      expect(leadTextOf(fixture)).toContain('Ждут ответа: 1 · проектов: 2');
     });
 
     it('a setup link that is not a github.com page opens the project’s settings instead', async () => {
@@ -990,12 +996,12 @@ describe('QuestionList', () => {
     });
 
     it('when no project needs setup, nothing extra is shown', async () => {
-      const { settle, root } = await render(null);
+      const { settle, root, fixture } = await render(null);
       http.expectOne(NEEDS_YOU_ITEMS_URL).flush(needsYouBody([]));
       await settle();
 
       expect(root.querySelector('[data-testid="project-attention"]')).toBeNull();
-      expect(root.querySelector('[data-testid="lead"]')).toBeNull();
+      expect(leadOf(fixture)).toBeNull();
       expect(root.querySelector('[data-testid="caught-up"]')).not.toBeNull();
     });
 

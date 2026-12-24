@@ -7,7 +7,12 @@ import {
 } from '@console/entities/runner';
 import { TranslocoService } from '@console/shared/i18n';
 import { ConfirmFailure, Sheet } from '@console/shared/ui';
-import { isRunnerScopeFixed, type PendingEnrolmentDto, type RunnerDto } from '@shared/contracts';
+import {
+  isRunnerScopeFixed,
+  type PendingEnrolmentDto,
+  type RunnerDto,
+  type RunnerLastCheckDto,
+} from '@shared/contracts';
 import { firstValueFrom } from 'rxjs';
 import { RunnerCheckDialog, type RunnerCheckData } from './runner-check-dialog';
 import { RunnerProjectsDialog, type RunnerProjectsData } from './runner-projects-dialog';
@@ -15,6 +20,8 @@ import { RunnerProjectsDialog, type RunnerProjectsData } from './runner-projects
 export interface ManagedRunnerTarget {
   readonly accountId: string;
   readonly runner: RunnerDto;
+  /** #1552: why the runner help opened this dialog, shown above it; already translated. */
+  readonly lead?: string;
 }
 
 /** How a revoke ended: the runner as the Worker answered it, or why it was not revoked. */
@@ -71,7 +78,12 @@ export class ManageRunner {
     const ref = this.sheet.open<RunnerDto, RunnerProjectsData>(RunnerProjectsDialog, {
       title: this.t('runners.scope.title'),
       width: 'wide',
-      data: { accountId: target.accountId, runner: target.runner, projects: target.projects },
+      data: {
+        accountId: target.accountId,
+        runner: target.runner,
+        projects: target.projects,
+        ...(target.lead === undefined ? {} : { lead: target.lead }),
+      },
     });
     return (await firstValueFrom(ref.closed)) ?? null;
   }
@@ -80,11 +92,16 @@ export class ManageRunner {
    * The runner check from its card (#1062): the wizard's panel in a sheet that starts the check as it opens. Resolves
    * once the owner closes it; a check changes nothing about the runner, so there is nothing to apply to the list.
    */
-  async check(target: ManagedRunnerTarget): Promise<void> {
+  async check(target: ManagedRunnerTarget & { readonly stored?: RunnerLastCheckDto }): Promise<void> {
     const ref = this.sheet.open<void, RunnerCheckData>(RunnerCheckDialog, {
       title: this.t('runners.check.dialogTitle', { name: target.runner.name }),
       width: 'wide',
-      data: { accountId: target.accountId, runner: target.runner },
+      data: {
+        accountId: target.accountId,
+        runner: target.runner,
+        ...(target.stored === undefined ? {} : { stored: target.stored }),
+        ...(target.lead === undefined ? {} : { lead: target.lead }),
+      },
     });
     await firstValueFrom(ref.closed);
   }

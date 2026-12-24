@@ -150,6 +150,28 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   `sweepLimitReadings` keeps 8 days, a revoke deletes the runner's readings (0066 trigger). `accounts.limit_policy`
   is written only by `AccountsRepo.setLimitPolicy` (compare-and-set on `limit_policy_revision`, audited
   `limit-policy.changed`); the policy only ever lowers a cap and never touches a running job.
+- Files (#1555 slice 1, ADR 0016, threat model `docs/security/1555-file-attachments.md`, migration 0071;
+  `AttachmentsRepo` the only reader and writer of `attachments`, `attachment_links`, `attachment_purges`,
+  `attachment_usage`, `attachment_job_usage`, `attachment_sweeps`; `attachment_account_bytes` written by 0071's triggers alone): bytes in a private R2 bucket (`FILES?: R2Bucket`, absent → limits
+  `enabled: false`, every other route 503 `attachments-off`; the `wrangler.jsonc` binding is its own PR after the owner's
+  setup, runbook «Switching on files»), key `a/<account>/<id>` built by `attachmentObjectKeyOf`, never sent. Routes
+  (`routes/attachments.ts`, matrix rows): upload is create (the size reserved in one INSERT against the file, account,
+  environment and hourly caps) → `PUT parts/:n` (`application/octet-stream`, exact `Content-Length`, streamed through
+  `FixedLengthStream`, never buffered; the one CSRF exception, F10) → complete (R2 complete, 4 KiB `get`, `sniffFile` of
+  `@worker/read-models` decides the type by content; anything else, an SVG/HTML/XML, an image over 50 MP or of unknown
+  size is `application/octet-stream` served as a download), all the owner's; reads (`GET attachments/:id[/content]`,
+  `GET items/:key/attachments`) pass the comments' read row and then the one reader rule in SQL (a refusal is always 404
+  `attachment-not-found`): the account's people, an unsent file only its uploader, a live job only on a runner of the
+  project's own account and never `actions-ephemeral`, chat-only files only to a live `chat` job. Links: the owner via
+  `attachments: [ids]` on `POST items`/`POST items/:key/comments` (in the write's batch; `[files]` is an attachment-only
+  body), the `pm` job only via `POST items/:key/attachments`, any other job 403 `attachment-link-role`. Every R2 call
+  first takes one from the account's UTC-day counter (`attachments-budget` 503); `DELETE` never does and only moves the
+  row to `deleted`; triggers fill `attachment_purges` and `sweepAttachments` (Cron) aborts/deletes in R2, then the purge
+  row, and retires abandoned (24 h, hourly) and expired (daily) files from cursors in `attachment_sweeps`. No statement may
+  read rows that grow with the files ever written (#1577): stored bytes are the per-account counter row (added at the
+  reservation, taken off when the purge row goes), the budget is judged first, lists start from links. A job without
+  `X-Runner-Proxy: stream` gets at most 8 MiB per file (409 `runner-too-old`). `rows-written.spec.ts` holds the D1 cost
+  (≤ 5 rows written per counted write, ≤ 2 per read, and rows read equal with and without thousands of old rows).
 - Account notices (#793, migrations 0050 and 0051, `AccountNoticesRepo` the only reader and writer of
   `account_notices`): the durable record that every owner of an account must be told of something; push is a nudge
   towards it, never the record. A trigger (`project.created` with `all` runners serving, a hosted → subscription save
@@ -180,7 +202,8 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   `isRefusedToJobKind` in `auth/tracker-matrix.ts`, an allow-list, so a new write row stays closed to it). The runner
   launches it with `--permission-mode dontAsk` and Bash allowed for exactly the skill's own commands
   (`CHAT_COMMANDS` in `apps/runner/src/claude/prompts.ts`; a skill change that needs another command changes that list),
-  no setting source (a user-settings rule would add to the list), no subagent and no web tool, and names the skill's file
+  no setting source (a user-settings rule would add to the list) and `--tools Bash,Read` as the whole tool set (`dontAsk`
+  never refuses a tool that asks for no permission, such as `SendMessage`), and names the skill's file
   in the prompt, since the session loads no project skill. `KindLaunch.commands` is required, so a new kind decides it;
   `'undecided'` is today's launch of every other kind (#1567).
   Console (slice 3, `CHAT_TAB_ENABLED = true`): `@console/entities/chat` (`ChatApi` — every answer through the
@@ -1021,6 +1044,26 @@ returns a project to the account default; a saved account default bumps the proj
 refreshes its summary and keeps unsaved edits); page `/settings/runners` in `console-pages-settings` (lazy). The e2e
 stack sets `RUNNER_RELEASE_VERSION`/`RUNNER_MINIMUM_VERSION` (0.3.0/0.2.0) for `runners.e2e.ts`. The runner's own
 paused/usage-limit state is not shown yet: the runner reports none until 2-B.
+Runner help (#1552, UX note on the issue): when no runner takes the account's work, the console says why once per
+state and session. `runnerHelpOf` (`@console/entities/runner`) picks the state in a fixed order over the machines
+(not revoked, not `actions-ephemeral`; any hosted or paused one is healthy): `no-runner` → `outdated` (none on the
+minimum) → `offline` → `sign-in` (online, newest `lastCheck` a `credential-*` failure) → `no-projects`; the subject is
+the most recently seen of the filtered runners. The API adds `RunnerDto.lastCheck` (newest finished check,
+`RunnerChecksRepo.latestFinishedOf`, one query) and `RunnerListDto.pullProjects`; `effectiveRunnerVersionOf` raises a
+stored version below 0.2.0 that declares the smoke check to 0.2.0 on the runner list, `/runner/self` and the limits
+read, for display and advice only, never to authorise or enforce a minimum (the runner reporting its own version is a
+follow-up). The commands are pure strings in
+`runner-help-commands.ts` from contract constants, release and arch checked before they enter one; every block that
+runs `sudo tar` starts with the attestation and checksum (`macVerifyCommandsOf`), and a spec holds it. The shell reads
+only `RunnerHelpEntry` (sidebar row above «Добавить проект», the phone top bar's last action, so it folds after
+Notices and Settings, with no `tcActionAttention`); the controller, dialog
+and `RunnerSetupFlow` (the add-runner composition, shared with Settings › Runners) are `@console/widgets/runner-help`,
+started lazily by `provideRunnerHelp()`. It opens by itself only for an owner, after a successful read, on a quiet page
+(no sheet, no draft, no install card, not `/settings/runners`, `/settings/projects/:slug` or `#add-project`), and
+records the state in `sessionStorage` `tc.runner-help.v1`; the entry records nothing. Sign-in opens `RunnerCheckDialog`
+on the stored check (`flow.review`, starts nothing). E2e specs get `runnerHelp: 'answered'` (every state marked shown)
+unless they opt into `fresh`.
+
 Settings › Team (#688, UX spec on #630): `@console/features/team-config`, page `/settings/projects/:slug/team` in
 `console-pages-settings` (its own lazy chunk, `canDeactivate` "Leave without saving?"). The form edits a complete
 `TeamDraft` (`team-draft.ts`) and turns it into a document only at save (`documentOf`): one `PUT` with `If-Match`,

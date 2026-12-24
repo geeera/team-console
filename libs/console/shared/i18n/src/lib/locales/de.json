@@ -128,8 +128,9 @@
     "title": "Hinweise",
     "loading": "Hinweise werden geladen …",
     "loadFailed": "Hinweise konnten nicht geladen werden. Versuchen Sie es erneut.",
-    "forbidden": "Hinweise sehen nur Kontoinhaber.",
-    "empty": "Keine neuen Hinweise.",
+    "loadFailedTitle": "Hinweise konnten nicht geladen werden",
+    "forbidden": "Hinweise sehen nur Kontoinhaber",
+    "empty": "Keine neuen Hinweise",
     "unread": "Ungelesen",
     "at": "{{day}}, {{time}}",
     "kind": {
@@ -349,9 +350,9 @@
       "thumbAria": "Screen {{i}} von {{n}}: {{caption}}. Öffnen",
       "all": "Alle Screens ({{n}})",
       "none": "Das Team hat diesem Entwurf keine Screens angehängt. Was sich geändert hat, sehen Sie im PR auf GitHub.",
-      "noneNoPr": "Das Team hat diesem Entwurf keine Screens angehängt.",
+      "noneNoPr": "Das Team hat diesem Entwurf keine Screens angehängt",
       "openPr": "PR auf GitHub öffnen",
-      "failed": "Screens konnten nicht geladen werden."
+      "failed": "Screens konnten nicht geladen werden"
     },
     "opensGitHub": "(öffnet in neuem Tab)",
     "openTask": "Aufgabe {{key}} öffnen",
@@ -1555,7 +1556,7 @@
       "loadFailed": "Das Setup konnte nicht geprüft werden",
       "notFound": {
         "title": "Projekt nicht gefunden",
-        "body": "„{{slug}}“ steht nicht in der Projektliste oder ist archiviert."
+        "body": "„{{slug}}“ steht nicht in der Projektliste oder ist archiviert"
       },
       "readyWaiting": {
         "title": "Projekt bereit. Warten auf das erste Ereignis von GitHub",
@@ -1793,7 +1794,7 @@
     },
     "external": "(öffnet GitHub)",
     "batch": {
-      "approve": "Teamempfehlungen freigeben ({{n}})",
+      "approve": "Teamempfehlungen freigeben · {{n}}",
       "approveNone": "Nichts zur Sammelfreigabe",
       "title": "Teamempfehlungen freigeben?",
       "titleAll": "Teamempfehlungen in allen Projekten freigeben?",
@@ -1951,8 +1952,8 @@
     "pick": {
       "title": "Um welche Aufgabe geht es?",
       "find": "Nach Nummer oder Titel suchen",
-      "empty": "Keine offenen Aufgaben.",
-      "none": "Nichts gefunden für „{{q}}“.",
+      "empty": "Keine offenen Aufgaben",
+      "none": "Nichts gefunden für „{{q}}“",
       "loading": "Aufgaben werden geladen …",
       "error": "Die Aufgaben konnten nicht von GitHub geladen werden. Versuchen Sie es erneut.",
       "pending": "wartet auf den PM",
@@ -3125,6 +3126,135 @@
         "passedNoVersion": "Prüfung bestanden: Claude Code startet auf dem Runner.",
         "failed": "Prüfung fehlgeschlagen: {{title}}."
       }
+    },
+    "help": {
+      "later": "Später",
+      "openRunners": "Runner öffnen",
+      "done": "Fertig",
+      "others": {
+        "one": "{{n}} weiterer Runner im Konto — alle auf der Seite „Runner“.",
+        "few": "{{n}} weitere Runner im Konto — alle auf der Seite „Runner“.",
+        "many": "{{n}} weitere Runner im Konto — alle auf der Seite „Runner“.",
+        "other": "{{n}} weitere Runner im Konto — alle auf der Seite „Runner“."
+      },
+      "phoneNote": "Diese Befehle laufen auf dem Computer des Runners „{{name}}“, nicht auf diesem Telefon. Öffnen Sie die Konsole dort oder senden Sie sich die Befehle.",
+      "pollFailing": "Keine Verbindung zur Konsole, neuer Versuch läuft.",
+      "copyAria": "Befehl von Schritt „{{step}}“ kopieren",
+      "region": "Befehl von Schritt „{{step}}“",
+      "copyAriaNote": "Befehl von Schritt „{{step}}“ kopieren: {{note}}",
+      "regionNote": "Befehl von Schritt „{{step}}“: {{note}}",
+      "entry": {
+        "outdated": "Runner aktualisieren",
+        "offline": "Runner offline",
+        "signIn": "Runner braucht Claude-Anmeldung",
+        "noProjects": "Runner hat keine Projekte",
+        "noRunner": "Runner verbinden",
+        "aria": "Runner nicht bereit: {{label}}. Hilfe öffnen"
+      },
+      "outdated": {
+        "title": "Runner „{{name}}“ aktualisieren",
+        "body": "Er läuft mit Version {{version}}; die Konsole braucht mindestens {{minimum}}. Aktualisieren Sie ihn im Terminal auf dem Mac des Runners: etwa fünf Minuten, mit Administratorpasswort.",
+        "why": "Von Hand, weil die Dateien des Runners root gehören: weder der Runner noch ein Auftrag kann sie ersetzen.",
+        "needGh": "Sie brauchen die GitHub CLI (gh). Falls Sie dort noch nicht angemeldet sind, führen Sie einmal gh auth login aus.",
+        "arch": "Prozessor: {{arch}}, laut Runner.",
+        "waiting": "Warten, bis sich der Runner mit Version {{target}} meldet…",
+        "unknownRelease": "Die Konsole kennt die aktuelle Version nicht und kann die Befehle nicht erstellen. Aktualisieren Sie den Runner nach der Anleitung auf {{minimum}} oder neuer.",
+        "runbook": "Anleitung: Runner aktualisieren",
+        "linuxConsole": "Mit dem Befehl der Konsole installiert",
+        "linuxManual": "Von Hand installiert (Container)",
+        "linuxBody": "Er läuft mit Version {{version}}; die Konsole braucht mindestens {{minimum}}. Unter Linux ist eine neue Version ein neues Runner-Image; wie Sie es installieren, hängt von der Einrichtung ab:",
+        "steps": {
+          "download": {
+            "title": "1. Version {{target}} herunterladen und prüfen",
+            "body": "Als Ihr eigener Benutzer, ohne sudo, in einem temporären Ordner. Schritte 1 und 2 im selben Terminalfenster. Es sollten „✓ Verification succeeded!“ und „OK“ erscheinen. Wenn nicht, brechen Sie ab und löschen Sie die Datei."
+          },
+          "unpack": {
+            "title": "2. Über die alte Version entpacken",
+            "body": "Im selben Terminalfenster. Der Befehl prüft die Datei erneut und entpackt sie nur, wenn beide Prüfungen bestehen. Die letzte Zeile sollte {{target}} ausgeben."
+          },
+          "moveService": {
+            "title": "3. Dienst auf die neue Version umstellen",
+            "body": "Version {{version}} startete den Dienst mit node aus Homebrew, die neue mit ihrem eigenen. Der erste Befehl zeigt nur den Plan: ein Schritt, com.team-console.runner.plist schreiben. Der zweite schreibt sie und startet den Dienst neu, damit macOS die Datei neu liest.",
+            "commands": {
+              "plan": "Zuerst der Plan; dieser Befehl ändert nichts:",
+              "apply": "Dann installieren und den Dienst neu starten (macOS braucht die 5 Sekunden Pause dazwischen):",
+              "bootstrap": "Wenn macOS „Bootstrap failed: 5“ meldet, warten Sie ein paar Sekunden und führen Sie dies erneut aus:"
+            }
+          },
+          "restartService": {
+            "title": "3. Dienst neu starten",
+            "body": "Der Dienst startet die neue Version."
+          },
+          "check": {
+            "title": "4. Prüfen",
+            "body": "Die letzte Zeile sollte „Готово: раннер «{{name}}» на связи“ lauten. Wenn nicht, nennt sie, was zu beheben ist."
+          }
+        }
+      },
+      "offline": {
+        "title": "Runner „{{name}}“ ist offline",
+        "titleNever": "Runner „{{name}}“ hat sich noch nie gemeldet",
+        "since": "Zuletzt gesehen {{ago}} ({{day}}, {{time}}). Bis dahin warten Aufträge in der Warteschlange.",
+        "sinceNever": "Verbunden am {{day}}, {{time}}, hat sich aber nie gemeldet.",
+        "reasonsMac": "Meist einer von drei Gründen: Der Mac schläft oder ist aus; der Dienst des Runners ist gestoppt; der Mac hat kein Netz.",
+        "reasonsLinux": "Meist einer von drei Gründen: Die Maschine ist aus oder startet neu; der Dienst ist gestoppt; kein Netz.",
+        "waiting": "Sobald sich der Runner meldet, sehen Sie es hier.",
+        "steps": {
+          "status": {
+            "title": "1. Dienst prüfen",
+            "body": "„state = running“ heißt, er läuft. „Could not find service“ heißt, er ist nicht geladen: Nutzen Sie in Schritt 3 den zweiten Befehl."
+          },
+          "statusLinux": {
+            "body": "„active (running)“ heißt, er läuft. „inactive“ oder „failed“ heißt, er ist gestoppt: Starten Sie ihn in Schritt 3 neu."
+          },
+          "log": {
+            "title": "2. Ende des Protokolls lesen",
+            "body": "Die letzten Zeilen nennen meist die Ursache."
+          },
+          "restartService": {
+            "title": "3. Dienst neu starten",
+            "body": "Der Dienst startet neu, und der Runner meldet sich innerhalb einer Minute.",
+            "commands": {
+              "kickstart": "Wenn der Dienst geladen ist:",
+              "bootstrap": "Wenn Schritt 1 „Could not find service“ meldete:"
+            }
+          },
+          "check": {
+            "title": "4. Prüfen",
+            "body": "Die letzte Zeile sollte „Готово: раннер «{{name}}» на связи“ lauten. Wenn nicht, nennt sie, was zu beheben ist."
+          }
+        }
+      },
+      "silent": {
+        "title": "Der Runner hat sich noch nicht gemeldet",
+        "body": "Sehen Sie sich die Ausgabe des letzten Befehls und das Dienstprotokoll an. Die Konsole prüft nicht mehr von selbst — drücken Sie „Erneut prüfen“, sobald der Runner neu gestartet ist."
+      },
+      "fixed": {
+        "title": "Runner „{{name}}“ ist bereit",
+        "body": "Er ist online und kann Aufträge annehmen.",
+        "bodyVersion": "Er ist mit Version {{version}} online und kann Aufträge annehmen.",
+        "bodyVersionAtLeast": "Er ist mit Version {{version}} oder neuer online und kann Aufträge annehmen."
+      },
+      "noRunner": {
+        "lead": "In diesem Konto gibt es keinen Runner, daher laufen keine Aufträge. Verbinden Sie eine Maschine — das dauert ein paar Minuten."
+      },
+      "signIn": {
+        "lead": "Runner „{{name}}“ ist online, aber seine letzte Prüfung fand keine Claude-Anmeldung."
+      },
+      "noProjects": {
+        "lead": "Runner „{{name}}“ ist online, nimmt aber kein Projekt an. Wählen Sie seine Projekte.",
+        "d3": "Runner „{{name}}“ nimmt keine Projekte anderer Kontoinhaber an. Details auf der Seite „Runner“."
+      },
+      "changed": {
+        "title": "Jetzt etwas anderes: {{label}}",
+        "body": "Dieser Zustand hat ein eigenes Hilfefenster.",
+        "open": "Öffnen"
+      },
+      "live": {
+        "fixed": "Runner {{name}} ist bereit für Aufträge.",
+        "changed": "Jetzt etwas anderes: {{label}}.",
+        "silent": "Der Runner hat sich noch nicht gemeldet."
+      }
     }
   },
   "jobs": {
@@ -3433,7 +3563,7 @@
       "back": "Zum aktuellen Lauf",
       "latest": "Das ist der letzte Lauf des Projekts.",
       "noEnding": "Wie ein Lauf endete, wird nur für den letzten festgehalten.",
-      "notFound": "Diesen Lauf gibt es in dem Projekt nicht.",
+      "notFound": "Diesen Lauf gibt es in dem Projekt nicht",
       "tasks": "Aufgaben des Laufs"
     },
     "watch": {
@@ -3640,7 +3770,7 @@
       "slow": "Team wird noch geladen",
       "failTitle": "Team nicht geladen",
       "fail": "Die Einstellungen auf dem Server sind intakt. Prüfen Sie das Netz und versuchen Sie es erneut.",
-      "notFound": "Dieses Projekt gibt es nicht oder Sie haben keinen Zugriff darauf."
+      "notFound": "Dieses Projekt gibt es nicht oder Sie haben keinen Zugriff darauf"
     },
     "preset": {
       "economy": "Sparsam",
@@ -3911,7 +4041,7 @@
       "loading": "Verlauf wird geladen",
       "failedTitle": "Verlauf nicht geladen",
       "failed": "Die Einstellungen auf der Seite sind aktuell; nur die Revisionsliste konnte nicht geladen werden.",
-      "empty": "Noch keine Änderungen.",
+      "empty": "Noch keine Änderungen",
       "back": "Verlauf",
       "revision": "Revision {{n}}",
       "revisionLoading": "Revision {{n}} wird geladen",
@@ -4150,7 +4280,7 @@
       "copyAria": "Datei team-console-runner.yml kopieren",
       "create": "Datei auf GitHub anlegen",
       "protected": "Ist der Branch {{branch}} geschützt, schlägt GitHub vor, einen Branch und einen PR anzulegen – mergen Sie ihn.",
-      "err": "Die Datei konnte nicht geladen werden.",
+      "err": "Die Datei konnte nicht geladen werden",
       "blob": "Datei auf GitHub ansehen",
       "misconfigured": "Die Konsole kann die Datei derzeit nicht erstellen: Der Fehler liegt bei uns, Ihr Repository ist in Ordnung. Versuchen Sie es später erneut."
     },
@@ -5133,7 +5263,6 @@
       "sr": "Woche auf {{runner}}: Spitze im 5-Stunden-Fenster {{peak}} am {{day}}; Wochenfenster von {{from}} bis {{to}}.",
       "srSpend": "Kosten von {{runner}} in 7 Tagen: {{total}}.",
       "table": "Als Tabelle",
-      "chart": "Als Diagramm",
       "statusStrip": "Zustand pro Tag"
     },
     "table": {
@@ -5409,7 +5538,7 @@
       },
       "showSkipped": "Kommentare anzeigen ({{n}})",
       "addProject": "{{name}} übernehmen",
-      "ownerOnly": "Nur der Inhaber des Kontos kann übernehmen."
+      "ownerOnly": "Nur der Inhaber des Kontos kann übernehmen"
     },
     "redacted": "[Geheimnis verborgen]",
     "redactedSr": "Geheimnis verborgen",

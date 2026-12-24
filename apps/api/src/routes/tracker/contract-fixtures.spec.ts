@@ -1,4 +1,10 @@
 import asksCreated from '../../../fixtures/tracker/asks.created.json';
+import attachmentsGet from '../../../fixtures/tracker/attachments.get.json';
+import attachmentsLinkRole from '../../../fixtures/tracker/attachments.link-role.json';
+import attachmentsLinked from '../../../fixtures/tracker/attachments.linked.json';
+import attachmentsList from '../../../fixtures/tracker/attachments.list.json';
+import attachmentsNotFound from '../../../fixtures/tracker/attachments.not-found.json';
+import commentsAttachmentLinkRole from '../../../fixtures/tracker/comments.attachment-link-role.json';
 import cancelCancelled from '../../../fixtures/tracker/cancel.cancelled.json';
 import cancelNotCancellable from '../../../fixtures/tracker/cancel.not-cancellable.json';
 import cancelOwnerOnly from '../../../fixtures/tracker/cancel.owner-only.json';
@@ -109,6 +115,7 @@ import {
   type SeededProject,
 } from '../../testing/tracker-kit';
 import { seedDesignRevision, seedRunningDesignerJob } from '../../testing/design-revision-kit';
+import { linkToChat, pngOf, resetFileCounters, uploadFile } from '../../testing/attachment-kit';
 
 /*
  * #445: the contract fixtures the plugin's console client is tested against (architect note on #436 §5): one request
@@ -156,6 +163,8 @@ type Setup = (project: SeededProject) => Promise<{
   readonly otherJobId?: string;
   /** #1172: the design revision a path's `{revision}` names. */
   readonly revision?: string;
+  /** #1555: the file a path's or a body's `{attachment}` names. */
+  readonly attachment?: string;
 } | void>;
 
 /** Pull request 57 open at a fixed head, and a claimed `slot-qa` job (the orchestrator) to request its reviews. */
@@ -366,7 +375,41 @@ const seedOptionCard =
     }
   };
 
+/**
+ * #1555: TC-1 with a screenshot the owner sent on it, and a claimed `slot-dev` job (the orchestrator) of the project;
+ * `sent: false` leaves the screenshot unsent, which no job reads.
+ */
+const seedFiles =
+  (options: { sent: boolean; kind?: string; chat?: boolean } = { sent: true }): Setup =>
+  async (project) => {
+    await resetFileCounters();
+    const { path } = await seedItem(project, { title: 'Login page is blank', kind: 'bug' });
+    const file = await uploadFile(project.slug, pngOf(), { name: 'Снимок экрана.png' });
+    if (options.chat === true) {
+      await linkToChat(project.slug, file.id);
+    } else if (options.sent) {
+      const linked = await send('POST', `${path}/attachments`, { ids: [file.id] });
+      if (linked.status !== 200) {
+        throw new Error(`linking the screenshot answered ${String(linked.status)}`);
+      }
+    }
+    return {
+      jobId: (await seedClaimedJob(project.slug, options.kind ?? 'slot-dev')).jobId,
+      attachment: file.id,
+    };
+  };
+
 const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
+  // #1555: the job-facing reads of files and the PM's carry-over of a chat file to a task.
+  'attachments.list': [attachmentsList, seedFiles()],
+  'attachments.get': [attachmentsGet, seedFiles()],
+  'attachments.not-found': [attachmentsNotFound, seedFiles({ sent: false })],
+  'attachments.linked': [attachmentsLinked, seedFiles({ sent: false, kind: 'chat', chat: true })],
+  'attachments.link-role': [attachmentsLinkRole, seedFiles()],
+  'comments.attachment-link-role': [
+    commentsAttachmentLinkRole,
+    seedFiles({ sent: false, kind: 'chat', chat: true }),
+  ],
   'items.list': [
     itemsList,
     async (project) => {
@@ -692,6 +735,7 @@ describe('the tracker contract fixtures (#445, #611)', () => {
     const routes = new Set(Object.values(SETUPS).map(([fixture]) => fixture.route));
     expect([...routes].sort()).toEqual([
       'DELETE /api/v1/projects/:slug/items/:key/links/:kind/:target',
+      'GET /api/v1/projects/:slug/attachments/:id',
       'GET /api/v1/projects/:slug/chat/unanswered',
       'GET /api/v1/projects/:slug/decisions',
       'GET /api/v1/projects/:slug/designs/:issue/revisions/:id',
@@ -699,6 +743,7 @@ describe('the tracker contract fixtures (#445, #611)', () => {
       'GET /api/v1/projects/:slug/items',
       'GET /api/v1/projects/:slug/items/:key',
       'GET /api/v1/projects/:slug/items/:key/asks',
+      'GET /api/v1/projects/:slug/items/:key/attachments',
       'GET /api/v1/projects/:slug/items/:key/comments',
       'GET /api/v1/projects/:slug/items/:key/decisions',
       'GET /api/v1/projects/:slug/items/:key/events',
@@ -717,6 +762,7 @@ describe('the tracker contract fixtures (#445, #611)', () => {
       'POST /api/v1/projects/:slug/designs/:issue/revisions/:id/outcome',
       'POST /api/v1/projects/:slug/items',
       'POST /api/v1/projects/:slug/items/:key/asks',
+      'POST /api/v1/projects/:slug/items/:key/attachments',
       'POST /api/v1/projects/:slug/items/:key/comments',
       'POST /api/v1/projects/:slug/items/:key/decisions',
       'POST /api/v1/projects/:slug/items/:key/pr-links',
@@ -743,11 +789,17 @@ describe('the tracker contract fixtures (#445, #611)', () => {
     const path = toProject(fixture.request.path, named)
       .replace('{job}', seeded.pathJobId ?? seeded.jobId ?? '')
       .replace('{other}', seeded.otherJobId ?? '')
-      .replace('{revision}', seeded.revision ?? '');
+      .replace('{revision}', seeded.revision ?? '')
+      .replace('{attachment}', seeded.attachment ?? '');
     const body =
       fixture.request.body === undefined
         ? undefined
-        : JSON.parse(toProject(JSON.stringify(fixture.request.body), named));
+        : JSON.parse(
+            toProject(JSON.stringify(fixture.request.body), named).replace(
+              '{attachment}',
+              seeded.attachment ?? '',
+            ),
+          );
     // GitHub has the pull request a pr-link fixture names, with the fixture's branch (#529).
     const link = body as { number?: unknown; headRef?: unknown } | undefined;
     const { github } = pullRequestsGitHub((number) =>

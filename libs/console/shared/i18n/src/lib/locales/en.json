@@ -128,8 +128,9 @@
     "title": "Notices",
     "loading": "Loading notices…",
     "loadFailed": "Could not load notices. Try again.",
-    "forbidden": "Only account owners see notices.",
-    "empty": "No new notices.",
+    "loadFailedTitle": "Could not load notices",
+    "forbidden": "Only account owners see notices",
+    "empty": "No new notices",
     "unread": "Unread",
     "at": "{{day}}, {{time}}",
     "kind": {
@@ -349,9 +350,9 @@
       "thumbAria": "Screen {{i}} of {{n}}: {{caption}}. Open",
       "all": "All screens ({{n}})",
       "none": "The team attached no screens to this design. See what changed in the PR on GitHub.",
-      "noneNoPr": "The team attached no screens to this design.",
+      "noneNoPr": "The team attached no screens to this design",
       "openPr": "Open the PR on GitHub",
-      "failed": "Couldn't load the screens."
+      "failed": "Couldn't load the screens"
     },
     "opensGitHub": "(opens in a new tab)",
     "openTask": "Open task {{key}}",
@@ -1555,7 +1556,7 @@
       "loadFailed": "Couldn’t check the setup",
       "notFound": {
         "title": "Project not found",
-        "body": "“{{slug}}” isn’t on the project list, or it is archived."
+        "body": "“{{slug}}” isn’t on the project list, or it is archived"
       },
       "readyWaiting": {
         "title": "Project ready. Waiting for the first event from GitHub",
@@ -1793,7 +1794,7 @@
     },
     "external": "(opens GitHub)",
     "batch": {
-      "approve": "Approve team recommendations ({{n}})",
+      "approve": "Approve team recommendations · {{n}}",
       "approveNone": "Nothing can be approved in a batch",
       "title": "Approve team recommendations?",
       "titleAll": "Approve team recommendations in every project?",
@@ -1951,8 +1952,8 @@
     "pick": {
       "title": "Which issue is it about?",
       "find": "Find by number or title",
-      "empty": "No open issues.",
-      "none": "Nothing matches “{{q}}”.",
+      "empty": "No open issues",
+      "none": "Nothing matches “{{q}}”",
       "loading": "Loading issues…",
       "error": "Couldn't load the issues from GitHub. Try again.",
       "pending": "waiting for the PM",
@@ -3125,6 +3126,135 @@
         "passedNoVersion": "Check passed: Claude Code starts on the runner.",
         "failed": "Check failed: {{title}}."
       }
+    },
+    "help": {
+      "later": "Later",
+      "openRunners": "Open Runners",
+      "done": "Done",
+      "others": {
+        "one": "{{n}} more runner in this account — see the Runners page.",
+        "few": "{{n}} more runners in this account — see the Runners page.",
+        "many": "{{n}} more runners in this account — see the Runners page.",
+        "other": "{{n}} more runners in this account — see the Runners page."
+      },
+      "phoneNote": "These commands run on the runner's computer, «{{name}}», not on this phone. Open the console there or send them to yourself.",
+      "pollFailing": "Can't reach the console, retrying.",
+      "copyAria": "Copy the command of step «{{step}}»",
+      "region": "Command of step «{{step}}»",
+      "copyAriaNote": "Copy the command of step «{{step}}»: {{note}}",
+      "regionNote": "Command of step «{{step}}»: {{note}}",
+      "entry": {
+        "outdated": "Update the runner",
+        "offline": "Runner offline",
+        "signIn": "Runner needs Claude sign-in",
+        "noProjects": "Runner has no projects",
+        "noRunner": "Connect a runner",
+        "aria": "Runner not ready: {{label}}. Open help"
+      },
+      "outdated": {
+        "title": "Update runner «{{name}}»",
+        "body": "It runs version {{version}}; the console needs {{minimum}} or later. Update it in Terminal on the runner's Mac: about five minutes, with an administrator password.",
+        "why": "By hand because the runner's files belong to root: neither the runner nor a job can replace them.",
+        "needGh": "You need the GitHub CLI (gh). If you haven't signed in to it yet, run gh auth login once.",
+        "arch": "Processor: {{arch}}, as the runner reported.",
+        "waiting": "Waiting for the runner to report in with version {{target}}…",
+        "unknownRelease": "The console doesn't know the current release, so it can't build the commands. Update the runner to {{minimum}} or later with the guide.",
+        "runbook": "Guide: updating the runner",
+        "linuxConsole": "Installed with the console's command",
+        "linuxManual": "Installed by hand (container)",
+        "linuxBody": "It runs version {{version}}; the console needs {{minimum}} or later. On Linux a new version is a new runner image; how to install it depends on how you set it up:",
+        "steps": {
+          "download": {
+            "title": "1. Download and verify release {{target}}",
+            "body": "As your own user, no sudo, in a temporary folder. Run steps 1 and 2 in the same Terminal window. You should see \"✓ Verification succeeded!\" and \"OK\". If not, stop and delete the file."
+          },
+          "unpack": {
+            "title": "2. Unpack it over the old version",
+            "body": "In the same Terminal window. The command checks the file again and unpacks it only if both checks pass. The last line should print {{target}}."
+          },
+          "moveService": {
+            "title": "3. Move the service to the new version",
+            "body": "Version {{version}} started the service with Homebrew's node; the new one uses its own. The first command only shows the plan: one step, writing com.team-console.runner.plist. The second writes it and restarts the service so macOS rereads the file.",
+            "commands": {
+              "plan": "First the plan; this command changes nothing:",
+              "apply": "Then install and restart the service (macOS needs the 5-second pause in between):",
+              "bootstrap": "If macOS answered \"Bootstrap failed: 5\", wait a few seconds and run this again:"
+            }
+          },
+          "restartService": {
+            "title": "3. Restart the service",
+            "body": "The service starts the new version."
+          },
+          "check": {
+            "title": "4. Check",
+            "body": "The last line should read «Готово: раннер «{{name}}» на связи». If not, it names what to fix."
+          }
+        }
+      },
+      "offline": {
+        "title": "Runner «{{name}}» is offline",
+        "titleNever": "Runner «{{name}}» hasn't reported in yet",
+        "since": "Last seen {{ago}} ({{day}}, {{time}}). Jobs wait in the queue meanwhile.",
+        "sinceNever": "Connected {{day}}, {{time}}, but has never reported in.",
+        "reasonsMac": "Usually one of three: the Mac is asleep or off; the runner's service stopped; the Mac has no network.",
+        "reasonsLinux": "Usually one of three: the machine is off or restarting; the service stopped; no network.",
+        "waiting": "As soon as the runner reports in, you'll see it here.",
+        "steps": {
+          "status": {
+            "title": "1. Check the service",
+            "body": "\"state = running\" means it runs. \"Could not find service\" means it isn't loaded: use the second command in step 3."
+          },
+          "statusLinux": {
+            "body": "\"active (running)\" means it runs. \"inactive\" or \"failed\" means it stopped: restart it in step 3."
+          },
+          "log": {
+            "title": "2. Read the end of the log",
+            "body": "The last lines usually name the cause."
+          },
+          "restartService": {
+            "title": "3. Restart the service",
+            "body": "The service starts again, and the runner reports in within a minute.",
+            "commands": {
+              "kickstart": "If the service is loaded:",
+              "bootstrap": "If step 1 said \"Could not find service\":"
+            }
+          },
+          "check": {
+            "title": "4. Check",
+            "body": "The last line should read «Готово: раннер «{{name}}» на связи». If not, it names what to fix."
+          }
+        }
+      },
+      "silent": {
+        "title": "The runner hasn't reported in yet",
+        "body": "Look at the last command's output and the service log. The console has stopped checking on its own — press \"Check again\" once the runner has restarted."
+      },
+      "fixed": {
+        "title": "Runner «{{name}}» is ready",
+        "body": "It's online and can take jobs.",
+        "bodyVersion": "It's online with version {{version}} and can take jobs.",
+        "bodyVersionAtLeast": "It's online with version {{version}} or later and can take jobs."
+      },
+      "noRunner": {
+        "lead": "There's no runner in this account, so jobs don't run. Connect a machine — it takes a few minutes."
+      },
+      "signIn": {
+        "lead": "Runner «{{name}}» is online, but its last check found no Claude sign-in."
+      },
+      "noProjects": {
+        "lead": "Runner «{{name}}» is online but takes no project. Choose its projects.",
+        "d3": "Runner «{{name}}» doesn't take other owners' projects. See the Runners page."
+      },
+      "changed": {
+        "title": "Something else now: {{label}}",
+        "body": "This state has its own help window.",
+        "open": "Open"
+      },
+      "live": {
+        "fixed": "Runner {{name}} is ready for jobs.",
+        "changed": "Something else now: {{label}}.",
+        "silent": "The runner hasn't reported in yet."
+      }
     }
   },
   "jobs": {
@@ -3433,7 +3563,7 @@
       "back": "Back to the current run",
       "latest": "This is the project's latest run.",
       "noEnding": "How a run ended is recorded for the latest one only.",
-      "notFound": "This project has no such run.",
+      "notFound": "This project has no such run",
       "tasks": "Tasks of the run"
     },
     "watch": {
@@ -3640,7 +3770,7 @@
       "slow": "Still loading the team setup",
       "failTitle": "Team setup did not load",
       "fail": "The setup on the server is fine. Check the network and try again.",
-      "notFound": "There is no such project, or you cannot reach it."
+      "notFound": "There is no such project, or you cannot reach it"
     },
     "preset": {
       "economy": "Economy",
@@ -3911,7 +4041,7 @@
       "loading": "Loading the history",
       "failedTitle": "History did not load",
       "failed": "The settings on the page are current; only the list of revisions did not load.",
-      "empty": "No changes yet.",
+      "empty": "No changes yet",
       "back": "History",
       "revision": "Revision {{n}}",
       "revisionLoading": "Loading revision {{n}}",
@@ -4150,7 +4280,7 @@
       "copyAria": "Copy the team-console-runner.yml file",
       "create": "Create the file on GitHub",
       "protected": "If {{branch}} is protected, GitHub offers to create a branch and a PR; merge it.",
-      "err": "The file didn't load.",
+      "err": "The file didn't load",
       "blob": "View the file on GitHub",
       "misconfigured": "The console can't build the file right now. The problem is on our side; your repository is fine. Try again later."
     },
@@ -5133,7 +5263,6 @@
       "sr": "Week on {{runner}}: 5-hour peak {{peak}} on {{day}}; weekly from {{from}} to {{to}}.",
       "srSpend": "{{runner}} spend over 7 days: {{total}}.",
       "table": "As a table",
-      "chart": "As a chart",
       "statusStrip": "State by day"
     },
     "table": {
@@ -5409,7 +5538,7 @@
       },
       "showSkipped": "Show comments ({{n}})",
       "addProject": "Import {{name}}",
-      "ownerOnly": "Only the account owner can import."
+      "ownerOnly": "Only the account owner can import"
     },
     "redacted": "[secret hidden]",
     "redactedSr": "secret hidden",

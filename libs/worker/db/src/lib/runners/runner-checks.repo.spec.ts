@@ -154,6 +154,69 @@ describe('RunnerChecksRepo', () => {
   });
 });
 
+describe('RunnerChecksRepo.latestFinishedOf (#1552)', () => {
+  const repo = new RunnerChecksRepo(env.DB);
+
+  async function insertCheck(
+    account: string,
+    runner: string,
+    row: { state: 'passed' | 'failed' | 'queued'; at: string; reason?: string },
+  ): Promise<string> {
+    const id = ulid('RCK');
+    const finished = row.state === 'queued' ? null : row.at;
+    await env.DB.prepare(
+      `INSERT INTO runner_checks (id, account_id, runner_id, kind, requested_by, state, reason, claude_version,
+         created_at, picked_at, finished_at)
+       VALUES (?1, ?2, ?3, 'smoke', 'owner', ?4, ?5, ?6, ?7, ?8, ?9)`,
+    )
+      .bind(
+        id,
+        account,
+        runner,
+        row.state,
+        row.state === 'failed' ? (row.reason ?? 'timeout') : null,
+        row.state === 'passed' ? '2.1.3' : null,
+        row.at,
+        row.state === 'queued' ? null : row.at,
+        finished,
+      )
+      .run();
+    return id;
+  }
+
+  it('answers each runner’s newest finished check of the account, in one read, never a live one', async () => {
+    const { account, runner } = await seedRunner();
+    const other = await seedRunner({ account });
+    const quiet = await seedRunner({ account });
+    await insertCheck(account, runner, { state: 'passed', at: ago(600) });
+    const newest = await insertCheck(account, runner, {
+      state: 'failed',
+      at: ago(60),
+      reason: 'credential-missing',
+    });
+    const otherNewest = await insertCheck(account, other.runner, { state: 'passed', at: ago(30) });
+    // A queued check is in flight, not finished: the runner's last finished one still answers.
+    await insertCheck(account, other.runner, { state: 'queued', at: ago(1) });
+    const rows = await repo.latestFinishedOf(account);
+    expect(rows.map((row) => [row.runnerId, row.id, row.state, row.reason])).toEqual(
+      [
+        [runner, newest, 'failed', 'credential-missing'],
+        [other.runner, otherNewest, 'passed', null],
+      ].sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+    );
+    expect(rows.some((row) => row.runnerId === quiet.runner)).toBe(false);
+    expect((await repo.latestFinishedOf(account, other.runner)).map((row) => row.id)).toEqual([otherNewest]);
+  });
+
+  it('never answers another account’s checks', async () => {
+    const mine = await seedRunner();
+    const theirs = await seedRunner();
+    await insertCheck(theirs.account, theirs.runner, { state: 'failed', at: ago(5), reason: 'timeout' });
+    expect(await repo.latestFinishedOf(mine.account)).toEqual([]);
+    expect(await repo.latestFinishedOf(mine.account, theirs.runner)).toEqual([]);
+  });
+});
+
 describe('RunnersRepo.setChecks (S1)', () => {
   const runners = new RunnersRepo(env.DB);
 

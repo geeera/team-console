@@ -1,7 +1,11 @@
 import { booleanAttribute, ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { Spinner } from '../spinner/spinner';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger';
+/**
+ * `danger` is the filled confirm of a destructive sheet; `danger-outline` (#1549) is the in-page action that opens
+ * such a sheet («Отозвать»): surface ground, danger words and edge, so it never outweighs the actions beside it.
+ */
+export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger' | 'danger-outline';
 export type ButtonSize = 'sm' | 'md';
 
 /**
@@ -29,6 +33,7 @@ export type ButtonSize = 'sm' | 'md';
     '[class.tc-button--secondary]': 'variant() === "secondary"',
     '[class.tc-button--quiet]': 'variant() === "quiet"',
     '[class.tc-button--danger]': 'variant() === "danger"',
+    '[class.tc-button--danger-outline]': 'variant() === "danger-outline"',
     '[class.tc-button--sm]': 'size() === "sm"',
     '[class.tc-button--block]': 'block()',
     '[class.tc-button--wrap]': 'wrap()',

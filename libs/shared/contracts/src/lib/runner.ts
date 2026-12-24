@@ -389,6 +389,21 @@ export interface RunnerDto extends RunnerProjectScopeDto {
    * or as the runner's enroller (rows from before migration 0036 that 0048 could not attribute). A count, no slugs.
    */
   readonly unattributedProjects: number;
+  /**
+   * #1552: the runner's newest finished check (advisory, never an authorisation), so the console can tell a runner whose
+   * Claude sign-in failed. `null` when it never finished one; absent from an API older than #1552.
+   */
+  readonly lastCheck?: RunnerLastCheckDto | null;
+}
+
+/**
+ * A finished runner check as the runner list carries it (#1552): its outcome and when, nothing the runner sent beside
+ * the reason code. `reason` is a stored reason from the API; a console reads an unknown code as unknown.
+ */
+export interface RunnerLastCheckDto {
+  readonly state: 'passed' | 'failed';
+  readonly reason: string | null;
+  readonly finishedAt: string;
 }
 
 /**
@@ -410,6 +425,11 @@ export interface RunnerListDto {
   readonly pendingEnrolments: readonly PendingEnrolmentDto[];
   /** The release the environment names (`GET /runner/release`'s answer), for Settings › Runners. */
   readonly release: RunnerReleaseDto;
+  /**
+   * #1552: how many active projects of the account a runner must serve (`dispatch = 'pull'`), so the console never
+   * asks for a runner an Actions-only account does not need. Absent from an API older than #1552.
+   */
+  readonly pullProjects?: number;
 }
 
 /** `GET /api/v1/runner/release`: the release the console names; the runner verifies it against its own trust root. */
@@ -678,6 +698,34 @@ export function isRunnerVersionBelow(version: string, minimum: string | null): b
   return order === null || order < 0;
 }
 
+/**
+ * The first release whose claim declares the smoke check (#1059) and that has `self-check` (#634 PR 4): 0.1.0 has
+ * neither. `runners.version` is written at enrolment only, so a runner updated by hand still shows its enrolment
+ * version (#1552); its declaration says it runs this release or a later one. The one threshold for both, so the
+ * console's inferred version and the help's `self-check` step cannot disagree.
+ */
+export const RUNNER_SMOKE_CHECK_SINCE = '0.2.0';
+
+/**
+ * The version the console shows for a runner (#1552): the stored one, raised to `RUNNER_SMOKE_CHECK_SINCE` when it is
+ * below that and the runner declares the smoke check. A label that is not SemVer is kept as it is.
+ *
+ * Inferred from what the runner itself declares, so it can outlive a downgrade (a declaration the runner no longer
+ * makes is not seen until its next claim) and proves nothing. For display and advice only (`belowMinimum`, the runner
+ * help, `reports` on «Лимиты»): never authorise with it and never enforce a minimum with it. The claim, placement and
+ * every admission never read it.
+ */
+export function effectiveRunnerVersionOf(
+  version: string,
+  capabilities: Pick<RunnerCapabilitiesDto, 'checks'>,
+): string {
+  if (capabilities.checks?.includes('smoke') !== true) {
+    return version;
+  }
+  const order = compareRunnerVersions(version, RUNNER_SMOKE_CHECK_SINCE);
+  return order !== null && order < 0 ? RUNNER_SMOKE_CHECK_SINCE : version;
+}
+
 /** The runner binary's name on the customer's host (ADR 0008 "Runner, installer and hosted dispatch"). */
 export const RUNNER_BINARY = 'team-console-runner';
 
@@ -781,6 +829,22 @@ export function isRunnerSelfDto(value: unknown): value is RunnerSelfDto {
   );
 }
 
+/** Any reason code's shape: a short kebab-case word, so a newer API's code is read as unknown, never refused. */
+const REASON_CODE = /^[a-z][a-z0-9-]{0,63}$/;
+
+export function isRunnerLastCheckDto(value: unknown): value is RunnerLastCheckDto {
+  return (
+    isRecord(value) &&
+    (value['state'] === 'passed' || value['state'] === 'failed') &&
+    (value['reason'] === null
+      ? value['state'] === 'passed'
+      : value['state'] === 'failed' &&
+        typeof value['reason'] === 'string' &&
+        REASON_CODE.test(value['reason'])) &&
+    isTimestamp(value['finishedAt'])
+  );
+}
+
 function isRunnerPauseDto(value: unknown): value is RunnerPauseDto {
   return isRecord(value) && isRunnerPauseReason(value['reason']) && isTimestamp(value['until']);
 }
@@ -820,7 +884,8 @@ export function isRunnerDto(value: unknown): value is RunnerDto {
     isNullable(value['enrolledByName'], isDisplayName) &&
     isRunnerEnrollerState(value['enroller']) &&
     typeof value['canWiden'] === 'boolean' &&
-    isCount(value['unattributedProjects'])
+    isCount(value['unattributedProjects']) &&
+    (value['lastCheck'] === undefined || isNullable(value['lastCheck'], isRunnerLastCheckDto))
   );
 }
 
@@ -842,7 +907,8 @@ export function isRunnerListDto(value: unknown): value is RunnerListDto {
     value['runners'].every(isRunnerDto) &&
     Array.isArray(value['pendingEnrolments']) &&
     value['pendingEnrolments'].every(isPendingEnrolmentDto) &&
-    isRunnerReleaseDto(value['release'])
+    isRunnerReleaseDto(value['release']) &&
+    (value['pullProjects'] === undefined || isCount(value['pullProjects']))
   );
 }
 

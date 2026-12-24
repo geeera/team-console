@@ -100,7 +100,8 @@
     >
   </tc-state-block>
   } @else {
-  <ul class="tc-grid">
+  <!-- #1549: a lone runner card fills the row and lays itself out in two columns there. -->
+  <ul class="tc-grid tc-grid--fit">
     @for (runner of runners(); track runner.runnerId) {
     <li><tc-runner-limits-card [runner]="runner" [now]="now()" /></li>
     }

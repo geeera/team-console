@@ -22,6 +22,8 @@ export interface RunnerProjectsData {
   readonly accountId: string;
   readonly runner: RunnerDto;
   readonly projects: readonly RunnerProjectOption[];
+  /** #1552: why the runner help opened the picker, shown above it; already translated. */
+  readonly lead?: string;
 }
 
 let nextFormId = 0;
@@ -42,6 +44,9 @@ let nextFormId = 0;
   imports: [Banner, Button, Icon, RunnerScopePicker, SheetFooter, TranslocoPipe],
   template: `
     <form class="runner-projects-form" [id]="formId" (submit)="submit($event)" novalidate>
+      @if (data.lead; as lead) {
+        <p class="runner-projects-form__note" data-testid="runner-projects-lead">{{ lead }}</p>
+      }
       @if (showsEnrollerNote()) {
         <p class="runner-projects-form__note" data-testid="runner-projects-enroller-only">
           {{ 'runners.err.enrollerOnly' | transloco }}

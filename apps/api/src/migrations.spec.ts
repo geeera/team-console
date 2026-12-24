@@ -27,6 +27,13 @@ describe('migrations on a fresh D1', () => {
       'account_push_sends',
       'accounts',
       'asks',
+      'attachment_account_bytes',
+      'attachment_job_usage',
+      'attachment_links',
+      'attachment_purges',
+      'attachment_sweeps',
+      'attachment_usage',
+      'attachments',
       'audit_events',
       'chat_messages',
       'comments',
@@ -158,6 +165,7 @@ describe('migrations on a fresh D1', () => {
       '0068_decision_log.sql',
       '0069_decision_log_hardening.sql',
       '0070_decision_log_edits_newest.sql',
+      '0071_attachments.sql',
     ]);
   });
 
