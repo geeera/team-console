@@ -2,10 +2,11 @@ import type { Locator, Page } from '@playwright/test';
 import type { NeedsYouDto, OverviewDto, SprintDto } from '@shared/contracts';
 import { contextDay } from './support/dates';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
+import { tokenPx } from './support/geometry';
 import { ru } from './support/i18n';
 import { apiClient, seed, seedFakeRunLog } from './support/stack';
 import { rewriteJson } from './support/route-body';
-import { EPSILON_PX } from './support/tap-target';
+import { controlPxFor, EPSILON_PX, meetsMinTap } from './support/tap-target';
 
 /**
  * All projects (#27): one tile per active project from one request — team state, sprint and demo day, done / total
@@ -82,6 +83,23 @@ test.describe('with two active projects', () => {
       'https://github.com/geeera/private-product/blob/HEAD/.product-team/owner-checklist.md',
     );
     await expect(ppSetup).toHaveAttribute('target', '_blank');
+
+    // REVIEW on #1591: each half must fill the row's own height (`--control-h`/`MIN_TAP_PX`), not just its text's
+    // line height, or its tap target, hover background and focus ring all shrink below the row it sits in. The
+    // row's own border-block-start takes one hairline off that for the content box the halves stretch into.
+    const borderPx = await tokenPx(page, '--border-w');
+    const minHalfPx = controlPxFor(test.info().project.name !== 'desktop') - borderPx;
+    expect(
+      meetsMinTap((await ppSetup.boundingBox())?.height, minHalfPx),
+      'the setup half fills the row',
+    ).toBe(true);
+    const goalLink = page.getByTestId('overview-goal').first();
+    if ((await goalLink.count()) > 0) {
+      expect(
+        meetsMinTap((await goalLink.boundingBox())?.height, minHalfPx),
+        'the goal half fills the row',
+      ).toBe(true);
+    }
 
     await expectAccessible(page, 'All projects');
 

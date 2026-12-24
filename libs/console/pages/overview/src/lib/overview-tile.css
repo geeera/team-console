@@ -195,8 +195,9 @@
 }
 
 .ov-goal {
+  /* `align-items: stretch` (the default): each half fills the row's full height, keeping its tap target, hover
+     background and focus ring at the row's own height (REVIEW on #1591) — centred text is the half's own job. */
   display: flex;
-  align-items: center;
   overflow: hidden;
   min-block-size: var(--control-h);
   border-block-start: var(--border-w) solid var(--border);
