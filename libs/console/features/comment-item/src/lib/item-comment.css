@@ -1,5 +1,7 @@
 /* #409: a ruled card with the hint under its label. */
+/* Positioned for the drop area of attached files, which covers the box (#1555). */
 .tc-item-comment__box {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
@@ -49,7 +51,14 @@
   font-weight: var(--fw-semibold);
 }
 
+/* The paperclip at the start, Send at the end. */
+.tc-item-comment__foot > tc-attach-button {
+  margin-right: auto;
+}
+
 .tc-item-comment__foot {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+  gap: var(--space-2);
 }

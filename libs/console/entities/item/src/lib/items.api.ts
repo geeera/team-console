@@ -98,6 +98,8 @@ export interface CreateQuickTaskInput {
   readonly body: string;
   readonly kind: ItemKind;
   readonly sprint: number | null;
+  /** #1555: ids of uploaded files, linked with the item; left out when there are none (the API refuses `[]`). */
+  readonly attachments?: readonly string[];
 }
 
 /**
@@ -226,15 +228,21 @@ export class ItemsApi {
     return this.write('POST', `${itemUrl(slug, number)}/queue`, { move }, headers, isItemDto);
   }
 
-  /** `POST …/items/:n/comments`: append-only, no `If-Match`. */
+  /**
+   * `POST …/items/:n/comments`: append-only, no `If-Match`. `attachments` are ids of uploaded files (#1555); with them
+   * the text may be blank and is then left out. Without them the request is the one it always was.
+   */
   async comment(
     slug: string,
     number: number,
     body: string,
     idempotencyKey: string,
+    attachments: readonly string[] = [],
   ): Promise<TrackerWrite<CommentDto>> {
     const headers = new HttpHeaders({ 'Idempotency-Key': idempotencyKey });
-    return this.write('POST', `${itemUrl(slug, number)}/comments`, { body }, headers, isCommentDto);
+    const input =
+      attachments.length === 0 ? { body } : { ...(body.trim() === '' ? {} : { body }), attachments };
+    return this.write('POST', `${itemUrl(slug, number)}/comments`, input, headers, isCommentDto);
   }
 
   /** `POST …/sprints`: the next number, named `title` (#457) or `Sprint NN` by the server; the demo day is the owner's. */

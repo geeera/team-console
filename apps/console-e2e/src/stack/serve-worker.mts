@@ -52,6 +52,9 @@ async function serve(options: ServeWorkerOptions): Promise<void> {
     scriptPath: resolve(options.script),
     modulesRoot: dirname(resolve(options.script)),
     bindings: { ...fromConfig.bindings, ...options.vars },
+    ...(options.r2Buckets === undefined
+      ? {}
+      : { r2Buckets: Object.fromEntries(options.r2Buckets.map((name) => [name, name.toLowerCase()])) }),
   };
   const miniflare = new Miniflare(
     convertV4MiniflareOptions({

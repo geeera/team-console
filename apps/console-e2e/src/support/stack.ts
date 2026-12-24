@@ -237,8 +237,12 @@ export async function archiveProject(api: APIRequestContext, slug: string): Prom
 }
 
 /** A fresh database with the owner connected and the given repositories registered. */
-export async function seed(stack: Stack, repos: readonly string[]): Promise<void> {
-  await stack.reset();
+export async function seed(
+  stack: Stack,
+  repos: readonly string[],
+  options?: StackResetOptions,
+): Promise<void> {
+  await stack.reset(options);
   const api = await apiClient(stack);
   try {
     await connectOwner(api, stack);

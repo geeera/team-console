@@ -66,6 +66,16 @@ describe('ItemsApi', () => {
     });
   });
 
+  it('sends files with a comment only when it has any, and no body when it is files alone (#1555)', () => {
+    const url = `${itemUrl('team-console', 7)}/comments`;
+    void api.comment('team-console', 7, 'Text', 'k1');
+    expect(http.expectOne(url).request.body).toEqual({ body: 'Text' });
+    void api.comment('team-console', 7, 'Text', 'k2', ['a']);
+    expect(http.expectOne(url).request.body).toEqual({ body: 'Text', attachments: ['a'] });
+    void api.comment('team-console', 7, '  ', 'k3', ['a']);
+    expect(http.expectOne(url).request.body).toEqual({ attachments: ['a'] });
+  });
+
   it('sends the backlog as sprint null, and reports a frozen or invalid sprint (#107)', async () => {
     const backlog = api.createItem(
       'team-console',
