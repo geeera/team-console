@@ -5585,7 +5585,8 @@
       "unknown": "udział w limicie tygodniowym nieznany",
       "manyRunners": "udział w limicie: według runnerów w podziale",
       "hint": "Szacunek: o ile wzrósł tygodniowy limit runnera podczas uruchomień zadania, z podziałem na inne uruchomienia w tym samym czasie. Jeśli subskrypcji używano wtedy lub krótko przedtem także poza konsolą, udział jest zawyżony.",
-      "unknownWhy": "Udziału nie mają uruchomienia sprzed tej funkcji, utracone uruchomienia, runnery, które nie zgłaszają limitów, oraz uruchomienia, podczas których limit tygodniowy się odnowił."
+      "unknownWhy": "Udziału nie mają uruchomienia sprzed tej funkcji, utracone uruchomienia, runnery, które nie zgłaszają limitów, oraz uruchomienia, podczas których limit tygodniowy się odnowił.",
+      "removedRunner": "Usunięty runner"
     },
     "running": {
       "one": "Trwa {{n}} uruchomienie — sumy jeszcze rosną",
@@ -5606,7 +5607,8 @@
     },
     "sr": {
       "estimate": "około"
-    }
+    },
+    "lessThan": "mniej niż {{value}}"
   },
   "decisions": {
     "title": "Decyzje",

@@ -229,10 +229,16 @@ export class TaskScreen {
     effect(() => {
       const slug = this.slug();
       const number = this.number();
-      untracked(() => void this.load(slug, number, true));
+      untracked(() => {
+        // The screen is reused between tasks: one task's cost never stands on another's while it loads.
+        this.cost.clear();
+        void this.load(slug, number, true);
+      });
     });
     effect(() => {
-      if (this.ownsAccount() && untracked(() => this.state()) === 'ready') {
+      if (!this.ownsAccount()) {
+        this.cost.clear();
+      } else if (untracked(() => this.state()) === 'ready') {
         untracked(() => void this.loadCost(this.slug(), this.number()));
       }
     });
@@ -292,8 +298,8 @@ export class TaskScreen {
   }
 
   private async loadCost(slug: string, number: number): Promise<void> {
-    if (!this.ownsAccount()) {
-      this.cost.clear();
+    // The history this follows may have been read for a task already left.
+    if (!this.ownsAccount() || slug !== this.slug() || number !== this.number()) {
       return;
     }
     await this.cost.load(slug, { kind: 'item', item: number });

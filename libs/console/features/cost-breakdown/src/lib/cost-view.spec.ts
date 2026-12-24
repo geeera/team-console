@@ -93,6 +93,27 @@ describe('costViewOf', () => {
     });
   });
 
+  it('says a run is going, not «0 $», while nothing has reported a cost', () => {
+    const cost = costFixture({ usd: 0, jobs: 2, missing: 1, running: 1 });
+    expect(headOf(cost)[0]).toBe('Идёт 1 запуск — суммы ещё растут');
+  });
+
+  it('gives floors for models and rework that may miss a cost, and names a removed runner’s share', () => {
+    const cost = costFixture(
+      { missing: 1 },
+      {
+        stages: [{ stage: 'rework', usd: 3.6, jobs: 3, missing: 1 }],
+        limit: [{ runner: null, share: 0.004, unknown: 0 }],
+      },
+    );
+    const view = viewOf(cost);
+    expect(plain(view.summary)).toContain('на доработки не меньше 3,60 $');
+    expect(view.breakdown?.models.map((row) => plain(row.value))[0]).toBe('не меньше 9,30 $');
+    expect(view.breakdown?.limit?.rows.map((row) => [row.name, plain(row.value)])).toEqual([
+      ['Удалённый раннер', 'меньше 1 %'],
+    ]);
+  });
+
   it('names the rework’s money for a task and its share for a sprint', () => {
     expect(plain(viewOf(costFixture()).summary)).toBe('7 запусков, из них на доработки 3,60 $');
     const sprint = costFixture({}, { sprint: { tasks: 5, top: [] } });
