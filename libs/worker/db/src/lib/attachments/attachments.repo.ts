@@ -370,7 +370,7 @@ function framesFit(input: NewAttachment): Fragment {
 }
 
 type SweepName =
-  'abandoned' | 'expired-items-video' | 'expired-items-other' | 'expired-chat-video' | 'expired-chat-other';
+  'abandoned' | 'expired-items-video' | 'expired-items-other' | 'expired-links-video' | 'expired-links-other';
 
 /** The smallest ULID of `instant`'s millisecond: every id made earlier sorts below it (Crockford base 32). */
 export function ulidFloorOf(instant: Date): string {
@@ -882,12 +882,13 @@ export class AttachmentsRepo {
   }
 
   /**
-   * The Cron's daily expiry (ADR 0016 "Limits"): a sent file is kept while any link holds it (an open item, an item
-   * closed for less than the kind's days, a chat message younger than them). It can only lose its last holder when a
+   * The Cron's daily expiry (ADR 0016 "Limits"): a sent file is kept while any link holds it: a link younger than the
+   * kind's days, an open item, or an item closed for less than them. So the days count from the later of sending and
+   * closing, also for a file attached to an item closed long ago. A file can only lose its last holder when a
    * holder's time runs out, so each pass walks the holders whose time ran out since the last pass (items by
-   * `closed_at`, chat messages by id), at most `limit` each, and judges only their files. Video and other files run
-   * apart, since their days differ. A reopened item drops out (its `closed_at` is NULL or later), so it is judged
-   * again when it closes again.
+   * `closed_at`, links by id), at most `limit` each, and judges only their files. Video and other files run apart,
+   * since their days differ. A reopened item drops out (its `closed_at` is NULL or later), so it is judged again
+   * when it closes again.
    */
   async sweepExpired(now: Date, limit: number): Promise<{ expired: number; holders: number }> {
     let expired = 0;
@@ -896,9 +897,9 @@ export class AttachmentsRepo {
       const days = isVideo ? ATTACHMENT_VIDEO_RETENTION_DAYS : ATTACHMENT_RETENTION_DAYS;
       const cutoff = new Date(now.getTime() - days * 86_400_000);
       const items = await this.expireItems(now, cutoff, isVideo, limit);
-      const chat = await this.expireChat(now, cutoff, isVideo, limit);
-      expired += items.expired + chat.expired;
-      holders += items.holders + chat.holders;
+      const links = await this.expireLinks(now, cutoff, isVideo, limit);
+      expired += items.expired + links.expired;
+      holders += items.holders + links.holders;
     }
     return { expired, holders };
   }
@@ -938,20 +939,31 @@ export class AttachmentsRepo {
     return { expired: moved?.results.length ?? 0, holders: results.length };
   }
 
-  private async expireChat(
+  /**
+   * Links by id, the order they were made in. The next link is looked at alone first, so a day on which none is due
+   * reads one of them; `created_at` has no index of its own, which would cost a written row per link.
+   */
+  private async expireLinks(
     now: Date,
     cutoff: Date,
     isVideo: boolean,
     limit: number,
   ): Promise<{ expired: number; holders: number }> {
-    const name = isVideo ? 'expired-chat-video' : 'expired-chat-other';
-    const cursor = await this.sweepCursor(name);
-    // An hour short of the cutoff: a message's id and its `created_at` come from instants a few milliseconds apart.
-    const { results } = await this.db
-      .prepare(`SELECT id FROM chat_messages WHERE id > ? AND id < ? ORDER BY id LIMIT ?`)
-      .bind(cursor?.ref ?? '', ulidFloorOf(new Date(cutoff.getTime() - 3_600_000)), limit)
-      .all<{ id: string }>();
-    const last = results.at(-1);
+    const name = isVideo ? 'expired-links-video' : 'expired-links-other';
+    const after = Number((await this.sweepCursor(name))?.ref ?? 0);
+    const until = cutoff.toISOString();
+    const linksAfter = async (count: number): Promise<{ id: number; attachment_id: string }[]> => {
+      const { results } = await this.db
+        .prepare(
+          `SELECT id, attachment_id, created_at FROM attachment_links WHERE id > ? ORDER BY id LIMIT ?`,
+        )
+        .bind(after, count)
+        .all<{ id: number; attachment_id: string; created_at: string }>();
+      const firstYoung = results.findIndex((row) => row.created_at > until);
+      return firstYoung === -1 ? results : results.slice(0, firstYoung);
+    };
+    const due = (await linksAfter(1)).length === 0 ? [] : await linksAfter(limit);
+    const last = due.at(-1);
     if (last === undefined) {
       return { expired: 0, holders: 0 };
     }
@@ -959,13 +971,12 @@ export class AttachmentsRepo {
       this.expireStatement(
         now,
         isVideo,
-        `SELECT l.attachment_id FROM attachment_links l
-         WHERE l.chat_message_id IN (SELECT value FROM json_each(?1))`,
-        JSON.stringify(results.map((row) => row.id)),
+        `SELECT value FROM json_each(?1)`,
+        JSON.stringify(due.map((row) => row.attachment_id)),
       ),
-      this.cursorStatement(name, now.toISOString(), last.id),
+      this.cursorStatement(name, now.toISOString(), String(last.id)),
     ]);
-    return { expired: moved?.results.length ?? 0, holders: results.length };
+    return { expired: moved?.results.length ?? 0, holders: due.length };
   }
 
   /** Moves the candidates (`?1` is bound to `candidatesParam`) that no link holds any more to `deleted` (`expired`). */
@@ -987,11 +998,10 @@ export class AttachmentsRepo {
              LEFT JOIN items i ON i.id = l.item_id
              LEFT JOIN comments c ON c.id = l.comment_id
              LEFT JOIN items ci ON ci.id = c.item_id
-             LEFT JOIN chat_messages m ON m.id = l.chat_message_id
              WHERE l.attachment_id = attachments.id AND (
-               (l.item_id IS NOT NULL AND (i.closed_at IS NULL OR i.closed_at > ?3))
+               l.created_at > ?3
+               OR (l.item_id IS NOT NULL AND (i.closed_at IS NULL OR i.closed_at > ?3))
                OR (l.comment_id IS NOT NULL AND (ci.closed_at IS NULL OR ci.closed_at > ?3))
-               OR (l.chat_message_id IS NOT NULL AND m.created_at > ?3)
              )
            )
          RETURNING id`,

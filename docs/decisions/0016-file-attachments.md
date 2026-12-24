@@ -44,7 +44,7 @@ answering for the rest of the UTC day after 100,000 rows written.
 | Reads from R2 per day, each `Range` request counted | dev 1,000, stage 500, production 3,500; one account at most half of each |
 | One job | 200 content requests and 500 MB in all, counted by the size of each file asked for; 64 MiB on a runner that does not stream |
 | Unfinished or unsent upload | moved to `deleted` (`abandoned`) and purged after 24 hours |
-| Kept after sending | video 30 days, everything else 180 days; counted from closing for a file on a task, so a file on an open task never expires |
+| Kept after sending | video 30 days, everything else 180 days; counted from the later of sending and closing for a file on a task, so a file on an open task never expires |
 
 A file with several links lives as long as its longest link. An expired file leaves its row, so the thread says «Файл удалён:
 истёк срок хранения» instead of a broken picture. An owner can delete a file at any time. A file
@@ -83,8 +83,8 @@ revisited before the second customer.
   when an attachment row is inserted (its reservation), taken off when that file's purge row is deleted after R2 deleted the
   object, removed at zero. The account cap reads one row, the environment's the rows of the accounts holding files (#1577).
 - `attachment_sweeps`: `name`, `at`, `ref`: where each Cron pass stopped. The abandoned pass walks attachment ids (creation
-  ULIDs) up to a day ago, hourly; the expiry pass walks items by `closed_at` (partial index `items_closed`) and chat messages by
-  id up to the retention days ago, once a day; 200 per tick each. A video's frames follow it by trigger when it is deleted.
+  ULIDs) up to a day ago, hourly; the expiry pass walks items by `closed_at` (partial index `items_closed`) and links by id up to
+  the retention days ago, once a day; 200 per tick each. A video's frames follow it by trigger when it is deleted.
 
 - `attachment_usage`: `day`, `account_id`, `writes`, `reads`; primary key (`day`, `account_id`), `WITHOUT ROWID`, no other
   index, so a counted request writes one row here.
@@ -224,3 +224,6 @@ Nothing here loosens an access, budget or content rule; each point is a detail t
 - **`frameMs`** is at most 86,400,000 (a day), as 0071 CHECKs; more is 422 `attachment-invalid` with `field: frameMs`.
 - **`Range`**: anything but one well-formed range is answered 416, where RFC 9110 allows ignoring it and sending 200. A
   deliberate choice: a malformed or multi-range request never fetches the whole object.
+- **A `chat` job links nothing yet.** #1553 refuses a `chat` job every write but its replies (403 `chat-kind`), and no other job
+  reads a file linked only to the chat, so the PM cannot carry a chat file to a task (decision 5) until the chat's later
+  slices decide that write. The link rule stays as written for that day.

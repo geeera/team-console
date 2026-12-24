@@ -25,6 +25,8 @@ import {
 
 const repo = new AttachmentsRepo(env.DB);
 const NOW = '2026-11-04T10:00:00.000Z';
+/** A link older than every retention period at the dates the expiry specs sweep. */
+const LONG_AGO = '2025-12-01T00:00:00.000Z';
 const DAY = '2026-11-04';
 const OWNER = '01M6YSNJ00000000000000WNR1';
 const OTHER_OWNER = '01M6YSNJ00000000000000WNR2';
@@ -123,9 +125,10 @@ async function linkToItem(
   itemId: number,
   ids: string[],
   linker: AttachmentLinker = owner(OWNER),
+  at: string = NOW,
 ) {
   await env.DB.batch(
-    repo.linkStatements(slug, ids, { column: 'item_id', sql: '?', params: [itemId] }, linker, NOW),
+    repo.linkStatements(slug, ids, { column: 'item_id', sql: '?', params: [itemId] }, linker, at),
   );
 }
 
@@ -938,7 +941,7 @@ describe('attachment_account_bytes (#1577: stored bytes as one row per account, 
     await seedFile(slug, { sizeBytes: 10 }, { uploading: true });
     const video = await seedFile(slug, { sizeBytes: 20 }, { kind: 'video' });
     await seedFile(slug, { sizeBytes: 30, parentId: video, frameMs: 0 });
-    await linkToItem(slug, itemId, [video]);
+    await linkToItem(slug, itemId, [video], owner(OWNER), LONG_AGO);
     await env.DB.prepare(
       `UPDATE items SET status = 'done', closed_at = '2026-01-01T00:00:00.000Z', closed_reason = 'done' WHERE id = ?1`,
     )
@@ -1053,7 +1056,7 @@ describe('sweepAbandoned', () => {
 describe('sweepExpired', () => {
   const LATER = new Date('2026-11-05T11:00:00.000Z');
 
-  it('keeps a file while any link holds it: an open task forever, a closed one and a chat message for the kind’s days', async () => {
+  it('keeps a file while any link holds it: an open task forever, a closed one and a link for the kind’s days', async () => {
     const { slug } = await seedTrackerProject();
     const openItem = await seedTrackerItem(slug, 1);
     const closedItem = await seedTrackerItem(slug, 2);
@@ -1066,12 +1069,12 @@ describe('sweepExpired', () => {
     const onClosed = await seedFile(slug);
     const onBoth = await seedFile(slug);
     const recentClosedVideo = await seedFile(slug, {}, { kind: 'video' });
-    await linkToItem(slug, openItem, [onOpen, onBoth]);
-    await linkToItem(slug, closedItem, [onClosed, onBoth]);
+    await linkToItem(slug, openItem, [onOpen, onBoth], owner(OWNER), LONG_AGO);
+    await linkToItem(slug, closedItem, [onClosed, onBoth], owner(OWNER), LONG_AGO);
     await env.DB.prepare(`UPDATE items SET closed_at = '2026-10-20T00:00:00.000Z' WHERE id = ?1`)
       .bind(closedItem)
       .run();
-    await linkToItem(slug, closedItem, [recentClosedVideo]);
+    await linkToItem(slug, closedItem, [recentClosedVideo], owner(OWNER), LONG_AGO);
     const oldChat = await seedFile(slug);
     await env.DB.batch(
       repo.linkStatements(
@@ -1083,7 +1086,7 @@ describe('sweepExpired', () => {
           params: [await seedChatMessage(slug, OWNER_ACCOUNT_ID, '2026-03-01T00:00:00.000Z')],
         },
         owner(OWNER),
-        NOW,
+        '2026-03-01T00:00:00.000Z',
       ),
     );
 
@@ -1115,14 +1118,14 @@ describe('sweepExpired', () => {
     const itemId = await seedTrackerItem(slug, 1);
     const onItem = await seedFile(slug);
     const onComment = await seedFile(slug);
-    await linkToItem(slug, itemId, [onItem]);
+    await linkToItem(slug, itemId, [onItem], owner(OWNER), LONG_AGO);
     await env.DB.batch(
       repo.linkStatements(
         slug,
         [onComment],
         { column: 'comment_id', sql: '?', params: [await seedComment(itemId)] },
         owner(OWNER),
-        NOW,
+        LONG_AGO,
       ),
     );
     const close = async (at: string | null) =>
@@ -1134,6 +1137,25 @@ describe('sweepExpired', () => {
     expect((await repo.sweepExpired(LATER, 50)).expired, 'reopened: held').toBe(0);
     await close('2026-04-01T00:00:00.000Z');
     expect((await repo.sweepExpired(LATER, 50)).expired, 'closed again, 218 days before').toBe(2);
+  });
+
+  it('counts from the sending for a file attached to a task closed long before, and does expire it', async () => {
+    const { slug } = await seedTrackerProject();
+    const itemId = await seedTrackerItem(slug, 1);
+    await env.DB.prepare(
+      `UPDATE items SET status = 'done', closed_at = '2026-01-01T00:00:00.000Z', closed_reason = 'done' WHERE id = ?1`,
+    )
+      .bind(itemId)
+      .run();
+    // The items' pass is already past this task when the file arrives.
+    await repo.sweepExpired(LATER, 50);
+    const file = await seedFile(slug);
+    const video = await seedFile(slug, {}, { kind: 'video' });
+    await linkToItem(slug, itemId, [file, video]);
+    expect((await repo.sweepExpired(new Date('2026-11-20T00:00:00.000Z'), 50)).expired, 'just sent').toBe(0);
+    expect((await repo.sweepExpired(new Date('2026-12-10T00:00:00.000Z'), 50)).expired, 'the video').toBe(1);
+    expect((await repo.sweepExpired(new Date('2027-06-01T00:00:00.000Z'), 50)).expired, 'the file').toBe(1);
+    expect(await purgesOf(file)).toHaveLength(1);
   });
 });
 

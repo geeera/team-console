@@ -271,10 +271,10 @@ END;
 
 -- Where each retention pass of the Cron stopped (`AttachmentsRepo.sweepRetention`), so a pass reads only the rows
 -- that became due since, never the history: `abandoned` walks attachment ids (creation ULIDs) up to a day ago; the
--- `expired-*` passes walk items by `closed_at` and chat messages by id up to the retention days ago.
+-- `expired-*` passes walk items by `closed_at` and links by id up to the retention days ago.
 CREATE TABLE attachment_sweeps (
   name TEXT PRIMARY KEY NOT NULL CHECK (name IN (
-    'abandoned', 'expired-items-video', 'expired-items-other', 'expired-chat-video', 'expired-chat-other'
+    'abandoned', 'expired-items-video', 'expired-items-other', 'expired-links-video', 'expired-links-other'
   )),
   at   TEXT NOT NULL,
   ref  TEXT NOT NULL

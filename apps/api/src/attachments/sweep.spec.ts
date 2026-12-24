@@ -122,7 +122,8 @@ describe('sweepAttachments', () => {
       .bind(slug, item.number)
       .run();
     const key = attachmentObjectKeyOf(owner.account.id, file.id);
-    await sweepAttachments(env as ApiEnv, new Date('2026-12-24T03:00:00.000Z'), logged().logger);
+    // A year on: the file was sent today, so its days count from today, not from the task's closing.
+    await sweepAttachments(env as ApiEnv, new Date('2027-12-24T03:00:00.000Z'), logged().logger);
     expect(await files().head(key)).toBeNull();
     expect(
       await env.DB.prepare(`SELECT deleted_reason FROM attachments WHERE id = ?1`).bind(file.id).first(),
