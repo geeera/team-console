@@ -128,8 +128,9 @@
     "title": "Hinweise",
     "loading": "Hinweise werden geladen …",
     "loadFailed": "Hinweise konnten nicht geladen werden. Versuchen Sie es erneut.",
-    "forbidden": "Hinweise sehen nur Kontoinhaber.",
-    "empty": "Keine neuen Hinweise.",
+    "loadFailedTitle": "Hinweise konnten nicht geladen werden",
+    "forbidden": "Hinweise sehen nur Kontoinhaber",
+    "empty": "Keine neuen Hinweise",
     "unread": "Ungelesen",
     "at": "{{day}}, {{time}}",
     "kind": {
@@ -349,9 +350,9 @@
       "thumbAria": "Screen {{i}} von {{n}}: {{caption}}. Öffnen",
       "all": "Alle Screens ({{n}})",
       "none": "Das Team hat diesem Entwurf keine Screens angehängt. Was sich geändert hat, sehen Sie im PR auf GitHub.",
-      "noneNoPr": "Das Team hat diesem Entwurf keine Screens angehängt.",
+      "noneNoPr": "Das Team hat diesem Entwurf keine Screens angehängt",
       "openPr": "PR auf GitHub öffnen",
-      "failed": "Screens konnten nicht geladen werden."
+      "failed": "Screens konnten nicht geladen werden"
     },
     "opensGitHub": "(öffnet in neuem Tab)",
     "openTask": "Aufgabe {{key}} öffnen",
@@ -1554,7 +1555,7 @@
       "loadFailed": "Das Setup konnte nicht geprüft werden",
       "notFound": {
         "title": "Projekt nicht gefunden",
-        "body": "„{{slug}}“ steht nicht in der Projektliste oder ist archiviert."
+        "body": "„{{slug}}“ steht nicht in der Projektliste oder ist archiviert"
       },
       "readyWaiting": {
         "title": "Projekt bereit. Warten auf das erste Ereignis von GitHub",
@@ -1791,7 +1792,7 @@
     },
     "external": "(öffnet GitHub)",
     "batch": {
-      "approve": "Teamempfehlungen freigeben ({{n}})",
+      "approve": "Teamempfehlungen freigeben · {{n}}",
       "approveNone": "Nichts zur Sammelfreigabe",
       "title": "Teamempfehlungen freigeben?",
       "titleAll": "Teamempfehlungen in allen Projekten freigeben?",
@@ -1949,8 +1950,8 @@
     "pick": {
       "title": "Um welche Aufgabe geht es?",
       "find": "Nach Nummer oder Titel suchen",
-      "empty": "Keine offenen Aufgaben.",
-      "none": "Nichts gefunden für „{{q}}“.",
+      "empty": "Keine offenen Aufgaben",
+      "none": "Nichts gefunden für „{{q}}“",
       "loading": "Aufgaben werden geladen …",
       "error": "Die Aufgaben konnten nicht von GitHub geladen werden. Versuchen Sie es erneut.",
       "pending": "wartet auf den PM",
@@ -3560,7 +3561,7 @@
       "back": "Zum aktuellen Lauf",
       "latest": "Das ist der letzte Lauf des Projekts.",
       "noEnding": "Wie ein Lauf endete, wird nur für den letzten festgehalten.",
-      "notFound": "Diesen Lauf gibt es in dem Projekt nicht.",
+      "notFound": "Diesen Lauf gibt es in dem Projekt nicht",
       "tasks": "Aufgaben des Laufs"
     },
     "watch": {
@@ -3767,7 +3768,7 @@
       "slow": "Team wird noch geladen",
       "failTitle": "Team nicht geladen",
       "fail": "Die Einstellungen auf dem Server sind intakt. Prüfen Sie das Netz und versuchen Sie es erneut.",
-      "notFound": "Dieses Projekt gibt es nicht oder Sie haben keinen Zugriff darauf."
+      "notFound": "Dieses Projekt gibt es nicht oder Sie haben keinen Zugriff darauf"
     },
     "preset": {
       "economy": "Sparsam",
@@ -4038,7 +4039,7 @@
       "loading": "Verlauf wird geladen",
       "failedTitle": "Verlauf nicht geladen",
       "failed": "Die Einstellungen auf der Seite sind aktuell; nur die Revisionsliste konnte nicht geladen werden.",
-      "empty": "Noch keine Änderungen.",
+      "empty": "Noch keine Änderungen",
       "back": "Verlauf",
       "revision": "Revision {{n}}",
       "revisionLoading": "Revision {{n}} wird geladen",
@@ -4277,7 +4278,7 @@
       "copyAria": "Datei team-console-runner.yml kopieren",
       "create": "Datei auf GitHub anlegen",
       "protected": "Ist der Branch {{branch}} geschützt, schlägt GitHub vor, einen Branch und einen PR anzulegen – mergen Sie ihn.",
-      "err": "Die Datei konnte nicht geladen werden.",
+      "err": "Die Datei konnte nicht geladen werden",
       "blob": "Datei auf GitHub ansehen",
       "misconfigured": "Die Konsole kann die Datei derzeit nicht erstellen: Der Fehler liegt bei uns, Ihr Repository ist in Ordnung. Versuchen Sie es später erneut."
     },
@@ -5257,7 +5258,6 @@
       "sr": "Woche auf {{runner}}: Spitze im 5-Stunden-Fenster {{peak}} am {{day}}; Wochenfenster von {{from}} bis {{to}}.",
       "srSpend": "Kosten von {{runner}} in 7 Tagen: {{total}}.",
       "table": "Als Tabelle",
-      "chart": "Als Diagramm",
       "statusStrip": "Zustand pro Tag"
     },
     "table": {
@@ -5530,7 +5530,7 @@
       },
       "showSkipped": "Kommentare anzeigen ({{n}})",
       "addProject": "{{name}} übernehmen",
-      "ownerOnly": "Nur der Inhaber des Kontos kann übernehmen."
+      "ownerOnly": "Nur der Inhaber des Kontos kann übernehmen"
     },
     "redacted": "[Geheimnis verborgen]",
     "redactedSr": "Geheimnis verborgen",

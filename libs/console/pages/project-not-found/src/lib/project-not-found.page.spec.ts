@@ -1,7 +1,10 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationInitStatus } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { PROJECTS_URL, ProjectsStore } from '@console/entities/project';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import { ProjectNotFoundPage } from './project-not-found.page';
 
@@ -22,6 +25,8 @@ describe('ProjectNotFoundPage', () => {
           withComponentInputBinding(),
         ),
         provideConsoleI18n(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
       ],
     }).compileComponents();
     await TestBed.inject(ApplicationInitStatus).donePromise;
@@ -37,6 +42,45 @@ describe('ProjectNotFoundPage', () => {
     expect(alert.textContent).toContain('Проект не найден');
     expect(alert.textContent).toContain('«ghost»');
     expect(root.querySelector('[data-testid="not-found-back"]')?.getAttribute('href')).toBe('/');
+    expect(root.querySelectorAll('h1')).toHaveLength(1);
+  });
+
+  it('is a start-aligned state with a neutral glyph and a secondary way back (#1549)', async () => {
+    const { root } = await open('/p/ghost/board');
+
+    const block = root.querySelector('tc-state-block') as HTMLElement;
+    expect(block.classList).toContain('tc-state-block--start');
+    expect(block.classList).toContain('tc-state-block--custom-icon');
+    const back = root.querySelector('[data-testid="not-found-back"]') as HTMLElement;
+    expect(back.classList).toContain('tc-button--secondary');
+    expect(back.classList).not.toContain('tc-button--primary');
+  });
+
+  it('offers the project list for an unknown project once projects are known, outside the alert', async () => {
+    const { root } = await open('/p/ghost/board');
+    const store = TestBed.inject(ProjectsStore);
+    const ready = store.ready();
+    TestBed.inject(HttpTestingController)
+      .expectOne(PROJECTS_URL)
+      .flush([
+        {
+          slug: 'team-console',
+          repo: 'geeera/team-console',
+          displayName: 'team-console',
+          routineId: null,
+          addedAt: '2026-09-29T00:00:00.000Z',
+          archivedAt: null,
+        },
+      ]);
+    await ready;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    TestBed.inject(HttpTestingController)
+      .match(() => true)
+      .forEach((request) => request.flush(null));
+
+    const projects = root.querySelector('[data-testid="not-found-projects"]') as HTMLElement;
+    expect(projects.textContent).toContain('team-console');
+    expect(projects.closest('[role="alert"]')).toBeNull();
     expect(root.querySelectorAll('h1')).toHaveLength(1);
   });
 

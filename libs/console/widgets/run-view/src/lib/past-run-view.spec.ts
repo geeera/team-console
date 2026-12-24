@@ -70,7 +70,7 @@ describe('PastRunView (#1242)', () => {
 
   it('says a run the project does not have is not there, with no retry', async () => {
     const view = await render([{ ok: false, failure: { kind: 'not-found', slug: 'run-not-found' } }]);
-    expect(view.text('past-run-not-found')).toContain('Такого прогона в проекте нет.');
+    expect(view.text('past-run-not-found')).toContain('Такого прогона в проекте нет');
     expect(view.root.querySelector('[data-testid="past-run-not-found"] button')).toBeNull();
   });
 

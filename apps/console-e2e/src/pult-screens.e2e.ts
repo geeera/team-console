@@ -65,14 +65,16 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expectAccessible(page, `Board in «Пульт» (${colorScheme})`);
     });
 
-    test('Needs you: the count in a monitor line; an answered item is stamped «Принято», not dimmed', async ({
+    test('Needs you: the count in the header’s subtitle; an answered item is stamped «Принято», not dimmed', async ({
       page,
     }) => {
       await page.goto('/needs-you');
       await turnOnPult(page);
+      // #1549: the count left its ink band for the header, under the title, in both skins alike.
       const lead = page.getByTestId('lead');
       await expect(lead).toBeVisible();
-      await expect(lead).toHaveCSS('border-top-style', 'solid');
+      await expect(page.locator('.needs-you__head').getByTestId('lead')).toBeVisible();
+      await expect(lead).toHaveCSS('border-top-style', 'none');
       await expectAccessible(page, `Needs you in «Пульт» (${colorScheme})`);
 
       const row = page.locator(`li[data-number="${ISSUE}"]`);

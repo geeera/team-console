@@ -7,7 +7,8 @@ import { SESSION_ID } from './stream-json';
  *   `-p` mode with no approval (reproduced on CLI 2.1.322). The roles use no MCP server.
  * - `--setting-sources user`: only the job HOME's user settings (and the `--settings` file and managed settings) are
  *   read, so a branch the job checks out mid-run cannot bring project `env`, `enabledPlugins` or command settings in
- *   after the launch-time check. Tradeoff: a repository's own project `permissions` do not apply to the job.
+ *   after the launch-time check. Tradeoff: a repository's own project `permissions` do not apply to the job. A kind that
+ *   names its commands reads no source at all, see below.
  *
  * - `--disallowedTools` for the kinds that must not start a subagent (ADR 0010 decision 4): the tool is absent from the
  *   session, so "developers and reviewers are console jobs" is a launch control, not a request in the skill's text.
@@ -15,9 +16,11 @@ import { SESSION_ID } from './stream-json';
  *   and not at all with it; `Agent` and `Task` both name it, and both are passed so a rename either way still denies.
  * - A kind that names its commands (#1553) gets `--permission-mode dontAsk` with `--allowedTools`, and no setting source
  *   at all: rules of every source add up, so a rule in the operator's own user settings would widen the list. Beside
- *   those commands only the CLI's built-in read-only ones run, inside the clone. Checked on CLI 2.1.322: a chained
- *   command, a pipe, a redirect, `$(…)`, an extra flag, `env`, `curl`, Write and a read outside the clone are refused,
- *   and with `--setting-sources user` a user-settings rule for `env` did let it run.
+ *   those commands only the CLI's built-in read-only ones run, inside the clone. Checked on CLI 2.1.325 (the pinned one)
+ *   and 2.1.322: a redirect, `$(…)`, an extra flag, `env`, `curl`, Write and a read outside the clone are refused. In a
+ *   pipe or a chain every part is judged on its own, so allowed commands may be combined and `| sh` is refused. With
+ *   `--setting-sources user` a user-settings rule for `env` did let it run. `--tools` leaves the session Bash and Read
+ *   alone: without it SendMessage, ListAgents, CronCreate and ScheduleWakeup ran unasked under `dontAsk` on 2.1.325.
  *
  * Every value is its own argv element and the CLI is spawned without a shell (ADR 0009 T5), so a model id or a turn
  * limit can never become a second flag.
@@ -30,6 +33,12 @@ export const SUBAGENT_TOOLS: readonly string[] = ['Agent', 'Task'];
 
 /** The tools that reach the web (#1553): a chat turn needs none, and they are a way out for what it read. */
 export const WEB_TOOLS: readonly string[] = ['WebFetch', 'WebSearch'];
+
+/**
+ * The whole tool set of a session confined to named commands (#1553). An allow-list: several of the CLI's tools ask for
+ * no permission, so `dontAsk` never refuses them, and a CLI update or a signed-in account adds more.
+ */
+export const CONFINED_TOOLS: readonly string[] = ['Bash', 'Read'];
 
 const TOOL_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 /** Plain words: no quote, parenthesis, comma, colon or glob that could widen a rule or end it early. */
@@ -95,6 +104,8 @@ export function claudeLaunchArgv({
     ...(allowedCommands === undefined
       ? []
       : [
+          '--tools',
+          CONFINED_TOOLS.join(','),
           '--permission-mode',
           'dontAsk',
           // An empty list still confines: the flag needs a value, so it is left out and `dontAsk` refuses everything.

@@ -1,6 +1,6 @@
 {
   "plugin": {
-    "version": "0.12.3",
+    "version": "0.13.0",
     "sources": {
       "scripts/backlog": "9547e2f0e3ac4535e1601d702c12266188c079906fc900c1e81d36bf53b5f91a",
       "scripts/ptlib/brief.py": "636bef55eaaf0891d1e4d44a7964ca1e59eb0195c1feaea00d62360734864a61",

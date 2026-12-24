@@ -6,6 +6,9 @@
 .overview {
   flex: 1;
   min-width: 0;
+  /* #1549: the page fills the column, but its rows keep their own height; a stretched grid had spread the extra
+     height between the title, the count and the hero. */
+  align-content: start;
 }
 
 .overview__head {

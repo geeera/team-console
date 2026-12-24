@@ -303,7 +303,7 @@ describe('QuestionList design previews (#290)', () => {
     await fixture.whenStable();
 
     const none = card(DESIGN).querySelector('[data-testid="question-previews-none"]');
-    expect(textOf(none)).toBe('Команда не приложила экраны к этому дизайну.');
+    expect(textOf(none)).toBe('Команда не приложила экраны к этому дизайну');
     expect(card(DESIGN).querySelector('[data-testid="question-previews-pr"]')).toBeNull();
     expect(card(DESIGN).querySelector('[data-command="approve"]')).not.toBeNull();
   });
@@ -330,7 +330,7 @@ describe('QuestionList design previews (#290)', () => {
     expect(card(DESIGN).querySelector('[data-command="approve"]')).not.toBeNull();
 
     const failed = card(DESIGN + 1).querySelector('[data-testid="question-previews-failed"]') as HTMLElement;
-    expect(textOf(failed)).toContain('Не удалось загрузить экраны.');
+    expect(textOf(failed)).toContain('Не удалось загрузить экраны');
     expect(card(DESIGN + 1).querySelector('[data-command="approve"]')).not.toBeNull();
     (failed.querySelector('button') as HTMLButtonElement).click();
     await settle();

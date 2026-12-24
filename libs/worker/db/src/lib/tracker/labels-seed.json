@@ -1,5 +1,5 @@
 {
- "plugin": {"version": "0.12.3", "sources": {"scripts/ptlib/labels.py": "0686550012ec6bd1586931c528e9e1a35e610b6107e03897460ca79513b4709c"}},
+ "plugin": {"version": "0.13.0", "sources": {"scripts/ptlib/labels.py": "0686550012ec6bd1586931c528e9e1a35e610b6107e03897460ca79513b4709c"}},
  "labels": [
   ["status:proposed", "c5def5", "Proposed; waits for the owner's scope decision"],
   ["status:approved", "0e8a16", "Approved; ready for development"],
