@@ -105,6 +105,10 @@ export interface RunnerJobSpan {
 
 /** Two resets closer than this name one week: the CLI's instant may move by seconds between events. */
 const SAME_RESET_MS = 60 * 60 * 1000;
+/** Past this, a reading before the claim says little of the job: the subscription is also used outside the console. */
+const START_READING_MAX_AGE_MS = 60 * 60 * 1000;
+/** `jobs.limit_share`'s CHECK, which a sum of fractions may pass by a rounding error. */
+const MAX_LIMIT_SHARE = 10;
 
 function isSameWeek(before: WeeklyReading, after: WeeklyReading): boolean {
   // A fall can only be a reset, whatever the instants say.
@@ -119,14 +123,22 @@ function isSameWeek(before: WeeklyReading, after: WeeklyReading): boolean {
 /**
  * The part of the weekly rise that is one job's (#1562): each rise between two of `readings` (oldest first) is split
  * evenly among the runner's jobs live at the later one, which showed it. So overlapping jobs never count a rise twice.
- * A running neighbour has no cost yet, so the split cannot weigh by cost. `null` is unknown: no reading, or a reset.
- * One reading is a known zero, since a runner reports only changes.
+ * A running neighbour has no cost yet, so the split cannot weigh by cost. `null` is unknown: no reading to start from
+ * at the claim, none since a start too old to stand for the job's own, or a reset.
  */
 export function weeklyShareOf(
+  claimedAt: string,
   readings: readonly WeeklyReading[],
   spans: readonly RunnerJobSpan[],
 ): number | null {
-  if (readings.length === 0) {
+  const [start] = readings;
+  if (start === undefined || start.observed_at > claimedAt) {
+    return null;
+  }
+  // The job's own first reading writes no row when it repeats a start this fresh, so silence is a known zero.
+  const isFresh =
+    Date.parse(claimedAt) - Date.parse(start.observed_at) <= LIMIT_READING_DEDUPE_SECONDS * 1000;
+  if (readings.length === 1 && !isFresh) {
     return null;
   }
   let share = 0;
@@ -144,7 +156,7 @@ export function weeklyShareOf(
     ).length;
     share += (after.utilization - before.utilization) / Math.max(1, live);
   }
-  return share;
+  return Math.min(share, MAX_LIMIT_SHARE);
 }
 
 export class RunnerLimitsRepo {
@@ -274,12 +286,11 @@ export class RunnerLimitsRepo {
   }
 
   /**
-   * The share of the runner's weekly limit a job claimed at `claimedAt` and ending `now` took (`weeklyShareOf`). The
-   * reading it starts from may be up to the dedupe window older than the claim: a job's own first reading writes no row
-   * when it repeats that one.
+   * The share of the runner's weekly limit a job claimed at `claimedAt` and ending `now` took (`weeklyShareOf`). It
+   * starts from the last reading before the claim, up to an hour old.
    */
   async weeklyShareOf(runnerId: string, claimedAt: string, now: string): Promise<number | null> {
-    const from = new Date(Date.parse(claimedAt) - LIMIT_READING_DEDUPE_SECONDS * 1000).toISOString();
+    const from = new Date(Date.parse(claimedAt) - START_READING_MAX_AGE_MS).toISOString();
     const [readings, spans] = await this.db.batch([
       this.db
         .prepare(
@@ -302,6 +313,7 @@ export class RunnerLimitsRepo {
         .bind(runnerId, claimedAt, now),
     ]);
     return weeklyShareOf(
+      claimedAt,
       (readings?.results ?? []) as unknown as WeeklyReading[],
       (spans?.results ?? []) as unknown as RunnerJobSpan[],
     );
