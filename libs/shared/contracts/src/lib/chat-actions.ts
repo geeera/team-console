@@ -127,15 +127,38 @@ const TEXT_EDIT_WORDS: readonly string[] = [
   'rewrite',
 ];
 
+/** Verbs that rename: the new name follows the key with «в» or `to` («переименуй TC-12 в Экспорт»). */
+const RENAME_WORDS: readonly string[] = ['переименуй', 'rename'];
+
 /** What follows the verb of an order, on its first line: ` новую задачу`, ` описание задачи`, ` в спринт 2`. */
 const NEW_ITEM =
   /^ (?:(?:новую|новые|новый|a|an|new|a new) )?(?:задачу|задачи|баг|фичу|task|tasks|bug|feature)(?=$|[ :.,])/u;
 const ITEM_FIELD =
   /^ (?:the )?(?:заголовок|название|описание|текст|опечатку|title|name|description|text|typo)(?= )(?: (?:в|у|для|in|of|for))?/u;
 const ITEM_NOUN = /^ (?:the )?(?:задачу|задачи|задаче|задача|баг|task|item|issue|bug)(?= )/u;
-const PLAN_PLACE =
-  /(?:^|[^\p{L}])(?:спринт|sprint|очеред|queue|бэклог|backlog|(?:выше|ниже|вверх|вниз|наверх|up|down|top|bottom)(?!\p{L}))/u;
-const ANY_ITEM_KEY = /^ \p{L}[\p{L}\p{N}]*-\p{N}+/u;
+
+/**
+ * What may follow the object of an order, so a longer phrase is not read as one: «задачу в Jira», "a task list" and
+ * "TC-12 in Rust" order something else. The end of the line or a `:`/`,`/`.` always may; then, per kind, a few words
+ * that start the order's own detail. Anything else is a card: a missed order costs a tap, a misread one runs.
+ */
+const ORDER_END = /^(?:$|[:.,])/u;
+const AFTER_NEW_ITEM = /^ (?:про|о|об|на тему|чтобы|about|for|to)(?: |$)/u;
+const AFTER_EDITED_FIELD = /^ (?:на|to)(?: |$)/u;
+const AFTER_RENAMED_ITEM = /^ (?:в|to)(?: |$)/u;
+/** The place of a plan, right after the key and ending its clause: «в спринт 2», «в начало очереди», "to the top". */
+const PLAN_PLACE = new RegExp(
+  [
+    '^ (?:',
+    'в (?:(?:следующий|текущий|этот|новый) )?спринт(?: \\d+)?|из спринта|в бэклог|',
+    'в (?:начало|конец)(?: очереди)?|наверх|вверх|вниз|выше|ниже|',
+    '(?:to|into) (?:the )?(?:(?:next|current|this|new) )?sprint(?: \\d+)?|out of (?:the )?sprint|',
+    '(?:to|into) (?:the )?backlog|to the (?:top|bottom|front|end)(?: of the (?:queue|backlog))?|',
+    'up|down|higher|lower|first',
+    ')(?=$|[.,;:!])',
+  ].join(''),
+  'u',
+);
 
 /** The whole normalised body of a confirming send must be one of these (d.9); a decision needs its own word later. */
 export const CHAT_CONFIRM_WORDS = ['да', 'ок', 'ok', 'yes', 'давай', 'подтверждаю', 'confirm'] as const;
@@ -161,9 +184,10 @@ function afterItemKey(rest: string, key: string): string | null {
  * The verb of `body` when the message orders exactly `kind`, or `null`, which means a card the owner confirms. The
  * order is the start of the first line, in one of these shapes, and a message with a question mark never is one:
  *
- * - `item.create`: verb + «задачу»|`task`… (a key right after it names an existing item, so no order to create);
- * - `item.edit`: verb + the item's key, for a verb that is about text, or any edit verb + a field + the key;
- * - `item.plan`: verb + the key + a sprint or queue word before the first punctuation mark.
+ * - `item.create`: verb + «задачу»|`task`…, then the end, `:`/`,`/`.` or «про»|`about`… (never «в Jira», "list");
+ * - `item.edit`: verb + the item's key, for a verb that is about text, or any edit verb + a field + the key; then the
+ *   end or `:`/`,`/`.`, «на»|`to` after a field («заголовок TC-12 на …») and «в»|`to` after a rename;
+ * - `item.plan`: verb + the key + its place right after it («в спринт 2», «выше», "to the top"), ending the clause.
  *
  * The key is therefore the order's own object, never one in quoted or pasted text. `comment.note` always gets a card.
  */
@@ -180,7 +204,8 @@ export function workWordOf(kind: ChatActionKind, body: string, itemKey: string |
   const rest = firstLine.slice(word.length).replace(/\s+/gu, ' ');
   if (kind === 'item.create') {
     const noun = NEW_ITEM.exec(rest);
-    return noun !== null && !ANY_ITEM_KEY.test(rest.slice(noun[0].length)) ? word : null;
+    const after = noun === null ? null : rest.slice(noun[0].length);
+    return after !== null && (ORDER_END.test(after) || AFTER_NEW_ITEM.test(after)) ? word : null;
   }
   if (itemKey === null) {
     return null;
@@ -191,10 +216,17 @@ export function workWordOf(kind: ChatActionKind, body: string, itemKey: string |
   if (tail === null) {
     return null;
   }
-  if (kind === 'item.edit') {
-    return field !== '' || TEXT_EDIT_WORDS.includes(word) ? word : null;
+  if (kind === 'item.plan') {
+    return PLAN_PLACE.test(tail) ? word : null;
   }
-  return PLAN_PLACE.test(tail.split(/[.,;:!]/u, 1)[0] ?? '') ? word : null;
+  if (field === '' && !TEXT_EDIT_WORDS.includes(word)) {
+    return null;
+  }
+  const isOrderEnd =
+    ORDER_END.test(tail) ||
+    (field !== '' && AFTER_EDITED_FIELD.test(tail)) ||
+    (RENAME_WORDS.includes(word) && AFTER_RENAMED_ITEM.test(tail));
+  return isOrderEnd ? word : null;
 }
 
 /** Whether the whole body, trailing punctuation off, is a confirmation word: «да», never «да, но потом». */

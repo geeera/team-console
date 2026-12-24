@@ -50,6 +50,9 @@ describe('the work word judge (d.8)', () => {
     'Создайте задачу про экспорт',
     'заведи  баг: не работает вход',
     'Create a new task: export',
+    'Заведи задачу',
+    'Заведи задачу о выгрузке',
+    'Create a task about the CSV export',
   ])('orders a new item in %j', (body) => {
     expect(workWordOf('item.create', body, null)).not.toBeNull();
   });
@@ -63,6 +66,11 @@ describe('the work word judge (d.8)', () => {
     'Создай задачу TC-5 заново',
     'Заведи задачу?',
     'Заведи\nзадачу',
+    // SECURITY's residuals on PR 1583: the noun is the start of another object.
+    'Create a feature branch for TC-12',
+    'Create a bug report',
+    'Create a task list',
+    'Создай задачу в Jira',
   ])('orders no new item in %j', (body) => {
     expect(workWordOf('item.create', body, null)).toBeNull();
   });
@@ -75,6 +83,8 @@ describe('the work word judge (d.8)', () => {
     'Измени описание задачи TC-12: нужен CSV',
     'Измени заголовок TC-12',
     'Edit the description of TC-12',
+    'Переименуй TC-12 в «Экспорт в CSV»',
+    'Измени заголовок TC-12 на «Экспорт»',
   ])('orders an edit of TC-12 in %j', (body) => {
     expect(workWordOf('item.edit', body, 'TC-12')).not.toBeNull();
   });
@@ -94,16 +104,28 @@ describe('the work word judge (d.8)', () => {
     'Исправь описание\nTC-12',
     'Переименуй кнопку, см. TC-12',
     'Переименуй TC-12?',
+    // What follows the key orders a change of the product, not of the item's text.
+    'Перепиши TC-12 на Go',
+    'Rewrite TC-12 in Rust',
+    "Rename TC-12's endpoint to /v2",
+    'Измени TC-12 на Go',
+    'Перепиши описание TC-12 в Notion',
   ])('orders no edit of TC-12 in %j', (body) => {
     expect(workWordOf('item.edit', body, 'TC-12')).toBeNull();
   });
 
-  it.each(['перенеси tc-12 в следующий спринт', 'Подними TC-12 выше', 'Move TC-12 to the top'])(
-    'orders a plan of TC-12 in %j',
-    (body) => {
-      expect(workWordOf('item.plan', body, 'TC-12')).not.toBeNull();
-    },
-  );
+  it.each([
+    'перенеси tc-12 в следующий спринт',
+    'Подними TC-12 выше',
+    'Move TC-12 to the top',
+    'Перенеси TC-12 в спринт 2',
+    'Поставь задачу TC-12 в начало очереди',
+    'Перенеси TC-12 в бэклог, позже',
+    'Move TC-12 to sprint 3.',
+    'Move the task TC-12 to the top of the queue',
+  ])('orders a plan of TC-12 in %j', (body) => {
+    expect(workWordOf('item.plan', body, 'TC-12')).not.toBeNull();
+  });
 
   it.each([
     'Заведи TC-12',
@@ -113,6 +135,11 @@ describe('the work word judge (d.8)', () => {
     'Перенеси TC-1 в спринт 2, TC-12 не трогай',
     'Schedule a call about TC-12 this sprint',
     'Move TC-12 upstairs',
+    'Schedule TC-12 demo at the top of the hour',
+    'Move TC-12 discussion up to Monday',
+    'Перенеси TC-12 — не в спринт, а в архив',
+    'Перенеси TC-12 в спринт 2 и закрой TC-13',
+    'Move TC-12 up to Monday',
   ])('orders no plan of TC-12 in %j', (body) => {
     expect(workWordOf('item.plan', body, 'TC-12')).toBeNull();
   });
