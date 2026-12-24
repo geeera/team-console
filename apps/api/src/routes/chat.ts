@@ -321,12 +321,20 @@ async function sendConfirmation(
       ...(confirmed === null ? {} : { action: confirmed }),
     } satisfies ChatSendDto);
   }
-  c.get('logger').info('chat message sent', { slug: row.slug, messageId: message.id, confirms: input.confirms });
+  c.get('logger').info('chat message sent', {
+    slug: row.slug,
+    messageId: message.id,
+    confirms: input.confirms,
+  });
   // The PM still answers the message (it may say what ran); a wake that throws never fails the send (#1263).
   try {
     await wakeChat(c, github, 'message');
   } catch (error: unknown) {
-    c.get('logger').error('chat not woken', { slug: row.slug, messageId: message.id, error: errorFieldsOf(error) });
+    c.get('logger').error('chat not woken', {
+      slug: row.slug,
+      messageId: message.id,
+      error: errorFieldsOf(error),
+    });
   }
   return c.json(
     {

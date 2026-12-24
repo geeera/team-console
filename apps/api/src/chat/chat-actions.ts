@@ -64,7 +64,10 @@ export function chatActionDtoOf(record: ChatActionRecord, keyPrefix: string, now
     text: record.text,
     state: expired ? 'expired' : record.state,
     confirmWith: record.state === 'proposed' && !expired ? chatActionConfirmPathOf(record.kind) : null,
-    link: itemNumber === null || itemNumber === undefined ? null : { itemKey: `${keyPrefix}-${String(itemNumber)}` },
+    link:
+      itemNumber === null || itemNumber === undefined
+        ? null
+        : { itemKey: `${keyPrefix}-${String(itemNumber)}` },
     authorisedBy: record.authorisedByMessageId,
     messageId: record.messageId,
     jobId: record.jobId,
@@ -78,7 +81,13 @@ export function chatActionDtoOf(record: ChatActionRecord, keyPrefix: string, now
 }
 
 export const chatActionInvalid = (c: Context, field: string, detail: string): Response =>
-  problem(c, { type: 'chat-action-invalid', title: 'Invalid request', status: 422, detail, extensions: { field } });
+  problem(c, {
+    type: 'chat-action-invalid',
+    title: 'Invalid request',
+    status: 422,
+    detail,
+    extensions: { field },
+  });
 
 export const chatActionNotFound = (c: Context): Response =>
   problem(c, { type: 'chat-action-not-found', title: 'Chat action not found', status: 404 });
@@ -201,7 +210,10 @@ export async function chatActionEffectOf(
 ): Promise<ChatActionEffect | Response | null> {
   const { project, action, item, actors, at, execute } = request;
   const items = new ItemsRepo(c.env.DB);
-  const judged = (transition: Parameters<typeof transitionRefusal>[1], number: number | null): Response | null => {
+  const judged = (
+    transition: Parameters<typeof transitionRefusal>[1],
+    number: number | null,
+  ): Response | null => {
     const refusal = transitionRefusal(actors.policy, transition, number);
     return refusal === null ? null : transitionProblem(c, refusal);
   };
@@ -255,7 +267,12 @@ export async function chatActionEffectOf(
   if (action.kind === 'comment.note') {
     const refusal = commentKindRefusal(actors.policy, 'note');
     if (refusal !== null) {
-      return problem(c, { type: 'comment-kind', title: 'Forbidden', status: 403, extensions: { reason: 'note' } });
+      return problem(c, {
+        type: 'comment-kind',
+        title: 'Forbidden',
+        status: 403,
+        extensions: { reason: 'note' },
+      });
     }
     if (!execute) return null;
     return {
@@ -293,7 +310,15 @@ export async function chatActionEffectOf(
     return {
       resultItemNumber: null,
       run: async (extra) => {
-        const outcome = await items.reorder(item.id, item.version, rankBefore, plan, actors.tracker, at, extra);
+        const outcome = await items.reorder(
+          item.id,
+          item.version,
+          rankBefore,
+          plan,
+          actors.tracker,
+          at,
+          extra,
+        );
         return outcome === 'ok' ? 'ok' : outcome;
       },
     };
@@ -338,7 +363,9 @@ export async function chatActionEffectOf(
   return {
     resultItemNumber: null,
     run: async (extra) =>
-      (await items.update(item.id, item.version, patch, flags, actors.tracker, events, at, extra)) ? 'ok' : 'stale',
+      (await items.update(item.id, item.version, patch, flags, actors.tracker, events, at, extra))
+        ? 'ok'
+        : 'stale',
   };
 }
 
@@ -347,7 +374,11 @@ export const itemKeyOf = (project: TrackerProject, number: number): string =>
   `${keyPrefixOf(project)}-${String(number)}`;
 
 /** Reads a stored action's target item; `null` when the action names none. */
-export async function targetItemOf(c: Context, project: TrackerProject, target: ChatActionTarget): Promise<ItemRecord | null | 'missing'> {
+export async function targetItemOf(
+  c: Context,
+  project: TrackerProject,
+  target: ChatActionTarget,
+): Promise<ItemRecord | null | 'missing'> {
   if (target.item === undefined) {
     return null;
   }

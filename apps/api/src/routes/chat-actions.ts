@@ -143,7 +143,11 @@ export function createChatActionRoutes(
       const row = trackerProjectOfContext(c);
       const repo = new ChatActionsRepo(c.env.DB);
       const [records, latestChangeAt] = await Promise.all([
-        repo.changedSince(row.slug, since ?? null, limit === undefined ? CHAT_ACTIONS_PAGE_MAX : Number(limit)),
+        repo.changedSince(
+          row.slug,
+          since ?? null,
+          limit === undefined ? CHAT_ACTIONS_PAGE_MAX : Number(limit),
+        ),
         repo.latestChangeOf(row.slug),
       ]);
       const prefix = row.key_prefix ?? '#';
@@ -261,12 +265,6 @@ async function propose(c: Context, github: ApiGitHub, pushOptions: NoticePushOpt
   if (item !== null && item.version !== input.binding.version) {
     return chatActionStale(c);
   }
-  const open = await actions.findOpen(project.slug, input.kind, input.target);
-  if (open !== null && !isExpired(open, now) && isSameAction(open, input)) {
-    // The same proposal again: the open card answers, nothing is written.
-    return c.json(dtoOf(project, open), 200);
-  }
-
   const isApproved = item !== null && item.approvedAt !== null;
   if (input.kind === 'item.edit' && isApproved && input.text !== null) {
     return problem(c, {
@@ -282,6 +280,11 @@ async function propose(c: Context, github: ApiGitHub, pushOptions: NoticePushOpt
       ? workWordOf(input.kind, message.body, item === null ? null : itemKeyOf(project, item.number))
       : null;
   const execute = matchedWord !== null;
+  const open = await actions.findOpen(project.slug, input.kind, input.target);
+  if (!execute && open !== null && !isExpired(open, now) && isSameAction(open, input)) {
+    // The same proposal again: the open card answers, nothing is written. A receipt is never swallowed by it.
+    return c.json(dtoOf(project, open), 200);
+  }
   const at = now.toISOString();
   const shape: ChatActionShape = { ...input, authorisedByMessageId: message.id };
   const effect = await chatActionEffectOf(c, {
@@ -359,7 +362,11 @@ async function propose(c: Context, github: ApiGitHub, pushOptions: NoticePushOpt
         clientKey: input.clientKey,
         at,
       },
-      [execute ? audit('chat.action-executed', { via: 'tier-a', matchedWord }) : audit('chat.action-proposed')],
+      [
+        execute
+          ? audit('chat.action-executed', { via: 'tier-a', matchedWord })
+          : audit('chat.action-proposed'),
+      ],
     ),
   ];
 
@@ -441,7 +448,10 @@ async function refusedProposal(
       break;
   }
   // The receipt reply was not inserted: the job reached its reply cap meanwhile, or ended.
-  if (error instanceof Error && `${error.message} ${String(error.cause)}`.includes('carried by its own message')) {
+  if (
+    error instanceof Error &&
+    `${error.message} ${String(error.cause)}`.includes('carried by its own message')
+  ) {
     return problem(c, {
       type: 'chat-reply-cap',
       title: 'Conflict',
@@ -450,7 +460,12 @@ async function refusedProposal(
     });
   }
   if (error instanceof Error && `${error.message} ${String(error.cause)}`.includes('live chat job')) {
-    return problem(c, { type: 'job-finished', title: 'Conflict', status: 409, detail: 'The chat job is no longer running' });
+    return problem(c, {
+      type: 'job-finished',
+      title: 'Conflict',
+      status: 409,
+      detail: 'The chat job is no longer running',
+    });
   }
   return null;
 }
@@ -503,7 +518,11 @@ async function staleAnswer(c: Context, project: TrackerProject, record: ChatActi
  * batch holds the confirming message (on a send), the compare-and-set `proposed → executed`, the effect as the job's
  * actor and the audit rows. The effect runs only for the request whose batch made that transition.
  */
-async function runConfirmation(c: Context, github: ApiGitHub, confirmation: Confirmation): Promise<ConfirmOutcome> {
+async function runConfirmation(
+  c: Context,
+  github: ApiGitHub,
+  confirmation: Confirmation,
+): Promise<ConfirmOutcome> {
   const { project, record } = confirmation;
   const now = new Date();
   if (record.state !== 'proposed') {

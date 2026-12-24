@@ -333,7 +333,12 @@ const ROWS: readonly Row[] = [
     route: `POST ${P}/:slug/chat/actions`,
     setup: async (project) => {
       const turn = await seedChatTurn(project, 'Заведи задачу про экспорт');
-      return { method: 'POST', path: `${P}/${project.slug}/chat/actions`, body: createBody(turn), jobId: turn.jobId };
+      return {
+        method: 'POST',
+        path: `${P}/${project.slug}/chat/actions`,
+        body: createBody(turn),
+        jobId: turn.jobId,
+      };
     },
     expect: (who) => (who === 'pm' ? ok(201) : refused('chat-action-role')),
   },

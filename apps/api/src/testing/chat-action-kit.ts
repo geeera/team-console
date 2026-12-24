@@ -16,7 +16,11 @@ export interface ChatTurn {
 }
 
 /** An owner message of the project, as the console sends it. */
-export async function sendOwnerMessage(project: SeededProject, body: string, confirms?: string): Promise<Response> {
+export async function sendOwnerMessage(
+  project: SeededProject,
+  body: string,
+  confirms?: string,
+): Promise<Response> {
   return send('POST', `/api/v1/projects/${project.slug}/chat`, {
     body,
     clientKey: newKey().slice(0, 60),

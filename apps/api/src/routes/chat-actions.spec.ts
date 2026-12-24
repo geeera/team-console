@@ -14,7 +14,9 @@ import {
   type ItemDto,
 } from '@shared/contracts';
 import { ChatActionsRepo, ChatMessagesRepo } from '@worker/db';
-import { describe, expect, it } from 'vitest';
+import { newUlid } from '@worker/core';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { cancelJobsInFlight } from '../testing/runner-kit';
 import {
   actionBody,
   actionOf,
@@ -26,7 +28,14 @@ import {
   sendOwnerMessage,
   type ChatTurn,
 } from '../testing/chat-action-kit';
-import { newKey, seedItem, seedTrackerProject, send, slugOf, type SeededProject } from '../testing/tracker-kit';
+import {
+  newKey,
+  seedItem,
+  seedTrackerProject,
+  send,
+  slugOf,
+  type SeededProject,
+} from '../testing/tracker-kit';
 
 // #1553 (ADR 0011 d.7–11): actions from the PM chat through the whole app — the `chat` job's receipts and proposals,
 // the owner's confirmation by word and by tap, and every condition of SECURITY's approval. Who reaches each row at
@@ -34,6 +43,16 @@ import { newKey, seedItem, seedTrackerProject, send, slugOf, type SeededProject 
 
 const P = '/api/v1/projects';
 const MINUTE = 60_000;
+
+// The cases share D1 and the account's entitled concurrency, while each holds a live `chat` job of its own.
+beforeEach(async () => {
+  await cancelJobsInFlight();
+});
+
+/** The same live `chat` job answering a later owner message of its project. */
+async function nextTurn(project: SeededProject, turn: ChatTurn, body: string): Promise<ChatTurn> {
+  return { ...turn, messageId: await ownerMessageId(project, body) };
+}
 
 const numberOf = (key: string): number => Number(key.split('-').pop());
 
@@ -85,7 +104,10 @@ async function auditsOf(actionId: string): Promise<{ kind: string; details: Reco
   )
     .bind(actionId)
     .all<{ kind: string; details: string }>();
-  return results.map((row) => ({ kind: row.kind, details: JSON.parse(row.details) as Record<string, unknown> }));
+  return results.map((row) => ({
+    kind: row.kind,
+    details: JSON.parse(row.details) as Record<string, unknown>,
+  }));
 }
 
 async function stateOf(project: SeededProject, id: string): Promise<string | null> {
@@ -129,9 +151,9 @@ async function backdatedProposal(
 ): Promise<string> {
   const at = (minutes: number) => new Date(Date.now() - minutes * MINUTE).toISOString();
   const messages = new ChatMessagesRepo(env.DB);
-  const ownerId = `01J${String(Date.now()).slice(-10)}OWN${String(minutesAgo).padStart(10, '0')}`.slice(0, 26);
-  const replyId = `${ownerId.slice(0, 22)}RPLY`;
-  const id = `${ownerId.slice(0, 22)}ACTN`;
+  const ownerId = newUlid(Date.now() - (minutesAgo + 1) * MINUTE);
+  const replyId = newUlid(Date.now() - minutesAgo * MINUTE);
+  const id = newUlid(Date.now() - minutesAgo * MINUTE);
   await env.DB.batch([
     messages.ownerStatement({
       id: ownerId,
@@ -181,14 +203,23 @@ describe('a Tier-A action runs at once only when the owner asked for exactly tha
     const turn = await seedChatTurn(project, 'Заведи задачу про экспорт в CSV');
     const before = await itemCount(project.slug);
     const action = await written(project, turn, createBody(turn));
-    expect(action).toMatchObject({ kind: 'item.create', state: 'executed', matchedWord: 'заведи', confirmWith: null });
+    expect(action).toMatchObject({
+      kind: 'item.create',
+      state: 'executed',
+      matchedWord: 'заведи',
+      confirmWith: null,
+    });
     expect(action.link?.itemKey).toMatch(new RegExp(`^${project.keyPrefix}-\\d+$`));
     expect(await itemCount(project.slug)).toBe(before + 1);
     const created = await itemOf(project, numberOf(action.link?.itemKey ?? ''));
     expect(created.status).toBe('proposed');
     const audits = await auditsOf(action.id);
     expect(audits.map((row) => row.kind)).toEqual(['chat.action-executed']);
-    expect(audits[0]?.details).toMatchObject({ message: turn.messageId, job: turn.jobId, matchedWord: 'заведи' });
+    expect(audits[0]?.details).toMatchObject({
+      message: turn.messageId,
+      job: turn.jobId,
+      matchedWord: 'заведи',
+    });
   });
 
   it.each([
@@ -229,7 +260,7 @@ describe('a Tier-A action runs at once only when the owner asked for exactly tha
     const unnamed = await seedChatTurn(project, 'Исправь заголовок экспорта');
     expect((await written(project, unnamed, edit(unnamed, item.version))).state).toBe('proposed');
 
-    const named = await seedChatTurn(project, `Исправь ${key}: заголовок про CSV`);
+    const named = await nextTurn(project, unnamed, `Исправь ${key}: заголовок про CSV`);
     const action = await written(project, named, edit(named, item.version));
     expect(action).toMatchObject({ state: 'executed', matchedWord: 'исправь' });
     expect((await itemOf(project, item.number)).title).toBe('Board export to CSV');
@@ -254,7 +285,7 @@ describe('a Tier-A action runs at once only when the owner asked for exactly tha
     expect(text.status).toBe(403);
     expect(await slugOf(text)).toBe('transition-owner-only');
 
-    const planTurn = await seedChatTurn(project, `Перенеси ${key} в начало очереди`);
+    const planTurn = await nextTurn(project, turn, `Перенеси ${key} в начало очереди`);
     const plan = await written(
       project,
       planTurn,
@@ -262,7 +293,6 @@ describe('a Tier-A action runs at once only when the owner asked for exactly tha
         kind: 'item.plan',
         target: { item: item.number },
         binding: { version: item.version },
-        text: null,
         change: { move: 'first' },
       }),
     );
@@ -313,7 +343,7 @@ describe('the authorising message', () => {
     for (const [authorisedBy, reason] of [
       [reply.messageId, 'not-owner'],
       [elsewhere, 'not-found'],
-      ['01J0000000000000000000NONE', 'not-found'],
+      ['01J0000000000000000000ZZZZ', 'not-found'],
     ] as const) {
       const response = await sendAction(project, turn, { ...createBody(turn), authorisedBy });
       expect(response.status).toBe(409);
@@ -325,7 +355,7 @@ describe('the authorising message', () => {
     const project = await seedTrackerProject();
     const turn = await seedChatTurn(project, 'Привет');
     const old = new Date(Date.now() - 31 * MINUTE).toISOString();
-    const id = `01J${String(Date.now()).slice(-10)}OLD0000000000`.slice(0, 26);
+    const id = newUlid(Date.now() - 31 * MINUTE);
     await new ChatMessagesRepo(env.DB).insertOwner(
       {
         id,
@@ -348,7 +378,10 @@ describe('the authorising message', () => {
     );
     const response = await sendAction(project, turn, { ...createBody(turn), authorisedBy: id });
     expect(response.status).toBe(409);
-    expect(await response.json()).toMatchObject({ type: expect.stringContaining('chat-action-unauthorised'), reason: 'too-old' });
+    expect(await response.json()).toMatchObject({
+      type: expect.stringContaining('chat-action-unauthorised'),
+      reason: 'too-old',
+    });
   });
 
   it('authorises at most 3 actions, and a job writes at most 5', async () => {
@@ -371,7 +404,8 @@ describe('the authorising message', () => {
 
   it('counts the cap inside the INSERT: five at once on one message store three', async () => {
     const project = await seedTrackerProject();
-    const turn = await seedChatTurn(project, 'Что дальше?');
+    // Receipts, since every open item.create proposal shares one target and replaces the last.
+    const turn = await seedChatTurn(project, 'Заведи задачи про экспорт');
     const responses = await Promise.all(
       [0, 1, 2, 3, 4].map((index) => sendAction(project, turn, createBody(turn, `Item ${String(index)}`))),
     );
@@ -390,8 +424,9 @@ describe('a job’s text is judged like any job text and never reaches an audit 
       text: { title: 'Leak', body: `token ${token}` },
     });
     expect(response.status).toBe(422);
-    expect(await response.json()).toMatchObject({ field: 'text.body' });
-    expect(JSON.stringify(await response.clone().json())).not.toContain(token);
+    const text = await response.text();
+    expect(JSON.parse(text)).toMatchObject({ field: 'text.body' });
+    expect(text).not.toContain(token);
   });
 
   it('writes ids and enums only into the audit rows', async () => {
@@ -413,7 +448,9 @@ describe('a replay runs nothing twice', () => {
     const ids = new Set(await Promise.all(responses.map(async (response) => (await actionOf(response)).id)));
     expect(ids.size).toBe(1);
     expect(responses.filter((response) => response.status === 201)).toHaveLength(1);
-    expect(responses.filter((response) => response.headers.get('Idempotent-Replayed') === 'true')).toHaveLength(3);
+    expect(
+      responses.filter((response) => response.headers.get('Idempotent-Replayed') === 'true'),
+    ).toHaveLength(3);
     expect(await itemCount(project.slug)).toBe(before + 1);
 
     const again = await sendAction(project, turn, body);
@@ -441,7 +478,11 @@ describe('the owner confirms by word', () => {
     const dto: unknown = await response.json();
     expect(isChatSendDto(dto)).toBe(true);
     const sent = dto as ChatSendDto;
-    expect(sent.action).toMatchObject({ id: action.id, state: 'executed', confirmedByMessageId: sent.message.id });
+    expect(sent.action).toMatchObject({
+      id: action.id,
+      state: 'executed',
+      confirmedByMessageId: sent.message.id,
+    });
     const notes = await notesOf(item.number, project.slug);
     expect(notes).toHaveLength(1);
     expect(notes[0]).toMatchObject({ kind: 'note', author_kind: 'job', job_id: turn.jobId });
@@ -453,7 +494,11 @@ describe('the owner confirms by word', () => {
       'chat.action-confirmed',
       'chat.action-executed',
     ]);
-    expect(audits[2]?.details).toMatchObject({ message: turn.messageId, via: 'word', confirmedBy: sent.message.id });
+    expect(audits[2]?.details).toMatchObject({
+      message: turn.messageId,
+      via: 'word',
+      confirmedBy: sent.message.id,
+    });
   });
 
   it('a bare «да» without confirms runs nothing', async () => {
@@ -495,9 +540,17 @@ describe('the owner confirms by word', () => {
     expect(await slugOf(replaced)).toBe('chat-action-ended');
     expect(await stateOf(project, replacing.id)).toBe('proposed');
 
-    const expired = await backdatedProposal(project, turn, 31, 'comment.note', { item: item.number }, {
-      version: item.version,
-    });
+    const another = await seededItem(project, 'Another item');
+    const expired = await backdatedProposal(
+      project,
+      turn,
+      31,
+      'comment.note',
+      { item: another.number },
+      {
+        version: another.version,
+      },
+    );
     const late = await sendOwnerMessage(project, 'да', expired);
     expect(late.status).toBe(409);
     expect(await slugOf(late)).toBe('chat-action-expired');
@@ -552,9 +605,7 @@ describe('the owner confirms by word', () => {
     const project = await seedTrackerProject();
     const { item, action } = await proposal(project);
     const body = { body: 'да', clientKey: newKey().slice(0, 60), confirms: action.id };
-    const responses = await Promise.all(
-      [0, 1, 2].map(() => send('POST', `${P}/${project.slug}/chat`, body)),
-    );
+    const responses = await Promise.all([0, 1, 2].map(() => send('POST', `${P}/${project.slug}/chat`, body)));
     expect(responses.filter((response) => response.status === 201)).toHaveLength(1);
     for (const response of responses.filter((r) => r.status !== 201)) {
       expect(response.status).toBe(200);
@@ -568,9 +619,13 @@ describe('the owner taps a card', () => {
   it('runs it once under concurrent taps; a repeat answers the stored action', async () => {
     const project = await seedTrackerProject();
     const { item, action } = await proposal(project);
-    const responses = await Promise.all([0, 1, 2].map(() => send('POST', confirmPath(project, action.id), {})));
+    const responses = await Promise.all(
+      [0, 1, 2].map(() => send('POST', confirmPath(project, action.id), {})),
+    );
     expect(responses.every((response) => response.status === 200)).toBe(true);
-    expect(responses.filter((response) => response.headers.get('Idempotent-Replayed') === 'true')).toHaveLength(2);
+    expect(
+      responses.filter((response) => response.headers.get('Idempotent-Replayed') === 'true'),
+    ).toHaveLength(2);
     expect(await notesOf(item.number, project.slug)).toHaveLength(1);
     const audits = await auditsOf(action.id);
     expect(audits.filter((row) => row.kind === 'chat.action-executed')).toHaveLength(1);
@@ -610,7 +665,10 @@ describe('the console reads the cards with the thread and their changes through 
     const after = (await status()).actionsChangedAt ?? '';
     expect(after > (before ?? '')).toBe(true);
 
-    const changed = await send('GET', `${P}/${project.slug}/chat/actions?changedSince=${encodeURIComponent(before ?? '')}`);
+    const changed = await send(
+      'GET',
+      `${P}/${project.slug}/chat/actions?changedSince=${encodeURIComponent(before ?? '')}`,
+    );
     const list: unknown = await changed.json();
     expect(isChatActionListDto(list)).toBe(true);
     expect((list as ChatActionListDto).actions.map((card) => [card.id, card.state])).toEqual([
@@ -632,7 +690,14 @@ describe('only the project’s chat job writes an action', () => {
     const response = await send(
       'POST',
       `${P}/${project.slug}/chat/actions`,
-      { ...createBody({ jobId: '01J00000000000000000000JOB', runner: undefined as never, jobToken: '', messageId }) },
+      {
+        ...createBody({
+          jobId: '01J00000000000000000000JOB',
+          runner: undefined as never,
+          jobToken: '',
+          messageId,
+        }),
+      },
       { key: null, job: { role: 'pm' } },
     );
     expect(response.status).toBe(409);

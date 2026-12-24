@@ -101,15 +101,15 @@ export async function readChatStatus(db: D1Database, slug: string, now: Date): P
   const chat = new ChatMessagesRepo(db);
   const [pending, oldestPendingAt, lastJob, latestMessageId, view, availability, team, actionsChangedAt] =
     await Promise.all([
-    chat.pendingCountOf(slug),
-    chat.oldestPendingAtOf(slug),
-    chat.lastChatJobOf(slug),
-    chat.latestIdOf(slug),
-    currentResolvedViewOf(db, slug),
-    new RunnersRepo(db).availabilityOf(slug, now.toISOString()),
-    new TeamStateRepo(db).get(slug),
-    new ChatActionsRepo(db).latestChangeOf(slug),
-  ]);
+      chat.pendingCountOf(slug),
+      chat.oldestPendingAtOf(slug),
+      chat.lastChatJobOf(slug),
+      chat.latestIdOf(slug),
+      currentResolvedViewOf(db, slug),
+      new RunnersRepo(db).availabilityOf(slug, now.toISOString()),
+      new TeamStateRepo(db).get(slug),
+      new ChatActionsRepo(db).latestChangeOf(slug),
+    ]);
   const status = chatStatusOf({
     pending,
     oldestPendingAt,
