@@ -1621,7 +1621,7 @@
     "open": "Aktionen",
     "openAria": "Aktionen für {{name}}",
     "title": "Aktionen · {{name}}",
-    "close": "Befehle schließen",
+    "close": "Aktionen schließen",
     "banner": {
       "ownerLead": "{{name}} ist seit {{time}} pausiert.",
       "ownerRest": "Geplante Läufe beenden sich sofort, ohne zu arbeiten.",
@@ -3853,7 +3853,7 @@
       "turns": "Schritte pro Job",
       "parallel": "Parallele Jobs",
       "range": "Zulässig sind {{min}} bis {{max}}.",
-      "budget": "Monatsbudget in USD (leer = kein Limit)",
+      "budget": "Monatsbudget in USD (leer = kein Budget)",
       "budgetHelp": "Eine Schätzung auf Basis von Claude Code, kein hartes Limit. Das harte Limit setzen Sie im Anthropic-Arbeitsbereich.",
       "budgetOwnerOnly": "Die Höhe des Budgets sieht nur der Projektinhaber.",
       "budgetRange": "Geben Sie ganze Dollar von {{min}} bis {{max}} ein oder lassen Sie das Feld leer.",

@@ -1621,7 +1621,7 @@
     "open": "Działania",
     "openAria": "Działania projektu {{name}}",
     "title": "Działania · {{name}}",
-    "close": "Zamknij polecenia",
+    "close": "Zamknij działania",
     "banner": {
       "ownerLead": "{{name}}: wstrzymano od {{time}}.",
       "ownerRest": "Zaplanowane przebiegi od razu kończą się bez pracy.",
@@ -3853,7 +3853,7 @@
       "turns": "Kroków na job",
       "parallel": "Jobów równolegle",
       "range": "Dozwolone od {{min}} do {{max}}.",
-      "budget": "Budżet miesięczny, USD (puste — bez limitu)",
+      "budget": "Budżet miesięczny, USD (puste — bez budżetu)",
       "budgetHelp": "Szacunek na podstawie danych Claude Code, nie twardy limit. Twardy limit ustawia się w przestrzeni roboczej Anthropic.",
       "budgetOwnerOnly": "Kwotę budżetu widzi tylko właściciel projektu.",
       "budgetRange": "Wymagana jest liczba całkowita dolarów od {{min}} do {{max}} albo puste pole.",

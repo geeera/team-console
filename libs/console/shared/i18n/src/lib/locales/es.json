@@ -1621,7 +1621,7 @@
     "open": "Acciones",
     "openAria": "Acciones de {{name}}",
     "title": "Acciones · {{name}}",
-    "close": "Cerrar comandos",
+    "close": "Cerrar acciones",
     "banner": {
       "ownerLead": "{{name}} está en pausa desde {{time}}.",
       "ownerRest": "Las ejecuciones programadas terminan de inmediato sin trabajar.",
@@ -3853,7 +3853,7 @@
       "turns": "Turnos por job",
       "parallel": "Jobs en paralelo",
       "range": "Valores permitidos: de {{min}} a {{max}}.",
-      "budget": "Presupuesto mensual, USD (vacío = sin límite)",
+      "budget": "Presupuesto mensual, USD (vacío = sin presupuesto)",
       "budgetHelp": "Es una estimación de Claude Code, no un tope estricto. El tope estricto es el límite de su workspace de Anthropic.",
       "budgetOwnerOnly": "Solo el propietario del proyecto ve el importe del presupuesto.",
       "budgetRange": "Escriba dólares enteros de {{min}} a {{max}}, o déjelo vacío.",

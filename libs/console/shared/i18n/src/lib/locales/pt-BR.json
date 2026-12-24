@@ -1621,7 +1621,7 @@
     "open": "Ações",
     "openAria": "Ações de {{name}}",
     "title": "Ações · {{name}}",
-    "close": "Fechar comandos",
+    "close": "Fechar ações",
     "banner": {
       "ownerLead": "{{name}} está em pausa desde {{time}}.",
       "ownerRest": "As execuções agendadas terminam na hora, sem fazer nada.",
@@ -3853,7 +3853,7 @@
       "turns": "Turnos por job",
       "parallel": "Jobs em paralelo",
       "range": "Permitido de {{min}} a {{max}}.",
-      "budget": "Orçamento mensal, USD (vazio = sem limite)",
+      "budget": "Orçamento mensal, USD (vazio = sem orçamento)",
       "budgetHelp": "Uma estimativa do Claude Code, não um limite rígido. O limite rígido é o do seu workspace da Anthropic.",
       "budgetOwnerOnly": "Somente o proprietário do projeto vê o valor do orçamento.",
       "budgetRange": "Informe dólares inteiros de {{min}} a {{max}}, ou deixe vazio.",

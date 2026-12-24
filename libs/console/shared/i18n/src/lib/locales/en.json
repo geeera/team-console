@@ -1621,7 +1621,7 @@
     "open": "Actions",
     "openAria": "Actions for {{name}}",
     "title": "Actions · {{name}}",
-    "close": "Close commands",
+    "close": "Close actions",
     "banner": {
       "ownerLead": "{{name}} is paused since {{time}}.",
       "ownerRest": "Scheduled runs exit at once without doing work.",
@@ -3853,7 +3853,7 @@
       "turns": "Turns per job",
       "parallel": "Parallel jobs",
       "range": "Allowed from {{min}} to {{max}}.",
-      "budget": "Monthly budget, USD (empty = no limit)",
+      "budget": "Monthly budget, USD (empty = no budget)",
       "budgetHelp": "An estimate from Claude Code, not a hard cap. The hard cap is your Anthropic workspace limit.",
       "budgetOwnerOnly": "Only the project owner sees the budget amount.",
       "budgetRange": "Enter whole dollars from {{min}} to {{max}}, or leave it empty.",
