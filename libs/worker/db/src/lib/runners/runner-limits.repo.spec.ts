@@ -195,9 +195,9 @@ describe('weeklyShareOf', () => {
   });
 
   it('gives a job alone on its runner the whole rise', () => {
-    expect(weeklyShareOf([weekly(0, 0.4), weekly(5, 0.41), weekly(9, 0.43)], [span(0, null)])).toBeCloseTo(
-      0.03,
-    );
+    expect(
+      weeklyShareOf(at(0), [weekly(0, 0.4), weekly(5, 0.41), weekly(9, 0.43)], [span(0, null)]),
+    ).toBeCloseTo(0.03);
   });
 
   it('shares each rise out among the jobs live when it showed, so the parts add up', () => {
@@ -205,22 +205,35 @@ describe('weeklyShareOf', () => {
     const first = span(0, 6);
     const second = span(4, null);
     // The first ended before the second rise.
-    expect(weeklyShareOf(readings.slice(0, 2), [first, second])).toBeCloseTo(0.01);
-    expect(weeklyShareOf(readings, [first, second])).toBeCloseTo(0.05);
+    expect(weeklyShareOf(at(0), readings.slice(0, 2), [first, second])).toBeCloseTo(0.01);
+    expect(weeklyShareOf(at(0), readings, [first, second])).toBeCloseTo(0.05);
   });
 
   it('knows no share without a reading or across a weekly reset, and a zero from a single reading', () => {
-    expect(weeklyShareOf([], [span(0, null)])).toBeNull();
-    expect(weeklyShareOf([weekly(0, 0.4), weekly(5, 0.01)], [span(0, null)])).toBeNull();
+    expect(weeklyShareOf(at(0), [], [span(0, null)])).toBeNull();
+    expect(weeklyShareOf(at(0), [weekly(0, 0.4), weekly(5, 0.01)], [span(0, null)])).toBeNull();
     expect(
-      weeklyShareOf([weekly(0, 0.01), weekly(5, 0.02, '2026-12-21T09:00:00.000Z')], [span(0, null)]),
+      weeklyShareOf(at(0), [weekly(0, 0.01), weekly(5, 0.02, '2026-12-21T09:00:00.000Z')], [span(0, null)]),
     ).toBeNull();
-    expect(weeklyShareOf([weekly(0, 0.4)], [span(0, null)])).toBe(0);
+    expect(weeklyShareOf(at(0), [weekly(0, 0.4)], [span(0, null)])).toBe(0);
+  });
+
+  it('knows no share when nothing says where the week stood at the claim', () => {
+    expect(weeklyShareOf(at(0), [weekly(1, 0.35)], [span(0, null)])).toBeNull();
+    expect(weeklyShareOf(at(0), [weekly(1, 0.35), weekly(9, 0.38)], [span(0, null)])).toBeNull();
+    // A start older than the dedupe window needs a reading of the job's own.
+    expect(weeklyShareOf(at(0), [weekly(-30, 0.3)], [span(0, null)])).toBeNull();
+    expect(weeklyShareOf(at(0), [weekly(-30, 0.3), weekly(1, 0.35)], [span(0, null)])).toBeCloseTo(0.05);
+  });
+
+  it('stays within what the column takes when fractions add up past it', () => {
+    const readings = Array.from({ length: 101 }, (_, index) => weekly(index, index / 10));
+    expect(weeklyShareOf(at(0), readings, [span(0, null)])).toBeLessThanOrEqual(10);
   });
 
   it('reads one week through a reset instant that moves by seconds or is absent', () => {
     const readings = [weekly(0, 0.4), weekly(5, 0.41, '2026-12-14T09:00:07.000Z'), weekly(6, 0.42, null)];
-    expect(weeklyShareOf(readings, [span(0, null)])).toBeCloseTo(0.02);
+    expect(weeklyShareOf(at(0), readings, [span(0, null)])).toBeCloseTo(0.02);
   });
 
   it('starts from the reading just before the claim and leaves other windows, runners and older rises out', async () => {
@@ -244,8 +257,10 @@ describe('weeklyShareOf', () => {
     await record(mine, 20, { utilization: 0.6 });
 
     expect(await repo.weeklyShareOf(mine.runner, at(0), at(10))).toBeCloseTo(0.04);
-    // Nothing fresh before this claim: its own first reading is the start.
-    expect(await repo.weeklyShareOf(mine.runner, at(12), at(21))).toBe(0);
+    expect(await repo.weeklyShareOf(mine.runner, at(12), at(21))).toBeCloseTo(0.26);
+    // No reading during the job, and the last one is not fresh; then nothing within the hour.
     expect(await repo.weeklyShareOf(mine.runner, at(30), at(40))).toBeNull();
+    await record(mine, 100, { utilization: 0.7 });
+    expect(await repo.weeklyShareOf(mine.runner, at(95), at(105))).toBeNull();
   });
 });

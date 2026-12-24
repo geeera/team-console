@@ -156,7 +156,7 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   unreported cost, split or token count is counted (`missing`, `unsplit`, `tokensMissing`), never read as zero. A job's
   split by model is `metrics.modelUsage`, read only through `jobModelUsageOf` and stripped with the other cost metrics.
   `jobs.limit_share` (migration 0074) is the job's estimated part of its runner's weekly limit, written once by `finish`
-  from `RunnerLimitsRepo.weeklyShareOf`; NULL is unknown, and only the cost route sends it.
+  from `RunnerLimitsRepo.weeklyShareOf`; NULL is unknown (no start reading within the hour, a reset), and only the cost route sends it.
 - Files (#1555 slice 1, ADR 0016, threat model `docs/security/1555-file-attachments.md`, migration 0071;
   `AttachmentsRepo` the only reader and writer of `attachments`, `attachment_links`, `attachment_purges`,
   `attachment_usage`, `attachment_job_usage`, `attachment_sweeps`; `attachment_account_bytes` written by 0071's triggers alone): bytes in a private R2 bucket (`FILES?: R2Bucket`, absent → limits
