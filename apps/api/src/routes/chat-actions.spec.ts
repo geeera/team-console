@@ -320,6 +320,27 @@ describe('a Tier-A action runs at once only when the owner asked for exactly tha
     expect(plan.state).toBe('proposed');
   });
 
+  it('puts the item in the sprint the owner names, and refuses one the project does not have', async () => {
+    const project = await seedTrackerProject();
+    const dueOn = new Date(Date.now() + 30 * 24 * 60 * MINUTE).toISOString().slice(0, 10);
+    expect((await send('POST', `${P}/${project.slug}/sprints`, { dueOn })).status).toBe(201);
+    const item = await seededItem(project);
+    const turn = await seedChatTurn(project, `Поставь ${item.key} в спринт 1`);
+    const plan = (sprint: number) =>
+      actionBody(turn, {
+        kind: 'item.plan',
+        target: { item: item.number },
+        binding: { version: item.version },
+        change: { sprint },
+      });
+    expect((await sendAction(project, turn, plan(9))).status).toBe(422);
+    expect(await written(project, turn, plan(1))).toMatchObject({
+      state: 'executed',
+      matchedWord: 'поставь',
+    });
+    expect((await itemOf(project, item.number)).sprint).toBe(1);
+  });
+
   it('only proposes comment.note, whatever the message says', async () => {
     const project = await seedTrackerProject();
     const item = await seededItem(project);
@@ -436,6 +457,16 @@ describe('the authorising message', () => {
 });
 
 describe('a job’s text is judged like any job text and never reaches an audit row', () => {
+  it('refuses a secret in the reply that carries the card', async () => {
+    const project = await seedTrackerProject();
+    const turn = await seedChatTurn(project, 'Заведи задачу');
+    const reply = ['gh', 'p_', 'A'.repeat(36)].join('');
+    const response = await sendAction(project, turn, { ...createBody(turn), reply });
+    expect(response.status).toBe(422);
+    expect(await slugOf(response)).toBe('body-secret');
+    expect(await itemCount(project.slug)).toBe(0);
+  });
+
   it('refuses a secret in the text (422 body-secret, nothing written)', async () => {
     const project = await seedTrackerProject();
     const turn = await seedChatTurn(project, 'Заведи задачу');
