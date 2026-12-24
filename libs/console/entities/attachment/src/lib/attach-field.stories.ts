@@ -9,6 +9,7 @@ import {
   input,
   viewChild,
 } from '@angular/core';
+import { TranslocoPipe } from '@console/shared/i18n';
 import type { AttachmentUploadDto } from '@shared/contracts';
 import { moduleMetadata, type Meta, type StoryObj } from '@storybook/angular';
 import { AttachButton } from './attach-button';
@@ -55,14 +56,14 @@ const API: Partial<AttachmentsApi> = {
 
 @Component({
   selector: 'tc-story-attach-host',
-  imports: [AttachButton, AttachField],
+  imports: [AttachButton, AttachField, TranslocoPipe],
   template: `
     <form
       style="position: relative; display: grid; gap: var(--space-2); max-width: var(--measure)"
       (submit)="$event.preventDefault()"
     >
       <tc-attach-field #files slug="tc" />
-      <textarea rows="3" aria-label="Комментарий"></textarea>
+      <textarea rows="3" [attr.aria-label]="'item.comment' | transloco"></textarea>
       <div><tc-attach-button [field]="files" [labelled]="labelled()" /></div>
     </form>
   `,

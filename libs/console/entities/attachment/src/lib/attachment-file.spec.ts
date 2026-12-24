@@ -1,3 +1,4 @@
+import type { AttachmentDto } from '@shared/contracts';
 import { attachmentFixture } from './attachment.fixture';
 import {
   guessedLookOf,
@@ -13,7 +14,8 @@ describe('attachment files', () => {
     expect(lookOf(attachmentFixture({ mediaType: 'image/png' }))).toBe('image');
     expect(lookOf(attachmentFixture({ mediaType: 'video/mp4', kind: 'video' }))).toBe('video');
     expect(lookOf(attachmentFixture({ mediaType: 'application/octet-stream', kind: 'image' }))).toBe('file');
-    expect(lookOf(attachmentFixture({ mediaType: 'image/svg+xml', kind: 'image' }))).toBe('file');
+    const svg = { ...attachmentFixture(), mediaType: 'image/svg+xml' } as unknown as AttachmentDto;
+    expect(lookOf(svg)).toBe('file');
     expect(lookOf(attachmentFixture({ mediaType: null }))).toBe('file');
     expect(isViewable(attachmentFixture({ state: 'deleted' }))).toBe(false);
     expect(guessedLookOf('video/quicktime')).toBe('video');

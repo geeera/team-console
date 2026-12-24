@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideConsoleI18n } from '@console/shared/i18n';
-import { ConfirmFailure, Menu, Sheet, type ConfirmInput } from '@console/shared/ui';
+import { ConfirmFailure, Menu, Sheet, type ConfirmOptions } from '@console/shared/ui';
 import type { AttachmentDto } from '@shared/contracts';
 import { attachmentFixture } from './attachment.fixture';
 import { attachmentFailureOfKind } from './attachment-failure';
@@ -24,8 +24,8 @@ function setup(files: readonly AttachmentDto[], canRemove = false) {
     remove: vi.fn(async (): Promise<unknown> => ({ ok: true, value: null })),
   };
   const menu = { open: vi.fn(async () => 'remove') };
-  const confirm = vi.fn(async (input: ConfirmInput) => {
-    await input.action?.('');
+  const confirm = vi.fn(async (options: ConfirmOptions) => {
+    await options.action?.('');
     return true;
   });
   TestBed.configureTestingModule({

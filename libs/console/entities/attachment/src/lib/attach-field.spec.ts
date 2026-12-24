@@ -47,7 +47,7 @@ async function setup(limits: AttachmentResult<AttachmentLimitsDto> = { ok: true,
     ),
     remove: vi.fn(async () => ({ ok: true, value: null })),
   };
-  const announce = vi.fn(async (_text: string) => undefined);
+  const announce = vi.fn<(text: string) => Promise<void>>(async () => undefined);
   TestBed.configureTestingModule({
     providers: [
       provideConsoleI18n(),
