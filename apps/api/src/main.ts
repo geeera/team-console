@@ -1,4 +1,5 @@
 import { createLogger } from '@worker/core';
+import { sweepAttachments } from './attachments/sweep';
 import {
   runLoggedSweep,
   sweepAccountNotices,
@@ -46,6 +47,10 @@ export default {
     // #1326: the usage-window readings' retention, once an hour.
     ctx.waitUntil(
       runLoggedSweep(logger, 'limit reading sweep failed', () => sweepLimitReadings(env, now, logger)),
+    );
+    // #1555: the files' purge outbox every tick; abandoned and expired files once an hour.
+    ctx.waitUntil(
+      runLoggedSweep(logger, 'attachment sweep failed', () => sweepAttachments(env, now, logger)),
     );
     // #1327: the decision log's backfills and the one-time GitHub import's ticks (never a deletion).
     ctx.waitUntil(

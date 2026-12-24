@@ -144,6 +144,12 @@ const RULES: Readonly<Record<string, ServiceRule>> = {
   'DELETE /api/v1/projects/:slug/notifications/snooze': 'owner-only',
   // #410/#444 (ADR 0006): the console's own tracker, D1 only, behind the route matrix (reads included).
   'POST /api/v1/projects/:slug/items': 'tracker-matrix',
+  // #1555: files; the matrix refuses the service identity before anything is read.
+  'POST /api/v1/projects/:slug/attachments': 'tracker-matrix',
+  'PUT /api/v1/projects/:slug/attachments/:id/parts/:n': 'tracker-matrix',
+  'POST /api/v1/projects/:slug/attachments/:id/complete': 'tracker-matrix',
+  'DELETE /api/v1/projects/:slug/attachments/:id': 'tracker-matrix',
+  'POST /api/v1/projects/:slug/items/:key/attachments': 'tracker-matrix',
   'PATCH /api/v1/projects/:slug/items/:key': 'tracker-matrix',
   'POST /api/v1/projects/:slug/items/:key/queue': 'tracker-matrix',
   'POST /api/v1/projects/:slug/items/:key/comments': 'tracker-matrix',

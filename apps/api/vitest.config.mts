@@ -115,6 +115,8 @@ export default defineConfig(async () => {
             MIGRATION_DB_0050: 'migration-steps-0050',
             MIGRATION_DB_0050_NO_OWNER: 'migration-steps-0050-no-owner',
           },
+          // #1555: the attachments bucket, in memory; wrangler.jsonc binds none until the owner's buckets exist.
+          r2Buckets: { FILES: 'attachments-test' },
           bindings: {
             TEST_MIGRATIONS: await readD1Migrations(resolve(import.meta.dirname, 'migrations')),
             // The auth placeholder fails closed; route specs run with the local bypass the way `nx serve api`

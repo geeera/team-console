@@ -1,7 +1,9 @@
 import { Hono } from 'hono';
 import { checkCreateCommentInput, type CommentListDto } from '@shared/contracts';
 import { problem, type WorkerHonoEnv } from '@worker/core';
-import { CommentsRepo } from '@worker/db';
+import { AttachmentsRepo, CommentsRepo, isAttachmentLinkRefusal } from '@worker/db';
+import { linkerOf } from '../../attachments/attachment-http';
+import { linkRaceProblem, messageAttachmentsOf } from '../../attachments/attachment-links';
 import { commentKindRefusal } from '../../auth/policy';
 import { trackerAccess } from '../../auth/tracker-access.middleware';
 import type { ApiEnv } from '../../env';
@@ -72,6 +74,11 @@ export function createTrackerCommentRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
           if (!input.ok) {
             return invalid(c, 'comment-invalid', input.field, input.detail);
           }
+          // #1555: files ride in the comment's own batch; a job never sends them (403 `attachment-link-role`).
+          const attachments = await messageAttachmentsOf(c, project.slug, input.value.attachments);
+          if (attachments instanceof Response) {
+            return attachments;
+          }
           const refusal = commentKindRefusal(policyActor, input.value.kind);
           if (refusal !== null) {
             c.get('logger').warn('tracker comment refused', { type: refusal.type, reason: refusal.reason });
@@ -91,13 +98,33 @@ export function createTrackerCommentRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
           if (secret !== null) {
             return secret;
           }
-          const id = await new CommentsRepo(c.env.DB).create(
-            item.id,
-            { kind: input.value.kind, body: input.value.body },
-            actor,
-            new Date().toISOString(),
-            [complete(201, 'comment', { newestCommentOf: item.id })],
+          const at = new Date().toISOString();
+          const links = new AttachmentsRepo(c.env.DB).linkStatements(
+            project.slug,
+            attachments,
+            {
+              column: 'comment_id',
+              sql: '(SELECT MAX(id) FROM comments WHERE item_id = ?)',
+              params: [item.id],
+            },
+            linkerOf(c),
+            at,
           );
+          let id: number;
+          try {
+            id = await new CommentsRepo(c.env.DB).create(
+              item.id,
+              { kind: input.value.kind, body: input.value.body },
+              actor,
+              at,
+              [complete(201, 'comment', { newestCommentOf: item.id }), ...links],
+            );
+          } catch (error: unknown) {
+            if (isAttachmentLinkRefusal(error)) {
+              return linkRaceProblem(c);
+            }
+            throw error;
+          }
           c.get('logger').info('tracker comment added', {
             slug: project.slug,
             number: item.number,
