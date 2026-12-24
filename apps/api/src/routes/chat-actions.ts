@@ -280,7 +280,7 @@ async function propose(c: Context, github: ApiGitHub, pushOptions: NoticePushOpt
   }
   const matchedWord =
     chatActionTierOf(input.kind) === 'tier-a' && !isApproved
-      ? workWordOf(input.kind, message.body, item === null ? null : itemKeyOf(project, item.number))
+      ? workWordOf(input.kind, message.body, item === null ? null : itemKeyOf(project, item.number), input)
       : null;
   const execute = matchedWord !== null;
   const open = await actions.findOpen(project.slug, input.kind, input.target);

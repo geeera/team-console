@@ -1,10 +1,15 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import {
+  CHAT_ACTIONS_PAGE_MAX,
   CHAT_PAGE_DEFAULT,
+  isChatActionDto,
+  isChatActionListDto,
   isChatPageDto,
   isChatSendDto,
   isChatStatusDto,
+  type ChatActionDto,
+  type ChatActionListDto,
   type ChatPageDto,
   type ChatSendDto,
   type ChatStatusDto,
@@ -19,6 +24,10 @@ export function projectChatUrl(slug: string): string {
 
 export const chatStatusUrl = (slug: string): string => `${projectChatUrl(slug)}/status`;
 export const chatWakeUrl = (slug: string): string => `${projectChatUrl(slug)}/wake`;
+export const chatActionsUrl = (slug: string): string => `${projectChatUrl(slug)}/actions`;
+/** A card's tap: the id is the Worker's ULID, encoded all the same so nothing else reaches the path. */
+export const chatActionUrl = (slug: string, id: string, verb: 'confirm' | 'dismiss'): string =>
+  `${chatActionsUrl(slug)}/${encodeURIComponent(id)}/${verb}`;
 
 /** One of the thread's cursors (a message id, exclusive): older than `before`, or the tail after `after`. */
 export type ChatCursor = { readonly before: string } | { readonly after: string };
@@ -61,10 +70,35 @@ export class ChatApi {
     return this.call(url, this.http.get<unknown>(url), isChatStatusDto);
   }
 
-  /** The Worker trims and bounds the body; the same `clientKey` with the same text answers the first row (200). */
-  send(slug: string, body: string, clientKey: string): Promise<ChatResult<ChatSendDto>> {
+  /**
+   * The Worker trims and bounds the body; the same `clientKey` with the same text answers the first row (200). With
+   * `confirms` the send answers that proposal card (ADR 0011 d.9): judged before anything is stored.
+   */
+  send(slug: string, body: string, clientKey: string, confirms?: string): Promise<ChatResult<ChatSendDto>> {
     const url = projectChatUrl(slug);
-    return this.call(url, this.http.post<unknown>(url, { body, clientKey }), isChatSendDto);
+    const request = confirms === undefined ? { body, clientKey } : { body, clientKey, confirms };
+    return this.call(url, this.http.post<unknown>(url, request), isChatSendDto);
+  }
+
+  /** The cards whose state changed at or after `changedSince` (the Worker's bound is inclusive), oldest change first. */
+  actions(slug: string, changedSince: string | null): Promise<ChatResult<ChatActionListDto>> {
+    let params = new HttpParams().set('limit', String(CHAT_ACTIONS_PAGE_MAX));
+    if (changedSince !== null) {
+      params = params.set('changedSince', changedSince);
+    }
+    const url = chatActionsUrl(slug);
+    return this.call(url, this.http.get<unknown>(url, { params }), isChatActionListDto);
+  }
+
+  /** A tap on a proposal card: runs it, or answers why not; a repeated tap answers the first run. */
+  confirm(slug: string, id: string): Promise<ChatResult<ChatActionDto>> {
+    const url = chatActionUrl(slug, id, 'confirm');
+    return this.call(url, this.http.post<unknown>(url, {}), isChatActionDto);
+  }
+
+  dismiss(slug: string, id: string): Promise<ChatResult<ChatActionDto>> {
+    const url = chatActionUrl(slug, id, 'dismiss');
+    return this.call(url, this.http.post<unknown>(url, {}), isChatActionDto);
   }
 
   wake(slug: string): Promise<ChatResult<ChatStatusDto>> {

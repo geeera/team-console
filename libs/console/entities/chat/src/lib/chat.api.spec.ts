@@ -1,8 +1,22 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { ChatApi, chatStatusUrl, chatWakeUrl, projectChatUrl } from './chat.api';
-import { CHAT_FIXTURE_IDS, chatStatusFixture, ownerMessageFixture, pmMessageFixture } from './chat.fixture';
+import { PROBLEM_TYPE_PREFIX, type ChatActionDto } from '@shared/contracts';
+import {
+  ChatApi,
+  chatActionsUrl,
+  chatActionUrl,
+  chatStatusUrl,
+  chatWakeUrl,
+  projectChatUrl,
+} from './chat.api';
+import {
+  CHAT_FIXTURE_IDS,
+  chatActionFixture,
+  chatStatusFixture,
+  ownerMessageFixture,
+  pmMessageFixture,
+} from './chat.fixture';
 
 describe('ChatApi', () => {
   let api: ChatApi;
@@ -42,6 +56,23 @@ describe('ChatApi', () => {
     expect(tailRequest.request.params.get('limit')).toBe('10');
     tailRequest.flush({ messages: [], nextCursor: null });
     expect((await tail).ok).toBe(true);
+  });
+
+  it('reads a page whose card a newer Worker extended, instead of failing the whole thread (#1590)', async () => {
+    const read = api.page('team-console');
+    const newer = {
+      ...chatActionFixture(),
+      text: { title: 'Export', footnote: 'more' },
+      kind: 'decision.approve',
+    };
+    http
+      .expectOne((r) => r.url === projectChatUrl('team-console'))
+      .flush({
+        messages: [ownerMessageFixture(), pmMessageFixture({ action: newer as ChatActionDto })],
+        nextCursor: null,
+      });
+    const result = await read;
+    expect(result.ok && result.value.messages[1]?.action?.kind).toBe('decision.approve');
   });
 
   it('encodes the slug so it cannot add a path segment', async () => {
@@ -93,5 +124,60 @@ describe('ChatApi', () => {
     request.flush(chatStatusFixture({ wake: 'queued', pending: 1 }));
     const result = await woken;
     expect(result.ok && result.value.wake).toBe('queued');
+  });
+
+  it('sends confirms only when a card is named, and answers the action the send ran', async () => {
+    const sent = api.send('team-console', 'да', '01M6YSNJ00000000000000K001', CHAT_FIXTURE_IDS.action);
+    const request = http.expectOne(projectChatUrl('team-console'));
+    expect(request.request.body).toEqual({
+      body: 'да',
+      clientKey: '01M6YSNJ00000000000000K001',
+      confirms: CHAT_FIXTURE_IDS.action,
+    });
+    request.flush({
+      message: ownerMessageFixture({ body: 'да' }),
+      status: chatStatusFixture(),
+      action: chatActionFixture({ state: 'executed', link: { itemKey: 'TC-14' } }),
+    });
+    const result = await sent;
+    expect(result.ok && result.value.action?.state).toBe('executed');
+  });
+
+  it('reads the changed cards from an inclusive instant, a full page at a time', async () => {
+    const read = api.actions('team-console', '2026-11-30T10:42:00.000Z');
+    const request = http.expectOne((r) => r.url === chatActionsUrl('team-console'));
+    expect(request.request.params.get('changedSince')).toBe('2026-11-30T10:42:00.000Z');
+    expect(request.request.params.get('limit')).toBe('100');
+    request.flush({ actions: [chatActionFixture()], latestChangeAt: '2026-11-30T10:42:00.000Z' });
+    const result = await read;
+    expect(result.ok && result.value.actions).toHaveLength(1);
+
+    const all = api.actions('team-console', null);
+    const first = http.expectOne((r) => r.url === chatActionsUrl('team-console'));
+    expect(first.request.params.has('changedSince')).toBe(false);
+    first.flush({ actions: [{ id: 'not a card' }], latestChangeAt: null });
+    expect(await all).toMatchObject({ ok: false, failure: { kind: 'error' } });
+  });
+
+  it('taps confirm and dismiss with an empty JSON body on the encoded card path', async () => {
+    const confirmed = api.confirm('team-console', CHAT_FIXTURE_IDS.action);
+    const request = http.expectOne(chatActionUrl('team-console', CHAT_FIXTURE_IDS.action, 'confirm'));
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({});
+    request.flush(chatActionFixture({ state: 'executed', link: { itemKey: 'TC-14' } }));
+    expect((await confirmed).ok).toBe(true);
+    expect(chatActionUrl('a/b', 'x/y', 'dismiss')).toBe('/api/v1/projects/a%2Fb/chat/actions/x%2Fy/dismiss');
+
+    const dismissed = api.dismiss('team-console', CHAT_FIXTURE_IDS.action);
+    http.expectOne(chatActionUrl('team-console', CHAT_FIXTURE_IDS.action, 'dismiss')).flush(
+      {
+        type: `${PROBLEM_TYPE_PREFIX}chat-action-ended`,
+        title: 'Conflict',
+        status: 409,
+        state: 'executed',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    expect(await dismissed).toMatchObject({ ok: false, failure: { kind: 'action-ended' } });
   });
 });

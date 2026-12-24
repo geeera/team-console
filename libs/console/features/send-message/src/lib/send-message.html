@@ -1,4 +1,28 @@
 <form class="composer" novalidate autocomplete="off" (submit)="$event.preventDefault(); send()">
+  @if (chipCopy(); as copy) {
+  <div class="composer__chip" data-testid="chat-confirm-chip">
+    <tc-chip tone="accent">
+      {{ 'chat.chip.label' | transloco: { action: (copy.key | transloco: copy.params) } }} @if (copy.subject;
+      as subject) {
+      <bdi dir="auto" data-testid="chat-confirm-chip-subject"
+        >{{ 'chat.chip.subject' | transloco: { title: subject } }}</bdi
+      >
+      }
+    </tc-chip>
+    <button
+      tc-icon-button
+      type="button"
+      data-testid="chat-confirm-chip-remove"
+      [attr.aria-label]="'chat.chip.remove' | transloco"
+      (click)="removeChip()"
+    >
+      <tc-icon name="x" size="sm" />
+    </button>
+    <p class="composer__note" [id]="id + '-chip'">{{ 'chat.chip.hint' | transloco }}</p>
+  </div>
+  } @else if (isChipGone()) {
+  <p class="composer__note" data-testid="chat-confirm-chip-gone">{{ 'chat.chip.gone' | transloco }}</p>
+  }
   <div class="composer__box" [class.composer__box--invalid]="isInvalid()">
     <label class="tc-sr-only" [attr.for]="id">{{ 'chat.composer.label' | transloco }}</label>
     <textarea
@@ -41,7 +65,7 @@
     data-testid="chat-send-error"
     [id]="id + '-error'"
   >
-    {{ key | transloco }}
+    {{ key | transloco }} @if (isTextKept()) { {{ 'chat.chip.textKept' | transloco }} }
   </p>
   }
 </form>

@@ -1,0 +1,354 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { provideConsoleI18n } from '@console/shared/i18n';
+import type { ChatActionDto, ChatActionViewState } from '@shared/contracts';
+import { CHAT_CARD_TAP_GUARD_MS, ChatActionCard } from './chat-action-card';
+import type { ChatFailure } from './chat-failure';
+import type { ChatActionTap } from './chat.store';
+import { chatActionFixture } from './chat.fixture';
+
+@Component({
+  imports: [ChatActionCard],
+  template: `
+    <tc-chat-action-card
+      [action]="action()"
+      [state]="state()"
+      slug="team-console"
+      [canAct]="canAct()"
+      [tap]="tap()"
+      [failure]="failure()"
+      [hasChip]="hasChip()"
+      [offersField]="offersField()"
+      [rearm]="rearm()"
+      (answer)="answers.push($event)"
+      (useField)="fieldAsks = fieldAsks + 1"
+    />
+  `,
+})
+class Host {
+  readonly action = signal<ChatActionDto>(chatActionFixture());
+  readonly state = signal<ChatActionViewState>('proposed');
+  readonly canAct = signal(true);
+  readonly tap = signal<ChatActionTap | null>(null);
+  readonly failure = signal<ChatFailure | null>(null);
+  readonly hasChip = signal(false);
+  readonly offersField = signal(false);
+  readonly rearm = signal(0);
+  readonly answers: ChatActionTap[] = [];
+  fieldAsks = 0;
+}
+
+const failure = (kind: ChatFailure['kind']): ChatFailure => ({
+  kind,
+  slug: null,
+  field: null,
+  retryAfterSeconds: null,
+});
+
+describe('ChatActionCard', () => {
+  let announced: string[];
+
+  async function render(change: (host: Host) => void = () => undefined) {
+    announced = [];
+    TestBed.configureTestingModule({
+      imports: [Host],
+      providers: [
+        provideConsoleI18n(),
+        provideRouter([]),
+        {
+          provide: LiveAnnouncer,
+          useValue: { announce: (text: string) => Promise.resolve(void announced.push(text)) },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(Host);
+    change(fixture.componentInstance);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const q = (id: string) => root.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    return { fixture, host: fixture.componentInstance, root, q };
+  }
+
+  /** Waits out the card's tap guard, as a hand that has seen the card would. */
+  async function armed(fixture: { detectChanges: () => void }): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, CHAT_CARD_TAP_GUARD_MS + 20));
+    fixture.detectChanges();
+  }
+
+  it('names the action, lists every field and offers a yes that names it, and a no', async () => {
+    const { q, root } = await render();
+    expect(q('chat-action')?.getAttribute('role')).toBe('group');
+    expect(q('chat-action')?.getAttribute('aria-labelledby')).toBe(q('chat-action-title')?.id);
+    expect(q('chat-action-state')?.textContent?.trim()).toBe('Предложение PM');
+    expect(q('chat-action-title')?.textContent?.trim()).toBe('Создать задачу');
+    const fields = [...root.querySelectorAll('dt')].map((dt) => dt.textContent?.trim());
+    expect(fields).toEqual(['Заголовок', 'Тип', 'Важность', 'Описание']);
+    expect(root.querySelector('dl')?.textContent).toContain('Функция');
+    expect(root.querySelector('dl')?.textContent).toContain('Средняя');
+    expect(q('chat-action-yes')?.textContent?.trim()).toBe('Да, создать задачу');
+    expect(q('chat-action-no')?.textContent?.trim()).toBe('Нет, не надо');
+    expect(q('chat-action-link')).toBeNull();
+  });
+
+  it('shows the PM’s text as plain text, a planted tag or markdown included, with dir="auto"', async () => {
+    const planted = '<img src=x onerror="window.__pwned=1"> **bold** [x](javascript:alert(1))';
+    const { root } = await render((host) =>
+      host.action.set(chatActionFixture({ text: { title: planted, body: '# not a heading' } })),
+    );
+    const texts = [...root.querySelectorAll<HTMLElement>('[data-testid="chat-action-text"]')];
+    expect(texts.map((text) => text.textContent)).toEqual([planted, '# not a heading']);
+    expect(texts.every((text) => text.getAttribute('dir') === 'auto')).toBe(true);
+    expect(
+      root.querySelector('[data-testid="chat-action"] img, [data-testid="chat-action"] strong, h1'),
+    ).toBeNull();
+  });
+
+  it.each([
+    [281, 'Показать весь текст · 281 знак'],
+    [282, 'Показать весь текст · 282 знака'],
+    [285, 'Показать весь текст · 285 знаков'],
+  ])('counts the folded text’s characters in the right form: %i (#1590)', async (length, label) => {
+    const { q } = await render((host) =>
+      host.action.set(chatActionFixture({ text: { title: 'T', body: 'x'.repeat(length) } })),
+    );
+    expect(q('chat-action-unfold')?.textContent?.trim()).toBe(label);
+  });
+
+  it('folds a long text with a control that says how long it is, and unfolds it', async () => {
+    const long = 'x'.repeat(400);
+    const { q, fixture } = await render((host) =>
+      host.action.set(chatActionFixture({ text: { title: 'T', body: long } })),
+    );
+    const unfold = q('chat-action-unfold') as HTMLButtonElement;
+    expect(unfold.textContent?.trim()).toBe('Показать весь текст · 400 знаков');
+    expect(unfold.getAttribute('aria-expanded')).toBe('false');
+    const body = document.getElementById(unfold.getAttribute('aria-controls') ?? '');
+    expect(body?.classList).toContain('action__text--folded');
+    expect(body?.textContent).toBe(long);
+    unfold.click();
+    fixture.detectChanges();
+    expect(unfold.getAttribute('aria-expanded')).toBe('true');
+    expect(body?.classList).not.toContain('action__text--folded');
+  });
+
+  describe('the tap guard (#1590)', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('ignores «Да» and «Нет» until the card has held still, then takes them, the buttons focusable throughout', async () => {
+      const { q, host, fixture, root } = await render();
+      const card = root.querySelector('tc-chat-action-card');
+      expect(card?.getAttribute('data-armed')).toBe('false');
+      const yes = q('chat-action-yes') as HTMLButtonElement;
+      yes.focus();
+      expect(document.activeElement).toBe(yes);
+      expect(yes.disabled).toBe(false);
+      expect(yes.getAttribute('aria-disabled')).toBeNull();
+      yes.click();
+      q('chat-action-no')?.click();
+      expect(host.answers).toEqual([]);
+
+      vi.advanceTimersByTime(CHAT_CARD_TAP_GUARD_MS);
+      fixture.detectChanges();
+      expect(card?.getAttribute('data-armed')).toBe('true');
+      q('chat-action-no')?.click();
+      expect(host.answers).toEqual(['dismiss']);
+    });
+
+    it('starts the guard again when the thread scrolls by itself', async () => {
+      const { q, host, fixture } = await render();
+      vi.advanceTimersByTime(CHAT_CARD_TAP_GUARD_MS);
+      host.rearm.set(1);
+      fixture.detectChanges();
+      q('chat-action-yes')?.click();
+      expect(host.answers).toEqual([]);
+      vi.advanceTimersByTime(CHAT_CARD_TAP_GUARD_MS - 1);
+      fixture.detectChanges();
+      q('chat-action-yes')?.click();
+      expect(host.answers).toEqual([]);
+      vi.advanceTimersByTime(1);
+      fixture.detectChanges();
+      q('chat-action-yes')?.click();
+      expect(host.answers).toEqual(['confirm']);
+    });
+  });
+
+  it('answers once while a tap is on its way, keeping both buttons focusable', async () => {
+    const { q, host, fixture } = await render();
+    await armed(fixture);
+    q('chat-action-yes')?.click();
+    expect(host.answers).toEqual(['confirm']);
+    host.tap.set('confirm');
+    fixture.detectChanges();
+    const yes = q('chat-action-yes') as HTMLButtonElement;
+    expect(yes.getAttribute('aria-disabled')).toBe('true');
+    expect(yes.disabled).toBe(false);
+    q('chat-action-no')?.click();
+    expect(host.answers).toEqual(['confirm']);
+  });
+
+  it('shows no buttons to a member, and no yes on a card only the console confirms', async () => {
+    const member = await render((host) => host.canAct.set(false));
+    expect(member.q('chat-action-yes')).toBeNull();
+    expect(member.q('chat-action-no')).toBeNull();
+    expect(member.q('chat-action-status')?.textContent?.trim()).toBe('Ждёт подтверждения владельца.');
+    TestBed.resetTestingModule();
+
+    const consoleOnly = await render((host) =>
+      host.action.set(chatActionFixture({ kind: 'item.close', confirmWith: 'console', target: { item: 3 } })),
+    );
+    expect(consoleOnly.q('chat-action-yes')).toBeNull();
+    expect(consoleOnly.q('chat-action-no')).not.toBeNull();
+    expect(consoleOnly.q('chat-action-title')?.textContent?.trim()).toBe('Действие «item.close»');
+  });
+
+  it('becomes a receipt with the task’s link once done, announces it once and moves focus to its state line', async () => {
+    const { q, host, fixture } = await render();
+    await armed(fixture);
+    q('chat-action-yes')?.click();
+    host.action.set(chatActionFixture({ state: 'executed', link: { itemKey: 'TC-14' } }));
+    host.state.set('executed');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(q('chat-action-yes')).toBeNull();
+    expect(q('chat-action-state')?.textContent?.trim()).toBe('Сделано');
+    expect(q('chat-action-link')?.getAttribute('href')).toBe('/p/team-console/t/14');
+    expect(q('chat-action-link')?.textContent?.trim()).toBe('TC-14');
+    expect(announced).toEqual(['Создать задачу. Готово.']);
+    expect(document.activeElement).toBe(q('chat-action-status'));
+    fixture.detectChanges();
+    expect(announced).toHaveLength(1);
+  });
+
+  it('keeps a finished card compact: its fields behind one control, the title, state, mark and link in view', async () => {
+    const { q, fixture } = await render((host) => {
+      host.action.set(chatActionFixture({ state: 'executed', link: { itemKey: 'TC-14' } }));
+      host.state.set('executed');
+    });
+    expect(q('chat-action-fields')).toBeNull();
+    expect(q('chat-action-title')?.textContent?.trim()).toBe('Создать задачу');
+    expect(q('chat-action-link')?.textContent?.trim()).toBe('TC-14');
+    expect(q('chat-action-mark')?.classList).toContain('action__mark--positive');
+    const details = q('chat-action-details') as HTMLButtonElement;
+    expect(details.textContent?.trim()).toBe('Подробности · 4 поля');
+    expect(details.getAttribute('aria-expanded')).toBe('false');
+
+    details.click();
+    fixture.detectChanges();
+    const fields = q('chat-action-fields');
+    expect(fields).not.toBeNull();
+    expect(details.getAttribute('aria-controls')).toBe(fields?.id);
+    expect(details.getAttribute('aria-expanded')).toBe('true');
+    expect(details.textContent?.trim()).toBe('Скрыть подробности');
+  });
+
+  it('shows an open proposal’s fields with no details control and no mark', async () => {
+    const { q } = await render();
+    expect(q('chat-action-fields')).not.toBeNull();
+    expect(q('chat-action-details')).toBeNull();
+    expect(q('chat-action-mark')).toBeNull();
+  });
+
+  it.each([
+    ['stale', 'Устарело'],
+    ['dismissed', 'Отклонено'],
+    ['expired', 'Истекло'],
+  ] as const)('words the %s state and offers no answer', async (state, label) => {
+    const { q } = await render((host) => {
+      host.action.set(chatActionFixture({ state: state === 'expired' ? 'proposed' : state }));
+      host.state.set(state);
+    });
+    expect(q('chat-action-state')?.textContent?.trim()).toBe(label);
+    expect(q('chat-action-yes')).toBeNull();
+    expect(q('chat-action-no')).toBeNull();
+  });
+
+  it('explains a refusal in the card, with Retry only where another tap can pass', async () => {
+    const { q, host, fixture } = await render((host) => host.failure.set(failure('action-conflict')));
+    expect(q('chat-action-error')?.textContent).toContain('Задачу в этот момент изменили');
+    await armed(fixture);
+    q('chat-action-retry')?.click();
+    expect(host.answers).toEqual(['confirm']);
+
+    // Refused as stale while the card still reads open: the reason shows, with no Retry.
+    host.failure.set(failure('action-stale'));
+    fixture.detectChanges();
+    expect(q('chat-action-error')?.textContent).toContain('Ничего не сделано');
+    expect(q('chat-action-retry')).toBeNull();
+
+    // Once the card itself is stale, its state line alone says so.
+    host.state.set('stale');
+    fixture.detectChanges();
+    expect(q('chat-action-error')).toBeNull();
+    expect(q('chat-action-status')?.textContent).toContain('Ничего не сделано');
+  });
+
+  it.each([
+    ['an unknown kind', chatActionFixture({ kind: 'decision.approve' })],
+    [
+      'an unknown change',
+      chatActionFixture({ change: { kind: 'feature', label: 'urgent' } as ChatActionDto['change'] }),
+    ],
+    [
+      'an unknown text member',
+      chatActionFixture({ text: { title: 'Export', footnote: 'more' } as ChatActionDto['text'] }),
+    ],
+  ])('offers only «Нет» and asks to update the console for %s (#1590)', async (_, action) => {
+    const { q } = await render((host) => host.action.set(action));
+    expect(q('chat-action-yes')).toBeNull();
+    expect(q('chat-action-no')).not.toBeNull();
+    expect(q('chat-action-status')?.textContent).toContain('Обновите приложение');
+  });
+
+  it('promises an answer in the field only on the card the chip names, and marks that card (#1590)', async () => {
+    const { q, host, fixture } = await render();
+    expect(q('chat-action-status')?.textContent?.trim()).toBe('Пока вы не подтвердите, ничего не изменится.');
+    expect(q('chat-action-chip-mark')).toBeNull();
+    host.hasChip.set(true);
+    fixture.detectChanges();
+    expect(q('chat-action-status')?.textContent).toContain(
+      'Ответ «да» в поле сообщения подтвердит эту карточку',
+    );
+    expect(q('chat-action-chip-mark')?.textContent).toContain('«да» в поле');
+  });
+
+  it('offers «Ответить «да» в поле сообщения» when the thread allows it, and says so once tapped (#1590)', async () => {
+    const { q, host, fixture } = await render();
+    expect(q('chat-action-use-field')).toBeNull();
+    host.offersField.set(true);
+    fixture.detectChanges();
+    q('chat-action-use-field')?.click();
+    expect(host.fieldAsks).toBe(1);
+    // A member, or a card only the console confirms, never gets it.
+    host.canAct.set(false);
+    fixture.detectChanges();
+    expect(q('chat-action-use-field')).toBeNull();
+  });
+
+  it('words an edit, a plan and a note with their item', async () => {
+    const edit = await render((host) =>
+      host.action.set(
+        chatActionFixture({
+          kind: 'item.plan',
+          target: { item: 12 },
+          link: { itemKey: 'TC-12' },
+          text: null,
+          change: { move: 'first' },
+        }),
+      ),
+    );
+    expect(edit.q('chat-action-title')?.textContent?.trim()).toBe('Перенести TC-12');
+    expect(edit.q('chat-action-fields')?.textContent).toContain('В начало очереди');
+    expect(edit.q('chat-action-yes')?.textContent?.trim()).toBe('Да, перенести TC-12');
+    expect(edit.q('chat-action-link')?.getAttribute('href')).toBe('/p/team-console/t/12');
+  });
+});

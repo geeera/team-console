@@ -111,9 +111,27 @@ design more strictly, or a condition of the approval adds to it:
   «Уточни, что с TC-1?» and "Update me on TC-1" let an edit run at once). `workWordOf` reads the first line only: a verb
   and «задачу» for a new item; a verb and the item's own key for an edit, with a field named («описание TC-12») unless
   the verb is itself about text («переименуй»), since «исправь TC-12» may mean the defect in the product; a verb, the
-  key and a sprint or queue word for a plan. Verbs that also start questions or other orders («уточни», «добавь»,
+  key and its place right after it («в спринт 2», «в начало очереди», «выше», "to the top"), ending the clause, for a
+  plan. What may follow the object is closed too (SECURITY's Low residuals on PR #1583): for a new item the end of the
+  line, a colon and the item, or «про»|«о»|«на тему»|`about`|`for`|`to`; for an edit the end of the line, `:`, `,`, `.`
+  or a dash, how the text should change («короче», `shorter`), «на»|`to` after a field and «в»|`to` after a rename, and
+  a bare «перепиши»|`rewrite` only with how the text should change — so «задачу в Jira», «задачу — в Jira», "a task
+  list", "a feature branch", "TC-12 in Rust", "TC-12, in Rust", "TC-12's endpoint" and "TC-12 demo at the top of the
+  hour" order nothing. Nor does a first line that takes the order back or puts it off («нет, не надо», «не сейчас»,
+  «потом», "never mind", "not now") or starts a second order in a later clause («…, потом закрой TC-3», "…, then close
+  it"; PR #1590). Verbs that also start questions or other orders («уточни», «добавь»,
   `update`, `change`, `add`) are not in the list, and a message with a question mark orders nothing. Whatever does not
   fit is a card, which costs the owner one tap.
+- **The order authorises only what it names** (QA on the plugin PR, PR #1590). The route passes the action's own
+  `change` and `text` to `workWordOf`, judged against the stored owner message, and a mismatch is a card, never a
+  refusal. A plan runs at once only when the place the order names equals `change` exactly: «в спринт 2»|"to sprint 2"
+  is `{sprint: 2}`, «из спринта»|«в бэклог»|"out of the sprint"|"to the backlog" is `{sprint: null}`, and «в начало
+  очереди»|«наверх»|"to the top"|`first` is `{move: 'first'}`, «выше»|«вверх»|`up` `up`, «ниже»|«вниз»|`down` `down`.
+  «В конец»|"to the bottom" has no move in the contract, and a relative sprint («в следующий спринт», "current sprint",
+  «в спринт» without a number) cannot be checked from the text, so both are cards. An edit runs at once only when it
+  changes no `change` member (kind, severity) and only the text the order named: the title for «заголовок|название»|
+  `title|name` or a rename, the body for «описание|текст»|`description|text`, and either for «опечатку»|`typo` or a
+  bare text verb. Orders pinned before this that are now cards: «перенеси TC-12 в следующий спринт».
 - **`item.create` makes the `proposed` item only.** Its scope ask would carry text outside the signature, so it waits for
   a later slice.
 - **The binding is the item's `version` for every item kind, a note included.** It is re-judged at execution inside
@@ -152,6 +170,43 @@ design more strictly, or a condition of the approval adds to it:
 - **The card DTO carries `text`** as plain text, to be rendered by interpolation only (d.8 "shown as plain text only");
   the threat model's "never text" is corrected to that. Audit rows and logs carry ids, enums and numbers only.
 - **`owner_decisions.via = 'chat'`** comes with the decision kinds; this migration only creates `decision_id`.
+
+### As built (slice 2b, #1553): the console
+
+- **The card is the console's words.** Heading, field labels, values of `kind`, `severity`, `sprint` and `move`, the
+  state and the buttons are copy keyed by the card's kind, target and enums; the PM's `title`, `body` and note are shown
+  as plain text (`textContent`, `dir="auto"`), never markdown or HTML, with a line saying the PM wrote them. A text over
+  280 characters or six lines starts folded behind a control that names its length. The confirm button names the action
+  («Да, создать задачу»); a `console` card has none; a member sees the card without buttons. A finished card is a
+  compact receipt: title, state with a small mark (not the kit's side stamp, which would take a column on the phone)
+  and the task link stay in view, the fields wait behind one Details control.
+- **The chip never moves, and never comes back by itself** (PR #1590). It names the newest open proposal on screen
+  whose `confirmWith` is `word` and which this console understands, by its action and the PM's title («Подтверждаю:
+  создать задачу «Экспорт доски в CSV»», the title folded to one line, cut at 48 characters and bidi-isolated), and
+  that card says «· «да» в поле» and is the only one whose status line promises a «да» in the field. It attaches by
+  itself only over an empty field and only until a chip has gone in this view. When another card becomes the newest
+  open one, or the chip's card closes (expiry, staleness, an answer by tap), the chip goes and a line says so whatever
+  the field holds; the same happens when the owner removes it with ×. From then on a chip comes only from the owner's
+  own act on a card: «Ответить «да» в поле сообщения», offered on the newest open card a word confirms while no chip is
+  up. Typing and clearing the field is not such an act, since a replacement can read the same. A chip's own landed
+  confirmation lets the next card get one by itself again. At send the chip must still name the newest open card, or
+  nothing is sent and the line says the chip went. A send carries `confirms` only with that chip and
+  `isChatConfirmBody`; anything else is an ordinary message.
+- **A card that just moved takes no tap** (PR #1590): «Да» and «Нет» ignore activation for `CHAT_CARD_TAP_GUARD_MS`
+  (600 ms) after the card first appears and after each of the thread's own scrolls to the end, so a card sliding under
+  a finger already on its way down never takes that tap. The buttons stay focusable and look the same; keyboard and
+  screen-reader activation work once the guard is over. The card exposes `data-armed`, which the e2e waits on.
+- **A refused confirmation stores nothing on screen either**: no "not sent" row, the text stays in the field with the
+  reason, and the card is read again (or marked expired at once on `chat-action-expired`). The same holds for the
+  thread's Retry of a failed «да»: the store keeps why it left the pending list (`takeRefusal`), so the composer never
+  reads a refusal as landed and keeps the text with the reason (PR #1590). A raced write (`chat-action-conflict`) keeps
+  the row and Retry, with the same card.
+- **A card this console does not understand is never confirmed here** (PR #1590): an unknown `kind`, or a member of
+  `target`, `text` or `change` the contract does not name (`isChatActionUnderstood`), gets «Нет» and a line asking to
+  update the app, no «Да» and no chip. The DTO guards check the members they know and let the others through, so one
+  such card cannot fail the message list it rides on.
+- **Expiry needs no read**: an open proposal shows `expired` at `expiresAt` by the client's clock, one timer for the
+  soonest one.
 
 ## References
 

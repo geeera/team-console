@@ -1,0 +1,142 @@
+import {
+  chatActionChipOf,
+  chatActionFieldsOf,
+  chatActionItemNumberOf,
+  chatActionStateAt,
+  chatActionTitleOf,
+  chatActionYesOf,
+  isLongChatActionText,
+  chatActionChipSubjectOf,
+  CHAT_CHIP_SUBJECT_CHARS,
+  earliestChatActionOf,
+  newestOpenProposalOf,
+  nextChatActionExpiryOf,
+  withChatActions,
+} from './chat-action.model';
+import { CHAT_FIXTURE_IDS, chatActionFixture, ownerMessageFixture, pmMessageFixture } from './chat.fixture';
+
+const BEFORE = Date.parse('2026-11-30T11:00:00.000Z');
+const AFTER = Date.parse('2026-11-30T11:12:00.000Z');
+
+describe('chat action cards, pure parts', () => {
+  it('turns an open proposal expired at its expiresAt, or when the Worker said so, and leaves ended ones alone', () => {
+    const action = chatActionFixture();
+    expect(chatActionStateAt(action, BEFORE)).toBe('proposed');
+    expect(chatActionStateAt(action, AFTER)).toBe('expired');
+    expect(chatActionStateAt(action, BEFORE, new Set([action.id]))).toBe('expired');
+    expect(chatActionStateAt(chatActionFixture({ state: 'executed' }), AFTER)).toBe('executed');
+  });
+
+  it('finds the newest open card on screen, whatever its confirm path', () => {
+    const older = pmMessageFixture({ action: chatActionFixture() });
+    const newer = pmMessageFixture({
+      id: CHAT_FIXTURE_IDS.fourth,
+      action: chatActionFixture({
+        id: CHAT_FIXTURE_IDS.otherAction,
+        messageId: CHAT_FIXTURE_IDS.fourth,
+        kind: 'item.close',
+        confirmWith: 'console',
+        expiresAt: '2026-11-30T11:30:00.000Z',
+      }),
+    });
+    const messages = [ownerMessageFixture(), older, newer];
+    expect(newestOpenProposalOf(messages, BEFORE)?.id).toBe(CHAT_FIXTURE_IDS.otherAction);
+    expect(newestOpenProposalOf([ownerMessageFixture(), older], AFTER)).toBeNull();
+    expect(nextChatActionExpiryOf(messages, BEFORE, new Set())).toBe(AFTER);
+    expect(nextChatActionExpiryOf(messages, AFTER, new Set())).toBe(Date.parse('2026-11-30T11:30:00.000Z'));
+  });
+
+  it('puts a changed card on its message, never an older read over a newer one', () => {
+    const held = [ownerMessageFixture(), pmMessageFixture({ action: chatActionFixture() })];
+    const executed = chatActionFixture({ state: 'executed', changedAt: '2026-11-30T10:50:00.000Z' });
+    const next = withChatActions(held, [executed]);
+    expect(next[1]?.action?.state).toBe('executed');
+    expect(withChatActions(next, [chatActionFixture()])).toBe(next);
+    // A card whose message is not on screen waits for it.
+    const elsewhere = chatActionFixture({ messageId: CHAT_FIXTURE_IDS.fourth });
+    expect(withChatActions(held, [elsewhere])).toBe(held);
+    expect(earliestChatActionOf(next)).toBe('2026-11-30T10:42:00.000Z');
+    expect(earliestChatActionOf([ownerMessageFixture()])).toBeNull();
+  });
+
+  it('reads the item from the target, else from the key of the item the action made', () => {
+    expect(chatActionItemNumberOf(chatActionFixture({ target: { item: 12 } }))).toBe(12);
+    expect(chatActionItemNumberOf(chatActionFixture({ link: { itemKey: 'TC-14' } }))).toBe(14);
+    expect(chatActionItemNumberOf(chatActionFixture())).toBeNull();
+  });
+
+  it('lists every member a new task gets, the PM text as text and the rest as copy', () => {
+    expect(chatActionFieldsOf(chatActionFixture())).toEqual([
+      { label: 'chat.action.field.title', text: 'Export the board to CSV' },
+      { label: 'chat.action.field.kind', copy: { key: 'board.kind.feature' } },
+      { label: 'chat.action.field.severity', copy: { key: 'chat.action.severity.medium' } },
+      { label: 'chat.action.field.body', text: 'As the owner I download the board as CSV.' },
+    ]);
+  });
+
+  it('words an edit as new values, a plan by its sprint or queue move, and a note by its text', () => {
+    const edit = chatActionFixture({
+      kind: 'item.edit',
+      target: { item: 12 },
+      link: { itemKey: 'TC-12' },
+      text: { title: 'Export' },
+      change: { severity: null },
+    });
+    expect(chatActionFieldsOf(edit)).toEqual([
+      { label: 'chat.action.field.newTitle', text: 'Export' },
+      { label: 'chat.action.field.newSeverity', copy: { key: 'chat.action.severityNone' } },
+    ]);
+    const plan = (change: object) =>
+      chatActionFieldsOf(chatActionFixture({ kind: 'item.plan', target: { item: 12 }, text: null, change }));
+    expect(plan({ sprint: 3 })).toEqual([
+      { label: 'chat.action.field.sprint', copy: { key: 'chat.action.sprintN', params: { n: 3 } } },
+    ]);
+    expect(plan({ sprint: null })).toEqual([
+      { label: 'chat.action.field.sprint', copy: { key: 'chat.action.sprintNone' } },
+    ]);
+    expect(plan({ move: 'first' })).toEqual([
+      { label: 'chat.action.field.queue', copy: { key: 'chat.action.move.first' } },
+    ]);
+    const note = chatActionFixture({
+      kind: 'comment.note',
+      target: { item: 12 },
+      text: { body: 'n' },
+      change: {},
+    });
+    expect(chatActionFieldsOf(note)).toEqual([{ label: 'chat.action.field.note', text: 'n' }]);
+  });
+
+  it('names the action in the title, the yes button and the chip, and an unknown kind by its name', () => {
+    const edit = chatActionFixture({ kind: 'item.edit', target: { item: 12 }, link: { itemKey: 'TC-12' } });
+    expect(chatActionTitleOf(edit)).toEqual({ key: 'chat.action.title.edit', params: { key: 'TC-12' } });
+    expect(chatActionYesOf(chatActionFixture())).toEqual({
+      key: 'chat.action.yes.create',
+      params: { key: '' },
+    });
+    expect(chatActionChipOf(edit)).toEqual({ key: 'chat.chip.do.edit', params: { key: 'TC-12' } });
+    expect(chatActionTitleOf(chatActionFixture({ kind: 'run.start' }))).toEqual({
+      key: 'chat.action.title.unknown',
+      params: { kind: 'run.start' },
+    });
+  });
+
+  it('folds a PM text that is long by characters or by lines', () => {
+    expect(isLongChatActionText('short')).toBe(false);
+    expect(isLongChatActionText('x'.repeat(281))).toBe(true);
+    expect(isLongChatActionText('a\nb\nc\nd\ne\nf\ng')).toBe(true);
+  });
+});
+
+describe('chatActionChipSubjectOf (#1590)', () => {
+  it('quotes the PM’s title folded to one line, without invisible characters, cut with «…»', () => {
+    expect(
+      chatActionChipSubjectOf(chatActionFixture({ text: { title: ' Export\n the\u200b board ' } })),
+    ).toBe('Export the board');
+    const long = 'a'.repeat(CHAT_CHIP_SUBJECT_CHARS + 10);
+    expect(chatActionChipSubjectOf(chatActionFixture({ text: { title: long } }))).toBe(
+      `${'a'.repeat(CHAT_CHIP_SUBJECT_CHARS)}…`,
+    );
+    expect(chatActionChipSubjectOf(chatActionFixture({ text: null }))).toBeNull();
+    expect(chatActionChipSubjectOf(chatActionFixture({ text: { body: 'only a body' } }))).toBeNull();
+  });
+});
