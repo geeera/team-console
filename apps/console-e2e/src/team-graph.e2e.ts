@@ -255,7 +255,17 @@ test('quick edit: dev-heavy on is a revision History lists, Undo puts it back, a
     await expect(toggle).toHaveAttribute('aria-checked', 'false');
     await toggle.click();
     const status = panel.getByTestId('quick-status');
-    await expect(status).toHaveText(ru('teamQuickEdit.saved', { n: start + 1 }));
+    const heavyOn = ru('teamQuickEdit.changeEnabled', {
+      role: ru('teamConfig.role.name.dev-heavy'),
+      state: ru('teamConfig.value.on'),
+    });
+    const heavyOff = ru('teamQuickEdit.changeEnabled', {
+      role: ru('teamConfig.role.name.dev-heavy'),
+      state: ru('teamConfig.value.off'),
+    });
+    // #1547 P1-4: the landed change shows as a Receipt worded «role: on/off», not a bare «Сохранено».
+    await expect(status.locator('[tc-receipt-verb]')).toHaveText(heavyOn);
+    await expect(status.locator('[tc-receipt-meta]')).toHaveText(ru('teamQuickEdit.saved', { n: start + 1 }));
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
     let config = await stored(api);
     expect(config.revision).toBe(start + 1);
@@ -276,9 +286,10 @@ test('quick edit: dev-heavy on is a revision History lists, Undo puts it back, a
     ).toHaveText(ru('teamQuickEdit.reason'));
     await history.close();
 
-    // 3. Undo is its own revision back to off.
+    // 3. Undo is its own revision back to off, worded the same way as the edit it reverses.
     await panel.getByTestId('quick-undo').click();
-    await expect(status).toHaveText(ru('teamQuickEdit.undone', { n: start + 2 }));
+    await expect(status.locator('[tc-receipt-verb]')).toHaveText(heavyOff);
+    await expect(status.locator('[tc-receipt-meta]')).toHaveText(ru('teamQuickEdit.undone', { n: start + 2 }));
     await expect(toggle).toHaveAttribute('aria-checked', 'false');
     await expect(panel.getByTestId('quick-undo')).toHaveCount(0);
     config = await stored(api);
@@ -293,7 +304,9 @@ test('quick edit: dev-heavy on is a revision History lists, Undo puts it back, a
       .locator('[data-role="dev-heavy"]')
       .getByTestId('quick-switch');
     await secondToggle.click();
-    await expect(details(second, 'developers', testInfo).getByTestId('quick-status')).toHaveText(
+    const secondStatus = details(second, 'developers', testInfo).getByTestId('quick-status');
+    await expect(secondStatus.locator('[tc-receipt-verb]')).toHaveText(heavyOn);
+    await expect(secondStatus.locator('[tc-receipt-meta]')).toHaveText(
       ru('teamQuickEdit.saved', { n: start + 3 }),
     );
     await second.close();
