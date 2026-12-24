@@ -101,6 +101,7 @@
     />
   </tc-field>
 
+  <tc-attach-field #files [slug]="slug()" [canAttach]="canAttach()" [locked]="running()" />
   <tc-field
     [label]="'quickTask.text' | transloco"
     [hint]="'quickTask.textHint' | transloco"
@@ -117,6 +118,7 @@
       (input)="setBody($any($event.target).value)"
     ></textarea>
   </tc-field>
+  <tc-attach-button labelled [field]="files" />
   @if (hasCommand()) {
   <p class="qt__aside" data-testid="quick-task-command-note">{{ 'quickTask.commandNote' | transloco }}</p>
   }
@@ -177,11 +179,12 @@
     aria-keyshortcuts="Meta+Enter Control+Enter"
     [attr.form]="formId"
     [loading]="running()"
-    [attr.aria-disabled]="running() ? 'true' : null"
+    [attr.aria-disabled]="running() || isWaiting() ? 'true' : null"
   >
-    @if (running()) { {{ 'quickTask.sending' | transloco }} } @else if (isRetry()) { {{ 'quickTask.retry' |
-    transloco }} } @else if (isPhone) { {{ 'quickTask.create' | transloco }} } @else { {{ 'quickTask.createIn'
-    | transloco: { name: projectName() } }} }
+    @if (running()) { {{ 'quickTask.sending' | transloco }} } @else if (isWaiting()) { {{
+    'attachments.sendWaiting' | transloco }} } @else if (isRetry()) { {{ 'quickTask.retry' | transloco }} }
+    @else if (isPhone) { {{ 'quickTask.create' | transloco }} } @else { {{ 'quickTask.createIn' | transloco: {
+    name: projectName() } }} }
   </button>
   }
 </ng-template>

@@ -11,9 +11,11 @@ import {
   Injector,
   signal,
   untracked,
+  viewChild,
   type WritableSignal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AttachButton, AttachField } from '@console/entities/attachment';
 import {
   calendarTodayOf,
   freezeDaysOrDefault,
@@ -23,6 +25,7 @@ import {
   textCapOf,
   type TrackerFailure,
 } from '@console/entities/item';
+import { injectCanWriteProject } from '@console/entities/runner';
 import { quickTaskSprintOptionsOf, type QuickTaskSprintOption } from '@console/entities/sprint';
 import { localCalendarDayOf, LocalTimePipe, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { PersistedStateStore } from '@console/shared/persisted-state';
@@ -82,10 +85,15 @@ let nextFormId = 0;
  * life, so a double tap or a retry after a drop creates one item. A refusal keeps the text and says why; a frozen
  * sprint offers Next or Backlog in one tap; a sprint that closed meanwhile reloads the list. Created: the item as a
  * stamped card with a link to its task screen.
+ *
+ * Files (#1555) go with the project they are uploaded into, so the picker uploads them again into the new one. They are
+ * not part of the draft: closing the form or clearing the draft deletes them. Create waits for the ones on their way.
  */
 @Component({
   selector: 'tc-quick-task-sheet',
   imports: [
+    AttachButton,
+    AttachField,
     Button,
     Card,
     Chip,
@@ -137,6 +145,8 @@ export class QuickTaskSheet {
   /** When the restored draft was last typed; `null` for a fresh form. */
   protected readonly draftAt = signal<string | null>(null);
   private key = newIdempotencyKey();
+  /** The form's files; absent on the «created» card. */
+  private readonly files = viewChild(AttachField);
 
   protected readonly sprintRead = signal<SprintRead>('loading');
   private readonly readOptions = signal(BACKLOG_ONLY);
@@ -144,6 +154,8 @@ export class QuickTaskSheet {
   private readonly refusedFrozen = signal<ReadonlySet<number>>(new Set());
 
   protected readonly running = signal(false);
+  /** Create was pressed while files are on their way. */
+  protected readonly isWaiting = signal(false);
   protected readonly failure = signal<TrackerFailure | null>(null);
   /** The sprint a 409 `sprint-frozen` named, for its copy. */
   protected readonly frozenTitle = signal('');
@@ -153,6 +165,8 @@ export class QuickTaskSheet {
   protected readonly createdSprint = signal<string | null>(null);
 
   protected readonly project = computed(() => this.data.projects.find((p) => p.slug === this.slug()) ?? null);
+  /** A member of the project's account attaches nothing. */
+  protected readonly canAttach = injectCanWriteProject(() => this.project());
   protected readonly projectName = computed(() => this.project()?.displayName ?? this.slug());
   protected readonly options = computed(() => withRefusedSprints(this.readOptions(), this.refusedFrozen()));
   protected readonly target = computed(() => chosenTargetOf(this.options(), this.wantedTarget()));
@@ -264,6 +278,7 @@ export class QuickTaskSheet {
       return;
     }
     this.reset();
+    this.files()?.discard();
     this.focus('[data-testid="quick-task-title"]');
   }
 
@@ -287,13 +302,25 @@ export class QuickTaskSheet {
   }
 
   protected async send(): Promise<void> {
-    if (this.running()) {
+    if (this.running() || this.isWaiting()) {
       return;
     }
     this.showErrors.set(true);
     if (this.titleError() !== '' || this.bodyError() !== '') {
       this.focus('[aria-invalid="true"]');
       return;
+    }
+    if (!(await this.areFilesReady())) {
+      return;
+    }
+    // Asked again: the wait for the files left the text open to edits.
+    if (this.titleError() !== '' || this.bodyError() !== '') {
+      this.focus('[aria-invalid="true"]');
+      return;
+    }
+    const attachments = this.files()?.ids() ?? [];
+    if (attachments.length > 0) {
+      this.files()?.markSending();
     }
     const slug = this.slug();
     const target = this.target();
@@ -304,12 +331,19 @@ export class QuickTaskSheet {
     this.ref.disableClose = true;
     const result = await this.api.createItem(
       slug,
-      { title: this.title().trim(), body: this.body(), kind: this.kind(), sprint: sprint?.number ?? null },
+      {
+        title: this.title().trim(),
+        body: this.body(),
+        kind: this.kind(),
+        sprint: sprint?.number ?? null,
+        ...(attachments.length === 0 ? {} : { attachments }),
+      },
       this.key,
     );
     this.running.set(false);
     this.ref.disableClose = false;
     if (result.ok) {
+      this.files()?.clear();
       this.drafts.clearQuickTaskDraft();
       this.createdSprint.set(sprint?.title ?? null);
       this.created.set(result.value);
@@ -321,6 +355,12 @@ export class QuickTaskSheet {
       return;
     }
     const failure = result.failure;
+    if (this.files()?.tookRefusal(failure.problem?.slug) === true) {
+      // Refused before anything was written, and the files get new ids: a request of its own.
+      this.key = newIdempotencyKey();
+      this.keepDraft();
+      return;
+    }
     if (failure.kind === 'frozen' && sprint !== null) {
       this.frozenTitle.set(sprint.title);
       this.refusedFrozen.update((before) => new Set(before).add(sprint.number));
@@ -331,6 +371,27 @@ export class QuickTaskSheet {
     }
     this.failure.set(failure);
     this.focus('[data-testid="quick-task-failure"]');
+  }
+
+  /** Whether the form's files let it go now: none on their way, none failed. Waits for the former, shows the latter. */
+  private async areFilesReady(): Promise<boolean> {
+    const files = this.files();
+    if (files === undefined) {
+      return true;
+    }
+    if (files.isBusy() && !files.hasFailed()) {
+      this.isWaiting.set(true);
+      const outcome = await files.settled();
+      this.isWaiting.set(false);
+      if (outcome === 'dropped') {
+        return false;
+      }
+    }
+    if (files.hasFailed()) {
+      files.showProblem();
+      return false;
+    }
+    return true;
   }
 
   /**

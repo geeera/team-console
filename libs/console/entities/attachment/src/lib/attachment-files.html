@@ -77,13 +77,12 @@
     </a>
     @if (canRemove()) {
     <button
-      #opener
       tc-icon-button
       type="button"
       aria-haspopup="menu"
       data-testid="attachment-menu"
       [attr.aria-label]="'attachments.file.menu' | transloco: { name: file.name }"
-      (click)="openMenu(opener, file)"
+      (click)="openMenu($event, file)"
     >
       <tc-icon name="more" />
     </button>
@@ -94,7 +93,7 @@
 } @if (gone().length > 0) {
 <ul class="files__rows" data-testid="attachment-gone">
   @for (file of gone(); track file.id) {
-  <li class="files__gone">
+  <li class="files__gone" tabindex="-1" [attr.data-file]="file.id">
     <tc-attachment-name [name]="file.name" />
     <span>{{ deletedKeyOf(file.deletedReason) | transloco }}</span>
   </li>

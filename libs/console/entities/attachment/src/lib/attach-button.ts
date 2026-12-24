@@ -44,11 +44,17 @@ import type { AttachField } from './attach-field';
     }
   `,
   styles: `
+    /* No box while files are off, so the form's gaps stay as they were. */
     :host {
-      display: contents;
+      display: none;
+    }
+
+    :host(.tc-attach-button--on) {
+      display: inline-flex;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.tc-attach-button--on]': 'field().isOn()' },
 })
 export class AttachButton {
   readonly field = input.required<AttachField>();

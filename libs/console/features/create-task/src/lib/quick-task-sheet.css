@@ -2,7 +2,9 @@
   display: block;
 }
 
+/* Positioned for the drop area of attached files, which covers the form (#1555). */
 .qt {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);

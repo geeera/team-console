@@ -7,6 +7,7 @@ import {
   effect,
   ElementRef,
   inject,
+  Injector,
   input,
   output,
   signal,
@@ -49,6 +50,8 @@ export class AttachmentFiles {
   private readonly removal = inject(AttachmentRemoval);
   private readonly transloco = inject(TranslocoService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly slug = input.required<string>();
   readonly files = input.required<readonly AttachmentDto[]>();
@@ -139,16 +142,18 @@ export class AttachmentFiles {
     this.failed.update((ids) => new Set([...ids].filter((id) => id !== file.id)));
   }
 
-  protected async openMenu(opener: HTMLElement, file: AttachmentDto): Promise<void> {
+  protected async openMenu(event: Event, file: AttachmentDto): Promise<void> {
+    const opener = event.currentTarget;
+    if (!(opener instanceof HTMLElement)) {
+      return;
+    }
     const picked = await this.menu.open(
       opener,
       {
         label: this.transloco.translate('attachments.file.menu', { name: file.name }),
         groups: [
           {
-            items: [
-              { id: 'remove', label: this.transloco.translate('attachments.file.delete'), icon: 'archive' },
-            ],
+            items: [{ id: 'remove', label: this.transloco.translate('attachments.file.delete'), icon: 'x' }],
           },
         ],
       },
@@ -156,7 +161,14 @@ export class AttachmentFiles {
     );
     if (picked === 'remove' && (await this.removal.confirm(this.slug(), file))) {
       this.removed.emit(file.id);
+      // The row and its menu are gone: the line that says so takes the focus.
+      afterNextRender(() => this.goneLineOf(file.id)?.focus(), { injector: this.injector });
     }
+  }
+
+  private goneLineOf(id: string): HTMLElement | null {
+    const lines = this.host.nativeElement.querySelectorAll<HTMLElement>('[data-file]');
+    return Array.from(lines).find((line) => line.dataset['file'] === id) ?? null;
   }
 
   private measure(): void {

@@ -198,6 +198,16 @@ export class AttachmentUploads {
     this.maybeSent = true;
   }
 
+  /** The server refused the message over its files (deleted meanwhile, or never sent for a day): each uploads anew. */
+  refuseReady(): void {
+    this.maybeSent = false;
+    for (const row of this.list()) {
+      if (row.state.kind === 'ready') {
+        this.set(row.key, { kind: 'failed', failure: attachmentFailureOfKind('restart'), canRetry: true });
+      }
+    }
+  }
+
   /** The message was sent: its files are its own now, the next message starts empty. */
   clear(): void {
     this.forget();

@@ -107,7 +107,7 @@ export class AttachField {
   constructor() {
     effect(() => {
       const slug = this.slug();
-      if (this.canAttach()) {
+      if (this.canAttach() && slug !== '') {
         untracked(() => {
           void this.limits.load(slug);
           this.uploads.setProject(slug);
@@ -135,6 +135,19 @@ export class AttachField {
 
   markSending(): void {
     this.uploads.markSending();
+  }
+
+  /**
+   * A refused send: `true` when it was refused over the files, which then ask to be uploaded again. Anything else is the
+   * host's own failure to show.
+   */
+  tookRefusal(problemSlug: string | null | undefined): boolean {
+    if (problemSlug !== 'attachment-not-found' && problemSlug !== 'attachment-not-linkable') {
+      return false;
+    }
+    this.uploads.refuseReady();
+    this.showProblem();
+    return true;
   }
 
   clear(): void {
