@@ -52,12 +52,18 @@ function setup(files: readonly AttachmentDto[], canRemove = false) {
 }
 
 describe('AttachmentFiles', () => {
-  it('shows two rows of pictures and the rest behind «Ещё N»', () => {
-    const { fixture, all } = setup(Array.from({ length: 11 }, (_, n) => picture(n)));
+  afterEach(() => document.body.replaceChildren());
+
+  it('shows two rows of pictures and the rest behind «Ещё N», which hands its focus to the first of them', () => {
+    const { fixture, root, all } = setup(Array.from({ length: 11 }, (_, n) => picture(n)));
     expect(all('attachment-tile')).toHaveLength(7);
     expect(all('attachment-more')[0]?.textContent?.trim()).toBe('Ещё 4');
+    document.body.append(root);
+    all('attachment-more')[0]?.focus();
     all('attachment-more')[0]?.click();
     fixture.detectChanges();
+    TestBed.tick();
+    expect(document.activeElement).toBe(all('attachment-tile')[7]);
     expect(all('attachment-tile')).toHaveLength(11);
     expect(all('attachment-more')).toHaveLength(0);
   });
@@ -81,9 +87,28 @@ describe('AttachmentFiles', () => {
   it('names the opened file', () => {
     const { fixture, all } = setup([picture(1), picture(2)]);
     const opened: string[] = [];
-    fixture.componentInstance.opened.subscribe((file) => opened.push(file));
+    fixture.componentInstance.opened.subscribe((file) => opened.push(file.id));
     all('attachment-tile')[1]?.click();
     expect(opened).toEqual([id(2)]);
+  });
+
+  it('takes the focus back after the viewer: the tile, or the line of a file deleted there', () => {
+    const { fixture, root, all } = setup([picture(1), picture(2)]);
+    document.body.append(root);
+    let returnFocus: (() => void) | undefined;
+    fixture.componentInstance.opened.subscribe((file) => (returnFocus = file.returnFocus));
+    // Safari's case: the press leaves the focus where it was.
+    all('attachment-tile')[1]?.click();
+    returnFocus?.();
+    TestBed.tick();
+    expect(document.activeElement).toBe(all('attachment-tile')[1]);
+    returnFocus?.();
+    fixture.componentRef.setInput('files', [picture(1), deletedByOwner(picture(2), new Date(0))]);
+    fixture.detectChanges();
+    TestBed.tick();
+    expect(document.activeElement?.getAttribute('data-file')).toBe(id(2));
+    fixture.destroy();
+    expect(() => returnFocus?.()).not.toThrow();
   });
 
   it('downloads any other file from its row, and offers a member no menu', () => {
@@ -139,13 +164,22 @@ describe('AttachmentFiles', () => {
     expect(removed).toEqual([REPORT.id]);
   });
 
+  it('gives the focus back to the button that asked, whatever the answer', async () => {
+    const { root, all, confirm } = setup([REPORT], true);
+    document.body.append(root);
+    confirm.mockResolvedValueOnce(false);
+    const opener = all('attachment-menu')[0] ?? null;
+    expect(await TestBed.inject(AttachmentRemoval).confirm('team-console', REPORT, opener)).toBe(false);
+    expect(document.activeElement).toBe(opener);
+  });
+
   it('keeps the dialog when the delete failed, and takes "already gone" for done', async () => {
     const { api } = setup([REPORT], true);
     const removal = TestBed.inject(AttachmentRemoval);
     api.remove.mockResolvedValueOnce({ ok: false, failure: attachmentFailureOfKind('connection') });
-    await expect(removal.confirm('team-console', REPORT)).rejects.toBeInstanceOf(ConfirmFailure);
+    await expect(removal.confirm('team-console', REPORT, null)).rejects.toBeInstanceOf(ConfirmFailure);
     api.remove.mockResolvedValueOnce({ ok: false, failure: attachmentFailureOfKind('not-found') });
-    expect(await removal.confirm('team-console', REPORT)).toBe(true);
+    expect(await removal.confirm('team-console', REPORT, null)).toBe(true);
     expect(deletedByOwner(REPORT, new Date(0))).toMatchObject({ state: 'deleted', deletedReason: 'owner' });
   });
 });

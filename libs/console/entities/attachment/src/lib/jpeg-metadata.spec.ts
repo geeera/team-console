@@ -168,7 +168,9 @@ describe('withoutJpegMetadata', () => {
     let cleaned = 0;
     for (const at of [3, 4, 5]) {
       for (let value = 0; value < 256; value += 1) {
-        const result = await withoutJpegMetadata(blob(whole.with(at, value)));
+        const result = await withoutJpegMetadata(
+          blob(whole.map((byte, index) => (index === at ? value : byte))),
+        );
         cleaned += result.kind === 'cleaned' ? 1 : 0;
         expect(result.kind === 'cleaned' ? await textIn(result.file) : '').not.toContain('GPS');
       }

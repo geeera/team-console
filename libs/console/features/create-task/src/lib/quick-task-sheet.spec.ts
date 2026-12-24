@@ -314,6 +314,25 @@ describe('QuickTaskSheet with files (#1555)', () => {
     expect(api.remove).toHaveBeenCalledTimes(1);
   });
 
+  it('fixes the project from the press on Create until the answer', async () => {
+    const api = filesApi();
+    let finish: (value: unknown) => void = () => undefined;
+    api.complete.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+    const { root, type, create, stable } = await render([failed('network')], () => SPRINTS, api);
+    const isOff = (): boolean =>
+      root.querySelector('.tc-select')?.classList.contains('tc-select--disabled') === true;
+    await type('quick-task-title', 'With a file');
+    await pick(root, stable);
+    expect(isOff()).toBe(false);
+    await create();
+    expect(isOff()).toBe(true);
+    finish({ ok: true, value: attachmentFixture() });
+    await stable();
+    await stable();
+    expect(root.querySelector('[data-testid="quick-task-failure"]')).not.toBeNull();
+    expect(isOff()).toBe(false);
+  });
+
   it('uploads again under a new key when the send was refused over the files', async () => {
     const refused: TrackerWrite<ItemDto> = {
       ok: false,

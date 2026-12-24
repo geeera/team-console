@@ -163,7 +163,7 @@ describe('AttachField', () => {
     expect(row?.textContent).toContain('1,2');
     expect(one('attach-rows')?.hasAttribute('data-unsaved')).toBe(true);
     expect(host.field().ids()).toEqual(['01KD0000000000000000000001']);
-    expect(said()).toEqual(['Прикреплено файлов: 1', 'notes.txt: загружен']);
+    await vi.waitFor(() => expect(said()).toEqual(['Прикреплено файлов: 1. notes.txt: загружен']));
     // The thumbnail comes from the console's own address, and only once the server called it an image.
     expect(row?.querySelector('img')?.getAttribute('src')).toBe(
       `/api/v1/projects/team-console/attachments/${String(api.complete.mock.calls[0]?.[1])}/content?ngsw-bypass=1`,
@@ -269,6 +269,33 @@ describe('AttachField', () => {
     one('attach-remove')?.click();
     await pick(textFile('b.txt'));
     expect(all('attach-row')).toHaveLength(1);
+  });
+
+  it('says every file once when several finish together, a failed one with its reason', async () => {
+    const { pick, api, said } = await setup();
+    api.complete.mockResolvedValueOnce({ ok: false, failure: attachmentFailureOfKind('budget') });
+    await pick(textFile('a.txt'), textFile('b.txt'), textFile('c.txt'));
+    await vi.waitFor(() => expect(said()).not.toEqual([]));
+    expect(said()).toEqual([
+      'Прикреплено файлов: 3. a.txt: На сегодня лимит загрузок исчерпан. Попробуйте завтра. ' +
+        'b.txt: загружен. c.txt: загружен',
+    ]);
+  });
+
+  it('uploads nothing into another project before the message on its way is answered', async () => {
+    const { pick, one, api, host, settle } = await setup();
+    await pick(new File(['x'], 'a.png', { type: 'image/png' }));
+    host.locked.set(true);
+    await settle();
+    host.slug.set('other');
+    await settle();
+    expect(api.create).toHaveBeenCalledTimes(1);
+    expect(api.remove).not.toHaveBeenCalled();
+    expect(host.field().ids()).toHaveLength(1);
+    expect(one('attach-row')?.querySelector('img')?.getAttribute('src')).toContain('/projects/team-console/');
+    host.locked.set(false);
+    await settle();
+    expect(api.create.mock.calls.map((call) => call[0])).toEqual(['team-console', 'other']);
   });
 
   it('takes a refusal over the files, and no other', async () => {

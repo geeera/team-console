@@ -25,6 +25,13 @@ import { attachmentContentUrl, AttachmentsApi } from './attachments.api';
 
 /** The grid never takes more than this many rows until it is opened. */
 export const GRID_ROWS = 2;
+
+/** A pressed tile: the file to show, and where the focus belongs once the viewer over it is closed. */
+export interface AttachmentOpened {
+  readonly id: string;
+  readonly returnFocus: () => void;
+}
+
 /** Without a layout to measure (a test's DOM). */
 const DEFAULT_COLUMNS = 4;
 
@@ -57,8 +64,8 @@ export class AttachmentFiles {
   readonly files = input.required<readonly AttachmentDto[]>();
   /** The account's owner; a member sees and downloads. */
   readonly canRemove = input(false);
-  /** The id of the picture or video to show in the viewer. */
-  readonly opened = output<string>();
+  /** The picture or video to show in the viewer. */
+  readonly opened = output<AttachmentOpened>();
   /** The id of a file its owner has just deleted. */
   readonly removed = output<string>();
 
@@ -142,6 +149,34 @@ export class AttachmentFiles {
     this.failed.update((ids) => new Set([...ids].filter((id) => id !== file.id)));
   }
 
+  /** «Ещё N» goes away with the press, so the focus moves to the first picture it stood for. */
+  protected showAll(): void {
+    const first = this.shown().length;
+    this.isFull.set(true);
+    afterNextRender(
+      () => this.grid()?.nativeElement.children[first]?.querySelector<HTMLElement>('button')?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  protected open(event: Event, file: AttachmentDto): void {
+    const tile = event.currentTarget;
+    this.opened.emit({
+      id: file.id,
+      returnFocus: () => this.focusAfterViewer(tile instanceof HTMLElement ? tile : null, file.id),
+    });
+  }
+
+  /** After a render: a file deleted in the viewer has left its tile by then, and its line takes the focus instead. */
+  private focusAfterViewer(tile: HTMLElement | null, id: string): void {
+    if (this.destroyRef.destroyed) {
+      return;
+    }
+    afterNextRender(() => (tile?.isConnected === true ? tile : this.goneLineOf(id))?.focus(), {
+      injector: this.injector,
+    });
+  }
+
   protected async openMenu(event: Event, file: AttachmentDto): Promise<void> {
     const opener = event.currentTarget;
     if (!(opener instanceof HTMLElement)) {
@@ -159,7 +194,7 @@ export class AttachmentFiles {
       },
       this.destroyRef,
     );
-    if (picked === 'remove' && (await this.removal.confirm(this.slug(), file))) {
+    if (picked === 'remove' && (await this.removal.confirm(this.slug(), file, opener))) {
       this.removed.emit(file.id);
       // The row and its menu are gone: the line that says so takes the focus.
       afterNextRender(() => this.goneLineOf(file.id)?.focus(), { injector: this.injector });

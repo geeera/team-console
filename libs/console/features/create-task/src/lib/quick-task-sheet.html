@@ -76,6 +76,7 @@
       data-testid="quick-task-project"
       [options]="projectOptions"
       [value]="slug()"
+      [disabled]="isGoing()"
       (valueChange)="setProject($event)"
     />
   </tc-field>

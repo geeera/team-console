@@ -29,6 +29,7 @@ import {
   type UploadsOutcome,
 } from './attachment-uploads';
 import { attachmentContentUrl, AttachmentsApi } from './attachments.api';
+import { PoliteQueue } from './polite-queue';
 
 /** A line under the rows about the last thing the owner tried, not about one row. */
 type Notice = 'too-many' | 'folder' | 'blocked';
@@ -57,7 +58,7 @@ export class AttachField {
   private readonly limits = inject(AttachmentLimits);
   private readonly network = inject(NetworkStatus);
   private readonly transloco = inject(TranslocoService);
-  private readonly announcer = inject(LiveAnnouncer);
+  private readonly announcements = new PoliteQueue(inject(LiveAnnouncer));
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -109,13 +110,17 @@ export class AttachField {
     effect(() => {
       const slug = this.slug();
       const canAttach = this.canAttach();
+      const isLocked = this.locked();
       if (slug !== '') {
         untracked(() => {
           if (canAttach) {
             void this.limits.load(slug);
           }
-          // Also where files cannot go: rows already there are then refused by the server, each with its reason.
-          this.uploads.setProject(slug);
+          // A message on its way keeps its files in the project it goes to; a move waits for the answer. Also where files
+          // cannot go: rows already there are then refused by the server, each with its reason.
+          if (!isLocked) {
+            this.uploads.setProject(slug);
+          }
         });
       }
     });
@@ -130,7 +135,7 @@ export class AttachField {
         onCleanup(this.listenOn(area));
       }
     });
-    inject(DestroyRef).onDestroy(() => this.uploads.discard());
+    inject(DestroyRef).onDestroy(() => this.discard());
   }
 
   /** Resolves once no upload is on its way: every file ready, one failed, or the message dropped. */
@@ -157,12 +162,14 @@ export class AttachField {
 
   clear(): void {
     this.uploads.clear();
+    this.announcements.clear();
     this.notice.set(null);
   }
 
   /** The message will not be sent as it is (the draft was cleared): its files go too. */
   discard(): void {
     this.uploads.discard();
+    this.announcements.clear();
     this.notice.set(null);
   }
 
@@ -171,7 +178,7 @@ export class AttachField {
     this.notice.set('blocked');
     const failed = this.rows().findIndex((row) => row.state.kind === 'failed');
     this.focusRow(failed);
-    void this.announcer.announce(this.t('attachments.blocked'), 'polite');
+    this.announcements.say(this.t('attachments.blocked'));
   }
 
   openPicker(): void {
@@ -241,7 +248,7 @@ export class AttachField {
     if (row.state.kind !== 'ready' || this.lookOf(row) !== 'image' || this.brokenThumbs().has(row.key)) {
       return null;
     }
-    return attachmentContentUrl(this.slug(), row.state.attachment.id);
+    return attachmentContentUrl(this.uploads.project() ?? this.slug(), row.state.attachment.id);
   }
 
   protected onThumbFailed(row: UploadRow): void {
@@ -264,7 +271,7 @@ export class AttachField {
       ...(this.noticeText() === null ? [] : [this.noticeText()]),
     ];
     if (said.length > 0) {
-      void this.announcer.announce(said.join('. '), 'polite');
+      this.announcements.say(said.join('. '));
     }
   }
 
@@ -273,7 +280,7 @@ export class AttachField {
       kind === 'ready'
         ? this.t('attachments.said.ready', { name: row.name })
         : this.t('attachments.said.failed', { name: row.name, reason: this.failureText(row) });
-    void this.announcer.announce(text, 'polite');
+    this.announcements.say(text);
   }
 
   private listenOn(area: HTMLElement): () => void {

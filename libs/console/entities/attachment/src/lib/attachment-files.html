@@ -13,7 +13,7 @@
       class="files__tile files__tile--video"
       data-testid="attachment-tile"
       [attr.aria-label]="'attachments.file.play' | transloco: { name: file.name }"
-      (click)="opened.emit(file.id)"
+      (click)="open($event, file)"
     >
       <tc-icon name="play" size="lg" />
       <tc-attachment-name class="files__caption" [name]="file.name" />
@@ -39,7 +39,7 @@
       class="files__tile"
       data-testid="attachment-tile"
       [attr.aria-label]="'attachments.file.open' | transloco: { name: file.name }"
-      (click)="opened.emit(file.id)"
+      (click)="open($event, file)"
     >
       <img
         class="files__img"
@@ -54,7 +54,7 @@
   </li>
   } @if (restCount() > 0) {
   <li>
-    <button type="button" class="files__tile" data-testid="attachment-more" (click)="isFull.set(true)">
+    <button type="button" class="files__tile" data-testid="attachment-more" (click)="showAll()">
       {{ 'attachments.file.more' | transloco: { n: restCount() } }}
     </button>
   </li>

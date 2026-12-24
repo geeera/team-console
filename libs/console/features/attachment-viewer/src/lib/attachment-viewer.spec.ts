@@ -27,6 +27,7 @@ async function open(start = PHOTO.id, canRemove = false, files = [PHOTO, REPORT,
   }));
   const confirm = vi.fn(async () => true);
   const onRemoved = vi.fn();
+  const returnFocus = vi.fn();
   TestBed.configureTestingModule({
     providers: [
       provideConsoleI18n(),
@@ -40,7 +41,7 @@ async function open(start = PHOTO.id, canRemove = false, files = [PHOTO, REPORT,
     TestBed.tick();
   };
   await TestBed.inject(AttachmentViewer).open(
-    { slug: 'team-console', files, start, canRemove, onRemoved },
+    { slug: 'team-console', files, start, canRemove, onRemoved, returnFocus },
     TestBed.inject(Injector),
   );
   await settle();
@@ -63,7 +64,7 @@ async function open(start = PHOTO.id, canRemove = false, files = [PHOTO, REPORT,
     await settle();
   };
   const title = (): string => document.querySelector('.tc-sheet__title')?.textContent?.trim() ?? '';
-  return { one, press, key, drag, title, settle, probe, confirm, onRemoved };
+  return { one, press, key, drag, title, settle, probe, confirm, onRemoved, returnFocus };
 }
 
 describe('AttachmentViewer', () => {
@@ -137,13 +138,15 @@ describe('AttachmentViewer', () => {
   });
 
   it('lets the owner delete the shown file and goes on to the next, closing after the last', async () => {
-    const { one, press, title, onRemoved, confirm } = await open(PHOTO.id, true, [PHOTO, LAST]);
+    const { one, press, title, onRemoved, confirm, returnFocus } = await open(PHOTO.id, true, [PHOTO, LAST]);
     await press('attachment-remove');
-    expect(confirm).toHaveBeenCalledWith('team-console', PHOTO);
+    expect(confirm).toHaveBeenCalledWith('team-console', PHOTO, expect.any(HTMLButtonElement));
     expect(onRemoved).toHaveBeenCalledWith(PHOTO.id);
     expect(title()).toBe('last.png');
+    expect(returnFocus).not.toHaveBeenCalled();
     await press('attachment-remove');
     expect(one('attachment-stage')).toBeNull();
+    expect(returnFocus).toHaveBeenCalledTimes(1);
   });
 
   it('offers a member no delete', async () => {

@@ -333,14 +333,15 @@ export class TaskScreen {
       .flatMap(({ attachmentId }) => byId.get(attachmentId) ?? []);
   }
 
-  protected openFile({ id, files }: OpenedFile): void {
+  protected openFile({ opened, files }: OpenedFile): void {
     void this.viewer.open(
       {
         slug: this.slug(),
         files,
-        start: id,
+        start: opened.id,
         canRemove: this.ownsAccount(),
         onRemoved: (removed) => this.onFileRemoved(removed),
+        returnFocus: opened.returnFocus,
       },
       this.injector,
     );

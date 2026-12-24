@@ -6,7 +6,8 @@ import { AttachmentsApi } from './attachments.api';
 
 /**
  * The owner's «Удалить файл?» (#1555), one for the row's menu and the viewer. `true` once the file is gone; a refused
- * delete stays in the dialog with a way to try again.
+ * delete stays in the dialog with a way to try again. The focus goes back to `opener` by name: the dialog returns it to
+ * what had it before, and Safari never focuses a pressed button.
  */
 @Injectable({ providedIn: 'root' })
 export class AttachmentRemoval {
@@ -14,9 +15,9 @@ export class AttachmentRemoval {
   private readonly sheet = inject(Sheet);
   private readonly transloco = inject(TranslocoService);
 
-  confirm(slug: string, file: AttachmentDto): Promise<boolean> {
+  async confirm(slug: string, file: AttachmentDto, opener: HTMLElement | null): Promise<boolean> {
     const t = (key: string): string => this.transloco.translate(`attachments.remove.${key}`);
-    return this.sheet.confirm({
+    const isRemoved = await this.sheet.confirm({
       title: t('title'),
       message: t('message'),
       confirmLabel: t('ok'),
@@ -31,6 +32,10 @@ export class AttachmentRemoval {
         }
       },
     });
+    if (opener?.isConnected === true) {
+      opener.focus();
+    }
+    return isRemoved;
   }
 }
 

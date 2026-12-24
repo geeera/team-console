@@ -154,9 +154,10 @@ export class AttachmentViewerDialog {
     }
   }
 
-  protected async remove(): Promise<void> {
+  protected async remove(event: Event): Promise<void> {
     const file = this.current();
-    if (file === null || !(await this.removal.confirm(this.data.slug, file))) {
+    const opener = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    if (file === null || !(await this.removal.confirm(this.data.slug, file, opener))) {
       return;
     }
     this.data.onRemoved(file.id);

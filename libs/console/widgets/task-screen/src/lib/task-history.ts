@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
-import { AttachmentFiles } from '@console/entities/attachment';
+import { AttachmentFiles, type AttachmentOpened } from '@console/entities/attachment';
 import type { HistoryEntry } from '@console/entities/item';
 import { LocalDayPipe, LocalTimePipe, TranslocoPipe } from '@console/shared/i18n';
 import { RouterLink } from '@angular/router';
@@ -13,7 +13,7 @@ export const HISTORY_SHOWN = 20;
 
 /** A press on a file, with the files shown beside it. */
 export interface OpenedFile {
-  readonly id: string;
+  readonly opened: AttachmentOpened;
   readonly files: readonly AttachmentDto[];
 }
 
@@ -65,7 +65,7 @@ const NO_FILES: readonly AttachmentDto[] = [];
                   [slug]="project"
                   [files]="files"
                   [canRemove]="canRemoveFiles()"
-                  (opened)="fileOpened.emit({ id: $event, files })"
+                  (opened)="fileOpened.emit({ opened: $event, files })"
                   (removed)="fileRemoved.emit($event)"
                 />
               }

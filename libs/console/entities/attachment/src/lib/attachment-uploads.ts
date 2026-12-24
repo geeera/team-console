@@ -74,7 +74,7 @@ export class AttachmentUploads {
   private readonly uploads = new Map<string, Upload>();
   private readonly list = signal<readonly UploadRow[]>([]);
   private waiters: ((outcome: UploadsOutcome) => void)[] = [];
-  private slug: string | null = null;
+  private readonly projectSlug = signal<string | null>(null);
   /**
    * The ids a started send carried: they may be in a message, so nothing here deletes them any more. Per file and kept
    * until the message ends, because one send's refusal says nothing about an earlier one that got no answer.
@@ -83,6 +83,8 @@ export class AttachmentUploads {
   /** Of those, the ones no send before the latest had carried: its refusal frees exactly these. */
   private firstSentNow: readonly string[] = [];
 
+  /** The project the files are uploaded to. */
+  readonly project = this.projectSlug.asReadonly();
   readonly rows = this.list.asReadonly();
   readonly ids = computed(() =>
     this.list().flatMap((row) => (row.state.kind === 'ready' ? [row.state.attachment.id] : [])),
@@ -111,8 +113,8 @@ export class AttachmentUploads {
 
   /** The project the message goes to. Files belong to one project, so a switch uploads them again into the new one. */
   setProject(slug: string): void {
-    const before = this.slug;
-    this.slug = slug;
+    const before = this.projectSlug();
+    this.projectSlug.set(slug);
     if (before === null || before === slug) {
       return;
     }
@@ -177,8 +179,9 @@ export class AttachmentUploads {
     if (row === undefined || upload === undefined || row.state.kind !== 'failed' || !row.state.canRetry) {
       return;
     }
-    if (needsFreshUpload(row.state.failure) && this.slug !== null) {
-      this.startAgain(this.slug, upload);
+    const slug = this.projectSlug();
+    if (needsFreshUpload(row.state.failure) && slug !== null) {
+      this.startAgain(slug, upload);
     }
     this.set(key, { kind: 'queued' });
     this.pump();
@@ -252,8 +255,9 @@ export class AttachmentUploads {
     if (upload.rateTimer !== null) {
       clearTimeout(upload.rateTimer);
     }
-    if (upload.id !== null && this.slug !== null && !this.maybeSent.has(upload.id)) {
-      this.forgetOnServer(this.slug, upload.id);
+    const slug = this.projectSlug();
+    if (upload.id !== null && slug !== null && !this.maybeSent.has(upload.id)) {
+      this.forgetOnServer(slug, upload.id);
     }
   }
 
@@ -279,7 +283,8 @@ export class AttachmentUploads {
   }
 
   private pump(): void {
-    if (this.slug === null || !this.options.online()) {
+    const slug = this.projectSlug();
+    if (slug === null || !this.options.online()) {
       return;
     }
     let running = this.list().filter(
@@ -292,7 +297,7 @@ export class AttachmentUploads {
       const upload = this.uploads.get(row.key);
       if (row.state.kind === 'queued' && upload !== undefined) {
         running += 1;
-        void this.run(this.slug, row, upload);
+        void this.run(slug, row, upload);
       }
     }
   }

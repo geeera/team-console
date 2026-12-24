@@ -13,11 +13,13 @@ export interface AttachmentViewerOptions {
   readonly canRemove: boolean;
   /** The owner deleted this file in the viewer; the list under it changes too. */
   readonly onRemoved: (id: string) => void;
+  /** Puts the focus back where the viewer was opened from; the shell alone cannot, as Safari focuses no pressed button. */
+  readonly returnFocus: () => void;
 }
 
 /**
  * Opens a picture or a video of a task (#1555) over the whole screen, on the kit's dialog shell: Escape and ✕ close,
- * focus goes back to the tile. The viewer's code is a chunk of its own, loaded on the first opening.
+ * focus goes back to the tile (`returnFocus`). The viewer's code is a chunk of its own, loaded on the first opening.
  */
 @Injectable({ providedIn: 'root' })
 export class AttachmentViewer {
@@ -42,11 +44,12 @@ export class AttachmentViewer {
       this.isOpening = false;
     }
     const title = chunk.viewerTitleOf(options);
-    this.sheet.open<void, AttachmentViewerData>(chunk.AttachmentViewerDialog, {
+    const ref = this.sheet.open<void, AttachmentViewerData>(chunk.AttachmentViewerDialog, {
       title,
       data: { ...options, title },
       size: 'full',
       autoFocus: '.tc-sheet__close',
     });
+    ref.closed.subscribe(() => options.returnFocus());
   }
 }

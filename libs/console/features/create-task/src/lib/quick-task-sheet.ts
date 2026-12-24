@@ -156,6 +156,8 @@ export class QuickTaskSheet {
   protected readonly running = signal(false);
   /** Create was pressed while files are on their way. */
   protected readonly isWaiting = signal(false);
+  /** Create was pressed and has no answer yet: the project is fixed, since the files are uploaded to it. */
+  protected readonly isGoing = computed(() => this.running() || this.isWaiting());
   protected readonly failure = signal<TrackerFailure | null>(null);
   /** The sprint a 409 `sprint-frozen` named, for its copy. */
   protected readonly frozenTitle = signal('');
@@ -211,6 +213,9 @@ export class QuickTaskSheet {
   }
 
   protected setProject(slug: string): void {
+    if (this.isGoing()) {
+      return;
+    }
     this.slug.set(slug);
     this.refusedFrozen.set(new Set());
     this.keepDraft();
@@ -302,7 +307,7 @@ export class QuickTaskSheet {
   }
 
   protected async send(): Promise<void> {
-    if (this.running() || this.isWaiting()) {
+    if (this.isGoing()) {
       return;
     }
     this.showErrors.set(true);

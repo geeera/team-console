@@ -236,7 +236,7 @@
         [slug]="slug()"
         [files]="itemFiles()"
         [canRemove]="ownsAccount()"
-        (opened)="openFile({ id: $event, files: itemFiles() })"
+        (opened)="openFile({ opened: $event, files: itemFiles() })"
         (removed)="onFileRemoved($event)"
       />
       }
