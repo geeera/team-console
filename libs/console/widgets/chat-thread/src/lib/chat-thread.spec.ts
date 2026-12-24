@@ -69,12 +69,36 @@ class FakeIntersectionObserver {
   }
 }
 
+/** The composer's size observer, driven by the case: `resize(h)` says the composer is now `h` pixels tall. */
+class FakeResizeObserver {
+  static instances: FakeResizeObserver[] = [];
+  readonly observed: Element[] = [];
+  disconnected = false;
+  constructor(private readonly callback: ResizeObserverCallback) {
+    FakeResizeObserver.instances.push(this);
+  }
+  observe(element: Element): void {
+    this.observed.push(element);
+  }
+  unobserve(): void {
+    return;
+  }
+  disconnect(): void {
+    this.disconnected = true;
+  }
+  resize(height: number): void {
+    this.callback([{ contentRect: { height } } as ResizeObserverEntry], this as unknown as ResizeObserver);
+  }
+}
+
 describe('ChatThread', () => {
   let http: HttpTestingController;
 
   beforeEach(() => {
     FakeIntersectionObserver.instances = [];
     vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
+    FakeResizeObserver.instances = [];
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
     TestBed.configureTestingModule({
       imports: [Host],
@@ -110,6 +134,54 @@ describe('ChatThread', () => {
 
   const rows = (root: HTMLElement): string[] =>
     [...root.querySelectorAll<HTMLElement>('[data-message-id]')].map((row) => row.dataset['messageId'] ?? '');
+
+  describe('a composer that grows (#1553: the chip, a longer draft, an error line)', () => {
+    async function opened() {
+      const scrollTo = vi.fn();
+      Object.defineProperty(document.documentElement, 'scrollTo', { value: scrollTo, configurable: true });
+      const view = await render();
+      http
+        .expectOne((r) => r.url === CHAT)
+        .flush({ messages: [pmMessageFixture(), ownerMessageFixture()], nextCursor: null });
+      http.expectOne(STATUS).flush(chatStatusFixture());
+      await view.settle();
+      const box = view.root.querySelector('.thread__composer');
+      const observer = FakeResizeObserver.instances.find((candidate) =>
+        candidate.observed.includes(box as Element),
+      );
+      expect(observer).toBeDefined();
+      observer?.resize(120);
+      scrollTo.mockClear();
+      return { ...view, observer, scrollTo };
+    }
+
+    afterEach(() => {
+      Reflect.deleteProperty(document.documentElement, 'scrollTo');
+    });
+
+    it('keeps a reader at the end at the end, so the newest row stays above it', async () => {
+      const { observer, scrollTo, fixture } = await opened();
+      observer?.resize(260);
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: document.documentElement.scrollHeight });
+      // Shrinking, or the same height again, never scrolls: only growth can cover the newest row.
+      observer?.resize(200);
+      observer?.resize(200);
+      expect(scrollTo).toHaveBeenCalledOnce();
+
+      fixture.destroy();
+      expect(observer?.disconnected).toBe(true);
+    });
+
+    it('leaves a reader who scrolled up where they are', async () => {
+      const { observer, scrollTo, root } = await opened();
+      const end = root.querySelector<HTMLElement>('.thread__end');
+      vi.spyOn(end as HTMLElement, 'getBoundingClientRect').mockReturnValue(
+        DOMRect.fromRect({ x: 0, y: window.innerHeight + 2000, width: 1, height: 1 }),
+      );
+      observer?.resize(260);
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+  });
 
   it('shows the thread oldest to newest, the wake line and the composer', async () => {
     const { root, settle } = await render();

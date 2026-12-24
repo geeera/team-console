@@ -71,7 +71,7 @@
     }
   </div>
   @if (showsComposer()) {
-  <div class="thread__composer">
+  <div #composerBox class="thread__composer">
     @if (isEmpty()) {
     <!-- #1532 (UX audit C2): suggested first messages; Tab reaches them before the composer they fill. -->
     <div

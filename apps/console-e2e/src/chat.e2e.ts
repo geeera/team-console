@@ -209,6 +209,20 @@ const createTask = (title: string, body = 'Владелец выгружает �
   change: { kind: 'feature' },
 });
 
+/**
+ * The button is on screen and nothing lies over its centre: the sticky composer, grown by the chip, must not cover the
+ * newest card's answer. Checked as the reader left it, with no scroll of the test's own.
+ */
+async function expectUncovered(button: ReturnType<Page['locator']>): Promise<void> {
+  await expect(button).toBeInViewport();
+  const hit = await button.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    const top = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    return top !== null && element.contains(top);
+  });
+  expect(hit, 'the element at the button’s centre is the button').toBe(true);
+}
+
 async function itemTitles(api: APIRequestContext): Promise<string[]> {
   const response = await api.get(`/api/v1/projects/${SLUG}/items`);
   expect(response.status(), await response.text()).toBe(200);
@@ -274,6 +288,7 @@ test('«да» with the chip confirms the card it names; a «да» without the 
     const card = cards(page);
     const chip = page.getByTestId('chat-confirm-chip');
     await expect(chip).toContainText(ru('chat.chip.label', { action: ru('chat.chip.do.create') }));
+    await expectUncovered(card.getByRole('button', { name: ru('chat.action.yes.create') }));
     await expectAccessible(page, 'Chat, the confirmation chip');
 
     // Without the chip a bare «да» is an ordinary message: stored, nothing runs, the card stays open.
@@ -300,6 +315,11 @@ test('«да» with the chip confirms the card it names; a «да» without the 
       ru('chat.action.state.stale'),
     );
     await expect(chip).toHaveCount(1);
+    await expectUncovered(
+      cards(page)
+        .last()
+        .getByRole('button', { name: ru('chat.action.yes.create') }),
+    );
     const sends = page.waitForRequest(
       (request) => request.method() === 'POST' && request.url().endsWith(CHAT),
     );
