@@ -111,6 +111,7 @@ export class SendMessage {
     return failure !== null && (closesChatCard(failure) || failure.kind === 'confirm-word');
   });
   private pending: PendingMessage | null = null;
+  private isSendingOwn = false;
   /** The card the chip names; it is never retargeted, only removed. */
   protected readonly chip = signal<ChatActionDto | null>(null);
   protected readonly chipCopy = computed(() => {
@@ -152,7 +153,8 @@ export class SendMessage {
       const pending = this.store.pending();
       untracked(() => {
         const mine = this.pending;
-        if (mine !== null && !pending.some((send) => send.clientKey === mine.key)) {
+        // While this composer's own send is out, its answer decides (a refused confirmation also leaves the list).
+        if (mine !== null && !this.isSendingOwn && !pending.some((send) => send.clientKey === mine.key)) {
           this.pending = null;
           this.failure.set(null);
           if (this.draft() === mine.body) {
@@ -206,7 +208,13 @@ export class SendMessage {
         : { body, key: newChatClientKey(), confirms };
     this.pending = pending;
     this.failure.set(null);
-    const result = await this.store.send(pending.body, pending.key, pending.confirms);
+    this.isSendingOwn = true;
+    let result: Awaited<ReturnType<ChatStore['send']>>;
+    try {
+      result = await this.store.send(pending.body, pending.key, pending.confirms);
+    } finally {
+      this.isSendingOwn = false;
+    }
     if (!result.ok) {
       this.failure.set(result.failure);
       if (

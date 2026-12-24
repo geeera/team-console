@@ -5,6 +5,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import {
   CHAT_FIXTURE_IDS,
+  chatActionFixture,
+  chatActionUrl,
   chatStatusFixture,
   chatStatusUrl,
   ownerMessageFixture,
@@ -124,6 +126,45 @@ describe('ChatThread', () => {
     expect(root.querySelector('[data-testid="chat-empty"]')).toBeNull();
     expect(root.querySelector('[data-testid="chat-older"]')).toBeNull();
     expect(root.querySelector('[data-testid="chat-suggestions"]')).toBeNull();
+  });
+
+  it('carries a PM reply’s card under it; the owner taps it, a member reads it without buttons (#1553)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-30T10:45:00.000Z'));
+    try {
+      const card = chatActionFixture();
+      const { root, settle, host, fixture } = await render();
+      http
+        .expectOne((r) => r.url === CHAT)
+        .flush({ messages: [pmMessageFixture({ action: card }), ownerMessageFixture()], nextCursor: null });
+      http.expectOne(STATUS).flush(chatStatusFixture({ actionsChangedAt: card.changedAt }));
+      await settle();
+      const reply = root.querySelector(`[data-message-id="${CHAT_FIXTURE_IDS.second}"]`) as HTMLElement;
+      expect(reply.querySelector('tc-chat-message tc-chat-action-card')).not.toBeNull();
+      expect(root.querySelector('[data-testid="chat-confirm-chip"]')?.textContent).toContain(
+        'создать задачу',
+      );
+
+      (root.querySelector('[data-testid="chat-action-yes"]') as HTMLButtonElement).click();
+      const tap = http.expectOne(chatActionUrl(SLUG, card.id, 'confirm'));
+      tap.flush(
+        chatActionFixture({
+          state: 'executed',
+          link: { itemKey: 'TC-14' },
+          changedAt: '2026-11-30T10:45:00.000Z',
+        }),
+      );
+      await settle();
+      expect(root.querySelector('[data-testid="chat-action-state"]')?.textContent?.trim()).toBe('Сделано');
+      expect(root.querySelector('[data-testid="chat-confirm-chip"]')).toBeNull();
+
+      host.canWrite.set(false);
+      fixture.detectChanges();
+      expect(root.querySelector('tc-chat-action-card')).not.toBeNull();
+      expect(root.querySelector('[data-testid="chat-action-no"]')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('says the thread is empty, and hides the composer for a member', async () => {
