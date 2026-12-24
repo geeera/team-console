@@ -11,6 +11,7 @@ import { provideServiceWorker } from '@angular/service-worker';
 import { providePushTaps } from '@console/entities/push';
 import { provideInstallOffer } from '@console/features/install-app';
 import { SkinApplier, ThemeColorSync } from '@console/features/skin-setting';
+import { provideRunnerHelp } from '@console/widgets/runner-help';
 import { provideConsoleApi } from '@console/shared/api';
 import { provideAppConfig } from '@console/shared/config';
 import { provideConsoleAppI18n } from '@console/shared/i18n';
@@ -38,6 +39,8 @@ export const appConfig: ApplicationConfig = {
     providePushTaps(),
     // The install card's one offer per launch counts screens from the first navigation (#761).
     provideInstallOffer(),
+    // The runner help (#1552): reads the runners once the first screen is in, fills the shell's entry, opens once per state.
+    provideRunnerHelp(),
     // The device's look follows the Settings choice on <html>; skin-init.js did the first paint (#1179).
     provideEnvironmentInitializer(() => void inject(SkinApplier)),
     // The browser chrome and the iOS status bar take the skin's page colour (#1184).

@@ -808,10 +808,24 @@ must be logged in as that user. The image is separate. Take the new digest from 
 
 **`user` backend** (root-owned install directory): `update` refuses there by design, because `_tcrunner` must not be
 able to replace what root installed. `sudo … update` refuses too: root's fixed `PATH` holds no Homebrew `gh`, and the
-message points here. Update by hand, as an admin:
+message points here. Update by hand, as an admin. The console builds these exact commands for the runner: when no
+runner of the account is on the minimum, the runner help (#1552) opens with the release, the runner's processor and
+the right step 3 for its version, each step one copyable block. The steps below are the same commands:
 
-1. Download and verify the new tarball as in "Get a release and verify it".
-2. Run `sudo tar -xzf team-console-runner-<v>-<platform>.tar.gz --no-same-owner -C /usr/local/lib/team-console-runner`.
+1. In a fresh folder (`cd "$(mktemp -d)"`), download and verify the new tarball as in "Get a release and verify it".
+2. In the same folder, check it again and extract it only if both checks pass, as one `&&` chain, so a failed
+   check stops the `sudo tar` (never run `sudo tar` on its own after a step 1 that failed):
+
+   ```sh
+   gh attestation verify team-console-runner-<v>-<platform>.tar.gz --repo geeera/team-console \
+     --signer-workflow github.com/geeera/team-console/.github/workflows/release-runner.yml \
+     --source-ref refs/tags/v<v> --deny-self-hosted-runners \
+   && grep ' team-console-runner-<v>-<platform>.tar.gz$' SHA256SUMS | shasum -a 256 -c \
+   && sudo tar -xzf team-console-runner-<v>-<platform>.tar.gz --no-same-owner -C /usr/local/lib/team-console-runner \
+   && sudo /usr/local/lib/team-console-runner/bin/team-console-runner version
+   ```
+
+   The console's step 2 is this chain (with the full `gh attestation verify` flags of step 1).
 3. Run `sudo launchctl kickstart -k system/com.team-console.runner`.
 4. Run the manual check below again.
 
@@ -830,7 +844,10 @@ message points here. Update by hand, as an admin:
   sudo launchctl bootstrap system /Library/LaunchDaemons/com.team-console.runner.plist
   ```
 
-  `kickstart` does not reread a changed plist, hence `bootout` then `bootstrap`. Then
+  `kickstart` does not reread a changed plist, hence `bootout` then `bootstrap`. Leave a few seconds between them:
+  launchd may still be tearing the old job down, and a `bootstrap` too soon answers `Bootstrap failed: 5:
+  Input/output error`. Run `bootstrap` again after a pause if it does; the console's version of this step runs
+  `install --yes`, `bootout`, `sleep 5` and `bootstrap` as one block and offers `bootstrap` alone to repeat. Then
   `sudo grep 'starting with node' /Users/_tcrunner/logs/runner.log | tail -1` shows
   `/usr/local/lib/team-console-runner/node`, and the runner shows as online on Settings › Runners. `config.json`
   (`toolchain` included) is not touched. The old launcher cannot run as root with Homebrew's node, so run these with the

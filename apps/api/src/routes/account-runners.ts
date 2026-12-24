@@ -5,6 +5,7 @@ import {
   checkCreateEnrolmentCodeInput,
   checkRunnerPolicy,
   checkUpdateRunnerInput,
+  effectiveRunnerVersionOf,
   isEnrolmentId,
   isRunnerId,
   isRunnerScopeFixed,
@@ -16,6 +17,7 @@ import {
   type PendingEnrolmentDto,
   type RunnerDto,
   type RunnerEnrollerState,
+  type RunnerLastCheckDto,
   type RunnerListDto,
   type RunnerPolicyDto,
   type RunnerProjectScopeDto,
@@ -40,6 +42,7 @@ import {
   type AccountRecord,
   type EnrolmentRecord,
   type NewAuditEvent,
+  type RunnerCheckRecord,
   type RunnerRecord,
   type ServedProjectRecord,
 } from '@worker/db';
@@ -180,6 +183,25 @@ async function claimableIdsOf(
   return claimer === 'unlinked' ? [] : runners.enrollerClaimableIdsOf(accountId, claimer.userId);
 }
 
+/**
+ * #1552: each runner's newest finished check, by runner id, in the list's shape: the outcome, its reason code and
+ * when. Never the version Claude reported or who asked.
+ */
+export function lastChecksOf(checks: readonly RunnerCheckRecord[]): ReadonlyMap<string, RunnerLastCheckDto> {
+  return new Map(
+    checks.flatMap((check) =>
+      (check.state === 'passed' || check.state === 'failed') && check.finishedAt !== null
+        ? [
+            [
+              check.runnerId,
+              { state: check.state, reason: check.reason, finishedAt: check.finishedAt },
+            ] as const,
+          ]
+        : [],
+    ),
+  );
+}
+
 export function runnerDtoOf(
   runner: RunnerRecord,
   now: Date,
@@ -188,7 +210,10 @@ export function runnerDtoOf(
   served: readonly ServedProjectRecord[] = [],
   claimable: readonly string[] = [],
   unattributed: ReadonlyMap<string, number> = new Map(),
+  lastChecks: ReadonlyMap<string, RunnerLastCheckDto> = new Map(),
 ): RunnerDto {
+  // #1552: enrolment wrote the version; a runner updated by hand since says so by declaring the smoke check.
+  const version = effectiveRunnerVersionOf(runner.version, runner.capabilities);
   const online =
     runner.revokedAt === null &&
     runner.lastSeenAt !== null &&
@@ -198,7 +223,7 @@ export function runnerDtoOf(
     name: runner.name,
     isolation: runner.isolation,
     hosted: runner.hosted,
-    version: runner.version,
+    version,
     pinnedVersion: runner.pinnedVersion,
     host: runner.host,
     capabilities: runner.capabilities,
@@ -214,7 +239,7 @@ export function runnerDtoOf(
         ? { at: runner.suspectAt, reason: runner.suspectReason }
         : null,
     revokedAt: runner.revokedAt,
-    belowMinimum: isRunnerVersionBelow(runner.version, minimumVersion),
+    belowMinimum: isRunnerVersionBelow(version, minimumVersion),
     // A revoked runner claims nothing anyway; its last pause is history, not a state.
     pause: runner.revokedAt === null ? runnerPauseOf(runner, now) : null,
     // `enrolled_by` is the audit actor of the code's creator; compared with a real user id only, never sent (R-RUN).
@@ -224,6 +249,7 @@ export function runnerDtoOf(
     enroller: enrollerStateOf(runner, claimable),
     canWiden: canWidenOf(runner, reader),
     unattributedProjects: unattributed.get(runner.id) ?? 0,
+    lastCheck: lastChecks.get(runner.id) ?? null,
   };
 }
 
@@ -277,6 +303,7 @@ async function currentRunnerDtoOf(
     await runners.servedProjectsOf(account.id, before.id),
     await claimableIdsOf(c, runners, account.id),
     await runners.unattributedProjectCountsOf(account.id, before.id),
+    lastChecksOf(await new RunnerChecksRepo(c.env.DB).latestFinishedOf(account.id, before.id)),
   );
 }
 
@@ -415,18 +442,31 @@ export function createAccountRunnerRoutes(notices: NoticePushOptions = {}): Hono
         // #799: what D3 holds back for want of a recorded creator or enroller, counted per runner in one read.
         const unattributed = await runners.unattributedProjectCountsOf(account.id);
         const reader = await runnerReaderOf(c, account);
+        // #1552: the newest finished check per runner and the pull projects, one read each, for the console's help.
+        const lastChecks = lastChecksOf(await new RunnerChecksRepo(c.env.DB).latestFinishedOf(account.id));
+        const pullProjects = await new ProjectsRepo(c.env.DB).countActivePull(account.id);
         const body: RunnerListDto = {
           // #668: an Actions identity is listed while its run is live; revoked, it is one finished job's history (in the
           // audit), not a machine the owner manages, so the list would otherwise grow by a row per run.
           runners: (await runners.listForAccount(account.id))
             .filter((runner) => runner.isolation !== 'actions-ephemeral' || runner.revokedAt === null)
             .map((runner) =>
-              runnerDtoOf(runner, now, release.minimumVersion, reader, served, claimable, unattributed),
+              runnerDtoOf(
+                runner,
+                now,
+                release.minimumVersion,
+                reader,
+                served,
+                claimable,
+                unattributed,
+                lastChecks,
+              ),
             ),
           pendingEnrolments: (await runners.listPendingEnrolments(account.id, now.toISOString())).map(
             pendingEnrolmentDtoOf,
           ),
           release,
+          pullProjects,
         };
         return c.json(body);
       })

@@ -1,0 +1,213 @@
+@let current = view(); @switch (current.kind) { @case ('outdated') { @if (platform() === 'linux') {
+<p class="help__lead" data-testid="runner-help-body">
+  {{ 'runners.help.outdated.linuxBody' | transloco: { version: current.subject.version, minimum:
+  release().minimumVersion ?? '' } }}
+</p>
+<ul class="help__links" data-testid="runner-help-runbooks">
+  <li>
+    <a [href]="runbookLinuxUrl" target="_blank" rel="noopener noreferrer"
+      >{{ 'runners.help.outdated.linuxConsole' | transloco }} ↗<span class="tc-sr-only">
+        {{ 'runners.wizard.newTab' | transloco }}</span
+      ></a
+    >
+  </li>
+  <li>
+    <a [href]="runbookUpdateUrl" target="_blank" rel="noopener noreferrer"
+      >{{ 'runners.help.outdated.linuxManual' | transloco }} ↗<span class="tc-sr-only">
+        {{ 'runners.wizard.newTab' | transloco }}</span
+      ></a
+    >
+  </li>
+</ul>
+<ng-container *ngTemplateOutlet="waiting" />
+} @else if (steps(); as list) {
+<p class="help__lead" data-testid="runner-help-body">
+  {{ 'runners.help.outdated.body' | transloco: { version: current.subject.version, minimum:
+  release().minimumVersion ?? '' } }}
+</p>
+<p class="help__meta">{{ 'runners.help.outdated.why' | transloco }}</p>
+<p class="help__meta">{{ 'runners.help.outdated.needGh' | transloco }}</p>
+@if (reportedArch() !== null) {
+<p class="help__meta" data-testid="runner-help-arch">
+  {{ 'runners.help.outdated.arch' | transloco: { arch: current.subject.host.arch } }}
+</p>
+} @else {
+<fieldset
+  tc-segmented
+  [legend]="'runners.wizard.command.arch' | transloco"
+  data-testid="runner-help-arch-pick"
+>
+  @for (option of archOptions; track option.value) {
+  <label tc-segment>
+    <input
+      type="radio"
+      [name]="groupId + '-arch'"
+      [value]="option.value"
+      [attr.data-testid]="'runner-help-arch-' + option.value"
+      [checked]="pickedArch() === option.value"
+      [attr.aria-describedby]="groupId + '-arch-hint'"
+      (change)="pickedArch.set(option.value)"
+    />
+    {{ option.label | transloco }}
+  </label>
+  }
+  <p tc-segmented-hint [id]="groupId + '-arch-hint'">{{ 'runners.wizard.command.archHint' | transloco }}</p>
+</fieldset>
+}
+<ng-container *ngTemplateOutlet="stepList; context: { $implicit: list }" />
+<ng-container *ngTemplateOutlet="waiting" />
+} @else {
+<p class="help__lead" data-testid="runner-help-body">
+  {{ 'runners.help.outdated.unknownRelease' | transloco: { minimum: release().minimumVersion ?? '' } }}
+</p>
+<p>
+  <a [href]="runbookUpdateUrl" target="_blank" rel="noopener noreferrer" data-testid="runner-help-runbook"
+    >{{ 'runners.help.outdated.runbook' | transloco }} ↗<span class="tc-sr-only">
+      {{ 'runners.wizard.newTab' | transloco }}</span
+    ></a
+  >
+</p>
+} } @case ('offline') { @if (since(); as at) {
+<p class="help__lead" data-testid="runner-help-body">
+  @if (at.never) { {{ 'runners.help.offline.sinceNever' | transloco: { day: at.day, time: at.time } }} } @else
+  { {{ 'runners.help.offline.since' | transloco: { ago: at.ago, day: at.day, time: at.time } }} }
+</p>
+}
+<p class="help__meta">
+  {{ (platform() === 'mac' ? 'runners.help.offline.reasonsMac' : 'runners.help.offline.reasonsLinux') |
+  transloco }}
+</p>
+@if (steps(); as list) {
+<ng-container *ngTemplateOutlet="stepList; context: { $implicit: list }" />
+}
+<ng-container *ngTemplateOutlet="waiting" />
+} @case ('held') {
+<p class="help__lead" data-testid="runner-help-body">
+  {{ 'runners.help.noProjects.d3' | transloco: { name: current.subject.name } }}
+</p>
+} @case ('fixed') {
+<section tc-callout tone="success" class="help__fixed" data-testid="runner-help-fixed">
+  <p class="help__fixed-line">
+    <tc-icon name="check" />
+    <span>
+      @if (current.subject.version; as version) { {{ (isInferredVersion(version) ?
+      'runners.help.fixed.bodyVersionAtLeast' : 'runners.help.fixed.bodyVersion') | transloco: { version } }}
+      } @else { {{ 'runners.help.fixed.body' | transloco }} }
+    </span>
+  </p>
+</section>
+} @case ('changed') {
+<p class="help__lead" data-testid="runner-help-body">{{ 'runners.help.changed.body' | transloco }}</p>
+} } @if (others() > 0) {
+<p class="help__meta" data-testid="runner-help-others">
+  {{ 'runners.help.others' | translocoPlural: others() }}
+</p>
+} @if (pollFailing()) {
+<div tc-banner tone="warning" data-testid="runner-help-poll-failing">
+  <p tc-banner-text>{{ 'runners.help.pollFailing' | transloco }}</p>
+</div>
+}
+
+<ng-template #stepList let-list>
+  @if (isPhone() && subject(); as runner) {
+  <section tc-callout class="help__phone" data-testid="runner-help-phone-note">
+    <p>{{ 'runners.help.phoneNote' | transloco: { name: runner.name } }}</p>
+  </section>
+  }
+  <div class="help__steps" data-testid="runner-help-steps">
+    @for (step of list; track step.id) { @let key = stepKey(current, step); @let title = key + '.title' |
+    transloco: { target: release().version ?? '' };
+    <section class="help__step" [attr.data-step]="step.id" [attr.aria-labelledby]="groupId + '-' + step.id">
+      <h3 class="help__step-title" [id]="groupId + '-' + step.id">{{ title }}</h3>
+      <p class="help__meta">
+        {{ (step.id === 'status' && platform() === 'linux' ? key + 'Linux.body' : key + '.body') | transloco:
+        { target: release().version ?? '', version: subject()?.version ?? '', name: subject()?.name ?? '' } }}
+      </p>
+      @for (command of step.commands; track command.id) { @let note = step.commands.length > 1 ? (key +
+      '.commands.' + command.id | transloco) : null; @if (note !== null) {
+      <p class="help__command-note">{{ note }}</p>
+      }
+      <tc-copy-code
+        [attr.data-testid]="'runner-help-command-' + command.id"
+        [code]="command.code"
+        [regionLabel]="regionOf(title, note)"
+        [ariaLabel]="copyAriaOf(title, note)"
+        [copyLabel]="'runners.enrol.copy' | transloco"
+        [copiedLabel]="'runners.enrol.copied' | transloco"
+        [failedNote]="'runners.enrol.copyFailed' | transloco"
+      />
+      }
+    </section>
+    }
+  </div>
+</ng-template>
+
+<ng-template #waiting>
+  @if (silent()) {
+  <section class="help__silent" data-testid="runner-help-silent" [attr.aria-labelledby]="groupId + '-silent'">
+    <h3 class="help__step-title" [id]="groupId + '-silent'">{{ 'runners.help.silent.title' | transloco }}</h3>
+    <p class="help__meta">{{ 'runners.help.silent.body' | transloco }}</p>
+    <p>
+      <button
+        tc-button
+        type="button"
+        data-testid="runner-help-recheck"
+        [off]="rechecking()"
+        (click)="recheck()"
+      >
+        {{ (rechecking() ? 'runners.wizard.slow.rechecking' : 'runners.wizard.slow.recheck') | transloco }}
+      </button>
+    </p>
+    @if (stillSilent()) {
+    <p class="help__meta" data-testid="runner-help-still-offline">
+      {{ 'runners.wizard.slow.stillOffline' | transloco }}
+    </p>
+    }
+  </section>
+  } @else {
+  <p class="help__waiting" data-testid="runner-help-waiting">
+    <tc-spinner class="help__spinner" />
+    <span class="help__dots" aria-hidden="true">…</span>
+    <span>
+      @if (current.kind === 'outdated') { {{ 'runners.help.outdated.waiting' | transloco: { target:
+      release().version ?? release().minimumVersion ?? '' } }} } @else { {{ 'runners.help.offline.waiting' |
+      transloco }} }
+    </span>
+  </p>
+  }
+</ng-template>
+
+<ng-template tcSheetFooter="primary">
+  @switch (current.kind) { @case ('fixed') {
+  <button tc-button type="button" variant="primary" data-testid="runner-help-done" (click)="done()">
+    {{ 'runners.help.done' | transloco }}
+  </button>
+  } @case ('changed') {
+  <button
+    tc-button
+    type="button"
+    variant="primary"
+    data-testid="runner-help-open-changed"
+    (click)="openChanged(current.problem)"
+  >
+    {{ 'runners.help.changed.open' | transloco }}
+  </button>
+  } @default {
+  <button
+    tc-button
+    type="button"
+    variant="primary"
+    data-testid="runner-help-open-runners"
+    (click)="openRunners()"
+  >
+    {{ 'runners.help.openRunners' | transloco }}
+  </button>
+  } }
+</ng-template>
+@if (current.kind !== 'fixed') {
+<ng-template tcSheetFooter="secondary">
+  <button tc-button type="button" data-testid="runner-help-later" (click)="later()">
+    {{ 'runners.help.later' | transloco }}
+  </button>
+</ng-template>
+}

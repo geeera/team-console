@@ -201,6 +201,42 @@ describe('ProjectsRepo', () => {
   });
 });
 
+describe('ProjectsRepo.countActivePull (#1552)', () => {
+  const repo = new ProjectsRepo(env.DB);
+
+  it('counts the account’s active pull projects only: not Actions, archived or another account’s', async () => {
+    const account = '01M6YSNJ00000000000000PR03';
+    await env.DB.prepare(
+      `INSERT INTO accounts (id, slug, name, created_at) VALUES (?1, 'pull-count', 'Pull', '2026-11-01T00:00:00Z')`,
+    )
+      .bind(account)
+      .run();
+    const at = '2026-12-01T00:00:00Z';
+    await seed({ slug: 'pull-a', repo: 'acme/pull-a', displayName: 'A', addedAt: at, accountId: account });
+    await seed({ slug: 'pull-b', repo: 'acme/pull-b', displayName: 'B', addedAt: at, accountId: account });
+    await seed({ slug: 'acts', repo: 'acme/acts', displayName: 'C', addedAt: at, accountId: account });
+    await env.DB.prepare(`UPDATE projects SET dispatch = 'actions' WHERE slug = 'acts'`).run();
+    await seed({
+      slug: 'pull-old',
+      repo: 'acme/pull-old',
+      displayName: 'D',
+      addedAt: at,
+      archivedAt: at,
+      accountId: account,
+    });
+    await seed({
+      slug: 'theirs',
+      repo: 'acme/theirs',
+      displayName: 'E',
+      addedAt: at,
+      accountId: OTHER_ACCOUNT,
+    });
+
+    expect(await repo.countActivePull(account)).toBe(2);
+    expect(await repo.countActivePull('01M6YSNJ00000000000000PR09')).toBe(0);
+  });
+});
+
 describe('ProjectsRepo writes (#15)', () => {
   const repo = new ProjectsRepo(env.DB);
   let nextRepoId = 771_000;

@@ -406,8 +406,9 @@ test('a runner below the minimum version shows C8 and no check is started', asyn
       starts.push(request.url());
     }
   });
-  // The stack's minimum is 0.2.0 (runners.e2e.ts).
-  const { dialog, panel } = await onLine(page, stack, 'E2E Check Old', { version: '0.1.0' });
+  // The stack's minimum is 0.2.0 (runners.e2e.ts). A 0.1.0 runner cannot declare the check: one that does is a
+  // 0.2.0 or later whose stored version is stale, and the console reads it as 0.2.0 (#1552).
+  const { dialog, panel } = await onLine(page, stack, 'E2E Check Old', { version: '0.1.0', declare: false });
   await expect(dialog.getByTestId('wizard-behind')).toBeVisible();
   await expect(panel).toHaveAttribute('data-state', 'outdated');
   await expect(panel).toContainText(ru('runners.check.outdated.title'));

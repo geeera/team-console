@@ -12,10 +12,10 @@ import {
 } from '@angular/core';
 import { SwUpdate, VersionEvent } from '@angular/service-worker';
 import { PAGE_LOCATION, reloginUrlOf } from '@console/shared/api';
+import { hasUnsavedField } from '@console/shared/platform';
 import { isPageScrollLocked } from '@console/shared/ui';
 import { TimeoutError, filter, firstValueFrom, timeout } from 'rxjs';
 import { buildInfo } from './build-info';
-import { hasUnsavedField } from './unsaved-input';
 
 /** How often an open, visible app asks for a new version; a start and every resume ask at once. */
 export const UPDATE_CHECK_INTERVAL_MS = 5 * 60_000;

@@ -10,6 +10,8 @@ export interface AddRunnerTarget {
   readonly accountId: string;
   readonly projects: readonly RunnerProjectOption[];
   readonly releaseVersion: string | null;
+  /** #1552: why the runner help opened the wizard, shown above its first step; already translated. */
+  readonly lead?: string;
 }
 
 /**
@@ -27,7 +29,12 @@ export class AddRunner {
       title: this.transloco.translate('runners.enrol.title'),
       width: 'wide',
       autoFocus: '[data-testid="wizard-name"]',
-      data: { accountId: target.accountId, projects: target.projects, releaseVersion: target.releaseVersion },
+      data: {
+        accountId: target.accountId,
+        projects: target.projects,
+        releaseVersion: target.releaseVersion,
+        ...(target.lead === undefined ? {} : { lead: target.lead }),
+      },
     });
     return (await firstValueFrom(ref.closed)) ?? { kind: 'closed', enrolled: false };
   }

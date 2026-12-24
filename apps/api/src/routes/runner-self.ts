@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { isRunnerVersionBelow, type RunnerSelfDto } from '@shared/contracts';
+import { effectiveRunnerVersionOf, isRunnerVersionBelow, type RunnerSelfDto } from '@shared/contracts';
 import { problem, type WorkerHonoEnv } from '@worker/core';
 import { RoleKeysRepo, RunnersRepo } from '@worker/db';
 import type { ApiEnv } from '../env';
@@ -26,6 +26,8 @@ export function createRunnerSelfRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
       return problem(c, { type: 'runner-revoked', title: 'Unauthorized', status: 401 });
     }
     const now = new Date();
+    // #1552: the version `self-check` judges is the one the list shows, so a runner updated by hand passes.
+    const version = effectiveRunnerVersionOf(stored.version, stored.capabilities);
     const served = await runners.servedProjectsOf(stored.accountId, stored.id);
     const roleKeys = (await new RoleKeysRepo(c.env.DB).liveOf(stored.id)).flatMap((key) => {
       const dto = roleKeyDtoOf(key);
@@ -39,8 +41,8 @@ export function createRunnerSelfRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
         projectScope: stored.projectScope,
         allowedProjects: stored.allowedProjects,
         isolation: stored.isolation,
-        version: stored.version,
-        belowMinimum: isRunnerVersionBelow(stored.version, runnerReleaseOf(c.env).minimumVersion),
+        version,
+        belowMinimum: isRunnerVersionBelow(version, runnerReleaseOf(c.env).minimumVersion),
         pausedUntil: runnerPauseOf(stored, now)?.until ?? null,
         lastSeenAt: stored.lastSeenAt,
       },

@@ -6,15 +6,23 @@ import {
   RunnerCheckPanel,
   RunnerCheckWatch,
   runnerPlatformOf,
+  storedCheckViewOf,
 } from '@console/entities/runner';
 import { NetworkStatus } from '@console/shared/api';
 import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { Banner, Button, DIALOG_DATA, DialogRef, Icon, SheetFooter } from '@console/shared/ui';
-import type { RunnerDto } from '@shared/contracts';
+import type { RunnerDto, RunnerLastCheckDto } from '@shared/contracts';
 
 export interface RunnerCheckData {
   readonly accountId: string;
   readonly runner: RunnerDto;
+  /**
+   * #1552: the runner help opens the panel on this stored check and starts nothing (an automatic open must not act on
+   * the machine); «Проверить снова» starts one. Without it the panel starts a check as the sheet opens.
+   */
+  readonly stored?: RunnerLastCheckDto;
+  /** #1552: a line above the panel saying why the help opened it, already translated. */
+  readonly lead?: string;
 }
 
 /**
@@ -30,6 +38,9 @@ export interface RunnerCheckData {
   providers: [RunnerCheckWatch, RunnerCheckFlow],
   template: `
     <div class="runner-check-dialog">
+      @if (data.lead; as lead) {
+        <p class="runner-check-dialog__lead" data-testid="runner-check-lead">{{ lead }}</p>
+      }
       @if (!network.online()) {
         <div tc-banner tone="warning" role="status" data-testid="runner-check-offline">
           <tc-icon tc-banner-icon name="alert" size="sm" />
@@ -75,11 +86,16 @@ export interface RunnerCheckData {
       grid-template-columns: minmax(0, 1fr);
       gap: var(--space-4);
     }
+
+    .runner-check-dialog__lead {
+      margin: 0;
+      max-width: var(--measure);
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RunnerCheckDialog {
-  private readonly data = inject<RunnerCheckData>(DIALOG_DATA);
+  protected readonly data = inject<RunnerCheckData>(DIALOG_DATA);
   private readonly ref = inject<DialogRef<void>>(DialogRef);
   private readonly announcer = inject(LiveAnnouncer);
   private readonly transloco = inject(TranslocoService);
@@ -92,6 +108,20 @@ export class RunnerCheckDialog {
   constructor() {
     // After the first render, so the sheet's own focus and name are read before the start is announced.
     afterNextRender(() => {
+      const stored = this.data.stored;
+      if (stored !== undefined) {
+        this.flow.review(
+          {
+            accountId: this.data.accountId,
+            runnerId: this.data.runner.id,
+            platform: this.platform,
+            belowMinimum: this.data.runner.belowMinimum,
+            browserOnline: this.network.online(),
+          },
+          storedCheckViewOf(stored),
+        );
+        return;
+      }
       const started = this.flow.open({
         accountId: this.data.accountId,
         runnerId: this.data.runner.id,
