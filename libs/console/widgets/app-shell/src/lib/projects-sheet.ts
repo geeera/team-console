@@ -15,12 +15,15 @@ import {
   SheetFooter,
   StateBlock,
 } from '@console/shared/ui';
+import type { ShellArea } from './shell-location';
 
 export interface ProjectsSheetData {
   /** The caller owns an account (the shell's live notices signal): the «Лимиты» row shows (#1326). Live, because the sheet can open before the first notices read lands (#1493). */
   readonly showsLimits: Signal<boolean>;
   /** The sidebar's «Уведомления» row, the same signal (#793 slice 5): `null` until the notices read answered. */
   readonly notices: Signal<SheetNotices | null>;
+  /** The shell's own area signal, so the sheet's rows mark the one already open (#1548), like the sidebar's. */
+  readonly area: Signal<ShellArea>;
 }
 
 /** The notices row's badge: the unread count and its text as the shell formats it. */
@@ -68,6 +71,18 @@ export class ProjectsSheet {
   protected async go(url: string): Promise<void> {
     this.ref.close();
     await this.router.navigateByUrl(url);
+  }
+
+  /**
+   * The area rows are links (#1548, like the sidebar's own since #1520): the row navigates itself, and a plain
+   * click also closes the sheet. A click that opens a new tab (a modifier, the middle button) leaves this tab and
+   * the sheet as they are.
+   */
+  protected pick(event: MouseEvent): void {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    this.ref.close();
   }
 
   protected retry(): void {

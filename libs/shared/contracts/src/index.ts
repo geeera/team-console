@@ -29,6 +29,7 @@ export * from './lib/actions-runner';
 export * from './lib/installation-repositories';
 export * from './lib/project-slug';
 export * from './lib/team.public';
+export * from './lib/console-team';
 export * from './lib/sprint-commands';
 export * from './lib/answer';
 export * from './lib/owner-decision';

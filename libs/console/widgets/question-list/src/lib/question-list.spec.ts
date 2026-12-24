@@ -687,23 +687,26 @@ describe('QuestionList', () => {
     });
 
     it.each([
-      ['https://github.com/acme/tc/issues/7', 'https://github.com/acme/tc/issues/7'],
+      ['https://github.com/acme/tc/issues/7', '/settings/projects/team-console'],
       ['https://github.com.evil.example/x', '/settings/projects/team-console'],
       ['https://user@github.com/acme', '/settings/projects/team-console'],
-    ])('links the setup page %s only when it is a github.com page (#1423 S9b)', async (setupUrl, href) => {
-      const { settle, root } = await render(TC);
-      const counts = TestBed.inject(NeedsYouCounts);
-      const polled = counts.refresh();
-      http.expectOne(NEEDS_YOU_URL).flush({
-        items: [],
-        projects: [{ slug: TC.slug, setup: true, setupUrl }],
-        omittedProjects: [],
-      });
-      await polled;
-      http.expectOne(projectQuestionsUrl(TC.slug)).flush({ items: [] });
-      await settle();
-      expect(root.querySelector('[data-testid="empty-setup"]')?.getAttribute('href')).toBe(href);
-    });
+    ])(
+      'opens the console checklist whatever setup page %s the server names (#1545 P2-1)',
+      async (setupUrl, href) => {
+        const { settle, root } = await render(TC);
+        const counts = TestBed.inject(NeedsYouCounts);
+        const polled = counts.refresh();
+        http.expectOne(NEEDS_YOU_URL).flush({
+          items: [],
+          projects: [{ slug: TC.slug, setup: true, setupUrl }],
+          omittedProjects: [],
+        });
+        await polled;
+        http.expectOne(projectQuestionsUrl(TC.slug)).flush({ items: [] });
+        await settle();
+        expect(root.querySelector('[data-testid="empty-setup"]')?.getAttribute('href')).toBe(href);
+      },
+    );
 
     it('one project’s empty Questions says a paused, failing or budget-held team, with where to act (C3, #1423 S9a)', async () => {
       const { settle, root } = await render(TC);
@@ -739,6 +742,65 @@ describe('QuestionList', () => {
       const other = root.querySelector('[data-testid="empty"]')?.textContent ?? '';
       expect(other).toContain(NEUTRAL_HINT);
       expect(other).not.toContain('Команды работают');
+    });
+
+    it('one console-tracker project’s empty Questions never says «at work» while idle or without a runner (#1545 P1-1)', async () => {
+      const { settle, root } = await render(TC);
+      const counts = TestBed.inject(NeedsYouCounts);
+      const polled = counts.refresh();
+      http.expectOne(NEEDS_YOU_URL).flush({ items: [], projects: [], omittedProjects: [] });
+      await polled;
+      http.expectOne(projectQuestionsUrl(TC.slug)).flush({ items: [] });
+      const team = TestBed.inject(TeamStatusStore);
+      team.slug.set(TC.slug);
+      const cases = [
+        [
+          { activity: 'idle', runnerAvailability: 'ready' },
+          'idle',
+          'команда сейчас не работает',
+          '/p/team-console/board?tab=runs',
+        ],
+        [
+          { activity: 'working', runnerAvailability: 'offline' },
+          'runnerOffline',
+          'раннер не в сети',
+          '/settings/runners',
+        ],
+        [
+          { activity: 'idle', runnerAvailability: 'none' },
+          'noRunner',
+          'у проекта нет раннера',
+          '/settings/runners',
+        ],
+        [
+          { activity: 'working', runnerAvailability: 'paused' },
+          'runnerPaused',
+          'раннер на паузе',
+          '/settings/runners',
+        ],
+        [
+          { activity: 'working', runnerAvailability: 'limited' },
+          'runnerLimited',
+          'раннер упёрся в лимит',
+          '/settings/runners',
+        ],
+      ] as const;
+      for (const [consoleTeam, health, words, href] of cases) {
+        team.status.set({ state: 'running', consoleTeam } as TeamStatusDto);
+        await settle();
+        const empty = root.querySelector('[data-testid="empty"]') as HTMLElement;
+        expect(empty.dataset['health']).toBe(health);
+        expect(empty.textContent).toContain(words);
+        expect(empty.textContent).not.toContain('Команды работают');
+        expect(empty.querySelector('[data-testid="empty-hold-action"]')?.getAttribute('href')).toBe(href);
+      }
+      // A run on with a runner to take it is the team at work.
+      team.status.set({
+        state: 'running',
+        consoleTeam: { activity: 'working', runnerAvailability: 'ready' },
+      } as TeamStatusDto);
+      await settle();
+      expect(root.querySelector('[data-testid="empty"]')?.textContent).toContain('Команды работают');
     });
 
     it('one project that is set up says the team is at work once the poll and its team status both know it', async () => {
@@ -867,7 +929,7 @@ describe('QuestionList', () => {
       problem: { type: 'github-app-not-installed', title: 'x', status: 409 },
     };
 
-    it('a project that needs setup is a Banner row above the cards linking to its GitHub checklist', async () => {
+    it('a project that needs setup is a Banner row above the cards opening its console checklist (#1545 P2-1)', async () => {
       const { settle, root } = await render(null);
       const body = needsYouBody([needsYouItem(TC, 72)]);
       http.expectOne(NEEDS_YOU_ITEMS_URL).flush({ ...body, projects: [...body.projects, PRIVATE] });
@@ -879,12 +941,9 @@ describe('QuestionList', () => {
       expect(row.classList).toContain('tc-banner');
       expect(row.classList).toContain('tc-banner--warning');
       expect(row.dataset['project']).toBe('private-product');
-      expect(row.href).toBe(CHECKLIST);
-      expect(row.target).toBe('_blank');
-      expect(row.rel).toBe('noopener noreferrer');
-      expect(row.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-        'private-product: нужна настройка (откроется на GitHub)',
-      );
+      expect(row.getAttribute('href')).toBe('/settings/projects/private-product');
+      expect(row.target).toBe('');
+      expect(row.textContent?.replace(/\s+/g, ' ').trim()).toBe('private-product: нужна настройка');
       expect(root.querySelector('[data-testid="project-attention"]')?.getAttribute('aria-label')).toBe(
         'Проекты, которые ждут вас',
       );

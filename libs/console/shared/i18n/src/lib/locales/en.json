@@ -376,8 +376,19 @@
       "failingBody": "Several jobs in a row ended in an error, so the team stopped. See what broke, then resume it.",
       "budgetTitle": "No questions: this month's budget is used up",
       "budgetBody": "The team stands still until next month. Raise the budget or continue this month.",
+      "idleTitle": "No questions: the team is not working right now",
+      "idleBody": "No run is on, so no new questions will come. Start the team on the board when you are ready.",
+      "runnerPausedTitle": "No questions: the runner is paused",
+      "runnerPausedBody": "While the runner is paused, the team takes no jobs. Work continues by itself when the pause ends.",
+      "runnerLimitedTitle": "No questions: the runner is at its limit",
+      "runnerLimitedBody": "The account's limits keep the runner from taking jobs right now. Jobs wait in the queue until the limit resets.",
+      "runnerOfflineTitle": "No questions: the runner is offline",
+      "runnerOfflineBody": "Without a runner online the team takes no jobs. Check the runner on the machine it is installed on.",
+      "noRunnerTitle": "No questions: the project has no runner",
+      "noRunnerBody": "The team has nothing to work on: connect a runner or let an existing one serve this project.",
       "openRuns": "Open team jobs",
-      "openLimits": "Open limits"
+      "openLimits": "Open limits",
+      "openRunners": "Open runners"
     }
   },
   "answer": {
@@ -553,6 +564,7 @@
       "standard": "standard",
       "heavy": "heavy"
     },
+    "tierUnset": "no mark — not sized yet",
     "untrusted": "Not from the team",
     "draft": "Draft",
     "ci": {
@@ -785,6 +797,7 @@
   },
   "item": {
     "loading": "Loading the task…",
+    "windowTitle": "Task #{{n}}",
     "notFound": {
       "title": "There’s no task {{key}} in {{name}}",
       "hint": "The number may be different, or the task is in another project.",
@@ -1218,7 +1231,12 @@
       "running": "Running",
       "paused": "Paused",
       "failing": "Failing",
-      "unknown": "Status unknown"
+      "unknown": "Status unknown",
+      "idle": "Not working",
+      "runner-paused": "Runner paused",
+      "runner-limited": "Runner at its limit",
+      "runner-offline": "Runner offline",
+      "no-runner": "No runner"
     },
     "demo": "demo {{date}}",
     "noSprint": "No current sprint",
@@ -1616,6 +1634,11 @@
     "status": {
       "h": "Status",
       "running": "Running",
+      "idle": "Not working: no run is on",
+      "runnerPaused": "Stopped: the runner is paused",
+      "runnerLimited": "Stopped: the runner is at the account's limit",
+      "runnerOffline": "Stopped: the runner is offline",
+      "noRunner": "Stopped: the project has no runner",
       "owner": "Paused by you since {{time}}",
       "ownerNoTime": "Paused by you",
       "team": "Paused itself: three runs in a row failed",
@@ -1650,11 +1673,13 @@
     "pause": {
       "title": "Pause development",
       "hint": "Scheduled runs will exit at once. To switch the schedule off entirely, use the team chat.",
+      "hintTracker": "Runners will take no jobs of this project, and a scheduled start will be skipped. The schedule itself is set in the team settings.",
       "btn": "Pause"
     },
     "resume": {
       "title": "Resume development",
       "hint": "Scheduled runs pick up work again from the next one. To start sooner, use Run now.",
+      "hintTracker": "Runners will take jobs again, and the schedule will start the team again. You can start it sooner on the board.",
       "btn": "Resume"
     },
     "unknown": {
@@ -1821,7 +1846,8 @@
       "nextBtn": "Start",
       "unknown": "GitHub didn’t give the sprints, so these commands are off. Refresh the status to try again.",
       "unavailable": "Couldn’t read the sprint from GitHub. Nothing changed; try again in a moment.",
-      "noperm": "GitHub isn’t connected: connect it in Settings, then try again. Nothing changed."
+      "noperm": "GitHub isn’t connected: connect it in Settings, then try again. Nothing changed.",
+      "trackerForbidden": "Only an owner of the project's account can change its sprints. Nothing was changed."
     },
     "demo": {
       "title": "Move the {{sprint}} demo?",
@@ -1979,6 +2005,12 @@
       "open": "Open the issue",
       "closeBtn": "Close",
       "reads": "The PM reads the request at the next planning run and answers on the issue: done, or why not."
+    },
+    "tracker": {
+      "title": "Start the team",
+      "hint": "This project runs on runners: the team is started and stopped on the board, where its jobs are shown too.",
+      "schedule": "Schedule: Settings › Team › Schedule",
+      "open": "Open jobs"
     }
   },
   "ui": {
@@ -4226,6 +4258,7 @@
       "failed": "Could not read the verdicts"
     },
     "pr": {
+      "windowTitle": "PR #{{n}}",
       "breadcrumb": "Pull request navigation",
       "back": "Board",
       "openGithub": "Open on GitHub",

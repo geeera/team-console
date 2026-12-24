@@ -379,6 +379,38 @@ describe('AppShell', () => {
     await fixture.whenStable();
   });
 
+  it('phone: the projects sheet’s area rows are links, mark the open one, and a plain pick closes the sheet (#1548)', async () => {
+    await setup(false);
+    await router.navigateByUrl('/analytics');
+    await fixture.whenStable();
+    root().querySelector<HTMLButtonElement>('header button[aria-haspopup="dialog"]')?.click();
+    const dialog = await vi.waitFor(() => {
+      const found = document.querySelector<HTMLElement>('[role="dialog"]');
+      expect(found).not.toBeNull();
+      return found as HTMLElement;
+    });
+    await fixture.whenStable();
+
+    const analytics = dialog.querySelector('[data-testid="sheet-analytics"] a');
+    expect(analytics?.tagName).toBe('A');
+    expect(analytics?.getAttribute('aria-current')).toBe('page');
+    const decisions = dialog.querySelector('[data-testid="sheet-decisions"] a') as HTMLAnchorElement;
+    expect(decisions.getAttribute('aria-current')).toBeNull();
+
+    // A modified click opens a new tab: this one stays on /analytics with the sheet still open.
+    decisions.addEventListener('click', (event) => event.preventDefault());
+    decisions.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true }));
+    await fixture.whenStable();
+    expect(router.url).toBe('/analytics');
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+
+    // A plain click navigates and closes the sheet.
+    decisions.click();
+    await fixture.whenStable();
+    expect(router.url).toBe('/decisions');
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
   it('records the scroll position of a project screen and restores it when the owner returns', async () => {
     await setup(true);
     await router.navigateByUrl('/p/a/questions');

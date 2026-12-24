@@ -395,6 +395,10 @@ export class SprintBoard {
     ),
   );
   protected readonly pulls = computed(() => pullsByUrgency(this.board()?.pullRequests ?? []));
+  /** A console-tracker task without a tier shows no mark (#1545); the legend then says what no mark means. */
+  protected readonly hasUnsized = computed(
+    () => this.board()?.issues.some((issue) => issue.tier === null) ?? false,
+  );
   protected readonly visiblePulls = computed(() => this.visible(this.pulls(), 'pulls'));
   /** The current sprint's «N open» (#557), counted as the tracker counts a folder's (#561). */
   protected readonly openCount = computed(

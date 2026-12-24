@@ -43,6 +43,7 @@
       [stateText]="stateText()"
       [sprintFacts]="sprintFacts()"
       [paused]="paused()"
+      [dotTone]="dotTone()"
       [refreshOff]="store.refreshing() || isOffline()"
       [refreshing]="store.refreshing()"
       (refresh)="refresh()"
@@ -81,7 +82,8 @@
             {{ (paused() ? 'commands.resume.title' : 'commands.pause.title') | transloco }}
           </p>
           <p class="cmd__hint" [id]="id + '-team-hint'">
-            {{ (paused() ? 'commands.resume.hint' : 'commands.pause.hint') | transloco }}
+            {{ (paused() ? 'commands.resume.' : 'commands.pause.') + (isTracker() ? 'hintTracker' : 'hint') |
+            transloco }}
           </p>
           @if (pauseWhy(); as why) {
           <p class="cmd__why" [id]="id + '-team-why'" data-testid="team-why">
@@ -111,7 +113,34 @@
   <section class="cp-group" [attr.aria-labelledby]="id + '-gr'">
     <h3 class="cp-kicker tc-kicker" [id]="id + '-gr'">{{ 'commands.group.run' | transloco }}</h3>
 
-    @if (setup(); as setup) {
+    @if (isTracker()) {
+    <!-- #1545 (S10 P1-2): runners and console runs, which live on the board; never the routine-token setup. -->
+    <div class="cmd-list">
+      <div class="cmd" data-testid="tracker-run">
+        <div class="cmd__txt">
+          <p class="cmd__title">{{ 'commands.tracker.title' | transloco }}</p>
+          <p class="cmd__hint" [id]="id + '-tracker-hint'">{{ 'commands.tracker.hint' | transloco }}</p>
+          <p class="cmd__fix">
+            <a data-testid="tracker-schedule" [routerLink]="teamSettingsUrl()"
+              >{{ 'commands.tracker.schedule' | transloco }}</a
+            >
+          </p>
+        </div>
+        <a
+          tc-button
+          size="sm"
+          class="cmd__btn"
+          data-testid="tracker-board-runs"
+          [routerLink]="boardRoute()"
+          [queryParams]="boardRunsQuery"
+          [attr.aria-describedby]="id + '-tracker-hint'"
+        >
+          <tc-icon name="play" size="sm" />
+          {{ 'commands.tracker.open' | transloco }}
+        </a>
+      </div>
+    </div>
+    } @else { @if (setup(); as setup) {
     <tc-commands-setup
       data-testid="setup-card"
       [setup]="setup"
@@ -162,6 +191,7 @@
       </li>
       }
     </ul>
+    }
   </section>
 
   @if (sprintRows().length > 0) {
@@ -174,7 +204,7 @@
           <p class="cmd__title">{{ 'commands.sprint.' + row.key | transloco }}</p>
           @if (row.aria) {
           <p class="cmd__hint" [id]="id + '-sprint-hint-' + row.key">{{ row.hint }}</p>
-          @if (teamWhy(); as why) {
+          @if (sprintWhy(); as why) {
           <p class="cmd__why" [id]="id + '-sprint-why-' + row.key">
             <tc-icon name="lock" size="sm" /><span>{{ why }}</span>
           </p>
@@ -189,10 +219,10 @@
           type="button"
           class="cmd__btn"
           [attr.data-testid]="'sprint-' + row.key"
-          [off]="teamWhy() !== null"
-          [attr.aria-disabled]="teamWhy() !== null ? 'true' : null"
+          [off]="sprintWhy() !== null"
+          [attr.aria-disabled]="sprintWhy() !== null ? 'true' : null"
           [attr.aria-label]="row.aria"
-          [attr.aria-describedby]="(teamWhy() !== null ? id + '-sprint-why-' + row.key + ' ' : '') + id + '-sprint-hint-' + row.key"
+          [attr.aria-describedby]="(sprintWhy() !== null ? id + '-sprint-why-' + row.key + ' ' : '') + id + '-sprint-hint-' + row.key"
           (click)="sprintCommand($event, row)"
         >
           <tc-icon [name]="row.key === 'demo' ? 'calendar' : 'plus'" size="sm" />

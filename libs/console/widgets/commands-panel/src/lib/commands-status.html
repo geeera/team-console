@@ -2,7 +2,13 @@
   @if (status().state === 'paused-by-team') {
   <tc-icon name="alert" size="sm" />
   } @else {
-  <span class="cp-dot" [class.cp-dot--paused]="paused()" aria-hidden="true"></span>
+  <span
+    class="cp-dot"
+    [class.cp-dot--paused]="paused() || dotTone() === 'warning'"
+    [class.cp-dot--neutral]="!paused() && dotTone() === 'neutral'"
+    data-testid="team-state-dot"
+    aria-hidden="true"
+  ></span>
   }
   <span>{{ stateText() }}</span>
 </p>

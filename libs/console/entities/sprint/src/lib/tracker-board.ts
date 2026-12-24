@@ -10,15 +10,19 @@ import { statusColumnsOf, type SprintBoard, type SprintIssue, type StatusColumn 
 /** The kinds `sprint-metrics` counts as work, as the GitHub read model does (#18's done tile). */
 const WORK_KINDS: ReadonlySet<ItemKind> = new Set<ItemKind>(['feature', 'bug', 'chore', 'finding']);
 
-/** A tracker item as a board row: no GitHub link, an imported author marked as in #434's question cards. */
+/**
+ * A tracker item as a board row: no GitHub link, an imported author marked as in #434's question cards, its key in
+ * place of `#N`, and no tier until the architect sets one (#1545).
+ */
 export function sprintIssueOf(item: ItemSummaryDto): SprintIssue {
   return {
     number: item.number,
+    key: item.key,
     title: item.title,
     url: null,
     state: item.state,
     status: item.status,
-    tier: item.tier ?? 'standard',
+    tier: item.tier,
     kind: item.kind,
     authorTrusted: item.createdBy.kind !== 'import',
     request: null,
