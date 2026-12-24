@@ -172,6 +172,14 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   reservation, taken off when the purge row goes), the budget is judged first, lists start from links. A job without
   `X-Runner-Proxy: stream` gets at most 8 MiB per file (409 `runner-too-old`). `rows-written.spec.ts` holds the D1 cost
   (≤ 5 rows written per counted write, ≤ 2 per read, and rows read equal with and without thousands of old rows).
+  Console (slice 2): `@console/entities/attachment` — `AttachmentsApi` (never throws, one mapper `attachmentFailureOf`),
+  `AttachmentLimits` (read once per project; off or a failed read shows no trace of files), `AttachField` inside a form
+  with `tc-attach-button` (paperclip, paste, drop; the host waits for `settled()`, calls `markSending()`, then `clear()`,
+  and hands a refusal to `tookRefusal()`), `AttachmentFiles` (grid, rows, deleted lines) — and
+  `@console/features/attachment-viewer` (its dialog is a lazy chunk). `attachmentContentUrl` is the only address of a
+  file's bytes, never a `blob:` or `data:` URL; thumbnails load lazily, a video only on play, nothing is prefetched
+  (F20). `withoutJpegMetadata` cuts a JPEG's metadata before the upload and refuses one it cannot follow. `[files]` is
+  never drawn. E2e: `seed(stack, repos, { files: true })` gives the api a local bucket; without it files are off.
 - Account notices (#793, migrations 0050 and 0051, `AccountNoticesRepo` the only reader and writer of
   `account_notices`): the durable record that every owner of an account must be told of something; push is a nudge
   towards it, never the record. A trigger (`project.created` with `all` runners serving, a hosted → subscription save

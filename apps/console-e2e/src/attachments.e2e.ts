@@ -156,10 +156,13 @@ test('shows no trace of files where they are off', async ({ page, stack }, testI
   await seed(stack, ['geeera/team-console']);
   await switchToConsoleTracker(testInfo.workerIndex, SLUG, 'TC');
   const api = await apiClient(stack);
-  const number = await createItem(api, SLUG, { title: 'As before' }).finally(() => api.dispose());
+  const number = await createItem(api, SLUG, { title: 'As before' });
+  const limits = await api.get(`/api/v1/projects/${SLUG}/attachments/limits`);
+  expect(await limits.json()).toEqual({ enabled: false });
+  await api.dispose();
   const asked = page.waitForResponse((response) => response.url().endsWith('/attachments/limits'));
   await page.goto(`/p/${SLUG}/t/${String(number)}`);
-  expect(await (await asked).json()).toEqual({ enabled: false });
+  await asked;
   await page.getByTestId('comment-field').fill('Only words');
   await expect(page.getByTestId('attach-button')).toHaveCount(0);
   await page.getByTestId('comment-send').click();
