@@ -224,6 +224,6 @@ Nothing here loosens an access, budget or content rule; each point is a detail t
 - **`frameMs`** is at most 86,400,000 (a day), as 0071 CHECKs; more is 422 `attachment-invalid` with `field: frameMs`.
 - **`Range`**: anything but one well-formed range is answered 416, where RFC 9110 allows ignoring it and sending 200. A
   deliberate choice: a malformed or multi-range request never fetches the whole object.
-- **A `chat` job links nothing yet.** #1553 refuses a `chat` job every write but its replies (403 `chat-kind`), and no other job
+- **A `chat` job links nothing yet.** #1553 refuses a `chat` job every write but its replies and chat actions (403 `chat-kind`), and no other job
   reads a file linked only to the chat, so the PM cannot carry a chat file to a task (decision 5) until the chat's later
   slices decide that write. The link rule stays as written for that day.

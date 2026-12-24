@@ -11,6 +11,7 @@ import {
 } from '@shared/contracts';
 import { errorFieldsOf, newUlid, type Logger } from '@worker/core';
 import {
+  ChatActionsRepo,
   ChatMessagesRepo,
   FAILURE_STREAK_PAUSER,
   JobsRepo,
@@ -98,16 +99,18 @@ export function chatStatusOf(input: ChatStatusInput): ChatStatusDto {
 /** Reads what `chatStatusOf` needs; the newest `chat` job is the live one when there is one (one per project). */
 export async function readChatStatus(db: D1Database, slug: string, now: Date): Promise<ChatStatusDto> {
   const chat = new ChatMessagesRepo(db);
-  const [pending, oldestPendingAt, lastJob, latestMessageId, view, availability, team] = await Promise.all([
-    chat.pendingCountOf(slug),
-    chat.oldestPendingAtOf(slug),
-    chat.lastChatJobOf(slug),
-    chat.latestIdOf(slug),
-    currentResolvedViewOf(db, slug),
-    new RunnersRepo(db).availabilityOf(slug, now.toISOString()),
-    new TeamStateRepo(db).get(slug),
-  ]);
-  return chatStatusOf({
+  const [pending, oldestPendingAt, lastJob, latestMessageId, view, availability, team, actionsChangedAt] =
+    await Promise.all([
+      chat.pendingCountOf(slug),
+      chat.oldestPendingAtOf(slug),
+      chat.lastChatJobOf(slug),
+      chat.latestIdOf(slug),
+      currentResolvedViewOf(db, slug),
+      new RunnersRepo(db).availabilityOf(slug, now.toISOString()),
+      new TeamStateRepo(db).get(slug),
+      new ChatActionsRepo(db).latestChangeOf(slug),
+    ]);
+  const status = chatStatusOf({
     pending,
     oldestPendingAt,
     lastJob,
@@ -117,6 +120,8 @@ export async function readChatStatus(db: D1Database, slug: string, now: Date): P
     latestMessageId,
     now: now.toISOString(),
   });
+  // #1553: when this moves, the console re-reads the cards that changed (`GET …/chat/actions?changedSince=`).
+  return { ...status, actionsChangedAt };
 }
 
 export type ChatEnqueueOutcome =

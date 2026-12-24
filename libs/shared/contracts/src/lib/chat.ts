@@ -3,6 +3,7 @@ import { isUlid } from './account';
 import { isNullable, isString, isTimestamp } from './guards';
 import { isJobState, isRunnerAvailability, type JobState, type RunnerAvailability } from './job';
 import { InputError, checked, isRecord, record, text, type InputCheck } from './tracker/inputs';
+import { isChatActionDto, type ChatActionDto, type ChatSendInput } from './chat-actions';
 
 /**
  * The PM chat (#17, ADR 0011; migration 0053). A message is a `chat_messages` row written by the identity that owns
@@ -41,6 +42,11 @@ export interface ChatMessageDto {
   readonly jobId: string | null;
   readonly body: string;
   readonly createdAt: string;
+  /**
+   * The action card this message carries (#1553): on the PM reply written with a `chat_actions` row, or on the
+   * owner's own command. Absent on every other message. Its state is read now, so a page shows the card as it is.
+   */
+  readonly action?: ChatActionDto;
 }
 
 /** `GET …/chat`: newest first; `nextCursor` is the id to pass as `before` for older messages, `null` at the start. */
@@ -68,7 +74,8 @@ export function isChatMessageDto(value: unknown): value is ChatMessageDto {
     // The pairing the schema CHECKs: a `pm` row names its job, an owner row never does.
     (value['authorKind'] === 'pm') === (value['jobId'] !== null) &&
     isString(value['body']) &&
-    isTimestamp(value['createdAt'])
+    isTimestamp(value['createdAt']) &&
+    (value['action'] === undefined || isChatActionDto(value['action']))
   );
 }
 
@@ -112,6 +119,25 @@ export function checkChatWriteInput(body: unknown): InputCheck<ChatWriteInput> {
       throw new InputError('clientKey', 'clientKey must be 8 to 64 of [0-9A-Za-z:_-]');
     }
     return { body: value, clientKey };
+  });
+}
+
+/**
+ * `POST …/chat` (owner): the two members of a message and, when the send answers a proposal card, `confirms` — the
+ * card's action id (ADR 0011 d.9). The judgement of `confirms` is the Worker's, in the same request.
+ */
+export function checkChatSendInput(body: unknown): InputCheck<ChatSendInput> {
+  return checked(() => {
+    const input = record(body, ['body', 'clientKey', 'confirms'], { nameServerMembers: true });
+    const confirms = input['confirms'];
+    if (confirms !== undefined && !isUlid(confirms)) {
+      throw new InputError('confirms', 'confirms is the id of a proposal card');
+    }
+    const message = checkChatWriteInput({ body: input['body'], clientKey: input['clientKey'] });
+    if (!message.ok) {
+      throw new InputError(message.field, message.detail);
+    }
+    return { ...message.value, ...(confirms === undefined ? {} : { confirms }) };
   });
 }
 
@@ -166,6 +192,11 @@ export interface ChatStatusDto {
   readonly pausedBy: ChatTeamPauser | null;
   /** The newest message of the thread: the client reads the tail only when this moved. */
   readonly latestMessageId: string | null;
+  /**
+   * The newest stored change of the project's chat actions (#1553): when it moved, the client reads
+   * `GET …/chat/actions?changedSince=` and updates the cards it shows. Expiry is not a change: `expiresAt` says it.
+   */
+  readonly actionsChangedAt?: string | null;
 }
 
 export function isChatStatusDto(value: unknown): value is ChatStatusDto {
@@ -179,7 +210,8 @@ export function isChatStatusDto(value: unknown): value is ChatStatusDto {
     (job === null || (isRecord(job) && isUlid(job['id']) && isJobState(job['state']))) &&
     isRunnerAvailability(value['runnerAvailability']) &&
     isNullable(value['pausedBy'], isChatTeamPauser) &&
-    isNullable(value['latestMessageId'], isUlid)
+    isNullable(value['latestMessageId'], isUlid) &&
+    (value['actionsChangedAt'] === undefined || isNullable(value['actionsChangedAt'], isTimestamp))
   );
 }
 
@@ -187,8 +219,15 @@ export function isChatStatusDto(value: unknown): value is ChatStatusDto {
 export interface ChatSendDto {
   readonly message: ChatMessageDto;
   readonly status: ChatStatusDto;
+  /** The proposal this send confirmed and ran (`confirms`), as it is now. */
+  readonly action?: ChatActionDto;
 }
 
 export function isChatSendDto(value: unknown): value is ChatSendDto {
-  return isRecord(value) && isChatMessageDto(value['message']) && isChatStatusDto(value['status']);
+  return (
+    isRecord(value) &&
+    isChatMessageDto(value['message']) &&
+    isChatStatusDto(value['status']) &&
+    (value['action'] === undefined || isChatActionDto(value['action']))
+  );
 }
