@@ -170,6 +170,7 @@ describe('migrations on a fresh D1', () => {
       '0071_attachments.sql',
       '0072_chat_actions.sql',
       '0073_attachment_expiry.sql',
+      '0074_job_limit_share.sql',
     ]);
   });
 
@@ -300,6 +301,33 @@ describe('migrations on a fresh D1', () => {
       await expect(set('[1,2]')).rejects.toThrow(/CHECK/);
       await expect(set('"ok"')).rejects.toThrow(/CHECK/);
       await expect(set(JSON.stringify({ pad: 'x'.repeat(1100) }))).rejects.toThrow(/CHECK/);
+    });
+  });
+
+  // #1562: a job's part of its runner's weekly limit; what no reading tells stays unknown.
+  describe('0074 job limit share', () => {
+    it('takes a fraction or null, unknown by default, and refuses anything else', async () => {
+      const job = '01M6YSNJ00000000000074J001';
+      const slug = `s74-${crypto.randomUUID().slice(0, 8)}`;
+      const at = '2026-12-25T10:00:00.000Z';
+      await env.DB.batch([
+        env.DB.prepare(
+          'INSERT INTO projects (slug, repo, display_name, cache_epoch, added_at, account_id) VALUES (?1, ?2, ?1, 0, ?3, ?4)',
+        ).bind(slug, `acme/${slug}`, at, OWNER_ACCOUNT_ID),
+        env.DB.prepare(
+          `INSERT INTO jobs (id, account_id, project_slug, kind, role, requested_by, created_at)
+           VALUES (?1, ?2, ?3, 'task', 'dev', 'owner', ?4)`,
+        ).bind(job, OWNER_ACCOUNT_ID, slug, at),
+      ]);
+      const read = () =>
+        env.DB.prepare('SELECT limit_share FROM jobs WHERE id = ?1').bind(job).first<number>('limit_share');
+      const set = (value: number | null) =>
+        env.DB.prepare('UPDATE jobs SET limit_share = ?2 WHERE id = ?1').bind(job, value).run();
+      expect(await read()).toBeNull();
+      await set(0.024);
+      expect(await read()).toBe(0.024);
+      await expect(set(-0.1)).rejects.toThrow(/CHECK/);
+      await expect(set(11)).rejects.toThrow(/CHECK/);
     });
   });
 
@@ -1968,6 +1996,7 @@ describe('the 0045 job kinds and jobs rebuild', () => {
     'index.jobs_project_payload_run',
     'index.jobs_queue',
     'index.jobs_runner',
+    'index.jobs_runner_finished',
     'index.jobs_token',
     'trigger.jobs_account_is_projects',
     'trigger.jobs_actions_run_kept',
@@ -1994,7 +2023,7 @@ describe('the 0045 job kinds and jobs rebuild', () => {
       .bind(id, OWNER_ACCOUNT_ID, kind, T0, parent)
       .run();
 
-  it("leaves the indexes (0045's seven, 0061's run index) and six triggers of jobs on a fresh database, and the kinds as one lookup", async () => {
+  it("leaves the indexes (0045's seven, 0061's run index, 0074's finish index) and six triggers of jobs on a fresh database, and the kinds as one lookup", async () => {
     expect(await schemaOf(env.DB)).toEqual(JOB_SCHEMA);
     const { results } = await env.DB.prepare('SELECT kind FROM job_kinds ORDER BY kind').all<{
       kind: string;
@@ -2074,15 +2103,17 @@ describe('the 0045 job kinds and jobs rebuild', () => {
 
     await applyD1Migrations(db, env.TEST_MIGRATIONS);
 
-    // 0063 (applied here too) adds the empty `watch` column to every row and changes nothing else.
+    // 0063 and 0074 (applied here too) add empty columns to every row and change nothing else.
     expect((await db.prepare('SELECT * FROM jobs ORDER BY id').all()).results).toEqual(
-      jobsBefore.results.map((row) => ({ ...row, watch: null })),
+      jobsBefore.results.map((row) => ({ ...row, watch: null, limit_share: null })),
     );
     expect((await db.prepare('SELECT * FROM job_events ORDER BY id').all()).results).toEqual(
       eventsBefore.results,
     );
-    // The rebuild keeps every index and trigger it found; 0061 (applied here too) adds the run index after it.
-    expect(await schemaOf(db)).toEqual([...before, 'index.jobs_project_payload_run'].sort());
+    // The rebuild keeps every index and trigger it found; 0061 and 0074 (applied here too) add one each after it.
+    expect(await schemaOf(db)).toEqual(
+      [...before, 'index.jobs_project_payload_run', 'index.jobs_runner_finished'].sort(),
+    );
     expect(await schemaOf(db)).toEqual(JOB_SCHEMA);
     expect((await db.prepare('PRAGMA foreign_key_check').all()).results).toEqual([]);
     // `job_events` still points at `jobs`, not at a name the rebuild used on the way.

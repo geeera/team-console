@@ -3,6 +3,7 @@ import {
   isReviewJobRole,
   TOKEN_KINDS,
   type CostDetailDto,
+  type CostLimitDto,
   type CostModelDto,
   type CostStage,
   type CostTaskDto,
@@ -145,6 +146,25 @@ function tokensOf(jobs: readonly TaskCostJob[]): Pick<CostDetailDto, 'tokens' | 
   return { tokens, tokensMissing };
 }
 
+function limitOf(jobs: readonly TaskCostJob[]): CostLimitDto[] {
+  // By id: two runners may carry one name.
+  const byRunner = new Map<string | null, TaskCostJob[]>();
+  for (const job of jobs) {
+    byRunner.set(job.runnerId, [...(byRunner.get(job.runnerId) ?? []), job]);
+  }
+  return [...byRunner.values()]
+    .map((rows): CostLimitDto => {
+      const known = rows.flatMap((job) => (job.limitShare === null ? [] : [job.limitShare]));
+      return {
+        runner: rows[0]?.runnerName ?? null,
+        share: known.length === 0 ? null : round(sum(known), 5),
+        unknown: rows.filter((job) => job.limitShare === null && !isLive(job)).length,
+      };
+    })
+    .filter((row) => row.share !== null || row.unknown > 0)
+    .sort((a, b) => (b.share ?? -1) - (a.share ?? -1) || (a.runner ?? '').localeCompare(b.runner ?? ''));
+}
+
 function topTasksOf(facts: TaskCostFacts): CostTaskDto[] {
   const byItem = new Map<number, TaskCostJob[]>();
   for (const job of facts.jobs) {
@@ -194,6 +214,7 @@ export function taskCostOf(facts: TaskCostFacts, scope: 'item' | 'sprint'): Proj
       })),
       ...modelsOf(jobs, total),
       ...tokensOf(jobs),
+      limit: facts.accessSource === 'api_key' ? null : limitOf(jobs),
       sprint:
         scope === 'item'
           ? null

@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test';
 import type { RunnerLimitReadingDto, RunnerLimitsReportDto } from '@shared/contracts';
-import { RunnerLimitsRepo } from './runner-limits.repo';
+import { RunnerLimitsRepo, weeklyShareOf, type WeeklyReading } from './runner-limits.repo';
 
 // #1326 S1 (migration 0066): the readings' only writer — dedupe inside the INSERT, retention, revoke and account rules.
 
@@ -177,5 +177,75 @@ describe('RunnerLimitsRepo', () => {
     const latest = await repo.latestOf(runner);
     expect(latest[0]?.observedAt).toBe(T0.toISOString());
     await expect(repo.sweep(T0, 0, 1)).rejects.toThrow(/positive integers/);
+  });
+});
+
+// #1562: a job's part of the weekly rise, kept on the job when it finishes.
+describe('weeklyShareOf', () => {
+  const WEEK = '2026-12-14T09:00:00.000Z';
+  const at = (minute: number): string => plus(minute * MINUTE).toISOString();
+  const weekly = (minute: number, utilization: number, resets_at: string | null = WEEK): WeeklyReading => ({
+    utilization,
+    resets_at,
+    observed_at: at(minute),
+  });
+  const span = (from: number, to: number | null) => ({
+    claimed_at: at(from),
+    finished_at: to === null ? null : at(to),
+  });
+
+  it('gives a job alone on its runner the whole rise', () => {
+    expect(weeklyShareOf([weekly(0, 0.4), weekly(5, 0.41), weekly(9, 0.43)], [span(0, null)])).toBeCloseTo(
+      0.03,
+    );
+  });
+
+  it('shares each rise out among the jobs live when it showed, so the parts add up', () => {
+    const readings = [weekly(0, 0.4), weekly(5, 0.42), weekly(10, 0.46)];
+    const first = span(0, 6);
+    const second = span(4, null);
+    // The first ended before the second rise.
+    expect(weeklyShareOf(readings.slice(0, 2), [first, second])).toBeCloseTo(0.01);
+    expect(weeklyShareOf(readings, [first, second])).toBeCloseTo(0.05);
+  });
+
+  it('knows no share without a reading or across a weekly reset, and a zero from a single reading', () => {
+    expect(weeklyShareOf([], [span(0, null)])).toBeNull();
+    expect(weeklyShareOf([weekly(0, 0.4), weekly(5, 0.01)], [span(0, null)])).toBeNull();
+    expect(
+      weeklyShareOf([weekly(0, 0.01), weekly(5, 0.02, '2026-12-21T09:00:00.000Z')], [span(0, null)]),
+    ).toBeNull();
+    expect(weeklyShareOf([weekly(0, 0.4)], [span(0, null)])).toBe(0);
+  });
+
+  it('reads one week through a reset instant that moves by seconds or is absent', () => {
+    const readings = [weekly(0, 0.4), weekly(5, 0.41, '2026-12-14T09:00:07.000Z'), weekly(6, 0.42, null)];
+    expect(weeklyShareOf(readings, [span(0, null)])).toBeCloseTo(0.02);
+  });
+
+  it('starts from the reading just before the claim and leaves other windows, runners and older rises out', async () => {
+    const mine = await seedRunner();
+    const other = await seedRunner();
+    const repo = new RunnerLimitsRepo(env.DB);
+    const record = (who: typeof mine, minute: number, patch: Partial<RunnerLimitReadingDto>) =>
+      repo.record(
+        who.runner,
+        who.account,
+        report(reading({ window: 'seven_day', resetsAt: WEEK, observedAt: at(minute), ...patch })),
+        plus(minute * MINUTE),
+      );
+    await record(mine, -8, { utilization: 0.1 });
+    await record(mine, -4, { utilization: 0.2 });
+    await record(mine, -2, { utilization: 0.3 });
+    await record(mine, 3, { utilization: 0.34 });
+    await record(mine, 4, { window: 'five_hour', utilization: 0.9, resetsAt: RESET });
+    await record(mine, 5, { utilization: null });
+    await record(other, 4, { utilization: 0.8 });
+    await record(mine, 20, { utilization: 0.6 });
+
+    expect(await repo.weeklyShareOf(mine.runner, at(0), at(10))).toBeCloseTo(0.04);
+    // Nothing fresh before this claim: its own first reading is the start.
+    expect(await repo.weeklyShareOf(mine.runner, at(12), at(21))).toBe(0);
+    expect(await repo.weeklyShareOf(mine.runner, at(30), at(40))).toBeNull();
   });
 });

@@ -98,6 +98,32 @@ describe('TaskCostRepo.factsOf', () => {
     expect(jobs.slice(1)).toMatchObject([unknown, unknown]);
   });
 
+  it('names the runner of each job and its share of the weekly limit', async () => {
+    const { slug } = await seedTrackerProject();
+    const runner = '01M6YSNJ0000000000TCRNNER1';
+    await env.DB.prepare(
+      `INSERT INTO runners (id, account_id, name, public_key_jwk, capabilities, isolation, version, enrolled_at)
+       VALUES (?1, ?2, 'mac', ?3, '{"local":true,"maxConcurrency":1}', 'user', '0.1.0', '2026-12-01T00:00:00.000Z')`,
+    )
+      .bind(
+        runner,
+        OWNER_ACCOUNT_ID,
+        JSON.stringify({ kty: 'OKP', crv: 'Ed25519', x: 'tc'.padStart(43, 'k') }),
+      )
+      .run();
+    const known = await seedJob(slug, { kind: 'task', role: 'dev', payload: { items: [7] } });
+    await seedJob(slug, { kind: 'task', role: 'dev', payload: { items: [7] } });
+    await env.DB.prepare('UPDATE jobs SET runner_id = ?2, limit_share = 0.02 WHERE id = ?1')
+      .bind(known, runner)
+      .run();
+
+    const { jobs } = await new TaskCostRepo(env.DB).factsOf(slug, { item: 7 });
+    expect(jobs).toMatchObject([
+      { runnerId: runner, runnerName: 'mac', limitShare: 0.02 },
+      { runnerId: null, runnerName: null, limitShare: null },
+    ]);
+  });
+
   it('reads the jobs of the tasks now in the sprint', async () => {
     const { slug } = await seedTrackerProject();
     await env.DB.prepare(

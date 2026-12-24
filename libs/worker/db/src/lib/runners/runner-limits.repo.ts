@@ -92,6 +92,61 @@ export function trendDaysOf(
   return byRunner;
 }
 
+export interface WeeklyReading {
+  readonly utilization: number;
+  readonly resets_at: string | null;
+  readonly observed_at: string;
+}
+
+export interface RunnerJobSpan {
+  readonly claimed_at: string;
+  readonly finished_at: string | null;
+}
+
+/** Two resets closer than this name one week: the CLI's instant may move by seconds between events. */
+const SAME_RESET_MS = 60 * 60 * 1000;
+
+function isSameWeek(before: WeeklyReading, after: WeeklyReading): boolean {
+  // A fall can only be a reset, whatever the instants say.
+  return (
+    after.utilization >= before.utilization &&
+    (before.resets_at === null ||
+      after.resets_at === null ||
+      Math.abs(Date.parse(after.resets_at) - Date.parse(before.resets_at)) < SAME_RESET_MS)
+  );
+}
+
+/**
+ * The part of the weekly rise that is one job's (#1562): each rise between two of `readings` (oldest first) is split
+ * evenly among the runner's jobs live at the later one, which showed it. So overlapping jobs never count a rise twice.
+ * A running neighbour has no cost yet, so the split cannot weigh by cost. `null` is unknown: no reading, or a reset.
+ * One reading is a known zero, since a runner reports only changes.
+ */
+export function weeklyShareOf(
+  readings: readonly WeeklyReading[],
+  spans: readonly RunnerJobSpan[],
+): number | null {
+  if (readings.length === 0) {
+    return null;
+  }
+  let share = 0;
+  for (const [index, after] of readings.entries()) {
+    const before = readings[index - 1];
+    if (before === undefined) {
+      continue;
+    }
+    if (!isSameWeek(before, after)) {
+      return null;
+    }
+    const at = after.observed_at;
+    const live = spans.filter(
+      (span) => span.claimed_at <= at && (span.finished_at === null || span.finished_at >= at),
+    ).length;
+    share += (after.utilization - before.utilization) / Math.max(1, live);
+  }
+  return share;
+}
+
 export class RunnerLimitsRepo {
   constructor(private readonly db: D1Database) {}
 
@@ -216,6 +271,40 @@ export class RunnerLimitsRepo {
       .bind(accountId, first)
       .all<LimitTrendRow>();
     return trendDaysOf(results, dayStarts);
+  }
+
+  /**
+   * The share of the runner's weekly limit a job claimed at `claimedAt` and ending `now` took (`weeklyShareOf`). The
+   * reading it starts from may be up to the dedupe window older than the claim: a job's own first reading writes no row
+   * when it repeats that one.
+   */
+  async weeklyShareOf(runnerId: string, claimedAt: string, now: string): Promise<number | null> {
+    const from = new Date(Date.parse(claimedAt) - LIMIT_READING_DEDUPE_SECONDS * 1000).toISOString();
+    const [readings, spans] = await this.db.batch([
+      this.db
+        .prepare(
+          `SELECT utilization, resets_at, observed_at FROM (
+             SELECT id, utilization, resets_at, observed_at,
+                    MAX(CASE WHEN observed_at <= ?2 THEN observed_at END) OVER () AS start
+               FROM runner_limit_readings
+              WHERE runner_id = ?1 AND limit_window = 'seven_day' AND utilization IS NOT NULL
+                AND observed_at >= ?3 AND observed_at <= ?4)
+            WHERE start IS NULL OR observed_at >= start
+            ORDER BY observed_at, id`,
+        )
+        .bind(runnerId, claimedAt, from, now),
+      this.db
+        .prepare(
+          `SELECT claimed_at, finished_at FROM jobs
+            WHERE runner_id = ?1 AND claimed_at IS NOT NULL AND claimed_at <= ?3
+              AND (finished_at >= ?2 OR (finished_at IS NULL AND state IN ('claimed', 'running')))`,
+        )
+        .bind(runnerId, claimedAt, now),
+    ]);
+    return weeklyShareOf(
+      (readings?.results ?? []) as unknown as WeeklyReading[],
+      (spans?.results ?? []) as unknown as RunnerJobSpan[],
+    );
   }
 
   /** The account's claimed and running jobs by runner, and its queued pull jobs (#1326 S2, the hero). */
