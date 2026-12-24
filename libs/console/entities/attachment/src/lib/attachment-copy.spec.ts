@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideConsoleI18n, TranslocoService } from '@console/shared/i18n';
 import { deletedTextKeyOf, uploadFailureTextOf } from './attachment-copy';
 import { attachmentFailureOfKind, type AttachmentFailure } from './attachment-failure';
+import { JPEG_CLEAN_MAX_BYTES } from './jpeg-metadata';
 
 describe('why an upload stopped', () => {
   const say = (failure: AttachmentFailure): string => {
@@ -23,6 +24,10 @@ describe('why an upload stopped', () => {
       'Слишком много загрузок подряд. Попробуйте через 12 мин',
     ],
     [attachmentFailureOfKind('budget'), 'На сегодня лимит загрузок исчерпан. Попробуйте завтра'],
+    [
+      attachmentFailureOfKind('metadata-size', { limitBytes: JPEG_CLEAN_MAX_BYTES }),
+      'Фото больше 50 МБ: браузер не может убрать из него данные о месте съёмки, поэтому мы его не отправили. Уменьшите фото',
+    ],
     // No numbers in the answer: a plain sentence, never «занято  из ».
     [attachmentFailureOfKind('quota'), 'Не удалось загрузить файл. Попробуйте ещё раз'],
   ])('%#: %o', (failure, text) => {

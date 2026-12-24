@@ -5640,6 +5640,7 @@
       "connection": "The connection dropped",
       "offline": "You’re offline. The upload will go on when the connection is back",
       "metadata": "We couldn’t remove the location data from this photo, so it wasn’t sent. Save the photo again, for example as PNG",
+      "metadataSize": "This photo is larger than {{max}}, too large for the browser to remove its location data, so it wasn’t sent. Make the photo smaller",
       "name": "This file name can’t be used. Rename the file and attach it again",
       "forbidden": "Only the account owner can attach files",
       "off": "Files aren’t switched on here yet",

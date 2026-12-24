@@ -7,6 +7,7 @@ import {
 } from './attachment-failure';
 import { AttachmentUploads, PARALLEL_UPLOADS } from './attachment-uploads';
 import type { AttachmentsApi } from './attachments.api';
+import { JPEG_CLEAN_MAX_BYTES } from './jpeg-metadata';
 
 const PART = 5_242_880;
 const no = (
@@ -46,7 +47,7 @@ function setup() {
       async (_slug: string, id: string) =>
         refusals.complete?.shift() ?? { ok: true as const, value: attachmentFixture({ id }) },
     ),
-    remove: vi.fn(async () => ({ ok: true as const, value: null })),
+    remove: vi.fn(async (_slug: string, _id: string) => ({ ok: true as const, value: null })),
   };
   const news: string[] = [];
   const uploads = new AttachmentUploads({
@@ -242,12 +243,69 @@ describe('AttachmentUploads', () => {
     expect(uploads.ids()).toEqual(['01KD0000000000000000000002']);
   });
 
+  it('never deletes the files of a send that may have landed, though a later send was refused over them', async () => {
+    const { add, api, uploads, key } = setup();
+    add(fileOf('a'), fileOf('b'), fileOf('c'));
+    await uploads.settled();
+    // The first send got no answer, so it may be stored with all three; the text is edited, and the next send is
+    // refused because one of the files is gone meanwhile (deleted in another tab).
+    uploads.markSending();
+    uploads.markSending();
+    uploads.refuseReady();
+    uploads.retry(key(0));
+    uploads.remove(key(1));
+    expect(await uploads.settled()).toBe('failed');
+    expect(api.remove).not.toHaveBeenCalled();
+    // The retried row has an upload of its own now, in no message: removing it deletes that one alone.
+    uploads.remove(key(0));
+    expect(api.remove.mock.calls).toEqual([['team-console', '01KD0000000000000000000004']]);
+    uploads.discard();
+    expect(api.remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('deletes the files of a first send that was refused over them: it wrote nothing', async () => {
+    const { add, api, uploads, key } = setup();
+    add(fileOf('a'));
+    await uploads.settled();
+    uploads.markSending();
+    uploads.refuseReady();
+    uploads.remove(key());
+    expect(api.remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps every file of an unclear send, but deletes one added after it', async () => {
+    const { add, api, uploads, key } = setup();
+    add(fileOf('a'));
+    await uploads.settled();
+    uploads.markSending();
+    add(fileOf('b'));
+    await uploads.settled();
+    uploads.setProject('other');
+    await uploads.settled();
+    expect(api.remove.mock.calls).toEqual([['team-console', '01KD0000000000000000000002']]);
+    uploads.remove(key(0));
+    expect(api.remove).toHaveBeenLastCalledWith('other', '01KD0000000000000000000003');
+  });
+
   it('refuses a JPEG it cannot clean, before any request', async () => {
     const { uploads, api } = setup();
     const file = new File([Uint8Array.from([0xff, 0xd8, 0xff, 0xe1, 0xff, 0xff])], 'photo.jpg');
     uploads.add([{ file, name: file.name }], LIMITS_FIXTURE);
     expect(await uploads.settled()).toBe('failed');
     expect(uploads.rows()[0]?.state).toMatchObject({ failure: { kind: 'metadata' }, canRetry: false });
+    expect(api.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses a JPEG too large to clean, naming the limit, before any request', async () => {
+    const { uploads, api } = setup();
+    const file = new File([Uint8Array.from([0xff, 0xd8, 0xff, 0xe1])], 'photo.jpg');
+    Object.defineProperty(file, 'size', { value: JPEG_CLEAN_MAX_BYTES + 1 });
+    uploads.add([{ file, name: file.name }], LIMITS_FIXTURE);
+    expect(await uploads.settled()).toBe('failed');
+    expect(uploads.rows()[0]?.state).toMatchObject({
+      failure: { kind: 'metadata-size', limitBytes: JPEG_CLEAN_MAX_BYTES },
+      canRetry: false,
+    });
     expect(api.create).not.toHaveBeenCalled();
   });
 });

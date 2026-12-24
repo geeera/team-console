@@ -5640,6 +5640,7 @@
       "connection": "Połączenie zostało przerwane",
       "offline": "Brak sieci. Przesyłanie będzie kontynuowane, gdy wróci połączenie",
       "metadata": "Nie udało się usunąć ze zdjęcia danych o miejscu, dlatego nie zostało wysłane. Należy zapisać zdjęcie ponownie, na przykład jako PNG",
+      "metadataSize": "Zdjęcie jest większe niż {{max}}, więc przeglądarka nie może usunąć z niego danych o miejscu i nie zostało wysłane. Należy zmniejszyć zdjęcie",
       "name": "Ta nazwa pliku jest niedozwolona. Należy zmienić nazwę i załączyć plik ponownie",
       "forbidden": "Pliki może załączać tylko właściciel konta",
       "off": "Pliki nie są tu jeszcze włączone",

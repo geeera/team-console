@@ -8,7 +8,7 @@ import {
 import { attachmentFailureOfKind, type AttachmentFailure, type AttachmentResult } from './attachment-failure';
 import type { AttachmentLimitsOn } from './attachment-limits.store';
 import type { AttachmentsApi } from './attachments.api';
-import { withoutJpegMetadata } from './jpeg-metadata';
+import { JPEG_CLEAN_MAX_BYTES, withoutJpegMetadata } from './jpeg-metadata';
 
 export type UploadState =
   | { readonly kind: 'queued' }
@@ -75,8 +75,13 @@ export class AttachmentUploads {
   private readonly list = signal<readonly UploadRow[]>([]);
   private waiters: ((outcome: UploadsOutcome) => void)[] = [];
   private slug: string | null = null;
-  /** A send that carried these files was started: they may be in a message, so nothing here deletes them any more. */
-  private maybeSent = false;
+  /**
+   * The ids a started send carried: they may be in a message, so nothing here deletes them any more. Per file and kept
+   * until the message ends, because one send's refusal says nothing about an earlier one that got no answer.
+   */
+  private readonly maybeSent = new Set<string>();
+  /** Of those, the ones no send before the latest had carried: its refusal frees exactly these. */
+  private firstSentNow: readonly string[] = [];
 
   readonly rows = this.list.asReadonly();
   readonly ids = computed(() =>
@@ -199,12 +204,21 @@ export class AttachmentUploads {
 
   /** Call before the message with these files is sent: from here on a file may belong to it, whatever the answer. */
   markSending(): void {
-    this.maybeSent = true;
+    this.firstSentNow = this.ids().filter((id) => !this.maybeSent.has(id));
+    for (const id of this.firstSentNow) {
+      this.maybeSent.add(id);
+    }
   }
 
-  /** The server refused the message over its files (deleted meanwhile, or never sent for a day): each uploads anew. */
+  /**
+   * The server refused the message over its files (deleted meanwhile, or never sent for a day): each uploads anew. The
+   * refused send wrote nothing, so the files only it carried may be deleted again.
+   */
   refuseReady(): void {
-    this.maybeSent = false;
+    for (const id of this.firstSentNow) {
+      this.maybeSent.delete(id);
+    }
+    this.firstSentNow = [];
     for (const row of this.list()) {
       if (row.state.kind === 'ready') {
         this.set(row.key, { kind: 'failed', failure: attachmentFailureOfKind('restart'), canRetry: true });
@@ -217,7 +231,7 @@ export class AttachmentUploads {
     this.forget();
   }
 
-  /** The message will not be sent: its files are deleted on the server. */
+  /** The message will not be sent: its files are deleted on the server, but for those a send may have delivered. */
   discard(): void {
     for (const upload of this.uploads.values()) {
       this.drop(upload);
@@ -228,7 +242,8 @@ export class AttachmentUploads {
   private forget(): void {
     this.uploads.clear();
     this.list.set([]);
-    this.maybeSent = false;
+    this.maybeSent.clear();
+    this.firstSentNow = [];
     this.finish('dropped');
   }
 
@@ -237,7 +252,7 @@ export class AttachmentUploads {
     if (upload.rateTimer !== null) {
       clearTimeout(upload.rateTimer);
     }
-    if (upload.id !== null && this.slug !== null && !this.maybeSent) {
+    if (upload.id !== null && this.slug !== null && !this.maybeSent.has(upload.id)) {
       this.forgetOnServer(this.slug, upload.id);
     }
   }
@@ -254,7 +269,7 @@ export class AttachmentUploads {
       clearTimeout(upload.rateTimer);
       upload.rateTimer = null;
     }
-    if (upload.id !== null && !this.maybeSent) {
+    if (upload.id !== null && !this.maybeSent.has(upload.id)) {
       this.forgetOnServer(slug, upload.id);
     }
     upload.abort = new AbortController();
@@ -318,6 +333,12 @@ export class AttachmentUploads {
       const cleaned = await withoutJpegMetadata(upload.source);
       if (cleaned.kind === 'unreadable') {
         return { ok: false, failure: attachmentFailureOfKind('metadata') };
+      }
+      if (cleaned.kind === 'too-large') {
+        return {
+          ok: false,
+          failure: attachmentFailureOfKind('metadata-size', { limitBytes: JPEG_CLEAN_MAX_BYTES }),
+        };
       }
       upload.octets = cleaned.kind === 'cleaned' ? cleaned.file : upload.source;
     }

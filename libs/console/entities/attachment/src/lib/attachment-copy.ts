@@ -15,6 +15,7 @@ const FAILURE_KEYS: Readonly<Record<AttachmentFailureKind, string>> = {
   'not-found': 'attachments.err.check',
   connection: 'attachments.err.connection',
   metadata: 'attachments.err.metadata',
+  'metadata-size': 'attachments.err.metadataSize',
   cancelled: 'attachments.err.error',
   'session-expired': 'attachments.err.error',
   error: 'attachments.err.error',

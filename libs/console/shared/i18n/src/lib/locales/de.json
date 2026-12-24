@@ -5640,6 +5640,7 @@
       "connection": "Die Verbindung wurde unterbrochen",
       "offline": "Kein Netz. Das Hochladen wird fortgesetzt, sobald die Verbindung wieder da ist",
       "metadata": "Die Ortsdaten konnten nicht aus dem Foto entfernt werden, deshalb wurde es nicht gesendet. Speichern Sie das Foto neu, zum Beispiel als PNG",
+      "metadataSize": "Das Foto ist größer als {{max}}. Der Browser kann die Ortsdaten daraus nicht entfernen, deshalb wurde es nicht gesendet. Verkleinern Sie das Foto",
       "name": "Dieser Dateiname ist nicht zulässig. Benennen Sie die Datei um und hängen Sie sie erneut an",
       "forbidden": "Nur der Kontoinhaber kann Dateien anhängen",
       "off": "Dateien sind hier noch nicht eingeschaltet",

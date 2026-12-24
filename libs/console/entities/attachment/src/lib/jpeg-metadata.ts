@@ -3,26 +3,45 @@
  * cut out of the file, the picture data is passed through untouched, nothing is decoded or encoded again.
  *
  * Kept: everything a decoder needs (tables, frame and scan headers, scan data), the JFIF header without its thumbnail,
- * the colour profile (`ICC_PROFILE`; without it a phone's wide-gamut photo changes colour) and Adobe's transform flag.
+ * the colour profile (`ICC_PROFILE`; without it a phone's wide-gamut photo changes colour) and Adobe's transform flag at
+ * its fixed length. The profile is copied whole, so what it says of itself stays: it can name a device's maker and model.
  * Dropped: every other `APPn` segment (EXIF with GPS, model and thumbnail, XMP, IPTC, maker notes, the MPF index),
  * comments, and whatever follows the image's end — phones append further whole JPEGs and clips there, each with its own
  * EXIF. The orientation is written back in a fresh EXIF block that holds only that tag.
  *
  * The input is untrusted. The scan only moves forward, reads inside the file's bounds, and never throws: anything it
- * cannot follow to the picture is `unreadable`, and the caller does not upload that file. Sending it as it is could
- * publish where a photo was taken without anyone knowing, so the control refuses it and says why.
+ * cannot follow to the image's end is `unreadable`, and the caller does not upload that file. Sending it as it is could
+ * publish where a photo was taken without anyone knowing, so the control refuses it and says why. That includes a
+ * picture cut short before its end marker, though it would open: its last scan runs to the end of the file, so text
+ * appended there looks like picture data. A table or header segment must be exactly as long as its own content, so
+ * nothing rides behind it. What is written inside the picture data or the colour profile itself is not judged.
  */
 export type JpegMetadataResult =
   /** Not a JPEG by its first bytes, whatever its name says: nothing to remove. */
   | { readonly kind: 'not-jpeg' }
   | { readonly kind: 'cleaned'; readonly file: Blob }
-  | { readonly kind: 'unreadable' };
+  | { readonly kind: 'unreadable' }
+  /** Over `JPEG_CLEAN_MAX_BYTES`: not even read. */
+  | { readonly kind: 'too-large' };
+
+/**
+ * The file is held in memory while it is cleaned, and a phone's browser kills a page that takes too much. Cameras stay
+ * well under this; a larger JPEG is refused rather than sent with its metadata.
+ */
+export const JPEG_CLEAN_MAX_BYTES = 50_000_000;
 
 const SOI = 0xd8;
 const EOI = 0xd9;
 const SOS = 0xda;
 const TEM = 0x01;
 const FIRST_FRAME = 0xc0;
+const DHT = 0xc4;
+const JPG = 0xc8;
+const DAC = 0xcc;
+const DQT = 0xdb;
+const DNL = 0xdc;
+const DRI = 0xdd;
+const EXP = 0xdf;
 const APP0 = 0xe0;
 const APP1 = 0xe1;
 const APP2 = 0xe2;
@@ -35,6 +54,8 @@ const ICC_PROFILE = [0x49, 0x43, 0x43, 0x5f, 0x50, 0x52, 0x4f, 0x46, 0x49, 0x4c,
 const ADOBE = [0x41, 0x64, 0x6f, 0x62, 0x65];
 /** Marker, length, `JFIF\0`, version, units, density, and a 0 × 0 thumbnail. */
 const JFIF_SEGMENT_BYTES = 18;
+/** Marker, length, `Adobe`, version, two flag words, the colour transform. */
+const ADOBE_SEGMENT_BYTES = 16;
 
 const ORIENTATION_TAG = 0x0112;
 const TIFF_SHORT = 3;
@@ -44,6 +65,9 @@ export async function withoutJpegMetadata(file: Blob): Promise<JpegMetadataResul
     const head = new Uint8Array(await file.slice(0, 3).arrayBuffer());
     if (head[0] !== 0xff || head[1] !== SOI || head[2] !== 0xff) {
       return { kind: 'not-jpeg' };
+    }
+    if (file.size > JPEG_CLEAN_MAX_BYTES) {
+      return { kind: 'too-large' };
     }
     const kept = keptPiecesOf(new Uint8Array(await file.arrayBuffer()));
     return kept === null
@@ -95,6 +119,9 @@ function keptPiecesOf(bytes: Bytes): readonly Bytes[] | null {
       return null;
     }
     const segment = bytes.subarray(at, end);
+    if (marker >= FIRST_FRAME && marker < APP0 && !isExactlyItsContent(marker, segment.subarray(4))) {
+      return null;
+    }
     if (marker === SOS) {
       hasScan = true;
       const scanEnd = scanEndOf(bytes, end);
@@ -106,13 +133,16 @@ function keptPiecesOf(bytes: Bytes): readonly Bytes[] | null {
       jfif ??= jfifWithoutThumbnail(segment);
     } else if (marker === APP1) {
       orientation ??= orientationOf(segment);
+    } else if (marker === APP14) {
+      const adobe = adobeOnly(segment);
+      segments.push(...(adobe === null ? [] : [adobe]));
     } else if (!isMetadata(marker, segment)) {
       segments.push(segment);
     }
     at = end;
   }
-  // A picture cut short inside its scan still opens, and nothing after a scan was left unread.
-  return hasScan ? assembled(bytes, jfif, orientation, segments) : null;
+  // No end marker: nothing tells the picture's data from what may have been appended to it.
+  return null;
 }
 
 function assembled(
@@ -135,11 +165,43 @@ function isMetadata(marker: number, segment: Bytes): boolean {
   if (marker === APP2) {
     return !startsWith(segment, ICC_PROFILE);
   }
-  if (marker === APP14) {
-    return !startsWith(segment, ADOBE);
-  }
   // Below 0xc0 and from 0xf0 to 0xfd are reserved for extensions no decoder reads; 0xfe is a comment.
   return marker < FIRST_FRAME || (marker >= APP0 && marker <= COM);
+}
+
+/**
+ * Whether a table, frame or scan header is exactly as long as what it declares. Decoders refuse one that is not, and
+ * whatever filled the difference would otherwise be uploaded unseen.
+ */
+function isExactlyItsContent(marker: number, data: Bytes): boolean {
+  switch (marker) {
+    case DQT:
+      return isFilledBy(data, (at) => 1 + 64 * (((data[at] ?? 0) >> 4) + 1));
+    case DHT:
+      return isFilledBy(data, (at) => 17 + data.subarray(at + 1, at + 17).reduce((sum, n) => sum + n, 0));
+    case DAC:
+      return data.length % 2 === 0;
+    case DNL:
+    case DRI:
+      return data.length === 2;
+    case EXP:
+      return data.length === 1;
+    case SOS:
+      return data.length === 4 + 2 * (data[0] ?? 0);
+    case JPG:
+      return false;
+    default:
+      return data.length === 6 + 3 * (data[5] ?? 0);
+  }
+}
+
+/** Whether tables of the length `lengthAt` reads at each one's start fill `data` to its last byte. */
+function isFilledBy(data: Bytes, lengthAt: (at: number) => number): boolean {
+  let at = 0;
+  while (at < data.length) {
+    at += lengthAt(at);
+  }
+  return at === data.length && at > 0;
 }
 
 /** Where scan data starting at `from` ends: at the next real marker, or at the end of the file. */
@@ -161,6 +223,17 @@ function scanEndOf(bytes: Bytes, from: number): number {
     at = follower === 0xff ? next + 1 : next + 2;
   }
   return bytes.length;
+}
+
+/** Adobe's flag without anything behind it; a shorter one says nothing a decoder reads. */
+function adobeOnly(segment: Bytes): Bytes | null {
+  if (!startsWith(segment, ADOBE) || segment.length < ADOBE_SEGMENT_BYTES) {
+    return null;
+  }
+  const flag = segment.slice(0, ADOBE_SEGMENT_BYTES);
+  flag[2] = 0;
+  flag[3] = ADOBE_SEGMENT_BYTES - 2;
+  return flag;
 }
 
 function jfifWithoutThumbnail(segment: Bytes): Bytes | null {

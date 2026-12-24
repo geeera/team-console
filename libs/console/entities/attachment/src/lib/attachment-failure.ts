@@ -9,6 +9,7 @@ import { httpFailureOf, type HttpFailureTable } from '@console/shared/api';
  * - `off` — no file storage here; `forbidden` — a member; `not-found` — gone, or never the caller's;
  * - `connection` — no answer, a timeout or a server fault: the same call may be repeated;
  * - `metadata` — a JPEG whose metadata could not be removed (`jpeg-metadata.ts`), refused before any request;
+ * - `metadata-size` — a JPEG too large to clean in the browser's memory (`JPEG_CLEAN_MAX_BYTES`), refused the same way;
  * - `cancelled` — the caller aborted it; `session-expired` — Access wants a new login (the app root takes over);
  * - `error` — anything else.
  */
@@ -25,6 +26,7 @@ export type AttachmentFailureKind =
   | 'not-found'
   | 'connection'
   | 'metadata'
+  | 'metadata-size'
   | 'cancelled'
   | 'session-expired'
   | 'error';

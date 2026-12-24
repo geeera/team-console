@@ -5640,6 +5640,7 @@
       "connection": "A conexão caiu",
       "offline": "Sem rede. O carregamento continuará quando a conexão voltar",
       "metadata": "Não foi possível remover da foto os dados de localização, por isso ela não foi enviada. Salve a foto novamente, por exemplo em PNG",
+      "metadataSize": "A foto é maior que {{max}} e o navegador não consegue remover dela os dados de localização, por isso ela não foi enviada. Reduza o tamanho da foto",
       "name": "O nome do arquivo não é válido. Renomeie o arquivo e anexe-o novamente",
       "forbidden": "Somente o proprietário da conta pode anexar arquivos",
       "off": "Os arquivos ainda não estão ativados aqui",

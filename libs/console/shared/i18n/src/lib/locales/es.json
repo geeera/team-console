@@ -5640,6 +5640,7 @@
       "connection": "Se perdió la conexión",
       "offline": "Sin conexión. La carga seguirá cuando vuelva la red",
       "metadata": "No pudimos quitar los datos de ubicación de la foto, por eso no se envió. Guárdela de nuevo, por ejemplo en PNG",
+      "metadataSize": "La foto supera {{max}} y el navegador no puede quitarle los datos de ubicación, por eso no se envió. Reduzca el tamaño de la foto",
       "name": "El nombre del archivo no es válido. Cámbielo y adjunte el archivo de nuevo",
       "forbidden": "Solo el propietario de la cuenta puede adjuntar archivos",
       "off": "Los archivos aún no están activados aquí",
