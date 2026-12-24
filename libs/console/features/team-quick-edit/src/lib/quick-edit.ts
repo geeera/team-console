@@ -1,4 +1,4 @@
-import { documentOf, draftOf, hasNoSwitch, isNeverOff, withLeaf } from '@console/entities/team-config';
+import { documentOf, draftOf, hasNoSwitch, isNeverOff, modelKeyOf, withLeaf } from '@console/entities/team-config';
 import {
   allowedModelsOf,
   type TeamConfig,
@@ -68,4 +68,26 @@ export function quickDocumentOf(view: TeamConfigDto, change: QuickChange): TeamC
 /** Whether a document path a 422 named is this role's (`roles.dev` or `roles.dev.model`). */
 export function isFieldOfRole(field: string, role: TeamRole): boolean {
   return field === `roles.${role}` || field.startsWith(`roles.${role}.`);
+}
+
+/**
+ * The Receipt's verb line for a landed quick edit (#1547 P1-4), the same whether `change` was a direct edit or an
+ * Undo: «{{role}}: включена/выключена» for a switch, «Модель {{role}}: {{from}} → {{to}}» for a model — the issue's
+ * own example is «Модель PM: Opus 5.5 → Sonnet 5».
+ */
+export function quickChangeTextOf(
+  change: QuickChange,
+  from: QuickChange['value'],
+  translate: (key: string, params?: Record<string, string>) => string,
+): string {
+  const role = translate(`teamConfig.role.name.${change.role}`);
+  if (change.key === 'enabled') {
+    const state = translate(change.value ? 'teamConfig.value.on' : 'teamConfig.value.off');
+    return translate('teamQuickEdit.changeEnabled', { role, state });
+  }
+  return translate('teamQuickEdit.changeModel', {
+    role,
+    from: translate(`teamConfig.model.${modelKeyOf(from as TeamModel)}`),
+    to: translate(`teamConfig.model.${modelKeyOf(change.value)}`),
+  });
 }

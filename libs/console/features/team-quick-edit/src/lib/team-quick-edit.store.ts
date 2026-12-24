@@ -24,6 +24,11 @@ export type QuickEditNotice =
 export interface QuickEditSaved {
   readonly revision: number;
   readonly undo: QuickChange | null;
+  /** The change this save made, so the Receipt (#1547 P1-4) can word it the same way whether this was a direct
+      edit or an undo. */
+  readonly change: QuickChange;
+  /** The value `change` replaced, for the Receipt's "{{from}} → {{to}}". */
+  readonly from: QuickChange['value'];
 }
 
 /**
@@ -110,7 +115,12 @@ export class TeamQuickEditStore {
       switch (result.kind) {
         case 'saved':
           this.view.set(result.view);
-          this.saved.set({ revision: result.view.revision, undo: isUndo ? null : previous });
+          this.saved.set({
+            revision: result.view.revision,
+            undo: isUndo ? null : previous,
+            change,
+            from: previous.value,
+          });
           return;
         case 'stale':
           await this.reloadAfterConflict(slug);

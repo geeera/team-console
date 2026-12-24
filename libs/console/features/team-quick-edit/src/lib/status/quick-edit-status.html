@@ -21,10 +21,12 @@
     <tc-icon name="alert" size="sm" />{{ key | transloco }}
   </p>
   } } } } @else if (store().saved(); as saved) {
-  <p class="qe-status__line qe-status__line--success" data-look="saved">
-    <tc-icon name="check" size="sm" />{{ (saved.undo === null ? 'teamQuickEdit.undone' :
-    'teamQuickEdit.saved') | transloco: { n: saved.revision } }}
-  </p>
+  <tc-receipt data-look="saved" data-testid="quick-receipt">
+    <span tc-receipt-verb>{{ changeText(saved) }}</span>
+    <span tc-receipt-meta>{{
+      (saved.undo === null ? 'teamQuickEdit.undone' : 'teamQuickEdit.saved') | transloco: { n: saved.revision }
+    }}</span>
+  </tc-receipt>
   }
 </div>
 @if (!store().isSaving()) { @if (notice()?.kind === 'failed') {
