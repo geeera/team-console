@@ -20,7 +20,7 @@ called «Снимок экрана 23.12.2026 14-05.png».
 2. Send waits for uploads: the button reads «Отправим после загрузки» and the message goes when the last file is ready. A
    failed file blocks sending until it is retried or removed.
 3. After sending, the list clears and focus returns to the text field. Files alone are enough to send in chat and comments; a
-   task still needs its title.
+   task still needs its title. While a new task waits for its files or is being sent, its project cannot be changed.
 4. The draft text survives a reload as today. Uploads do not: the empty list says nothing, and the unsent files are removed
    within a day.
 
@@ -51,12 +51,17 @@ Send stay visible above the keyboard. Buttons are at least 44 px.
 - «На сегодня лимит загрузок исчерпан. Попробуйте завтра» (the daily budget; viewing says «Файлы сегодня больше
   не открываются: исчерпан дневной лимит»)
 - «Не удалось проверить файл. Загрузите его ещё раз»
+- «Не удалось убрать из фото данные о месте съёмки, поэтому мы его не отправили. Сохраните фото заново, например в PNG»
+  (a JPEG that is damaged or cut short)
+- «Фото больше 50 МБ: браузер не может убрать из него данные о месте съёмки, поэтому мы его не отправили. Уменьшите фото»
+  (JPEG only)
 - Offline: rows wait, with «Нет сети. Загрузка продолжится, когда связь вернётся».
 
 A folder dropped by mistake: «Папку прикрепить нельзя. Выберите файлы».
 
 ## After sending
 
+- Files keep the order they were attached in.
 - Images: a grid of thumbnails, at most two rows, then «Ещё 4». A tap opens a full-size viewer (the kit `Sheet`, `size: 'full'`)
   with arrows, swipe, zoom, download and close.
 - Video: a poster with a play button and length; it plays in the viewer, never by itself.
@@ -69,8 +74,9 @@ A folder dropped by mistake: «Папку прикрепить нельзя. В�
 ## Accessibility
 
 The paperclip is a button named «Прикрепить файлы»; drag and drop and paste are extras, never the only way. One polite live
-region announces «Прикреплено файлов: 3», each finished or failed file once, and never percentages. Progress is a real
-`progressbar`. Removing a row moves focus to the next row, or to the paperclip. Images take their file name as alternative
+region announces «Прикреплено файлов: 3», each finished or failed file once (those close together in one message), and never percentages. Progress is a real
+`progressbar`. Removing a row moves focus to the next row, or to the paperclip; «Ещё 4» moves it to the first
+picture it hid; closing the viewer or the delete confirm returns it to what opened it, or to the line of a file deleted there. Images take their file name as alternative
 text. Motion respects reduced-motion.
 
 ## Loading
