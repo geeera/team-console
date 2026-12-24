@@ -1,4 +1,4 @@
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import type { ChatActionDto, ChatPageDto, ChatSendDto, ClaimResponse } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
@@ -155,6 +155,11 @@ test('a thread of two pages opens at its newest message and loads the older page
  */
 const cards = (page: Page) => page.getByTestId('chat-action');
 
+/** A card ignores «Да»/«Нет» until it has held still (`CHAT_CARD_TAP_GUARD_MS`): a tap waits for that, not a sleep. */
+async function expectArmed(card: Locator): Promise<void> {
+  await expect(card.locator('xpath=..')).toHaveAttribute('data-armed', 'true');
+}
+
 interface Proposal {
   readonly action: ChatActionDto;
   readonly runner: E2eRunner;
@@ -250,6 +255,7 @@ test('a PM proposal: the card names every field, a planted title stays text, and
     await expectAccessible(page, 'Chat, a proposal card');
 
     const yes = card.getByRole('button', { name: ru('chat.action.yes.create') });
+    await expectArmed(card);
     await yes.focus();
     await yes.press('Enter');
     await expect(card.getByTestId('chat-action-state')).toHaveText(ru('chat.action.state.executed'));
@@ -288,6 +294,10 @@ test('«да» with the chip confirms the card it names; a «да» without the 
     const card = cards(page);
     const chip = page.getByTestId('chat-confirm-chip');
     await expect(chip).toContainText(ru('chat.chip.label', { action: ru('chat.chip.do.create') }));
+    await expect(chip.getByTestId('chat-confirm-chip-subject')).toHaveText(
+      ru('chat.chip.subject', { title: 'Экспорт доски в CSV' }),
+    );
+    await expect(card.getByTestId('chat-action-chip-mark')).toBeVisible();
     await expectUncovered(card.getByRole('button', { name: ru('chat.action.yes.create') }));
     await expectAccessible(page, 'Chat, the confirmation chip');
 
@@ -302,7 +312,8 @@ test('«да» with the chip confirms the card it names; a «да» without the 
     await expect(card.getByTestId('chat-action-state')).toHaveText(ru('chat.action.state.proposed'));
     expect(await itemTitles(api)).not.toContain('Экспорт доски в CSV');
 
-    // A new proposal gets its chip; «Да!» with it runs that card.
+    // After the owner's ×, a new proposal gets no chip by itself; the card's own control puts it there, and «Да!»
+    // with it runs that card.
     const second = await propose(
       api,
       runner,
@@ -314,7 +325,13 @@ test('«да» with the chip confirms the card it names; a «да» without the 
     await expect(cards(page).first().getByTestId('chat-action-state')).toHaveText(
       ru('chat.action.state.stale'),
     );
+    await expect(chip).toHaveCount(0);
+    await cards(page).last().getByTestId('chat-action-use-field').click();
     await expect(chip).toHaveCount(1);
+    await expect(chip.getByTestId('chat-confirm-chip-subject')).toHaveText(
+      ru('chat.chip.subject', { title: 'Экспорт доски в CSV, фича' }),
+    );
+    await expect(page.getByTestId('chat-field')).toBeFocused();
     await expectUncovered(
       cards(page)
         .last()
@@ -335,6 +352,50 @@ test('«да» with the chip confirms the card it names; a «да» without the 
   }
 });
 
+test('a card that replaces the chip’s card gets no chip by itself, and «да» then confirms nothing (#1590)', async ({
+  page,
+  stack,
+}, testInfo) => {
+  test.setTimeout(90_000);
+  const { api, runner } = await trackerChat(stack, testInfo.workerIndex);
+  try {
+    await propose(api, runner, 'Нужен экспорт?', createTask('Экспорт доски в CSV'));
+    await page.goto(`/p/${SLUG}/chat`);
+    const chip = page.getByTestId('chat-confirm-chip');
+    await expect(chip).toHaveCount(1);
+    await expect(page.getByTestId('chat-field')).toHaveValue('');
+
+    // The PM replaces the card with one of the same kind while the field is empty.
+    await propose(api, runner, 'Лучше так', createTask('Экспорт доски в XLSX'));
+    await pollNow(page);
+    await expect(cards(page)).toHaveCount(2);
+    await expect(cards(page).first().getByTestId('chat-action-state')).toHaveText(
+      ru('chat.action.state.stale'),
+    );
+    await expect(page.getByTestId('chat-confirm-chip-gone')).toHaveText(ru('chat.chip.gone'));
+    await expect(chip).toHaveCount(0);
+    await expect(cards(page).last().getByTestId('chat-action-chip-mark')).toHaveCount(0);
+    await expect(cards(page).last().getByTestId('chat-action-use-field')).toBeVisible();
+    await expectAccessible(page, 'Chat, the chip gone after a replacing card');
+
+    const sends = page.waitForRequest(
+      (request) => request.method() === 'POST' && request.url().endsWith(CHAT),
+    );
+    await page.getByTestId('chat-field').fill('да');
+    await page.getByTestId('chat-send').click();
+    expect((await sends).postDataJSON()).not.toHaveProperty('confirms');
+    await expect(page.getByTestId('chat-field')).toHaveValue('');
+    await expect(cards(page).last().getByTestId('chat-action-state')).toHaveText(
+      ru('chat.action.state.proposed'),
+    );
+    const titles = await itemTitles(api);
+    expect(titles).not.toContain('Экспорт доски в XLSX');
+    expect(titles).not.toContain('Экспорт доски в CSV');
+  } finally {
+    await api.dispose();
+  }
+});
+
 test('«Нет» dismisses the card and writes nothing', async ({ page, stack }, testInfo) => {
   test.setTimeout(90_000);
   const { api, runner } = await trackerChat(stack, testInfo.workerIndex);
@@ -342,6 +403,7 @@ test('«Нет» dismisses the card and writes nothing', async ({ page, stack },
     await propose(api, runner, 'Может, задачу на импорт?', createTask('Импорт из CSV'));
     await page.goto(`/p/${SLUG}/chat`);
     const card = cards(page);
+    await expectArmed(card);
     await card.getByRole('button', { name: ru('chat.action.no') }).click();
     await expect(card.getByTestId('chat-action-state')).toHaveText(ru('chat.action.state.dismissed'));
     await expect(card.getByTestId('chat-action-status')).toHaveText(ru('chat.action.status.dismissed'));
@@ -377,6 +439,7 @@ test('a card the item outran: the tap runs nothing, and the card says it is out 
     );
     // Someone else edits the item meanwhile.
     await patchItem(api, SLUG, number, { title: 'Экспорт, правка владельца' });
+    await expectArmed(card);
     await card
       .getByRole('button', { name: ru('chat.action.yes.edit', { key: `TC-${String(number)}` }) })
       .click();

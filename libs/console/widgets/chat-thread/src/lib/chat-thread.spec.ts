@@ -219,6 +219,10 @@ describe('ChatThread', () => {
         'создать задачу',
       );
 
+      // The card ignores a tap until it has held still (the tap guard).
+      await vi.waitFor(() =>
+        expect(root.querySelector('tc-chat-action-card')?.getAttribute('data-armed')).toBe('true'),
+      );
       (root.querySelector('[data-testid="chat-action-yes"]') as HTMLButtonElement).click();
       const tap = http.expectOne(chatActionUrl(SLUG, card.id, 'confirm'));
       tap.flush(

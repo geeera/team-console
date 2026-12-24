@@ -49,6 +49,13 @@ const MARK_OF_STATE: Readonly<Record<ChatActionViewState, StateMark | null>> = {
 };
 
 /** A failure a second tap may get past: no answer, a raced write or a server error; a closed card never. */
+/**
+ * How long «Да» and «Нет» ignore a tap after the card first appears or the thread scrolls by itself (PR #1590): a card
+ * that slides under a finger already on its way down must not take that tap. Long enough for one reflex tap, short
+ * enough that a deliberate one never meets it. The buttons stay focusable and look the same meanwhile.
+ */
+export const CHAT_CARD_TAP_GUARD_MS = 600;
+
 const RETRYABLE = new Set<ChatFailure['kind']>(['offline', 'timeout', 'action-conflict', 'error']);
 
 /** One field as the template draws it: the PM's text folded when long, or the console's own value. */
@@ -77,6 +84,7 @@ interface FieldView {
     'aria-live': 'off',
     '[attr.data-state]': 'state()',
     '[attr.data-kind]': 'action().kind',
+    '[attr.data-armed]': 'isArmed()',
   },
 })
 export class ChatActionCard {
@@ -97,6 +105,8 @@ export class ChatActionCard {
   readonly hasChip = input(false);
   /** The owner may put the chip on this card by hand (it is the newest open one a word confirms, and no chip is up). */
   readonly offersField = input(false);
+  /** Moves each time the thread scrolls by itself, so the card ignores taps for the guard time again. */
+  readonly rearm = input(0);
   readonly answer = output<ChatActionTap>();
   /** The owner asked to answer this card with a word in the message field. */
   readonly useField = output<void>();
@@ -168,8 +178,16 @@ export class ChatActionCard {
   protected readonly unfolded = signal<ReadonlySet<string>>(new Set());
   /** The answer last given here, so a retry repeats it and focus lands on the state line once it is through. */
   private lastAnswer: ChatActionTap | null = null;
+  /** «Да» and «Нет» take a tap only once the card has held still for `CHAT_CARD_TAP_GUARD_MS`. */
+  protected readonly isArmed = signal(false);
 
   constructor() {
+    effect((onCleanup) => {
+      this.rearm();
+      this.isArmed.set(false);
+      const timer = setTimeout(() => this.isArmed.set(true), CHAT_CARD_TAP_GUARD_MS);
+      onCleanup(() => clearTimeout(timer));
+    });
     let shown: ChatActionViewState | null = null;
     effect(() => {
       const state = this.state();
@@ -190,7 +208,7 @@ export class ChatActionCard {
   }
 
   protected give(answer: ChatActionTap): void {
-    if (this.isBusy()) {
+    if (this.isBusy() || !this.isArmed()) {
       return;
     }
     this.lastAnswer = answer;

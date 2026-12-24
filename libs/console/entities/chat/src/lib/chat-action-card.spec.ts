@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import type { ChatActionDto, ChatActionViewState } from '@shared/contracts';
-import { ChatActionCard } from './chat-action-card';
+import { CHAT_CARD_TAP_GUARD_MS, ChatActionCard } from './chat-action-card';
 import type { ChatFailure } from './chat-failure';
 import type { ChatActionTap } from './chat.store';
 import { chatActionFixture } from './chat.fixture';
@@ -21,6 +21,7 @@ import { chatActionFixture } from './chat.fixture';
       [failure]="failure()"
       [hasChip]="hasChip()"
       [offersField]="offersField()"
+      [rearm]="rearm()"
       (answer)="answers.push($event)"
       (useField)="fieldAsks = fieldAsks + 1"
     />
@@ -34,6 +35,7 @@ class Host {
   readonly failure = signal<ChatFailure | null>(null);
   readonly hasChip = signal(false);
   readonly offersField = signal(false);
+  readonly rearm = signal(0);
   readonly answers: ChatActionTap[] = [];
   fieldAsks = 0;
 }
@@ -69,6 +71,12 @@ describe('ChatActionCard', () => {
     const root = fixture.nativeElement as HTMLElement;
     const q = (id: string) => root.querySelector<HTMLElement>(`[data-testid="${id}"]`);
     return { fixture, host: fixture.componentInstance, root, q };
+  }
+
+  /** Waits out the card's tap guard, as a hand that has seen the card would. */
+  async function armed(fixture: { detectChanges: () => void }): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, CHAT_CARD_TAP_GUARD_MS + 20));
+    fixture.detectChanges();
   }
 
   it('names the action, lists every field and offers a yes that names it, and a no', async () => {
@@ -116,8 +124,56 @@ describe('ChatActionCard', () => {
     expect(body?.classList).not.toContain('action__text--folded');
   });
 
+  describe('the tap guard (#1590)', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('ignores «Да» and «Нет» until the card has held still, then takes them, the buttons focusable throughout', async () => {
+      const { q, host, fixture, root } = await render();
+      const card = root.querySelector('tc-chat-action-card');
+      expect(card?.getAttribute('data-armed')).toBe('false');
+      const yes = q('chat-action-yes') as HTMLButtonElement;
+      yes.focus();
+      expect(document.activeElement).toBe(yes);
+      expect(yes.disabled).toBe(false);
+      expect(yes.getAttribute('aria-disabled')).toBeNull();
+      yes.click();
+      q('chat-action-no')?.click();
+      expect(host.answers).toEqual([]);
+
+      vi.advanceTimersByTime(CHAT_CARD_TAP_GUARD_MS);
+      fixture.detectChanges();
+      expect(card?.getAttribute('data-armed')).toBe('true');
+      q('chat-action-no')?.click();
+      expect(host.answers).toEqual(['dismiss']);
+    });
+
+    it('starts the guard again when the thread scrolls by itself', async () => {
+      const { q, host, fixture } = await render();
+      vi.advanceTimersByTime(CHAT_CARD_TAP_GUARD_MS);
+      host.rearm.set(1);
+      fixture.detectChanges();
+      q('chat-action-yes')?.click();
+      expect(host.answers).toEqual([]);
+      vi.advanceTimersByTime(CHAT_CARD_TAP_GUARD_MS - 1);
+      fixture.detectChanges();
+      q('chat-action-yes')?.click();
+      expect(host.answers).toEqual([]);
+      vi.advanceTimersByTime(1);
+      fixture.detectChanges();
+      q('chat-action-yes')?.click();
+      expect(host.answers).toEqual(['confirm']);
+    });
+  });
+
   it('answers once while a tap is on its way, keeping both buttons focusable', async () => {
     const { q, host, fixture } = await render();
+    await armed(fixture);
     q('chat-action-yes')?.click();
     expect(host.answers).toEqual(['confirm']);
     host.tap.set('confirm');
@@ -146,6 +202,7 @@ describe('ChatActionCard', () => {
 
   it('becomes a receipt with the task’s link once done, announces it once and moves focus to its state line', async () => {
     const { q, host, fixture } = await render();
+    await armed(fixture);
     q('chat-action-yes')?.click();
     host.action.set(chatActionFixture({ state: 'executed', link: { itemKey: 'TC-14' } }));
     host.state.set('executed');
@@ -207,6 +264,7 @@ describe('ChatActionCard', () => {
   it('explains a refusal in the card, with Retry only where another tap can pass', async () => {
     const { q, host, fixture } = await render((host) => host.failure.set(failure('action-conflict')));
     expect(q('chat-action-error')?.textContent).toContain('Задачу в этот момент изменили');
+    await armed(fixture);
     q('chat-action-retry')?.click();
     expect(host.answers).toEqual(['confirm']);
 

@@ -7,6 +7,7 @@ import {
   ElementRef,
   inject,
   input,
+  signal,
   untracked,
   viewChild,
 } from '@angular/core';
@@ -84,6 +85,8 @@ export class ChatThread {
   private readonly end = viewChild<ElementRef<HTMLElement>>('end');
   private readonly list = viewChild<ElementRef<HTMLElement>>('list');
   protected readonly composer = viewChild(SendMessage);
+  /** Counts the thread's own scrolls; the cards re-arm their tap guard on each. */
+  protected readonly scrollEpoch = signal(0);
   private readonly composerBox = viewChild<ElementRef<HTMLElement>>('composerBox');
   private readonly transloco = inject(TranslocoService);
 
@@ -282,6 +285,8 @@ export class ChatThread {
     if (end === undefined) {
       return;
     }
+    // Every card on screen may have moved under the finger: each ignores taps for its guard time again.
+    this.scrollEpoch.update((epoch) => epoch + 1);
     const scroller = scrollParentOf(end);
     if (typeof scroller.scrollTo === 'function') {
       scroller.scrollTo({ top: scroller.scrollHeight });
