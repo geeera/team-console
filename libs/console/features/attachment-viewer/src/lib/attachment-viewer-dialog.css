@@ -1,0 +1,104 @@
+:host {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* The one scroller on screen: a fitted picture never scrolls it, a zoomed one does. */
+.viewer__stage {
+  display: grid;
+  flex: 1;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  min-height: 0;
+  padding: var(--space-3);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: var(--bg-sunken);
+  touch-action: pan-y;
+}
+
+.viewer__stage--zoomed {
+  display: block;
+  overflow: auto;
+  touch-action: auto;
+}
+
+.viewer__stage:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: calc(-1 * var(--focus-w));
+}
+
+/* The picture and the skeleton under it share one cell, so nothing jumps when the bytes arrive. */
+.viewer__img,
+.viewer__video,
+.viewer__skeleton {
+  grid-area: 1 / 1;
+}
+
+.viewer__img,
+.viewer__video {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.viewer__img {
+  cursor: zoom-in;
+  animation: viewer-in var(--dur-base) var(--ease-standard) both;
+}
+
+/* Twice the fitted width: a phone's screenshot becomes readable, a wide one scrolls both ways. */
+.viewer__img--zoomed {
+  width: 200%;
+  max-width: none;
+  max-height: none;
+  cursor: zoom-out;
+}
+
+.viewer__img--pending {
+  visibility: hidden;
+}
+
+.viewer__video {
+  width: 100%;
+  height: 100%;
+}
+
+.viewer__skeleton {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--r-sm);
+  background: var(--skeleton);
+}
+
+@keyframes viewer-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.viewer__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.viewer__position {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+/* On a phone the two groups wrap whole: turning above, actions below. */
+.viewer__group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.viewer__group--end {
+  margin-left: auto;
+}

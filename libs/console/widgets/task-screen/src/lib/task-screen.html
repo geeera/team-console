@@ -230,6 +230,15 @@
       <p class="tc-task-screen__details" data-testid="task-details" dir="auto">{{ item.body }}</p>
       } @else {
       <p class="tc-task-screen__details tc-task-screen__details--none">{{ 'item.noDetails' | transloco }}</p>
+      } @if (itemFiles().length > 0) {
+      <tc-attachment-files
+        data-testid="task-files"
+        [slug]="slug()"
+        [files]="itemFiles()"
+        [canRemove]="ownsAccount()"
+        (opened)="openFile({ opened: $event, files: itemFiles() })"
+        (removed)="onFileRemoved($event)"
+      />
       }
     </section>
     }
@@ -250,13 +259,22 @@
           <tc-icon name="decisions" size="sm" />{{ 'item.inLog' | transloco }}
         </a>
       </div>
-      <tc-task-history [history]="history()" [names]="names" [slug]="slug()" />
+      <tc-task-history
+        [history]="history()"
+        [names]="names"
+        [slug]="slug()"
+        [filesByComment]="filesByComment()"
+        [canRemoveFiles]="ownsAccount()"
+        (fileOpened)="openFile($event)"
+        (fileRemoved)="onFileRemoved($event)"
+      />
       @if (!isClosed()) {
       <tc-item-comment
         [slug]="slug()"
         [number]="item.number"
         [isDecisionWaiting]="isDecisionWaiting()"
         [off]="off()"
+        [canAttach]="ownsAccount()"
         (commented)="onCommented()"
         (failed)="onFailed($event)"
       />

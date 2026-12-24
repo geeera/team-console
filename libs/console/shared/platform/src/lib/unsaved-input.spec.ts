@@ -53,4 +53,15 @@ describe('hasUnsavedField', () => {
 
     expect(hasUnsavedField(document)).toBe(false);
   });
+
+  it('is true while something marks work no field holds', () => {
+    const files = document.createElement('ul');
+    files.dataset['unsaved'] = '';
+    document.body.append(files);
+
+    expect(hasUnsavedField(document)).toBe(true);
+
+    files.remove();
+    expect(hasUnsavedField(document)).toBe(false);
+  });
 });

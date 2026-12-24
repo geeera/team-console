@@ -1,5 +1,7 @@
 import { env } from 'cloudflare:test';
 import {
+  ATTACHMENTS_PER_MESSAGE_MAX,
+  ATTACHMENT_ACCOUNT_MAX_BYTES,
   ATTACHMENT_BUFFERED_FILE_MAX_BYTES,
   ATTACHMENT_BUFFERED_JOB_MAX_BYTES,
   ATTACHMENT_FILE_MAX_BYTES,
@@ -144,17 +146,24 @@ describe('without the FILES binding', () => {
 });
 
 describe('GET …/attachments/limits', () => {
-  it('names the limits and what the account holds, for the owner and a member', async () => {
+  it('names the limits to the owner and a member, and what the account holds to the owner alone', async () => {
     const { owner, slug } = await seedFileOwner();
     await uploadFile(slug, pngOf(), { as: owner });
-    for (const reader of [owner, await memberOf(owner)]) {
+    for (const [reader, used] of [
+      [owner, { accountUsedBytes: 64 }],
+      [await memberOf(owner), {}],
+    ] as const) {
       const response = await call('GET', `${P}/${slug}/attachments/limits`, undefined, { as: reader });
       const body: unknown = await response.json();
       expect(isAttachmentLimitsDto(body)).toBe(true);
-      expect(body).toMatchObject({
+      // The whole answer: for a member the key itself is absent, never a zero or a null.
+      expect(body).toEqual({
         enabled: true,
         fileMaxBytes: ATTACHMENT_FILE_MAX_BYTES,
-        accountUsedBytes: 64,
+        filesPerMessageMax: ATTACHMENTS_PER_MESSAGE_MAX,
+        partBytes: ATTACHMENT_PART_BYTES,
+        accountMaxBytes: ATTACHMENT_ACCOUNT_MAX_BYTES,
+        ...used,
       });
     }
   });
@@ -892,6 +901,19 @@ describe('who links a file (F3)', () => {
       item: item.number,
       attachments: [third?.id, first?.id],
     });
+  });
+
+  it('lists files in the order the message named them, not the order they were uploaded', async () => {
+    const { owner, slug } = await seedFileOwner();
+    const uploaded: string[] = [];
+    for (const name of ['first.png', 'second.png', 'third.png']) {
+      uploaded.push((await uploadFile(slug, pngOf(), { as: owner, name })).id);
+    }
+    const [first, second, third] = uploaded as [string, string, string];
+    const item = await newItem(owner, slug, { attachments: [third, first, second] });
+    const listed = await list(owner, slug, item.number);
+    expect(listed.placements.map(({ attachmentId }) => attachmentId)).toEqual([third, first, second]);
+    expect(listed.attachments.map(({ id }) => id)).toEqual([third, first, second]);
   });
 
   it('refuses another owner’s unsent file, an unfinished one and an unknown id, writing nothing', async () => {

@@ -79,3 +79,7 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.tc-task-history__files {
+  margin-top: var(--space-1);
+}

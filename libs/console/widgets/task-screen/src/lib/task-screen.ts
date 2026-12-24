@@ -15,6 +15,12 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
+  AttachmentFiles,
+  AttachmentLimits,
+  AttachmentsApi,
+  deletedByOwner,
+} from '@console/entities/attachment';
+import {
   githubNumberOf,
   githubSourceUrlOf,
   historyOf,
@@ -29,6 +35,7 @@ import { RunnersStore } from '@console/entities/runner';
 import { costBreakdownOf, costTextOf, ProjectCostApi } from '@console/entities/analytics';
 import { SprintTierIcon } from '@console/entities/sprint';
 import { glyphOfRole } from '@console/entities/team-graph';
+import { AttachmentViewer } from '@console/features/attachment-viewer';
 import { ItemComment } from '@console/features/comment-item';
 import { ItemEdit, ItemFieldPicker, ItemReopen } from '@console/features/edit-item';
 import { ItemSprintPicker } from '@console/features/move-item';
@@ -45,6 +52,8 @@ import { Button, Chip, Icon, IconButton, Ledger, LedgerRow, TeamGlyph } from '@c
 import {
   currentSprintOf,
   type AskDto,
+  type AttachmentDto,
+  type AttachmentListDto,
   type ItemDto,
   type JobDto,
   type ProjectCostDto,
@@ -52,7 +61,7 @@ import {
 } from '@shared/contracts';
 import { assigneeOf } from './task-assignee';
 import { decisionItemOf, TaskDecision } from './task-decision';
-import { TaskHistory } from './task-history';
+import { TaskHistory, type OpenedFile } from './task-history';
 import { TaskNames } from './task-names';
 import { TaskState, type TaskLoadState } from './task-state';
 
@@ -69,10 +78,12 @@ export const ASSIGNEE_JOBS_LIMIT = 100;
  * tier, labels, who works it (#1259), author and the old GitHub link; Details; History (events and comments, oldest first, newest last)
  * and the comment box. Offline after load it keeps what it showed with a stale note, and every write control says
  * why it is off. A failed write is a block at the top with Try again (same idempotency key).
+ * Files (#1555) show under Details and in the comments they came with, only where the project has them on.
  */
 @Component({
   selector: 'tc-task-screen',
   imports: [
+    AttachmentFiles,
     Button,
     Chip,
     Icon,
@@ -111,6 +122,9 @@ export class TaskScreen {
   private readonly api = inject(ItemsApi);
   private readonly jobsApi = inject(JobsApi);
   private readonly costApi = inject(ProjectCostApi);
+  private readonly attachmentsApi = inject(AttachmentsApi);
+  private readonly limits = inject(AttachmentLimits);
+  private readonly viewer = inject(AttachmentViewer);
   private readonly network = inject(NetworkStatus);
   private readonly transloco = inject(TranslocoService);
   private readonly announcer = inject(LiveAnnouncer);
@@ -135,6 +149,13 @@ export class TaskScreen {
   protected readonly jobs = signal<readonly JobDto[]>([]);
   /** The task's cost (#1326): read for the account owner alone; a failed read leaves the row out. */
   protected readonly cost = signal<ProjectCostDto | null>(null);
+  /** Every file of the task and its comments with where each sits; `null` while files are off or the list is unknown. */
+  private readonly attachments = signal<AttachmentListDto | null>(null);
+  protected readonly itemFiles = computed(() => this.filesAt(null));
+  protected readonly filesByComment = computed(() => {
+    const comments = new Set(this.attachments()?.placements.flatMap(({ commentId }) => commentId ?? []));
+    return new Map([...comments].map((id) => [id, this.filesAt(id)] as const));
+  });
   protected readonly loadedAt = signal<string | null>(null);
   protected readonly isEditing = signal(false);
   protected readonly failedWrite = signal<FailedWrite | null>(null);
@@ -229,6 +250,7 @@ export class TaskScreen {
     this.state.set('loading');
     this.failedWrite.set(null);
     this.isEditing.set(false);
+    this.attachments.set(null);
     if (!Number.isSafeInteger(number) || number < 1) {
       this.item.set(null);
       this.state.set('not-found');
@@ -267,6 +289,7 @@ export class TaskScreen {
       this.jobsApi.list(slug, ASSIGNEE_JOBS_LIMIT),
     ]);
     void this.loadCost(slug, number);
+    void this.loadFiles(slug, number);
     this.asks.set(asks.ok ? asks.value : []);
     // A failed jobs read leaves the row to History alone: it names the last role, never a wrong current one.
     this.jobs.set(jobs.ok ? jobs.value.jobs : []);
@@ -285,6 +308,56 @@ export class TaskScreen {
     if (slug === this.slug() && number === this.number()) {
       this.cost.set(cost.ok ? cost.value : null);
     }
+  }
+
+  /** Nothing is asked where files are off. A failed read keeps what the screen already shows of the same task. */
+  private async loadFiles(slug: string, number: number): Promise<void> {
+    if ((await this.limits.load(slug)) === null) {
+      return;
+    }
+    const files = await this.attachmentsApi.ofItem(slug, number);
+    if (files.ok && slug === this.slug() && number === this.number()) {
+      this.attachments.set(files.value);
+    }
+  }
+
+  /** The files sent with one comment, or with the task itself (`null`), in the order the server gives. */
+  private filesAt(commentId: number | null): readonly AttachmentDto[] {
+    const list = this.attachments();
+    if (list === null) {
+      return [];
+    }
+    const byId = new Map(list.attachments.map((file) => [file.id, file]));
+    return list.placements
+      .filter((placement) => placement.commentId === commentId)
+      .flatMap(({ attachmentId }) => byId.get(attachmentId) ?? []);
+  }
+
+  protected openFile({ opened, files }: OpenedFile): void {
+    void this.viewer.open(
+      {
+        slug: this.slug(),
+        files,
+        start: opened.id,
+        canRemove: this.ownsAccount(),
+        onRemoved: (removed) => this.onFileRemoved(removed),
+        returnFocus: opened.returnFocus,
+      },
+      this.injector,
+    );
+  }
+
+  /** The server has deleted it already; the line says so without another read. */
+  protected onFileRemoved(id: string): void {
+    const now = new Date();
+    this.attachments.update((list) =>
+      list === null
+        ? null
+        : {
+            ...list,
+            attachments: list.attachments.map((file) => (file.id === id ? deletedByOwner(file, now) : file)),
+          },
+    );
   }
 
   protected costText(cost: ProjectCostDto): string {

@@ -46,6 +46,7 @@ import { linkProblemOf, linkRaceProblem } from '../attachments/attachment-links'
 import { trackerAccess, trackerProjectOfContext } from '../auth/tracker-access.middleware';
 import type { ApiEnv } from '../env';
 import { jsonBody } from '../json-body';
+import { canManageProject } from '../projects/lookup';
 import { itemOf, trackerProjectOf, trackerWriteRefusal } from '../tracker/context';
 import { SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
 import { jobAuditOf } from './jobs';
@@ -86,7 +87,10 @@ export function createAttachmentRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
         filesPerMessageMax: ATTACHMENTS_PER_MESSAGE_MAX,
         partBytes: ATTACHMENT_PART_BYTES,
         accountMaxBytes: ATTACHMENT_ACCOUNT_MAX_BYTES,
-        accountUsedBytes: await new AttachmentsRepo(c.env.DB).usedBytes(project.account_id),
+        // The owner's alone: a member's answer has no such key, so it says nothing about what the account holds.
+        ...(canManageProject(c, project)
+          ? { accountUsedBytes: await new AttachmentsRepo(c.env.DB).usedBytes(project.account_id) }
+          : {}),
       };
       return c.json(body);
     })

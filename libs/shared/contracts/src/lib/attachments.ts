@@ -197,7 +197,8 @@ export type AttachmentLimitsDto =
       readonly filesPerMessageMax: number;
       readonly partBytes: number;
       readonly accountMaxBytes: number;
-      readonly accountUsedBytes: number;
+      /** The account owner's alone: absent means hidden, and a member's answer never has it. */
+      readonly accountUsedBytes?: number;
     };
 
 /** A key frame under its video. */
@@ -206,7 +207,9 @@ export interface AttachmentWithFramesDto extends AttachmentDto {
 }
 
 /**
- * `GET …/items/:key/attachments`, and the answer of `POST …/items/:key/attachments` after its links: the files of an item and of its comments, oldest first, frames under their video;
+ * `GET …/items/:key/attachments`, and the answer of `POST …/items/:key/attachments` after its links: the files of an
+ * item and of its comments, in the order they were linked (within one message, as its author attached them), frames
+ * under their video;
  * `placements` says where each shows (`commentId` `null`: on the item itself). Deleted files stay, so the console says
  * «Файл удалён» instead of drawing nothing.
  */
@@ -274,7 +277,7 @@ export function isAttachmentLimitsDto(value: unknown): value is AttachmentLimits
     isByteCount(value['filesPerMessageMax']) &&
     isByteCount(value['partBytes']) &&
     isByteCount(value['accountMaxBytes']) &&
-    isByteCount(value['accountUsedBytes'])
+    (!('accountUsedBytes' in value) || isByteCount(value['accountUsedBytes']))
   );
 }
 

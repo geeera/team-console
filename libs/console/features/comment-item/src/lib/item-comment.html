@@ -1,6 +1,7 @@
 <form class="tc-item-comment__box" novalidate (submit)="$event.preventDefault(); send()">
   <label class="tc-item-comment__label" [attr.for]="id">{{ 'item.comment' | transloco }}</label>
   <p class="tc-item-comment__hint" [id]="id + '-hint'">{{ 'item.commentHint' | transloco }}</p>
+  <tc-attach-field #files [slug]="slug()" [canAttach]="canAttach()" [locked]="isSending()" />
   <textarea
     #field
     rows="3"
@@ -19,6 +20,7 @@
   </p>
   }
   <div class="tc-item-comment__foot">
+    <tc-attach-button [field]="files" />
     <button
       tc-button
       variant="primary"
@@ -26,10 +28,11 @@
       data-testid="comment-send"
       [loading]="isSending()"
       [off]="off() !== null || isSending()"
-      [attr.aria-disabled]="off() !== null || isSending() ? 'true' : null"
+      [attr.aria-disabled]="off() !== null || isSending() || isWaiting() ? 'true' : null"
       [attr.aria-describedby]="off() !== null ? 'tc-task-off' : null"
     >
-      {{ (isSending() ? 'item.commentSending' : 'item.commentSend') | transloco }}
+      {{ (isSending() ? 'item.commentSending' : isWaiting() ? 'attachments.sendWaiting' : 'item.commentSend')
+      | transloco }}
     </button>
   </div>
 </form>

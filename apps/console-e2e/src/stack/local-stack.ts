@@ -29,6 +29,8 @@ export { signal } from './process-signal';
 export interface StackResetOptions {
   /** SQL run on the fresh database before the api starts. */
   readonly sql?: string;
+  /** Gives the api a local file bucket (#1555). Without it files are off, as in every deployed environment. */
+  readonly files?: boolean;
 }
 export { portsFor, type StackPorts } from './stack-ports';
 export { WORKSPACE_ROOT } from './workspace';
@@ -383,7 +385,7 @@ export class LocalStack {
    */
   async reset(options: StackResetOptions = {}): Promise<void> {
     await this.retireApi();
-    await this.startApi(options.sql);
+    await this.startApi(options);
   }
 
   /**
@@ -548,7 +550,7 @@ export class LocalStack {
    * `wrangler d1 migrations apply` subprocess took ~15 s per test on CI and pushed long specs past the 30 s timeout
    * (#864). The template is migrated once per stack, so a run still tests the migrations it was started with.
    */
-  private async startApi(sql?: string): Promise<void> {
+  private async startApi({ sql, files = false }: StackResetOptions = {}): Promise<void> {
     const persist = join(this.dir, 'api-state');
     rmSync(persist, { recursive: true, force: true });
     cpSync(await this.migratedTemplate(), persist, { recursive: true });
@@ -564,6 +566,7 @@ export class LocalStack {
         port: this.ports.api,
         inspectorPort: this.ports.apiInspector,
         persistTo: persist,
+        ...(files ? { r2Buckets: ['FILES'] } : {}),
         vars: {
           // The Dockerfile's local switches, plus the fake GitHub for the owner connection and owner writes.
           ENVIRONMENT: 'local',

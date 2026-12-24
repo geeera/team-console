@@ -5708,5 +5708,89 @@
       "chip": "Komentarz zmieniony po decyzji",
       "when": "Zmieniono {{date}} o {{time}}"
     }
+  },
+  "attachments": {
+    "attach": "Załącz pliki",
+    "drop": "Upuść, aby załączyć",
+    "screenshot": "Zrzut ekranu",
+    "unnamed": "Plik",
+    "list": "Załączone pliki",
+    "count": "Załączone pliki: {{n}}",
+    "sendWaiting": "Wyślemy po przesłaniu plików",
+    "blocked": "Jeden z plików nie został przesłany. Należy spróbować ponownie albo go usunąć",
+    "onlyFiles": "Załączono pliki",
+    "row": {
+      "queued": "W kolejce",
+      "checking": "Sprawdzamy",
+      "percent": "{{n}}%",
+      "progress": "Przesyłanie: {{name}}",
+      "remove": "Usuń",
+      "cancel": "Anuluj",
+      "retry": "Spróbuj ponownie",
+      "removeAria": "Usuń {{name}}",
+      "cancelAria": "Anuluj przesyłanie: {{name}}",
+      "retryAria": "Ponów przesyłanie: {{name}}"
+    },
+    "said": {
+      "ready": "{{name}}: przesłano",
+      "failed": "{{name}}: {{reason}}"
+    },
+    "err": {
+      "tooLarge": "Plik jest większy niż {{max}}. Należy go skompresować albo przesłać część",
+      "tooMany": "Jednorazowo można załączyć najwyżej {{max}} plików",
+      "folder": "Nie można załączyć folderu. Należy wybrać pliki",
+      "empty": "Plik jest pusty",
+      "quota": "Magazyn jest pełny: zajęte {{used}} z {{max}}. Należy usunąć niepotrzebne pliki",
+      "rate": "Zbyt wiele przesłanych plików z rzędu. Spróbuj ponownie za {{n}} min",
+      "budget": "Dzisiejszy limit przesyłania został wyczerpany. Spróbuj ponownie jutro",
+      "check": "Nie udało się sprawdzić pliku. Należy przesłać go ponownie",
+      "connection": "Połączenie zostało przerwane",
+      "offline": "Brak sieci. Przesyłanie będzie kontynuowane, gdy wróci połączenie",
+      "metadata": "Nie udało się usunąć ze zdjęcia danych o miejscu, dlatego nie zostało wysłane. Należy zapisać zdjęcie ponownie, na przykład jako PNG",
+      "metadataSize": "Zdjęcie jest większe niż {{max}}, więc przeglądarka nie może usunąć z niego danych o miejscu i nie zostało wysłane. Należy zmniejszyć zdjęcie",
+      "name": "Ta nazwa pliku jest niedozwolona. Należy zmienić nazwę i załączyć plik ponownie",
+      "forbidden": "Pliki może załączać tylko właściciel konta",
+      "off": "Pliki nie są tu jeszcze włączone",
+      "error": "Plik nie został przesłany. Spróbuj ponownie"
+    },
+    "kind": {
+      "image": "Obraz",
+      "video": "Wideo",
+      "audio": "Dźwięk",
+      "pdf": "PDF",
+      "text": "Tekst",
+      "file": "Plik"
+    },
+    "file": {
+      "group": "Pliki",
+      "deleted": "Plik usunięty",
+      "expired": "Plik usunięty: minął okres przechowywania",
+      "notShown": "Nie udało się pokazać",
+      "budget": "Dziś nie można już otwierać plików: wyczerpano dzienny limit",
+      "open": "Otwórz {{name}}",
+      "play": "Otwórz wideo {{name}}",
+      "more": "Jeszcze {{n}}",
+      "menu": "Działania na pliku {{name}}",
+      "download": "Pobierz",
+      "downloadAria": "Pobierz {{name}}",
+      "delete": "Usuń"
+    },
+    "remove": {
+      "title": "Usunąć plik?",
+      "message": "Zespół nie będzie mógł go już otworzyć. Usuniętego pliku nie można przywrócić",
+      "ok": "Usuń",
+      "cancel": "Anuluj",
+      "busy": "Usuwamy…",
+      "failed": "Plik nie został usunięty. Spróbuj ponownie"
+    },
+    "viewer": {
+      "prev": "Poprzedni plik",
+      "next": "Następny plik",
+      "zoomIn": "Powiększ",
+      "zoomOut": "Pomniejsz",
+      "position": "{{i}} z {{n}}",
+      "loading": "Wczytujemy plik",
+      "stage": "Podgląd pliku"
+    }
   }
 }
