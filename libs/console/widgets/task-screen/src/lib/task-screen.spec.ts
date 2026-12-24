@@ -132,6 +132,7 @@ describe('TaskScreen', () => {
       running: 0,
       byFamily: { build: 9.1, check: 3.3 },
       pricing: 'api-estimate',
+      detail: null,
     });
     owner.fixture.detectChanges();
     const row = owner.root.querySelector('[data-testid="task-cost"]');

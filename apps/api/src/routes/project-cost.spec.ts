@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test';
-import { OWNER_ACCOUNT_ID, isProjectCostDto } from '@shared/contracts';
+import { OWNER_ACCOUNT_ID, isProjectCostDto, type ItemDto } from '@shared/contracts';
 import {
   seedAccountProject,
   seedMembership,
@@ -61,6 +61,41 @@ describe('GET /projects/:slug/cost', () => {
       running: 0,
       byFamily: { build: 9.1, check: 3.3 },
       pricing: 'api-estimate',
+      detail: {
+        stages: [{ stage: 'dev', usd: 12.4, jobs: 3, missing: 1 }],
+        models: [{ model: 'claude-opus-5-5', usd: 12.4 }],
+        unsplit: 2,
+        tokens: { input: null, output: null, cacheRead: null, cacheWrite: null },
+        tokensMissing: 3,
+        sprint: null,
+      },
+    });
+  });
+
+  it('answers a sprint’s cost with its dearest tasks (#1562)', async () => {
+    const owner = await seedSessionUser('owner');
+    const { slug } = await seedAccountProject(owner.account, { tracker: 'console' });
+    await env.DB.prepare(
+      `INSERT INTO sprints (project_slug, number, title, title_key, created_at) VALUES (?1, 3, 'Sprint 03', 'sprint 03', '2026-12-01T00:00:00.000Z')`,
+    )
+      .bind(slug)
+      .run();
+    const created = await sendAsSession(owner, 'POST', `/api/v1/projects/${slug}/items`, {
+      title: 'Pay an invoice',
+      kind: 'feature',
+      sprint: 3,
+    });
+    const { number } = (await created.json()) as ItemDto;
+    await seedFinishedJob(owner.account.id, slug, 'dev', { items: [number] }, 9.1);
+    await seedFinishedJob(owner.account.id, slug, 'dev', { items: [number + 1] }, 40);
+
+    const response = await sendAsSession(owner, 'GET', costPath(slug, 'sprint=3'));
+    const body: unknown = await response.json();
+    expect(isProjectCostDto(body)).toBe(true);
+    expect(body).toMatchObject({
+      usd: 9.1,
+      jobs: 1,
+      detail: { sprint: { tasks: 1, top: [{ number, title: 'Pay an invoice', usd: 9.1, missing: 0 }] } },
     });
   });
 
@@ -72,7 +107,7 @@ describe('GET /projects/:slug/cost', () => {
     expect(await response.json()).toMatchObject({ usd: 0, jobs: 0 });
   });
 
-  it.each(['', 'item=1&run=01M6YSNJ00000000000000RRN9', 'item=0', 'run=nope'])(
+  it.each(['', 'item=1&run=01M6YSNJ00000000000000RRN9', 'item=1&sprint=1', 'item=0', 'sprint=x', 'run=nope'])(
     'refuses the selector “%s” with 422',
     async (query) => {
       const owner = await seedSessionUser('owner');
@@ -92,6 +127,7 @@ describe('GET /projects/:slug/cost', () => {
     const asMember = await sendAsSession(member, 'GET', costPath(slug, 'item=1'));
     expect(asMember.status).toBe(403);
     expect(await slugOf(asMember)).toBe('account-owner-only');
+    expect((await sendAsSession(member, 'GET', costPath(slug, 'sprint=1'))).status).toBe(403);
     const stranger = await seedSessionUser('owner');
     const asStranger = await sendAsSession(stranger, 'GET', costPath(slug, 'item=1'));
     expect(asStranger.status).toBe(404);

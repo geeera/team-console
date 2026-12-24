@@ -26,16 +26,24 @@ const COST_FAILURES: HttpFailureTable<ProjectCostFailure> = {
   otherwise: 'error',
 };
 
-/** `GET …/cost?item=|run=` (#1326 S2): a task's or a run's cost, the sum of its jobs. Never throws. */
+function costParamsOf(query: ProjectCostQuery): HttpParams {
+  switch (query.kind) {
+    case 'item':
+      return new HttpParams().set('item', String(query.item));
+    case 'sprint':
+      return new HttpParams().set('sprint', String(query.sprint));
+    case 'run':
+      return new HttpParams().set('run', query.run);
+  }
+}
+
+/** `GET …/cost?item=|sprint=|run=` (#1326 S2, #1562): the sum of a task's, a sprint's or a run's jobs. Never throws. */
 @Injectable({ providedIn: 'root' })
 export class ProjectCostApi {
   private readonly http = inject(HttpClient);
 
   async get(slug: string, query: ProjectCostQuery): Promise<ProjectCostResult> {
-    const params =
-      query.kind === 'item'
-        ? new HttpParams().set('item', String(query.item))
-        : new HttpParams().set('run', query.run);
+    const params = costParamsOf(query);
     try {
       const value = await firstValueFrom(
         this.http
