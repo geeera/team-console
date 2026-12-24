@@ -178,6 +178,20 @@ describe('OverviewTile «Нужна настройка» opens the owner checkli
     expect(spoofed.querySelector('[data-testid="overview-setup"]')?.tagName).toBe('SPAN');
   });
 
+  it('shares one row with the goal line when both apply, so every card keeps at most one trailing row (#1591/#1596 visual-consistency)', async () => {
+    const root = await render({
+      ...project('2026-10-16'),
+      setup: true,
+      setupUrl: 'https://github.com/geeera/team-console/blob/HEAD/.product-team/owner-checklist.md',
+      goal: { inTheWay: 3, complete: true },
+    });
+    const rows = root.querySelectorAll('.ov-goal');
+    expect(rows.length, 'one shared row, never two stacked ones').toBe(1);
+    expect(rows[0]?.classList.contains('ov-goal--split')).toBe(true);
+    expect(rows[0]?.querySelector('[data-testid="overview-setup"]')).not.toBeNull();
+    expect(rows[0]?.querySelector('[data-testid="overview-goal"]')).not.toBeNull();
+  });
+
   it('shows no setup row once setup is done', async () => {
     const root = await render({
       ...project('2026-10-16'),
@@ -186,6 +200,7 @@ describe('OverviewTile «Нужна настройка» opens the owner checkli
     });
     expect(root.querySelector('[data-testid="overview-setup"]')).toBeNull();
     expect(root.querySelector('[data-testid="overview-goal"]')).not.toBeNull();
+    expect(root.querySelector('.ov-goal')?.classList.contains('ov-goal--split')).toBe(false);
   });
 });
 

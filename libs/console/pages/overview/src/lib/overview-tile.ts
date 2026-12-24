@@ -160,19 +160,21 @@ const KNOWN_PROBLEMS: ReadonlySet<string> = new Set([
       }
     </a>
     @if ((row.kind === 'read' && row.setup) || goalLine() !== null) {
-      <!-- #1547 P1-4 (amended by REVIEW/QA #1591, tracked as #1592): an empty team.reviewer_logins still runs
-           the team normally, so the goal line below is unchanged and independent of this row — both can show at
-           once. They stack inside one wrapper, which keeps the grid at a single trailing row whether it holds
-           one line or two, so cards whose siblings have a different combination still meet at the same footer
-           line (#1591 visual-consistency). -->
-      <div class="ov-goals">
-        @if (row.kind === 'read' && row.setup) {
-          <!-- The card's own link holds no link, so the chip above cannot open the checklist itself — this row
+      @let hasSetup = row.kind === 'read' && row.setup;
+      @let line = goalLine();
+      <!-- #1547 P1-4 (amended by REVIEW/QA #1591/#1596, tracked as #1592): the setup row and the goal line are
+           independent and may both apply; they share one row of a fixed height instead of stacking as two, so
+           every card keeps at most one trailing row — the invariant visual-consistency.e2e.ts checks across a
+           row of cards with a different mix of the two. Each half shrinks with an ellipsis and never wraps, so
+           having both never hides either. -->
+      <div class="ov-goal" [class.ov-goal--split]="hasSetup && line !== null">
+        @if (hasSetup) {
+          <!-- The card's own link holds no link, so the chip above cannot open the checklist itself — this half
                does, the way Needs you opens a raw GitHub URL (#1423 C3): target=_blank with the external-link
                treatment, or plain text when the row names none, or the parser refuses it (safeGitHubUrl). -->
           @if (setupLink(); as url) {
             <a
-              class="ov-goal ov-goal--busy"
+              class="ov-goal__half ov-goal--busy"
               data-testid="overview-setup"
               [href]="url"
               target="_blank"
@@ -186,16 +188,16 @@ const KNOWN_PROBLEMS: ReadonlySet<string> = new Set([
               <tc-icon class="ov-goal__chevron" name="external" size="sm" />
             </a>
           } @else {
-            <span class="ov-goal ov-goal--busy" data-testid="overview-setup">
+            <span class="ov-goal__half ov-goal--busy" data-testid="overview-setup">
               <tc-icon class="ov-goal__flag" name="alert" size="sm" />
               <span class="ov-goal__text">{{ 'settings.setup.openSetup' | transloco }}</span>
             </span>
           }
         }
-        @if (goalLine(); as line) {
+        @if (line !== null) {
           <!-- #1324 §2.2: its own link, outside the card's board link (a link holds no link). -->
           <a
-            class="ov-goal"
+            class="ov-goal__half"
             data-testid="overview-goal"
             [class.ov-goal--busy]="line.isBusy"
             [class.ov-goal--clear]="line.isClear"

@@ -35,9 +35,9 @@
   box-shadow: none;
 }
 
-/* With actions or the goal area, the host draws the card and the link fills its upper part, so both sit inside it. */
+/* With actions or the goal row, the host draws the card and the link fills its upper part, so both sit inside it. */
 :host(:has([tc-tile-actions])),
-:host(:has(.ov-goals)) {
+:host(:has(.ov-goal)) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 1fr auto;
@@ -50,25 +50,25 @@
 }
 
 :host(:has([tc-tile-actions]):has(.ov:hover)),
-:host(:has(.ov-goals):has(.ov:hover)) {
+:host(:has(.ov-goal):has(.ov:hover)) {
   border-color: var(--border-strong);
 }
 
 :host(.ov--quiet:has([tc-tile-actions])),
-:host(.ov--quiet:has(.ov-goals)) {
+:host(.ov--quiet:has(.ov-goal)) {
   background: transparent;
   box-shadow: none;
 }
 
 :host(:has([tc-tile-actions])) .ov,
-:host(:has(.ov-goals)) .ov {
+:host(:has(.ov-goal)) .ov {
   border-color: transparent;
   background: transparent;
   box-shadow: none;
 }
 
 :host(:has([tc-tile-actions])) .ov:hover,
-:host(:has(.ov-goals)) .ov:hover {
+:host(:has(.ov-goal)) .ov:hover {
   border-color: transparent;
 }
 
@@ -76,21 +76,21 @@
  * #1145 X8: when the tile ends with its footer, the actions share that line instead of a row of their own. The link
  * still covers the whole card; the actions sit over its end, and the footer keeps their width (set by the tile) free.
  */
-:host(:has([tc-tile-actions]):has(.ov > .ov__foot:last-child):not(:has(.ov-goals))) {
+:host(:has([tc-tile-actions]):has(.ov > .ov__foot:last-child):not(:has(.ov-goal))) {
   grid-template-rows: minmax(0, 1fr);
 }
 
-:host(:has(.ov > .ov__foot:last-child):not(:has(.ov-goals))) > .ov,
-:host(:has(.ov > .ov__foot:last-child):not(:has(.ov-goals))) ::ng-deep > [tc-tile-actions] {
+:host(:has(.ov > .ov__foot:last-child):not(:has(.ov-goal))) > .ov,
+:host(:has(.ov > .ov__foot:last-child):not(:has(.ov-goal))) ::ng-deep > [tc-tile-actions] {
   grid-area: 1 / 1;
 }
 
-:host(:has(.ov > .ov__foot:last-child):not(:has(.ov-goals))) ::ng-deep > [tc-tile-actions] {
+:host(:has(.ov > .ov__foot:last-child):not(:has(.ov-goal))) ::ng-deep > [tc-tile-actions] {
   align-self: end;
   justify-self: end;
 }
 
-:host(:has([tc-tile-actions]):not(:has(.ov-goals))) .ov__foot:last-child {
+:host(:has([tc-tile-actions]):not(:has(.ov-goal))) .ov__foot:last-child {
   min-block-size: var(--control-h-sm);
   padding-inline-end: calc(var(--tile-actions-w, 0px) - var(--space-4));
 }
@@ -181,50 +181,64 @@
   overflow-wrap: break-word;
 }
 
-/* #1324 §2.2, #1547 P1-4 (amended #1591/#1592): the setup row and/or the goal line, in one wrapper under the
-   card's link — one trailing row whether it holds one line or two, so a card next to one with the other
-   combination still keeps its footer at the same line (#1591 visual-consistency: a trailing row's own count must
-   not bite into the `1fr` area the stretch-to-equal-height row sharing hands back for a shorter title). */
-:host(:has(.ov-goals)) {
+/* #1324 §2.2, #1547 P1-4 (amended #1591/#1592/#1596 QA): the setup row and the goal line, in one row under the
+   card's link — always exactly one trailing row, holding one half or two, so a card whose siblings show a
+   different mix of the two still keeps its footer at the same line (#1591/#1596 visual-consistency: each card is
+   its own grid, so a second stacked row would shrink that card's `1fr` area by one more row's height than a
+   sibling with only one, moving its footer — QA on #1596). Both halves live inside one fixed-height row instead. */
+:host(:has(.ov-goal)) {
   grid-template-rows: 1fr auto;
 }
 
-:host(:has(.ov-goals):has([tc-tile-actions])) {
+:host(:has(.ov-goal):has([tc-tile-actions])) {
   grid-template-rows: 1fr auto auto;
-}
-
-.ov-goals {
-  display: flex;
-  flex-direction: column;
 }
 
 .ov-goal {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  overflow: hidden;
   min-block-size: var(--control-h);
-  padding: 0 var(--space-4);
   border-block-start: var(--border-w) solid var(--border);
   background: var(--surface-2);
-  color: var(--text);
   font: var(--type-row-title);
   font-variant-numeric: tabular-nums;
-  text-decoration: none;
   transition: background-color var(--dur-fast) var(--ease-standard);
 }
 
-/* The last row of a card with no actions keeps the card's lower corners: `.ov-goal:last-child` is the bottom-most
-   row inside `.ov-goals` (one or two), scoped to no actions following the wrapper at the host level. */
+/* Two halves share the row: a hairline between them, each shrinking with an ellipsis so neither hides the other. */
+.ov-goal--split .ov-goal__half:not(:first-child) {
+  border-inline-start: var(--border-w) solid var(--border);
+  padding-inline-start: var(--space-3);
+}
+
+.ov-goal--split .ov-goal__half:not(:last-child) {
+  padding-inline-end: var(--space-3);
+}
+
+/* The last row of a card with no actions keeps the card's lower corners. */
 :host(:not(:has([tc-tile-actions]))) .ov-goal:last-child {
   border-end-start-radius: var(--r-surface);
   border-end-end-radius: var(--r-surface);
 }
 
-.ov-goal:hover {
+.ov-goal__half {
+  display: flex;
+  flex: 1 1 0%;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding: 0 var(--space-4);
+  color: var(--text);
+  text-decoration: none;
+}
+
+/* Only a real link highlights on hover/focus — the plain-text fallback (setupUrl missing or refused) is inert. */
+a.ov-goal__half:hover {
   background: var(--hover-solid);
 }
 
-.ov-goal:focus-visible {
+a.ov-goal__half:focus-visible {
   outline: var(--focus-w) solid var(--focus);
   outline-offset: calc(var(--focus-w) * -1);
 }
@@ -246,5 +260,7 @@
 .ov-goal__text {
   flex: 1;
   min-inline-size: 0;
-  overflow-wrap: break-word;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
