@@ -52,15 +52,15 @@ export function nextChatActionExpiryOf(
   return soonest;
 }
 
-/** The newest `changedAt` among the cards held: what a page already showed as current. */
-export function latestChatActionChangeOf(messages: readonly ChatMessageDto[]): string | null {
-  let latest: string | null = null;
+/** The oldest `createdAt` among the cards held: no change of any of them can be older, so a first read starts there. */
+export function earliestChatActionOf(messages: readonly ChatMessageDto[]): string | null {
+  let earliest: string | null = null;
   for (const { action } of messages) {
-    if (action !== undefined && (latest === null || action.changedAt > latest)) {
-      latest = action.changedAt;
+    if (action !== undefined && (earliest === null || action.createdAt < earliest)) {
+      earliest = action.createdAt;
     }
   }
-  return latest;
+  return earliest;
 }
 
 /**

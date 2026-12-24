@@ -6,7 +6,7 @@ import {
   chatActionTitleOf,
   chatActionYesOf,
   isLongChatActionText,
-  latestChatActionChangeOf,
+  earliestChatActionOf,
   newestOpenProposalOf,
   nextChatActionExpiryOf,
   withChatActions,
@@ -53,8 +53,8 @@ describe('chat action cards, pure parts', () => {
     // A card whose message is not on screen waits for it.
     const elsewhere = chatActionFixture({ messageId: CHAT_FIXTURE_IDS.fourth });
     expect(withChatActions(held, [elsewhere])).toBe(held);
-    expect(latestChatActionChangeOf(next)).toBe('2026-11-30T10:50:00.000Z');
-    expect(latestChatActionChangeOf([ownerMessageFixture()])).toBeNull();
+    expect(earliestChatActionOf(next)).toBe('2026-11-30T10:42:00.000Z');
+    expect(earliestChatActionOf([ownerMessageFixture()])).toBeNull();
   });
 
   it('reads the item from the target, else from the key of the item the action made', () => {

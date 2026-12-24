@@ -400,9 +400,12 @@ describe('ChatStore', () => {
       return { store, stop };
     }
 
-    it('reads nothing while the status names the change the page already showed', async () => {
+    it('reads once from the oldest card held on open, then only when the status names a newer change', async () => {
       const { store, stop } = await watching();
-      expect(api.actionCalls).toEqual([]);
+      expect(api.actionCalls).toEqual([CARD.createdAt]);
+      api.statuses.push(ok(chatStatusFixture({ actionsChangedAt: CARD.changedAt })));
+      await vi.advanceTimersByTimeAsync(CHAT_IDLE_POLL_MS);
+      expect(api.actionCalls).toHaveLength(1);
       expect(store.newestOpenProposal()?.id).toBe(CARD.id);
       stop();
     });
@@ -423,14 +426,40 @@ describe('ChatStore', () => {
       );
       api.statuses.push(ok(chatStatusFixture({ actionsChangedAt: executed.changedAt })));
       await vi.advanceTimersByTimeAsync(CHAT_IDLE_POLL_MS);
-      expect(api.actionCalls).toEqual([CARD.changedAt, '2026-11-30T10:43:00.000Z']);
+      expect(api.actionCalls).toEqual([CARD.createdAt, CARD.changedAt, '2026-11-30T10:43:00.000Z']);
       expect(store.messages()[1]?.action?.state).toBe('executed');
       expect(store.newestOpenProposal()).toBeNull();
 
       // The same change again reads nothing more.
       api.statuses.push(ok(chatStatusFixture({ actionsChangedAt: executed.changedAt })));
       await vi.advanceTimersByTimeAsync(CHAT_IDLE_POLL_MS);
-      expect(api.actionCalls).toHaveLength(2);
+      expect(api.actionCalls).toHaveLength(3);
+      stop();
+    });
+
+    it('reads a change to an older card even when a newer card already came on its message', async () => {
+      const { store, stop } = await watching();
+      const replaced = chatActionFixture({ state: 'stale', changedAt: '2026-11-30T10:44:00.000Z' });
+      const newer = chatActionFixture({
+        id: CHAT_FIXTURE_IDS.otherAction,
+        messageId: CHAT_FIXTURE_IDS.fourth,
+        createdAt: replaced.changedAt,
+        changedAt: replaced.changedAt,
+      });
+      api.statuses.push(
+        ok(
+          chatStatusFixture({
+            latestMessageId: CHAT_FIXTURE_IDS.fourth,
+            actionsChangedAt: replaced.changedAt,
+          }),
+        ),
+      );
+      api.pages.push(pageOf([pmMessageFixture({ id: CHAT_FIXTURE_IDS.fourth, action: newer })]));
+      api.actionReads.push(ok({ actions: [replaced, newer], latestChangeAt: replaced.changedAt }));
+      await vi.advanceTimersByTimeAsync(CHAT_IDLE_POLL_MS);
+      expect(api.actionCalls).toEqual([CARD.createdAt, CARD.createdAt]);
+      expect(store.messages()[1]?.action?.state).toBe('stale');
+      expect(store.newestOpenProposal()?.id).toBe(CHAT_FIXTURE_IDS.otherAction);
       stop();
     });
 
@@ -481,7 +510,7 @@ describe('ChatStore', () => {
       await store.tap(CARD.id, 'confirm');
       expect(store.tapFailureOf(CARD.id)?.kind).toBe('action-expired');
       expect(store.stateOf(CARD)).toBe('expired');
-      expect(api.actionCalls).toEqual([]);
+      expect(api.actionCalls).toEqual([CARD.createdAt]);
 
       api.taps.push(refusedBy('action-stale'));
       api.actionReads.push(
@@ -491,7 +520,7 @@ describe('ChatStore', () => {
         }),
       );
       await store.tap(CARD.id, 'dismiss');
-      expect(api.actionCalls).toEqual([CARD.changedAt]);
+      expect(api.actionCalls).toEqual([CARD.createdAt, CARD.createdAt]);
       expect(store.messages()[1]?.action?.state).toBe('stale');
       stop();
     });
@@ -516,7 +545,7 @@ describe('ChatStore', () => {
       api.sends.push(refusedBy('action-ended'));
       await store.send('да', KEY, CARD.id);
       expect(store.pending()).toEqual([]);
-      expect(api.actionCalls).toEqual([CARD.changedAt]);
+      expect(api.actionCalls).toEqual([CARD.createdAt, CARD.createdAt]);
 
       api.sends.push(refusedBy('action-conflict'));
       await store.send('да', KEY, CARD.id);

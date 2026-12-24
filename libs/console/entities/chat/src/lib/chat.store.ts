@@ -12,7 +12,7 @@ import {
 } from '@shared/contracts';
 import {
   chatActionStateAt,
-  latestChatActionChangeOf,
+  earliestChatActionOf,
   newestOpenProposalOf,
   nextChatActionExpiryOf,
   withChatActions,
@@ -72,7 +72,7 @@ function merged(held: readonly ChatMessageDto[], incoming: readonly ChatMessageD
  * per view, so two threads never share a project. Kept in memory only.
  *
  * Action cards (#1553) ride on the messages that carry them. When the status's `actionsChangedAt` moves past the
- * newest card held, the changed cards are read (`GET …/chat/actions?changedSince=`, paged while a page is full) and
+ * last change read, the changed cards are read (`GET …/chat/actions?changedSince=`, paged while a page is full) and
  * put on their messages; an open proposal turns `expired` on screen at its `expiresAt` by one timer, without a read.
  */
 @Injectable()
@@ -414,10 +414,12 @@ export class ChatStore {
   }
 
   /**
-   * Reads the cards changed since the newest one this screen holds, when the status says one changed after it, and
-   * puts them on their messages. With no card held there is nothing to bring up to date: the cursor moves on, and a
-   * card that arrives later on its message is as current as its read. `force` reads even when the status did not
-   * move (a refusal of a card whose change may have been missed).
+   * Reads the cards changed at or after the cursor, when the status says a change is newer, and puts them on their
+   * messages. The cursor moves only with what this read returned: a card that came on a newer message may be newer
+   * than a change to an older card not read yet (a replaced proposal), so the cards held never move it. Before the
+   * first read it is the oldest card's creation, since no change of a card held can be older. With no card held there
+   * is nothing to bring up to date: the cursor takes the status's value, and a card that arrives later on its message is
+   * as current as its read. `force` reads even when the status did not move (after a refusal).
    */
   private async syncActions(
     slug: string,
@@ -425,16 +427,12 @@ export class ChatStore {
     changedAt: string | null,
     force = false,
   ): Promise<void> {
-    const held = latestChatActionChangeOf(this.messages());
-    let since = [held, this.actionCursor].reduce<string | null>(
-      (latest, at) => (at !== null && (latest === null || at > latest) ? at : latest),
-      null,
-    );
+    let since = this.actionCursor ?? earliestChatActionOf(this.messages());
     if (since === null) {
       this.actionCursor = changedAt;
       return;
     }
-    if (!force && (changedAt === null || changedAt <= since)) {
+    if (!force && this.actionCursor !== null && (changedAt === null || changedAt <= since)) {
       return;
     }
     for (;;) {
@@ -445,9 +443,7 @@ export class ChatStore {
       const { actions } = read.value;
       this.messages.update((messages) => withChatActions(messages, actions));
       const last = actions.at(-1);
-      if (last !== undefined) {
-        this.actionCursor = last.changedAt;
-      }
+      this.actionCursor = last?.changedAt ?? since;
       // The bound is inclusive: a full page that ends where it began cannot move on, so it stops rather than loop.
       if (actions.length < CHAT_ACTIONS_PAGE_MAX || last === undefined || last.changedAt === since) {
         return;

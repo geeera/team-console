@@ -1,10 +1,10 @@
-import type { Page } from '@playwright/test';
-import type { ChatPageDto, ClaimResponse } from '@shared/contracts';
+import type { APIRequestContext, Page } from '@playwright/test';
+import type { ChatActionDto, ChatPageDto, ChatSendDto, ClaimResponse } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
-import { asRunner, claimStatus, enrolRunner, runnerJwt } from './support/runner';
+import { asRunner, claimStatus, enrolRunner, runnerJwt, type E2eRunner } from './support/runner';
 import { apiClient, seed } from './support/stack';
-import { localD1 } from './support/tracker-seed';
+import { createItem, localD1, patchItem, switchToConsoleTracker } from './support/tracker-seed';
 
 /**
  * The PM chat end to end (#17, ADR 0011): the owner writes to the project's PM and the thread says what is happening
@@ -146,4 +146,214 @@ test('a thread of two pages opens at its newest message and loads the older page
   const bodies = await messages(page).getByTestId('chat-body').allTextContents();
   expect(bodies).toEqual(Array.from({ length: 60 }, (_, index) => `Message ${String(index + 1)}`));
   await expectAccessible(page, 'Chat, two pages');
+});
+
+/**
+ * Chat action cards (#1553 slice 2b, ADR 0011 d.8–11). A real runner claims the `chat` job the owner's message woke
+ * and posts a real `POST …/chat/actions` proposal with its job token, citing that message; the console shows the card
+ * under the PM's reply and the owner answers it by tap, by «да» with the chip, or not at all.
+ */
+const cards = (page: Page) => page.getByTestId('chat-action');
+
+interface Proposal {
+  readonly action: ChatActionDto;
+  readonly runner: E2eRunner;
+}
+
+/** A console-tracker project with a ready runner; the owner's API client is the caller's to dispose. */
+async function trackerChat(
+  stack: Parameters<typeof apiClient>[0],
+  workerIndex: number,
+): Promise<{ api: APIRequestContext; runner: E2eRunner }> {
+  await seed(stack, ['geeera/team-console']);
+  await switchToConsoleTracker(workerIndex, SLUG, 'TC');
+  const api = await apiClient(stack);
+  const runner = await enrolRunner(api, SLUG);
+  expect(await claimStatus(api, runner)).toBe(204);
+  return { api, runner };
+}
+
+/** The owner says `ownerBody`; the runner's chat job proposes `action` citing it, with `reply` carrying the card. */
+async function propose(
+  api: APIRequestContext,
+  runner: E2eRunner,
+  ownerBody: string,
+  action: Record<string, unknown>,
+): Promise<Proposal> {
+  const sent = await api.post(CHAT, { data: { body: ownerBody, clientKey: `owner-${crypto.randomUUID()}` } });
+  expect(sent.status(), await sent.text()).toBe(201);
+  const message = ((await sent.json()) as ChatSendDto).message;
+  const claim = (await asRunner(api, runner, '/jobs/claim', {})) as ClaimResponse;
+  expect(claim.job.kind).toBe('chat');
+  const posted = await api.post(`${CHAT}/actions`, {
+    data: {
+      ...action,
+      authorisedBy: message.id,
+      clientKey: `${claim.job.id}:a1`,
+      reply: 'Сделать так? Ответьте на карточке.',
+    },
+    headers: { Authorization: `Bearer ${claim.jobToken}`, 'X-Runner-Jwt': runnerJwt(runner) },
+  });
+  expect(posted.status(), await posted.text()).toBe(201);
+  const stored = (await posted.json()) as ChatActionDto;
+  expect(stored.state).toBe('proposed');
+  await asRunner(api, runner, `/jobs/${claim.job.id}/finish`, { result: 'finished', summary: 'proposed' });
+  return { action: stored, runner };
+}
+
+const createTask = (title: string, body = 'Владелец выгружает доску в CSV.') => ({
+  kind: 'item.create',
+  target: {},
+  binding: {},
+  text: { title, body },
+  change: { kind: 'feature' },
+});
+
+async function itemTitles(api: APIRequestContext): Promise<string[]> {
+  const response = await api.get(`/api/v1/projects/${SLUG}/items`);
+  expect(response.status(), await response.text()).toBe(200);
+  return ((await response.json()) as { items: { title: string }[] }).items.map((item) => item.title);
+}
+
+test('a PM proposal: the card names every field, a planted title stays text, and a tap creates the task', async ({
+  page,
+  stack,
+}, testInfo) => {
+  test.setTimeout(90_000);
+  const { api, runner } = await trackerChat(stack, testInfo.workerIndex);
+  try {
+    const planted = '<img src=x onerror="window.__pwned=1"> **Экспорт** [ссылка](javascript:alert(1))';
+    await propose(api, runner, 'Что думаешь про экспорт доски?', createTask(planted));
+    await page.goto(`/p/${SLUG}/chat`);
+    const card = cards(page);
+    await expect(card).toHaveCount(1);
+    await expect(card).toHaveAccessibleName(ru('chat.action.title.create'));
+    await expect(card.getByTestId('chat-action-state')).toHaveText(ru('chat.action.state.proposed'));
+    await expect(card.getByTestId('chat-action-text').first()).toHaveText(planted);
+    await expect(card.locator('img, strong, a[href^="javascript"]')).toHaveCount(0);
+    expect(await page.evaluate(() => (window as { __pwned?: number }).__pwned)).toBeUndefined();
+    await expect(card.getByRole('definition').nth(1)).toHaveText(ru('board.kind.feature'));
+    await expectAccessible(page, 'Chat, a proposal card');
+
+    const yes = card.getByRole('button', { name: ru('chat.action.yes.create') });
+    await yes.focus();
+    await yes.press('Enter');
+    await expect(card.getByTestId('chat-action-state')).toHaveText(ru('chat.action.state.executed'));
+    await expect(card.getByTestId('chat-action-status')).toBeFocused();
+    await expect(card.getByTestId('chat-action-link')).toHaveText(/^TC-\d+$/);
+    await expect(card.getByTestId('chat-action-link')).toHaveAttribute('href', /^\/p\/team-console\/t\/\d+$/);
+    await expect(card.getByRole('button')).toHaveCount(0);
+    expect(await itemTitles(api)).toContain(planted);
+    await expectAccessible(page, 'Chat, an executed card');
+  } finally {
+    await api.dispose();
+  }
+});
+
+test('«да» with the chip confirms the card it names; a «да» without the chip runs nothing', async ({
+  page,
+  stack,
+}, testInfo) => {
+  test.setTimeout(90_000);
+  const { api, runner } = await trackerChat(stack, testInfo.workerIndex);
+  try {
+    await propose(api, runner, 'Нужен экспорт?', createTask('Экспорт доски в CSV'));
+    await page.goto(`/p/${SLUG}/chat`);
+    const card = cards(page);
+    const chip = page.getByTestId('chat-confirm-chip');
+    await expect(chip).toContainText(ru('chat.chip.label', { action: ru('chat.chip.do.create') }));
+    await expectAccessible(page, 'Chat, the confirmation chip');
+
+    // Without the chip a bare «да» is an ordinary message: stored, nothing runs, the card stays open.
+    await chip.getByRole('button', { name: ru('chat.chip.remove') }).click();
+    await expect(chip).toHaveCount(0);
+    await expect(page.getByTestId('chat-field')).toBeFocused();
+    await page.getByTestId('chat-field').fill('да');
+    await page.getByTestId('chat-send').click();
+    await expect(page.getByTestId('chat-field')).toHaveValue('');
+    await expect(messages(page).last()).toHaveAttribute('data-author', 'owner');
+    await expect(card.getByTestId('chat-action-state')).toHaveText(ru('chat.action.state.proposed'));
+    expect(await itemTitles(api)).not.toContain('Экспорт доски в CSV');
+
+    // A new proposal gets its chip; «Да!» with it runs that card.
+    const second = await propose(
+      api,
+      runner,
+      'Тогда заведи как фичу',
+      createTask('Экспорт доски в CSV, фича'),
+    );
+    await pollNow(page);
+    await expect(cards(page)).toHaveCount(2);
+    await expect(cards(page).first().getByTestId('chat-action-state')).toHaveText(
+      ru('chat.action.state.stale'),
+    );
+    await expect(chip).toHaveCount(1);
+    const sends = page.waitForRequest(
+      (request) => request.method() === 'POST' && request.url().endsWith(CHAT),
+    );
+    await page.getByTestId('chat-field').fill('Да!');
+    await page.getByTestId('chat-send').click();
+    expect((await sends).postDataJSON()).toMatchObject({ body: 'Да!', confirms: second.action.id });
+    const last = cards(page).last();
+    await expect(last.getByTestId('chat-action-state')).toHaveText(ru('chat.action.state.executed'));
+    await expect(chip).toHaveCount(0);
+    expect(await itemTitles(api)).toContain('Экспорт доски в CSV, фича');
+  } finally {
+    await api.dispose();
+  }
+});
+
+test('«Нет» dismisses the card and writes nothing', async ({ page, stack }, testInfo) => {
+  test.setTimeout(90_000);
+  const { api, runner } = await trackerChat(stack, testInfo.workerIndex);
+  try {
+    await propose(api, runner, 'Может, задачу на импорт?', createTask('Импорт из CSV'));
+    await page.goto(`/p/${SLUG}/chat`);
+    const card = cards(page);
+    await card.getByRole('button', { name: ru('chat.action.no') }).click();
+    await expect(card.getByTestId('chat-action-state')).toHaveText(ru('chat.action.state.dismissed'));
+    await expect(card.getByTestId('chat-action-status')).toHaveText(ru('chat.action.status.dismissed'));
+    await expect(card.getByTestId('chat-action-status')).toBeFocused();
+    await expect(page.getByTestId('chat-confirm-chip')).toHaveCount(0);
+    expect(await itemTitles(api)).not.toContain('Импорт из CSV');
+    await expectAccessible(page, 'Chat, a dismissed card');
+  } finally {
+    await api.dispose();
+  }
+});
+
+test('a card the item outran: the tap runs nothing, and the card says it is out of date', async ({
+  page,
+  stack,
+}, testInfo) => {
+  test.setTimeout(90_000);
+  const { api, runner } = await trackerChat(stack, testInfo.workerIndex);
+  try {
+    const number = await createItem(api, SLUG, { title: 'Экспорт' });
+    const read = await api.get(`/api/v1/projects/${SLUG}/items/${String(number)}`);
+    const { version } = (await read.json()) as { version: number };
+    await propose(api, runner, `Что с TC-${String(number)}?`, {
+      kind: 'item.edit',
+      target: { item: number },
+      binding: { version },
+      text: { title: 'Экспорт доски в CSV' },
+    });
+    await page.goto(`/p/${SLUG}/chat`);
+    const card = cards(page);
+    await expect(card.getByTestId('chat-action-title')).toHaveText(
+      ru('chat.action.title.edit', { key: `TC-${String(number)}` }),
+    );
+    // Someone else edits the item meanwhile.
+    await patchItem(api, SLUG, number, { title: 'Экспорт, правка владельца' });
+    await card
+      .getByRole('button', { name: ru('chat.action.yes.edit', { key: `TC-${String(number)}` }) })
+      .click();
+    await expect(card.getByTestId('chat-action-error')).toContainText(ru('chat.actionErr.stale'));
+    await expect(card.getByTestId('chat-action-state')).toHaveText(ru('chat.action.state.stale'));
+    await expect(card.getByTestId('chat-action-retry')).toHaveCount(0);
+    expect(await itemTitles(api)).toContain('Экспорт, правка владельца');
+    await expectAccessible(page, 'Chat, a stale card');
+  } finally {
+    await api.dispose();
+  }
 });
