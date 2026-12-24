@@ -4834,7 +4834,8 @@
       "lead": "To merge",
       "rework": "Sent back after review",
       "firstPass": "QA first time",
-      "open": "{{label}} {{value}}: show what makes up this number"
+      "open": "{{label}} {{value}}: show what makes up this number",
+      "spendAtLeast": "at least {{value}}"
     },
     "srRanked": "Highest: {{name}}, {{value}}.",
     "stamp": "Merged",
@@ -4943,7 +4944,27 @@
       "costPerItemSub": "Median per merged PR: building, checks and rework",
       "topItems": "Most expensive items",
       "locked": "Spend is visible to the account owner",
-      "openBudget": "Project budget"
+      "openBudget": "Project budget",
+      "byStage": "By task stage",
+      "byStageSub": "Rework: {{share}} of task spend",
+      "noStages": "No task spend in the period",
+      "shared": "Another {{usd}} is shared spend not tied to tasks: slots, chat, audits",
+      "chartSubAtLeast": "at least {{total}} in the period",
+      "missing": {
+        "one": "{{n}} run has no cost data — the sums here are minimums",
+        "few": "{{n}} runs have no cost data — the sums here are minimums",
+        "many": "{{n}} runs have no cost data — the sums here are minimums",
+        "other": "{{n}} runs have no cost data — the sums here are minimums"
+      },
+      "costPerItemMissing": {
+        "one": "{{n}} PR has runs with no data — the median may be higher",
+        "few": "{{n}} PRs have runs with no data — the median may be higher",
+        "many": "{{n}} PRs have runs with no data — the median may be higher",
+        "other": "{{n}} PRs have runs with no data — the median may be higher"
+      },
+      "atLeastShort": "≥ {{usd}}",
+      "atLeastAria": "at least {{usd}}",
+      "unknownAria": "cost unknown"
     },
     "capacity": {
       "title": "Capacity",

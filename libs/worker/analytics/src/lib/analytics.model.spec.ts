@@ -52,6 +52,8 @@ function job(
     model: OPUS,
     prNumber: null,
     itemNumber: null,
+    pr: partial.prNumber ?? null,
+    headSha: null,
     runId: null,
     ...partial,
   };
@@ -299,6 +301,63 @@ describe('analyticsOf', () => {
     expect(dto.cost?.families.map((row) => row.key)).toEqual(['build', 'plan', 'check']);
     expect(dto.cost?.byFamily[3]).toEqual({ build: 4, check: 0, plan: 0, other: 0 });
     expect(dto.accessSources).toBe('mixed');
+  });
+
+  it('sums the tied spend by stage, a later head of a PR as rework, and counts what reported no cost (#1562)', () => {
+    const base = seededFacts();
+    const review = (cost: number | null, headSha: string, hour: number): AnalyticsJobRecord =>
+      job({
+        project: 'tc',
+        kind: 'review',
+        role: 'qa',
+        prNumber: 31,
+        headSha,
+        cost,
+        createdAt: `2026-12-01T${String(hour)}:00:00.000Z`,
+      });
+    const jobs = [
+      job({ project: 'tc', kind: 'task', role: 'dev', itemNumber: 12, cost: 4 }),
+      review(1, 'a', 10),
+      review(2, 'b', 11),
+      review(null, 'b', 12),
+      job({ project: 'tc', kind: 'chat', role: 'pm', cost: 3 }),
+      // Never started: nothing was spent.
+      job({ project: 'tc', kind: 'task', role: 'dev', itemNumber: 12, startedAt: null, state: 'cancelled' }),
+    ];
+    const { dto } = dtoOf({ ...base, jobs });
+    expect(dto.cost?.byStage).toEqual([
+      { key: 'dev', value: 4, share: 0.571, count: 1, missing: 0 },
+      { key: 'rework', value: 2, share: 0.286, count: 2, missing: 1 },
+      { key: 'qa', value: 1, share: 0.143, count: 1, missing: 0 },
+    ]);
+    expect(dto.cost).toMatchObject({ sharedUsd: 3, missingJobs: 1, partialPrs: 1 });
+    expect(dto.cost?.topItems.map((row) => [row.key, row.cost, row.costMissing])).toEqual([['TC-12', 7, 1]]);
+  });
+
+  it('names a task once at its cost over all its PRs, and an unreported cost as unknown', () => {
+    const base = seededFacts();
+    const [pull] = base.pulls.filter((candidate) => candidate.number === 31);
+    if (pull === undefined) {
+      throw new Error('The seed has PR 31');
+    }
+    const pulls = [
+      pull,
+      { ...pull, number: 32, mergedAt: '2026-12-01T18:00:00.000Z' },
+      { ...pull, number: 33, itemNumber: null },
+    ];
+    const check = (prNumber: number, cost: number | null): AnalyticsJobRecord =>
+      job({ project: 'tc', kind: 'review', role: 'qa', prNumber, cost });
+    const jobs = [
+      job({ project: 'tc', kind: 'task', role: 'dev', itemNumber: 12, cost: 4 }),
+      check(31, 1),
+      check(32, 2),
+      check(33, null),
+    ];
+    const rows = dtoOf({ ...base, pulls, jobs }).dto.cost?.topItems;
+    expect(rows?.map((row) => [row.key, row.cost, row.costMissing])).toEqual([
+      ['TC-12', 7, 0],
+      ['#33', null, 1],
+    ]);
   });
 
   it('M2: cost per merged PR ties the task and its reviews, top items by cost', () => {

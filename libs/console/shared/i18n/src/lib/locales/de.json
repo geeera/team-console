@@ -4834,7 +4834,8 @@
       "lead": "Bis zum Merge",
       "rework": "Nach Review zurück",
       "firstPass": "QA beim ersten Mal",
-      "open": "{{label}} {{value}}: zeigen, woraus sich die Zahl ergibt"
+      "open": "{{label}} {{value}}: zeigen, woraus sich die Zahl ergibt",
+      "spendAtLeast": "mindestens {{value}}"
     },
     "srRanked": "Am höchsten: {{name}}, {{value}}.",
     "stamp": "Gemergt",
@@ -4943,7 +4944,27 @@
       "costPerItemSub": "Median pro gemergtem PR: Entwicklung, Prüfungen und Nacharbeit",
       "topItems": "Teuerste Aufgaben",
       "locked": "Ausgaben sieht der Kontoinhaber",
-      "openBudget": "Projektbudget"
+      "openBudget": "Projektbudget",
+      "byStage": "Nach Etappe der Aufgaben",
+      "byStageSub": "Für Nacharbeit: {{share}} der Aufgabenausgaben",
+      "noStages": "Im Zeitraum keine Ausgaben für Aufgaben",
+      "shared": "Weitere {{usd}} sind gemeinsame Ausgaben ohne Aufgabe: Slots, Chat, Audits",
+      "chartSubAtLeast": "mindestens {{total}} im Zeitraum",
+      "missing": {
+        "one": "{{n}} Lauf hat keine Kostendaten — die Summen hier sind Mindestwerte",
+        "few": "{{n}} Läufe haben keine Kostendaten — die Summen hier sind Mindestwerte",
+        "many": "{{n}} Läufe haben keine Kostendaten — die Summen hier sind Mindestwerte",
+        "other": "{{n}} Läufe haben keine Kostendaten — die Summen hier sind Mindestwerte"
+      },
+      "costPerItemMissing": {
+        "one": "{{n}} PR hat Läufe ohne Daten — der Median kann höher sein",
+        "few": "{{n}} PRs haben Läufe ohne Daten — der Median kann höher sein",
+        "many": "{{n}} PRs haben Läufe ohne Daten — der Median kann höher sein",
+        "other": "{{n}} PRs haben Läufe ohne Daten — der Median kann höher sein"
+      },
+      "atLeastShort": "≥ {{usd}}",
+      "atLeastAria": "mindestens {{usd}}",
+      "unknownAria": "Kosten unbekannt"
     },
     "capacity": {
       "title": "Kapazität",

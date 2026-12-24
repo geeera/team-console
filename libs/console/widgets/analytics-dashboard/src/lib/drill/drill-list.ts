@@ -89,7 +89,14 @@ import type { DrillRow } from './drill-rows';
     <ng-template #cells let-row>
       <span class="drow__key">{{ row.key }}</span>
       <span class="drow__title" dir="auto">{{ row.title }}</span>
-      <span class="drow__value">{{ row.value }}</span>
+      <span class="drow__value">
+        @if (row.value.spoken; as spoken) {
+          <span aria-hidden="true">{{ row.value.text }}</span
+          ><span class="tc-sr-only">{{ spoken }}</span>
+        } @else {
+          {{ row.value.text }}
+        }
+      </span>
       @if (row.meta) {
         <span class="drow__meta" dir="auto">{{ row.meta }}</span>
       }

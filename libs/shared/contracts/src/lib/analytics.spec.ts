@@ -24,6 +24,7 @@ const ROW: AnalyticsRowDto = {
   rounds: null,
   firstQaApproved: null,
   cost: null,
+  costMissing: 0,
   stageHours: null,
   mergedAt: '2026-12-01T15:00:00.000Z',
   run: { id: '01JR0000000000000000000002', isLatest: true },

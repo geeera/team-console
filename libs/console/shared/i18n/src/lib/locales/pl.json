@@ -4834,7 +4834,8 @@
       "lead": "Do scalenia",
       "rework": "Zwroty po przeglądzie",
       "firstPass": "QA za pierwszym razem",
-      "open": "{{label}} {{value}}: pokaż, z czego składa się liczba"
+      "open": "{{label}} {{value}}: pokaż, z czego składa się liczba",
+      "spendAtLeast": "co najmniej {{value}}"
     },
     "srRanked": "Najwięcej: {{name}}, {{value}}.",
     "stamp": "Scalono",
@@ -4943,7 +4944,27 @@
       "costPerItemSub": "Mediana na scalony PR: programowanie, kontrole i poprawki",
       "topItems": "Najdroższe zadania",
       "locked": "Wydatki widzi właściciel konta",
-      "openBudget": "Budżet projektu"
+      "openBudget": "Budżet projektu",
+      "byStage": "Według etapu zadań",
+      "byStageSub": "Na poprawki: {{share}} wydatków na zadania",
+      "noStages": "Brak wydatków na zadania w tym okresie",
+      "shared": "Kolejne {{usd}} to wspólne wydatki bez zadania: sloty, czat, audyty",
+      "chartSubAtLeast": "co najmniej {{total}} w tym okresie",
+      "missing": {
+        "one": "{{n}} uruchomienie nie ma danych o koszcie — sumy to wartości minimalne",
+        "few": "{{n}} uruchomienia nie mają danych o koszcie — sumy to wartości minimalne",
+        "many": "{{n}} uruchomień nie ma danych o koszcie — sumy to wartości minimalne",
+        "other": "{{n}} uruchomienia nie ma danych o koszcie — sumy to wartości minimalne"
+      },
+      "costPerItemMissing": {
+        "one": "{{n}} PR ma uruchomienia bez danych — mediana może być wyższa",
+        "few": "{{n}} PR mają uruchomienia bez danych — mediana może być wyższa",
+        "many": "{{n}} PR ma uruchomienia bez danych — mediana może być wyższa",
+        "other": "{{n}} PR ma uruchomienia bez danych — mediana może być wyższa"
+      },
+      "atLeastShort": "≥ {{usd}}",
+      "atLeastAria": "co najmniej {{usd}}",
+      "unknownAria": "koszt nieznany"
     },
     "capacity": {
       "title": "Moc przerobowa",

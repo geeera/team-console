@@ -4834,7 +4834,8 @@
       "lead": "Hasta la fusión",
       "rework": "Devueltos tras revisión",
       "firstPass": "QA a la primera",
-      "open": "{{label}} {{value}}: ver de qué se compone la cifra"
+      "open": "{{label}} {{value}}: ver de qué se compone la cifra",
+      "spendAtLeast": "al menos {{value}}"
     },
     "srRanked": "El valor más alto: {{name}}, {{value}}.",
     "stamp": "Fusionado",
@@ -4943,7 +4944,27 @@
       "costPerItemSub": "Mediana por PR fusionado: desarrollo, revisiones y retrabajo",
       "topItems": "Tareas más caras",
       "locked": "El gasto lo ve el titular de la cuenta",
-      "openBudget": "Presupuesto del proyecto"
+      "openBudget": "Presupuesto del proyecto",
+      "byStage": "Por etapa de las tareas",
+      "byStageSub": "En correcciones: {{share}} del gasto en tareas",
+      "noStages": "No hay gasto en tareas en el periodo",
+      "shared": "Otros {{usd}} son gasto común sin tarea: slots, chat, auditorías",
+      "chartSubAtLeast": "al menos {{total}} en el periodo",
+      "missing": {
+        "one": "{{n}} ejecución no tiene datos de coste: las sumas son valores mínimos",
+        "few": "{{n}} ejecuciones no tienen datos de coste: las sumas son valores mínimos",
+        "many": "{{n}} ejecuciones no tienen datos de coste: las sumas son valores mínimos",
+        "other": "{{n}} ejecuciones no tienen datos de coste: las sumas son valores mínimos"
+      },
+      "costPerItemMissing": {
+        "one": "{{n}} PR tiene ejecuciones sin datos: la mediana puede ser mayor",
+        "few": "{{n}} PR tienen ejecuciones sin datos: la mediana puede ser mayor",
+        "many": "{{n}} PR tienen ejecuciones sin datos: la mediana puede ser mayor",
+        "other": "{{n}} PR tienen ejecuciones sin datos: la mediana puede ser mayor"
+      },
+      "atLeastShort": "≥ {{usd}}",
+      "atLeastAria": "al menos {{usd}}",
+      "unknownAria": "coste desconocido"
     },
     "capacity": {
       "title": "Capacidad",

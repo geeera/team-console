@@ -20,6 +20,7 @@
       "rounds": 1,
       "firstQaApproved": false,
       "cost": 5,
+      "costMissing": 0,
       "stageHours": {
         "wait": 21,
         "build": 11,

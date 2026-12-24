@@ -1,4 +1,4 @@
-import { daysOfHours, type KpiDelta, type KpiId } from '@console/entities/analytics';
+import { daysOfHours, type KpiDelta, type KpiId, type KpiTile } from '@console/entities/analytics';
 import { modelKeyOf } from '@console/entities/team-config';
 import { intlLocaleOf, localUsdOf, pluralKeyOf } from '@console/shared/i18n';
 import {
@@ -32,6 +32,12 @@ const RUNNER_RANK = /^r([1-9][0-9]*)$/;
 
 const isTeamModel = (value: string): value is TeamModel =>
   (MODEL_ALLOW_LIST as readonly string[]).includes(value);
+
+/** A figure whose glyph («≥», «—») is spoken as words; `null` reads as it is written. */
+export interface SpokenValue {
+  readonly text: string;
+  readonly spoken: string | null;
+}
 
 /**
  * Numbers, dates and deltas of the analytics page in the reader's language (#783 S3). Bucket edges are local
@@ -76,6 +82,20 @@ export class AnalyticsFormat {
   /** Money with cents, for one item or a median («9,40 $»). */
   usdCents(value: number): string {
     return localUsdOf(Math.round(value * 100) / 100, this.lang);
+  }
+
+  /** What a row cost: a floor or «—» when jobs reported none (#1562), with the words a screen reader gets for the sign. */
+  cost(usd: number | null, missing: number): SpokenValue {
+    if (usd === null) {
+      return { text: '—', spoken: missing > 0 ? this.t('analytics.spend.unknownAria') : null };
+    }
+    const value = this.usdCents(usd);
+    return missing > 0
+      ? {
+          text: this.t('analytics.spend.atLeastShort', { usd: value }),
+          spoken: this.t('analytics.spend.atLeastAria', { usd: value }),
+        }
+      : { text: value, spoken: null };
   }
 
   /** «14 мин». */
@@ -150,14 +170,14 @@ export class AnalyticsFormat {
   }
 
   /** The tile's number; `null` (nothing measured) is a dash, and `progress` < 1 is the count-up on arrival. */
-  kpiValue(id: KpiId, value: number | null, progress = 1): string {
+  kpiValue({ id, value, isFloor }: Pick<KpiTile, 'id' | 'value' | 'isFloor'>, progress = 1): string {
     if (value === null) {
       return '—';
     }
     const shown = value * progress;
     switch (id) {
       case 'spend':
-        return this.usd(shown);
+        return isFloor ? this.t('analytics.kpi.spendAtLeast', { value: this.usd(shown) }) : this.usd(shown);
       case 'merged':
         return this.number(Math.round(shown));
       case 'lead':

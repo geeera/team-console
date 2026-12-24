@@ -1,7 +1,8 @@
 import type { JobModelUsage, TokenCounts } from '@shared/contracts';
 import type { TaskCostFacts, TaskCostJob } from '@worker/db';
 import { sum } from './stats';
-import { centsAddingUp, costStagesOf, taskCostOf } from './task-cost';
+import { costStagesOf } from './cost-stages';
+import { centsAddingUp, taskCostOf } from './task-cost';
 
 const NO_TOKENS: TokenCounts = { input: null, output: null, cacheRead: null, cacheWrite: null };
 const HEAD_1 = 'a'.repeat(40);

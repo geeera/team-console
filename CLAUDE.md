@@ -159,6 +159,8 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   from `RunnerLimitsRepo.weeklyShareOf`; NULL is unknown (no start reading within the hour, a reset), and only the cost route sends it.
   The console words it in one place, `@console/features/cost-breakdown` (`CostLoader` provided by the widget, `costViewOf`
   the pure copy rules); two runners' shares are never added, and a share under 1 % is only «меньше 1 %».
+  Analytics sums the same stages over the period (`byStage`, `costStagesOf`), counts unreported jobs (`missingJobs`,
+  `partialPrs`, a row's `costMissing`), and names a task once in `topItems`, at its cost over all its merged PRs.
 - Files (#1555 slice 1, ADR 0016, threat model `docs/security/1555-file-attachments.md`, migration 0071;
   `AttachmentsRepo` the only reader and writer of `attachments`, `attachment_links`, `attachment_purges`,
   `attachment_usage`, `attachment_job_usage`, `attachment_sweeps`; `attachment_account_bytes` written by 0071's triggers alone): bytes in a private R2 bucket (`FILES?: R2Bucket`, absent → limits

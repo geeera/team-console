@@ -4834,7 +4834,8 @@
       "lead": "Até a mesclagem",
       "rework": "Devolvidos após revisão",
       "firstPass": "QA de primeira",
-      "open": "{{label}} {{value}}: ver do que este número é feito"
+      "open": "{{label}} {{value}}: ver do que este número é feito",
+      "spendAtLeast": "pelo menos {{value}}"
     },
     "srRanked": "Maior valor: {{name}}, {{value}}.",
     "stamp": "Mesclado",
@@ -4943,7 +4944,27 @@
       "costPerItemSub": "Mediana por PR mesclado: desenvolvimento, verificações e retrabalho",
       "topItems": "Tarefas mais caras",
       "locked": "Os gastos ficam visíveis para o dono da conta",
-      "openBudget": "Orçamento do projeto"
+      "openBudget": "Orçamento do projeto",
+      "byStage": "Por etapa das tarefas",
+      "byStageSub": "Em retrabalho: {{share}} dos gastos com tarefas",
+      "noStages": "Sem gastos com tarefas no período",
+      "shared": "Outros {{usd}} são gastos comuns sem tarefa: slots, chat, auditorias",
+      "chartSubAtLeast": "pelo menos {{total}} no período",
+      "missing": {
+        "one": "{{n}} execução sem dados de custo — as somas aqui são valores mínimos",
+        "few": "{{n}} execuções sem dados de custo — as somas aqui são valores mínimos",
+        "many": "{{n}} execuções sem dados de custo — as somas aqui são valores mínimos",
+        "other": "{{n}} execuções sem dados de custo — as somas aqui são valores mínimos"
+      },
+      "costPerItemMissing": {
+        "one": "{{n}} PR tem execuções sem dados — a mediana pode ser maior",
+        "few": "{{n}} PRs têm execuções sem dados — a mediana pode ser maior",
+        "many": "{{n}} PRs têm execuções sem dados — a mediana pode ser maior",
+        "other": "{{n}} PRs têm execuções sem dados — a mediana pode ser maior"
+      },
+      "atLeastShort": "≥ {{usd}}",
+      "atLeastAria": "pelo menos {{usd}}",
+      "unknownAria": "custo desconhecido"
     },
     "capacity": {
       "title": "Capacidade",
