@@ -141,6 +141,54 @@ describe('TaskScreen', () => {
     expect(text).toContain('7 запусков');
   });
 
+  it('drops the cost at once when the task or the ownership changes, before the new reads answer (#1562)', async () => {
+    const cost: ProjectCostDto = {
+      usd: 12.4,
+      jobs: 7,
+      missing: 0,
+      running: 0,
+      byFamily: { build: 9.1, check: 3.3 },
+      pricing: 'api',
+      detail: null,
+    };
+    const { fixture, root, http } = setup(true, true);
+    await answerLoad(http, ITEM, [], cost);
+    const row = (): Element | null => root.querySelector('[data-testid="task-cost"]');
+    fixture.detectChanges();
+    expect(row()).not.toBeNull();
+
+    fixture.componentRef.setInput('ownsAccount', false);
+    fixture.detectChanges();
+    expect(row()).toBeNull();
+
+    fixture.componentRef.setInput('ownsAccount', true);
+    fixture.detectChanges();
+    http.expectOne((r) => r.url === `${BASE}/cost`).flush(cost);
+    await settle();
+    fixture.detectChanges();
+    expect(row()).not.toBeNull();
+
+    fixture.componentRef.setInput('number', 8);
+    fixture.detectChanges();
+    expect(row()).toBeNull();
+    http.match(() => true);
+  });
+
+  it('asks for no cost of a task left while its history was being read', async () => {
+    const { fixture, http } = setup(true, true);
+    http.expectOne(`${BASE}/items/7`).flush(ITEM);
+    http.expectOne(`${BASE}/sprints`).flush(SPRINTS);
+    await settle();
+    const history = http.match((r) => /\/(events|comments|decisions|asks|jobs)$/.test(r.url));
+    expect(history).toHaveLength(5);
+    fixture.componentRef.setInput('number', 8);
+    fixture.detectChanges();
+    history.forEach((read) => read.flush(null, { status: 500, statusText: 'x' }));
+    await settle();
+    http.expectNone((r) => r.url === `${BASE}/cost`);
+    http.match(() => true);
+  });
+
   it('never reads the cost for a member, so no row and no 403', async () => {
     const member = setup();
     await answerLoad(member.http, ITEM);

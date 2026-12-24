@@ -5606,7 +5606,8 @@
       "unknown": "parte do limite semanal desconhecida",
       "manyRunners": "parte do limite: por runner no detalhamento",
       "hint": "Uma estimativa: quanto o limite semanal do runner subiu durante as execuções da tarefa, dividido com as outras execuções simultâneas. Se a assinatura também foi usada fora do console nesse período ou pouco antes, a parte está alta demais.",
-      "unknownWhy": "Não têm parte as execuções anteriores a este recurso, as perdidas, os runners que não informam limites e as execuções durante as quais o limite semanal foi reiniciado."
+      "unknownWhy": "Não têm parte as execuções anteriores a este recurso, as perdidas, os runners que não informam limites e as execuções durante as quais o limite semanal foi reiniciado.",
+      "removedRunner": "Runner removido"
     },
     "running": {
       "one": "{{n}} execução em andamento — as somas ainda estão crescendo",
@@ -5627,7 +5628,8 @@
     },
     "sr": {
       "estimate": "aproximadamente"
-    }
+    },
+    "lessThan": "menos de {{value}}"
   },
   "decisions": {
     "title": "Decisões",

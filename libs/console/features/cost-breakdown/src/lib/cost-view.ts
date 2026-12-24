@@ -94,7 +94,7 @@ class CostWords {
     const format = (value: number, digits: number): string =>
       new Intl.NumberFormat(this.locale, { style: 'percent', maximumFractionDigits: digits }).format(value);
     if (share > 0 && share < 0.001) {
-      return `< ${format(0.001, 1)}`;
+      return this.t('cost.lessThan', { value: format(0.001, 1) });
     }
     return format(share, share < 0.1 ? 1 : 0);
   }
@@ -120,6 +120,10 @@ class CostWords {
   /** On a subscription the weekly limit is the real constraint, so a known share leads and the money follows. */
   private headline(): Pick<CostView, 'headline' | 'second'> {
     const { cost } = this;
+    if (cost.running > 0 && cost.usd === 0) {
+      // Nothing has reported yet: «0 $ пока» would read as free.
+      return { headline: this.plural('cost.running', cost.running), second: null };
+    }
     if (cost.running > 0) {
       return {
         headline: costTextOf(cost, this.lang, this.t),
@@ -154,7 +158,8 @@ class CostWords {
 
   private summary(): string {
     const { cost } = this;
-    const rework = cost.detail?.stages.find((row) => row.stage === 'rework')?.usd ?? 0;
+    const stage = cost.detail?.stages.find((row) => row.stage === 'rework');
+    const rework = stage?.usd ?? 0;
     const sprint = cost.detail?.sprint ?? null;
     if (sprint !== null) {
       const tasks = this.plural('cost.tasks', sprint.tasks);
@@ -163,7 +168,9 @@ class CostWords {
         : tasks;
     }
     return rework > 0
-      ? this.plural('cost.runsRework', cost.jobs, { usd: this.usd(rework) })
+      ? this.plural('cost.runsRework', cost.jobs, {
+          usd: this.floor(this.usd(rework), (stage?.missing ?? 0) > 0),
+        })
       : this.plural('cost.runs', cost.jobs);
   }
 
@@ -179,7 +186,8 @@ class CostWords {
       models: detail.models.map((row) => ({
         key: row.model ?? '',
         name: this.model(row.model),
-        value: this.usd(row.usd),
+        // A job without a cost names no model, so any row may miss it.
+        value: this.floor(this.usd(row.usd), cost.missing > 0),
         note: this.shareNote(row.usd),
         share: cost.usd > 0 ? row.usd / cost.usd : null,
       })),
@@ -267,15 +275,15 @@ class CostWords {
   private limit(limit: readonly CostLimitDto[]): NonNullable<CostBreakdownView['limit']> {
     return {
       rows: limit.flatMap((row, index): CostRow[] =>
-        row.share === null || row.runner === null
+        row.share === null
           ? []
           : [
               {
                 key: String(index),
-                name: row.runner,
+                name: row.runner ?? this.t('cost.limit.removedRunner', {}),
                 value: this.floor(
                   row.share < TINY_LIMIT_SHARE
-                    ? `< ${this.percent(TINY_LIMIT_SHARE)}`
+                    ? this.t('cost.lessThan', { value: this.percent(TINY_LIMIT_SHARE) })
                     : `≈ ${this.percent(row.share)}`,
                   row.unknown > 0,
                 ),

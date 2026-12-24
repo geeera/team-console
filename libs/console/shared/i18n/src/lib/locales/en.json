@@ -5606,7 +5606,8 @@
       "unknown": "share of the weekly limit unknown",
       "manyRunners": "limit share: per runner in the breakdown",
       "hint": "An estimate: how far the runner’s weekly limit rose while the task’s runs ran, shared with the other runs at the same time. If the subscription was also used outside the console then or shortly before, the share is too high.",
-      "unknownWhy": "There is no share for runs before this feature, lost runs, runners that do not report limits, or runs during which the weekly limit reset."
+      "unknownWhy": "There is no share for runs before this feature, lost runs, runners that do not report limits, or runs during which the weekly limit reset.",
+      "removedRunner": "Removed runner"
     },
     "running": {
       "one": "{{n}} run is in progress — the sums are still growing",
@@ -5627,7 +5628,8 @@
     },
     "sr": {
       "estimate": "about"
-    }
+    },
+    "lessThan": "under {{value}}"
   },
   "decisions": {
     "title": "Decisions",

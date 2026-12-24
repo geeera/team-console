@@ -5606,7 +5606,8 @@
       "unknown": "Anteil am Wochenlimit unbekannt",
       "manyRunners": "Limitanteil: je Runner in der Aufschlüsselung",
       "hint": "Eine Schätzung: wie stark das Wochenlimit des Runners stieg, während die Läufe der Aufgabe liefen, geteilt mit den gleichzeitigen Läufen. Wurde das Abo dabei oder kurz davor auch außerhalb der Konsole genutzt, ist der Anteil zu hoch.",
-      "unknownWhy": "Keinen Anteil haben Läufe vor dieser Funktion, verlorene Läufe, Runner ohne Limitmeldung und Läufe, während derer das Wochenlimit zurückgesetzt wurde."
+      "unknownWhy": "Keinen Anteil haben Läufe vor dieser Funktion, verlorene Läufe, Runner ohne Limitmeldung und Läufe, während derer das Wochenlimit zurückgesetzt wurde.",
+      "removedRunner": "Entfernter Runner"
     },
     "running": {
       "one": "{{n}} Lauf ist in Arbeit — die Summen steigen noch",
@@ -5627,7 +5628,8 @@
     },
     "sr": {
       "estimate": "ungefähr"
-    }
+    },
+    "lessThan": "unter {{value}}"
   },
   "decisions": {
     "title": "Entscheidungen",
