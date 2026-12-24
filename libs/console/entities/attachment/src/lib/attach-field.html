@@ -53,7 +53,9 @@
       } @case ('ready') {
       <span class="attach__state">{{ row.state.attachment.sizeBytes | localSize }}</span>
       } @case ('failed') {
-      <span class="attach__state attach__state--failed" data-testid="attach-reason">{{ failureText(row) }}</span>
+      <span class="attach__state attach__state--failed" data-testid="attach-reason"
+        >{{ failureText(row) }}</span
+      >
       } } }
     </span>
     @if (canRetry(row)) {

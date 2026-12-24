@@ -97,6 +97,8 @@
 @media (max-width: 519.98px) {
   .attach__rows {
     max-height: calc((var(--control-h-touch) + var(--space-6)) * 3);
+    /* Rows keep their height and scroll, instead of shrinking to fit. */
+    grid-auto-rows: max-content;
     overflow-y: auto;
     overscroll-behavior: contain;
   }

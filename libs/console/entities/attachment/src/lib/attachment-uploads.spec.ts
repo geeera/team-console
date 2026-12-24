@@ -1,11 +1,18 @@
 import type { AttachmentUploadDto } from '@shared/contracts';
 import { attachmentFixture, LIMITS_FIXTURE, uploadFixture } from './attachment.fixture';
-import { attachmentFailureOfKind, type AttachmentFailureKind, type AttachmentResult } from './attachment-failure';
+import {
+  attachmentFailureOfKind,
+  type AttachmentFailureKind,
+  type AttachmentResult,
+} from './attachment-failure';
 import { AttachmentUploads, PARALLEL_UPLOADS } from './attachment-uploads';
 import type { AttachmentsApi } from './attachments.api';
 
 const PART = 5_242_880;
-const no = (kind: AttachmentFailureKind, retryAfterSeconds: number | null = null): AttachmentResult<never> => ({
+const no = (
+  kind: AttachmentFailureKind,
+  retryAfterSeconds: number | null = null,
+): AttachmentResult<never> => ({
   ok: false,
   failure: attachmentFailureOfKind(kind, { retryAfterSeconds }),
 });

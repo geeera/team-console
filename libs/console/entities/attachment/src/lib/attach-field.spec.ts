@@ -168,9 +168,7 @@ describe('AttachField', () => {
     await fire(field, 'paste', {
       clipboardData: { files: [new File(['x'], 'image.png', { type: 'image/png' })] },
     });
-    expect(api.create.mock.calls[0]?.[1].name).toMatch(
-      /^Снимок экрана \d\d\.\d\d\.\d{4} \d\d-\d\d\.png$/,
-    );
+    expect(api.create.mock.calls[0]?.[1].name).toMatch(/^Снимок экрана \d\d\.\d\d\.\d{4} \d\d-\d\d\.png$/);
   });
 
   it('takes a drop over the form, and keeps the page when a file lands beside it', async () => {
@@ -199,7 +197,9 @@ describe('AttachField', () => {
     expect(one('attach-retry')).toBeNull();
     await pick(...Array.from({ length: 12 }, (_, n) => textFile(`${String(n)}.txt`)));
     expect(all('attach-row')).toHaveLength(10);
-    expect(one('attach-notice')?.textContent?.trim()).toBe('За один раз можно прикрепить не больше 10 файлов');
+    expect(one('attach-notice')?.textContent?.trim()).toBe(
+      'За один раз можно прикрепить не больше 10 файлов',
+    );
   });
 
   it('shows a dropped connection with a retry, and holds Send on it', async () => {

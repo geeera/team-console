@@ -56,64 +56,67 @@
 <ng-template tcSheetFooter>
   <div class="viewer__bar">
     @if (files().length > 1) {
-    <button
-      tc-icon-button
-      type="button"
-      data-testid="attachment-prev"
-      [attr.aria-label]="'attachments.viewer.prev' | transloco"
-      [attr.aria-disabled]="isFirst() ? 'true' : null"
-      (click)="prev()"
-    >
-      <tc-icon name="chevron-left" />
-    </button>
-    <span class="viewer__position" aria-live="polite" data-testid="attachment-position"
-      >{{ 'attachments.viewer.position' | transloco: { i: index() + 1, n: files().length } }}</span
-    >
-    <button
-      tc-icon-button
-      type="button"
-      data-testid="attachment-next"
-      [attr.aria-label]="'attachments.viewer.next' | transloco"
-      [attr.aria-disabled]="isLast() ? 'true' : null"
-      (click)="next()"
-    >
-      <tc-icon name="chevron-right" />
-    </button>
+    <div class="viewer__group">
+      <button
+        tc-icon-button
+        type="button"
+        data-testid="attachment-prev"
+        [attr.aria-label]="'attachments.viewer.prev' | transloco"
+        [attr.aria-disabled]="isFirst() ? 'true' : null"
+        (click)="prev()"
+      >
+        <tc-icon name="chevron-left" />
+      </button>
+      <span class="viewer__position" aria-live="polite" data-testid="attachment-position"
+        >{{ 'attachments.viewer.position' | transloco: { i: index() + 1, n: files().length } }}</span
+      >
+      <button
+        tc-icon-button
+        type="button"
+        data-testid="attachment-next"
+        [attr.aria-label]="'attachments.viewer.next' | transloco"
+        [attr.aria-disabled]="isLast() ? 'true' : null"
+        (click)="next()"
+      >
+        <tc-icon name="chevron-right" />
+      </button>
+    </div>
     }
-    <span class="viewer__spacer"></span>
-    @if (isImage() && loaded()) {
-    <button
-      tc-button
-      size="sm"
-      variant="quiet"
-      type="button"
-      data-testid="attachment-zoom"
-      [attr.aria-pressed]="zoomed()"
-      (click)="toggleZoom()"
-    >
-      {{ (zoomed() ? 'attachments.viewer.zoomOut' : 'attachments.viewer.zoomIn') | transloco }}
-    </button>
-    } @if (trouble() !== 'gone') {
-    <a
-      tc-button
-      size="sm"
-      data-testid="attachment-save"
-      [href]="downloadUrl()"
-      [attr.download]="current()?.name"
-    >
-      {{ 'attachments.file.download' | transloco }}
-    </a>
-    } @if (data.canRemove) {
-    <button
-      tc-button
-      size="sm"
-      variant="danger"
-      type="button"
-      data-testid="attachment-remove"
-      (click)="remove()"
-    >
-      {{ 'attachments.file.delete' | transloco }}
-    </button>
-    }
+    <div class="viewer__group viewer__group--end">
+      @if (isImage() && loaded()) {
+      <button
+        tc-button
+        size="sm"
+        variant="quiet"
+        type="button"
+        data-testid="attachment-zoom"
+        [attr.aria-pressed]="zoomed()"
+        (click)="toggleZoom()"
+      >
+        {{ (zoomed() ? 'attachments.viewer.zoomOut' : 'attachments.viewer.zoomIn') | transloco }}
+      </button>
+      } @if (trouble() !== 'gone') {
+      <a
+        tc-button
+        size="sm"
+        data-testid="attachment-save"
+        [href]="downloadUrl()"
+        [attr.download]="current()?.name"
+      >
+        {{ 'attachments.file.download' | transloco }}
+      </a>
+      } @if (data.canRemove) {
+      <button
+        tc-button
+        size="sm"
+        variant="quiet"
+        type="button"
+        data-testid="attachment-remove"
+        (click)="remove()"
+      >
+        {{ 'attachments.file.delete' | transloco }}
+      </button>
+      }
+    </div>
   </div>
 </ng-template>

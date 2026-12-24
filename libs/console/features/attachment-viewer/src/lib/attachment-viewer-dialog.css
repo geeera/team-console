@@ -92,6 +92,13 @@
   font-size: var(--fs-sm);
 }
 
-.viewer__spacer {
-  flex: 1;
+/* On a phone the two groups wrap whole: turning above, actions below. */
+.viewer__group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.viewer__group--end {
+  margin-left: auto;
 }

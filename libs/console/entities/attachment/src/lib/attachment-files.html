@@ -1,5 +1,10 @@
 @if (media().length > 0) {
-<ul #grid class="files__grid" data-testid="attachment-grid" [attr.aria-label]="'attachments.file.group' | transloco">
+<ul
+  #grid
+  class="files__grid"
+  data-testid="attachment-grid"
+  [attr.aria-label]="'attachments.file.group' | transloco"
+>
   @for (file of shown(); track file.id) {
   <li>
     @if (lookOf(file) === 'video') {
@@ -56,9 +61,15 @@
   }
 </ul>
 } @if (isBudgetSpent()) {
-<p class="files__note" role="status" data-testid="attachment-budget">{{ 'attachments.file.budget' | transloco }}</p>
+<p class="files__note" role="status" data-testid="attachment-budget">
+  {{ 'attachments.file.budget' | transloco }}
+</p>
 } @if (others().length > 0) {
-<ul class="files__rows" data-testid="attachment-rows" [attr.aria-label]="'attachments.file.group' | transloco">
+<ul
+  class="files__rows"
+  data-testid="attachment-rows"
+  [attr.aria-label]="'attachments.file.group' | transloco"
+>
   @for (file of others(); track file.id) {
   <li class="files__row">
     <a

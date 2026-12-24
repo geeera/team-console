@@ -1,5 +1,12 @@
 import { attachmentFixture } from './attachment.fixture';
-import { guessedLookOf, isViewable, lookOf, namePiecesOf, pastedNameOf, uploadNameOf } from './attachment-file';
+import {
+  guessedLookOf,
+  isViewable,
+  lookOf,
+  namePiecesOf,
+  pastedNameOf,
+  uploadNameOf,
+} from './attachment-file';
 
 describe('attachment files', () => {
   it('previews only the contract’s inline types, whatever the kind says', () => {
@@ -14,7 +21,10 @@ describe('attachment files', () => {
 
   it('keeps the end of a long name', () => {
     expect(namePiecesOf('short.png')).toEqual({ head: 'short.png', tail: '' });
-    expect(namePiecesOf('a very long file name.docx')).toEqual({ head: 'a very long file n', tail: 'ame.docx' });
+    expect(namePiecesOf('a very long file name.docx')).toEqual({
+      head: 'a very long file n',
+      tail: 'ame.docx',
+    });
     expect(namePiecesOf(`${'😀'.repeat(20)}.png`).tail).toBe(`${'😀'.repeat(4)}.png`);
   });
 

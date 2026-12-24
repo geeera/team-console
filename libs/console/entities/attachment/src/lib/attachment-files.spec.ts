@@ -9,8 +9,14 @@ import { AttachmentRemoval, deletedByOwner } from './attachment-removal';
 import { AttachmentsApi } from './attachments.api';
 
 const id = (n: number): string => `01KD00000000000000000000${String(n).padStart(2, '0')}`;
-const picture = (n: number): AttachmentDto => attachmentFixture({ id: id(n), name: `photo-${String(n)}.jpg` });
-const REPORT = attachmentFixture({ id: id(90), name: 'report.pdf', mediaType: 'application/pdf', kind: 'pdf' });
+const picture = (n: number): AttachmentDto =>
+  attachmentFixture({ id: id(n), name: `photo-${String(n)}.jpg` });
+const REPORT = attachmentFixture({
+  id: id(90),
+  name: 'report.pdf',
+  mediaType: 'application/pdf',
+  kind: 'pdf',
+});
 
 function setup(files: readonly AttachmentDto[], canRemove = false) {
   const api = {

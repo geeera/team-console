@@ -75,22 +75,18 @@ describe('AttachmentsApi', () => {
   it('carries the numbers a reason needs', async () => {
     const { api, http } = setup();
     const created = api.create('team-console', { name: 'a', sizeBytes: 1, clientKey: 'k' });
-    http
-      .expectOne(BASE)
-      .flush(problem('attachment-quota', 413, { usedBytes: 1900, limitBytes: 2000 }), {
-        status: 413,
-        statusText: 'x',
-      });
+    http.expectOne(BASE).flush(problem('attachment-quota', 413, { usedBytes: 1900, limitBytes: 2000 }), {
+      status: 413,
+      statusText: 'x',
+    });
     expect(await created).toMatchObject({ failure: { kind: 'quota', usedBytes: 1900, limitBytes: 2000 } });
 
     const again = api.create('team-console', { name: 'a', sizeBytes: 1, clientKey: 'k' });
-    http
-      .expectOne(BASE)
-      .flush(problem('attachment-rate', 429), {
-        status: 429,
-        statusText: 'x',
-        headers: { 'Retry-After': '720' },
-      });
+    http.expectOne(BASE).flush(problem('attachment-rate', 429), {
+      status: 429,
+      statusText: 'x',
+      headers: { 'Retry-After': '720' },
+    });
     expect(await again).toMatchObject({ failure: { kind: 'rate', retryAfterSeconds: 720 } });
   });
 
