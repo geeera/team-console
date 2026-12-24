@@ -625,7 +625,7 @@ describe('SprintBoard', () => {
       expect(block.querySelector('.tc-state-block__title')?.textContent?.trim()).toBe(
         'Журнал прогонов недоступен',
       );
-      expect(block.querySelector('.tc-state-block__description')?.textContent).toContain('«Команды»');
+      expect(block.querySelector('.tc-state-block__description')?.textContent).toContain('«Действия»');
       // Not the empty kind's check: the same question mark as an unknown run.
       const unknownGlyph = TestBed.createComponent(Icon);
       unknownGlyph.componentRef.setInput('name', 'question');

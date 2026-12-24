@@ -558,10 +558,10 @@ describe('OverviewPage', () => {
         ['broken', 'Broken'],
       ] as const) {
         const button = commandsFor(root, slug);
-        expect(button.getAttribute('aria-label')).toBe(`Команды проекта ${name}`);
+        expect(button.getAttribute('aria-label')).toBe(`Действия проекта ${name}`);
         expect(button.getAttribute('aria-keyshortcuts')).toBe('K');
         expect(button.getAttribute('aria-expanded')).toBe('false');
-        expect(button.textContent).toContain('Команды');
+        expect(button.textContent).toContain('Действия');
         // Never inside the link: a link holds no button.
         expect(button.closest('a')).toBeNull();
         expect(button.closest(`[data-card-slug="${slug}"]`)).not.toBeNull();
@@ -573,7 +573,7 @@ describe('OverviewPage', () => {
       commandsFor(root, 'alpha').click();
       await fixture.whenStable();
       expect(http.match('/api/v1/projects/alpha/team/status').length).toBe(1);
-      expect(pane(root)?.getAttribute('aria-label')).toBe('Команды · Alpha');
+      expect(pane(root)?.getAttribute('aria-label')).toBe('Действия · Alpha');
       expect(pane(root)?.querySelector('tc-commands-panel')).not.toBeNull();
       expect(commandsFor(root, 'alpha').getAttribute('aria-expanded')).toBe('true');
       expect(commandsFor(root, 'alpha').getAttribute('aria-controls')).toBe('tc-overview-commands');
@@ -582,7 +582,7 @@ describe('OverviewPage', () => {
       commandsFor(root, 'quiet').click();
       await fixture.whenStable();
       expect(http.match('/api/v1/projects/quiet/team/status').length).toBe(1);
-      expect(pane(root)?.getAttribute('aria-label')).toBe('Команды · Quiet');
+      expect(pane(root)?.getAttribute('aria-label')).toBe('Действия · Quiet');
       expect(commandsFor(root, 'alpha').getAttribute('aria-expanded')).toBe('false');
 
       (pane(root)?.querySelector('.cp__close') as HTMLButtonElement).click();
@@ -597,7 +597,7 @@ describe('OverviewPage', () => {
       link.focus();
       key(link, { key: 'k', code: 'KeyK' });
       await fixture.whenStable();
-      expect(pane(root)?.getAttribute('aria-label')).toBe('Команды · Quiet');
+      expect(pane(root)?.getAttribute('aria-label')).toBe('Действия · Quiet');
 
       const title = pane(root)?.querySelector('.cp__title') as HTMLElement;
       key(title, { key: 'л', code: 'KeyK' });
@@ -635,7 +635,7 @@ describe('OverviewPage', () => {
       button.click();
       expect(http.match('/api/v1/projects/alpha/team/status').length).toBe(1);
       expect(sheet.open).toHaveBeenCalledWith(CommandsSheet, {
-        title: 'Команды · Alpha',
+        title: 'Действия · Alpha',
         data: { slug: 'alpha', name: 'Alpha', repo: 'geeera/alpha' },
       });
       key(tile(root, 'alpha'), { key: 'k', code: 'KeyK' });

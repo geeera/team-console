@@ -614,7 +614,7 @@
       "empty": "Noch keine Läufe",
       "log": "Ganzes Lauf-Protokoll",
       "unavailable": "Lauf-Protokoll nicht verfügbar",
-      "unavailableHint": "Das Lauf-Protokoll konnte nicht gelesen werden, oder jemand außerhalb des Teams hat es angelegt. Laden Sie das Board später neu oder prüfen Sie das Lauf-Protokoll im Bereich „Befehle“.",
+      "unavailableHint": "Das Lauf-Protokoll konnte nicht gelesen werden, oder jemand außerhalb des Teams hat es angelegt. Laden Sie das Board später neu oder prüfen Sie das Lauf-Protokoll im Bereich „Aktionen“.",
       "githubLog": "GitHub-Lauf-Protokoll",
       "githubLogHint": "Geplante Routine-Läufe, wie das Plugin sie protokolliert hat. Aus der Konsole gestartete Jobs stehen oben."
     },

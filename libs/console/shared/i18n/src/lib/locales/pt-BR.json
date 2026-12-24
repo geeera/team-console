@@ -614,7 +614,7 @@
       "empty": "Nenhuma execução ainda",
       "log": "Registro completo de execuções",
       "unavailable": "Registro de execuções indisponível",
-      "unavailableHint": "Não foi possível ler o registro de execuções, ou alguém de fora da equipe o abriu. Recarregue o quadro mais tarde ou confira o registro no painel Comandos.",
+      "unavailableHint": "Não foi possível ler o registro de execuções, ou alguém de fora da equipe o abriu. Recarregue o quadro mais tarde ou confira o registro no painel Ações.",
       "githubLog": "Registro de execuções do GitHub",
       "githubLogHint": "Execuções agendadas de rotinas, como o plugin as registrou. Os jobs iniciados pelo console estão acima."
     },

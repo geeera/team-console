@@ -614,7 +614,7 @@
       "empty": "Brak przebiegów",
       "log": "Pełny dziennik przebiegów",
       "unavailable": "Dziennik przebiegów niedostępny",
-      "unavailableHint": "Nie udało się odczytać dziennika albo otworzyła go osoba spoza zespołu. Tablicę można odświeżyć później lub sprawdzić dziennik w panelu „Polecenia”.",
+      "unavailableHint": "Nie udało się odczytać dziennika albo otworzyła go osoba spoza zespołu. Tablicę można odświeżyć później lub sprawdzić dziennik w panelu „Działania”.",
       "githubLog": "Dziennik przebiegów GitHub",
       "githubLogHint": "Przebiegi rutyn według harmonogramu, tak jak zapisała je wtyczka. Joby uruchomione z konsoli są wyżej."
     },

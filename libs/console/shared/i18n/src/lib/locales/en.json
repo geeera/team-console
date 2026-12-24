@@ -614,7 +614,7 @@
       "empty": "No runs yet",
       "log": "Full run log",
       "unavailable": "Run log unavailable",
-      "unavailableHint": "The run log couldn't be read, or someone outside the team opened it. Reload the board later, or check the run log in the Commands panel.",
+      "unavailableHint": "The run log couldn't be read, or someone outside the team opened it. Reload the board later, or check the run log in the Actions panel.",
       "githubLog": "GitHub run log",
       "githubLogHint": "Scheduled routine runs, as the plugin logged them. Jobs started from the console are above."
     },

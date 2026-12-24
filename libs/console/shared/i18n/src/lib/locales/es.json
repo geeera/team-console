@@ -614,7 +614,7 @@
       "empty": "Aún no hay ejecuciones",
       "log": "Registro completo",
       "unavailable": "Registro no disponible",
-      "unavailableHint": "No se pudo leer el registro o lo abrió alguien ajeno al equipo. Actualice el tablero más tarde o revise el registro en el panel «Comandos».",
+      "unavailableHint": "No se pudo leer el registro o lo abrió alguien ajeno al equipo. Actualice el tablero más tarde o revise el registro en el panel «Acciones».",
       "githubLog": "Registro de GitHub",
       "githubLogHint": "Ejecuciones programadas de rutinas, tal como las registró el plugin. Los jobs iniciados desde la consola están más arriba."
     },

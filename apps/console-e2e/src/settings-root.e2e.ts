@@ -77,8 +77,18 @@ for (const [width, project] of [
     // unchanged — the console group (#750, operator only) is last on both.
     expect(headings.map((heading) => heading.text)).toEqual(
       width === 390
-        ? [ru('settings.groups.device'), ru('settings.groups.connections'), ru('settings.groups.console')]
-        : [ru('settings.groups.connections'), ru('settings.groups.device'), ru('settings.groups.console')],
+        ? [
+            ru('settings.projects.title'),
+            ru('settings.groups.device'),
+            ru('settings.groups.connections'),
+            ru('settings.groups.console'),
+          ]
+        : [
+            ru('settings.projects.title'),
+            ru('settings.groups.connections'),
+            ru('settings.groups.device'),
+            ru('settings.groups.console'),
+          ],
     );
     for (const heading of headings) {
       if (heading.fontSize > kicker) {
@@ -107,6 +117,11 @@ for (const [width, project] of [
     await expect(page.getByTestId('runners-entry').getByRole('link')).toHaveAttribute(
       'href',
       '/settings/runners',
+    );
+    // #1547 P1-4: the Projects group leads to the project's own settings/budget hub.
+    await expect(page.getByTestId('project-entry').getByRole('link')).toHaveAttribute(
+      'href',
+      '/settings/projects/team-console',
     );
     await expect(page.getByTestId('env-entry').getByRole('link')).toHaveAttribute(
       'href',
