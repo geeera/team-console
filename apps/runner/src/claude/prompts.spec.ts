@@ -117,6 +117,8 @@ describe('the vendored pm-chat skill against the chat allow-list (#1553)', () =>
       ['CH', '.claude/product-team/scripts/chat'],
       ['B', '.claude/product-team/scripts/backlog'],
     ]);
+    // A command spelled by its path instead of an alias would slip past the checks below.
+    expect(skill.match(/product-team\/scripts\//g)).toHaveLength(2);
   });
 
   it('names no command the runner refuses', () => {
@@ -124,7 +126,10 @@ describe('the vendored pm-chat skill against the chat allow-list (#1553)', () =>
       allowed.some(
         (rule) =>
           command === rule.command ||
-          (rule.anyArguments === true && command.startsWith(`${rule.command} `)) ||
+          // Arguments only: a chained or piped part is its own command to the CLI.
+          (rule.anyArguments === true &&
+            command.startsWith(`${rule.command} `) &&
+            !/[;|&<>$`]/.test(command)) ||
           // The one command with a here-document: the CLI admits it only with a quoted word, which expands nothing.
           command === `${rule.command} <<'REPLY'` ||
           // Prose may name the subcommand alone (`CH reply`).
