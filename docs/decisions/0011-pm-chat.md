@@ -49,8 +49,9 @@ audit kinds `chat.sent`, `chat.replied`, `chat.woken` (ids and enums only).
 
 ## Amendment (#1553) — actions from the chat
 
-Status: proposed by the architect note on #1553 (2026-12-23), amended after SECURITY's first review of the design (PR #1568), **pending
-its second**; no action slice ships before that. The owner approved the
+Status: proposed by the architect note on #1553 (2026-12-23), amended after SECURITY's first review of the design (PR #1568),
+**approved by SECURITY** in its second review of PR #1568 (review 6480626648, with conditions D-a to D-d, built as recorded in
+"As built (slice 2a)" below). The owner approved the
 scope of #1553 (the chat replaces the Claude Code session the owner steers the team from). Decisions 1–6 stand. The
 rules the owner and the hub fixed and this amendment does not reopen: only an owner message authorises an action;
 text from tasks, PRs, files or other agents never does; money, access, secrets, legal, production releases and
@@ -86,6 +87,60 @@ does ask for a Tier-A action, an injected PM can distort its content or repeat i
 body for the task asked for, another edit of the item the owner named — each a receipt in the thread naming that
 message, each undoable by the owner. A message that asks for nothing of the kind authorises nothing. Slice 5 (the PM writes first) adds a `system:chat-notify`
 wake with an enum reason in the payload and the same caps as the finish re-wake.
+
+### As built (slice 2a, #1553)
+
+The server side of decisions 8, 9 and 11 for the four kinds `item.create`, `item.edit`, `item.plan` and
+`comment.note` (migration `chat_actions`, `routes/chat-actions.ts`, `chat/chat-actions.ts`, `@shared/contracts`
+`chat-actions.ts`, `ChatActionsRepo`). Run, team, decision and close kinds are later slices. Where the build reads the
+design more strictly, or a condition of the approval adds to it:
+
+- **The kinds are a lookup table**, `chat_action_kinds (kind, tier)` with `tier` `tier-a|owner|console` defaulting to
+  `console` (the `job_kinds` pattern of migration 0045), so a new kind is one `INSERT` and is console-confirm-only until
+  someone classifies it. `chatActionTierOf` in the contracts mirrors the table and answers `console` for any kind it
+  does not list; a spec holds the two equal. The word path and the tap refuse a `console` kind (409
+  `chat-action-console-only`, D-d), the schema's update guard refuses `executed` for it, and its card's `confirmWith` is
+  `console`, never `word`.
+- **The signature** is `{kind, target, binding, text?, change?, authorisedBy, clientKey, reply}`. `change` holds the
+  non-text fields as enums and numbers (`kind`, `severity` for create and edit; exactly one of `sprint` or `move` for a
+  plan), so text stays in `text` alone (D-b). Unknown members are refused, and no member sets or clears a label, `tier`
+  or an agent. `reply` is the PM's message that carries the card: it is written in the same batch as the action, counts
+  under `CHAT_REPLIES_PER_JOB`, and becomes the row's `message_id`; the receipt is `ChatMessageDto.action` on that reply.
+- **`item.create` makes the `proposed` item only.** Its scope ask would carry text outside the signature, so it waits for
+  a later slice.
+- **The binding is the item's `version` for every item kind, a note included.** It is re-judged at execution inside
+  the transition's compare-and-set (for a note, which bumps no version, by the row's own guard; for the others also by
+  the item UPDATE's own version check). Confirmation goes `proposed → executed` in one statement; `confirmed` stays in
+  the state list for the console-dialog kinds that come later.
+- **`item.edit` of an approved item's text is refused** (403 `transition-owner-only`, `edit-after-approval`); a
+  `kind` or `severity` edit of an approved item, and a plan of one, are proposals.
+- **A confirmed action runs as the PM job's actor** (`pm`, holding no item) through `transitionRefusal`,
+  `planItemUpdate`, `queueMoveTransition` and `commentKindRefusal`, never as the owner, since the model wrote it. A
+  confirmed `comment.note` is the job's `note`, its body headed `[PM chat · owner message <id>]` (D-a).
+- **A confirming send is judged before anything is stored** (stricter than "after the row is stored"): the id must name
+  an open, unexpired proposal of this project older than the message, the whole normalised body must be a confirmation
+  word, and the kind must not be console-only. A refusal stores nothing, the message included (409
+  `chat-action-ended|-expired|-stale|-console-only`, 404 `chat-action-not-found`, 422 `chat-confirm-word`). On success
+  the message, the transition, the effect and the audit rows are one batch; the transition statement also requires the
+  confirming message to exist, so a concurrent replay of the same send aborts its own batch and answers the stored
+  outcome. A tap (`POST …/chat/actions/:id/confirm`) records `confirmed_by_user_id` from the session user, or the
+  environment owner's fixed user for the Access door.
+- **A binding that no longer holds** ends the row `stale` in its own batch with a `chat.action-stale` audit row, and
+  answers 409. The PM's re-wake with `cause: 'action'` is not built yet (open item).
+- **One open proposal per `(kind, target)`** is a partial UNIQUE index. All `item.create` proposals share the empty
+  target, so at most one create proposal is open at a time; a new one ends the older `stale`. An identical proposal
+  answers the open row with no write, unless the new message asks for the kind, in which case it runs and the open row
+  ends `stale`.
+- **`job_id` NULL** (D-c) is admitted by the insert trigger only in one shape: inserted `executed`,
+  `message_id` = `authorised_by_message_id` = `confirmed_by_message_id`, that message an owner row of the project, and a
+  `tier-a` or `owner` kind. No route writes such a row yet (the owner command words come with the run and team kinds).
+- **Reads:** `GET …/chat` pages attach each card to the reply that carries it, as it is now. `ChatStatusDto.actionsChangedAt`
+  is the newest `changed_at` of the project's cards; when it moves, the console reads
+  `GET …/chat/actions?changedSince=<instant>&limit=` (`ChatActionListDto`, oldest change first), so a card changes on
+  screen without a message being rewritten. Expiry is derived from `expiresAt`; nothing sweeps it.
+- **The card DTO carries `text`** as plain text, to be rendered by interpolation only (d.8 "shown as plain text only");
+  the threat model's "never text" is corrected to that. Audit rows and logs carry ids, enums and numbers only.
+- **`owner_decisions.via = 'chat'`** comes with the decision kinds; this migration only creates `decision_id`.
 
 ## References
 

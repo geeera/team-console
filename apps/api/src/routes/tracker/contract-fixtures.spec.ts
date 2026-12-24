@@ -4,6 +4,11 @@ import cancelNotCancellable from '../../../fixtures/tracker/cancel.not-cancellab
 import cancelOwnerOnly from '../../../fixtures/tracker/cancel.owner-only.json';
 import chatReplyCreated from '../../../fixtures/tracker/chat.reply-created.json';
 import chatReplyRole from '../../../fixtures/tracker/chat.reply-role.json';
+import chatActionExecuted from '../../../fixtures/tracker/chat.action-executed.json';
+import chatActionProposed from '../../../fixtures/tracker/chat.action-proposed.json';
+import chatActionUnauthorised from '../../../fixtures/tracker/chat.action-unauthorised.json';
+import chatActions from '../../../fixtures/tracker/chat.actions.json';
+import chatKindRefused from '../../../fixtures/tracker/chat.kind-refused.json';
 import chatUnanswered from '../../../fixtures/tracker/chat.unanswered.json';
 import childrenCreated from '../../../fixtures/tracker/children.created.json';
 import childrenExists from '../../../fixtures/tracker/children.exists.json';
@@ -87,6 +92,7 @@ import {
   ORCHESTRATE_RUN_CHILDREN_MAX,
   OWNER_ACCOUNT_ID,
   TEAM_CONFIG_SCHEMA,
+  type ChatSendDto,
   type ClaimResponse,
 } from '@shared/contracts';
 import {
@@ -131,6 +137,8 @@ interface Fixture {
     readonly role: string;
     readonly items: readonly number[];
     readonly project?: string;
+    /** #1553: the job's kind, when it narrows the role (a `chat` job). */
+    readonly jobKind?: string;
   };
   readonly request: {
     readonly method: string;
@@ -156,6 +164,8 @@ type Setup = (project: SeededProject) => Promise<{
   readonly otherJobId?: string;
   /** #1172: the design revision a path's `{revision}` names. */
   readonly revision?: string;
+  /** #1553: the owner message a body's `{message}` names. */
+  readonly messageId?: string;
 } | void>;
 
 /** Pull request 57 open at a fixed head, and a claimed `slot-qa` job (the orchestrator) to request its reviews. */
@@ -198,20 +208,54 @@ const finishedJob = async (project: SeededProject): Promise<string> => {
  * #17: an owner message (which queues the project's `chat` job) and that job claimed by a runner serving the project
  * alone: what the plugin's `pm-chat` skill starts from.
  */
-const seedChatTurn: Setup = async (project) => {
-  const sent = await send('POST', `/api/v1/projects/${project.slug}/chat`, {
-    body: 'What is left in the sprint?',
-    clientKey: 'owner-0001',
-  });
-  if (sent.status !== 201) {
-    throw new Error(`sending a chat message answered ${String(sent.status)}`);
+const seedChatTurnSaying =
+  (message: string): Setup =>
+  async (project) => {
+    const sent = await send('POST', `/api/v1/projects/${project.slug}/chat`, {
+      body: message,
+      clientKey: 'owner-0001',
+    });
+    if (sent.status !== 201) {
+      throw new Error(`sending a chat message answered ${String(sent.status)}`);
+    }
+    const runner = await enrolRunner(OWNER_ACCOUNT_ID, { allowedProjects: [project.slug] });
+    const claimed = await sendAsRunner(runner, 'POST', '/api/v1/runner/jobs/claim', {});
+    if (claimed.status !== 200) {
+      throw new Error(`claiming the chat job answered ${String(claimed.status)}`);
+    }
+    return {
+      jobId: ((await claimed.json()) as ClaimResponse).job.id,
+      messageId: ((await sent.json()) as ChatSendDto).message.id,
+    };
+  };
+const seedChatTurn: Setup = seedChatTurnSaying('What is left in the sprint?');
+
+/** #1553: a chat turn whose owner message asks for an item, so the PM's `item.create` runs as a receipt. */
+const seedChatAsk: Setup = seedChatTurnSaying('Create a task: export the board to CSV');
+
+/** #1553: a chat turn with one open proposal, for the cards' read. */
+const seedChatProposal: Setup = async (project) => {
+  const seeded = (await seedChatTurn(project)) ?? {};
+  const written = await send(
+    'POST',
+    `/api/v1/projects/${project.slug}/chat/actions`,
+    {
+      kind: 'item.create',
+      target: {},
+      binding: {},
+      text: { title: 'Export the board to CSV' },
+      change: { kind: 'feature' },
+      authorisedBy: seeded.messageId,
+      clientKey: 'action-0001',
+      reply: 'Shall I file it?',
+    },
+    { key: null, job: { role: 'pm', kind: 'chat', ...(seeded.jobId === undefined ? {} : { jobId: seeded.jobId }) } },
+  );
+  if (written.status !== 201) {
+    throw new Error(`writing a chat action answered ${String(written.status)}`);
   }
-  const runner = await enrolRunner(OWNER_ACCOUNT_ID, { allowedProjects: [project.slug] });
-  const claimed = await sendAsRunner(runner, 'POST', '/api/v1/runner/jobs/claim', {});
-  if (claimed.status !== 200) {
-    throw new Error(`claiming the chat job answered ${String(claimed.status)}`);
-  }
-  return { jobId: ((await claimed.json()) as ClaimResponse).job.id };
+  return seeded;
+};
 };
 
 const seedFeature = (project: SeededProject, title: string, status?: 'approved') =>
@@ -536,6 +580,12 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
   'chat.unanswered': [chatUnanswered, seedChatTurn],
   'chat.reply-created': [chatReplyCreated, seedChatTurn],
   'chat.reply-role': [chatReplyRole, seedChatTurn],
+  // #1553: a chat action (receipt, proposal, refusal), the cards' read, and a chat job refused a write of its role.
+  'chat.action-executed': [chatActionExecuted, seedChatAsk],
+  'chat.action-proposed': [chatActionProposed, seedChatTurn],
+  'chat.action-unauthorised': [chatActionUnauthorised, seedChatTurn],
+  'chat.actions': [chatActions, seedChatProposal],
+  'chat.kind-refused': [chatKindRefused, seedChatTurn],
   'children.created': [childrenCreated, seedParent],
   'children.role': [childrenRole, seedParent],
   'children.not-own-job': [
@@ -692,6 +742,7 @@ describe('the tracker contract fixtures (#445, #611)', () => {
     const routes = new Set(Object.values(SETUPS).map(([fixture]) => fixture.route));
     expect([...routes].sort()).toEqual([
       'DELETE /api/v1/projects/:slug/items/:key/links/:kind/:target',
+      'GET /api/v1/projects/:slug/chat/actions',
       'GET /api/v1/projects/:slug/chat/unanswered',
       'GET /api/v1/projects/:slug/decisions',
       'GET /api/v1/projects/:slug/designs/:issue/revisions/:id',
@@ -713,6 +764,7 @@ describe('the tracker contract fixtures (#445, #611)', () => {
       'GET /api/v1/projects/:slug/sprints/:number',
       'PATCH /api/v1/projects/:slug/items/:key',
       'PATCH /api/v1/projects/:slug/sprints/:number',
+      'POST /api/v1/projects/:slug/chat/actions',
       'POST /api/v1/projects/:slug/chat/replies',
       'POST /api/v1/projects/:slug/designs/:issue/revisions/:id/outcome',
       'POST /api/v1/projects/:slug/items',
@@ -747,7 +799,9 @@ describe('the tracker contract fixtures (#445, #611)', () => {
     const body =
       fixture.request.body === undefined
         ? undefined
-        : JSON.parse(toProject(JSON.stringify(fixture.request.body), named));
+        : JSON.parse(
+            toProject(JSON.stringify(fixture.request.body), named).replace('{message}', seeded.messageId ?? ''),
+          );
     // GitHub has the pull request a pr-link fixture names, with the fixture's branch (#529).
     const link = body as { number?: unknown; headRef?: unknown } | undefined;
     const { github } = pullRequestsGitHub((number) =>
@@ -767,6 +821,7 @@ describe('the tracker contract fixtures (#445, #611)', () => {
               job: {
                 role: fixture.as.role,
                 items: fixture.as.items,
+                ...(fixture.as.jobKind === undefined ? {} : { kind: fixture.as.jobKind }),
                 ...(seeded.projectSlug === undefined ? {} : { projectSlug: seeded.projectSlug }),
                 ...(seeded.jobId === undefined ? {} : { jobId: seeded.jobId }),
               },

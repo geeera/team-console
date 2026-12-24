@@ -183,6 +183,20 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   no setting source (a user-settings rule would add to the list), no subagent and no web tool, and names the skill's file
   in the prompt, since the session loads no project skill. `KindLaunch.commands` is required, so a new kind decides it;
   `'undecided'` is today's launch of every other kind (#1567).
+  Chat actions (#1553 slice 2a, ADR 0011 d.8–11 and "As built", migration `chat_actions`, `ChatActionsRepo` the only
+  reader and writer of `chat_actions`): the `chat` job's one write beside replies is `POST …/chat/actions {kind, target,
+  binding, text?, change?, authorisedBy, clientKey, reply}` (`routes/chat-actions.ts`; kinds `item.create|item.edit|
+  item.plan|comment.note`, the `chat_action_kinds` lookup table, an unclassified kind console-confirm-only). It cites an
+  `owner` message of the project ≤ 30 min old (3 actions per message, 5 per job, counted inside the INSERT by triggers)
+  and writes the card's `reply` in the same batch. A Tier-A kind runs at once as the job actor through the item routes'
+  planning and transition code only when the cited message's first word is the kind's verb (`CHAT_WORK_WORDS`) and, for
+  edit and plan, names the item's key, on an item without `approved_at`; otherwise it is a `proposed` card. The owner
+  confirms one by `POST …/chat {body, clientKey, confirms}` (the whole body a `CHAT_CONFIRM_WORDS` word; judged before
+  anything is stored, so a refusal stores nothing) or by `POST …/chat/actions/:id/confirm|dismiss`; the binding (the
+  item's `version`) is re-judged inside the `proposed → executed` compare-and-set, and a confirmed note is the job's
+  `note` headed with the authorising message id. Message, transition, effect and audit rows are one batch; a replayed
+  `clientKey` answers the stored outcome. Cards reach the console on their reply (`ChatMessageDto.action`) and, once
+  `ChatStatusDto.actionsChangedAt` moves, through `GET …/chat/actions?changedSince=`. Audit rows and logs carry ids only.
   Console (slice 3, `CHAT_TAB_ENABLED = true`): `@console/entities/chat` (`ChatApi` — every answer through the
   contract guards; `chatFailureOf` maps the problem slugs once; `ChatStore`, provided by the thread: messages
   ascending by id, `older()` by `nextCursor`, the status polled with `pollWhileVisible` at the jobs cadence, the
