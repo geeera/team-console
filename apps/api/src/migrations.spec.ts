@@ -35,6 +35,8 @@ describe('migrations on a fresh D1', () => {
       'attachment_usage',
       'attachments',
       'audit_events',
+      'chat_action_kinds',
+      'chat_actions',
       'chat_messages',
       'comments',
       'd1_migrations',
@@ -166,6 +168,7 @@ describe('migrations on a fresh D1', () => {
       '0069_decision_log_hardening.sql',
       '0070_decision_log_edits_newest.sql',
       '0071_attachments.sql',
+      '0072_chat_actions.sql',
     ]);
   });
 

@@ -23,7 +23,6 @@ import {
   ItemRequestsRepo,
   ItemsRepo,
   LabelsRepo,
-  SprintsRepo,
   TrackerProjectsRepo,
   isAttachmentLinkRefusal,
   planQueueMove,
@@ -63,6 +62,7 @@ import { idempotent } from '../../tracker/idempotency';
 import { planItemUpdate, queueMoveTransition } from '../../tracker/item-change';
 import { scrubAuditStatement } from '../../tracker/scrub-audit';
 import { frozenSprintRefusal } from '../../tracker/sprint-freeze';
+import { sprintOf } from '../../tracker/sprint-of';
 import { trackerWriteContextOf } from '../../tracker/write-context';
 
 type Context = WorkerContext<ApiEnv>;
@@ -134,25 +134,6 @@ async function itemResponse(
     c.header('Location', `/api/v1/projects/${project.slug}/items/${dto.key}`);
   }
   return c.json(dto, status);
-}
-
-/** The sprint `number` names in the project: its id, `null` for none, or the 422 when it is unknown or closed. */
-async function sprintOf(
-  c: Context,
-  project: TrackerProject,
-  number: number | null,
-): Promise<{ id: number; number: number; dueOn: string | null } | null | Response> {
-  if (number === null) {
-    return null;
-  }
-  const sprint = await new SprintsRepo(c.env.DB).findByNumber(project.slug, number);
-  if (sprint === null) {
-    return invalid(c, 'item-invalid', 'sprint', 'The project has no sprint with this number');
-  }
-  if (sprint.state === 'closed') {
-    return invalid(c, 'item-invalid', 'sprint', 'The sprint is closed');
-  }
-  return { id: sprint.id, number: sprint.number, dueOn: sprint.dueOn };
 }
 
 /** 428: a write that changes an item names the version it read (`If-Match: "<version>"`, the item's ETag). */
