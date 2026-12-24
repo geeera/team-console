@@ -82,6 +82,94 @@
       "nextSprint": "What's planned for the next sprint?",
       "demo": "What will you show at the demo?",
       "off": "Clear the field to pick a suggestion"
+    },
+    "chip": {
+      "label": "Confirming: {{action}}",
+      "remove": "Remove the confirmation",
+      "hint": "Replying “yes” confirms this card. Any other text goes as an ordinary message.",
+      "gone": "Confirmation removed: a newer card arrived or this one closed. Answer on the card itself.",
+      "textKept": "Not sent; your text is still in the field.",
+      "do": {
+        "create": "create a task",
+        "edit": "change {{key}}",
+        "plan": "move {{key}}",
+        "note": "a note on {{key}}",
+        "unknown": "the action “{{kind}}”"
+      }
+    },
+    "actionErr": {
+      "stale": "Nothing was done: the task changed after the proposal, or the PM proposed something else.",
+      "expired": "Nothing was done: the time to confirm ran out. Ask the PM again.",
+      "ended": "Nothing was done: this card is already closed.",
+      "consoleOnly": "This action is confirmed only on a console screen, not in the chat.",
+      "conflict": "The task was changed at the same moment. Nothing was done — try again.",
+      "notFound": "The card was not found. Nothing was done.",
+      "confirmWord": "With a card, only “yes” is sent. Remove the confirmation to write to the PM."
+    },
+    "action": {
+      "state": {
+        "proposed": "PM proposal",
+        "confirmed": "Confirmed",
+        "executed": "Done",
+        "stale": "Out of date",
+        "dismissed": "Declined",
+        "expired": "Expired"
+      },
+      "title": {
+        "create": "Create a task",
+        "edit": "Change {{key}}",
+        "plan": "Move {{key}}",
+        "note": "Note on {{key}}",
+        "unknown": "Action “{{kind}}”"
+      },
+      "yes": {
+        "create": "Yes, create the task",
+        "edit": "Yes, change {{key}}",
+        "plan": "Yes, move {{key}}",
+        "note": "Yes, add the note",
+        "unknown": "Yes, run “{{kind}}”"
+      },
+      "no": "No, don’t",
+      "field": {
+        "title": "Title",
+        "newTitle": "New title",
+        "kind": "Type",
+        "newKind": "New type",
+        "severity": "Severity",
+        "newSeverity": "New severity",
+        "sprint": "Sprint",
+        "queue": "Queue",
+        "body": "Description",
+        "newBody": "New description",
+        "note": "Note text"
+      },
+      "severity": {
+        "critical": "Critical",
+        "high": "High",
+        "medium": "Medium",
+        "low": "Low"
+      },
+      "severityNone": "No severity",
+      "sprintN": "Sprint {{n}}",
+      "sprintNone": "Out of the sprint, to the backlog",
+      "move": {
+        "first": "To the top of the queue",
+        "up": "Higher in the queue",
+        "down": "Lower in the queue"
+      },
+      "pmWords": "The PM wrote the title and text — check them before you confirm.",
+      "more": "Show the whole text · {{n}} characters",
+      "less": "Fold the text",
+      "status": {
+        "proposed": "Nothing changes until you confirm. You can also reply “yes” in the message field.",
+        "waiting": "Waiting for the owner to confirm.",
+        "consoleOnly": "This action is confirmed only on a console screen, not in the chat.",
+        "confirmed": "Confirmed, running.",
+        "executed": "Done.",
+        "stale": "Nothing was done: the task changed after the proposal, or the PM proposed something else.",
+        "dismissed": "You declined. Nothing was done.",
+        "expired": "The time to confirm ran out. Nothing was done — ask the PM again."
+      }
     }
   },
   "notFound": {

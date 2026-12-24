@@ -1,0 +1,198 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
+import { Button, Card, type CardStamp } from '@console/shared/ui';
+import type { ChatActionDto, ChatActionViewState } from '@shared/contracts';
+import {
+  chatActionFieldsOf,
+  chatActionItemNumberOf,
+  chatActionTitleOf,
+  chatActionYesOf,
+  isLongChatActionText,
+  type ChatActionField,
+  type ChatCopy,
+} from './chat-action.model';
+import { chatFailureKeyOf, closesChatCard, type ChatFailure } from './chat-failure';
+import type { ChatActionTap } from './chat.store';
+
+let nextId = 0;
+
+const STAMP_OF_STATE: Readonly<Record<ChatActionViewState, CardStamp | null>> = {
+  proposed: null,
+  confirmed: 'positive',
+  executed: 'positive',
+  stale: 'neutral',
+  dismissed: 'negative',
+  expired: 'neutral',
+};
+
+/** A failure a second tap may get past: no answer, a raced write or a server error; a closed card never. */
+const RETRYABLE = new Set<ChatFailure['kind']>(['offline', 'timeout', 'action-conflict', 'error']);
+
+/** One field as the template draws it: the PM's text folded when long, or the console's own value. */
+interface FieldView {
+  readonly id: string;
+  readonly field: ChatActionField;
+  readonly isLong: boolean;
+  readonly length: number;
+}
+
+/**
+ * The card a PM reply carries (#1553, ADR 0011 d.8–11): what the action writes, field by field, in the console's own
+ * words, the PM's title, body or note as plain text (`textContent`, `dir="auto"`, never markdown or HTML) folded with
+ * its length when long, and the state. While it is an open proposal the owner answers with a button that names the
+ * action, or «Нет»; a `console` card offers no yes here, and a member (`canAct` off) sees no buttons. After an
+ * answer focus moves to the state line, and a state change is announced once, here (the thread's log is told off).
+ */
+@Component({
+  selector: 'tc-chat-action-card',
+  imports: [Button, Card, RouterLink, TranslocoPipe],
+  templateUrl: './chat-action-card.html',
+  styleUrl: './chat-action-card.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    class: 'tc-chat-action-card',
+    'aria-live': 'off',
+    '[attr.data-state]': 'state()',
+    '[attr.data-kind]': 'action().kind',
+  },
+})
+export class ChatActionCard {
+  private readonly announcer = inject(LiveAnnouncer);
+  private readonly transloco = inject(TranslocoService);
+  private readonly statusLine = viewChild.required<ElementRef<HTMLElement>>('statusLine');
+
+  readonly action = input.required<ChatActionDto>();
+  /** The state shown now: the store's, with a proposal past `expiresAt` already `expired`. */
+  readonly state = input.required<ChatActionViewState>();
+  readonly slug = input.required<string>();
+  /** The owner of the project may answer; a member reads the card only. */
+  readonly canAct = input(false);
+  /** The tap on its way, if any: both buttons stay focusable and say they are busy. */
+  readonly tap = input<ChatActionTap | null>(null);
+  readonly failure = input<ChatFailure | null>(null);
+  readonly answer = output<ChatActionTap>();
+
+  protected readonly id = `tc-chat-action-${String(nextId++)}`;
+  protected readonly title = computed(() => chatActionTitleOf(this.action()));
+  protected readonly yes = computed(() => chatActionYesOf(this.action()));
+  protected readonly stamp = computed(() => STAMP_OF_STATE[this.state()]);
+  protected readonly isOpen = computed(() => this.state() === 'proposed');
+  protected readonly offersYes = computed(
+    () => this.isOpen() && this.canAct() && this.action().confirmWith === 'word',
+  );
+  protected readonly offersNo = computed(() => this.isOpen() && this.canAct());
+  protected readonly isBusy = computed(() => this.tap() !== null);
+  protected readonly hasPmText = computed(() => this.action().text !== null);
+  protected readonly fields = computed<readonly FieldView[]>(() =>
+    chatActionFieldsOf(this.action()).map((field, index) => {
+      const text = 'text' in field ? field.text : '';
+      return {
+        id: `${this.id}-field-${String(index)}`,
+        field,
+        isLong: isLongChatActionText(text),
+        length: [...text].length,
+      };
+    }),
+  );
+  protected readonly link = computed(() => {
+    const action = this.action();
+    const number = chatActionItemNumberOf(action);
+    return action.link === null || number === null
+      ? null
+      : { key: action.link.itemKey, route: ['/p', this.slug(), 't', String(number)] };
+  });
+  protected readonly statusKey = computed(() => {
+    const state = this.state();
+    if (state !== 'proposed') {
+      return `chat.action.status.${state}`;
+    }
+    if (this.action().confirmWith === 'console') {
+      return 'chat.action.status.consoleOnly';
+    }
+    return this.canAct() ? 'chat.action.status.proposed' : 'chat.action.status.waiting';
+  });
+  protected readonly failureKey = computed(() => {
+    const failure = this.failure();
+    return failure === null ? null : chatFailureKeyOf(failure);
+  });
+  protected readonly canRetry = computed(() => {
+    const failure = this.failure();
+    return failure !== null && !closesChatCard(failure) && RETRYABLE.has(failure.kind) && this.isOpen();
+  });
+  /** Field ids the owner unfolded. */
+  protected readonly unfolded = signal<ReadonlySet<string>>(new Set());
+  /** The answer last given here, so a retry repeats it and focus lands on the state line once it is through. */
+  private lastAnswer: ChatActionTap | null = null;
+
+  constructor() {
+    let shown: ChatActionViewState | null = null;
+    effect(() => {
+      const state = this.state();
+      untracked(() => {
+        if (shown !== null && shown !== state) {
+          const title = this.transloco.translate(this.title().key, this.title().params);
+          const line = this.transloco.translate(this.statusKey());
+          void this.announcer.announce(`${title}. ${line}`, 'polite');
+          if (this.lastAnswer !== null) {
+            this.lastAnswer = null;
+            // The buttons are gone: focus stays on this card instead of falling back to the page.
+            queueMicrotask(() => this.statusLine().nativeElement.focus());
+          }
+        }
+        shown = state;
+      });
+    });
+  }
+
+  protected give(answer: ChatActionTap): void {
+    if (this.isBusy()) {
+      return;
+    }
+    this.lastAnswer = answer;
+    this.answer.emit(answer);
+  }
+
+  protected retry(): void {
+    this.give(this.lastAnswer ?? 'confirm');
+  }
+
+  protected isUnfolded(id: string): boolean {
+    return this.unfolded().has(id);
+  }
+
+  protected foldKeyOf(id: string): string {
+    return this.isUnfolded(id) ? 'chat.action.less' : 'chat.action.more';
+  }
+
+  protected toggle(id: string): void {
+    this.unfolded.update((held) => {
+      const next = new Set(held);
+      if (!next.delete(id)) {
+        next.add(id);
+      }
+      return next;
+    });
+  }
+
+  protected textOf(field: ChatActionField): string | null {
+    return 'text' in field ? field.text : null;
+  }
+
+  protected copyOf(field: ChatActionField): ChatCopy | null {
+    return 'copy' in field ? field.copy : null;
+  }
+}

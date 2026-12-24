@@ -35,7 +35,19 @@
     <ol #list class="thread__list" data-testid="chat-messages">
       @for (message of store.messages(); track message.id) {
       <li class="thread__row" [attr.data-message-id]="message.id">
-        <tc-chat-message [message]="message" />
+        <tc-chat-message [message]="message">
+          @if (message.action; as action) {
+          <tc-chat-action-card
+            [action]="action"
+            [state]="store.stateOf(action)"
+            [slug]="slug()"
+            [canAct]="showsComposer()"
+            [tap]="store.tapOf(action.id)"
+            [failure]="store.tapFailureOf(action.id)"
+            (answer)="store.tap(action.id, $event)"
+          />
+          }
+        </tc-chat-message>
       </li>
       } @for (item of pendingViews(); track item.send.clientKey) {
       <li class="thread__row" data-testid="chat-pending" [attr.data-message-id]="item.send.clientKey">

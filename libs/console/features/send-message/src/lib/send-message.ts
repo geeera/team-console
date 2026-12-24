@@ -11,19 +11,27 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { ChatStore, chatFailureKeyOf, newChatClientKey, type ChatFailure } from '@console/entities/chat';
+import {
+  chatActionChipOf,
+  ChatStore,
+  chatFailureKeyOf,
+  closesChatCard,
+  newChatClientKey,
+  type ChatFailure,
+} from '@console/entities/chat';
 import { NetworkStatus } from '@console/shared/api';
 import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { PersistedStateStore } from '@console/shared/persisted-state';
-import { Button } from '@console/shared/ui';
-import { CHAT_BODY_MAX_CHARS } from '@shared/contracts';
+import { Button, Chip, Icon, IconButton } from '@console/shared/ui';
+import { CHAT_BODY_MAX_CHARS, isChatConfirmBody, type ChatActionDto } from '@shared/contracts';
 
 let nextId = 0;
 
-/** A send as it went out: a retry repeats exactly this text under the same key, so the Worker stores one row. */
+/** A send as it went out: a retry repeats exactly this text and card under the same key, so one row is stored. */
 interface PendingMessage {
   readonly body: string;
   readonly key: string;
+  readonly confirms: string | undefined;
 }
 
 /**
@@ -32,10 +40,16 @@ interface PendingMessage {
  * message. A send mints one client key and keeps it until a 2xx: a double tap, a retry after a drop or a changed
  * network posts once. A 429 shows the wait and is never retried by itself; a 422 marks the field; offline turns
  * Send off with the reason. Members never see this: the thread hides it by role or on the Worker's 403.
+ *
+ * The confirmation chip (#1553, ADR 0011 d.9): «Подтверждаю: …» is attached while the field is empty and a card is
+ * the newest open proposal on screen that a word may confirm. It keeps the card it was attached with: once another
+ * card is newer, or this one closes, the chip goes (never moved to the newer card) and a line says so. A send carries
+ * `confirms` only when the chip is there and the whole text is a confirmation word; anything else is an ordinary
+ * message. A refused confirmation keeps the text and says why. The owner removes the chip with its ×.
  */
 @Component({
   selector: 'tc-send-message',
-  imports: [Button, TranslocoPipe],
+  imports: [Button, Chip, Icon, IconButton, TranslocoPipe],
   templateUrl: './send-message.html',
   styleUrl: './send-message.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -83,13 +97,56 @@ export class SendMessage {
   );
   protected readonly describedBy = computed(
     () =>
-      [this.failure() !== null ? `${this.id}-error` : null, this.isOffline() ? `${this.id}-offline` : null]
+      [
+        this.chip() !== null ? `${this.id}-chip` : null,
+        this.failure() !== null ? `${this.id}-error` : null,
+        this.isOffline() ? `${this.id}-offline` : null,
+      ]
         .filter((part) => part !== null)
         .join(' ') || null,
   );
+  /** A refused confirmation stored nothing: the owner is told their text is still here. */
+  protected readonly isTextKept = computed(() => {
+    const failure = this.failure();
+    return failure !== null && (closesChatCard(failure) || failure.kind === 'confirm-word');
+  });
   private pending: PendingMessage | null = null;
+  /** The card the chip names; it is never retargeted, only removed. */
+  protected readonly chip = signal<ChatActionDto | null>(null);
+  protected readonly chipCopy = computed(() => {
+    const chip = this.chip();
+    return chip === null ? null : chatActionChipOf(chip);
+  });
+  /** The chip went because its card stopped being the newest open one: the owner is told, until they type. */
+  protected readonly isChipGone = signal(false);
+  /** Cards whose chip the owner removed or already used: never attached again. */
+  private readonly spentChips = new Set<string>();
 
   constructor() {
+    effect(() => {
+      const newest = this.store.newestOpenProposal();
+      const isEmpty = this.isEmpty();
+      untracked(() => {
+        const chip = this.chip();
+        if (chip !== null && newest?.id !== chip.id) {
+          this.spentChips.add(chip.id);
+          this.chip.set(null);
+          // Only worth a line while the owner has words in the field that may have been meant for that card.
+          this.isChipGone.set(!isEmpty);
+        }
+        if (
+          this.chip() === null &&
+          isEmpty &&
+          newest !== null &&
+          newest.confirmWith === 'word' &&
+          !this.spentChips.has(newest.id)
+        ) {
+          this.chip.set(newest);
+          this.isChipGone.set(false);
+        }
+      });
+    });
+
     // The thread's own Retry on the not-sent row resends under the same key; once that lands, this text is sent too.
     effect(() => {
       const pending = this.store.pending();
@@ -109,6 +166,7 @@ export class SendMessage {
   protected setText(value: string): void {
     this.drafts.setChatDraft(this.slug(), value);
     this.failure.set(null);
+    this.isChipGone.set(false);
     // A changed text is a new message: never send it under the key of the one that failed.
     if (this.pending !== null && this.pending.body !== value) {
       this.pending = null;
@@ -140,14 +198,29 @@ export class SendMessage {
       return;
     }
     const body = this.draft();
+    const chip = this.chip();
+    const confirms = chip !== null && isChatConfirmBody(body) ? chip.id : undefined;
     const pending =
-      this.pending !== null && this.pending.body === body ? this.pending : { body, key: newChatClientKey() };
+      this.pending !== null && this.pending.body === body && this.pending.confirms === confirms
+        ? this.pending
+        : { body, key: newChatClientKey(), confirms };
     this.pending = pending;
     this.failure.set(null);
-    const result = await this.store.send(pending.body, pending.key);
+    const result = await this.store.send(pending.body, pending.key, pending.confirms);
     if (!result.ok) {
       this.failure.set(result.failure);
+      if (
+        pending.confirms !== undefined &&
+        (closesChatCard(result.failure) || result.failure.kind === 'confirm-word')
+      ) {
+        // Nothing was stored and the same send would be refused again: the text stays, the chip goes.
+        this.pending = null;
+        this.spendChip(pending.confirms);
+      }
       return;
+    }
+    if (pending.confirms !== undefined) {
+      this.spendChip(pending.confirms);
     }
     this.pending = null;
     // Cleared only now: a refused or dropped send keeps the text for Retry.
@@ -156,6 +229,22 @@ export class SendMessage {
     }
     this.field().nativeElement.focus();
     void this.announcer.announce(this.transloco.translate('chat.sent'), 'polite');
+  }
+
+  /** The owner's × on the chip: the next send is an ordinary message, and focus stays in the field. */
+  protected removeChip(): void {
+    const chip = this.chip();
+    if (chip !== null) {
+      this.spendChip(chip.id);
+    }
+    this.field().nativeElement.focus();
+  }
+
+  private spendChip(id: string): void {
+    this.spentChips.add(id);
+    if (this.chip()?.id === id) {
+      this.chip.set(null);
+    }
   }
 
   protected onKeydown(event: KeyboardEvent): void {

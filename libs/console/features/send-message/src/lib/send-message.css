@@ -59,3 +59,21 @@
 .composer__note--error {
   color: var(--danger-text);
 }
+
+/* The confirmation chip (#1553) over the box: the chip, its ×, and the line that says what a «да» does. */
+.composer__chip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.composer__chip tc-chip {
+  max-width: 100%;
+  white-space: normal;
+}
+
+.composer__chip .composer__note {
+  flex-basis: 100%;
+}

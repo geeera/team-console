@@ -1,13 +1,23 @@
 import { DOCUMENT } from '@angular/common';
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { IDLE_POLL_MS, LIVE_POLL_MS, pollWhileVisible } from '@console/shared/utils';
 import {
+  CHAT_ACTIONS_PAGE_MAX,
   CHAT_PAGE_DEFAULT,
+  type ChatActionDto,
+  type ChatActionViewState,
   type ChatMessageDto,
   type ChatSendDto,
   type ChatStatusDto,
 } from '@shared/contracts';
-import type { ChatFailure, ChatResult } from './chat-failure';
+import {
+  chatActionStateAt,
+  latestChatActionChangeOf,
+  newestOpenProposalOf,
+  nextChatActionExpiryOf,
+  withChatActions,
+} from './chat-action.model';
+import { closesChatCard, type ChatFailure, type ChatResult } from './chat-failure';
 import { ChatApi } from './chat.api';
 
 /** While the PM's turn is live (queued or running) or a send is on its way, the status is read this often. */
@@ -29,12 +39,21 @@ export type OlderPageStatus = 'idle' | 'loading' | 'error';
 export interface PendingSend {
   readonly clientKey: string;
   readonly body: string;
+  /** The proposal card this send answers (ADR 0011 d.9); a Retry sends it again with the same card. */
+  readonly confirms?: string;
   readonly state: 'sending' | 'failed';
   readonly failure: ChatFailure | null;
   readonly startedAt: string;
 }
 
 const LIVE_WAKES = new Set<ChatStatusDto['wake']>(['queued', 'running']);
+
+/** A tap on a card on its way: which answer the owner gave. */
+export type ChatActionTap = 'confirm' | 'dismiss';
+
+/** A refusal of a confirming send that stored nothing and would be refused again: the text goes back to the owner. */
+const isFinalConfirmRefusal = (failure: ChatFailure): boolean =>
+  closesChatCard(failure) || failure.kind === 'confirm-word';
 
 /** Ascending by id (ULIDs are time-ordered), each id once: the thread's order is the Worker's. */
 function merged(held: readonly ChatMessageDto[], incoming: readonly ChatMessageDto[]): ChatMessageDto[] {
@@ -51,6 +70,10 @@ function merged(held: readonly ChatMessageDto[], incoming: readonly ChatMessageD
  * `CHAT_IDLE_POLL_MS` otherwise), the tail read only when the status says the newest message moved, the sends on
  * their way keyed by `clientKey`, and the one wake a `stale` status asks for (ADR 0011 decision 3, layer 2). Provided
  * per view, so two threads never share a project. Kept in memory only.
+ *
+ * Action cards (#1553) ride on the messages that carry them. When the status's `actionsChangedAt` moves past the
+ * newest card held, the changed cards are read (`GET …/chat/actions?changedSince=`, paged while a page is full) and
+ * put on their messages; an open proposal turns `expired` on screen at its `expiresAt` by one timer, without a read.
  */
 @Injectable()
 export class ChatStore {
@@ -76,6 +99,14 @@ export class ChatStore {
   /** A send the Worker refused with 403: a member reads the chat and never writes it, so the composer goes. */
   readonly writeRefused = signal(false);
   private readonly pendingByKey = signal<ReadonlyMap<string, PendingSend>>(new Map());
+  /** The clock the cards' expiry is read against; moved by the timer of the soonest open proposal. */
+  private readonly now = signal(Date.now());
+  /** Cards the Worker answered as expired while this clock still had time left on them. */
+  private readonly expiredIds = signal<ReadonlySet<string>>(new Set());
+  /** The newest card change read through `…/chat/actions`; with the cards held, where the next read starts. */
+  private actionCursor: string | null = null;
+  private readonly tapsById = signal<ReadonlyMap<string, ChatActionTap>>(new Map());
+  private readonly tapFailuresById = signal<ReadonlyMap<string, ChatFailure>>(new Map());
 
   readonly hasOlder = computed(() => this.nextCursor() !== null);
   readonly pending = computed(() =>
@@ -86,6 +117,36 @@ export class ChatStore {
     const wake = this.wake();
     return wake !== null && LIVE_WAKES.has(wake.wake);
   });
+  /** The newest card on screen still open as a proposal, of any confirm path: the composer's chip reads this. */
+  readonly newestOpenProposal = computed(() =>
+    newestOpenProposalOf(this.messages(), this.now(), this.expiredIds()),
+  );
+
+  constructor() {
+    effect((onCleanup) => {
+      const at = nextChatActionExpiryOf(this.messages(), this.now(), this.expiredIds());
+      if (at === null) {
+        return;
+      }
+      const timer = setTimeout(() => this.now.set(Date.now()), Math.max(0, at - Date.now()));
+      onCleanup(() => clearTimeout(timer));
+    });
+  }
+
+  /** The state `action` shows now: a proposal past its time is `expired` without a read. */
+  stateOf(action: ChatActionDto): ChatActionViewState {
+    return chatActionStateAt(action, this.now(), this.expiredIds());
+  }
+
+  /** The tap on its way for card `id`, else `null`. */
+  tapOf(id: string): ChatActionTap | null {
+    return this.tapsById().get(id) ?? null;
+  }
+
+  /** Why the last tap on card `id` did not go through, until the next tap. */
+  tapFailureOf(id: string): ChatFailure | null {
+    return this.tapFailuresById().get(id) ?? null;
+  }
 
   /** Reads `slug`'s thread now and keeps its status fresh until the returned function is called. */
   watch(slug: string): () => void {
@@ -151,6 +212,9 @@ export class ChatStore {
     } else if (this.status() === 'ready' && this.hasMoved(read.value.latestMessageId)) {
       await this.tail(slug, ticket);
     }
+    if (ticket === this.ticket && this.status() === 'ready') {
+      await this.syncActions(slug, ticket, read.value.actionsChangedAt ?? null);
+    }
     if (ticket === this.ticket) {
       this.healStale(read.value);
     }
@@ -159,9 +223,11 @@ export class ChatStore {
   /**
    * Posts `body` under `clientKey`; the same key resent carries the same text, so the Worker answers the first row.
    * The message shows as "sending" at once and as the Worker's row on 201/200; a failed send stays as "not sent"
-   * with the failure. Answers the result so the composer clears its draft only on success.
+   * with the failure. Answers the result so the composer clears its draft only on success. With `confirms` the send
+   * answers that card: a refusal that stored nothing and would be refused again leaves no "not sent" row (the text
+   * stays in the composer) and brings the card up to date.
    */
-  async send(body: string, clientKey: string): Promise<ChatResult<ChatSendDto>> {
+  async send(body: string, clientKey: string, confirms?: string): Promise<ChatResult<ChatSendDto>> {
     const slug = this.slug();
     if (slug === null) {
       return { ok: false, failure: { kind: 'error', slug: null, field: null, retryAfterSeconds: null } };
@@ -169,8 +235,9 @@ export class ChatStore {
     const ticket = this.ticket;
     // A retried send keeps its first place among the pending ones, so a failure never reorders them.
     const startedAt = this.pendingByKey().get(clientKey)?.startedAt ?? new Date().toISOString();
-    this.setPending({ clientKey, body, state: 'sending', failure: null, startedAt });
-    const result = await this.api.send(slug, body, clientKey);
+    const send = { clientKey, body, startedAt, ...(confirms === undefined ? {} : { confirms }) };
+    this.setPending({ ...send, state: 'sending', failure: null });
+    const result = await this.api.send(slug, body, clientKey, confirms);
     if (ticket !== this.ticket) {
       return result;
     }
@@ -178,21 +245,19 @@ export class ChatStore {
       if (result.failure.kind === 'forbidden') {
         this.writeRefused.set(true);
       }
-      this.setPending({
-        clientKey,
-        body,
-        state: 'failed',
-        failure: result.failure,
-        startedAt,
-      });
+      if (confirms !== undefined && isFinalConfirmRefusal(result.failure)) {
+        this.dropPending(clientKey);
+        await this.afterCardRefusal(slug, ticket, confirms, result.failure);
+        return result;
+      }
+      this.setPending({ ...send, state: 'failed', failure: result.failure });
       return result;
     }
-    this.pendingByKey.update((held) => {
-      const next = new Map(held);
-      next.delete(clientKey);
-      return next;
+    this.dropPending(clientKey);
+    this.messages.update((held) => {
+      const next = merged(held, [result.value.message]);
+      return result.value.action === undefined ? next : withChatActions(next, [result.value.action]);
     });
-    this.messages.update((held) => merged(held, [result.value.message]));
     this.wake.set(result.value.status);
     if (this.status() !== 'ready') {
       this.status.set('ready');
@@ -200,13 +265,39 @@ export class ChatStore {
     return result;
   }
 
-  /** Resends a failed send with its own key and text, so the Worker stores one row however often this is tapped. */
+  /** Resends a failed send with its own key, text and card, so the Worker stores one row however often this is tapped. */
   async retry(clientKey: string): Promise<void> {
     const pending = this.pendingByKey().get(clientKey);
     if (pending === undefined || pending.state === 'sending') {
       return;
     }
-    await this.send(pending.body, clientKey);
+    await this.send(pending.body, clientKey, pending.confirms);
+  }
+
+  /**
+   * The owner's tap on card `id`: runs it (`confirm`) or ends it (`dismiss`); one tap per card at a time. The card
+   * shows the Worker's answer, or the refusal with the card brought up to date. Never throws.
+   */
+  async tap(id: string, tap: ChatActionTap): Promise<ChatResult<ChatActionDto>> {
+    const slug = this.slug();
+    if (slug === null || this.tapOf(id) !== null) {
+      return { ok: false, failure: { kind: 'error', slug: null, field: null, retryAfterSeconds: null } };
+    }
+    const ticket = this.ticket;
+    this.tapsById.update((held) => new Map(held).set(id, tap));
+    this.tapFailuresById.update((held) => without(held, id));
+    const result = tap === 'confirm' ? await this.api.confirm(slug, id) : await this.api.dismiss(slug, id);
+    if (ticket !== this.ticket) {
+      return result;
+    }
+    this.tapsById.update((held) => without(held, id));
+    if (result.ok) {
+      this.messages.update((held) => withChatActions(held, [result.value]));
+      return result;
+    }
+    this.tapFailuresById.update((held) => new Map(held).set(id, result.failure));
+    await this.afterCardRefusal(slug, ticket, id, result.failure);
+    return result;
   }
 
   /** The owner's Retry on a failed turn, and the one wake of a stale status. Never throws. */
@@ -249,6 +340,10 @@ export class ChatStore {
     this.isWaking.set(false);
     this.writeRefused.set(false);
     this.pendingByKey.set(new Map());
+    this.expiredIds.set(new Set());
+    this.actionCursor = null;
+    this.tapsById.set(new Map());
+    this.tapFailuresById.set(new Map());
   }
 
   private async loadFirst(ticket: number): Promise<void> {
@@ -318,7 +413,77 @@ export class ChatStore {
     void this.wakePm();
   }
 
+  /**
+   * Reads the cards changed since the newest one this screen holds, when the status says one changed after it, and
+   * puts them on their messages. With no card held there is nothing to bring up to date: the cursor moves on, and a
+   * card that arrives later on its message is as current as its read. `force` reads even when the status did not
+   * move (a refusal of a card whose change may have been missed).
+   */
+  private async syncActions(
+    slug: string,
+    ticket: number,
+    changedAt: string | null,
+    force = false,
+  ): Promise<void> {
+    const held = latestChatActionChangeOf(this.messages());
+    let since = [held, this.actionCursor].reduce<string | null>(
+      (latest, at) => (at !== null && (latest === null || at > latest) ? at : latest),
+      null,
+    );
+    if (since === null) {
+      this.actionCursor = changedAt;
+      return;
+    }
+    if (!force && (changedAt === null || changedAt <= since)) {
+      return;
+    }
+    for (;;) {
+      const read = await this.api.actions(slug, since);
+      if (ticket !== this.ticket || !read.ok) {
+        return;
+      }
+      const { actions } = read.value;
+      this.messages.update((messages) => withChatActions(messages, actions));
+      const last = actions.at(-1);
+      if (last !== undefined) {
+        this.actionCursor = last.changedAt;
+      }
+      // The bound is inclusive: a full page that ends where it began cannot move on, so it stops rather than loop.
+      if (actions.length < CHAT_ACTIONS_PAGE_MAX || last === undefined || last.changedAt === since) {
+        return;
+      }
+      since = last.changedAt;
+    }
+  }
+
+  /** After a refused tap or confirming send: an expired card says so at once, a closed one is read again. */
+  private async afterCardRefusal(
+    slug: string,
+    ticket: number,
+    id: string,
+    failure: ChatFailure,
+  ): Promise<void> {
+    if (failure.kind === 'action-expired') {
+      this.expiredIds.update((held) => new Set(held).add(id));
+    } else if (closesChatCard(failure)) {
+      await this.syncActions(slug, ticket, null, true);
+    }
+  }
+
   private setPending(send: PendingSend): void {
     this.pendingByKey.update((held) => new Map(held).set(send.clientKey, send));
   }
+
+  private dropPending(clientKey: string): void {
+    this.pendingByKey.update((held) => without(held, clientKey));
+  }
+}
+
+function without<V>(map: ReadonlyMap<string, V>, key: string): ReadonlyMap<string, V> {
+  if (!map.has(key)) {
+    return map;
+  }
+  const next = new Map(map);
+  next.delete(key);
+  return next;
 }

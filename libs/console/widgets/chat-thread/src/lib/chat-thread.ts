@@ -11,6 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import {
+  ChatActionCard,
   ChatMessageRow,
   ChatStore,
   chatFailureKeyOf,
@@ -53,13 +54,15 @@ interface ScrollAnchor {
  * the top comes into view (the scroll position kept), the one wake line under the last message, and the composer.
  * Composes `ChatStore`, `ChatMessageRow`, `ChatWakeLine` and `SendMessage`; the store is provided here, so the
  * composer and the rows share one thread. A member reads and never writes: the composer is hidden by `canWrite` or
- * after the Worker's 403. An empty thread offers suggested first messages over the composer (#1532).
+ * after the Worker's 403. An empty thread offers suggested first messages over the composer (#1532). A PM reply's
+ * action card (#1553) sits under it; its buttons are the owner's alone, by the same rule as the composer.
  */
 @Component({
   selector: 'tc-chat-thread',
   imports: [
     ActionChip,
     Button,
+    ChatActionCard,
     ChatMessageRow,
     ChatWakeLine,
     PinnedColumn,

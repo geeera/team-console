@@ -1,0 +1,94 @@
+<tc-card
+  flush
+  role="group"
+  data-testid="chat-action"
+  [stamp]="stamp()"
+  [stampAside]="stamp() !== null"
+  [attr.aria-labelledby]="id + '-title'"
+>
+  <span tc-card-kind data-testid="chat-action-state">{{ 'chat.action.state.' + state() | transloco }}</span>
+  @if (link(); as link) {
+  <a tc-card-number data-testid="chat-action-link" [routerLink]="link.route">{{ link.key }}</a>
+  }
+  <h3 tc-card-title [id]="id + '-title'" data-testid="chat-action-title">
+    {{ title().key | transloco: title().params }}
+  </h3>
+  @if (fields().length > 0) {
+  <dl class="action__fields" data-testid="chat-action-fields">
+    @for (view of fields(); track view.id) {
+    <div class="action__field">
+      <dt>{{ view.field.label | transloco }}</dt>
+      @if (textOf(view.field); as text) {
+      <dd>
+        <p
+          class="action__text"
+          dir="auto"
+          data-testid="chat-action-text"
+          [id]="view.id"
+          [class.action__text--folded]="view.isLong && !isUnfolded(view.id)"
+          [textContent]="text"
+        ></p>
+        @if (view.isLong) {
+        <button
+          tc-button
+          size="sm"
+          variant="quiet"
+          type="button"
+          data-testid="chat-action-unfold"
+          [attr.aria-expanded]="isUnfolded(view.id)"
+          [attr.aria-controls]="view.id"
+          (click)="toggle(view.id)"
+        >
+          {{ foldKeyOf(view.id) | transloco: { n: view.length } }}
+        </button>
+        }
+      </dd>
+      } @else if (copyOf(view.field); as copy) {
+      <dd>{{ copy.key | transloco: copy.params }}</dd>
+      }
+    </div>
+    }
+  </dl>
+  } @if (hasPmText() && isOpen()) {
+  <p class="action__note">{{ 'chat.action.pmWords' | transloco }}</p>
+  }
+  <p #statusLine class="action__status" tabindex="-1" data-testid="chat-action-status">
+    {{ statusKey() | transloco }}
+  </p>
+  @if (failureKey(); as key) {
+  <p class="action__error" role="alert" data-testid="chat-action-error">
+    {{ key | transloco }} @if (canRetry()) {
+    <button tc-button size="sm" type="button" data-testid="chat-action-retry" (click)="retry()">
+      {{ 'ui.error.retry' | transloco }}
+    </button>
+    }
+  </p>
+  } @if (offersYes()) {
+  <button
+    tc-button
+    tc-card-action
+    variant="primary"
+    type="button"
+    data-testid="chat-action-yes"
+    [loading]="tap() === 'confirm'"
+    [off]="isBusy()"
+    [attr.aria-disabled]="isBusy() ? 'true' : null"
+    (click)="give('confirm')"
+  >
+    {{ yes().key | transloco: yes().params }}
+  </button>
+  } @if (offersNo()) {
+  <button
+    tc-button
+    tc-card-action
+    type="button"
+    data-testid="chat-action-no"
+    [loading]="tap() === 'dismiss'"
+    [off]="isBusy()"
+    [attr.aria-disabled]="isBusy() ? 'true' : null"
+    (click)="give('dismiss')"
+  >
+    {{ 'chat.action.no' | transloco }}
+  </button>
+  }
+</tc-card>
