@@ -170,7 +170,9 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   row, and retires abandoned (24 h, hourly) and expired (daily) files from cursors in `attachment_sweeps`. No statement may
   read rows that grow with the files ever written (#1577): stored bytes are the per-account counter row (added at the
   reservation, taken off when the purge row goes), the budget is judged first, lists start from links. A job without
-  `X-Runner-Proxy: stream` gets at most 8 MiB per file (409 `runner-too-old`). `rows-written.spec.ts` holds the D1 cost
+  `X-Runner-Proxy: stream` gets at most 8 MiB per file (409 `runner-too-old`). The runner (slice 3) streams exactly `GET
+  …/attachments/<ulid>/content` (route kind `file`, `RunnerClient.forwardFile`: idle timeout, 200 MB cap, cut off midway
+  rather than ended short) and sends that header there alone, since every other answer is buffered beside the keys. `rows-written.spec.ts` holds the D1 cost
   (≤ 5 rows written per counted write, ≤ 2 per read, and rows read equal with and without thousands of old rows).
   Console (slice 2): `@console/entities/attachment` — `AttachmentsApi` (never throws, one mapper `attachmentFailureOf`),
   `AttachmentLimits` (read once per project; off or a failed read shows no trace of files), `AttachField` inside a form

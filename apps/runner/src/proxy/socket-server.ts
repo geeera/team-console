@@ -1,9 +1,15 @@
 import { chmod, rm } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { dirname } from 'node:path';
+import { pipeline } from 'node:stream/promises';
 import { problemTypeOf } from '@shared/contracts';
 import { redactedJsonBody } from '../client/redact';
-import type { ForwardRequest, ForwardResponse } from '../client/runner-client';
+import {
+  FILE_IDLE_TIMEOUT_MS,
+  type ForwardRequest,
+  type ForwardResponse,
+  type ForwardStream,
+} from '../client/runner-client';
 import { ensurePrivateDir, pathExists } from '../config/private-files';
 import type { JobRegistry } from './job-registry';
 import { isSignRefusal, signVerdict, type KeyAgentDeps, type SignRefusal } from './key-agent';
@@ -36,6 +42,8 @@ const FORWARDED_REQUEST_HEADERS = [
   'if-match',
   'if-none-match',
 ] as const;
+/** What a file read may send on: nothing else means anything there. */
+const FORWARDED_FILE_REQUEST_HEADERS = ['accept', 'range'] as const;
 
 export type ProxyNoticeReason =
   | ProxyRefusal
@@ -59,6 +67,7 @@ export interface ProxyNotice {
 export interface ProxyForwarder {
   forwardForProject(jobToken: string, request: ForwardRequest): Promise<ForwardResponse>;
   forwardForRunnerJob(request: ForwardRequest): Promise<ForwardResponse>;
+  forwardFile(jobToken: string, request: ForwardRequest): Promise<ForwardStream>;
 }
 
 export interface JobSocketOptions {
@@ -73,6 +82,8 @@ export interface JobSocketOptions {
   /** The socket file's mode; 0600 (the runner's user only) unless a backend opens it to its job user. */
   readonly socketMode?: number | undefined;
   readonly maxBodyBytes?: number;
+  /** How long a job may leave a file's bytes unread before the socket drops the call. */
+  readonly fileIdleTimeoutMs?: number;
   /**
    * The key agent's settings (#1104): without them `/ops/sign-verdict` answers 503 `role-key-unavailable`. Whether
    * this job may sign at all is the registry's entry, never this option.
@@ -117,9 +128,9 @@ async function readBody(request: IncomingMessage, maxBytes: number): Promise<Buf
   return Buffer.concat(chunks);
 }
 
-function forwardedHeadersOf(request: IncomingMessage): Record<string, string> {
+function forwardedHeadersOf(request: IncomingMessage, names: readonly string[]): Record<string, string> {
   const headers: Record<string, string> = {};
-  for (const name of FORWARDED_REQUEST_HEADERS) {
+  for (const name of names) {
     const value = request.headers[name];
     if (typeof value === 'string') {
       headers[name] = value;
@@ -268,6 +279,37 @@ export async function startJobSocket(options: JobSocketOptions): Promise<JobSock
     options.onSigned?.(job.id, { role: outcome.role, roleKeyId: outcome.answer.roleKeyId });
   };
 
+  /** An attached file (#1555): passed on as it arrives, both ends timed, and cut off if either fails midway. */
+  const streamFile = async (
+    request: IncomingMessage,
+    response: ServerResponse,
+    pathAndQuery: string,
+    bearer: string,
+  ): Promise<void> => {
+    let answer: ForwardStream;
+    try {
+      answer = await forwarder.forwardFile(bearer, {
+        method: 'GET',
+        pathAndQuery,
+        headers: forwardedHeadersOf(request, FORWARDED_FILE_REQUEST_HEADERS),
+        body: null,
+      });
+    } catch (error: unknown) {
+      options.onError(error);
+      sendProblem(response, 502, 'console-unreachable', 'Bad Gateway');
+      return;
+    }
+    // Before the pipeline: a job gone by now, or one that stops reading, must not keep the console's stream open.
+    response.once('close', () => answer.cancel());
+    response.setTimeout(options.fileIdleTimeoutMs ?? FILE_IDLE_TIMEOUT_MS, () => response.destroy());
+    response.writeHead(answer.status, answer.headers);
+    try {
+      await pipeline(answer.body, response);
+    } finally {
+      answer.cancel();
+    }
+  };
+
   const handle = async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
     const method = request.method ?? 'GET';
     const target = request.url ?? '';
@@ -296,6 +338,10 @@ export async function startJobSocket(options: JobSocketOptions): Promise<JobSock
       return signOp(request, response, method, bearer);
     }
 
+    if (route.kind === 'file') {
+      return streamFile(request, response, route.pathAndQuery, bearer);
+    }
+
     let raw: Buffer;
     try {
       raw = await readBody(request, maxBodyBytes);
@@ -318,7 +364,7 @@ export async function startJobSocket(options: JobSocketOptions): Promise<JobSock
     const forwarded: ForwardRequest = {
       method,
       pathAndQuery: route.pathAndQuery,
-      headers: forwardedHeadersOf(request),
+      headers: forwardedHeadersOf(request, FORWARDED_REQUEST_HEADERS),
       // A job's own beat extends the lease and nothing else: the watch report is the runner's to write (#1320), and
       // the console cannot tell a forwarded beat from the runner's, so the job's body never reaches it.
       body: isJobHeartbeat(route) ? null : body,

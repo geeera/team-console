@@ -135,6 +135,9 @@ export function recordingConsole(): JobConsole &
       fake.checksFinished.push({ checkId, input });
     },
     forwardForProject: async () => ({ status: 200, headers: {}, body: Buffer.from('{}') }),
+    forwardFile: async () => {
+      throw new Error('no file is read here');
+    },
     forwardForRunnerJob: async () => ({ status: 201, headers: {}, body: Buffer.from('{}') }),
   };
   return fake;

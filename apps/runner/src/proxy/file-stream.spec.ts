@@ -1,0 +1,233 @@
+import { generateKeyPairSync } from 'node:crypto';
+import { once } from 'node:events';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import {
+  createServer,
+  request as httpRequest,
+  type IncomingMessage,
+  type OutgoingHttpHeaders,
+  type RequestListener,
+  type Server,
+} from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
+import { ATTACHMENT_FILE_MAX_BYTES } from '@shared/contracts';
+import { RunnerClient } from '../client/runner-client';
+import { JOB_ID, OTHER_JOB_ID, RUNNER_ID } from '../testing/fake-console';
+import { sendOnSocket } from '../testing/socket-request';
+import { JobRegistry } from './job-registry';
+import { startJobSocket, type JobSocket } from './socket-server';
+
+/** The real socket and the real client in front of an HTTP server standing in for the console (#1555 slice 3). */
+describe('an attached file through the job socket', () => {
+  const job = { id: JOB_ID, projectSlug: 'team-console' };
+  const token = `tcj_${'a'.repeat(43)}`;
+  const content = `/api/v1/projects/team-console/attachments/${OTHER_JOB_ID}/content`;
+  let dir: string;
+  let socket: JobSocket;
+  let upstream: Server;
+  let answer: RequestListener;
+  let seen: IncomingMessage[];
+  let errors: unknown[];
+
+  beforeEach(async () => {
+    seen = [];
+    errors = [];
+    upstream = createServer((request, response) => {
+      seen.push(request);
+      answer(request, response);
+    });
+    upstream.listen(0, '127.0.0.1');
+    await once(upstream, 'listening');
+    dir = await mkdtemp(join(tmpdir(), 'tcf-'));
+    await mkdir(join(dir, 'j'), { mode: 0o700 });
+    const registry = new JobRegistry();
+    registry.register({ ...job, kind: 'task', role: 'dev', review: null }, token);
+    socket = await startJobSocket({
+      socketPath: join(dir, 'j', 'sock', 'tc.sock'),
+      job,
+      registry,
+      forwarder: new RunnerClient({
+        apiUrl: `http://127.0.0.1:${String((upstream.address() as AddressInfo).port)}`,
+        runnerId: RUNNER_ID,
+        audience: 'team-console:local',
+        privateKey: generateKeyPairSync('ed25519').privateKey,
+        fileIdleTimeoutMs: 150,
+      }),
+      notice: async () => undefined,
+      onError: (error) => errors.push(error),
+      fileIdleTimeoutMs: 150,
+    });
+  });
+
+  afterEach(async () => {
+    await socket.close();
+    upstream.closeAllConnections();
+    upstream.close();
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  /** The answer's head, before its body has ended. */
+  const open = async (headers: OutgoingHttpHeaders = {}): Promise<IncomingMessage> => {
+    const request = httpRequest({
+      socketPath: socket.path,
+      path: content,
+      headers: { Authorization: `Bearer ${token}`, ...headers },
+    });
+    request.end();
+    const [response] = (await once(request, 'response')) as [IncomingMessage];
+    return response;
+  };
+  const sizeOf = async (response: IncomingMessage): Promise<number> => {
+    let size = 0;
+    for await (const chunk of response) {
+      size += (chunk as Buffer).length;
+    }
+    return size;
+  };
+
+  it('passes the bytes on as they arrive, and says to the console that it does', async () => {
+    let finish = (): void => undefined;
+    answer = (_request, response) => {
+      response.writeHead(200, {
+        'Content-Type': 'image/png',
+        'Content-Length': 6,
+        'Content-Disposition': 'inline; filename="file"',
+        'Set-Cookie': 'tc=1',
+      });
+      response.write('abc');
+      finish = () => response.end('def');
+    };
+    const response = await open({ 'X-Runner-Proxy': 'forged', 'X-Runner-Jwt': 'forged' });
+    const [first] = (await once(response, 'data')) as [Buffer];
+
+    expect(first.toString()).toBe('abc');
+    expect(response.headers).toMatchObject({
+      'content-type': 'image/png',
+      'content-length': '6',
+      'content-disposition': 'inline; filename="file"',
+    });
+    expect(response.headers).not.toHaveProperty('set-cookie');
+    finish();
+    expect(await sizeOf(response)).toBe(3);
+    expect(seen[0]?.headers).toMatchObject({
+      authorization: `Bearer ${token}`,
+      'x-runner-proxy': 'stream',
+      'accept-encoding': 'identity',
+    });
+    expect(seen[0]?.headers['x-runner-jwt']).toMatch(/^eyJ/);
+    expect(errors).toEqual([]);
+  });
+
+  it('hands on one range and its answer', async () => {
+    answer = (_request, response) =>
+      response.writeHead(206, { 'Content-Range': 'bytes 2-3/6', 'Content-Length': 2 }).end('cd');
+    const response = await open({ Range: 'bytes=2-3' });
+    expect(response.statusCode).toBe(206);
+    expect(response.headers['content-range']).toBe('bytes 2-3/6');
+    expect(await sizeOf(response)).toBe(2);
+    expect(seen[0]?.headers['range']).toBe('bytes=2-3');
+  });
+
+  it('hands on a refusal with its problem and Retry-After', async () => {
+    answer = (_request, response) =>
+      response
+        .writeHead(503, { 'Content-Type': 'application/problem+json', 'Retry-After': '60' })
+        .end('{"type":"attachments-budget"}');
+    const refused = await sendOnSocket(socket.path, {
+      path: content,
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(refused).toMatchObject({ status: 503, body: '{"type":"attachments-budget"}' });
+    expect(refused.headers['retry-after']).toBe('60');
+  });
+
+  it('tells the console nothing about streaming on any call it buffers', async () => {
+    answer = (_request, response) => response.end('{}');
+    for (const path of [content.replace('content', '%63ontent'), '/api/v1/projects/team-console/items']) {
+      await sendOnSocket(socket.path, {
+        path,
+        headers: { Authorization: `Bearer ${token}`, 'X-Runner-Proxy': 'stream' },
+      });
+    }
+    expect(seen).toHaveLength(2);
+    for (const request of seen) {
+      expect(request.headers).not.toHaveProperty('x-runner-proxy');
+    }
+  });
+
+  it('gives no length for an answer that was compressed on the way', async () => {
+    const packed = gzipSync('x'.repeat(1000));
+    answer = (_request, response) =>
+      response.writeHead(200, { 'Content-Encoding': 'gzip', 'Content-Length': packed.length }).end(packed);
+    const response = await open();
+    expect(response.headers).not.toHaveProperty('content-length');
+    expect(await sizeOf(response)).toBe(1000);
+  });
+
+  it('cuts the answer off when the console stops midway, so a part never looks whole', async () => {
+    answer = (_request, response) => {
+      response.writeHead(200, { 'Content-Length': 6 });
+      response.write('abc');
+    };
+    await expect(sizeOf(await open())).rejects.toThrow(/aborted/);
+    expect(String(errors[0])).toContain('stopped sending');
+  });
+
+  it('answers 502 when the console never answers', async () => {
+    answer = () => undefined;
+    expect((await open()).statusCode).toBe(502);
+  });
+
+  it('cuts off an answer larger than a file may be', async () => {
+    const chunk = Buffer.alloc(8 * 1024 * 1024);
+    answer = (_request, response) => {
+      response.on('error', () => undefined);
+      const write = (): void => {
+        while (!response.destroyed && response.write(chunk));
+        if (!response.destroyed) {
+          response.once('drain', write);
+        }
+      };
+      write();
+    };
+    let size = 0;
+    const response = await open();
+    await expect(
+      (async () => {
+        for await (const part of response) {
+          size += (part as Buffer).length;
+        }
+      })(),
+    ).rejects.toThrow(/aborted/);
+    expect(size).toBeLessThanOrEqual(ATTACHMENT_FILE_MAX_BYTES);
+  }, 30_000);
+
+  it.each([
+    ['goes away', (response: IncomingMessage) => response.destroy()],
+    ['stops reading', (response: IncomingMessage) => response.pause()],
+  ])('ends the call to the console when the job %s', async (_what, act) => {
+    const ended = new Promise<number>((resolve) => {
+      answer = (_request, response) => {
+        const chunk = Buffer.alloc(1024 * 1024);
+        let written = 0;
+        const write = (): void => {
+          while (!response.destroyed && response.write(chunk)) {
+            written += chunk.length;
+          }
+          response.once('drain', write);
+        };
+        response.on('error', () => undefined);
+        response.on('close', () => resolve(written));
+        write();
+      };
+    });
+    const response = await open();
+    response.on('error', () => undefined);
+    act(response);
+    // What was under way fits the buffers between the two; the file itself is never held.
+    expect(await ended).toBeLessThan(32 * 1024 * 1024);
+  });
+});

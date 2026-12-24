@@ -38,6 +38,9 @@ describe('job socket (threat model C3 / ADR 0006 R4)', () => {
           forwarded.push({ kind: 'project', jobToken, request });
           return upstream();
         },
+        forwardFile: async () => {
+          throw new Error('no file is read here');
+        },
         forwardForRunnerJob: async (request) => {
           forwarded.push({ kind: 'runner-job', jobToken: null, request });
           return upstream();
@@ -133,7 +136,11 @@ describe('job socket (threat model C3 / ADR 0006 R4)', () => {
           socketPath: join(dir, 'x'.repeat(120), 'tc.sock'),
           job,
           registry,
-          forwarder: { forwardForProject: upstream, forwardForRunnerJob: upstream },
+          forwarder: {
+            forwardForProject: upstream,
+            forwardForRunnerJob: upstream,
+            forwardFile: () => Promise.reject(new Error('no file is read here')),
+          },
           notice: async () => undefined,
           onError: () => undefined,
         }),

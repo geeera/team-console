@@ -1,8 +1,11 @@
 import type { KeyObject } from 'node:crypto';
 import {
+  ATTACHMENT_FILE_MAX_BYTES,
   JOB_EVENTS_MAX_PER_BATCH,
   RETRY_AFTER_MAX_SECONDS,
   RETRY_AFTER_MIN_SECONDS,
+  RUNNER_PROXY_HEADER,
+  RUNNER_PROXY_STREAM,
   checkHeartbeatInput,
   isJobDto,
   isJobKind,
@@ -45,6 +48,8 @@ export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 /** The header a job's proxied call carries the runner JWT in (`apps/api/src/auth/runner-auth.ts`). */
 export const RUNNER_JWT_HEADER = 'X-Runner-Jwt';
 const REQUEST_TIMEOUT_MS = 30_000;
+/** A file may take longer than any other call, as long as it keeps moving. */
+export const FILE_IDLE_TIMEOUT_MS = 30_000;
 
 export class RunnerApiError extends Error {
   constructor(
@@ -65,6 +70,7 @@ export interface RunnerClientOptions {
   readonly privateKey: KeyObject;
   readonly fetch?: FetchLike;
   readonly now?: () => Date;
+  readonly fileIdleTimeoutMs?: number;
 }
 
 /**
@@ -114,6 +120,14 @@ export interface ForwardResponse {
   readonly body: Buffer;
 }
 
+/** A file's answer, streamed (#1555): `body` is read once, and `cancel` ends the call to the console at any point. */
+export interface ForwardStream {
+  readonly status: number;
+  readonly headers: Readonly<Record<string, string>>;
+  readonly body: AsyncIterable<Uint8Array>;
+  cancel(): void;
+}
+
 /** Response headers a job may see; cookies and anything hop-by-hop stay with the runner. */
 const FORWARDED_RESPONSE_HEADERS = [
   'content-type',
@@ -122,8 +136,51 @@ const FORWARDED_RESPONSE_HEADERS = [
   'location',
   'x-request-id',
 ] as const;
+/** What a file's answer carries besides: its length and range, and the name the console wrote for it. */
+const FORWARDED_FILE_HEADERS = [
+  ...FORWARDED_RESPONSE_HEADERS,
+  'content-length',
+  'content-range',
+  'content-disposition',
+  'accept-ranges',
+] as const;
 const JOB_TOKEN = /^tcj_[A-Za-z0-9_-]{43}$/;
 const DEFAULT_RETRY_AFTER_SECONDS = 60;
+
+function headersOf(response: Response, names: readonly string[]): Record<string, string> {
+  const headers: Record<string, string> = {};
+  for (const name of names) {
+    const value = response.headers.get(name);
+    if (value !== null) {
+      headers[name] = value;
+    }
+  }
+  return headers;
+}
+
+/** The body chunk by chunk. The idle timer runs only while waiting for the console, not while the job writes. */
+async function* fileBytesOf(
+  body: ReadableStream<Uint8Array> | null,
+  idle: () => NodeJS.Timeout,
+): AsyncGenerator<Uint8Array, void, undefined> {
+  if (body === null) {
+    return;
+  }
+  const reader = body.getReader();
+  let size = 0;
+  for (;;) {
+    const waiting = idle();
+    const { done, value } = await reader.read().finally(() => clearTimeout(waiting));
+    if (done) {
+      return;
+    }
+    size += value.byteLength;
+    if (size > ATTACHMENT_FILE_MAX_BYTES) {
+      throw new RangeError('the console sent more than a file may hold');
+    }
+    yield value;
+  }
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -424,6 +481,47 @@ export class RunnerClient {
     return this.forward(request, { Authorization: `Bearer ${this.runnerJwt()}` });
   }
 
+  /**
+   * A job's read of an attached file (#1555), streamed: this process holds the keys, so it never holds the file. The
+   * header that tells the console so goes out here alone, since every other answer is buffered. At most
+   * `ATTACHMENT_FILE_MAX_BYTES` pass, and the call ends once nothing has come from the console for the idle time.
+   */
+  async forwardFile(jobToken: string, request: ForwardRequest): Promise<ForwardStream> {
+    const idleMs = this.options.fileIdleTimeoutMs ?? FILE_IDLE_TIMEOUT_MS;
+    const abort = new AbortController();
+    const idle = (): NodeJS.Timeout =>
+      setTimeout(() => abort.abort(new Error('the console stopped sending the file')), idleMs);
+    const waiting = idle();
+    let response: Response;
+    try {
+      response = await this.fetchImpl(`${this.options.apiUrl}${request.pathAndQuery}`, {
+        method: 'GET',
+        headers: {
+          ...request.headers,
+          Authorization: `Bearer ${jobToken}`,
+          [RUNNER_JWT_HEADER]: this.runnerJwt(),
+          [RUNNER_PROXY_HEADER]: RUNNER_PROXY_STREAM,
+          // A compressed answer would be unpacked here and no longer match its length or range.
+          'Accept-Encoding': 'identity',
+        },
+        redirect: 'manual',
+        signal: abort.signal,
+      });
+    } finally {
+      clearTimeout(waiting);
+    }
+    const headers = headersOf(response, FORWARDED_FILE_HEADERS);
+    if (response.headers.has('content-encoding')) {
+      delete headers['content-length'];
+    }
+    return {
+      status: response.status,
+      headers,
+      body: fileBytesOf(response.body, idle),
+      cancel: () => abort.abort(new Error('the job stopped reading the file')),
+    };
+  }
+
   private async forward(
     request: ForwardRequest,
     credentials: Record<string, string>,
@@ -435,14 +533,11 @@ export class RunnerClient {
       redirect: 'manual',
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
-    const headers: Record<string, string> = {};
-    for (const name of FORWARDED_RESPONSE_HEADERS) {
-      const value = response.headers.get(name);
-      if (value !== null) {
-        headers[name] = value;
-      }
-    }
-    return { status: response.status, headers, body: Buffer.from(await response.arrayBuffer()) };
+    return {
+      status: response.status,
+      headers: headersOf(response, FORWARDED_RESPONSE_HEADERS),
+      body: Buffer.from(await response.arrayBuffer()),
+    };
   }
 
   private async send(method: 'GET' | 'POST', path: string, body: unknown): Promise<Response> {
