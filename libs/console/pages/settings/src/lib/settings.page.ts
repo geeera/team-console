@@ -14,6 +14,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { AppInfoStore, DeploymentStore } from '@console/entities/app-info';
 import { EnvironmentCopy, EnvironmentStatusStore, entryChipOf } from '@console/entities/environment';
 import { connectOutcomeOf } from '@console/entities/github-connection';
+import { ADD_PROJECT_URL, projectSetupRouteOf, ProjectsStore } from '@console/entities/project';
 import { GitHubConnectionCard } from '@console/features/connect-github';
 import { InstallSettings } from '@console/features/install-app';
 import { FOCUS_APP_SETTINGS_STATE, PushSettingsCard } from '@console/features/push-subscribe';
@@ -37,18 +38,19 @@ import {
   type SelectOption,
   SplitSection,
   SrOnlyWithTopBar,
+  StateBlock,
 } from '@console/shared/ui';
 import { CONSOLE_ENVIRONMENT_PATH } from './environment/environment-paths';
 import { readNavigationState } from './settings-navigation';
 
-/** The two row groups above the operator section, named so `@for` can track and reorder them (#1544 rework). */
-export type SettingsGroupKey = 'connections' | 'device';
+/** The row groups above the operator section, named so `@for` can track and reorder them (#1544 rework). */
+export type SettingsGroupKey = 'connections' | 'device' | 'projects';
 
 /**
- * `/settings` (#24): the GitHub connection, installing the app (#761) and the look (#1179), notifications, Runners, the language switch,
- * the console operator's environment row (#750, operator only) and the build facts. Settings holds settings only
- * (owner decision on #194): projects are listed and added on All projects, and a project's environment lives on its
- * setup page.
+ * `/settings` (#24): a «Проекты» group (#1547 P1-4) leading to each project's own settings, then the GitHub
+ * connection, installing the app (#761) and the look (#1179), notifications, Runners, the language switch, the
+ * console operator's environment row (#750, operator only) and the build facts. Adding a project is still All
+ * projects' job (#194, `ADD_PROJECT_URL`); this group only points at a project already registered.
  */
 @Component({
   selector: 'tc-settings-page',
@@ -67,6 +69,7 @@ export type SettingsGroupKey = 'connections' | 'device';
     SkinSetting,
     SplitSection,
     SrOnlyWithTopBar,
+    StateBlock,
     TranslocoPipe,
   ],
   templateUrl: './settings.page.html',
@@ -87,13 +90,20 @@ export class SettingsPage {
   protected readonly isPhone = isPhoneSignal();
   /**
    * Which group's `ng-template` comes first, as a `@for` track value (#1544 rework): on `isPhone()` toggling across a
-   * resize or a rotation, `@for` tracks `'connections'`/`'device'` themselves, so Angular moves the two existing
-   * views instead of destroying and recreating them — crossing the breakpoint must not lose the GitHub card's
-   * post-disconnect `manageUrl`, replay the OAuth outcome, close an open install guide, or drop focus.
+   * resize or a rotation, `@for` tracks the group keys themselves, so Angular moves the existing views instead of
+   * destroying and recreating them — crossing the breakpoint must not lose the GitHub card's post-disconnect
+   * `manageUrl`, replay the OAuth outcome, close an open install guide, or drop focus. «Проекты» (#1547 P1-4) leads
+   * on the desktop, where it is the page's prominent entry point, but trails behind «Это устройство» on the phone so
+   * the push switch still needs no scroll on the first screen (#1544).
    */
   protected readonly groupOrder = computed<readonly SettingsGroupKey[]>(() =>
-    this.isPhone() ? ['device', 'connections'] : ['connections', 'device'],
+    this.isPhone() ? ['device', 'connections', 'projects'] : ['projects', 'connections', 'device'],
   );
+
+  /** «Проекты» (#1547 P1-4): every project leads to its own settings page from here, next to Add project. */
+  protected readonly projects = inject(ProjectsStore);
+  protected readonly addProjectUrl = ADD_PROJECT_URL;
+  protected readonly settingsRouteOf = projectSetupRouteOf;
 
   protected readonly appInfo = inject(AppInfoStore);
   private readonly deployment = inject(DeploymentStore);
@@ -143,6 +153,7 @@ export class SettingsPage {
   private readonly languageSelect = viewChild.required(Select);
 
   constructor() {
+    void this.projects.ready();
     void this.deployment.ensureLoaded();
     void this.environmentStatus.ensureLoaded();
     // "How to turn on" from the Needs you nudge on iPhone Safari: install first, so the App section's steps (#761).
@@ -175,6 +186,15 @@ export class SettingsPage {
 
   protected retryEnvironmentCopy(): void {
     void this.environmentCopy.ready();
+  }
+
+  protected retryProjects(): void {
+    void this.projects.load();
+  }
+
+  /** `ADD_PROJECT_URL` carries a `#` fragment, which `routerLink` would otherwise encode into the path. */
+  protected async goToAddProject(): Promise<void> {
+    await this.router.navigateByUrl(this.addProjectUrl);
   }
 
   /** The whole interface follows at once, and the choice is remembered on this device (#4, #125). */

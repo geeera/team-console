@@ -13,11 +13,29 @@ import {
   isFieldOfRole,
   isQuickChangeAllowed,
   isQuickNoop,
+  quickChangeTextOf,
   quickDocumentOf,
   quickModelsOf,
   quickPreviousOf,
   quickSwitchKindOf,
 } from './quick-edit';
+
+/** A tiny stand-in for Transloco: the exact ru copy `quickChangeTextOf` composes from, nothing more. */
+const COPY: Record<string, string> = {
+  'teamConfig.role.name.pm': 'PM',
+  'teamConfig.role.name.dev-heavy': 'Разработчик, сложные задачи',
+  'teamConfig.model.opus': 'Opus 5.5',
+  'teamConfig.model.sonnet': 'Sonnet 5',
+  'teamConfig.value.on': 'включено',
+  'teamConfig.value.off': 'выключено',
+  'teamQuickEdit.changeEnabled': '{{role}}: {{state}}',
+  'teamQuickEdit.changeModel': 'Модель {{role}}: {{from}} → {{to}}',
+};
+const translate = (key: string, params: Record<string, string> = {}): string =>
+  Object.entries(params).reduce(
+    (text, [name, value]) => text.replace(`{{${name}}}`, value),
+    COPY[key] ?? key,
+  );
 
 const OWNER = teamConfigViewOf(
   {
@@ -150,6 +168,43 @@ describe('quickPreviousOf and isQuickNoop', () => {
     );
     expect(isQuickNoop(OWNER, { role: 'scribe', key: 'model', value: 'claude-sonnet-5' })).toBe(true);
     expect(isQuickNoop(OWNER, { role: 'scribe', key: 'model', value: 'claude-opus-5-5' })).toBe(false);
+  });
+});
+
+describe('quickChangeTextOf', () => {
+  it('words a model change as the issue’s own example (#1547 P1-4)', () => {
+    const text = quickChangeTextOf(
+      { role: 'pm', key: 'model', value: 'claude-sonnet-5' },
+      'claude-opus-5-5',
+      translate,
+    );
+    expect(text).toBe('Модель PM: Opus 5.5 → Sonnet 5');
+  });
+
+  it('words a switch change with the role’s name and a gender-neutral on/off word (#1547 S10d rework item 5)', () => {
+    // «Разработчик» is masculine; the state word must not agree with an implicit feminine noun ("роль") that
+    // is never spoken, so it stays in its neuter, standalone form — the same one role-row's own state chip uses.
+    expect(quickChangeTextOf({ role: 'dev-heavy', key: 'enabled', value: false }, true, translate)).toBe(
+      'Разработчик, сложные задачи: выключено',
+    );
+    expect(quickChangeTextOf({ role: 'dev-heavy', key: 'enabled', value: true }, false, translate)).toBe(
+      'Разработчик, сложные задачи: включено',
+    );
+  });
+
+  it('reads the same for an undo as for the edit it reverses, with `from`/`to` swapped', () => {
+    const edit = quickChangeTextOf(
+      { role: 'pm', key: 'model', value: 'claude-sonnet-5' },
+      'claude-opus-5-5',
+      translate,
+    );
+    const undo = quickChangeTextOf(
+      { role: 'pm', key: 'model', value: 'claude-opus-5-5' },
+      'claude-sonnet-5',
+      translate,
+    );
+    expect(edit).toBe('Модель PM: Opus 5.5 → Sonnet 5');
+    expect(undo).toBe('Модель PM: Sonnet 5 → Opus 5.5');
   });
 });
 

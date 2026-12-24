@@ -12,10 +12,10 @@ import {
   viewChild,
 } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
-import { Button, Icon } from '@console/shared/ui';
+import { Button, Icon, Receipt } from '@console/shared/ui';
 import type { TeamRole } from '@shared/contracts';
-import { isFieldOfRole } from '../quick-edit';
-import { TeamQuickEditStore } from '../team-quick-edit.store';
+import { isFieldOfRole, quickChangeTextOf } from '../quick-edit';
+import { TeamQuickEditStore, type QuickEditSaved } from '../team-quick-edit.store';
 
 /**
  * The quick edit's one line under the roles (#781 S4): what saving means, then the outcome of the last change —
@@ -23,7 +23,7 @@ import { TeamQuickEditStore } from '../team-quick-edit.store';
  */
 @Component({
   selector: 'tc-quick-edit-status',
-  imports: [Button, Icon, TranslocoPipe],
+  imports: [Button, Icon, Receipt, TranslocoPipe],
   templateUrl: './quick-edit-status.html',
   styleUrl: './quick-edit-status.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -69,6 +69,13 @@ export class QuickEditStatus {
         ),
       );
     });
+  }
+
+  /** «Модель PM: Opus 5.5 → Sonnet 5» (#1547 P1-4): the Receipt's verb, the same wording for an edit or its undo. */
+  protected changeText(saved: QuickEditSaved): string {
+    return quickChangeTextOf(saved.change, saved.from, (key, params) =>
+      this.transloco.translate(key, params),
+    );
   }
 
   protected undo(): void {

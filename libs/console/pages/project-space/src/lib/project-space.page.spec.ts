@@ -164,7 +164,7 @@ describe('ProjectSpacePage', () => {
     expect(http.match('/api/v1/projects/tc/team/status').length).toBeGreaterThan(0);
 
     const open = root.querySelector('[data-testid="commands-open"]') as HTMLButtonElement;
-    expect(open.getAttribute('aria-label')).toBe('Команды проекта Team Console');
+    expect(open.getAttribute('aria-label')).toBe('Действия проекта Team Console');
     expect(open.getAttribute('aria-expanded')).toBe('false');
     open.click();
     harness.detectChanges();
@@ -180,19 +180,21 @@ describe('ProjectSpacePage', () => {
     expect(root.querySelector('#tc-space-commands')).not.toBeNull();
   });
 
-  it('#1423 O8: keeps the header one row, moving analytics into «Ещё» first while Commands and New task stay', async () => {
+  it('#1423 O8 (#1547): keeps the header one row, moving Settings into «Ещё» first while Analytics, Commands and New task stay', async () => {
     const { harness, router } = await setup();
     await harness.navigateByUrl('/p/tc/questions');
     const root = harness.routeNativeElement as HTMLElement;
     const bar = root.querySelector('.space__head tc-action-bar') as HTMLElement;
     expect([...bar.querySelectorAll('[data-testid]')].map((el) => el.getAttribute('data-testid'))).toEqual([
+      'project-settings',
       'project-analytics',
       'commands-open',
       'action-bar-more',
     ]);
 
-    // Room for one 150 px action and «Ещё» (80 px) in a 250 px bar: analytics goes first, Commands is pinned.
-    Object.defineProperty(bar, 'clientWidth', { configurable: true, value: 250 });
+    // Room for two 150 px actions and «Ещё» (80 px) in a 400 px bar: Settings goes first (leftmost unpinned),
+    // Analytics stays, Commands is pinned.
+    Object.defineProperty(bar, 'clientWidth', { configurable: true, value: 400 });
     bar.querySelectorAll<HTMLElement>('a, button').forEach((element) => {
       element.getBoundingClientRect = () =>
         ({ width: element.dataset['testid'] === 'action-bar-more' ? 80 : 150 }) as DOMRect;
@@ -202,7 +204,8 @@ describe('ProjectSpacePage', () => {
 
     const shown = (id: string) =>
       (bar.querySelector(`[data-testid="${id}"]`) as HTMLElement).style.display !== 'none';
-    expect(shown('project-analytics')).toBe(false);
+    expect(shown('project-settings')).toBe(false);
+    expect(shown('project-analytics')).toBe(true);
     expect(shown('commands-open')).toBe(true);
     expect(shown('action-bar-more')).toBe(true);
 
@@ -212,7 +215,7 @@ describe('ProjectSpacePage', () => {
     (bar.querySelector('[data-testid="action-bar-more"]') as HTMLButtonElement).click();
     // «Ещё»'s menu is a lazy chunk: wait for the press it hands on, not just a stable app.
     await vi.waitFor(() => expect(navigate).toHaveBeenCalled());
-    expect(String(navigate.mock.calls[0]?.[0])).toBe('/analytics?project=tc');
+    expect(String(navigate.mock.calls[0]?.[0])).toBe('/settings/projects/tc');
   });
 
   it('K is ignored while typing or with a modifier', async () => {
@@ -245,10 +248,10 @@ describe('ProjectSpacePage', () => {
     const button = view.rootNodes.find(
       (node: Node) => node instanceof HTMLButtonElement,
     ) as HTMLButtonElement;
-    expect(button.getAttribute('aria-label')).toBe('Команды проекта Team Console');
+    expect(button.getAttribute('aria-label')).toBe('Действия проекта Team Console');
     button.click();
     expect(sheet.open).toHaveBeenCalledWith(CommandsSheet, {
-      title: 'Команды · Team Console',
+      title: 'Действия · Team Console',
       data: { slug: 'tc', name: 'Team Console', repo: 'geeera/tc' },
     });
     expect(root.querySelector('#tc-space-commands')).toBeNull();

@@ -11,6 +11,19 @@
   } @if (!isPhone()) {
   <!-- #1423 O8: the header is one row; what does not fit beside the name goes into «Ещё», Commands and New task stay. -->
   <tc-action-bar class="space__actions">
+    <!-- #1547 P1-4: first and unpinned, so it folds into «Ещё» before Analytics/Find once the row is tight. -->
+    <a
+      tc-button
+      variant="quiet"
+      class="space__settings"
+      data-testid="project-settings"
+      tcActionIcon="settings"
+      [tcAction]="'settings.projectLink' | transloco"
+      [routerLink]="settingsLink()"
+    >
+      <tc-icon name="settings" size="sm" />
+      {{ 'settings.projectLink' | transloco }}
+    </a>
     <a
       tc-button
       variant="quiet"
@@ -75,6 +88,17 @@
   <!-- #1423 S8 (F3): New task and Commands stay beside the project's name; the rest folds into the bar's «Ещё». -->
   <ng-template tcTopBarAction>
     <tc-new-task-button compact tcActionPinned [tcAction]="'quickTask.new' | transloco" [slug]="slug()" />
+    <!-- #1547 P1-4: unpinned and first, so the narrow top bar folds it into «Ещё» straight away. -->
+    <a
+      tc-icon-button
+      data-testid="project-settings"
+      tcActionIcon="settings"
+      [tcAction]="'settings.projectLink' | transloco"
+      [attr.aria-label]="'settings.projectLink' | transloco"
+      [routerLink]="settingsLink()"
+    >
+      <tc-icon name="settings" />
+    </a>
     <a
       tc-icon-button
       data-testid="project-analytics"

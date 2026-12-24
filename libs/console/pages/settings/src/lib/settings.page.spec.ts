@@ -13,6 +13,7 @@ import {
   type EnvironmentCopyChunks,
 } from '@console/entities/environment';
 import { GITHUB_CONNECTION_URL, ExternalNavigation } from '@console/entities/github-connection';
+import { PROJECTS_URL } from '@console/entities/project';
 import { ENVIRONMENT_STATUS_URL, type EnvironmentStatusDto } from '@shared/environment';
 import { NetworkStatus } from '@console/shared/api';
 import { provideAppConfig } from '@console/shared/config';
@@ -69,6 +70,7 @@ describe('SettingsPage', () => {
       environment = DEV_STATUS as object | number,
       copyLoader = undefined as (() => Promise<EnvironmentCopyChunks>) | undefined,
       extraProviders = [] as Provider[],
+      projects = [] as object[] | number,
     } = {},
   ): Promise<void> {
     TestBed.configureTestingModule({
@@ -94,6 +96,12 @@ describe('SettingsPage', () => {
     // The route waits for the lazy env.* copy (an async guard), so wait for the navigation, not a number of ticks.
     await harness.navigateByUrl(url);
     await settle();
+    const projectsReq = http.expectOne(PROJECTS_URL);
+    if (typeof projects === 'number') {
+      projectsReq.flush(null, { status: projects, statusText: 'Refused' });
+    } else {
+      projectsReq.flush(projects);
+    }
     http.expectOne(GITHUB_CONNECTION_URL).flush(connection);
     await settle();
     http.expectOne(HEALTH_URL).flush({ environment: 'dev' });
@@ -126,6 +134,7 @@ describe('SettingsPage', () => {
     expect(root().querySelectorAll('h1')).toHaveLength(1);
     expect(text('h1')).toBe('Настройки');
     expect(Array.from(root().querySelectorAll('h2')).map((h) => h.textContent?.trim())).toEqual([
+      'Проекты',
       'Подключения',
       'Это устройство',
       'Обслуживание консоли',
@@ -176,7 +185,7 @@ describe('SettingsPage', () => {
     await open('/settings');
 
     const titled = Array.from(root().querySelectorAll('.settings__group-title'));
-    expect(titled).toHaveLength(2);
+    expect(titled).toHaveLength(3);
     for (const title of titled) {
       const items = title.closest('section')?.querySelector('.settings__items')?.children.length ?? 0;
       expect(items, title.textContent ?? '').toBeGreaterThanOrEqual(2);
@@ -216,6 +225,7 @@ describe('SettingsPage', () => {
     await settle();
     expect(text('h1')).toBe('Settings');
     expect(Array.from(root().querySelectorAll('h2')).map((h) => h.textContent?.trim())).toEqual([
+      'Projects',
       'Connections',
       'This device',
       'Console upkeep',
@@ -316,12 +326,53 @@ describe('SettingsPage', () => {
     expect(text('[data-testid="env-entry-chip"]')).toBe('Не задано: 2');
   });
 
-  it('lists no projects and offers no Add project: Settings holds settings only (#194)', async () => {
+  it('lists every active project, each leading to its own settings, and offers Add project (#1547 P1-4)', async () => {
+    await open('/settings', {
+      projects: [
+        {
+          slug: 'tc',
+          repo: 'geeera/tc',
+          displayName: 'Team Console',
+          routineId: null,
+          addedAt: '2026-09-29T00:00:00Z',
+          archivedAt: null,
+        },
+        {
+          slug: 'archived',
+          repo: 'geeera/archived',
+          displayName: 'Archived one',
+          routineId: null,
+          addedAt: '2026-09-29T00:00:00Z',
+          archivedAt: '2026-10-01T00:00:00Z',
+        },
+      ],
+    });
+
+    const rows = Array.from(root().querySelectorAll('[data-testid="project-entry"]'));
+    expect(rows.map((row) => row.textContent?.trim())).toEqual(['Team Consolegeeera/tc']);
+    expect(rows[0]?.querySelector('a')?.getAttribute('href')).toBe('/settings/projects/tc');
+
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    (root().querySelector('[data-testid="settings-add-project"]') as HTMLButtonElement).click();
+    expect(navigate).toHaveBeenCalledWith('/overview#add-project');
+  });
+
+  it('shows an empty state with no active project', async () => {
     await open('/settings');
 
-    expect(root().querySelector('[data-testid="project-list"]')).toBeNull();
-    expect(root().querySelector('[data-testid="add-project"]')).toBeNull();
-    expect(root().textContent).not.toContain('Добавить проект');
+    expect(root().querySelector('[data-testid="projects-list"]')).toBeNull();
+    expect(root().textContent).toContain('Проектов пока нет');
+  });
+
+  it('shows an error state with Try again when the project list fails to load', async () => {
+    await open('/settings', { projects: 502 });
+
+    expect(root().querySelector('[data-testid="projects-list"]')).toBeNull();
+    expect(root().textContent).toContain('Не удалось загрузить проекты');
+    (root().querySelector('[data-testid="projects-retry"]') as HTMLButtonElement).click();
+    http.expectOne(PROJECTS_URL).flush([]);
+    await settle();
+    expect(root().textContent).toContain('Проектов пока нет');
   });
 
   it('the callback’s wrong-account outcome names both logins and drops the query', async () => {

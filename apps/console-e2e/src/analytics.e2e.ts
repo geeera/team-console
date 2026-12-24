@@ -401,6 +401,14 @@ test('the owner reaches analytics from the nav, the project and the run, and the
   await openProjectAnalytics(page, testInfo);
   await expect(page).toHaveURL(new RegExp(`/analytics\\?project=${API_KEY.slug}`));
   await expect(scope(page)).toHaveAttribute('data-value', API_KEY.slug);
+  // #1547 P1-4: a project's own scope opens its own budget; the account-wide scope offers no such button.
+  await expect(page.getByTestId('analytics-open-budget')).toHaveAttribute(
+    'href',
+    `/settings/projects/${API_KEY.slug}/team?focus=budget`,
+  );
+  await page.goto(`${PAGE}?range=30d`);
+  await loaded(page, 5);
+  await expect(page.getByTestId('analytics-open-budget')).toHaveCount(0);
   await page.goto(`/p/${API_KEY.slug}/run`);
   await expect(page.getByTestId('run-view')).toBeVisible();
   await expect(page.getByTestId('run-analytics')).toHaveCount(0);

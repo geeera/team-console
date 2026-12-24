@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { analyticsRowLinkOf, kpiDeltaOf, type AnalyticsSlice } from '@console/entities/analytics';
+import { teamLimitsLinkOf } from '@console/entities/team-config';
 import { Button, Icon } from '@console/shared/ui';
 import { ANALYTICS_FAMILIES, type AnalyticsDto, type AnalyticsRankDto } from '@shared/contracts';
 import type { AnalyticsFormat } from '../analytics-format';
@@ -73,6 +74,12 @@ export class SpendCard {
       .map((project) => project.name)
       .join(', ');
     return format.translate('analytics.spend.mixed', { projects: names });
+  });
+
+  /** «Бюджет проекта» (#1547 P1-4), only on a single project's own scope — «По проектам» has no one budget to open. */
+  protected readonly budgetLink = computed(() => {
+    const slug = this.data().scope.project;
+    return slug === null ? null : teamLimitsLinkOf(slug);
   });
 
   protected readonly total = computed(() => this.format().usd(this.data().kpis.spend?.value ?? 0));

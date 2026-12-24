@@ -106,6 +106,9 @@ export type OverviewProject =
       readonly sprint: OverviewSprintDto | null;
       readonly needsYou: readonly number[];
       readonly setup: boolean;
+      /** Where to finish it (#1547 P1-4): a page on github.com, as the server sent it, or `null`; unchecked
+          here, so the screen that links it reads it only through `safeGitHubUrl`. */
+      readonly setupUrl: string | null;
       /** As the Worker read it; the page stops showing it once `until` passes (`isSnoozeActive`). */
       readonly snooze: SnoozeDto;
       /** The «До цели» line (#1324): what is in the way, `null` where it is not counted. */
@@ -138,6 +141,7 @@ function overviewProjectOf(dto: OverviewProjectDto): OverviewProject {
     sprint: dto.sprint,
     needsYou: dto.needsYou,
     setup: dto.setup,
+    setupUrl: dto.setupUrl,
     snooze: dto.snooze,
     goal: dto.goal ?? null,
     consoleTeam: dto.consoleTeam ?? null,

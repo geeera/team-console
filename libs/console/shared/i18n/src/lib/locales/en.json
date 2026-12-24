@@ -722,7 +722,7 @@
       "empty": "No runs yet",
       "log": "Full run log",
       "unavailable": "Run log unavailable",
-      "unavailableHint": "The run log couldn't be read, or someone outside the team opened it. Reload the board later, or check the run log in the Commands panel.",
+      "unavailableHint": "The run log couldn't be read, or someone outside the team opened it. Reload the board later, or check the run log in the Actions panel.",
       "githubLog": "GitHub run log",
       "githubLogHint": "Scheduled routine runs, as the plugin logged them. Jobs started from the console are above."
     },
@@ -1721,13 +1721,14 @@
       "busy": "Archiving…",
       "error": "Couldn’t archive. The project is still on the list.",
       "toast": "{{name}} archived"
-    }
+    },
+    "projectLink": "Project settings"
   },
   "commands": {
-    "open": "Commands",
-    "openAria": "Commands for {{name}}",
-    "title": "Commands · {{name}}",
-    "close": "Close commands",
+    "open": "Actions",
+    "openAria": "Actions for {{name}}",
+    "title": "Actions · {{name}}",
+    "close": "Close actions",
     "banner": {
       "ownerLead": "{{name}} is paused since {{time}}.",
       "ownerRest": "Scheduled runs exit at once without doing work.",
@@ -2267,7 +2268,7 @@
       "search": "Search",
       "attention": "Needs your attention",
       "longTitle": "A very long project name that does not fit on one line",
-      "commands": "Commands"
+      "commands": "Actions"
     },
     "stateBlock": {
       "deskStamp": "All decided",
@@ -3861,7 +3862,7 @@
       "preset": "Preset",
       "access": "How the team reaches Claude",
       "roles": "Roles",
-      "limits": "Limits",
+      "limits": "Budget",
       "rules": "Rules"
     },
     "index": "Team settings sections",
@@ -3925,7 +3926,7 @@
       "reset": "Reset",
       "resetAria": "Reset {{role}} to the preset",
       "limits": "{{minutes}} min · {{turns}} turns · {{parallel}} at once",
-      "limitsAria": "{{role}}: limits per job",
+      "limitsAria": "{{role}}: role caps",
       "summary": "{{on}} of {{total}} on"
     },
     "model": {
@@ -3954,12 +3955,12 @@
       "notAllowed": "Not available for this role: {{models}}."
     },
     "limits": {
-      "title": "Limits: {{role}}",
+      "title": "Role caps: {{role}}",
       "minutes": "Minutes per job",
       "turns": "Turns per job",
       "parallel": "Parallel jobs",
       "range": "Allowed from {{min}} to {{max}}.",
-      "budget": "Monthly budget, USD (empty = no limit)",
+      "budget": "Monthly budget, USD (empty = no budget)",
       "budgetHelp": "An estimate from Claude Code, not a hard cap. The hard cap is your Anthropic workspace limit.",
       "budgetOwnerOnly": "Only the project owner sees the budget amount.",
       "budgetRange": "Enter whole dollars from {{min}} to {{max}}, or leave it empty.",
@@ -4061,7 +4062,7 @@
       "off": "off",
       "yes": "on",
       "no": "off",
-      "noBudget": "no limit",
+      "noBudget": "no budget",
       "ownerOnly": "visible to the project owner only",
       "none": "none",
       "api_key": "API key",
@@ -4752,7 +4753,7 @@
       "yes": "yes",
       "model": "Model",
       "effort": "Effort",
-      "limits": "Limits",
+      "limits": "Role caps",
       "rule": "Rule",
       "lastVerdict": "Last verdict",
       "reviewerContext": "What the reviewer sees",
@@ -4793,7 +4794,9 @@
     "stale": "Settings were changed elsewhere. The latest are shown; your change was not saved.",
     "failed": "Couldn't save. The graph hasn't changed.",
     "reason": "Quick edit on the team graph",
-    "reasonUndo": "Undo of a quick edit on the team graph"
+    "reasonUndo": "Undo of a quick edit on the team graph",
+    "changeEnabled": "{{role}}: {{state}}",
+    "changeModel": "Model {{role}}: {{from}} → {{to}}"
   },
   "analytics": {
     "title": "Analytics",
@@ -4939,7 +4942,8 @@
       "costPerItem": "Cost per item",
       "costPerItemSub": "Median per merged PR: building, checks and rework",
       "topItems": "Most expensive items",
-      "locked": "Spend is visible to the account owner"
+      "locked": "Spend is visible to the account owner",
+      "openBudget": "Project budget"
     },
     "capacity": {
       "title": "Capacity",
@@ -5480,7 +5484,10 @@
     "open": "Open limits",
     "runnerLine": "Claude limits: {{window}} — {{percent}}, {{reset}}",
     "runnerLineStatus": "Claude limits: {{window}} — {{status}}, {{reset}}",
-    "runnerLineNone": "Claude limits: no data yet"
+    "runnerLineNone": "Claude limits: no data yet",
+    "projectsBudget": {
+      "title": "Project budgets"
+    }
   },
   "cost": {
     "label": "Cost",

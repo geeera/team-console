@@ -113,7 +113,20 @@
   <tc-limit-policy-editor [runners]="runners()" />
   <tc-limits-top />
 </div>
-} @default {
+
+@if (projects.active().length > 0) {
+<!-- #1547 P1-4: the account's run limits above are not the monthly money budget — each project keeps its own. -->
+<section class="budgets" aria-labelledby="tc-limits-projects-title">
+  <h2 class="panel__section" id="tc-limits-projects-title">{{ words().t('limits.projectsBudget.title') }}</h2>
+  <tc-list [attr.aria-labelledby]="'tc-limits-projects-title'" data-testid="limits-projects-budget">
+    @for (project of projects.active(); track project.slug) {
+    <tc-list-row [link]="budgetLinkOf(project.slug)" data-testid="limits-project-entry">
+      <span tc-row-title dir="auto">{{ project.displayName }}</span>
+    </tc-list-row>
+    }
+  </tc-list>
+</section>
+} } @default {
 <div class="skeleton" aria-busy="true" data-testid="limits-loading">
   <span class="tc-sr-only" role="status">{{ words().t('limits.loading') }}</span>
   <div class="skeleton__hero" aria-hidden="true"></div>
