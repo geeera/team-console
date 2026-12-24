@@ -303,6 +303,7 @@ describe('AnalyticsDashboard', () => {
       expect(root.querySelector('[data-kpi="spend"] button')?.getAttribute('aria-label')).toMatch(
         /не меньше 412\s\$/,
       );
+      expect(text(root, '[data-testid="analytics-kpi-spend"]')).toMatch(/^≥ \d+\s\$$/);
       expect(text(root, 'tc-spend-card .block__sub')).toMatch(/^не меньше 412\s\$/);
       expect(text(root, '[data-testid="analytics-cost-partial"]')).toContain('У 2 PR');
       const values = [...root.querySelectorAll('.top__value')];

@@ -21,14 +21,17 @@
           [attr.aria-label]="
             format().translate('analytics.kpi.open', {
               label: view.label,
-              value: format().kpiValue(view.tile)
+              value: format().kpiSpoken(view.tile)
             })
           "
           (click)="picked.emit(view.tile.id)"
         >
           {{ format().kpiValue(view.tile, progress()) }}
         </button>
-        } @else { {{ format().kpiValue(view.tile, progress()) }} }
+        } @else {
+        <span aria-hidden="true">{{ format().kpiValue(view.tile, progress()) }}</span
+        ><span class="tc-sr-only">{{ format().kpiSpoken(view.tile) }}</span>
+        }
       </dd>
       <dd class="mon__delta">
         @if (view.delta; as delta) {

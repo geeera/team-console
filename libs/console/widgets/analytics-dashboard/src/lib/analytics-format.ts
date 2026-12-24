@@ -177,7 +177,7 @@ export class AnalyticsFormat {
     const shown = value * progress;
     switch (id) {
       case 'spend':
-        return isFloor ? this.t('analytics.kpi.spendAtLeast', { value: this.usd(shown) }) : this.usd(shown);
+        return isFloor ? this.t('analytics.spend.atLeastShort', { usd: this.usd(shown) }) : this.usd(shown);
       case 'merged':
         return this.number(Math.round(shown));
       case 'lead':
@@ -186,6 +186,14 @@ export class AnalyticsFormat {
       case 'firstPass':
         return this.percent(shown);
     }
+  }
+
+  /** The tile's figure as a screen reader says it: «≥» fits a phone's tile, the words do not (#1562). */
+  kpiSpoken(tile: Pick<KpiTile, 'id' | 'value' | 'isFloor'>): string {
+    const exact = this.kpiValue({ ...tile, isFloor: false });
+    return tile.isFloor && tile.value !== null
+      ? this.t('analytics.spend.atLeastAria', { usd: exact })
+      : exact;
   }
 
   /** «↓ 12 % · меньше» and its spoken form; the arrow and the word carry the meaning, the tone only repeats it. */

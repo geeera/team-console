@@ -4834,8 +4834,7 @@
       "lead": "To merge",
       "rework": "Sent back after review",
       "firstPass": "QA first time",
-      "open": "{{label}} {{value}}: show what makes up this number",
-      "spendAtLeast": "at least {{value}}"
+      "open": "{{label}} {{value}}: show what makes up this number"
     },
     "srRanked": "Highest: {{name}}, {{value}}.",
     "stamp": "Merged",

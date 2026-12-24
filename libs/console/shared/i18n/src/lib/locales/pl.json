@@ -4834,8 +4834,7 @@
       "lead": "Do scalenia",
       "rework": "Zwroty po przeglądzie",
       "firstPass": "QA za pierwszym razem",
-      "open": "{{label}} {{value}}: pokaż, z czego składa się liczba",
-      "spendAtLeast": "co najmniej {{value}}"
+      "open": "{{label}} {{value}}: pokaż, z czego składa się liczba"
     },
     "srRanked": "Najwięcej: {{name}}, {{value}}.",
     "stamp": "Scalono",

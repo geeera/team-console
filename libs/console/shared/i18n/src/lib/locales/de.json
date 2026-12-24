@@ -4834,8 +4834,7 @@
       "lead": "Bis zum Merge",
       "rework": "Nach Review zurück",
       "firstPass": "QA beim ersten Mal",
-      "open": "{{label}} {{value}}: zeigen, woraus sich die Zahl ergibt",
-      "spendAtLeast": "mindestens {{value}}"
+      "open": "{{label}} {{value}}: zeigen, woraus sich die Zahl ergibt"
     },
     "srRanked": "Am höchsten: {{name}}, {{value}}.",
     "stamp": "Gemergt",
