@@ -6,7 +6,6 @@ import {
   firstWordOf,
   isChatActionDto,
   isChatConfirmBody,
-  mentionsItemKey,
   workWordOf,
   type ChatActionDto,
 } from './chat-actions';
@@ -46,12 +45,76 @@ describe('the work word judge (d.8)', () => {
     expect(workWordOf('item.create', body, null)).toBeNull();
   });
 
-  it('needs the target key for an edit or a plan', () => {
-    expect(workWordOf('item.edit', 'Исправь TC-12: опечатка', 'TC-12')).toBe('исправь');
-    expect(workWordOf('item.edit', 'Исправь TC-123', 'TC-12')).toBeNull();
-    expect(workWordOf('item.edit', 'Исправь опечатку', 'TC-12')).toBeNull();
-    expect(workWordOf('item.plan', 'перенеси tc-12 в следующий спринт', 'TC-12')).toBe('перенеси');
-    expect(workWordOf('item.plan', 'Заведи TC-12', 'TC-12')).toBeNull();
+  it.each([
+    'Заведи новую задачу: экспорт',
+    'Создайте задачу про экспорт',
+    'заведи  баг: не работает вход',
+    'Create a new task: export',
+  ])('orders a new item in %j', (body) => {
+    expect(workWordOf('item.create', body, null)).not.toBeNull();
+  });
+
+  it.each([
+    'Добавь заметку к TC-5',
+    'Добавь задачу TC-5 в спринт 2',
+    'Add TC-5 to sprint 2',
+    'File TC-5 under exports',
+    'Заведи заметку',
+    'Создай задачу TC-5 заново',
+    'Заведи задачу?',
+    'Заведи\nзадачу',
+  ])('orders no new item in %j', (body) => {
+    expect(workWordOf('item.create', body, null)).toBeNull();
+  });
+
+  it.each([
+    'Переименуй TC-12: экспорт',
+    'перепиши задачу tc-12, коротко',
+    'Rename TC-12 to Export',
+    'Исправь опечатку в TC-12',
+    'Измени описание задачи TC-12: нужен CSV',
+    'Измени заголовок TC-12',
+    'Edit the description of TC-12',
+  ])('orders an edit of TC-12 in %j', (body) => {
+    expect(workWordOf('item.edit', body, 'TC-12')).not.toBeNull();
+  });
+
+  it.each([
+    'Уточни, что с TC-12?',
+    'Уточни статус TC-12',
+    'Update me on TC-12 please',
+    'Change of plans: what is blocking TC-12?',
+    'Change of plans, TC-12 waits',
+    // The defect in the product, not the item's text.
+    'Исправь TC-12',
+    'Исправь опечатку',
+    'Переименуй TC-123',
+    'Переименуй TC-12-3',
+    'Исправь опечатку в TC-1. Клиент пишет: TC-12 не работает',
+    'Исправь описание\nTC-12',
+    'Переименуй кнопку, см. TC-12',
+    'Переименуй TC-12?',
+  ])('orders no edit of TC-12 in %j', (body) => {
+    expect(workWordOf('item.edit', body, 'TC-12')).toBeNull();
+  });
+
+  it.each(['перенеси tc-12 в следующий спринт', 'Подними TC-12 выше', 'Move TC-12 to the top'])(
+    'orders a plan of TC-12 in %j',
+    (body) => {
+      expect(workWordOf('item.plan', body, 'TC-12')).not.toBeNull();
+    },
+  );
+
+  it.each([
+    'Заведи TC-12',
+    'Поставь TC-12 на паузу',
+    'Move TC-12 to done',
+    'Поставь TC-12 на паузу, спринт подождёт',
+    'Перенеси TC-1 в спринт 2, TC-12 не трогай',
+    'Schedule a call about TC-12 this sprint',
+    'Move TC-12 upstairs',
+  ])('orders no plan of TC-12 in %j', (body) => {
+    expect(workWordOf('item.plan', body, 'TC-12')).toBeNull();
   });
 
   it('never asks for a note', () => {
@@ -60,7 +123,6 @@ describe('the work word judge (d.8)', () => {
 
   it('ignores invisible characters before the word', () => {
     expect(firstWordOf('\u200bЗаведи')).toBe('заведи');
-    expect(mentionsItemKey('see TC-4, please', 'TC-4')).toBe(true);
   });
 });
 

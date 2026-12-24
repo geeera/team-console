@@ -513,10 +513,10 @@ describe('SprintsRepo.scrub (#477)', () => {
   });
 });
 
-// #1553 (migration 0071): `chat_actions.text` holds the PM's words for a chat action and is scrubbable too. The row is
+// #1553 (migration 0072): `chat_actions.text` holds the PM's words for a chat action and is scrubbable too. The row is
 // not append-only (its state moves forward), so its guard and the column-by-column cases live in
 // `chat/chat-actions.repo.spec.ts`; this case keeps the decision visible beside the tracker's text columns.
-describe('the scrub guard of chat_actions.text (migration 0071)', () => {
+describe('the scrub guard of chat_actions.text (migration 0072)', () => {
   it('admits the marker in each text member through the update guard', async () => {
     const row = await env.DB.prepare(
       `SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'chat_actions_update_guard'`,

@@ -160,7 +160,7 @@ describe('migrations on a fresh D1', () => {
       '0068_decision_log.sql',
       '0069_decision_log_hardening.sql',
       '0070_decision_log_edits_newest.sql',
-      '0071_chat_actions.sql',
+      '0072_chat_actions.sql',
     ]);
   });
 

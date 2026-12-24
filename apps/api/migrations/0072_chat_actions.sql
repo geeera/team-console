@@ -63,7 +63,16 @@ CREATE TABLE chat_actions (
     strftime('%Y-%m-%dT%H:%M:%S', changed_at) IS substr(changed_at, 1, 19) AND substr(changed_at, -1) = 'Z'
   ),
   CHECK ((state IN ('proposed', 'confirmed')) = (ended_at IS NULL)),
-  CHECK (job_id IS NULL OR client_key IS NOT NULL)
+  CHECK (job_id IS NULL OR client_key IS NOT NULL),
+  -- The guards below read `$.item`, so the item kinds have exactly that shape and a new item names nothing.
+  CHECK (kind <> 'item.create' OR target = '{}'),
+  CHECK (
+    kind NOT IN ('item.edit', 'item.plan', 'comment.note')
+    OR (
+      json_type(target, '$.item') IS 'integer' AND json_extract(target, '$.item') > 0
+      AND target = json_object('item', json_extract(target, '$.item'))
+    )
+  )
 );
 CREATE INDEX chat_actions_project ON chat_actions (project_slug, id);
 CREATE INDEX chat_actions_changed ON chat_actions (project_slug, changed_at);
@@ -185,7 +194,8 @@ END;
 
 -- Every update is one of two: a forward transition, or the scrub of the text. The identity of the row never changes;
 -- a confirmer, a confirmation time, a decision and a made item are set once; a confirmer is an owner message of the
--- project written after the action (never on a console-confirm-only kind, D-d) or a user; a run that is not Tier A at
+-- project written after the action or an owner of the account, and never confirms a console-confirm-only kind, by word
+-- or by tap (D-d); the slice that brings the first such kind also brings its way through here. A run that is not Tier A at
 -- insert names a confirmer. The scrub turns each member of the text into `[scrubbed]` and changes nothing else.
 CREATE TRIGGER chat_actions_update_guard
 BEFORE UPDATE ON chat_actions
@@ -223,17 +233,26 @@ WHEN NOT COALESCE((
       )
       AND (
         NEW.state NOT IN ('confirmed', 'executed')
-        OR NEW.confirmed_by_message_id IS NOT NULL OR NEW.confirmed_by_user_id IS NOT NULL
+        OR (
+          (NEW.confirmed_by_message_id IS NOT NULL OR NEW.confirmed_by_user_id IS NOT NULL)
+          AND (SELECT tier FROM chat_action_kinds WHERE kind = NEW.kind) IN ('tier-a', 'owner')
+        )
+      )
+      -- The fixed id is the environment owner's (`OWNER_USER_ID`), whose user row may not exist (0018).
+      AND (
+        NEW.confirmed_by_user_id IS OLD.confirmed_by_user_id
+        OR NEW.confirmed_by_user_id = '01M6YSNJ000000000000000002'
+        OR EXISTS (
+          SELECT 1 FROM account_members
+          WHERE account_id = NEW.account_id AND user_id = NEW.confirmed_by_user_id AND role = 'owner'
+        )
       )
       AND (
         NEW.confirmed_by_message_id IS OLD.confirmed_by_message_id
-        OR (
-          (SELECT tier FROM chat_action_kinds WHERE kind = NEW.kind) IN ('tier-a', 'owner')
-          AND EXISTS (
-            SELECT 1 FROM chat_messages
-            WHERE id = NEW.confirmed_by_message_id AND project_slug = NEW.project_slug AND author_kind = 'owner'
-              AND created_at > NEW.created_at
-          )
+        OR EXISTS (
+          SELECT 1 FROM chat_messages
+          WHERE id = NEW.confirmed_by_message_id AND project_slug = NEW.project_slug AND author_kind = 'owner'
+            AND created_at > NEW.created_at
         )
       )
     )

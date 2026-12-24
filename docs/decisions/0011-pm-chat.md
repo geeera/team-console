@@ -99,13 +99,21 @@ design more strictly, or a condition of the approval adds to it:
   `console` (the `job_kinds` pattern of migration 0045), so a new kind is one `INSERT` and is console-confirm-only until
   someone classifies it. `chatActionTierOf` in the contracts mirrors the table and answers `console` for any kind it
   does not list; a spec holds the two equal. The word path and the tap refuse a `console` kind (409
-  `chat-action-console-only`, D-d), the schema's update guard refuses `executed` for it, and its card's `confirmWith` is
+  `chat-action-console-only`, D-d), the schema's update guard refuses to
+  confirm or run it by word or by tap (the slice that brings the first such kind also brings its way through), and its card's `confirmWith` is
   `console`, never `word`.
 - **The signature** is `{kind, target, binding, text?, change?, authorisedBy, clientKey, reply}`. `change` holds the
   non-text fields as enums and numbers (`kind`, `severity` for create and edit; exactly one of `sprint` or `move` for a
   plan), so text stays in `text` alone (D-b). Unknown members are refused, and no member sets or clears a label, `tier`
   or an agent. `reply` is the PM's message that carries the card: it is written in the same batch as the action, counts
   under `CHAT_REPLIES_PER_JOB`, and becomes the row's `message_id`; the receipt is `ChatMessageDto.action` on that reply.
+- **An order is judged by its shape, stricter than d.8's first word plus a key anywhere** (QA and SECURITY on slice 2a:
+  «Уточни, что с TC-1?» and "Update me on TC-1" let an edit run at once). `workWordOf` reads the first line only: a verb
+  and «задачу» for a new item; a verb and the item's own key for an edit, with a field named («описание TC-12») unless
+  the verb is itself about text («переименуй»), since «исправь TC-12» may mean the defect in the product; a verb, the
+  key and a sprint or queue word for a plan. Verbs that also start questions or other orders («уточни», «добавь»,
+  `update`, `change`, `add`) are not in the list, and a message with a question mark orders nothing. Whatever does not
+  fit is a card, which costs the owner one tap.
 - **`item.create` makes the `proposed` item only.** Its scope ask would carry text outside the signature, so it waits for
   a later slice.
 - **The binding is the item's `version` for every item kind, a note included.** It is re-judged at execution inside
@@ -124,7 +132,10 @@ design more strictly, or a condition of the approval adds to it:
   the message, the transition, the effect and the audit rows are one batch; the transition statement also requires the
   confirming message to exist, so a concurrent replay of the same send aborts its own batch and answers the stored
   outcome. A tap (`POST …/chat/actions/:id/confirm`) records `confirmed_by_user_id` from the session user, or the
-  environment owner's fixed user for the Access door.
+  environment owner's fixed user for the Access door; the schema takes that id or an owner of the account, no other.
+- **A card outlives its job**: a confirmation after the `chat` job ended still runs as that job's actor.
+- **The card's text has no scrub route yet** (open item): the schema admits the `[scrubbed]` marker and the repo has the
+  statement; the text is judged by `body-secret` before it is stored.
 - **A binding that no longer holds** ends the row `stale` in its own batch with a `chat.action-stale` audit row, and
   answers 409. The PM's re-wake with `cause: 'action'` is not built yet (open item).
 - **One open proposal per `(kind, target)`** is a partial UNIQUE index. All `item.create` proposals share the empty

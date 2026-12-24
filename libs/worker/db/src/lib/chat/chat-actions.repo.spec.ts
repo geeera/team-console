@@ -5,7 +5,7 @@ import { AT, seedTrackerItem, seedTrackerProject } from '../../testing/tracker-k
 import { ChatActionsRepo, chatActionRefusalOf, type NewChatAction } from './chat-actions.repo';
 import { ChatMessagesRepo } from './chat-messages.repo';
 
-// #1553 (migration 0071): the schema half of the chat action rules. Every guard here is a trigger or an index, so a
+// #1553 (migration 0072): the schema half of the chat action rules. Every guard here is a trigger or an index, so a
 // route that forgot a check still cannot write the row.
 
 const LEASE = '2026-11-04T11:00:00.000Z';
@@ -144,7 +144,7 @@ async function refusalOf(write: Promise<unknown>): Promise<string | null> {
   }
 }
 
-describe('chat_actions (migration 0071)', () => {
+describe('chat_actions (migration 0072)', () => {
   it('stores a proposal with its audit row and reads it back', async () => {
     const t = await turn();
     const row = await action(t);
@@ -380,7 +380,7 @@ describe('chat_actions (migration 0071)', () => {
       expect((await actions.find(t.slug, row.id))?.confirmedByMessageId).toBe(later);
     });
 
-    it('never lets a word confirm a console-confirm-only kind (D-d)', async () => {
+    it('never lets a word or a tap confirm a console-confirm-only kind (D-d)', async () => {
       const t = await turn();
       await env.DB.prepare(`INSERT OR IGNORE INTO chat_action_kinds (kind) VALUES ('test.console')`).run();
       const row = await proposal(t, 'test.console');
@@ -388,8 +388,46 @@ describe('chat_actions (migration 0071)', () => {
       expect(await refusalOf(execute(row, { confirmedByUserId: null, confirmedByMessageId: later }))).toBe(
         'state',
       );
+      expect(await refusalOf(execute(row, { confirmedByUserId: OWNER_USER_ID }))).toBe('state');
       expect((await actions.find(t.slug, row.id))?.state).toBe('proposed');
       expect(await actions.tierOf('test.console')).toBe('console');
+    });
+
+    it('takes a tap from an owner of the account alone', async () => {
+      const row = await proposal(await turn());
+      expect(await refusalOf(execute(row, { confirmedByUserId: ulid('UX') }))).toBe('state');
+    });
+
+    it.each([
+      ['item.edit', '{}'],
+      ['item.edit', '{"Item":1}'],
+      ['item.plan', '{"item":"1"}'],
+      ['comment.note', '{"item":1,"also":2}'],
+      ['item.create', '{"item":1}'],
+    ])('refuses a %s whose target is %s', async (kind, target) => {
+      const t = await turn();
+      const row = await action(t);
+      // Raw SQL: the repo writes a target in one canonical form only.
+      await expect(
+        env.DB.prepare(
+          `INSERT INTO chat_actions (id, account_id, project_slug, job_id, message_id, authorised_by_message_id, kind,
+             target, binding, change, state, client_key, created_at, changed_at)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, '{"version":1}', '{}', 'proposed', ?9, ?10, ?10)`,
+        )
+          .bind(
+            row.id,
+            row.accountId,
+            t.slug,
+            t.jobId,
+            row.messageId,
+            t.message,
+            kind,
+            target,
+            row.clientKey,
+            row.at,
+          )
+          .run(),
+      ).rejects.toThrow(/CHECK/);
     });
 
     it('moves forward only and keeps the row’s identity', async () => {

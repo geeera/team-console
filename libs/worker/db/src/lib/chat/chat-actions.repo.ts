@@ -10,7 +10,7 @@ import { auditEventStatement, type NewAuditEvent } from '../accounts/audit.repo'
 import { isConstraintError } from '../tracker/constraint-error';
 
 /**
- * Actions from the PM chat (#1553, ADR 0011 amendment, migration 0071): the only reader and writer of `chat_actions`.
+ * Actions from the PM chat (#1553, ADR 0011 amendment, migration 0072): the only reader and writer of `chat_actions`.
  * Project and account come from the caller's scoped project row, the job from the job identity, never a body. The
  * writes are statements for the caller's batch, so a row, its effect on the tracker and its audit rows land in one
  * transaction or not at all; the caps, the authorising message and the state machine are the schema's triggers.

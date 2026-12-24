@@ -88,11 +88,11 @@ export function chatNoteBodyOf(messageId: string, text: string): string {
 }
 
 /**
- * The words a message must **start** with to ask for a Tier-A kind (d.8). The first word of the normalised message is
- * judged, so «не заводи задачу», a quoted verb («"заведи"») or a verb later in the text ask for nothing.
+ * The verbs that can order a Tier-A kind at once (d.8). Deliberately short: «уточни», «добавь», `update`, `change`,
+ * `add` or `plan` also start questions and orders of another kind, so a message with one of them gets a card instead.
  */
 export const CHAT_WORK_WORDS: Readonly<Record<Exclude<ChatActionKind, 'comment.note'>, readonly string[]>> = {
-  'item.create': ['заведи', 'заведите', 'создай', 'создайте', 'добавь', 'добавьте', 'create', 'add', 'file'],
+  'item.create': ['заведи', 'заведите', 'создай', 'создайте', 'create'],
   'item.edit': [
     'исправь',
     'поправь',
@@ -100,11 +100,9 @@ export const CHAT_WORK_WORDS: Readonly<Record<Exclude<ChatActionKind, 'comment.n
     'переименуй',
     'отредактируй',
     'перепиши',
-    'уточни',
     'edit',
     'rename',
-    'change',
-    'update',
+    'rewrite',
   ],
   'item.plan': [
     'перенеси',
@@ -113,12 +111,31 @@ export const CHAT_WORK_WORDS: Readonly<Record<Exclude<ChatActionKind, 'comment.n
     'подними',
     'опусти',
     'move',
-    'plan',
     'schedule',
     'prioritise',
     'prioritize',
   ],
 };
+
+/** Verbs that by themselves name the item's text; «исправь TC-12» may as well mean the defect in the product. */
+const TEXT_EDIT_WORDS: readonly string[] = [
+  'переименуй',
+  'отредактируй',
+  'перепиши',
+  'edit',
+  'rename',
+  'rewrite',
+];
+
+/** What follows the verb of an order, on its first line: ` новую задачу`, ` описание задачи`, ` в спринт 2`. */
+const NEW_ITEM =
+  /^ (?:(?:новую|новые|новый|a|an|new|a new) )?(?:задачу|задачи|баг|фичу|task|tasks|bug|feature)(?=$|[ :.,])/u;
+const ITEM_FIELD =
+  /^ (?:the )?(?:заголовок|название|описание|текст|опечатку|title|name|description|text|typo)(?= )(?: (?:в|у|для|in|of|for))?/u;
+const ITEM_NOUN = /^ (?:the )?(?:задачу|задачи|задаче|задача|баг|task|item|issue|bug)(?= )/u;
+const PLAN_PLACE =
+  /(?:^|[^\p{L}])(?:спринт|sprint|очеред|queue|бэклог|backlog|(?:выше|ниже|вверх|вниз|наверх|up|down|top|bottom)(?!\p{L}))/u;
+const ANY_ITEM_KEY = /^ \p{L}[\p{L}\p{N}]*-\p{N}+/u;
 
 /** The whole normalised body of a confirming send must be one of these (d.9); a decision needs its own word later. */
 export const CHAT_CONFIRM_WORDS = ['да', 'ок', 'ok', 'yes', 'давай', 'подтверждаю', 'confirm'] as const;
@@ -133,30 +150,51 @@ export function firstWordOf(body: string): string | null {
   return /^\p{L}+/u.exec(normalisedChatText(body))?.[0] ?? null;
 }
 
-/** Whether `key` (`TC-12`) stands in the text as a whole token, whatever its case. */
-export function mentionsItemKey(body: string, key: string): boolean {
-  const wanted = key.toLowerCase();
-  return normalisedChatText(body)
-    .split(/[^\p{L}\p{N}-]+/u)
-    .some((token) => token === wanted);
+/** `rest` after `key` when it starts with exactly that key (` tc-12: …`, never `tc-123`), else `null`. */
+function afterItemKey(rest: string, key: string): string | null {
+  const wanted = ` ${key.toLowerCase()}`;
+  const tail = rest.slice(wanted.length);
+  return rest.startsWith(wanted) && !/^[\p{L}\p{N}-]/u.test(tail) ? tail : null;
 }
 
 /**
- * The work word of `body` that asks for `kind`, or `null`: the first word must be one of the kind's verbs and, for an
- * existing item (`itemKey`), the key must stand in the message. `comment.note` is never asked for this way.
+ * The verb of `body` when the message orders exactly `kind`, or `null`, which means a card the owner confirms. The
+ * order is the start of the first line, in one of these shapes, and a message with a question mark never is one:
+ *
+ * - `item.create`: verb + «задачу»|`task`… (a key right after it names an existing item, so no order to create);
+ * - `item.edit`: verb + the item's key, for a verb that is about text, or any edit verb + a field + the key;
+ * - `item.plan`: verb + the key + a sprint or queue word before the first punctuation mark.
+ *
+ * The key is therefore the order's own object, never one in quoted or pasted text. `comment.note` always gets a card.
  */
 export function workWordOf(kind: ChatActionKind, body: string, itemKey: string | null): string | null {
-  if (kind === 'comment.note') {
-    return null;
-  }
   const word = firstWordOf(body);
-  if (word === null || !CHAT_WORK_WORDS[kind].includes(word)) {
+  if (kind === 'comment.note' || word === null || !CHAT_WORK_WORDS[kind].includes(word)) {
     return null;
   }
-  if (kind !== 'item.create' && (itemKey === null || !mentionsItemKey(body, itemKey))) {
+  const text = normalisedChatText(body);
+  if (text.includes('?')) {
     return null;
   }
-  return word;
+  const firstLine = text.split(/[\n\r\u2028\u2029]/u, 1)[0] ?? '';
+  const rest = firstLine.slice(word.length).replace(/\s+/gu, ' ');
+  if (kind === 'item.create') {
+    const noun = NEW_ITEM.exec(rest);
+    return noun !== null && !ANY_ITEM_KEY.test(rest.slice(noun[0].length)) ? word : null;
+  }
+  if (itemKey === null) {
+    return null;
+  }
+  const field = kind === 'item.edit' ? (ITEM_FIELD.exec(rest)?.[0] ?? '') : '';
+  const afterField = rest.slice(field.length);
+  const tail = afterItemKey(afterField.slice(ITEM_NOUN.exec(afterField)?.[0].length ?? 0), itemKey);
+  if (tail === null) {
+    return null;
+  }
+  if (kind === 'item.edit') {
+    return field !== '' || TEXT_EDIT_WORDS.includes(word) ? word : null;
+  }
+  return PLAN_PLACE.test(tail.split(/[.,;:!]/u, 1)[0] ?? '') ? word : null;
 }
 
 /** Whether the whole body, trailing punctuation off, is a confirmation word: «да», never «да, но потом». */
