@@ -190,6 +190,16 @@
   grid-template-rows: 1fr auto auto;
 }
 
+/* #1547 P1-4 (amended #1591/#1592): the setup row and the goal line are independent, so both can show at once —
+   one more row than either alone, found by two `.ov-goal`-styled rows sitting side by side. */
+:host(:has(.ov-goal + .ov-goal)) {
+  grid-template-rows: 1fr auto auto;
+}
+
+:host(:has(.ov-goal + .ov-goal):has([tc-tile-actions])) {
+  grid-template-rows: 1fr auto auto auto;
+}
+
 .ov-goal {
   display: flex;
   align-items: center;

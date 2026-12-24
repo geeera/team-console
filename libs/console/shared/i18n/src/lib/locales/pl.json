@@ -1364,8 +1364,7 @@
     "github": {
       "line": "Dostępne na GitHubie: {{n}}",
       "add": "Dodaj projekt z GitHuba"
-    },
-    "setupOpenAria": "{{name}}: wymaga konfiguracji. Otwórz konfigurację projektu"
+    }
   },
   "settings": {
     "title": "Ustawienia",

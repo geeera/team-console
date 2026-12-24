@@ -14,7 +14,6 @@ import { overviewGoalLineOf } from '@console/entities/goal';
 import {
   overviewTeamOf,
   projectHueOf,
-  projectSetupRouteOf,
   spaceUrlOf,
   TEAM_SHOWN_TONES,
   type OverviewProject,
@@ -30,6 +29,7 @@ import {
   TranslocoService,
 } from '@console/shared/i18n';
 import { Chip, ChipTone, Icon, Meter, staggerIndex, TeamGlyph } from '@console/shared/ui';
+import { safeGitHubUrl } from '@console/shared/utils';
 import {
   isSnoozeActive,
   NOT_SNOOZED,
@@ -160,19 +160,34 @@ const KNOWN_PROBLEMS: ReadonlySet<string> = new Set([
       }
     </a>
     @if (row.kind === 'read' && row.setup) {
-      <!-- #1547 P1-4: the card's own link holds no link, so the card's «Нужна настройка» chip (above) cannot open
-           setup itself — this row does, in the goal row's place (a project still mid-setup has no goal to show). -->
-      <a
-        class="ov-goal ov-goal--busy"
-        data-testid="overview-setup"
-        [routerLink]="setupUrl()"
-        [attr.aria-label]="'overview.setupOpenAria' | transloco: { name: row.name }"
-      >
-        <tc-icon class="ov-goal__flag" name="alert" size="sm" />
-        <span class="ov-goal__text">{{ 'settings.setup.openSetup' | transloco }}</span>
-        <tc-icon class="ov-goal__chevron" name="chevron-right" size="sm" />
-      </a>
-    } @else if (goalLine(); as line) {
+      <!-- #1547 P1-4 (amended by REVIEW/QA #1591, tracked as #1592): an empty team.reviewer_logins still runs
+           the team normally, so the goal line below is unchanged and independent of this row. The card's own
+           link holds no link, so the chip above cannot open the checklist itself — this row does, the way
+           Needs you opens a raw GitHub URL (#1423 C3): target=_blank with the external-link treatment, or
+           plain text when the row names none, or the parser refuses it (safeGitHubUrl). -->
+      @if (setupLink(); as url) {
+        <a
+          class="ov-goal ov-goal--busy"
+          data-testid="overview-setup"
+          [href]="url"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <tc-icon class="ov-goal__flag" name="alert" size="sm" />
+          <span class="ov-goal__text"
+            >{{ 'settings.setup.openSetup' | transloco
+            }}<span class="tc-sr-only">{{ 'push.arrive.external' | transloco }}</span></span
+          >
+          <tc-icon class="ov-goal__chevron" name="external" size="sm" />
+        </a>
+      } @else {
+        <span class="ov-goal ov-goal--busy" data-testid="overview-setup">
+          <tc-icon class="ov-goal__flag" name="alert" size="sm" />
+          <span class="ov-goal__text">{{ 'settings.setup.openSetup' | transloco }}</span>
+        </span>
+      }
+    }
+    @if (goalLine(); as line) {
       <!-- #1324 §2.2: its own link, outside the card's board link (a link holds no link). -->
       <a
         class="ov-goal"
@@ -258,8 +273,16 @@ export class OverviewTile {
 
   protected readonly boardUrl = computed(() => spaceUrlOf(this.project().slug, 'board'));
   protected readonly goalUrl = computed(() => spaceUrlOf(this.project().slug, 'goal'));
-  /** «Нужна настройка» (#1547 P1-4): the chip alone cannot be a link inside the card's own link. */
-  protected readonly setupUrl = computed(() => projectSetupRouteOf(this.project().slug));
+  /**
+   * «Нужна настройка» (#1547 P1-4, amended by REVIEW/QA on #1591, #1592): the owner checklist the row's own
+   * `setupUrl` names (#1594 may later put a reviewer-logins step for this inside the console; until then the
+   * card points straight at the checklist, like Needs you's other raw GitHub links). `null` when the row has no
+   * such URL, or it is not a page on github.com (`safeGitHubUrl`, never taken on trust from the server).
+   */
+  protected readonly setupLink = computed(() => {
+    const row = this.project();
+    return row.kind === 'read' ? safeGitHubUrl(row.setupUrl) : null;
+  });
 
   /** «До цели · мешает: 3» (#1324 §2.2), for a project that was read; the number is in the text, never a colour only. */
   protected readonly goalLine = computed(() => {

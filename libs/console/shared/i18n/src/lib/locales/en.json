@@ -1364,8 +1364,7 @@
     "github": {
       "line": "Available on GitHub: {{n}}",
       "add": "Add a project from GitHub"
-    },
-    "setupOpenAria": "{{name}}: needs setup. Open the project’s setup"
+    }
   },
   "settings": {
     "title": "Settings",
