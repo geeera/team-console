@@ -24,6 +24,7 @@ import {
   type SeededProject,
 } from '../testing/tracker-kit';
 import type { TestJob } from '../testing/local-job-kit';
+import { createBody, noteBody, seedChatTurn, sendAction } from '../testing/chat-action-kit';
 import { cancelJobsInFlight, seedClaimedJob, seedClaimedRunStep, sendAsJob } from '../testing/runner-kit';
 import { seedMembership, seedSessionUser, sendAsSession, type SessionUser } from '../testing/session-kit';
 import { JOB_ROLES, type JobRole } from './job-roles';
@@ -98,6 +99,17 @@ async function job(project: SeededProject): Promise<string> {
   const response = await send('POST', `${P}/${project.slug}/jobs`, { kind: 'chat' });
   if (response.status !== 201) {
     throw new Error(`seeding a job answered ${String(response.status)}`);
+  }
+  return ((await response.json()) as { id: string }).id;
+}
+
+/** #1553: an open `comment.note` proposal of the project's live `chat` job on a fresh item; its id. */
+async function seedProposal(project: SeededProject): Promise<string> {
+  const { number } = await item(project);
+  const turn = await seedChatTurn(project, 'Что по задаче?');
+  const response = await sendAction(project, turn, noteBody(turn, number, 1));
+  if (response.status !== 201) {
+    throw new Error(`seeding a proposal answered ${String(response.status)}: ${await response.text()}`);
   }
   return ((await response.json()) as { id: string }).id;
 }
@@ -309,6 +321,37 @@ const ROWS: readonly Row[] = [
     },
     // The `pm` role alone, the owner included among the refused; the route then requires a live `chat` job.
     expect: (who) => (who === 'pm' ? ok(201) : refused('chat-reply-role')),
+  },
+  // #1553: the account and the `pm` job read the cards; the `pm` job writes one (the route then requires a live
+  // `chat` job and a recent owner message); the owner taps one.
+  {
+    route: `GET ${P}/:slug/chat/actions`,
+    setup: async (project) => ({ method: 'GET', path: `${P}/${project.slug}/chat/actions` }),
+    expect: (who) => (who === 'owner' || who === 'pm' ? ok(200) : refused('chat-role')),
+  },
+  {
+    route: `POST ${P}/:slug/chat/actions`,
+    setup: async (project) => {
+      const turn = await seedChatTurn(project, 'Заведи задачу про экспорт');
+      return { method: 'POST', path: `${P}/${project.slug}/chat/actions`, body: createBody(turn), jobId: turn.jobId };
+    },
+    expect: (who) => (who === 'pm' ? ok(201) : refused('chat-action-role')),
+  },
+  {
+    route: `POST ${P}/:slug/chat/actions/:id/confirm`,
+    setup: async (project) => {
+      const id = await seedProposal(project);
+      return { method: 'POST', path: `${P}/${project.slug}/chat/actions/${id}/confirm`, body: {} };
+    },
+    expect: (who) => (who === 'owner' ? ok(200) : refused('owner-only')),
+  },
+  {
+    route: `POST ${P}/:slug/chat/actions/:id/dismiss`,
+    setup: async (project) => {
+      const id = await seedProposal(project);
+      return { method: 'POST', path: `${P}/${project.slug}/chat/actions/${id}/dismiss`, body: {} };
+    },
+    expect: (who) => (who === 'owner' ? ok(200) : refused('owner-only')),
   },
   // #1171: design revisions. The owner and the `ui-designer` job holding the issue read (#1266); the owner creates
   // and withdraws; that job answers. Admitted, each meets the route's own answer on a fresh project (none of them
@@ -818,6 +861,9 @@ const OWNER_ROWS: readonly TrackerRoute[] = [
   `GET ${P}/:slug/chat/status`,
   `POST ${P}/:slug/chat`,
   `POST ${P}/:slug/chat/wake`,
+  // #1553: a tap on a chat action's card is the owner's.
+  `POST ${P}/:slug/chat/actions/:id/confirm`,
+  `POST ${P}/:slug/chat/actions/:id/dismiss`,
   // #1171: a design revision is created and withdrawn by the owner alone.
   `POST ${P}/:slug/designs/:issue/revisions`,
   `POST ${P}/:slug/designs/:issue/revisions/:id/withdraw`,
@@ -841,6 +887,9 @@ const CHAT_PM_ROWS: readonly TrackerRoute[] = [
   `GET ${P}/:slug/chat`,
   `GET ${P}/:slug/chat/unanswered`,
   `POST ${P}/:slug/chat/replies`,
+  // #1553: the cards are read and written by the `pm` job among the roles.
+  `GET ${P}/:slug/chat/actions`,
+  `POST ${P}/:slug/chat/actions`,
 ];
 // #1171: design revisions are read and answered by the `ui-designer` job among the roles.
 const DESIGN_ROWS: readonly TrackerRoute[] = [
@@ -972,6 +1021,8 @@ describe('every job role is decided on every row', () => {
 // #1553: a `chat` job holds a `pm` token and reads untrusted text, so it writes its replies and nothing else.
 describe('a chat job reads what the pm reads and writes only its replies', () => {
   const REPLY: TrackerRoute = `POST ${P}/:slug/chat/replies`;
+  const ACTIONS: TrackerRoute = `POST ${P}/:slug/chat/actions`;
+  const WRITES: readonly TrackerRoute[] = [REPLY, ACTIONS];
   const concrete = (route: string): [string, string] => {
     const [method = '', path = ''] = route.split(' ');
     return [method, path.replace(/:[a-z]+/g, 'x')];
@@ -979,7 +1030,7 @@ describe('a chat job reads what the pm reads and writes only its replies', () =>
 
   it.each(Object.keys(TRACKER_MATRIX) as TrackerRoute[])('%s', (route) => {
     const [method, path] = concrete(route);
-    expect(isRefusedToJobKind('chat', method, path)).toBe(method !== 'GET' && route !== REPLY);
+    expect(isRefusedToJobKind('chat', method, path)).toBe(method !== 'GET' && !WRITES.includes(route));
     // Any other kind, and a stand-in that names none, keeps its role's rows.
     expect(isRefusedToJobKind('slot-pm', method, path)).toBe(false);
     expect(isRefusedToJobKind('constructor', method, path)).toBe(false);
@@ -1000,7 +1051,7 @@ describe('a chat job reads what the pm reads and writes only its replies', () =>
     };
     const options = { job: { ...asPm, kind: 'chat' }, ...(ifMatch === undefined ? {} : { ifMatch }) };
     const response = await send(method, path, body, options);
-    if (method === 'GET' || row.route === REPLY) {
+    if (method === 'GET' || WRITES.includes(row.route)) {
       const expected = row.expect('pm');
       expect(response.status).toBe(expected.status);
       return;

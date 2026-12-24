@@ -1,0 +1,86 @@
+import type { ChatActionDto, ChatSendDto } from '@shared/contracts';
+import { seedClaimedJob, type TestRunner } from './runner-kit';
+import { newKey, send, type SeededProject } from './tracker-kit';
+
+/**
+ * Test-only kit for the chat actions (#1553): a live `chat` job claimed by a runner of the project, an owner message
+ * it can cite, and the job's requests through the local stand-in with `kind: 'chat'`.
+ */
+
+export interface ChatTurn {
+  readonly jobId: string;
+  readonly runner: TestRunner;
+  readonly jobToken: string;
+  /** The owner message the actions cite. */
+  readonly messageId: string;
+}
+
+/** An owner message of the project, as the console sends it. */
+export async function sendOwnerMessage(project: SeededProject, body: string, confirms?: string): Promise<Response> {
+  return send('POST', `/api/v1/projects/${project.slug}/chat`, {
+    body,
+    clientKey: newKey().slice(0, 60),
+    ...(confirms === undefined ? {} : { confirms }),
+  });
+}
+
+export async function ownerMessageId(project: SeededProject, body: string): Promise<string> {
+  const response = await sendOwnerMessage(project, body);
+  if (response.status !== 201) {
+    throw new Error(`sending a chat message answered ${String(response.status)}: ${await response.text()}`);
+  }
+  return ((await response.json()) as ChatSendDto).message.id;
+}
+
+/** The live `chat` job first (so the owner's send finds it live and queues no other), then the owner's message. */
+export async function seedChatTurn(project: SeededProject, body: string): Promise<ChatTurn> {
+  const claimed = await seedClaimedJob(project.slug, 'chat');
+  return { ...claimed, messageId: await ownerMessageId(project, body) };
+}
+
+let actionCounter = 0;
+
+/** A request body of `POST …/chat/actions`, a fresh client key each time. */
+export function actionBody(turn: ChatTurn, members: Record<string, unknown>): Record<string, unknown> {
+  actionCounter += 1;
+  return {
+    authorisedBy: turn.messageId,
+    clientKey: `${turn.jobId}:a${String(actionCounter)}`,
+    reply: 'Сделано.',
+    ...members,
+  };
+}
+
+export const createBody = (turn: ChatTurn, title = 'Export to CSV'): Record<string, unknown> =>
+  actionBody(turn, {
+    kind: 'item.create',
+    target: {},
+    binding: {},
+    text: { title, body: 'As a user I export the board.' },
+    change: { kind: 'feature' },
+  });
+
+export const noteBody = (turn: ChatTurn, item: number, version: number): Record<string, unknown> =>
+  actionBody(turn, {
+    kind: 'comment.note',
+    target: { item },
+    binding: { version },
+    text: { body: 'The owner wants CSV first.' },
+  });
+
+/** The `chat` job's request through the stand-in (kind `chat`, its own job id). */
+export async function sendAction(
+  project: SeededProject,
+  turn: ChatTurn,
+  body: unknown,
+  role = 'pm',
+): Promise<Response> {
+  return send('POST', `/api/v1/projects/${project.slug}/chat/actions`, body, {
+    key: null,
+    job: { role, kind: 'chat', jobId: turn.jobId },
+  });
+}
+
+export async function actionOf(response: Response): Promise<ChatActionDto> {
+  return (await response.clone().json()) as ChatActionDto;
+}

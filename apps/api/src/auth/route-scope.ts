@@ -206,6 +206,11 @@ export const ROUTE_SCOPES = {
   [`POST ${P}/chat`]: PROJECT,
   [`POST ${P}/chat/wake`]: PROJECT,
   [`POST ${P}/chat/replies`]: PROJECT,
+  // #1553: actions from the chat of the project.
+  [`GET ${P}/chat/actions`]: PROJECT,
+  [`POST ${P}/chat/actions`]: PROJECT,
+  [`POST ${P}/chat/actions/:id/confirm`]: PROJECT,
+  [`POST ${P}/chat/actions/:id/dismiss`]: PROJECT,
   // #1039: console-driven orchestration; the run, a step's children and the owner's cancel, all within the project.
   [`POST ${P}/orchestration/start`]: PROJECT,
   [`POST ${P}/orchestration/stop`]: PROJECT,

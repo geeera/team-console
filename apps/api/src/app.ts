@@ -22,6 +22,7 @@ import { createVerdictRoutes } from './routes/pr-verdicts';
 import { createGateRoutes } from './routes/pr-gate';
 import { createRunnerOidcRoutes } from './routes/runner-oidc';
 import { createChatRoutes } from './routes/chat';
+import { createChatActionRoutes } from './routes/chat-actions';
 import { createJobRoutes } from './routes/jobs';
 import { createOrchestrationRoutes } from './routes/orchestration';
 import { createGoalRoutes } from './routes/goal';
@@ -223,6 +224,8 @@ export function createApiApp(options: CreateApiAppOptions = {}): Hono<WorkerHono
   v1.route('/projects', createScheduleRoutes());
   // #17: the PM chat; an owner message wakes the project's `chat` job, its reply is pushed to the account's owners.
   v1.route('/projects', createChatRoutes(github, pushOptions));
+  // #1553: actions from the chat — the `chat` job's receipts and proposals, the owner's tap on a card.
+  v1.route('/projects', createChatActionRoutes(github, pushOptions));
   // Pull or GitHub Actions per project (#670): the owner's switch; an Actions job is dispatched at enqueue.
   v1.route('/projects', createProjectDispatchRoutes(github));
   // The customer's Actions setup (#759): this console's rendering of the runner workflow and the readiness check.

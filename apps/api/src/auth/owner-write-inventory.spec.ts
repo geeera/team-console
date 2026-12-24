@@ -102,6 +102,11 @@ const RULES: Readonly<Record<string, ServiceRule>> = {
   'POST /api/v1/projects/:slug/chat': 'tracker-matrix',
   'POST /api/v1/projects/:slug/chat/wake': 'tracker-matrix',
   'POST /api/v1/projects/:slug/chat/replies': 'job-only',
+  // #1553: a chat action is the `chat` job's (the owner gets 403 chat-action-role); a tap on its card is the owner's,
+  // D1 only (the effect is a console tracker write, never GitHub).
+  'POST /api/v1/projects/:slug/chat/actions': 'job-only',
+  'POST /api/v1/projects/:slug/chat/actions/:id/confirm': 'tracker-matrix',
+  'POST /api/v1/projects/:slug/chat/actions/:id/dismiss': 'tracker-matrix',
   // #1171: a design revision and its withdrawal, owner rows of the matrix (the create posts the request comment on the
   // environment owner's token, judged again in the handler); the answer, the `ui-designer` job only.
   'POST /api/v1/projects/:slug/designs/:issue/revisions': 'tracker-matrix',
@@ -355,6 +360,7 @@ describe('owner-write inventory (#62)', () => {
         'verdict-role',
         'child-role',
         'chat-reply-role',
+        'chat-action-role',
         'design-revision-role',
       ]).toContain(await slugOf(owner));
       const service = await sendAsService(method, path, {});

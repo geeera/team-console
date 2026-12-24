@@ -3,7 +3,9 @@ import {
   CHAT_PAGE_MAX,
   CHAT_SENDS_PER_HOUR,
   CHAT_SENDS_PER_MINUTE,
+  checkChatSendInput,
   checkChatWriteInput,
+  type ChatActionDto,
   isUlid,
   type ChatMessageDto,
   type ChatPageDto,
@@ -35,6 +37,7 @@ import { jsonBody } from '../json-body';
 import { noticeDepsOf, type NoticePushOptions } from '../notices/notice-deps';
 import { bodySecretRefusal } from '../tracker/body-secret';
 import { SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
+import { cardsOf, confirmBySend, confirmedActionOf } from './chat-actions';
 import { jobAuditOf } from './jobs';
 
 type Context = WorkerContext<ApiEnv>;
@@ -45,7 +48,7 @@ const CHAT_WRITE_MAX_BYTES = 48 * 1024;
 const MINUTE = 60;
 const HOUR = 3600;
 
-function dtoOf(record: ChatMessageRecord): ChatMessageDto {
+function dtoOf(record: ChatMessageRecord, action?: ChatActionDto): ChatMessageDto {
   return {
     id: record.id,
     authorKind: record.authorKind,
@@ -53,6 +56,7 @@ function dtoOf(record: ChatMessageRecord): ChatMessageDto {
     jobId: record.jobId,
     body: record.body,
     createdAt: record.createdAt,
+    ...(action === undefined ? {} : { action }),
   };
 }
 
@@ -143,10 +147,18 @@ export function createChatRoutes(
       if (query instanceof Response) {
         return query;
       }
-      const page = await new ChatMessagesRepo(c.env.DB).pageOf(trackerProjectOfContext(c).slug, query);
+      const row = trackerProjectOfContext(c);
+      const page = await new ChatMessagesRepo(c.env.DB).pageOf(row.slug, query);
+      // #1553: a card is read with its message, as it is now; later changes reach the console through the status.
+      const cards = await cardsOf(
+        c.env.DB,
+        row.slug,
+        row.key_prefix ?? '#',
+        page.messages.map((message) => message.id),
+      );
       c.header('Cache-Control', 'no-store');
       return c.json({
-        messages: page.messages.map(dtoOf),
+        messages: page.messages.map((message) => dtoOf(message, cards.get(message.id))),
         nextCursor: page.nextCursor,
       } satisfies ChatPageDto);
     })
@@ -158,7 +170,7 @@ export function createChatRoutes(
       const unanswered = await new ChatMessagesRepo(c.env.DB).unansweredOf(trackerProjectOfContext(c).slug);
       c.header('Cache-Control', 'no-store');
       return c.json({
-        messages: unanswered.messages.map(dtoOf),
+        messages: unanswered.messages.map((message) => dtoOf(message)),
         lastReplyId: unanswered.lastReplyId,
       } satisfies ChatUnansweredDto);
     })
@@ -211,7 +223,7 @@ async function wakeChat(
 
 async function sendMessage(c: Context, github: ApiGitHub): Promise<Response> {
   const row = trackerProjectOfContext(c);
-  const input = checkChatWriteInput(await jsonBody(c));
+  const input = checkChatSendInput(await jsonBody(c));
   if (!input.ok) {
     return chatInvalid(c, input.field, input.detail);
   }
@@ -221,12 +233,16 @@ async function sendMessage(c: Context, github: ApiGitHub): Promise<Response> {
   const repo = new ChatMessagesRepo(c.env.DB);
   const earlier = await repo.findByClientKey(row.slug, input.value.clientKey);
   if (earlier !== null) {
-    return earlier.authorKind === 'owner' && earlier.body === input.value.body
-      ? replayed(c, {
-          message: dtoOf(earlier),
-          status: await readChatStatus(c.env.DB, row.slug, new Date()),
-        } satisfies ChatSendDto)
-      : keyReused(c);
+    if (earlier.authorKind !== 'owner' || earlier.body !== input.value.body) {
+      return keyReused(c);
+    }
+    // A confirming send's replay answers the action it ran; it never runs anything again.
+    const confirmed = input.value.confirms === undefined ? null : await confirmedActionOf(c, earlier.id);
+    return replayed(c, {
+      message: dtoOf(earlier),
+      status: await readChatStatus(c.env.DB, row.slug, new Date()),
+      ...(confirmed === null ? {} : { action: confirmed }),
+    } satisfies ChatSendDto);
   }
   const now = new Date();
   const limited = await sendLimitRefusal(c, row.slug, now.getTime());
@@ -239,10 +255,20 @@ async function sendMessage(c: Context, github: ApiGitHub): Promise<Response> {
     message: id,
     slug: row.slug,
   });
-  const outcome = await repo.insertOwner(
-    { id, accountId: row.account_id, projectSlug: row.slug, authorUserId, ...input.value, at },
-    audit,
-  );
+  const message = {
+    id,
+    accountId: row.account_id,
+    projectSlug: row.slug,
+    authorUserId,
+    body: input.value.body,
+    clientKey: input.value.clientKey,
+    at,
+  };
+  const { confirms } = input.value;
+  if (confirms !== undefined) {
+    return sendConfirmation(c, github, { ...input.value, confirms }, message, audit);
+  }
+  const outcome = await repo.insertOwner(message, audit);
   if (outcome.kind === 'key-reused') {
     return keyReused(c);
   }
@@ -265,6 +291,48 @@ async function sendMessage(c: Context, github: ApiGitHub): Promise<Response> {
     {
       message: dtoOf(outcome.message),
       status: await readChatStatus(c.env.DB, row.slug, new Date()),
+    } satisfies ChatSendDto,
+    201,
+  );
+}
+
+/** A send that answers a proposal card (#1553 d.9): stored with what it runs in one batch, or refused with nothing stored. */
+async function sendConfirmation(
+  c: Context,
+  github: ApiGitHub,
+  input: Parameters<typeof confirmBySend>[2],
+  message: Parameters<typeof confirmBySend>[3],
+  audit: NewAuditEvent,
+): Promise<Response> {
+  const row = trackerProjectOfContext(c);
+  const outcome = await confirmBySend(c, github, input, message, audit);
+  if (outcome.kind === 'refused') {
+    return outcome.response;
+  }
+  if (outcome.kind === 'replay') {
+    const earlier = await new ChatMessagesRepo(c.env.DB).findByClientKey(row.slug, message.clientKey);
+    if (earlier === null || earlier.body !== message.body || earlier.authorKind !== 'owner') {
+      return keyReused(c);
+    }
+    const confirmed = await confirmedActionOf(c, earlier.id);
+    return replayed(c, {
+      message: dtoOf(earlier),
+      status: await readChatStatus(c.env.DB, row.slug, new Date()),
+      ...(confirmed === null ? {} : { action: confirmed }),
+    } satisfies ChatSendDto);
+  }
+  c.get('logger').info('chat message sent', { slug: row.slug, messageId: message.id, confirms: input.confirms });
+  // The PM still answers the message (it may say what ran); a wake that throws never fails the send (#1263).
+  try {
+    await wakeChat(c, github, 'message');
+  } catch (error: unknown) {
+    c.get('logger').error('chat not woken', { slug: row.slug, messageId: message.id, error: errorFieldsOf(error) });
+  }
+  return c.json(
+    {
+      message: dtoOf(outcome.message),
+      status: await readChatStatus(c.env.DB, row.slug, new Date()),
+      action: outcome.action,
     } satisfies ChatSendDto,
     201,
   );
