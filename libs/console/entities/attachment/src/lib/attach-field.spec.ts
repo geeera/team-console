@@ -13,7 +13,7 @@ import { AttachmentsApi } from './attachments.api';
 @Component({
   imports: [AttachButton, AttachField],
   template: `<form>
-      <tc-attach-field #files slug="team-console" [canAttach]="canAttach()" [locked]="locked()" />
+      <tc-attach-field #files [slug]="slug()" [canAttach]="canAttach()" [locked]="locked()" />
       <textarea></textarea>
       <tc-attach-button [field]="files" />
     </form>
@@ -21,6 +21,7 @@ import { AttachmentsApi } from './attachments.api';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class Host {
+  readonly slug = signal('team-console');
   readonly canAttach = signal(true);
   readonly locked = signal(false);
   readonly field = viewChild.required(AttachField);
@@ -35,6 +36,9 @@ async function setup(limits: AttachmentResult<AttachmentLimitsDto> = { ok: true,
     limits: vi.fn(async () => limits),
     create: vi.fn(async (_slug: string, file: { name: string }) => {
       made += 1;
+      if (_slug === 'read-only') {
+        return { ok: false as const, failure: attachmentFailureOfKind('forbidden') };
+      }
       const id = `01KD00000000000000000000${String(made).padStart(2, '0')}`;
       return { ok: true as const, value: uploadFixture({ id, name: file.name }) };
     }),
@@ -122,6 +126,23 @@ describe('AttachField', () => {
       expect(api.create).not.toHaveBeenCalled();
     },
   );
+
+  it('keeps files in sight, refused, after a move to a project that takes none, and sends them once moved back', async () => {
+    const { host, one, all, pick, settle } = await setup();
+    await pick(textFile('a.txt'));
+    expect(host.field().ids()).toHaveLength(1);
+    host.slug.set('read-only');
+    host.canAttach.set(false);
+    await settle();
+    expect(one('attach-button')).toBeNull();
+    expect(all('attach-row').map((row) => row.dataset['state'])).toEqual(['failed']);
+    expect(host.field().ids()).toEqual([]);
+    expect(host.field().hasFailed()).toBe(true);
+    host.slug.set('team-console');
+    host.canAttach.set(true);
+    await settle();
+    expect(all('attach-row').map((row) => row.dataset['state'])).toEqual(['ready']);
+  });
 
   it('offers nothing to a member', async () => {
     const { fixture, host, one, settle } = await setup();

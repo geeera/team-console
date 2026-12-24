@@ -39,7 +39,8 @@ type Notice = 'too-many' | 'folder' | 'blocked';
  * anywhere over it; uploads start at once and each file is a row with its state and one action.
  *
  * While files are off for the project, are not the caller's to attach (`canAttach`), or their limits could not be read,
- * it renders nothing and listens to nothing: the form is exactly the one without files.
+ * it renders nothing and listens to nothing: the form is exactly the one without files. Only rows added before the
+ * message moved to such a project stay, refused, until the owner removes them: they never go or block Send unseen.
  *
  * The host sends `ids()` with the message: it waits for `settled()`, calls `markSending()` right before the request and
  * `clear()` after a success. Destroyed before a send, it deletes what it uploaded.
@@ -107,9 +108,13 @@ export class AttachField {
   constructor() {
     effect(() => {
       const slug = this.slug();
-      if (this.canAttach() && slug !== '') {
+      const canAttach = this.canAttach();
+      if (slug !== '') {
         untracked(() => {
-          void this.limits.load(slug);
+          if (canAttach) {
+            void this.limits.load(slug);
+          }
+          // Also where files cannot go: rows already there are then refused by the server, each with its reason.
           this.uploads.setProject(slug);
         });
       }

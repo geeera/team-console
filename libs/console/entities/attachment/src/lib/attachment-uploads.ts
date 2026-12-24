@@ -118,7 +118,11 @@ export class AttachmentUploads {
       }
       this.startAgain(before, upload);
       // A spent allowance, a 429 or a file that does not fit is the account's or the file's, not the project's.
-      if (row.state.kind !== 'failed' || canRetryNow(row.state.failure)) {
+      if (
+        row.state.kind !== 'failed' ||
+        canRetryNow(row.state.failure) ||
+        isProjectRefusal(row.state.failure)
+      ) {
         this.set(row.key, { kind: 'queued' });
       }
     }
@@ -428,6 +432,11 @@ function firstStateOf(file: File, limits: AttachmentLimitsOn): UploadState {
 /** Failures the same press can get past now. `rate` waits first; the rest need another file, room or day. */
 function canRetryNow(failure: AttachmentFailure): boolean {
   return failure.kind === 'connection' || failure.kind === 'error' || needsFreshUpload(failure);
+}
+
+/** Files are off in that project, or not the caller's to attach there: another project may take them. */
+function isProjectRefusal(failure: AttachmentFailure): boolean {
+  return failure.kind === 'off' || failure.kind === 'forbidden';
 }
 
 /** The server gave this upload up (or no longer knows it), so only a new one can finish. */

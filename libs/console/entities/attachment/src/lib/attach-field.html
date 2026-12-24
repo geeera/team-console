@@ -1,6 +1,6 @@
 @if (isOn()) {
 <input #picker type="file" multiple hidden data-testid="attach-input" (change)="onPicked($event)" />
-@if (isOver()) {
+} @if (isOn() || rows().length > 0) { @if (isOver()) {
 <div class="attach__drop" data-testid="attach-drop" aria-hidden="true">
   {{ 'attachments.drop' | transloco }}
 </div>
