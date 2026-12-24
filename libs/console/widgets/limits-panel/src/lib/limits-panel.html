@@ -116,7 +116,7 @@
 
 @if (projects.active().length > 0) {
 <!-- #1547 P1-4: the account's run limits above are not the monthly money budget — each project keeps its own. -->
-<section class="runners" aria-labelledby="tc-limits-projects-title">
+<section class="budgets" aria-labelledby="tc-limits-projects-title">
   <h2 class="panel__section" id="tc-limits-projects-title">{{ words().t('limits.projectsBudget.title') }}</h2>
   <tc-list [attr.aria-labelledby]="'tc-limits-projects-title'" data-testid="limits-projects-budget">
     @for (project of projects.active(); track project.slug) {

@@ -72,6 +72,20 @@ export class LimitsPanel {
   protected readonly isOffline = computed(
     () => !this.network.online() || this.store.refreshFailure() === 'offline',
   );
+  /**
+   * «Бюджет проектов»'s `[link]`s, one `UrlTree` per project (each keeps `?focus=budget`, which a command-array
+   * `link` would otherwise encode into the path): built once per `projects.active()` change rather than on every
+   * change-detection pass over the list.
+   */
+  private readonly budgetLinks = computed(
+    (): ReadonlyMap<string, UrlTree> =>
+      new Map(
+        this.projects.active().map((project) => {
+          const { path, queryParams } = teamLimitsLinkOf(project.slug);
+          return [project.slug, this.router.createUrlTree([path], { queryParams })] as const;
+        }),
+      ),
+  );
   private hasFocusedRunner = false;
 
   constructor() {
@@ -124,9 +138,7 @@ export class LimitsPanel {
       : this.words().reset(reset.at, this.now());
   }
 
-  /** A `UrlTree` keeps `?focus=budget`, which a command-array `link` would otherwise encode into the path. */
-  protected budgetLinkOf(slug: string): UrlTree {
-    const { path, queryParams } = teamLimitsLinkOf(slug);
-    return this.router.createUrlTree([path], { queryParams });
+  protected budgetLinkOf(slug: string): UrlTree | null {
+    return this.budgetLinks().get(slug) ?? null;
   }
 }

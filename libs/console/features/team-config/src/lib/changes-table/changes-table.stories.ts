@@ -7,7 +7,7 @@ interface Args {
 
 const ROWS: readonly ChangeRow[] = [
   { path: 'roles.dev.model', label: 'Разработчик · модель', from: 'Opus 5.5', to: 'Fable 5.1' },
-  { path: 'roles.ui-designer.enabled', label: 'UI-дизайнер', from: 'выключена', to: 'включена' },
+  { path: 'roles.ui-designer.enabled', label: 'UI-дизайнер', from: 'выключено', to: 'включено' },
   { path: 'budget.monthly_usd', label: 'Месячный бюджет', from: '200 $', to: '250 $' },
 ];
 

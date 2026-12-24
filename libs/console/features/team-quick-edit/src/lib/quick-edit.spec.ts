@@ -26,8 +26,8 @@ const COPY: Record<string, string> = {
   'teamConfig.role.name.dev-heavy': 'Разработчик, сложные задачи',
   'teamConfig.model.opus': 'Opus 5.5',
   'teamConfig.model.sonnet': 'Sonnet 5',
-  'teamConfig.value.on': 'включена',
-  'teamConfig.value.off': 'выключена',
+  'teamConfig.value.on': 'включено',
+  'teamConfig.value.off': 'выключено',
   'teamQuickEdit.changeEnabled': '{{role}}: {{state}}',
   'teamQuickEdit.changeModel': 'Модель {{role}}: {{from}} → {{to}}',
 };
@@ -181,12 +181,14 @@ describe('quickChangeTextOf', () => {
     expect(text).toBe('Модель PM: Opus 5.5 → Sonnet 5');
   });
 
-  it('words a switch change with the role’s name and the on/off word', () => {
+  it('words a switch change with the role’s name and a gender-neutral on/off word (#1547 S10d rework item 5)', () => {
+    // «Разработчик» is masculine; the state word must not agree with an implicit feminine noun ("роль") that
+    // is never spoken, so it stays in its neuter, standalone form — the same one role-row's own state chip uses.
     expect(quickChangeTextOf({ role: 'dev-heavy', key: 'enabled', value: false }, true, translate)).toBe(
-      'Разработчик, сложные задачи: выключена',
+      'Разработчик, сложные задачи: выключено',
     );
     expect(quickChangeTextOf({ role: 'dev-heavy', key: 'enabled', value: true }, false, translate)).toBe(
-      'Разработчик, сложные задачи: включена',
+      'Разработчик, сложные задачи: включено',
     );
   });
 

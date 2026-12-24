@@ -3951,8 +3951,8 @@
       "reason": "Powód"
     },
     "value": {
-      "on": "włączona",
-      "off": "wyłączona",
+      "on": "włączone",
+      "off": "wyłączone",
       "yes": "wł.",
       "no": "wył.",
       "noBudget": "bez budżetu",

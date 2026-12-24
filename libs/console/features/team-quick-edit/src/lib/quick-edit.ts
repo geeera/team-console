@@ -79,8 +79,9 @@ export function isFieldOfRole(field: string, role: TeamRole): boolean {
 
 /**
  * The Receipt's verb line for a landed quick edit (#1547 P1-4), the same whether `change` was a direct edit or an
- * Undo: «{{role}}: включена/выключена» for a switch, «Модель {{role}}: {{from}} → {{to}}» for a model — the issue's
- * own example is «Модель PM: Opus 5.5 → Sonnet 5».
+ * Undo: «{{role}}: включено/выключено» for a switch (the neuter, standalone state word — a role's name is not
+ * always feminine, so the state never agrees with an unspoken noun), «Модель {{role}}: {{from}} → {{to}}» for a
+ * model — the issue's own example is «Модель PM: Opus 5.5 → Sonnet 5».
  */
 export function quickChangeTextOf(
   change: QuickChange,
