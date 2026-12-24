@@ -8,4 +8,5 @@ export * from './lib/attachment-files';
 export * from './lib/attachment-limits.store';
 export * from './lib/attachment-name';
 export * from './lib/attachment-removal';
+export * from './lib/attachment.fixture';
 export * from './lib/attachments.api';
