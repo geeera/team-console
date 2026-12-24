@@ -135,7 +135,11 @@ describe('OverviewTile «Нужна настройка» opens setup, outside th
   }
 
   it('links to the project’s own setup page, never the board, in the goal row’s place', async () => {
-    const root = await render({ ...project('2026-10-16'), setup: true, goal: { inTheWay: 3, complete: true } });
+    const root = await render({
+      ...project('2026-10-16'),
+      setup: true,
+      goal: { inTheWay: 3, complete: true },
+    });
     const link = root.querySelector<HTMLAnchorElement>('[data-testid="overview-setup"]');
     expect(link?.getAttribute('href')).toBe('/settings/projects/alpha');
     expect(link?.getAttribute('aria-label')).toBe('Alpha: нужна настройка. Открыть настройку проекта');
@@ -146,7 +150,11 @@ describe('OverviewTile «Нужна настройка» opens setup, outside th
   });
 
   it('shows the goal line instead once setup is done', async () => {
-    const root = await render({ ...project('2026-10-16'), setup: false, goal: { inTheWay: 0, complete: true } });
+    const root = await render({
+      ...project('2026-10-16'),
+      setup: false,
+      goal: { inTheWay: 0, complete: true },
+    });
     expect(root.querySelector('[data-testid="overview-setup"]')).toBeNull();
     expect(root.querySelector('[data-testid="overview-goal"]')).not.toBeNull();
   });

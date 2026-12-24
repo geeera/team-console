@@ -69,9 +69,7 @@ describe('LimitsPanel', () => {
     await fixture.whenStable();
     const http = TestBed.inject(HttpTestingController);
     http.expectOne(PROJECTS_URL).flush(projects);
-    http
-      .match(() => true)
-      .forEach((request) => request.flush(analyticsFixture()));
+    http.match(() => true).forEach((request) => request.flush(analyticsFixture()));
     await fixture.whenStable();
     // The `ProjectsStore` load resolves a tick after `flush()` (it is not pre-loaded like `RunnerLimitsStore`
     // above): give the zoneless scheduler one more pass so the signal's new value reaches the view.
@@ -186,7 +184,9 @@ describe('LimitsPanel', () => {
     const entries = host.querySelectorAll('[data-testid="limits-project-entry"]');
     expect(entries).toHaveLength(1);
     expect(text(entries[0])).toBe('Team Console');
-    expect(entries[0]?.querySelector('a')?.getAttribute('href')).toBe('/settings/projects/tc/team?focus=budget');
+    expect(entries[0]?.querySelector('a')?.getAttribute('href')).toBe(
+      '/settings/projects/tc/team?focus=budget',
+    );
   });
 
   it('shows no projects-budget section without an active project', async () => {

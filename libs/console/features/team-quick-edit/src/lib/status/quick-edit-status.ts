@@ -73,7 +73,9 @@ export class QuickEditStatus {
 
   /** «Модель PM: Opus 5.5 → Sonnet 5» (#1547 P1-4): the Receipt's verb, the same wording for an edit or its undo. */
   protected changeText(saved: QuickEditSaved): string {
-    return quickChangeTextOf(saved.change, saved.from, (key, params) => this.transloco.translate(key, params));
+    return quickChangeTextOf(saved.change, saved.from, (key, params) =>
+      this.transloco.translate(key, params),
+    );
   }
 
   protected undo(): void {

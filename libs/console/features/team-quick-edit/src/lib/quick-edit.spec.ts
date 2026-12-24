@@ -32,7 +32,10 @@ const COPY: Record<string, string> = {
   'teamQuickEdit.changeModel': 'Модель {{role}}: {{from}} → {{to}}',
 };
 const translate = (key: string, params: Record<string, string> = {}): string =>
-  Object.entries(params).reduce((text, [name, value]) => text.replace(`{{${name}}}`, value), COPY[key] ?? key);
+  Object.entries(params).reduce(
+    (text, [name, value]) => text.replace(`{{${name}}}`, value),
+    COPY[key] ?? key,
+  );
 
 const OWNER = teamConfigViewOf(
   {
@@ -179,17 +182,25 @@ describe('quickChangeTextOf', () => {
   });
 
   it('words a switch change with the role’s name and the on/off word', () => {
-    expect(
-      quickChangeTextOf({ role: 'dev-heavy', key: 'enabled', value: false }, true, translate),
-    ).toBe('Разработчик, сложные задачи: выключена');
-    expect(
-      quickChangeTextOf({ role: 'dev-heavy', key: 'enabled', value: true }, false, translate),
-    ).toBe('Разработчик, сложные задачи: включена');
+    expect(quickChangeTextOf({ role: 'dev-heavy', key: 'enabled', value: false }, true, translate)).toBe(
+      'Разработчик, сложные задачи: выключена',
+    );
+    expect(quickChangeTextOf({ role: 'dev-heavy', key: 'enabled', value: true }, false, translate)).toBe(
+      'Разработчик, сложные задачи: включена',
+    );
   });
 
   it('reads the same for an undo as for the edit it reverses, with `from`/`to` swapped', () => {
-    const edit = quickChangeTextOf({ role: 'pm', key: 'model', value: 'claude-sonnet-5' }, 'claude-opus-5-5', translate);
-    const undo = quickChangeTextOf({ role: 'pm', key: 'model', value: 'claude-opus-5-5' }, 'claude-sonnet-5', translate);
+    const edit = quickChangeTextOf(
+      { role: 'pm', key: 'model', value: 'claude-sonnet-5' },
+      'claude-opus-5-5',
+      translate,
+    );
+    const undo = quickChangeTextOf(
+      { role: 'pm', key: 'model', value: 'claude-opus-5-5' },
+      'claude-sonnet-5',
+      translate,
+    );
     expect(edit).toBe('Модель PM: Opus 5.5 → Sonnet 5');
     expect(undo).toBe('Модель PM: Sonnet 5 → Opus 5.5');
   });

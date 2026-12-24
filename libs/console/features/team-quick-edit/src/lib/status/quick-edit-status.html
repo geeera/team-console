@@ -23,9 +23,10 @@
   } } } } @else if (store().saved(); as saved) {
   <tc-receipt data-look="saved" data-testid="quick-receipt">
     <span tc-receipt-verb>{{ changeText(saved) }}</span>
-    <span tc-receipt-meta>{{
-      (saved.undo === null ? 'teamQuickEdit.undone' : 'teamQuickEdit.saved') | transloco: { n: saved.revision }
-    }}</span>
+    <span tc-receipt-meta
+      >{{ (saved.undo === null ? 'teamQuickEdit.undone' : 'teamQuickEdit.saved') | transloco: { n:
+      saved.revision } }}</span
+    >
   </tc-receipt>
   }
 </div>

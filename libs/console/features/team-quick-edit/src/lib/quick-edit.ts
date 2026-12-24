@@ -1,4 +1,11 @@
-import { documentOf, draftOf, hasNoSwitch, isNeverOff, modelKeyOf, withLeaf } from '@console/entities/team-config';
+import {
+  documentOf,
+  draftOf,
+  hasNoSwitch,
+  isNeverOff,
+  modelKeyOf,
+  withLeaf,
+} from '@console/entities/team-config';
 import {
   allowedModelsOf,
   type TeamConfig,

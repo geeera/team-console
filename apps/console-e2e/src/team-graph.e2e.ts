@@ -289,7 +289,9 @@ test('quick edit: dev-heavy on is a revision History lists, Undo puts it back, a
     // 3. Undo is its own revision back to off, worded the same way as the edit it reverses.
     await panel.getByTestId('quick-undo').click();
     await expect(status.locator('[tc-receipt-verb]')).toHaveText(heavyOff);
-    await expect(status.locator('[tc-receipt-meta]')).toHaveText(ru('teamQuickEdit.undone', { n: start + 2 }));
+    await expect(status.locator('[tc-receipt-meta]')).toHaveText(
+      ru('teamQuickEdit.undone', { n: start + 2 }),
+    );
     await expect(toggle).toHaveAttribute('aria-checked', 'false');
     await expect(panel.getByTestId('quick-undo')).toHaveCount(0);
     config = await stored(api);
