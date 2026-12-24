@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#1556 PR page — low-fidelity wireframe</title>
+<style>
+  /* Greyscale wireframe with one accent. Not visual design: the ui-designer styles it with the kit's tokens. */
+  :root { --ink:#1f1f1f; --ink2:#555; --ink3:#777; --line:#c8c8c8; --fill:#eee; --fill2:#f6f6f6; --paper:#fff; --accent:#2b63d9; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 15px/1.45 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:#dcdcdc; }
+  .bar { position:sticky; top:0; z-index:5; display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; padding:10px 16px; background:#fafafa; border-bottom:1px solid var(--line); }
+  .bar h1 { font-size:15px; margin:0; }
+  .bar label { font-size:13px; color:var(--ink2); display:flex; gap:6px; align-items:center; }
+  .bar select { font:inherit; font-size:14px; min-height:36px; }
+  .stage { display:flex; gap:32px; align-items:flex-start; padding:24px; }
+  .device { flex:none; }
+  .device > .label { font-size:12px; color:var(--ink2); margin:0 0 6px; }
+  .frame { position:relative; background:var(--paper); border:1px solid #999; overflow:hidden; }
+  .mac .frame { width:1280px; min-height:820px; }
+  .phone .frame { width:390px; min-height:844px; border-radius:28px; }
+  .frame.locked.mac-f { height:820px; }
+  .frame.locked.phone-f { height:844px; }
+  body.one .stage { padding:0; }
+  body.one .bar, body.one .device > .label { display:none; }
+  body.one .frame { border:0; border-radius:0; }
+
+  .appbar { height:52px; display:flex; align-items:center; gap:12px; padding:0 16px; border-bottom:1px solid var(--line); background:var(--fill2); font-size:13px; color:var(--ink2); }
+  .appbar b { color:var(--ink); }
+  .tabbar { position:absolute; left:0; right:0; bottom:0; height:64px; border-top:1px solid var(--line); background:var(--fill2); display:flex; justify-content:space-around; align-items:center; font-size:11px; color:var(--ink3); }
+  .page { padding:16px 16px 96px; display:flex; flex-direction:column; gap:16px; }
+  .mac .page { max-width:1120px; margin:0 auto; padding:24px 32px 48px; display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:16px 32px; align-items:start; }
+  .mac .span { grid-column:1 / -1; }
+  .mac .aside { grid-column:2; grid-row:3 / span 6; position:sticky; top:16px; }
+  .mac .main { grid-column:1; grid-row:3; display:flex; flex-direction:column; gap:16px; min-width:0; }
+  .phone .main { display:flex; flex-direction:column; gap:16px; }
+
+  .crumbs { display:flex; justify-content:space-between; gap:8px; }
+  a, .link { color:var(--accent); text-decoration:underline; text-underline-offset:2px; background:none; border:0; padding:0; font:inherit; cursor:pointer; }
+  .crumbs a { display:inline-flex; align-items:center; min-height:44px; }
+  .head { display:flex; flex-direction:column; gap:4px; }
+  .head h2 { margin:0; font-size:22px; line-height:1.25; overflow-wrap:anywhere; }
+  .head h2 .num { color:var(--ink3); font-family: ui-monospace, Menlo, monospace; margin-right:8px; }
+  .meta { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; color:var(--ink2); font-size:14px; margin:0; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:0 16px; border:1px solid #888; border-radius:8px; background:var(--paper); font:inherit; color:var(--ink); cursor:pointer; }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  .btn.off { background:var(--fill); border-color:var(--line); color:var(--ink3); cursor:not-allowed; }
+  .btn.busy { background:var(--fill); color:var(--ink2); }
+  .btn.full { width:100%; }
+  .btn.sm { min-height:44px; padding:0 12px; font-size:14px; }
+  :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+
+  .box { border:1px solid var(--line); border-radius:12px; padding:16px; background:var(--paper); display:flex; flex-direction:column; gap:10px; min-width:0; }
+  .box h3 { margin:0; font-size:16px; }
+  .kicker { margin:0; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--ink3); }
+  .card { border-width:2px; }
+  .card.ok { border-color:var(--accent); }
+  .status { display:flex; gap:8px; align-items:flex-start; margin:0; font-size:19px; font-weight:650; line-height:1.3; }
+  .chip { flex:none; font-size:12px; font-weight:600; border:1px solid #888; border-radius:999px; padding:2px 8px; margin-top:3px; background:var(--fill2); color:var(--ink2); }
+  .card p, .box p { margin:0; }
+  .muted { color:var(--ink2); font-size:14px; }
+  .reasons { margin:0; padding-left:20px; display:flex; flex-direction:column; gap:6px; }
+  .action { display:flex; flex-direction:column; gap:8px; padding-top:4px; }
+  .seen { font-size:14px; }
+  .banner { border:1px dashed #666; background:var(--fill); border-radius:10px; padding:12px 14px; display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; justify-content:space-between; }
+  .banner p { margin:0; flex:1 1 220px; }
+  .quote { border-left:3px solid var(--line); padding-left:12px; white-space:pre-wrap; }
+  .skel { background:repeating-linear-gradient(90deg, var(--fill) 0 60%, var(--fill2) 60% 100%); border-radius:6px; height:14px; }
+  .skel.l { height:22px; width:60%; }
+  .skel.btn-s { height:44px; width:100%; border-radius:8px; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--ink3); margin-right:6px; }
+
+  .pairs { display:flex; flex-direction:column; gap:16px; }
+  .pair h4 { margin:0 0 6px; font-size:14px; font-weight:600; }
+  .pair .two { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .shot { border:1px solid #aaa; background:var(--fill); border-radius:8px; aspect-ratio: 16 / 10; display:flex; align-items:center; justify-content:center; color:var(--ink3); font-size:13px; position:relative; }
+  .phone .shot { aspect-ratio: 9 / 14; margin:0 auto; width:min(60%, 180px); }
+  .shot .cap { position:absolute; left:8px; top:8px; background:#fff; border:1px solid #aaa; border-radius:6px; padding:0 6px; font-size:12px; color:var(--ink2); }
+  .dim { opacity:.55; }
+  .seg { display:flex; border:1px solid #888; border-radius:10px; overflow:hidden; margin:0 0 8px; padding:0; }
+  .seg label { flex:1; min-height:44px; display:flex; align-items:center; justify-content:center; font-size:14px; cursor:pointer; }
+  .seg input { position:absolute; opacity:0; }
+  .seg input:checked + span { font-weight:700; text-decoration:underline; }
+  .seg label:has(input:checked) { background:var(--fill); }
+  .rec { display:flex; gap:12px; align-items:center; }
+  .rec .poster { width:120px; flex:none; aspect-ratio:16/10; background:var(--fill); border:1px solid #aaa; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:12px; color:var(--ink3); }
+  details.box { display:block; }
+  details.box[open] summary { margin-bottom:8px; }
+  .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+  body.one .note { display:none; }
+  details summary { min-height:44px; display:flex; align-items:center; cursor:pointer; font-weight:600; }
+  .dev { font-family: ui-monospace, Menlo, monospace; font-size:13px; color:var(--ink2); }
+
+  .scrim { position:absolute; inset:0; background:rgba(0,0,0,.35); display:flex; z-index:3; }
+  .mac .scrim { align-items:center; justify-content:center; }
+  .phone .scrim { align-items:flex-end; }
+  .sheet { background:#fff; border:1px solid #888; padding:20px; display:flex; flex-direction:column; gap:12px; }
+  .mac .sheet { width:480px; border-radius:14px; }
+  .phone .sheet { width:100%; border-radius:20px 20px 0 0; padding-bottom:28px; }
+  .sheet h3 { margin:0; font-size:19px; }
+  .sheet ul { margin:0; padding-left:20px; display:flex; flex-direction:column; gap:4px; }
+  .sheet .btns { display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
+  .phone .sheet .btns { flex-direction:column-reverse; }
+  .phone .sheet .btns .btn { width:100%; }
+  .err { border-left:3px solid #333; padding-left:10px; }
+  .note { font-size:12px; color:var(--ink3); padding:0 24px 24px; max-width:1720px; }
+</style>
+</head>
+<body>
+<div class="bar" role="region" aria-label="Wireframe controls">
+  <h1>#1556 PR page — wireframe</h1>
+  <label>State <select id="state"></select></label>
+  <label>Device <select id="device"><option value="both">Mac + phone</option><option value="mac">Mac 1280</option><option value="phone">Phone 390</option></select></label>
+</div>
+<div class="stage" id="stage"></div>
+<p class="note">Low fidelity: grey boxes, real copy (Russian, the owner's language; English is in the spec). The card's chip colour is not designed; words carry every state. Invented PR, no real data.</p>
+
+<script>
+'use strict';
+const PR = { n: 1612, title: 'Доска открывается без двойной загрузки', sha: 'a1b2c3d', base: 'dev', at: '14:05' };
+const SUMMARY = 'Доска открывается быстрее: раньше она загружала задачи дважды, и список на секунду мигал. Теперь мигания нет. Других видимых изменений нет.';
+const GH = '<a href="#" onclick="return false">Открыть в GitHub</a>';
+
+const MERGE_OFF_NOTE = 'Станет доступно, когда всё будет готово.';
+const btnOn = `<button class="btn primary full" type="button" aria-label="Слить PR #${PR.n} в dev" data-head="${PR.sha}" onclick="go('confirm')">Слить в dev</button>`;
+const btnOff = (why) => `<button class="btn off full" type="button" aria-disabled="true" aria-describedby="why">Слить в dev</button><p class="muted" id="why-hint">${why}</p>`;
+const refresh = `<button class="btn full" type="button" onclick="go('ready')">Обновить</button>`;
+const ghBtn = `<a class="btn full" href="#" onclick="return false">Открыть в GitHub</a>`;
+const seen = `<p class="seen">Изменились экраны: 3. <a href="#shots-h" onclick="focusShots(event)">Посмотреть</a></p>`;
+
+function reasons(list) { return `<ul class="reasons" id="why">${list.map((r) => `<li>${r}</li>`).join('')}</ul>`; }
+
+// Each state: card {chip, status, body, action}, optional banner, shots and files sub-states, sheet.
+const S = {
+  loading: { label: 'Загрузка', loading: true },
+  ready: { card: { ok: true, chip: 'Готов', status: 'Можно слить.', body: '<p>Проверки прошли, ревью одобрило последнюю версию.</p>', action: seen + btnOn } },
+  'not-ready': { card: { chip: 'Не готов', status: 'Пока нельзя слить.', body: '<p class="muted">Чего не хватает:</p>' + reasons([
+    'Ревью кода ещё не сделано. Команда запустит его сама.',
+    'Автоматические проверки не прошли. Разработчик исправит; подробности в GitHub.',
+    'Нужна проверка безопасности: PR меняет доступы или зависимости. Команда запустит её сама.']), action: btnOff(MERGE_OFF_NOTE) } },
+  'ci-running': { card: { chip: 'Проверки', status: '<span><span class="dot" aria-hidden="true"></span>Идут автоматические проверки.</span>', body: '<p>Обычно 5–10 минут. Обновим сами.</p>', action: btnOff(MERGE_OFF_NOTE) } },
+  'could-not-check': { card: { chip: 'Неизвестно', status: 'Не удалось проверить готовность.', body: '<p>GitHub не ответил или настройки проекта не прочитались. Пока проверка не пройдёт, слить нельзя.</p>', action: `<button class="btn full" type="button" onclick="go('ready')">Повторить</button>` } },
+  'stale-head': { banner: '<p><b>В PR появились новые изменения.</b> Обновите страницу, чтобы проверить их перед слиянием.</p><button class="btn sm" type="button" onclick="go(\'ready\')">Обновить</button>',
+    card: { chip: 'Устарело', status: 'Состояние на 14:05 устарело.', body: '<p class="muted">Кнопки слияния нет, пока страница не обновлена.</p>', action: refresh }, shots: 'outdated' },
+  'stale-base': { card: { chip: 'Устарело', status: 'Целевая ветка PR изменилась.', body: '<p>Обновите страницу, чтобы проверить заново.</p>', action: refresh } },
+  conflict: { card: { chip: 'Не готов', status: 'PR конфликтует с dev.', body: '<p id="why">Разработчик должен обновить ветку; из консоли это не исправить.</p>', action: btnOff(MERGE_OFF_NOTE) } },
+  draft: { card: { chip: 'Черновик', status: 'Это черновик.', body: '<p id="why">Слить можно, когда автор отметит PR готовым.</p>', action: btnOff(MERGE_OFF_NOTE) } },
+  fork: { card: { chip: 'Форк', status: 'PR из чужой копии репозитория.', body: '<p>Такие PR сливаются только в GitHub.</p>', action: ghBtn }, rec: 'fork' },
+  'wrong-base': { base: 'main', card: { chip: 'Не в dev', status: 'PR направлен в main, а не в dev.', body: '<p>Из консоли сливаются только PR в dev.</p>', action: ghBtn } },
+  hold: { card: { chip: 'Остановлен', status: 'Вы остановили слияние.', body: '<p>Причина: «Сначала посмотрю на телефоне в тёмной теме»</p>', action: `<button class="btn full" type="button" onclick="go('ready')">Снять остановку</button>` } },
+  'merge-off': { card: { ok: true, chip: 'Готов', status: 'Можно слить.', body: '<p>Проверки прошли, ревью одобрило последнюю версию.</p><p class="muted">Слияние из консоли выключено. Слить можно в GitHub.</p>', action: ghBtn } },
+  'no-permission': { card: { ok: true, chip: 'Готов', status: 'Можно слить.', body: '<p>Проверки прошли, ревью одобрило последнюю версию.</p><p class="muted">У приложения консоли нет права сливать PR в этом репозитории. Владелец выдаёт его в GitHub один раз.</p>', action: `<a class="btn full" href="#" onclick="return false">Как выдать доступ</a>` } },
+  'in-flight': { card: { chip: 'Идёт', status: '<span><span class="dot" aria-hidden="true"></span>Слияние уже идёт</span>', body: '<p>из другой вкладки или устройства. Результат появится здесь.</p>', action: '' } },
+  confirm: { sheet: 'confirm', card: { ok: true, chip: 'Готов', status: 'Можно слить.', body: '<p>Проверки прошли, ревью одобрило последнюю версию.</p>', action: seen + btnOn } },
+  merging: { sheet: 'merging', card: { ok: true, chip: 'Готов', status: 'Можно слить.', body: '<p>Проверки прошли, ревью одобрило последнюю версию.</p>', action: `<button class="btn busy full" type="button" aria-busy="true">Сливаем…</button>` } },
+  'sheet-stale': { label: 'Подтверждение: PR изменился', sheet: 'stale', card: { chip: 'Устарело', status: 'Состояние на 14:05 устарело.', body: '<p class="muted">Кнопки слияния нет, пока страница не обновлена.</p>', action: refresh } },
+  unknown: { card: { chip: 'Проверяем', status: '<span><span class="dot" aria-hidden="true"></span>Проверяем, прошло ли слияние.</span>', body: '<p>GitHub не ответил вовремя. Повторно не сливаем; ответ будет в течение 2 минут.</p>', action: '' } },
+  merged: { state: 'Слит', card: { ok: true, chip: 'Слито', status: 'Слито в dev.', body: '<p>Коммит 9f8e7d6 · 14:07.</p><p>Dev-консоль обновится примерно через 4 минуты.</p>', action: `<a class="btn full" href="#" onclick="return false">Коммит в GitHub</a>` } },
+  failed: { card: { chip: 'Ошибка', status: 'Не удалось слить.', body: '<p role="alert">GitHub не разрешил слияние: ветка dev требует условий, которые ещё не выполнены.</p>', action: refresh } },
+  closed: { state: 'Слит', card: { chip: 'Слит', status: 'PR уже слит 24.12 в 18:40.', body: '', action: ghBtn } },
+  offline: { banner: '<p><b>Нет сети.</b> Показано состояние на 14:05. Слить можно, когда связь вернётся.</p>',
+    card: { ok: true, chip: 'Готов', status: 'Можно слить.', body: '<p>Проверки прошли, ревью одобрило последнюю версию.</p>', action: btnOff('Нет сети.') } },
+  member: { member: true, card: { ok: true, chip: 'Готов', status: 'Можно слить.', body: '<p>Проверки прошли, ревью одобрило последнюю версию.</p>', action: '<p class="muted">Слить PR может только владелец аккаунта.</p>' } },
+  'shots-building': { label: 'До/после: готовятся', shots: 'building' },
+  'no-screenshots': { label: 'До/после: снимков нет', shots: 'none' },
+  'shots-same': { label: 'До/после: без изменений', shots: 'same' },
+  'shots-failed': { label: 'До/после: ошибка', shots: 'failed' },
+  'shots-expired': { label: 'До/после: удалены', shots: 'expired' },
+  'shots-outdated': { label: 'До/после: прошлая версия', shots: 'outdated' },
+  'no-summary': { label: 'Нет текста для вас', summary: false },
+  'files-off': { label: 'Файлы выключены', files: 'off' },
+};
+
+function cardHtml(st) {
+  if (st.loading) {
+    return `<section class="box card" aria-busy="true" aria-labelledby="card-h"><p class="kicker" id="card-h">Готовность к слиянию</p>
+      <span class="sr-only">Проверяем готовность</span>
+      <div class="skel l"></div><div class="skel"></div><div class="skel" style="width:80%"></div><div class="skel btn-s"></div></section>`;
+  }
+  const c = st.card || S.ready.card;
+  return `<section class="box card ${c.ok ? 'ok' : ''}" aria-labelledby="card-h">
+    <h2 class="kicker" id="card-h">Готовность к слиянию</h2>
+    <p class="status" tabindex="-1" id="card-status"><span>${c.status}</span><span class="chip">${c.chip}</span></p>
+    <div role="status" aria-live="polite" style="display:contents">${c.body}</div>
+    <div class="action">${st.shots ? c.action.replace(seen, '') : c.action}</div>
+  </section>`;
+}
+
+function shotsHtml(kind, device, rec) {
+  const pair = (name, dimmed) => device === 'mac'
+    ? `<div class="pair ${dimmed ? 'dim' : ''}"><h4>${name}</h4><div class="two">
+        <button class="shot" type="button" aria-label="${name} — до"><span class="cap">До</span>снимок</button>
+        <button class="shot" type="button" aria-label="${name} — после"><span class="cap">После</span>снимок</button></div></div>`
+    : `<div class="pair ${dimmed ? 'dim' : ''}"><h4>${name}</h4>
+        <fieldset class="seg"><legend class="sr-only">Какую версию показать</legend>
+        <label><input type="radio" name="v-${name}"><span>До</span></label><label><input type="radio" name="v-${name}" checked><span>После</span></label></fieldset>
+        <button class="shot" type="button" aria-label="${name} — после"><span class="cap">После</span>снимок</button></div>`;
+  const recHtml = rec === 'fork'
+    ? `<p class="muted">Запись недоступна для PR из форка.</p>`
+    : `<div class="rec"><button class="poster" type="button" aria-label="Открыть доску — запись, 0:12">▶ 0:12</button><p class="muted">Открыть доску: до и после</p></div>`;
+  let body;
+  switch (kind) {
+    case 'building': body = `<p class="muted">Готовим снимки экранов, обычно до 10 минут.</p><div class="pairs"><div class="skel" style="height:140px"></div></div>`; break;
+    case 'none': body = `<p>PR не меняет экраны консоли, поэтому снимков нет.</p>`; break;
+    case 'same': body = `<p>Экраны не изменились: все 24 снимка совпали с dev.</p>`; break;
+    case 'failed': body = `<p>Не удалось сделать снимки. На готовность к слиянию это не влияет.</p><p>${'<a href="#" onclick="return false">Подробности в GitHub</a>'}</p>`; break;
+    case 'expired': body = `<p>Снимки удалены: прошло 14 дней после закрытия PR.</p>`; break;
+    case 'outdated': body = `<p class="muted"><b>Прошлая версия PR.</b> Снимки новой версии готовятся.</p><div class="pairs">${pair('Доска, телефон, светлая тема', true)}</div>`; break;
+    default: body = `<p class="muted">Снимки сделаны кодом этого PR, версия ${PR.sha}.</p><p><b>Изменились экраны: 3 из 24</b></p>
+      <div class="pairs">${pair('Доска, телефон, светлая тема')}${device === 'mac' ? pair('Доска, Mac, тёмная тема') : ''}</div>
+      <button class="btn sm" type="button">Показать все экраны (24)</button>`;
+  }
+  const showRec = !['none', 'expired'].includes(kind);
+  return `<section class="box" aria-labelledby="shots-h"><h3 id="shots-h" tabindex="-1">До и после</h3>${body}
+    ${showRec ? `<h3 style="font-size:15px">Записи</h3>${recHtml}` : ''}</section>`;
+}
+
+function filesHtml(kind) {
+  return kind === 'off'
+    ? `<section class="box" aria-labelledby="files-h"><h3 id="files-h">Файлы</h3><p class="muted">Файлы пока выключены.</p></section>`
+    : `<section class="box" aria-labelledby="files-h"><h3 id="files-h">Файлы</h3><p>board-flicker.mov · 4,2 МБ</p></section>`;
+}
+
+function sheetHtml(kind) {
+  if (!kind) return '';
+  const items = `<ul><li>PR: ${PR.title}</li><li>Куда: dev</li><li>Версия: ${PR.sha}, проверена в ${PR.at}</li></ul>`;
+  const note = `<p class="muted">Изменения войдут в dev одним коммитом. Dev-консоль обновится примерно через 4 минуты.</p>`;
+  const btns = kind === 'stale'
+    ? `<button class="btn" type="button" onclick="go('ready')">Отмена</button><button class="btn primary" type="button" onclick="go('stale-head')">Обновить страницу</button>`
+    : kind === 'merging'
+      ? `<button class="btn" type="button" disabled>Отмена</button><button class="btn busy" type="button" aria-busy="true">Сливаем…</button>`
+      : `<button class="btn" type="button" onclick="go('ready')">Отмена</button><button class="btn primary" type="button" onclick="go('merging')">Слить</button>`;
+  const err = kind === 'stale' ? `<p class="err" role="alert">Пока окно было открыто, PR изменился. Обновите страницу и проверьте снова.</p>` : '';
+  return `<div class="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-h">
+    <h3 id="sheet-h" tabindex="-1">Слить PR #${PR.n} в dev?</h3>${items}${note}${err}<div class="btns">${btns}</div></div></div>`;
+}
+
+function pageHtml(id, device) {
+  const st = S[id];
+  const base = st.base || 'dev';
+  const head = st.loading
+    ? `<div class="head span"><div class="skel l"></div><div class="skel" style="width:40%"></div></div>`
+    : `<header class="head span"><h2 tabindex="-1"><span class="num">#${PR.n}</span>${PR.title}</h2>
+       <p class="meta"><span>${st.state || 'Открыт'} · в ${base} · проверено в ${PR.at}</span><button class="btn sm" type="button">Обновить</button></p></header>`;
+  const banner = st.banner ? `<div class="banner span" role="status">${st.banner}</div>` : '';
+  const summary = st.loading ? `<section class="box"><div class="skel l"></div><div class="skel"></div></section>`
+    : `<section class="box" aria-labelledby="sum-h"><h3 id="sum-h">Что изменится для вас</h3>
+       ${st.summary === false ? '<p>Автор не описал изменения для вас.</p>' : `<p class="kicker">Со слов автора PR</p><p class="quote" dir="auto">${SUMMARY}</p>`}</section>`;
+  const dev = `<details class="box"><summary>Подробности для разработчиков</summary><p class="dev">head ${PR.sha} → ${base} · GateCard · VerdictList (today's #1106 blocks)</p></details>`;
+  const main = `<div class="main">${summary}${st.loading ? '' : shotsHtml(st.shots, device, st.rec)}${st.loading ? '' : filesHtml(st.files)}${dev}</div>`;
+  const crumbs = `<nav class="crumbs span" aria-label="Навигация по PR"><a href="#" onclick="return false">‹ Доска</a>${GH}</nav>`;
+  const body = device === 'mac'
+    ? `${crumbs}${head}${banner ? banner : ''}<aside class="aside" aria-label="Готовность к слиянию">${cardHtml(st)}</aside>${main}`
+    : `${crumbs}${head}${banner}${cardHtml(st)}${main}`;
+  const app = device === 'mac'
+    ? `<div class="appbar"><b>Консоль</b> · team-console · Доска</div>`
+    : `<div class="appbar"><b>team-console</b></div>`;
+  const tab = device === 'phone' ? `<div class="tabbar" aria-hidden="true"><span>Доска</span><span>Чат</span><span>Решения</span><span>Ещё</span></div>` : '';
+  return `${app}<div class="page" ${banner && device === 'mac' ? 'data-banner' : ''}>${body}</div>${tab}${sheetHtml(st.sheet)}`;
+}
+
+function render() {
+  const id = document.getElementById('state').value;
+  const dev = document.getElementById('device').value;
+  const devices = dev === 'both' ? ['mac', 'phone'] : [dev];
+  document.body.classList.toggle('one', dev !== 'both');
+  document.getElementById('stage').innerHTML = devices.map((d) =>
+    `<div class="device ${d}"><p class="label">${d === 'mac' ? 'Mac · 1280' : 'Phone · 390'}</p>
+      <div class="frame ${d}-f ${S[id].sheet ? 'locked' : ''}">${pageHtml(id, d)}</div></div>`).join('');
+  // With a banner the Mac grid gains a row: keep the card and main column beside each other under it.
+  document.querySelectorAll('.mac .page[data-banner] .aside').forEach((el) => { el.style.gridRow = '4 / span 6'; });
+  document.querySelectorAll('.mac .page[data-banner] .main').forEach((el) => { el.style.gridRow = '4'; });
+  const url = new URL(location.href);
+  url.searchParams.set('state', id);
+  url.searchParams.set('device', dev);
+  history.replaceState(null, '', url);
+}
+
+function go(id) { document.getElementById('state').value = id; render(); }
+function focusShots(event) {
+  event.preventDefault();
+  const h = event.target.closest('.frame').querySelector('#shots-h');
+  h.scrollIntoView({ block: 'start' });
+  h.focus();
+}
+
+const sel = document.getElementById('state');
+sel.innerHTML = Object.entries(S).map(([k, v]) => `<option value="${k}">${k}${v.label ? ' — ' + v.label : ''}</option>`).join('');
+const params = new URLSearchParams(location.search);
+if (params.get('state') && S[params.get('state')]) sel.value = params.get('state'); else sel.value = 'ready';
+if (['mac', 'phone', 'both'].includes(params.get('device'))) document.getElementById('device').value = params.get('device');
+sel.addEventListener('change', render);
+document.getElementById('device').addEventListener('change', render);
+render();
+</script>
+</body>
+</html>
