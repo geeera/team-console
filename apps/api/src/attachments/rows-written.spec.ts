@@ -417,10 +417,10 @@ describe('D1 rows read per request (#1577)', () => {
  */
 describe('D1 rows per expiry run (#1584)', () => {
   const HOLDERS = 20;
-  const FILES = 5;
+  const FILES = 36;
   const AT = new Date('2028-06-01T03:00:00.000Z');
 
-  /** `count` tasks closed on 2026-01-01, each with one file sent before that. */
+  /** `count` tasks closed on 2026-01-01, a second apart, each with one file sent before that. */
   async function seedDue(slug: string, accountId: string, count: number, tag: string) {
     const old = '2025-12-01T00:00:00.000Z';
     const prefix = ulidFloorOf(new Date(old)).slice(0, 10);
@@ -430,20 +430,21 @@ describe('D1 rows per expiry run (#1584)', () => {
       env.DB.prepare(
         `${numbers} INSERT INTO items (project_slug, number, kind, status, title, body, closed_at, closed_reason,
            created_by_kind, created_by, created_at, updated_at, version, source, rank)
-         SELECT ?2, ?3 + i, 'chore', 'done', 'x', '', '2026-01-01T00:00:00.000Z', 'done', 'owner', 'o',
-           '${old}', '${old}', 1, 'console', ?3 + i FROM n`,
-      ).bind(count, slug, base),
+         SELECT ?2, ?3 + i, 'chore', 'done', 'x', '',
+           strftime('%Y-%m-%dT%H:%M:%fZ', '2026-01-01', '+' || CAST(?3 + i AS INTEGER) || ' seconds'), 'done', 'owner', 'o',
+           ?4, ?4, 1, 'console', ?3 + i FROM n`,
+      ).bind(count, slug, base, old),
       env.DB.prepare(
         `${numbers} INSERT INTO attachments (id, account_id, project_slug, name, size_bytes, media_type, kind, state,
            client_key, created_at, ready_at)
          SELECT ?2 || ?5 || printf('%015d', i), ?3, ?4, 'f', 1, 'image/png', 'image', 'ready', 'due-file-' || ?5 || i,
-           '${old}', '${old}' FROM n`,
-      ).bind(count, prefix, accountId, slug, tag),
+           ?6, ?6 FROM n`,
+      ).bind(count, prefix, accountId, slug, tag, old),
       env.DB.prepare(
         `${numbers} INSERT INTO attachment_links (attachment_id, item_id, created_at)
          SELECT ?2 || ?5 || printf('%015d', i),
-           (SELECT id FROM items WHERE project_slug = ?3 AND number = ?4 + i), '${old}' FROM n`,
-      ).bind(count, prefix, slug, base, tag),
+           (SELECT id FROM items WHERE project_slug = ?3 AND number = ?4 + i), ?6 FROM n`,
+      ).bind(count, prefix, slug, base, tag, old),
     ]);
   }
 
@@ -462,11 +463,13 @@ describe('D1 rows per expiry run (#1584)', () => {
 
     await seedDue(slug, owner.account.id, 60, 'A');
     const small = await run();
-    // The two passes for other files retire five each; the two for videos find none and walk on.
-    expect(small.value).toEqual({ expired: 2 * FILES, holders: 4 * HOLDERS, behind: 4 });
+    expect(small.value.expired).toBeGreaterThan(0);
+    expect(small.value.expired).toBeLessThanOrEqual(FILES);
+    expect(small.value.behind).toBe(6);
     await seedDue(slug, owner.account.id, 1_500, 'B');
     const large = await run({ onlyBehind: true });
-    expect(large.value).toEqual({ expired: 2 * FILES, holders: 4 * HOLDERS, behind: 4 });
+    expect(large.value.expired).toBeLessThanOrEqual(FILES);
+    expect(large.value.behind).toBe(6);
     console.info(
       'attachment expiry rows',
       JSON.stringify({
@@ -474,11 +477,16 @@ describe('D1 rows per expiry run (#1584)', () => {
         large: { rows: large.rows, read: large.read },
       }),
     );
-    for (const { rows, read } of [small, large]) {
-      // ADR 0016 "Limits": 4 written rows per file and 2 per pass; 10 read per holder of one file.
-      expect(rows).toBeLessThanOrEqual(2 * FILES * 4 + 4 * 2);
-      expect(read).toBeLessThanOrEqual(4 * HOLDERS * 10);
+    for (const { value, rows, read } of [small, large]) {
+      // ADR 0016 "Limits": 4 written rows per file and 2 per pass; 20 read per holder of one file.
+      expect(rows).toBeLessThanOrEqual(value.expired * 4 + 6 * 2);
+      expect(read).toBeLessThanOrEqual(6 * HOLDERS * 20);
     }
+    const [purge] = await repo.duePurges(1);
+    const drained = await measured((bindings) => new AttachmentsRepo(bindings.DB).purgeDone(purge?.id ?? 0));
+    console.info('attachment purge rows', JSON.stringify({ rows: drained.rows, read: drained.read }));
+    expect(drained.rows).toBeGreaterThan(0);
+    expect(drained.rows).toBeLessThanOrEqual(3);
     let runs = 0;
     while ((await repo.sweepExpired(AT, 200, { onlyBehind: true })).behind > 0) {
       runs += 1;

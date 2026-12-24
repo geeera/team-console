@@ -85,8 +85,8 @@ revisited before the second customer.
 - `attachment_sweeps`: `name`, `at`, `ref`: where each Cron pass stopped. The abandoned pass walks attachment ids (creation
   ULIDs) up to a day ago, hourly; the expiry pass walks items by `closed_at` (partial index `items_closed`) and links by id up to
   the retention days ago, once a day; 200 per tick each. A video's frames follow it by trigger when it is deleted.
-  Migration 0073 adds `behind` (the pass ended full) and two triggers that move a cursor back; see "Expiry misses nothing"
-  below.
+  Migration 0073 rebuilds the table for the comments' own passes and adds `within` (the place inside a task), `behind` (the
+  pass has more to do) and `moved` (what its triggers saw); see "Expiry misses nothing" below.
 
 - `attachment_usage`: `day`, `account_id`, `writes`, `reads`; primary key (`day`, `account_id`), `WITHOUT ROWID`, no other
   index, so a counted request writes one row here.
@@ -218,19 +218,29 @@ Nothing here loosens an access, budget or content rule; each point is a detail t
   daily budget first, and a refusal reads the budget alone before anything else; the Cron's passes start from
   `attachment_sweeps` (data model). A video's frames are deleted with it by trigger, in the same statement, so no pass looks
   for orphaned frames; an item's list shows the live frames of its videos.
-- **Expiry misses nothing and catches up (#1584).** A holder that appears behind a cursor moves it back, by trigger.
+- **Expiry misses nothing and catches up (#1584).** Six passes, videos apart from other files: closed tasks' own files,
+  their comments' files, and links by id. A holder that appears behind a cursor moves it back, by trigger.
   *A reused link id*: `attachment_links.id` has no `AUTOINCREMENT` (it would write a sixth row per link, and the average has
-  no slack), so SQLite may give a removed link's id again; removing links lowers the links' cursors to the highest id left.
-  *A task closed with an earlier time*: an update of `items.closed_at` to a time the tasks' cursors have passed moves them to
-  just before that task, so an import (#437) may close a task with any time. A task inserted already closed needs nothing:
-  its files are linked after it, and the links' pass reaches them. The Cron stores a cursor only if it is where the pass
-  read it, so a trigger that fires during a pass is not overwritten.
-  *Bounds*: one run is four passes (tasks and links, videos apart), each at most 200 holders and 50 files. A pass that
-  used up either is `behind` and runs again at every hourly tick until it is not, so up to 19,200 holders and 4,800 files a
-  day, about 7 times the 666 files production's 2,000 daily writes let in. Such a run logs one `attachment expiry behind`
-  line with counts only. Measured by `rows-written.spec.ts`: at most 4 rows written per file and 2 per pass, so about 800
-  per run; at most 10 read per holder with one file, about 8,000 per run, plus the further comments and links of those
-  tasks; the same with 1,500 more files due. A quiet day still reads 4 rows, and its other hours none.
+  no slack), so SQLite may give a removed link's id again; removing the highest link lowers the links' cursors to the
+  highest id left. *A task closed with an earlier time*: an update of `items.closed_at` to a time the tasks' cursors have
+  passed moves them to just before that task, so an import (#437) may close a task with any time. A task inserted already
+  closed needs nothing: its files are linked after it, and the links' pass reaches them. A pass stores its place only if
+  `moved` is as it read it, so a holder that appears while it runs is not passed over (#1598). One thing is left to the
+  import: a link written with an old `created_at` after newer links waits until those are old, up to 180 days.
+- **What expiry costs (#1584).** A pass takes at most 200 holders (and 1,000 comments) and 200 links, and goes on from its
+  place inside a task, so no link is walked twice and one task with thousands of files costs every run the same. A run
+  retires at most 300 files, of which every pass still to come keeps 25. A pass that ended full is `behind` and runs again
+  at every hourly tick until it is not; the run logs one `attachment expiry behind` line with counts only.
+  *Written*, at most: 4 rows per file and 2 per pass, 1,212 per run, so about 29,000 a day in one environment, and 2 per file
+  as the outbox drains (at most 5,760 files, 11,520 rows a day). Those are ceilings of a backlog: over time no more files
+  expire than were written, at most 666 a day in production. *Read*: about 3,000 rows for a pass inside one large task and at
+  most about 13,000 for one full of comments with ten files each, so under 1 million a day with every pass behind, a fifth of
+  the shared allowance. Tasks closed in the same millisecond are read together; no route closes thousands at once. A quiet
+  day reads 12 rows, its other hours none. `rows-written.spec.ts` and `attachments.repo.spec.ts` hold these.
+- **How late expiry can be.** A pass retires in order of closing, so files behind a large task wait for it: 200 files an
+  hour when one pass is behind, at least 25 when all are. A task with 12,000 files holds up later ones, of every account in
+  the environment, for about 60 hours at the usual rate. Acceptable with one customer; before the second, give each account
+  its own share, together with the budget shares of threat model F11 and F20.
 - **Hourly `Retry-After`.** It names the first moment enough of the last hour's uploads have left the window for both the
   count and the bytes to admit the file, so a refusal by the 1 GB byte limit is not told to retry when only the oldest
   upload leaves.

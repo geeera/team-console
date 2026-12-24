@@ -8,10 +8,10 @@ export const ATTACHMENT_PURGES_PER_TICK = 20;
 /** Rows each retention pass examines per tick (files, or holders for expiry); the rest wait for the next one. */
 export const ATTACHMENT_RETENTION_PER_TICK = 200;
 /**
- * Files one expiry pass retires per run. Four passes an hour make at most 4,800 a day, about 7 times what production's
- * write budget lets in, and keep what they write well under D1's day (ADR 0016 "Limits").
+ * Files one expiry run retires over all its passes. Hourly that is at most 7,200 a day in an environment, about 11
+ * times what production's write budget lets in, and under 30,000 of D1's rows written a day (ADR 0016 "Limits").
  */
-export const ATTACHMENT_EXPIRED_FILES_PER_PASS = 50;
+export const ATTACHMENT_EXPIRED_FILES_PER_RUN = 300;
 /** The UTC hour of the daily expiry pass. */
 export const ATTACHMENT_EXPIRY_HOUR = 3;
 /** From this many failed attempts an entry is logged as an error on every further failure (threat model F17). */
@@ -37,7 +37,7 @@ export async function sweepAttachments(env: ApiEnv, now: Date, logger: Logger): 
   if (now.getUTCMinutes() < 5) {
     const { abandoned } = await repo.sweepAbandoned(now, ATTACHMENT_RETENTION_PER_TICK);
     const { expired, holders, behind } = await repo.sweepExpired(now, ATTACHMENT_RETENTION_PER_TICK, {
-      files: ATTACHMENT_EXPIRED_FILES_PER_PASS,
+      files: ATTACHMENT_EXPIRED_FILES_PER_RUN,
       onlyBehind: now.getUTCHours() !== ATTACHMENT_EXPIRY_HOUR,
     });
     if (abandoned + expired > 0) {

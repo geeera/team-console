@@ -1289,6 +1289,36 @@ describe('migrations on a fresh D1', () => {
     await env.DB.prepare('DELETE FROM webhook_deliveries').run();
   });
 
+  it('keep the clean-up’s cursors through the 0073 rebuild, and give every expiry pass one', async () => {
+    const db = env.MIGRATION_DB_0073;
+    await applyD1Migrations(
+      db,
+      env.TEST_MIGRATIONS.filter((migration) => migration.name < '0073'),
+    );
+    await db
+      .prepare(
+        `INSERT INTO attachment_sweeps (name, at, ref) VALUES
+           ('abandoned', '2027-01-01T00:00:00.000Z', '01KDVDNM000000000000000000'),
+           ('expired-items-other', '2026-05-01T00:00:00.000Z', '7'),
+           ('expired-links-video', '2027-01-01T00:00:00.000Z', '42')`,
+      )
+      .run();
+    await applyD1Migrations(db, env.TEST_MIGRATIONS);
+    const { results } = await db
+      .prepare(`SELECT name, at, ref, within, behind, moved FROM attachment_sweeps ORDER BY name`)
+      .all();
+    const place = (name: string, at = '', ref = '0') => ({ name, at, ref, within: '', behind: 0, moved: 0 });
+    expect(results).toEqual([
+      place('abandoned', '2027-01-01T00:00:00.000Z', '01KDVDNM000000000000000000'),
+      place('expired-comments-other', '2026-05-01T00:00:00.000Z', '7'),
+      place('expired-comments-video'),
+      place('expired-items-other', '2026-05-01T00:00:00.000Z', '7'),
+      place('expired-items-video'),
+      place('expired-links-other'),
+      place('expired-links-video', '2027-01-01T00:00:00.000Z', '42'),
+    ]);
+  });
+
   it('keep the idempotency keys of the previous deploy through the 0014 rebuild, and they still replay', async () => {
     const db = env.MIGRATION_DB;
     const before = env.TEST_MIGRATIONS.filter((migration) => migration.name < '0014');

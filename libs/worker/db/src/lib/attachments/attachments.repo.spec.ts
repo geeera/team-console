@@ -1208,16 +1208,24 @@ describe('sweepExpired', () => {
       expect(await stateOf(file)).toBe('deleted');
     });
 
-    it('does not go by a task whose closing moved behind the pass while it ran', async () => {
+    it.each([
+      ['before where the pass started', '2026-01-01T00:00:00.000Z'],
+      ['between where it started and where it stops (#1598)', '2026-02-15T00:00:00.000Z'],
+    ])('does not go by a task closed %s while it ran', async (_where, closedAt) => {
       const { slug } = await seedTrackerProject();
       const first = await seedTrackerItem(slug, 1);
       const second = await seedTrackerItem(slug, 2);
       const third = await seedTrackerItem(slug, 3);
       const file = await seedFile(slug, {}, { kind: 'video' });
       await linkToItem(slug, first, [file], owner(OWNER), LONG_AGO);
+      await linkToItem(slug, third, [await seedFile(slug, {}, { kind: 'video' })], owner(OWNER), LONG_AGO);
       await close(second, '2026-02-01T00:00:00.000Z');
       await repo.sweepExpired(LATER, 50);
       await close(third, '2026-03-01T00:00:00.000Z');
+      // Set, since other cases' closed tasks stay in the table and the passes went on over them.
+      await env.DB.prepare(`UPDATE attachment_sweeps SET at = ?1, ref = ?2 WHERE name LIKE 'expired-items-%'`)
+        .bind('2026-02-01T00:00:00.000Z', String(second))
+        .run();
       // The closing lands after the pass chose its tasks and before it stores where it stopped.
       let isClosed = false;
       const racing = new Proxy(env.DB, {
@@ -1236,7 +1244,7 @@ describe('sweepExpired', () => {
                             const result = await bound.all();
                             if (!isClosed) {
                               isClosed = true;
-                              await close(first, '2026-01-01T00:00:00.000Z');
+                              await close(first, closedAt);
                             }
                             return result;
                           },
@@ -1269,7 +1277,7 @@ describe('sweepExpired', () => {
         await close(itemId, `2026-01-0${String(number)}T00:00:00.000Z`);
         files.push(file);
       }
-      expect((await repo.sweepExpired(LATER, 2)).behind).toBe(4);
+      expect((await repo.sweepExpired(LATER, 2)).behind).toBe(6);
       let runs = 0;
       while ((await repo.sweepExpired(LATER, 2, { onlyBehind: true })).behind > 0) {
         runs += 1;
@@ -1284,26 +1292,184 @@ describe('sweepExpired', () => {
       });
     });
 
-    it('retires at most `files` per pass, and comes back to the same task for the rest', async () => {
+    /** `count` ready pictures sent long ago: on the task itself, or on comments of it, ten each. */
+    async function seedMany(slug: string, itemId: number, count: number, place: 'task' | 'comments') {
+      const prefix = ulidFloorOf(new Date(LONG_AGO)).slice(0, 10) + (place === 'task' ? 'T' : 'C');
+      const numbers = `WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < ?1 - 1)`;
+      await env.DB.prepare(
+        `${numbers} INSERT INTO attachments (id, account_id, project_slug, name, size_bytes, media_type, kind, state,
+           client_key, created_at, ready_at)
+         SELECT ?2 || printf('%015d', CAST(?5 AS INTEGER) * 100000 + i), ?3, ?4, 'f', 1, 'image/png', 'image', 'ready',
+           'many-file-' || CAST(?5 AS INTEGER) || '-' || i || substr(?2, 11), ?6, ?6 FROM n`,
+      )
+        .bind(count, prefix, OWNER_ACCOUNT_ID, slug, itemId, LONG_AGO)
+        .run();
+      if (place === 'comments') {
+        await env.DB.prepare(
+          `${numbers} INSERT INTO comments (item_id, kind, author_kind, author, body, created_at)
+           SELECT ?2, 'comment', 'owner', 'o', 'c' || i, ?3 FROM n`,
+        )
+          .bind(Math.ceil(count / 10), itemId, LONG_AGO)
+          .run();
+      }
+      const target =
+        place === 'task'
+          ? `item_id, created_at) SELECT a.id, ?1, ?3`
+          : `comment_id, created_at) SELECT a.id, (SELECT c.id FROM comments c WHERE c.item_id = ?1
+               AND c.body = 'c' || ((CAST(substr(a.id, 12) AS INTEGER) % 100000) / 10)), ?3`;
+      await env.DB.prepare(
+        `INSERT INTO attachment_links (attachment_id, ${target} FROM attachments a
+         WHERE a.project_slug = ?2 AND a.id LIKE ?4 ORDER BY a.id`,
+      )
+        .bind(itemId, slug, LONG_AGO, `${prefix}%`)
+        .run();
+    }
+    const readyOf = async (slug: string) =>
+      (
+        await env.DB.prepare(
+          `SELECT count(*) AS n FROM attachments WHERE project_slug = ?1 AND state = 'ready'`,
+        )
+          .bind(slug)
+          .first<{ n: number }>()
+      )?.n;
+    /** The links' passes are past every link there is, so only a closing brings the clean-up to a file. */
+    const passLinks = () =>
+      env.DB.prepare(
+        `INSERT INTO attachment_sweeps (name, at, ref)
+         SELECT n.name, '', (SELECT CAST(MAX(id) AS TEXT) FROM attachment_links)
+         FROM (SELECT 'expired-links-video' AS name UNION SELECT 'expired-links-other') n WHERE true
+         ON CONFLICT (name) DO UPDATE SET ref = excluded.ref, behind = 0`,
+      ).run();
+    const metered = () => {
+      let read = 0;
+      const db = new Proxy(env.DB, {
+        get(target, property) {
+          if (property !== 'prepare') {
+            const member: unknown = Reflect.get(target, property);
+            return typeof member === 'function'
+              ? (member as (...a: unknown[]) => unknown).bind(target)
+              : member;
+          }
+          const wrap = (statement: D1PreparedStatement): unknown => ({
+            bind: (...values: unknown[]) => wrap(statement.bind(...values)),
+            all: async () => {
+              const result = await statement.all();
+              read += result.meta.rows_read;
+              return result;
+            },
+            run: async () => {
+              const result = await statement.run();
+              read += result.meta.rows_read;
+              return result;
+            },
+            first: async () => {
+              const result = await statement.all();
+              read += result.meta.rows_read;
+              return result.results[0] ?? null;
+            },
+          });
+          return (sql: string) => wrap(target.prepare(sql));
+        },
+      });
+      return { repo: new AttachmentsRepo(db), read: () => read };
+    };
+
+    it.each(['task', 'comments'] as const)(
+      'goes on inside one task with thousands of files (on its %s), each run at the same cost',
+      async (place) => {
+        const { slug } = await seedTrackerProject();
+        const big = await seedTrackerItem(slug, 1);
+        const later = await seedTrackerItem(slug, 2);
+        const COUNT = 3_000;
+        await seedMany(slug, big, COUNT, place);
+        const last = await seedFile(slug);
+        await linkToItem(slug, later, [last], owner(OWNER), LONG_AGO);
+        await passLinks();
+        await repo.sweepExpired(LATER, 200);
+        await close(big, '2026-02-01T00:00:00.000Z');
+        await close(later, '2026-02-02T00:00:00.000Z');
+        const costs: number[] = [];
+        while ((await readyOf(slug)) !== 0) {
+          const meter = metered();
+          await meter.repo.sweepExpired(LATER, 200, { files: 300, onlyBehind: true });
+          costs.push(meter.read());
+          expect(costs.length, 'the later task waits for the files before it, never longer').toBeLessThan(
+            COUNT / 100,
+          );
+        }
+        console.info('expiry inside one task', place, JSON.stringify(costs));
+        expect(Math.max(...costs)).toBeLessThanOrEqual(place === 'task' ? 4_000 : 14_000);
+        // The files retired so far make no run dearer: the last third costs no more than the first.
+        const third = Math.floor(costs.length / 3);
+        expect(Math.max(...costs.slice(-third - 1, -1))).toBeLessThanOrEqual(
+          Math.max(...costs.slice(0, third)) * 1.1,
+        );
+      },
+    );
+
+    it('retires at most `files` in one run, and leaves every pass a share of them', async () => {
       const { slug } = await seedTrackerProject();
       const itemId = await seedTrackerItem(slug, 1);
-      const files = [];
-      for (let index = 0; index < 5; index += 1) {
-        files.push(await seedFile(slug));
-      }
-      await linkToItem(slug, itemId, files, owner(OWNER), LONG_AGO);
-      await repo.sweepExpired(LATER, 50);
+      await seedMany(slug, itemId, 100, 'task');
+      await seedMany(slug, itemId, 100, 'comments');
+      const chat = await seedFile(slug);
+      await repo.sweepExpired(LATER, 200, { files: 1 });
+      await passLinks();
+      await env.DB.batch(
+        repo.linkStatements(
+          slug,
+          [chat],
+          {
+            column: 'chat_message_id',
+            sql: '?',
+            params: [await seedChatMessage(slug, OWNER_ACCOUNT_ID, LONG_AGO)],
+          },
+          owner(OWNER),
+          LONG_AGO,
+        ),
+      );
       await close(itemId, '2026-01-01T00:00:00.000Z');
-      expect(await repo.sweepExpired(LATER, 50, { files: 2 })).toMatchObject({ expired: 2, behind: 1 });
-      expect(await repo.sweepExpired(LATER, 50, { files: 2, onlyBehind: true })).toMatchObject({
-        expired: 2,
-        behind: 1,
-      });
-      expect(await repo.sweepExpired(LATER, 50, { files: 2, onlyBehind: true })).toMatchObject({
-        expired: 1,
-        behind: 0,
-      });
-      expect(await Promise.all(files.map(stateOf))).toEqual(files.map(() => 'deleted'));
+      const run = await repo.sweepExpired(LATER, 200, { files: 36 });
+      expect(run.expired).toBeLessThanOrEqual(36);
+      expect(run.behind).toBeGreaterThanOrEqual(2);
+      expect(await stateOf(chat), 'the last pass had its share').toBe('deleted');
+    });
+
+    it('starts a task again when it closes again while the pass is inside it', async () => {
+      const { slug } = await seedTrackerProject();
+      const itemId = await seedTrackerItem(slug, 1);
+      await seedMany(slug, itemId, 60, 'task');
+      await passLinks();
+      await repo.sweepExpired(LATER, 200);
+      await close(itemId, '2026-01-01T00:00:00.000Z');
+      await repo.sweepExpired(LATER, 20, { files: 120 });
+      expect(await readyOf(slug)).toBe(40);
+      await env.DB.prepare(
+        `UPDATE items SET status = 'proposed', closed_at = NULL, closed_reason = NULL WHERE id = ?1`,
+      )
+        .bind(itemId)
+        .run();
+      await repo.sweepExpired(LATER, 20, { files: 120 });
+      expect(await readyOf(slug), 'reopened: held').toBe(40);
+      await close(itemId, '2026-01-02T00:00:00.000Z');
+      for (let run = 0; run < 5; run += 1) {
+        await repo.sweepExpired(LATER, 20, { files: 120 });
+      }
+      expect(await readyOf(slug)).toBe(0);
+    });
+
+    it('goes on at the next hour after a closing moved it back', async () => {
+      const { slug } = await seedTrackerProject();
+      const itemId = await seedTrackerItem(slug, 1);
+      const file = await seedFile(slug);
+      await linkToItem(slug, itemId, [file], owner(OWNER), LONG_AGO);
+      await close(await seedTrackerItem(slug, 2), '2026-03-01T00:00:00.000Z');
+      while ((await repo.sweepExpired(LATER, 200)).behind > 0) {
+        /* catching up */
+      }
+      await close(itemId, '2026-02-01T00:00:00.000Z');
+      await repo.sweepExpired(LATER, 200, { onlyBehind: true });
+      expect(await stateOf(file)).toBe('deleted');
     });
   });
 });

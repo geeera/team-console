@@ -369,27 +369,52 @@ function framesFit(input: NewAttachment): Fragment {
       };
 }
 
-/** The daily expiry's passes: tasks by closing and links by id, videos apart, since their days differ. */
+/**
+ * The daily expiry's passes: closed tasks' own files, those of their comments, and links by id. Videos apart, since
+ * their days differ.
+ */
 const EXPIRY_PASSES = [
   'expired-items-video',
+  'expired-comments-video',
   'expired-links-video',
   'expired-items-other',
+  'expired-comments-other',
   'expired-links-other',
 ] as const;
 type ExpiryPass = (typeof EXPIRY_PASSES)[number];
 type SweepName = 'abandoned' | ExpiryPass;
 
-/** Where a pass stopped, and whether it ended full. */
-interface SweepCursor {
+/** Comments a pass walks per holder it may take: most hold no file and cost it two rows read. */
+const EXPIRY_COMMENTS_PER_HOLDER = 5;
+
+/** Where a pass stopped: `within` is its place inside the task `ref`, empty once that task is done. */
+interface SweepPosition {
   readonly at: string;
   readonly ref: string;
-  readonly behind: 0 | 1;
+  readonly within: string;
 }
 
-interface PassResult {
-  readonly expired: number;
+/** `moved` counts what 0073's triggers saw; a pass stores its place only while it is as it was read. */
+interface SweepCursor extends SweepPosition {
+  readonly behind: 0 | 1;
+  readonly moved: number;
+}
+
+/** What a pass took: the files to judge, how many holders it walked, and where it stopped (null: nothing was due). */
+interface ExpiryTake {
+  readonly files: readonly string[];
   readonly holders: number;
-  readonly isBehind: boolean;
+  readonly reached: SweepPosition | null;
+  readonly isFull: boolean;
+}
+
+/** The closed tasks a pass may walk now, as the ends of a range of (`closed_at`, `id`). */
+interface TaskRange {
+  readonly first: { readonly id: number; readonly closed_at: string };
+  readonly last: { readonly id: number; readonly closed_at: string };
+  readonly count: number;
+  /** The place inside `first`, when the pass stopped in it and it has not been closed anew since. */
+  readonly within: string;
 }
 
 /** What one run of the expiry did; `behind` counts the passes that ended full and go on at the next hourly tick. */
@@ -397,6 +422,43 @@ export interface ExpirySweep {
   readonly expired: number;
   readonly holders: number;
   readonly behind: number;
+}
+
+/** Closed tasks from the range's first to its last, in the order of `items_closed`. */
+const TASKS_IN_RANGE = `i.closed_at IS NOT NULL AND (i.closed_at, i.id) >= (?, ?) AND (i.closed_at, i.id) <= (?, ?)`;
+const rangeParams = ({ first, last }: TaskRange): readonly (number | string)[] => [
+  first.closed_at,
+  first.id,
+  last.closed_at,
+  last.id,
+];
+
+const endOf = ({ last }: TaskRange): SweepPosition => ({
+  at: last.closed_at,
+  ref: String(last.id),
+  within: '',
+});
+
+/** Sorts after every attachment id. */
+const AFTER_EVERY_FILE = '~';
+
+/** A place among a task's comments, as `takeCommentFiles` stores it: the comment's time and id, and the file. */
+function commentPlaceOf(within: string): {
+  readonly createdAt: string;
+  readonly comment: number;
+  readonly file: string;
+} {
+  if (within === '') {
+    return { createdAt: '', comment: 0, file: '' };
+  }
+  const place: unknown = JSON.parse(within);
+  if (Array.isArray(place)) {
+    const [createdAt, comment, file] = place as readonly unknown[];
+    if (typeof createdAt === 'string' && typeof comment === 'number' && typeof file === 'string') {
+      return { createdAt, comment, file };
+    }
+  }
+  throw new Error('an expiry cursor names no comment');
 }
 
 const isVideoPass = (name: ExpiryPass): boolean => name.endsWith('-video');
@@ -926,7 +988,9 @@ export class AttachmentsRepo {
    * since their days differ. A reopened item drops out (its `closed_at` is NULL or later), so it is judged again
    * when it closes again. A holder that appears behind a cursor moves it back (0073's triggers).
    *
-   * A pass retires at most `files` files. One that used up either bound is `behind`: `onlyBehind` runs just those, so
+   * A pass takes at most `limit` holders and as many links, goes on from its place inside a task, and never walks a
+   * link twice, so one task with thousands of files costs each run the same. A run retires at most `files` files, of
+   * which every pass still to come keeps a share. A pass that ended full is `behind`: `onlyBehind` runs just those, so
    * the hourly tick catches up without costing a quiet day anything.
    */
   async sweepExpired(
@@ -934,18 +998,23 @@ export class AttachmentsRepo {
     limit: number,
     options: { readonly files?: number; readonly onlyBehind?: boolean } = {},
   ): Promise<ExpirySweep> {
-    const files = options.files ?? limit;
+    const files = options.files ?? limit * EXPIRY_PASSES.length;
+    const share = Math.max(1, Math.floor(files / (2 * EXPIRY_PASSES.length)));
     const passes = options.onlyBehind === true ? await this.passesBehind() : EXPIRY_PASSES;
     let expired = 0;
     let holders = 0;
     let behind = 0;
-    for (const name of passes) {
-      const pass = name.startsWith('expired-items')
-        ? await this.expireItems(now, name, limit, files)
-        : await this.expireLinks(now, name, limit, files);
-      expired += pass.expired;
-      holders += pass.holders;
-      behind += pass.isBehind ? 1 : 0;
+    for (const [index, name] of passes.entries()) {
+      const links = Math.min(limit, files - expired - share * (passes.length - index - 1));
+      if (links < 1) {
+        break;
+      }
+      const cursor = await this.sweepCursor(name);
+      const take = await this.takeDue(now, name, cursor, limit, links);
+      expired += await this.expireFiles(now, name, take.files);
+      await this.storePlace(name, cursor, take);
+      holders += take.holders;
+      behind += take.isFull ? 1 : 0;
     }
     return { expired, holders, behind };
   }
@@ -958,41 +1027,142 @@ export class AttachmentsRepo {
     return EXPIRY_PASSES.filter((pass) => results.some((row) => row.name === pass));
   }
 
-  private async expireItems(now: Date, name: ExpiryPass, limit: number, files: number): Promise<PassResult> {
-    const cursor = await this.sweepCursor(name);
+  private async takeDue(
+    now: Date,
+    name: ExpiryPass,
+    cursor: SweepCursor | null,
+    limit: number,
+    links: number,
+  ): Promise<ExpiryTake> {
+    const until = expiryCutoffOf(now, name);
+    if (name.startsWith('expired-links')) {
+      return this.takeLinks(cursor, until, now, links);
+    }
+    const range = await this.dueTasks(cursor, until, limit);
+    if (range === null) {
+      return { files: [], holders: 0, reached: null, isFull: false };
+    }
+    return name.startsWith('expired-items')
+      ? this.takeTaskFiles(range, limit, links)
+      : this.takeCommentFiles(range, limit, links);
+  }
+
+  /** At most `limit` closed tasks whose days ran out, from the one the pass stopped inside or the next. */
+  private async dueTasks(
+    cursor: SweepCursor | null,
+    until: string,
+    limit: number,
+  ): Promise<TaskRange | null> {
+    const from = cursor ?? { at: '', ref: '0', within: '' };
     const { results } = await this.db
       .prepare(
         `SELECT id, closed_at FROM items
-         WHERE closed_at IS NOT NULL AND (closed_at, id) > (?, ?) AND closed_at <= ?
+         WHERE closed_at IS NOT NULL AND (closed_at, id) ${from.within === '' ? '>' : '>='} (?, ?) AND closed_at <= ?
          ORDER BY closed_at, id LIMIT ?`,
       )
-      .bind(cursor?.at ?? '', Number(cursor?.ref ?? 0), expiryCutoffOf(now, name), limit)
+      .bind(from.at, Number(from.ref), until, limit)
       .all<{ id: number; closed_at: string }>();
+    const first = results.at(0);
     const last = results.at(-1);
-    const expired = await this.expireFiles(
-      now,
-      name,
-      `SELECT l.attachment_id FROM attachment_links l WHERE l.item_id IN (SELECT value FROM json_each(?1))
-       UNION SELECT l.attachment_id FROM attachment_links l
-       WHERE l.comment_id IN (SELECT c.id FROM comments c WHERE c.item_id IN (SELECT value FROM json_each(?1)))`,
-      results.map((row) => row.id),
-      files,
-    );
-    return this.settlePass(
-      name,
-      cursor,
-      last === undefined ? null : { at: last.closed_at, ref: { sql: '?', params: [String(last.id)] } },
-      { expired, holders: results.length, limit, files },
-    );
+    if (first === undefined || last === undefined) {
+      return null;
+    }
+    const isSameClosing = first.closed_at === from.at && String(first.id) === from.ref;
+    return { first, last, count: results.length, within: isSameClosing ? from.within : '' };
+  }
+
+  /** The tasks' own files, by task and file. */
+  private async takeTaskFiles(range: TaskRange, limit: number, links: number): Promise<ExpiryTake> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT i.id, i.closed_at, l.attachment_id
+         FROM items i CROSS JOIN attachment_links l ON l.item_id = i.id
+         WHERE ${TASKS_IN_RANGE} AND l.attachment_id > CASE WHEN i.id = ? THEN ? ELSE '' END
+         ORDER BY i.closed_at, i.id, l.attachment_id LIMIT ?`,
+      )
+      .bind(...rangeParams(range), range.first.id, range.within, links)
+      .all<{ id: number; closed_at: string; attachment_id: string }>();
+    const stop = results.length >= links ? results.at(-1) : undefined;
+    return {
+      files: results.map((row) => row.attachment_id),
+      holders: range.count,
+      reached:
+        stop === undefined
+          ? endOf(range)
+          : { at: stop.closed_at, ref: String(stop.id), within: stop.attachment_id },
+      isFull: stop !== undefined || range.count >= limit,
+    };
+  }
+
+  /** The files of the tasks' comments, by task, comment and file. */
+  private async takeCommentFiles(range: TaskRange, limit: number, links: number): Promise<ExpiryTake> {
+    const inside = commentPlaceOf(range.within);
+    const most = limit * EXPIRY_COMMENTS_PER_HOLDER;
+    const { results: walked } = await this.db
+      .prepare(
+        `SELECT i.id AS item, i.closed_at, c.id, c.created_at,
+           EXISTS (SELECT 1 FROM attachment_links l WHERE l.comment_id = c.id) AS has_files
+         FROM items i CROSS JOIN comments c INDEXED BY comments_item ON c.item_id = i.id
+         WHERE ${TASKS_IN_RANGE} AND c.created_at >= CASE WHEN i.id = ? THEN ? ELSE '' END
+           AND (i.id <> ? OR c.created_at > ? OR c.id >= ?)
+         ORDER BY i.closed_at, i.id, c.created_at, c.id LIMIT ?`,
+      )
+      .bind(
+        ...rangeParams(range),
+        range.first.id,
+        inside.createdAt,
+        range.first.id,
+        inside.createdAt,
+        inside.comment,
+        most,
+      )
+      .all<{ item: number; closed_at: string; id: number; created_at: string; has_files: 0 | 1 }>();
+    // No further than the comments whose files can fill the pass: the rest would be read again by the next one.
+    let withFiles = 0;
+    const cut = walked.findIndex((row) => (withFiles += row.has_files) >= links);
+    const comments = cut === -1 ? walked : walked.slice(0, cut + 1);
+    const isCut = comments.length < walked.length || walked.length >= most;
+    const { results: found } = await this.db
+      .prepare(
+        `SELECT j.key AS place, l.attachment_id
+         FROM json_each(?) j CROSS JOIN attachment_links l ON l.comment_id = j.value
+         WHERE j.value <> ? OR l.attachment_id > ?
+         ORDER BY j.key, l.attachment_id LIMIT ?`,
+      )
+      .bind(JSON.stringify(comments.map((row) => row.id)), inside.comment, inside.file, links)
+      .all<{ place: number; attachment_id: string }>();
+    const lastFound = found.length >= links ? found.at(-1) : undefined;
+    const lastComment = isCut ? comments.at(-1) : undefined;
+    const stop = lastFound === undefined ? lastComment : comments[lastFound.place];
+    return {
+      files: found.map((row) => row.attachment_id),
+      holders: range.count,
+      reached:
+        stop === undefined
+          ? endOf(range)
+          : {
+              at: stop.closed_at,
+              ref: String(stop.item),
+              within: JSON.stringify([
+                stop.created_at,
+                stop.id,
+                lastFound?.attachment_id ?? AFTER_EVERY_FILE,
+              ]),
+            },
+      isFull: stop !== undefined || range.count >= limit,
+    };
   }
 
   /**
    * Links by id, the order they were made in. The next link is looked at alone first, so a day on which none is due
    * reads one of them; `created_at` has no index of its own, which would cost a written row per link.
    */
-  private async expireLinks(now: Date, name: ExpiryPass, limit: number, files: number): Promise<PassResult> {
-    const cursor = await this.sweepCursor(name);
-    const until = expiryCutoffOf(now, name);
+  private async takeLinks(
+    cursor: SweepCursor | null,
+    until: string,
+    now: Date,
+    links: number,
+  ): Promise<ExpiryTake> {
     const linksAfter = async (count: number): Promise<{ id: number; attachment_id: string }[]> => {
       const { results } = await this.db
         .prepare(
@@ -1003,107 +1173,65 @@ export class AttachmentsRepo {
       const firstYoung = results.findIndex((row) => row.created_at > until);
       return firstYoung === -1 ? results : results.slice(0, firstYoung);
     };
-    const due = (await linksAfter(1)).length === 0 ? [] : await linksAfter(limit);
+    const due = (await linksAfter(1)).length === 0 ? [] : await linksAfter(links);
     const last = due.at(-1);
-    const expired = await this.expireFiles(
-      now,
-      name,
-      `SELECT value FROM json_each(?1)`,
-      due.map((row) => row.attachment_id),
-      files,
-    );
-    return this.settlePass(
-      name,
-      cursor,
-      last === undefined
-        ? null
-        : {
-            at: now.toISOString(),
-            // The highest walked link that is still there and still old: one removed meanwhile frees its id for a new one.
-            ref: {
-              sql: `(SELECT CAST(COALESCE(MAX(id), 0) AS TEXT) FROM attachment_links WHERE id <= ? AND created_at <= ?)`,
-              params: [last.id, until],
-            },
-          },
-      { expired, holders: due.length, limit, files },
-    );
+    return {
+      files: due.map((row) => row.attachment_id),
+      holders: due.length,
+      reached: last === undefined ? null : { at: now.toISOString(), ref: String(last.id), within: '' },
+      isFull: due.length >= links,
+    };
   }
 
-  /**
-   * Stores where a pass stopped. With its files used up it stays where it was, since the same holders may have more.
-   * The write holds only while the cursor is where the pass read it: 0073's triggers may have moved it back meanwhile.
-   */
-  private async settlePass(
-    name: ExpiryPass,
-    cursor: SweepCursor | null,
-    reached: { readonly at: string; readonly ref: Fragment } | null,
-    pass: {
-      readonly expired: number;
-      readonly holders: number;
-      readonly limit: number;
-      readonly files: number;
-    },
-  ): Promise<PassResult> {
-    const areFilesUsedUp = pass.expired >= pass.files;
-    const isBehind = areFilesUsedUp || pass.holders >= pass.limit;
-    const from = { at: cursor?.at ?? '', ref: cursor?.ref ?? '0' };
-    const to =
-      areFilesUsedUp || reached === null ? { at: from.at, ref: { sql: '?', params: [from.ref] } } : reached;
-    if (reached !== null || cursor?.behind === 1) {
-      await this.db
-        .prepare(
-          `INSERT INTO attachment_sweeps (name, at, ref, behind) VALUES (?, ?, ${to.ref.sql}, ?)
-           ON CONFLICT (name) DO UPDATE SET at = excluded.at, ref = excluded.ref, behind = excluded.behind
-           WHERE attachment_sweeps.at = ? AND attachment_sweeps.ref = ?`,
-        )
-        .bind(name, to.at, ...to.ref.params, isBehind ? 1 : 0, from.at, from.ref)
-        .run();
-    }
-    return { expired: pass.expired, holders: pass.holders, isBehind };
-  }
-
-  /** Moves at most `files` of the candidates that no link holds any more to `deleted` (`expired`); how many. */
-  private async expireFiles(
-    now: Date,
-    name: ExpiryPass,
-    candidates: string,
-    candidatesParam: readonly (number | string)[],
-    files: number,
-  ): Promise<number> {
-    if (candidatesParam.length === 0) {
+  /** Moves those of `files` that no link holds any more to `deleted` (`expired`); how many. */
+  private async expireFiles(now: Date, name: ExpiryPass, files: readonly string[]): Promise<number> {
+    if (files.length === 0) {
       return 0;
     }
     const { results } = await this.db
       .prepare(
         `UPDATE attachments SET state = 'deleted', deleted_at = ?2, deleted_reason = 'expired'
-         WHERE id IN (
-           SELECT a.id FROM attachments a
-           WHERE a.id IN (${candidates}) AND a.state = 'ready' AND a.parent_id IS NULL
-             AND ${isVideoPass(name) ? `a.kind = 'video'` : `a.kind <> 'video'`}
-             AND NOT EXISTS (
-               SELECT 1 FROM attachment_links l
-               LEFT JOIN items i ON i.id = l.item_id
-               LEFT JOIN comments c ON c.id = l.comment_id
-               LEFT JOIN items ci ON ci.id = c.item_id
-               WHERE l.attachment_id = a.id AND (
-                 l.created_at > ?3
-                 OR (l.item_id IS NOT NULL AND (i.closed_at IS NULL OR i.closed_at > ?3))
-                 OR (l.comment_id IS NOT NULL AND (ci.closed_at IS NULL OR ci.closed_at > ?3))
-               )
+         WHERE id IN (SELECT value FROM json_each(?1)) AND state = 'ready' AND parent_id IS NULL
+           AND ${isVideoPass(name) ? `kind = 'video'` : `kind <> 'video'`}
+           AND NOT EXISTS (
+             SELECT 1 FROM attachment_links l
+             LEFT JOIN items i ON i.id = l.item_id
+             LEFT JOIN comments c ON c.id = l.comment_id
+             LEFT JOIN items ci ON ci.id = c.item_id
+             WHERE l.attachment_id = attachments.id AND (
+               l.created_at > ?3
+               OR (l.item_id IS NOT NULL AND (i.closed_at IS NULL OR i.closed_at > ?3))
+               OR (l.comment_id IS NOT NULL AND (ci.closed_at IS NULL OR ci.closed_at > ?3))
              )
-           LIMIT ?4
-         )
+           )
          RETURNING id`,
       )
-      .bind(JSON.stringify(candidatesParam), now.toISOString(), expiryCutoffOf(now, name), files)
+      .bind(JSON.stringify(files), now.toISOString(), expiryCutoffOf(now, name))
       .all<{ id: string }>();
     // Counted from RETURNING: D1's `meta.changes` includes the purge rows the triggers insert.
     return results.length;
   }
 
+  /** Stores where a pass stopped, unless a trigger moved the cursor or saw a holder appear since the pass read it. */
+  private async storePlace(name: ExpiryPass, cursor: SweepCursor | null, take: ExpiryTake): Promise<void> {
+    const to = take.reached ?? cursor;
+    if (to === null || (take.reached === null && cursor?.behind === 0)) {
+      return;
+    }
+    await this.db
+      .prepare(
+        `INSERT INTO attachment_sweeps (name, at, ref, within, behind) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (name) DO UPDATE
+           SET at = excluded.at, ref = excluded.ref, within = excluded.within, behind = excluded.behind
+         WHERE attachment_sweeps.moved = ?`,
+      )
+      .bind(name, to.at, to.ref, to.within, take.isFull ? 1 : 0, cursor?.moved ?? 0)
+      .run();
+  }
+
   private async sweepCursor(name: SweepName): Promise<SweepCursor | null> {
     return this.db
-      .prepare(`SELECT at, ref, behind FROM attachment_sweeps WHERE name = ?`)
+      .prepare(`SELECT at, ref, within, behind, moved FROM attachment_sweeps WHERE name = ?`)
       .bind(name)
       .first<SweepCursor>();
   }

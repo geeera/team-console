@@ -12,11 +12,7 @@ import {
   seedFileOwner,
   uploadFile,
 } from '../testing/attachment-kit';
-import {
-  ATTACHMENT_EXPIRED_FILES_PER_PASS,
-  ATTACHMENT_PURGE_ALARM_ATTEMPTS,
-  sweepAttachments,
-} from './sweep';
+import { ATTACHMENT_EXPIRED_FILES_PER_RUN, ATTACHMENT_PURGE_ALARM_ATTEMPTS, sweepAttachments } from './sweep';
 
 // #1555 (ADR 0016 decision 9, threat model F11, F17): the Cron empties the outbox into R2 and retires files, and an
 // owner's delete, an expiry and an abandoned upload each leave no object behind.
@@ -150,7 +146,7 @@ describe('sweepAttachments', () => {
       { as: owner },
     );
     const { number } = (await created.json()) as { number: number };
-    // One file more than a pass retires, all on one task closed long ago.
+    // More files than a run retires, all on one task closed long ago.
     await env.DB.prepare(
       `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1)
        INSERT INTO attachments (id, account_id, project_slug, name, size_bytes, media_type, kind, state, client_key,
@@ -158,7 +154,7 @@ describe('sweepAttachments', () => {
        SELECT '01FXXXPASS' || printf('%016d', i), ?2, ?3, 'never-logged', 1, 'image/png', 'image', 'ready',
          'full-pass-' || i, ?4, ?4 FROM n`,
     )
-      .bind(ATTACHMENT_EXPIRED_FILES_PER_PASS + 1, owner.account.id, slug, sentAt)
+      .bind(ATTACHMENT_EXPIRED_FILES_PER_RUN + 1, owner.account.id, slug, sentAt)
       .run();
     await env.DB.prepare(
       `INSERT INTO attachment_links (attachment_id, item_id, created_at)
@@ -190,10 +186,14 @@ describe('sweepAttachments', () => {
       )?.n;
     const daily = logged();
     await sweepAttachments(env as ApiEnv, new Date('2031-01-01T03:00:00.000Z'), daily.logger);
-    expect(await left(), 'the bound of one pass').toBeGreaterThan(0);
+    expect(await left(), 'the bound of one run').toBeGreaterThan(0);
     const behind = daily.lines.filter((line) => line.message === 'attachment expiry behind');
     expect(behind).toHaveLength(1);
-    expect(behind[0]).toMatchObject({ level: 'warn', passes: 1, expired: ATTACHMENT_EXPIRED_FILES_PER_PASS });
+    expect(behind[0]).toMatchObject({
+      level: 'warn',
+      passes: expect.any(Number),
+      expired: expect.any(Number),
+    });
     expect(daily.text()).not.toContain('never-logged');
     expect(daily.text()).not.toContain(first.id);
     expect(daily.text()).not.toContain('01FXXXPASS');
@@ -205,6 +205,8 @@ describe('sweepAttachments', () => {
     await sweepAttachments(env as ApiEnv, new Date('2031-01-01T04:00:00.000Z'), next.logger);
     expect(await left()).toBe(0);
     expect(next.text()).not.toContain('attachment expiry behind');
+    // More entries than one tick drains: the next case's own would wait behind them.
+    await env.DB.prepare(`DELETE FROM attachment_purges`).run();
   });
 
   it('keeps an entry after an R2 failure, counts the attempts, alarms from the fifth, and finishes once R2 answers', async () => {
