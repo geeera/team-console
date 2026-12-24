@@ -159,10 +159,20 @@
         "down": "Weiter unten in der Warteschlange"
       },
       "pmWords": "Titel und Text hat der PM geschrieben – prüfen Sie sie vor dem Bestätigen.",
-      "more": "Ganzen Text zeigen · {{n}} Zeichen",
+      "more": {
+        "one": "Ganzen Text zeigen · {{n}} Zeichen",
+        "few": "Ganzen Text zeigen · {{n}} Zeichen",
+        "many": "Ganzen Text zeigen · {{n}} Zeichen",
+        "other": "Ganzen Text zeigen · {{n}} Zeichen"
+      },
       "less": "Text einklappen",
       "details": {
-        "show": "Details · {{n}} Felder",
+        "show": {
+          "one": "Details · {{n}} Feld",
+          "few": "Details · {{n}} Felder",
+          "many": "Details · {{n}} Felder",
+          "other": "Details · {{n}} Felder"
+        },
         "hide": "Details ausblenden"
       },
       "status": {

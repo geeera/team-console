@@ -159,10 +159,20 @@
         "down": "Niżej w kolejce"
       },
       "pmWords": "Tytuł i tekst napisał PM — sprawdź je przed potwierdzeniem.",
-      "more": "Pokaż cały tekst · znaków: {{n}}",
+      "more": {
+        "one": "Pokaż cały tekst · {{n}} znak",
+        "few": "Pokaż cały tekst · {{n}} znaki",
+        "many": "Pokaż cały tekst · {{n}} znaków",
+        "other": "Pokaż cały tekst · {{n}} znaku"
+      },
       "less": "Zwiń tekst",
       "details": {
-        "show": "Szczegóły · pola: {{n}}",
+        "show": {
+          "one": "Szczegóły · {{n}} pole",
+          "few": "Szczegóły · {{n}} pola",
+          "many": "Szczegóły · {{n}} pól",
+          "other": "Szczegóły · {{n}} pola"
+        },
         "hide": "Ukryj szczegóły"
       },
       "status": {

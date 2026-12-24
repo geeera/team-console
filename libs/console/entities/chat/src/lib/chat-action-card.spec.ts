@@ -107,13 +107,24 @@ describe('ChatActionCard', () => {
     ).toBeNull();
   });
 
+  it.each([
+    [281, 'Показать весь текст · 281 знак'],
+    [282, 'Показать весь текст · 282 знака'],
+    [285, 'Показать весь текст · 285 знаков'],
+  ])('counts the folded text’s characters in the right form: %i (#1590)', async (length, label) => {
+    const { q } = await render((host) =>
+      host.action.set(chatActionFixture({ text: { title: 'T', body: 'x'.repeat(length) } })),
+    );
+    expect(q('chat-action-unfold')?.textContent?.trim()).toBe(label);
+  });
+
   it('folds a long text with a control that says how long it is, and unfolds it', async () => {
     const long = 'x'.repeat(400);
     const { q, fixture } = await render((host) =>
       host.action.set(chatActionFixture({ text: { title: 'T', body: long } })),
     );
     const unfold = q('chat-action-unfold') as HTMLButtonElement;
-    expect(unfold.textContent).toContain('400');
+    expect(unfold.textContent?.trim()).toBe('Показать весь текст · 400 знаков');
     expect(unfold.getAttribute('aria-expanded')).toBe('false');
     const body = document.getElementById(unfold.getAttribute('aria-controls') ?? '');
     expect(body?.classList).toContain('action__text--folded');
@@ -228,7 +239,7 @@ describe('ChatActionCard', () => {
     expect(q('chat-action-link')?.textContent?.trim()).toBe('TC-14');
     expect(q('chat-action-mark')?.classList).toContain('action__mark--positive');
     const details = q('chat-action-details') as HTMLButtonElement;
-    expect(details.textContent?.trim()).toBe('Подробности · полей: 4');
+    expect(details.textContent?.trim()).toBe('Подробности · 4 поля');
     expect(details.getAttribute('aria-expanded')).toBe('false');
 
     details.click();

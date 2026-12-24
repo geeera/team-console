@@ -13,7 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
+import { TranslocoPipe, TranslocoPluralPipe, TranslocoService } from '@console/shared/i18n';
 import { Button, Card, Icon, type IconName } from '@console/shared/ui';
 import { isChatActionUnderstood, type ChatActionDto, type ChatActionViewState } from '@shared/contracts';
 import {
@@ -75,7 +75,7 @@ interface FieldView {
  */
 @Component({
   selector: 'tc-chat-action-card',
-  imports: [Button, Card, Icon, RouterLink, TranslocoPipe],
+  imports: [Button, Card, Icon, RouterLink, TranslocoPipe, TranslocoPluralPipe],
   templateUrl: './chat-action-card.html',
   styleUrl: './chat-action-card.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -225,10 +225,6 @@ export class ChatActionCard {
 
   protected isUnfolded(id: string): boolean {
     return this.unfolded().has(id);
-  }
-
-  protected foldKeyOf(id: string): string {
-    return this.isUnfolded(id) ? 'chat.action.less' : 'chat.action.more';
   }
 
   protected toggle(id: string): void {

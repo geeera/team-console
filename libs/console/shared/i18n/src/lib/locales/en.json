@@ -159,10 +159,20 @@
         "down": "Lower in the queue"
       },
       "pmWords": "The PM wrote the title and text — check them before you confirm.",
-      "more": "Show the whole text · {{n}} characters",
+      "more": {
+        "one": "Show the whole text · {{n}} character",
+        "few": "Show the whole text · {{n}} characters",
+        "many": "Show the whole text · {{n}} characters",
+        "other": "Show the whole text · {{n}} characters"
+      },
       "less": "Fold the text",
       "details": {
-        "show": "Details · {{n}} fields",
+        "show": {
+          "one": "Details · {{n}} field",
+          "few": "Details · {{n}} fields",
+          "many": "Details · {{n}} fields",
+          "other": "Details · {{n}} fields"
+        },
         "hide": "Hide details"
       },
       "status": {

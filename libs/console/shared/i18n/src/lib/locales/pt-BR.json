@@ -159,10 +159,20 @@
         "down": "Mais abaixo na fila"
       },
       "pmWords": "O PM escreveu o título e o texto — confira antes de confirmar.",
-      "more": "Mostrar o texto todo · {{n}} caracteres",
+      "more": {
+        "one": "Mostrar o texto todo · {{n}} caractere",
+        "few": "Mostrar o texto todo · {{n}} caracteres",
+        "many": "Mostrar o texto todo · {{n}} caracteres",
+        "other": "Mostrar o texto todo · {{n}} caracteres"
+      },
       "less": "Recolher o texto",
       "details": {
-        "show": "Detalhes · {{n}} campos",
+        "show": {
+          "one": "Detalhes · {{n}} campo",
+          "few": "Detalhes · {{n}} campos",
+          "many": "Detalhes · {{n}} campos",
+          "other": "Detalhes · {{n}} campos"
+        },
         "hide": "Ocultar detalhes"
       },
       "status": {

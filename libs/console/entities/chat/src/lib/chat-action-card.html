@@ -38,8 +38,8 @@
     [attr.aria-controls]="id + '-fields'"
     (click)="toggleDetails()"
   >
-    {{ (isDetailsOpen() ? 'chat.action.details.hide' : 'chat.action.details.show') | transloco: { n:
-    fields().length } }}
+    @if (isDetailsOpen()) { {{ 'chat.action.details.hide' | transloco }} } @else { {{
+    'chat.action.details.show' | translocoPlural: fields().length }} }
   </button>
   } @if (fields().length > 0 && showsFields()) {
   <dl class="action__fields" data-testid="chat-action-fields" [id]="id + '-fields'">
@@ -67,7 +67,8 @@
           [attr.aria-controls]="view.id"
           (click)="toggle(view.id)"
         >
-          {{ foldKeyOf(view.id) | transloco: { n: view.length } }}
+          @if (isUnfolded(view.id)) { {{ 'chat.action.less' | transloco }} } @else { {{ 'chat.action.more' |
+          translocoPlural: view.length }} }
         </button>
         }
       </dd>

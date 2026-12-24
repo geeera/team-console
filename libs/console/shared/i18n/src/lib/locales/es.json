@@ -159,10 +159,20 @@
         "down": "Más abajo en la cola"
       },
       "pmWords": "El PM escribió el título y el texto: revíselos antes de confirmar.",
-      "more": "Mostrar todo el texto · {{n}} caracteres",
+      "more": {
+        "one": "Mostrar todo el texto · {{n}} carácter",
+        "few": "Mostrar todo el texto · {{n}} caracteres",
+        "many": "Mostrar todo el texto · {{n}} caracteres",
+        "other": "Mostrar todo el texto · {{n}} caracteres"
+      },
       "less": "Contraer el texto",
       "details": {
-        "show": "Detalles · {{n}} campos",
+        "show": {
+          "one": "Detalles · {{n}} campo",
+          "few": "Detalles · {{n}} campos",
+          "many": "Detalles · {{n}} campos",
+          "other": "Detalles · {{n}} campos"
+        },
         "hide": "Ocultar detalles"
       },
       "status": {
