@@ -144,24 +144,58 @@ describe('ChatActionCard', () => {
       vi.useRealTimers();
     });
 
-    it('ignores «Да» and «Нет» until the card has held still, then takes them, the buttons focusable throughout', async () => {
+    /** A finger tap: a primary touch pointer goes down, then a click with a click count. */
+    function pointerTap(element: HTMLElement | null): void {
+      const down = new MouseEvent('pointerdown', { bubbles: true, cancelable: true });
+      Object.defineProperties(down, { pointerType: { value: 'touch' }, isPrimary: { value: true } });
+      element?.dispatchEvent(down);
+      element?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+    }
+
+    /** Enter or Space on a focused button, or a screen reader's click: no pointer and no click count. */
+    function keyActivate(element: HTMLElement | null): void {
+      element?.focus();
+      element?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }));
+    }
+
+    it('ignores a pointer tap until the card has held still, the buttons focusable throughout', async () => {
       const { q, host, fixture, root } = await render();
       const card = root.querySelector('tc-chat-action-card');
       expect(card?.getAttribute('data-armed')).toBe('false');
       const yes = q('chat-action-yes') as HTMLButtonElement;
-      yes.focus();
-      expect(document.activeElement).toBe(yes);
       expect(yes.disabled).toBe(false);
       expect(yes.getAttribute('aria-disabled')).toBeNull();
-      yes.click();
-      q('chat-action-no')?.click();
+      pointerTap(yes);
       expect(host.answers).toEqual([]);
 
       vi.advanceTimersByTime(CHAT_CARD_TAP_GUARD_MS);
       fixture.detectChanges();
       expect(card?.getAttribute('data-armed')).toBe('true');
-      q('chat-action-no')?.click();
+      pointerTap(q('chat-action-no'));
       expect(host.answers).toEqual(['dismiss']);
+    });
+
+    it('takes a keyboard or screen-reader activation inside the guard time', async () => {
+      const { q, host, root } = await render();
+      expect(root.querySelector('tc-chat-action-card')?.getAttribute('data-armed')).toBe('false');
+      keyActivate(q('chat-action-yes'));
+      expect(host.answers).toEqual(['confirm']);
+    });
+
+    it('takes a pointer tap on a button that already had focus inside the guard time', async () => {
+      const { q, host } = await render();
+      const no = q('chat-action-no');
+      no?.focus();
+      pointerTap(no);
+      expect(host.answers).toEqual(['dismiss']);
+    });
+
+    it('holds back one pointer tap per arming: a second tap is deliberate', async () => {
+      const { q, host } = await render();
+      pointerTap(q('chat-action-yes'));
+      expect(host.answers).toEqual([]);
+      pointerTap(q('chat-action-yes'));
+      expect(host.answers).toEqual(['confirm']);
     });
 
     it('starts the guard again when the thread scrolls by itself', async () => {
@@ -169,15 +203,13 @@ describe('ChatActionCard', () => {
       vi.advanceTimersByTime(CHAT_CARD_TAP_GUARD_MS);
       host.rearm.set(1);
       fixture.detectChanges();
-      q('chat-action-yes')?.click();
-      expect(host.answers).toEqual([]);
       vi.advanceTimersByTime(CHAT_CARD_TAP_GUARD_MS - 1);
       fixture.detectChanges();
-      q('chat-action-yes')?.click();
+      pointerTap(q('chat-action-yes'));
       expect(host.answers).toEqual([]);
       vi.advanceTimersByTime(1);
       fixture.detectChanges();
-      q('chat-action-yes')?.click();
+      pointerTap(q('chat-action-yes'));
       expect(host.answers).toEqual(['confirm']);
     });
   });

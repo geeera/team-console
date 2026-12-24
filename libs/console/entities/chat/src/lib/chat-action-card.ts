@@ -50,9 +50,10 @@ const MARK_OF_STATE: Readonly<Record<ChatActionViewState, StateMark | null>> = {
 
 /** A failure a second tap may get past: no answer, a raced write or a server error; a closed card never. */
 /**
- * How long «Да» and «Нет» ignore a tap after the card first appears or the thread scrolls by itself (PR #1590): a card
- * that slides under a finger already on its way down must not take that tap. Long enough for one reflex tap, short
- * enough that a deliberate one never meets it. The buttons stay focusable and look the same meanwhile.
+ * How long «Да» and «Нет» ignore a pointer tap after the card first appears or the thread scrolls by itself (PR #1590):
+ * a card that slides under a finger already on its way down must not take that tap. Long enough for one reflex tap,
+ * short enough that a deliberate one never meets it. The buttons stay focusable and look the same meanwhile, and
+ * keyboard and assistive-technology activation is never held back (`isGuardedTap`).
  */
 export const CHAT_CARD_TAP_GUARD_MS = 600;
 
@@ -178,13 +179,18 @@ export class ChatActionCard {
   protected readonly unfolded = signal<ReadonlySet<string>>(new Set());
   /** The answer last given here, so a retry repeats it and focus lands on the state line once it is through. */
   private lastAnswer: ChatActionTap | null = null;
-  /** «Да» and «Нет» take a tap only once the card has held still for `CHAT_CARD_TAP_GUARD_MS`. */
+  /** «Да» and «Нет» take a pointer tap only once the card has held still for `CHAT_CARD_TAP_GUARD_MS`. */
   protected readonly isArmed = signal(false);
+  /** The button a pointer went down on while the card was moving, and not already focused; its click is held back. */
+  private guardedTarget: EventTarget | null = null;
+  /** One held-back tap per arming: a second one is deliberate (or an assistive tool trying again), never a reflex. */
+  private hasHeldBackTap = false;
 
   constructor() {
     effect((onCleanup) => {
       this.rearm();
       this.isArmed.set(false);
+      this.hasHeldBackTap = false;
       const timer = setTimeout(() => this.isArmed.set(true), CHAT_CARD_TAP_GUARD_MS);
       onCleanup(() => clearTimeout(timer));
     });
@@ -207,8 +213,42 @@ export class ChatActionCard {
     });
   }
 
-  protected give(answer: ChatActionTap): void {
-    if (this.isBusy() || !this.isArmed()) {
+  /**
+   * Notes a pointer landing on a button of a card that has not held still. Only a real pointer counts, and not on a
+   * button that already had focus: a keyboard user, or a screen reader whose cursor moved focus there, aimed at it.
+   */
+  protected notePointer(event: PointerEvent): void {
+    const isPointer =
+      event.pointerType === 'mouse' || event.pointerType === 'touch' || event.pointerType === 'pen';
+    this.guardedTarget =
+      !this.isArmed() && isPointer && event.isPrimary && document.activeElement !== event.currentTarget
+        ? event.currentTarget
+        : null;
+  }
+
+  /**
+   * Whether this click is the pointer tap `notePointer` held back. A click with `detail` 0 never is: Enter, Space and
+   * the clicks screen readers send without a pointer report no click count in Chrome, Firefox and Safari. A click a
+   * tool sends after a full pointer sequence on an unfocused button can meet the guard once, and the next one passes.
+   */
+  private isGuardedTap(event: MouseEvent): boolean {
+    const isGuarded =
+      !this.isArmed() &&
+      !this.hasHeldBackTap &&
+      event.detail !== 0 &&
+      this.guardedTarget === event.currentTarget;
+    this.guardedTarget = null;
+    if (isGuarded) {
+      this.hasHeldBackTap = true;
+    }
+    return isGuarded;
+  }
+
+  protected give(answer: ChatActionTap, event?: MouseEvent): void {
+    if (event !== undefined && this.isGuardedTap(event)) {
+      return;
+    }
+    if (this.isBusy()) {
       return;
     }
     this.lastAnswer = answer;
