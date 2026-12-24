@@ -5601,5 +5601,89 @@
       "chip": "Comentario editado después de la decisión",
       "when": "Editado el {{date}} a las {{time}}"
     }
+  },
+  "attachments": {
+    "attach": "Adjuntar archivos",
+    "drop": "Suelte para adjuntar",
+    "screenshot": "Captura de pantalla",
+    "unnamed": "Archivo",
+    "list": "Archivos adjuntos",
+    "count": "Archivos adjuntos: {{n}}",
+    "sendWaiting": "Se enviará al terminar la carga",
+    "blocked": "Uno de los archivos no se cargó. Vuelva a intentarlo o quítelo",
+    "onlyFiles": "Archivos adjuntos",
+    "row": {
+      "queued": "En cola",
+      "checking": "Comprobando",
+      "percent": "{{n}} %",
+      "progress": "Cargando: {{name}}",
+      "remove": "Quitar",
+      "cancel": "Cancelar",
+      "retry": "Reintentar",
+      "removeAria": "Quitar {{name}}",
+      "cancelAria": "Cancelar la carga: {{name}}",
+      "retryAria": "Reintentar la carga: {{name}}"
+    },
+    "said": {
+      "ready": "{{name}}: cargado",
+      "failed": "{{name}}: {{reason}}"
+    },
+    "err": {
+      "tooLarge": "El archivo supera {{max}}. Comprímalo o envíe una parte",
+      "tooMany": "Puede adjuntar como máximo {{max}} archivos a la vez",
+      "folder": "No se puede adjuntar una carpeta. Elija archivos",
+      "empty": "El archivo está vacío",
+      "quota": "El almacenamiento está lleno: {{used}} de {{max}} en uso. Elimine los archivos que no necesite",
+      "rate": "Demasiadas cargas seguidas. Inténtelo en {{n}} min",
+      "budget": "El límite de cargas de hoy se ha agotado. Inténtelo mañana",
+      "check": "No se pudo comprobar el archivo. Cárguelo de nuevo",
+      "connection": "Se perdió la conexión",
+      "offline": "Sin conexión. La carga seguirá cuando vuelva la red",
+      "metadata": "No pudimos quitar los datos de ubicación de la foto, por eso no se envió. Guárdela de nuevo, por ejemplo en PNG",
+      "metadataSize": "La foto supera {{max}} y el navegador no puede quitarle los datos de ubicación, por eso no se envió. Reduzca el tamaño de la foto",
+      "name": "El nombre del archivo no es válido. Cámbielo y adjunte el archivo de nuevo",
+      "forbidden": "Solo el propietario de la cuenta puede adjuntar archivos",
+      "off": "Los archivos aún no están activados aquí",
+      "error": "El archivo no se cargó. Inténtelo de nuevo"
+    },
+    "kind": {
+      "image": "Imagen",
+      "video": "Vídeo",
+      "audio": "Audio",
+      "pdf": "PDF",
+      "text": "Texto",
+      "file": "Archivo"
+    },
+    "file": {
+      "group": "Archivos",
+      "deleted": "Archivo eliminado",
+      "expired": "Archivo eliminado: venció el plazo de conservación",
+      "notShown": "No se pudo mostrar",
+      "budget": "Hoy no se pueden abrir más archivos: se agotó el límite diario",
+      "open": "Abrir {{name}}",
+      "play": "Abrir el vídeo {{name}}",
+      "more": "{{n}} más",
+      "menu": "Acciones para {{name}}",
+      "download": "Descargar",
+      "downloadAria": "Descargar {{name}}",
+      "delete": "Eliminar"
+    },
+    "remove": {
+      "title": "¿Eliminar el archivo?",
+      "message": "El equipo ya no podrá abrirlo. Un archivo eliminado no se puede recuperar",
+      "ok": "Eliminar",
+      "cancel": "Cancelar",
+      "busy": "Eliminando…",
+      "failed": "El archivo no se eliminó. Inténtelo de nuevo"
+    },
+    "viewer": {
+      "prev": "Archivo anterior",
+      "next": "Archivo siguiente",
+      "zoomIn": "Ampliar",
+      "zoomOut": "Reducir",
+      "position": "{{i}} de {{n}}",
+      "loading": "Cargando el archivo",
+      "stage": "Vista del archivo"
+    }
   }
 }

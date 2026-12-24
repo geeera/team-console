@@ -6,6 +6,7 @@ import { provideRouter } from '@angular/router';
 import { NetworkStatus } from '@console/shared/api';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import { memoryPersistedStateStorage, PERSISTED_STATE_STORAGE } from '@console/shared/persisted-state';
+import { attachmentFixture, LIMITS_FIXTURE } from '@console/entities/attachment';
 import { jobFixture, queuedJobFixture } from '@console/entities/job';
 import type { ItemDto, JobDto, ProjectCostDto } from '@shared/contracts';
 import { TaskScreen } from './task-screen';
@@ -245,5 +246,51 @@ describe('TaskScreen', () => {
       expect(control?.getAttribute('aria-disabled')).toBe('true');
       expect(control?.getAttribute('aria-describedby')).toContain('tc-task-off');
     }
+  });
+
+  describe('files (#1555)', () => {
+    const PHOTO = attachmentFixture({ name: 'photo.jpg' });
+    const REPORT = attachmentFixture({
+      id: '01KD0000000000000000000002',
+      name: 'report.pdf',
+      mediaType: 'application/pdf',
+      kind: 'pdf',
+    });
+    const FILES = `${BASE}/items/7/attachments`;
+
+    it('puts each file where it was sent, and gives a member no way to change them', async () => {
+      const { fixture, root, http } = setup();
+      await answerLoad(http, ITEM);
+      http.expectOne(`${BASE}/attachments/limits`).flush(LIMITS_FIXTURE);
+      await settle();
+      http.expectOne(FILES).flush({
+        attachments: [
+          { ...PHOTO, frames: [] },
+          { ...REPORT, frames: [] },
+        ],
+        placements: [
+          { attachmentId: PHOTO.id, commentId: null },
+          { attachmentId: REPORT.id, commentId: 1 },
+        ],
+      });
+      await settle();
+      fixture.detectChanges();
+      const own = root.querySelector('[data-testid="task-files"]');
+      expect(own?.querySelector('img')?.getAttribute('alt')).toBe('photo.jpg');
+      expect(own?.textContent).not.toContain('report.pdf');
+      expect(root.querySelector('[data-testid="task-history"]')?.textContent).toContain('report.pdf');
+      expect(root.querySelector('[data-testid="attachment-menu"]')).toBeNull();
+      expect(root.querySelector('[data-testid="attach-button"]')).toBeNull();
+    });
+
+    it('never asks for a list where files are off, or when that is not known', async () => {
+      const { fixture, root, http } = setup();
+      await answerLoad(http, ITEM);
+      http.expectOne(`${BASE}/attachments/limits`).flush(null, { status: 503, statusText: 'x' });
+      await settle();
+      fixture.detectChanges();
+      http.expectNone(FILES);
+      expect(root.querySelector('[data-testid="task-files"]')).toBeNull();
+    });
   });
 });

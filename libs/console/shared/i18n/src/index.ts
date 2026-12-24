@@ -9,5 +9,6 @@ export * from './lib/language-preference';
 export * from './lib/plural';
 export * from './lib/local-number';
 export * from './lib/local-time';
+export * from './lib/local-size';
 export * from './lib/transloco.public';
 export * from './lib/catalogue-parity';

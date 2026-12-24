@@ -121,13 +121,13 @@ opener would no longer be the author.
 
 | Route | Who |
 | ----- | --- |
-| `GET attachments/limits` (are files on, limits, used bytes) | people who read the project |
+| `GET attachments/limits` (are files on, limits; what the account holds, `accountUsedBytes`, only in its owner's answer: the key is absent for a member) | people who read the project |
 | `POST attachments {name, sizeBytes, clientKey, parentId?, frameMs?}` | owner |
 | `PUT attachments/:id/parts/:n` (`application/octet-stream`) | owner |
 | `POST attachments/:id/complete {parts: [{n, etag}]}` | owner |
 | `DELETE attachments/:id` (cancel or delete) | owner |
 | `GET attachments/:id`, `GET attachments/:id/content` (`Range` supported, no file extension in the path) | "Who reads a file" |
-| `GET items/:key/attachments` (the item's and its comments' files, frames nested) | "Who reads a file" |
+| `GET items/:key/attachments` (the item's and its comments' files in the order they were linked, frames nested) | "Who reads a file" |
 | `POST items/:key/attachments {ids}` | "Who links a file" |
 
 `POST items`, `POST items/:key/comments` and `POST chat` take an optional `attachments: [ids]` from the owner. A message with files and no

@@ -5601,5 +5601,89 @@
       "chip": "Kommentar nach der Entscheidung geändert",
       "when": "Geändert am {{date}} um {{time}}"
     }
+  },
+  "attachments": {
+    "attach": "Dateien anhängen",
+    "drop": "Zum Anhängen loslassen",
+    "screenshot": "Bildschirmfoto",
+    "unnamed": "Datei",
+    "list": "Angehängte Dateien",
+    "count": "Angehängte Dateien: {{n}}",
+    "sendWaiting": "Wird nach dem Hochladen gesendet",
+    "blocked": "Eine der Dateien wurde nicht hochgeladen. Versuchen Sie es erneut oder entfernen Sie sie",
+    "onlyFiles": "Dateien angehängt",
+    "row": {
+      "queued": "Wartet",
+      "checking": "Wird geprüft",
+      "percent": "{{n}} %",
+      "progress": "Wird hochgeladen: {{name}}",
+      "remove": "Entfernen",
+      "cancel": "Abbrechen",
+      "retry": "Erneut versuchen",
+      "removeAria": "{{name}} entfernen",
+      "cancelAria": "Hochladen abbrechen: {{name}}",
+      "retryAria": "Hochladen wiederholen: {{name}}"
+    },
+    "said": {
+      "ready": "{{name}}: hochgeladen",
+      "failed": "{{name}}: {{reason}}"
+    },
+    "err": {
+      "tooLarge": "Die Datei ist größer als {{max}}. Komprimieren Sie sie oder senden Sie einen Teil davon",
+      "tooMany": "Sie können höchstens {{max}} Dateien auf einmal anhängen",
+      "folder": "Ein Ordner lässt sich nicht anhängen. Wählen Sie Dateien aus",
+      "empty": "Die Datei ist leer",
+      "quota": "Der Speicher ist voll: {{used}} von {{max}} belegt. Löschen Sie nicht mehr benötigte Dateien",
+      "rate": "Zu viele Uploads hintereinander. Versuchen Sie es in {{n}} Min. erneut",
+      "budget": "Das Upload-Limit für heute ist aufgebraucht. Versuchen Sie es morgen erneut",
+      "check": "Die Datei konnte nicht geprüft werden. Laden Sie sie erneut hoch",
+      "connection": "Die Verbindung wurde unterbrochen",
+      "offline": "Kein Netz. Das Hochladen wird fortgesetzt, sobald die Verbindung wieder da ist",
+      "metadata": "Die Ortsdaten konnten nicht aus dem Foto entfernt werden, deshalb wurde es nicht gesendet. Speichern Sie das Foto neu, zum Beispiel als PNG",
+      "metadataSize": "Das Foto ist größer als {{max}}. Der Browser kann die Ortsdaten daraus nicht entfernen, deshalb wurde es nicht gesendet. Verkleinern Sie das Foto",
+      "name": "Dieser Dateiname ist nicht zulässig. Benennen Sie die Datei um und hängen Sie sie erneut an",
+      "forbidden": "Nur der Kontoinhaber kann Dateien anhängen",
+      "off": "Dateien sind hier noch nicht eingeschaltet",
+      "error": "Die Datei wurde nicht hochgeladen. Versuchen Sie es erneut"
+    },
+    "kind": {
+      "image": "Bild",
+      "video": "Video",
+      "audio": "Audio",
+      "pdf": "PDF",
+      "text": "Text",
+      "file": "Datei"
+    },
+    "file": {
+      "group": "Dateien",
+      "deleted": "Datei gelöscht",
+      "expired": "Datei gelöscht: Aufbewahrungsfrist abgelaufen",
+      "notShown": "Anzeige nicht möglich",
+      "budget": "Heute lassen sich keine Dateien mehr öffnen: Das Tageslimit ist aufgebraucht",
+      "open": "{{name}} öffnen",
+      "play": "Video {{name}} öffnen",
+      "more": "{{n}} weitere",
+      "menu": "Aktionen für {{name}}",
+      "download": "Herunterladen",
+      "downloadAria": "{{name}} herunterladen",
+      "delete": "Löschen"
+    },
+    "remove": {
+      "title": "Datei löschen?",
+      "message": "Das Team kann sie dann nicht mehr öffnen. Eine gelöschte Datei lässt sich nicht wiederherstellen",
+      "ok": "Löschen",
+      "cancel": "Abbrechen",
+      "busy": "Wird gelöscht…",
+      "failed": "Die Datei wurde nicht gelöscht. Versuchen Sie es erneut"
+    },
+    "viewer": {
+      "prev": "Vorherige Datei",
+      "next": "Nächste Datei",
+      "zoomIn": "Vergrößern",
+      "zoomOut": "Verkleinern",
+      "position": "{{i}} von {{n}}",
+      "loading": "Datei wird geladen",
+      "stage": "Dateiansicht"
+    }
   }
 }

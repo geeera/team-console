@@ -83,6 +83,9 @@ export const DESIGN_ICONS = [
   'gauge',
   'decisions',
   'hourglass',
+  'file',
+  'image',
+  'download',
 ] as const;
 export type DesignIcon = (typeof DESIGN_ICONS)[number];
 

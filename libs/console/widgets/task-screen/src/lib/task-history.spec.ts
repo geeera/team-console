@@ -38,4 +38,10 @@ describe('TaskHistory', () => {
     TestBed.resetTestingModule();
     expect((await render({ kind: 'pr-linked', number: 61 }, null)).querySelector('a')).toBeNull();
   });
+
+  it('never draws the stored constant of a comment without text (#1555)', async () => {
+    const root = await render({ kind: 'comment', text: '[files]' }, 'team-console');
+    expect(root.textContent).not.toContain('[files]');
+    expect(root.textContent).toContain('Приложены файлы');
+  });
 });

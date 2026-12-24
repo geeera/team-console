@@ -14,6 +14,8 @@
     "../../../widgets/question-list/src/**/*.ts",
     "../../../widgets/answer-queue/src/**/*.ts",
     "../../../entities/design/src/**/*.ts",
+    "../../../entities/attachment/src/**/*.ts",
+    "../../../features/attachment-viewer/src/**/*.ts",
     "../../../features/design-viewer/src/**/*.ts",
     "../../../features/design-edit/src/**/*.ts",
     "../../../features/budget-stop/src/**/*.ts",
@@ -44,6 +46,10 @@
     "../../../features/supersede-decision/src/**/*.ts"
   ],
   "exclude": [
+    "../../../entities/attachment/src/**/*.spec.ts",
+    "../../../entities/attachment/src/test-setup.ts",
+    "../../../features/attachment-viewer/src/**/*.spec.ts",
+    "../../../features/attachment-viewer/src/test-setup.ts",
     "../../../features/supersede-decision/src/**/*.spec.ts",
     "../../../features/supersede-decision/src/test-setup.ts",
     "../../../widgets/run-view/src/**/*.spec.ts",

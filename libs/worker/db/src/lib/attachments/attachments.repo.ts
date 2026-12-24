@@ -804,7 +804,7 @@ export class AttachmentsRepo {
     ]);
   }
 
-  /** An item's files and its comments' files `viewer` reads, oldest first, frames by video, and where each shows. */
+  /** An item's files and its comments' files `viewer` reads, in the order they were linked, frames by video, and where each shows. */
   async listForItem(projectSlug: string, itemId: number, viewer: AttachmentViewer): Promise<ItemAttachments> {
     const rule = readerRule('a', viewer, 'listed');
     const frameRule = readerRule('f', viewer, 'listed');
@@ -817,7 +817,7 @@ export class AttachmentsRepo {
           `SELECT ${columnsOf('a')}, l.comment_id AS comment_id FROM attachment_links l
            CROSS JOIN attachments a ON a.id = l.attachment_id
            WHERE ${onItem} AND a.project_slug = ? AND ${rule.sql}
-           ORDER BY a.created_at, a.id, l.id`,
+           ORDER BY l.id`,
         )
         .bind(itemId, itemId, projectSlug, ...rule.params),
       this.db

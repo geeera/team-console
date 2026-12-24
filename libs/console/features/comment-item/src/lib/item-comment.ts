@@ -11,6 +11,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { AttachButton, AttachField } from '@console/entities/attachment';
 import { ItemsApi, looksLikeCommand, newIdempotencyKey, type FailedWrite } from '@console/entities/item';
 import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { PersistedStateStore } from '@console/shared/persisted-state';
@@ -23,16 +24,21 @@ let nextId = 0;
 interface PendingComment {
   readonly body: string;
   readonly key: string;
+  /** The files' ids (#1555), part of the request the key stands for. */
+  readonly attachments: readonly string[];
 }
 
 /**
  * The comment box under a task's History (#409 §2.1): the team reads it on its next run, sent as is. A comment is
  * never a decision, whatever its text — a line starting with `/word` gets the note that says so. The unsent text is
  * kept on the device per task. Send is a `POST` with an idempotency key; a retry after a drop reuses it.
+ *
+ * With files on (#1555) files alone are enough to send. Send waits for uploads still on their way and goes by itself
+ * when the last one is ready; a failed one holds it until the owner retries or removes it.
  */
 @Component({
   selector: 'tc-item-comment',
-  imports: [Button, TranslocoPipe],
+  imports: [AttachButton, AttachField, Button, TranslocoPipe],
   templateUrl: './item-comment.html',
   styleUrl: './item-comment.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -44,18 +50,23 @@ export class ItemComment implements OnInit {
   private readonly transloco = inject(TranslocoService);
   private readonly announcer = inject(LiveAnnouncer);
   private readonly field = viewChild.required<ElementRef<HTMLTextAreaElement>>('field');
+  private readonly files = viewChild.required(AttachField);
 
   readonly slug = input.required<string>();
   readonly number = input.required<number>();
   /** Picks the note's wording: "Use Approve or Reject above" only while a decision waits. */
   readonly isDecisionWaiting = input(false);
   readonly off = input<string | null>(null);
+  /** The account's owner; nobody else is offered files. */
+  readonly canAttach = input(false);
   readonly commented = output<CommentDto>();
   readonly failed = output<FailedWrite>();
 
   protected readonly id = `tc-item-comment-${nextId++}`;
   protected readonly text = signal('');
   protected readonly isSending = signal(false);
+  /** Send was pressed while files are on their way. */
+  protected readonly isWaiting = signal(false);
   protected readonly isCommandLike = computed(() => looksLikeCommand(this.text()));
   protected readonly isEmpty = computed(() => this.text().trim() === '');
   protected readonly describedBy = computed(() =>
@@ -81,28 +92,65 @@ export class ItemComment implements OnInit {
   }
 
   async send(): Promise<void> {
-    if (this.isSending() || this.off() !== null || this.isEmpty()) {
-      if (this.isEmpty()) {
-        this.field().nativeElement.focus();
-      }
+    if (this.isSending() || this.isWaiting() || this.off() !== null) {
+      return;
+    }
+    if (this.files().hasFailed()) {
+      this.files().showProblem();
+      return;
+    }
+    if (this.files().isBusy() && !(await this.areFilesReady())) {
+      return;
+    }
+    const attachments = this.files().ids();
+    if (this.isEmpty() && attachments.length === 0) {
+      this.field().nativeElement.focus();
       return;
     }
     const body = this.text().slice(0, COMMENT_BODY_MAX_LENGTH);
-    const pending =
-      this.pending !== null && this.pending.body === body ? this.pending : { body, key: newIdempotencyKey() };
-    await this.write(pending);
+    const { pending } = this;
+    const isRepeat =
+      pending !== null && pending.body === body && pending.attachments.join() === attachments.join();
+    await this.write(isRepeat ? pending : { body, attachments, key: newIdempotencyKey() });
+  }
+
+  /** «Отправим после загрузки»: resolves with whether the comment can go now. */
+  private async areFilesReady(): Promise<boolean> {
+    const files = this.files();
+    this.isWaiting.set(true);
+    const outcome = await files.settled();
+    this.isWaiting.set(false);
+    if (outcome === 'failed') {
+      files.showProblem();
+    }
+    return outcome === 'ready' && this.off() === null;
   }
 
   private async write(pending: PendingComment): Promise<void> {
+    const files = this.files();
     this.pending = pending;
     this.isSending.set(true);
-    const result = await this.api.comment(this.slug(), this.number(), pending.body, pending.key);
+    if (pending.attachments.length > 0) {
+      files.markSending();
+    }
+    const result = await this.api.comment(
+      this.slug(),
+      this.number(),
+      pending.body,
+      pending.key,
+      pending.attachments,
+    );
     this.isSending.set(false);
     if (!result.ok) {
+      if (files.tookRefusal(result.failure.problem?.slug)) {
+        this.pending = null;
+        return;
+      }
       this.failed.emit({ failure: result.failure, retry: () => this.write(pending) });
       return;
     }
     this.pending = null;
+    files.clear();
     this.text.set('');
     this.drafts.setTaskDraft(this.slug(), this.number(), { comment: null });
     this.commented.emit(result.value);
