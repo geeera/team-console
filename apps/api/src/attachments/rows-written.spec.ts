@@ -410,3 +410,87 @@ describe('D1 rows read per request (#1577)', () => {
     expect(listGrowth, 'one file more on the item, not the history').toBeLessThanOrEqual(5);
   });
 });
+
+/**
+ * #1584 (threat model F20): what one expiry run may cost at most, and that a backlog costs a run no more. The holders
+ * hold one file each, over both links' passes and both tasks' passes.
+ */
+describe('D1 rows per expiry run (#1584)', () => {
+  const HOLDERS = 20;
+  const FILES = 36;
+  const AT = new Date('2028-06-01T03:00:00.000Z');
+
+  /** `count` tasks closed on 2026-01-01, a second apart, each with one file sent before that. */
+  async function seedDue(slug: string, accountId: string, count: number, tag: string) {
+    const old = '2025-12-01T00:00:00.000Z';
+    const prefix = ulidFloorOf(new Date(old)).slice(0, 10);
+    const numbers = `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1)`;
+    const base = tag === 'A' ? 1_000 : 5_000;
+    await env.DB.batch([
+      env.DB.prepare(
+        `${numbers} INSERT INTO items (project_slug, number, kind, status, title, body, closed_at, closed_reason,
+           created_by_kind, created_by, created_at, updated_at, version, source, rank)
+         SELECT ?2, ?3 + i, 'chore', 'done', 'x', '',
+           strftime('%Y-%m-%dT%H:%M:%fZ', '2026-01-01', '+' || CAST(?3 + i AS INTEGER) || ' seconds'), 'done', 'owner', 'o',
+           ?4, ?4, 1, 'console', ?3 + i FROM n`,
+      ).bind(count, slug, base, old),
+      env.DB.prepare(
+        `${numbers} INSERT INTO attachments (id, account_id, project_slug, name, size_bytes, media_type, kind, state,
+           client_key, created_at, ready_at)
+         SELECT ?2 || ?5 || printf('%015d', i), ?3, ?4, 'f', 1, 'image/png', 'image', 'ready', 'due-file-' || ?5 || i,
+           ?6, ?6 FROM n`,
+      ).bind(count, prefix, accountId, slug, tag, old),
+      env.DB.prepare(
+        `${numbers} INSERT INTO attachment_links (attachment_id, item_id, created_at)
+         SELECT ?2 || ?5 || printf('%015d', i),
+           (SELECT id FROM items WHERE project_slug = ?3 AND number = ?4 + i), ?6 FROM n`,
+      ).bind(count, prefix, slug, base, tag, old),
+    ]);
+  }
+
+  it('stays within its bound on a full run, whatever the backlog, and reads nothing on an hour with none', async () => {
+    const { owner, slug } = await seedFileOwner();
+    const repo = new AttachmentsRepo(env.DB);
+    while ((await repo.sweepExpired(AT, 200)).holders > 0) {
+      /* what other cases left */
+    }
+    const run = (options: { onlyBehind?: boolean } = {}) =>
+      measured((bindings) =>
+        new AttachmentsRepo(bindings.DB).sweepExpired(AT, HOLDERS, { files: FILES, ...options }),
+      );
+    const quietHour = await run({ onlyBehind: true });
+    expect({ rows: quietHour.rows, read: quietHour.read }).toEqual({ rows: 0, read: 0 });
+
+    await seedDue(slug, owner.account.id, 60, 'A');
+    const small = await run();
+    expect(small.value.expired).toBeGreaterThan(0);
+    expect(small.value.expired).toBeLessThanOrEqual(FILES);
+    expect(small.value.behind).toBe(6);
+    await seedDue(slug, owner.account.id, 1_500, 'B');
+    const large = await run({ onlyBehind: true });
+    expect(large.value.expired).toBeLessThanOrEqual(FILES);
+    expect(large.value.behind).toBe(6);
+    console.info(
+      'attachment expiry rows',
+      JSON.stringify({
+        small: { rows: small.rows, read: small.read },
+        large: { rows: large.rows, read: large.read },
+      }),
+    );
+    for (const { value, rows, read } of [small, large]) {
+      // ADR 0016 "Limits": 4 written rows per file and 2 per pass; 20 read per holder of one file.
+      expect(rows).toBeLessThanOrEqual(value.expired * 4 + 6 * 2);
+      expect(read).toBeLessThanOrEqual(6 * HOLDERS * 20);
+    }
+    const [purge] = await repo.duePurges(1);
+    const drained = await measured((bindings) => new AttachmentsRepo(bindings.DB).purgeDone(purge?.id ?? 0));
+    console.info('attachment purge rows', JSON.stringify({ rows: drained.rows, read: drained.read }));
+    expect(drained.rows).toBeGreaterThan(0);
+    expect(drained.rows).toBeLessThanOrEqual(3);
+    let runs = 0;
+    while ((await repo.sweepExpired(AT, 200, { onlyBehind: true })).behind > 0) {
+      runs += 1;
+      expect(runs).toBeLessThan(50);
+    }
+  });
+});

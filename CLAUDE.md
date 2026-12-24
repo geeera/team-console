@@ -167,7 +167,10 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   body), the `pm` job only via `POST items/:key/attachments`, any other job 403 `attachment-link-role`. Every R2 call
   first takes one from the account's UTC-day counter (`attachments-budget` 503); `DELETE` never does and only moves the
   row to `deleted`; triggers fill `attachment_purges` and `sweepAttachments` (Cron) aborts/deletes in R2, then the purge
-  row, and retires abandoned (24 h, hourly) and expired (daily) files from cursors in `attachment_sweeps`. No statement may
+  row, and retires abandoned (24 h, hourly) and expired (daily) files from cursors in `attachment_sweeps` (migration 0073, #1584: six
+  expiry passes, each from its place inside a task, at most 200 links a pass and 300 files a run; one that ends full is
+  `behind` and goes on hourly; triggers move a cursor back for a reused link id and a task closed with an earlier time, and
+  a pass stores its place only while `moved` is unchanged). No statement may
   read rows that grow with the files ever written (#1577): stored bytes are the per-account counter row (added at the
   reservation, taken off when the purge row goes), the budget is judged first, lists start from links. A job without
   `X-Runner-Proxy: stream` gets at most 8 MiB per file (409 `runner-too-old`). The runner (slice 3) streams exactly `GET
