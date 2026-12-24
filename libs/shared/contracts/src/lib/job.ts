@@ -1,5 +1,6 @@
 import { isUlid } from './account';
 import { isCount, isDisplayName, isNullable, isString, isTimestamp } from './guards';
+import { JOB_MODEL_USAGE_METRIC } from './job-usage';
 import { isJobWatchDto, type JobWatchDto } from './job-watch';
 import type { RunnerScopeDto } from './runner';
 import type { ResolvedTeamConfigDto } from './team-config';
@@ -801,9 +802,10 @@ function isJobCost(value: unknown): value is number {
 
 /**
  * The `finish` metrics that say what a job cost (ADR 0009 d.6): `total_cost_usd`, and `costUsd` from runners before
- * #684. The account owner's alone (ADR 0013, #1407): a job DTO for anyone else carries neither.
+ * #684, and the split by model (#1562). The account owner's alone (ADR 0013, #1407): a job DTO for anyone else carries
+ * none of them.
  */
-export const JOB_COST_METRIC_KEYS: readonly string[] = ['total_cost_usd', 'costUsd'];
+export const JOB_COST_METRIC_KEYS: readonly string[] = ['total_cost_usd', 'costUsd', JOB_MODEL_USAGE_METRIC];
 
 /**
  * The job's model spend from its `finish` metrics (ADR 0009 d.6): the CLI's own `total_cost_usd`, else `costUsd`, the

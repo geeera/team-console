@@ -42,8 +42,41 @@ describe('stream-json parser', () => {
       turns: 9,
       durationMs: 1200,
       usage: null,
+      modelUsage: null,
       sessionId: null,
     });
+  });
+
+  it('reads the result’s modelUsage as cost and tokens per model (#1562)', () => {
+    const resultWith = (modelUsage: unknown) =>
+      parseStreamLine(JSON.stringify({ type: 'result', subtype: 'success', result: 'ok', modelUsage })).result
+        ?.modelUsage;
+    const opus = {
+      inputTokens: 10,
+      outputTokens: 20,
+      cacheReadInputTokens: 300,
+      cacheCreationInputTokens: 40,
+      webSearchRequests: 0,
+      costUSD: 0.4,
+      contextWindow: 200_000,
+    };
+    expect(resultWith({ 'claude-opus-5-5': opus, 'claude-sonnet-5': { inputTokens: 5 } })).toEqual([
+      {
+        model: 'claude-opus-5-5',
+        usd: 0.4,
+        tokens: { input: 10, output: 20, cacheRead: 300, cacheWrite: 40 },
+      },
+      {
+        model: 'claude-sonnet-5',
+        usd: null,
+        tokens: { input: 5, output: null, cacheRead: null, cacheWrite: null },
+      },
+    ]);
+    expect(resultWith(undefined)).toBeNull();
+    expect(resultWith({})).toBeNull();
+    // Half a split would read as the full picture.
+    expect(resultWith({ 'claude-opus-5-5': opus, 'claude-sonnet-5': 'broken' })).toBeNull();
+    expect(resultWith({ '<script>': opus })).toBeNull();
   });
 
   it('reads the token counts of the result’s usage, each a non-negative whole number or null (#685)', () => {

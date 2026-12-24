@@ -20,6 +20,7 @@ export * from './lib/runner-release';
 export * from './lib/runner-linux';
 export * from './lib/job.public';
 export * from './lib/job-models';
+export * from './lib/job-usage';
 export * from './lib/job-watch';
 export * from './lib/runner-limits';
 export * from './lib/account-limits';
