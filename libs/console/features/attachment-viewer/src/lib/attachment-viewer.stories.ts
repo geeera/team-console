@@ -42,7 +42,14 @@ class ViewerHost {
   protected open(): void {
     const start = FILES[this.start()]?.id ?? '';
     void this.viewer.open(
-      { slug: 'tc', files: FILES, start, canRemove: this.canRemove(), onRemoved: () => undefined },
+      {
+        slug: 'tc',
+        files: FILES,
+        start,
+        canRemove: this.canRemove(),
+        onRemoved: () => undefined,
+        returnFocus: () => undefined,
+      },
       this.injector,
     );
   }
