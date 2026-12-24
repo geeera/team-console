@@ -818,9 +818,9 @@ describe('who reads a file (F1, F2)', () => {
 
     it('never uploads or deletes', async () => {
       const w = await world();
-      const dev = await claimJobOf(w.owner, w.slug, 'chat');
+      const pm = await claimJobOf(w.owner, w.slug, 'digest');
       await expectProblem(
-        await sendAsJob(dev.runner, dev.jobToken, 'POST', `${P}/${w.slug}/attachments`, {
+        await sendAsJob(pm.runner, pm.jobToken, 'POST', `${P}/${w.slug}/attachments`, {
           name: 'a',
           sizeBytes: 1,
           clientKey: clientKeyOf(),
@@ -829,9 +829,19 @@ describe('who reads a file (F1, F2)', () => {
         'owner-only',
       );
       await expectProblem(
-        await sendAsJob(dev.runner, dev.jobToken, 'DELETE', `${P}/${w.slug}/attachments/${w.onItem.id}`),
+        await sendAsJob(pm.runner, pm.jobToken, 'DELETE', `${P}/${w.slug}/attachments/${w.onItem.id}`),
         403,
         'owner-only',
+      );
+    });
+
+    it('is refused by its kind before its role when it is a chat job (#1553)', async () => {
+      const w = await world();
+      const chat = await claimJobOf(w.owner, w.slug, 'chat');
+      await expectProblem(
+        await sendAsJob(chat.runner, chat.jobToken, 'DELETE', `${P}/${w.slug}/attachments/${w.onItem.id}`),
+        403,
+        'chat-kind',
       );
     });
   });
@@ -991,15 +1001,15 @@ describe('who links a file (F3)', () => {
     }
   });
 
-  it('lets the chat job carry a chat file over to a task, audited with ids', async () => {
+  it('lets a pm job link a file it reads to another task, audited with ids', async () => {
     const { owner, slug } = await seedFileOwner();
     const file = await uploadFile(slug, pngOf(), { as: owner });
-    await linkToChat(slug, file.id);
+    await newItem(owner, slug, { attachments: [file.id] });
     const item = await newItem(owner, slug);
-    const chat = await claimJobOf(owner, slug, 'chat');
+    const pm = await claimJobOf(owner, slug, 'digest');
     const linked = await sendAsJob(
-      chat.runner,
-      chat.jobToken,
+      pm.runner,
+      pm.jobToken,
       'POST',
       `${P}/${slug}/items/${String(item.number)}/attachments`,
       { ids: [file.id] },
@@ -1012,6 +1022,31 @@ describe('who links a file (F3)', () => {
       .first<{ actor_kind: string; details: string }>();
     expect(audit?.actor_kind).toBe('job');
     expect(audit?.details).not.toContain('shot.png');
+  });
+
+  it('refuses a chat job the link, though it reads the file (#1553: it writes its replies only)', async () => {
+    const { owner, slug } = await seedFileOwner();
+    const file = await uploadFile(slug, pngOf(), { as: owner });
+    await linkToChat(slug, file.id);
+    const item = await newItem(owner, slug);
+    const chat = await claimJobOf(owner, slug, 'chat');
+    await expectProblem(
+      await sendAsJob(
+        chat.runner,
+        chat.jobToken,
+        'POST',
+        `${P}/${slug}/items/${String(item.number)}/attachments`,
+        { ids: [file.id] },
+      ),
+      403,
+      'chat-kind',
+    );
+    const links = await env.DB.prepare(
+      `SELECT count(*) AS n FROM attachment_links WHERE attachment_id = ?1 AND item_id IS NOT NULL`,
+    )
+      .bind(file.id)
+      .first();
+    expect(links).toEqual({ n: 0 });
   });
 
   it('keeps answers without the member as before, and covers the member by the idempotency key', async () => {
