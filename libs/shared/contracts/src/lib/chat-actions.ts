@@ -191,6 +191,82 @@ const AFTER_RENAMED_ITEM = /^ (?:в|to)(?: |$)/u;
 /** How the text should change, for an edit that names no new value: «перепиши TC-12 короче», "rewrite TC-12 shorter". */
 const AFTER_EDITED_TEXT =
   /^ (?:короче|понятнее|проще|яснее|подробнее|покороче|shorter|clearer|simpler|more clearly|in plain words)(?=$|[.,;:!])/u;
+/**
+ * The places an owner's plan order names exactly, in the action's own terms (PR #1590): a sprint by its number, out of
+ * the sprint, or one queue move. «В конец»/"to the bottom" has no move in the contract and a relative sprint («в
+ * следующий спринт», "current sprint", «в спринт» without a number) cannot be checked against the text, so neither is
+ * listed here and both leave a card.
+ */
+const EXACT_PLAN_PLACES: readonly (readonly [RegExp, (match: RegExpExecArray) => ChatActionChange])[] = [
+  [/^ (?:в спринт|(?:to|into|for) (?:the )?sprint) (\d+)$/u, (match) => ({ sprint: Number(match[1]) })],
+  [
+    /^ (?:из спринта|в бэклог|out of (?:the )?sprint|(?:to|into) (?:the )?backlog)$/u,
+    () => ({ sprint: null }),
+  ],
+  [
+    /^ (?:в начало(?: очереди)?|наверх|first|to the (?:top|front)(?: of the (?:queue|backlog))?)$/u,
+    () => ({ move: 'first' }),
+  ],
+  [/^ (?:вверх|выше|up|higher)$/u, () => ({ move: 'up' })],
+  [/^ (?:вниз|ниже|down|lower)$/u, () => ({ move: 'down' })],
+];
+
+/** The place a plan order names, from the tail after the key up to the end of its clause; `null` when not exact. */
+function exactPlanPlaceOf(tail: string): ChatActionChange | null {
+  const place = /^[^.,;:!]*/u.exec(tail)?.[0] ?? '';
+  for (const [pattern, changeOf] of EXACT_PLAN_PLACES) {
+    const match = pattern.exec(place);
+    if (match !== null) {
+      return changeOf(match);
+    }
+  }
+  return null;
+}
+
+/** Whether the action's `change` is exactly `wanted`: the same members with the same values, nothing more. */
+function isExactChange(change: ChatActionChange, wanted: ChatActionChange): boolean {
+  const given = Object.entries(change).filter(([, value]) => value !== undefined);
+  const named = Object.entries(wanted);
+  return (
+    given.length === named.length &&
+    named.every(([key, value]) => given.some(([k, v]) => k === key && v === value))
+  );
+}
+
+/** The text members an edit order may change, by the field it names (or its verb when it names none). */
+function editableMembersOf(field: string, word: string): readonly (keyof ChatActionText)[] {
+  if (
+    / (?:заголовок|название|title|name)(?= |$)/u.test(field) ||
+    (field === '' && RENAME_WORDS.includes(word))
+  ) {
+    return ['title'];
+  }
+  if (/ (?:описание|текст|description|text)(?= |$)/u.test(field)) {
+    return ['body'];
+  }
+  // «Опечатку», "typo" and a bare text verb («перепиши», "edit"): either text, never anything else.
+  return ['title', 'body'];
+}
+
+/**
+ * Whether an immediate edit changes only what the order named: some of `members`, no `change` member (kind, severity)
+ * and at least one text member, so «измени заголовок TC-12» never also rewrites the body or the severity.
+ */
+function isNamedEdit(action: ChatActionOrdered, members: readonly (keyof ChatActionText)[]): boolean {
+  const changed = Object.entries(action.text ?? {}).filter(([, value]) => value !== undefined);
+  return (
+    isExactChange(action.change, {}) &&
+    changed.length > 0 &&
+    changed.every(([key]) => (members as readonly string[]).includes(key))
+  );
+}
+
+/** What of the action the owner's order is checked against: its own `change` and `text`, as stored. */
+export interface ChatActionOrdered {
+  readonly change: ChatActionChange;
+  readonly text: ChatActionText | null;
+}
+
 /** The place of a plan, right after the key and ending its clause: «в спринт 2», «в начало очереди», "to the top". */
 const PLAN_PLACE = new RegExp(
   [
@@ -236,12 +312,22 @@ function afterItemKey(rest: string, key: string): string | null {
  *   and «в»|`to` after a rename; a bare «перепиши»|`rewrite` only with how the text should change;
  * - `item.plan`: verb + the key + its place right after it («в спринт 2», «выше», "to the top"), ending the clause.
  *
+ * The order must also name exactly what `action` does (PR #1590), or it is a card, never a refusal: a plan's place
+ * equals `action.change` (`exactPlanPlaceOf`: a sprint number, out of the sprint, one queue move; a relative sprint or
+ * «в конец» is never exact), and an edit changes only the text the order named (`editableMembersOf`) and no `change`
+ * member at all.
+ *
  * Never with a retraction or a delay on the first line («нет, не надо», «не сейчас», "never mind"), nor with a
  * second order in a later clause («…, потом закрой TC-3», "…, then close it").
  *
  * The key is therefore the order's own object, never one in quoted or pasted text. `comment.note` always gets a card.
  */
-export function workWordOf(kind: ChatActionKind, body: string, itemKey: string | null): string | null {
+export function workWordOf(
+  kind: ChatActionKind,
+  body: string,
+  itemKey: string | null,
+  action: ChatActionOrdered,
+): string | null {
   const word = firstWordOf(body);
   if (kind === 'comment.note' || word === null || !CHAT_WORK_WORDS[kind].includes(word)) {
     return null;
@@ -270,20 +356,20 @@ export function workWordOf(kind: ChatActionKind, body: string, itemKey: string |
     return null;
   }
   if (kind === 'item.plan') {
-    return PLAN_PLACE.test(tail) ? word : null;
+    const place = PLAN_PLACE.test(tail) ? exactPlanPlaceOf(tail) : null;
+    return place !== null && isExactChange(action.change, place) ? word : null;
   }
   if (field === '' && !TEXT_EDIT_WORDS.includes(word)) {
     return null;
   }
-  if (field === '' && BARE_REWRITE_WORDS.includes(word)) {
-    return AFTER_EDITED_TEXT.test(tail) ? word : null;
-  }
   const isOrderEnd =
-    ORDER_END.test(tail) ||
-    AFTER_EDITED_TEXT.test(tail) ||
-    (field !== '' && AFTER_EDITED_FIELD.test(tail)) ||
-    (RENAME_WORDS.includes(word) && AFTER_RENAMED_ITEM.test(tail));
-  return isOrderEnd ? word : null;
+    field === '' && BARE_REWRITE_WORDS.includes(word)
+      ? AFTER_EDITED_TEXT.test(tail)
+      : ORDER_END.test(tail) ||
+        AFTER_EDITED_TEXT.test(tail) ||
+        (field !== '' && AFTER_EDITED_FIELD.test(tail)) ||
+        (RENAME_WORDS.includes(word) && AFTER_RENAMED_ITEM.test(tail));
+  return isOrderEnd && isNamedEdit(action, editableMembersOf(field, word)) ? word : null;
 }
 
 /** Whether a clause after a comma, a semicolon or a spaced dash starts with a word that begins another order. */

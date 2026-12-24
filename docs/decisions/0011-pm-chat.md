@@ -122,6 +122,16 @@ design more strictly, or a condition of the approval adds to it:
   it"; PR #1590). Verbs that also start questions or other orders («уточни», «добавь»,
   `update`, `change`, `add`) are not in the list, and a message with a question mark orders nothing. Whatever does not
   fit is a card, which costs the owner one tap.
+- **The order authorises only what it names** (QA on the plugin PR, PR #1590). The route passes the action's own
+  `change` and `text` to `workWordOf`, judged against the stored owner message, and a mismatch is a card, never a
+  refusal. A plan runs at once only when the place the order names equals `change` exactly: «в спринт 2»|"to sprint 2"
+  is `{sprint: 2}`, «из спринта»|«в бэклог»|"out of the sprint"|"to the backlog" is `{sprint: null}`, and «в начало
+  очереди»|«наверх»|"to the top"|`first` is `{move: 'first'}`, «выше»|«вверх»|`up` `up`, «ниже»|«вниз»|`down` `down`.
+  «В конец»|"to the bottom" has no move in the contract, and a relative sprint («в следующий спринт», "current sprint",
+  «в спринт» without a number) cannot be checked from the text, so both are cards. An edit runs at once only when it
+  changes no `change` member (kind, severity) and only the text the order named: the title for «заголовок|название»|
+  `title|name` or a rename, the body for «описание|текст»|`description|text`, and either for «опечатку»|`typo` or a
+  bare text verb. Orders pinned before this that are now cards: «перенеси TC-12 в следующий спринт».
 - **`item.create` makes the `proposed` item only.** Its scope ask would carry text outside the signature, so it waits for
   a later slice.
 - **The binding is the item's `version` for every item kind, a note included.** It is re-judged at execution inside

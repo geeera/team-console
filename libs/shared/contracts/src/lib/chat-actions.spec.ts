@@ -9,6 +9,7 @@ import {
   isChatConfirmBody,
   workWordOf,
   type ChatActionDto,
+  type ChatActionOrdered,
 } from './chat-actions';
 import { checkChatSendInput } from './chat';
 
@@ -28,10 +29,20 @@ describe('chat action kinds and tiers (#1553)', () => {
   });
 });
 
+const NEW_ITEM: ChatActionOrdered = { change: { kind: 'feature' }, text: { title: 'Экспорт' } };
+const TITLE: ChatActionOrdered = { change: {}, text: { title: 'Экспорт' } };
+const BODY: ChatActionOrdered = { change: {}, text: { body: 'Нужен CSV.' } };
+const plan = (change: ChatActionOrdered['change']): ChatActionOrdered => ({ change, text: null });
+const SPRINT_2 = plan({ sprint: 2 });
+const OUT_OF_SPRINT = plan({ sprint: null });
+const FIRST = plan({ move: 'first' });
+const UP = plan({ move: 'up' });
+const DOWN = plan({ move: 'down' });
+
 describe('the work word judge (d.8)', () => {
   it('reads the first word only', () => {
-    expect(workWordOf('item.create', 'Заведи задачу про экспорт', null)).toBe('заведи');
-    expect(workWordOf('item.create', 'create a task for export', null)).toBe('create');
+    expect(workWordOf('item.create', 'Заведи задачу про экспорт', null, NEW_ITEM)).toBe('заведи');
+    expect(workWordOf('item.create', 'create a task for export', null, NEW_ITEM)).toBe('create');
   });
 
   it.each([
@@ -43,7 +54,7 @@ describe('the work word judge (d.8)', () => {
     'пожалуйста, заведи задачу',
     '',
   ])('asks for nothing in %j', (body) => {
-    expect(workWordOf('item.create', body, null)).toBeNull();
+    expect(workWordOf('item.create', body, null, NEW_ITEM)).toBeNull();
   });
 
   it.each([
@@ -55,7 +66,7 @@ describe('the work word judge (d.8)', () => {
     'Заведи задачу о выгрузке',
     'Create a task about the CSV export',
   ])('orders a new item in %j', (body) => {
-    expect(workWordOf('item.create', body, null)).not.toBeNull();
+    expect(workWordOf('item.create', body, null, NEW_ITEM)).not.toBeNull();
   });
 
   it.each([
@@ -73,20 +84,20 @@ describe('the work word judge (d.8)', () => {
     'Create a task list',
     'Создай задачу в Jira',
   ])('orders no new item in %j', (body) => {
-    expect(workWordOf('item.create', body, null)).toBeNull();
+    expect(workWordOf('item.create', body, null, NEW_ITEM)).toBeNull();
   });
 
   it.each([
-    'Переименуй TC-12: экспорт',
-    'Rename TC-12 to Export',
-    'Исправь опечатку в TC-12',
-    'Измени описание задачи TC-12: нужен CSV',
-    'Измени заголовок TC-12',
-    'Edit the description of TC-12',
-    'Переименуй TC-12 в «Экспорт в CSV»',
-    'Измени заголовок TC-12 на «Экспорт»',
-  ])('orders an edit of TC-12 in %j', (body) => {
-    expect(workWordOf('item.edit', body, 'TC-12')).not.toBeNull();
+    ['Переименуй TC-12: экспорт', TITLE],
+    ['Rename TC-12 to Export', TITLE],
+    ['Исправь опечатку в TC-12', BODY],
+    ['Измени описание задачи TC-12: нужен CSV', BODY],
+    ['Измени заголовок TC-12', TITLE],
+    ['Edit the description of TC-12', BODY],
+    ['Переименуй TC-12 в «Экспорт в CSV»', TITLE],
+    ['Измени заголовок TC-12 на «Экспорт»', TITLE],
+  ] as const)('orders an edit of TC-12 in %j', (body, action) => {
+    expect(workWordOf('item.edit', body, 'TC-12', action)).not.toBeNull();
   });
 
   it.each([
@@ -111,20 +122,20 @@ describe('the work word judge (d.8)', () => {
     'Измени TC-12 на Go',
     'Перепиши описание TC-12 в Notion',
   ])('orders no edit of TC-12 in %j', (body) => {
-    expect(workWordOf('item.edit', body, 'TC-12')).toBeNull();
+    expect(workWordOf('item.edit', body, 'TC-12', TITLE)).toBeNull();
+    expect(workWordOf('item.edit', body, 'TC-12', BODY)).toBeNull();
   });
 
   it.each([
-    'перенеси tc-12 в следующий спринт',
-    'Подними TC-12 выше',
-    'Move TC-12 to the top',
-    'Перенеси TC-12 в спринт 2',
-    'Поставь задачу TC-12 в начало очереди',
-    'Перенеси TC-12 в бэклог, позже',
-    'Move TC-12 to sprint 3.',
-    'Move the task TC-12 to the top of the queue',
-  ])('orders a plan of TC-12 in %j', (body) => {
-    expect(workWordOf('item.plan', body, 'TC-12')).not.toBeNull();
+    ['Подними TC-12 выше', UP],
+    ['Move TC-12 to the top', FIRST],
+    ['Перенеси TC-12 в спринт 2', SPRINT_2],
+    ['Поставь задачу TC-12 в начало очереди', FIRST],
+    ['Перенеси TC-12 в бэклог, позже', OUT_OF_SPRINT],
+    ['Move TC-12 to sprint 3.', plan({ sprint: 3 })],
+    ['Move the task TC-12 to the top of the queue', FIRST],
+  ] as const)('orders a plan of TC-12 in %j', (body, action) => {
+    expect(workWordOf('item.plan', body, 'TC-12', action)).not.toBeNull();
   });
 
   it.each([
@@ -141,70 +152,114 @@ describe('the work word judge (d.8)', () => {
     'Перенеси TC-12 в спринт 2 и закрой TC-13',
     'Move TC-12 up to Monday',
   ])('orders no plan of TC-12 in %j', (body) => {
-    expect(workWordOf('item.plan', body, 'TC-12')).toBeNull();
+    for (const action of [SPRINT_2, OUT_OF_SPRINT, FIRST, UP, DOWN]) {
+      expect(workWordOf('item.plan', body, 'TC-12', action)).toBeNull();
+    }
   });
 
   // QA's natural orders on PR 1583 (review 6497399299), with the elided text written out; «Create a new feature …»
   // is not among them any more, since "a feature branch" is now a card.
   it.each([
-    ['item.create', 'Заведи задачу: экспорт в CSV'],
-    ['item.create', 'Заведи задачу про экспорт в CSV'],
-    ['item.create', 'Создай баг: не работает вход'],
-    ['item.create', 'Заведите новую задачу про экспорт'],
-    ['item.create', 'Создай задачи: экспорт и импорт'],
-    ['item.create', 'Create a task: export the board'],
-    ['item.create', 'Create task to export the board'],
-    ['item.edit', 'Переименуй TC-12 в «Экспорт»'],
-    ['item.edit', 'Переименуй задачу TC-12 в «Экспорт»'],
-    ['item.edit', 'ПЕРЕИМЕНУЙ tc-12: Экспорт'],
-    ['item.edit', 'Исправь заголовок TC-12: Экспорт в CSV'],
-    ['item.edit', 'Исправь опечатку в TC-12'],
-    ['item.edit', 'Перепиши описание TC-12 короче'],
-    ['item.edit', 'Измени описание задачи TC-12'],
-    ['item.edit', 'Rename TC-12 to Export'],
-    ['item.edit', 'Edit the title of TC-12 to Export'],
-    ['item.edit', 'Edit the description of TC-12'],
-    ['item.edit', 'Rewrite TC-12 shorter'],
-    ['item.plan', 'Перенеси TC-12 в спринт 3'],
-    ['item.plan', 'Поставь TC-12 в спринт 3'],
-    ['item.plan', 'Подними TC-12 в начало очереди'],
-    ['item.plan', 'Подними TC-12 выше'],
-    ['item.plan', 'Перенеси задачу TC-12 в бэклог'],
-    ['item.plan', 'Move TC-12 to sprint 2'],
-    ['item.plan', 'Move TC-12 up'],
-    ['item.plan', 'Schedule TC-12 for sprint 4'],
-    ['item.plan', 'Prioritise TC-12 to the top'],
-  ] as const)('keeps the natural order %s %j', (kind, body) => {
-    expect(workWordOf(kind, body, kind === 'item.create' ? null : 'TC-12')).not.toBeNull();
+    ['item.create', 'Заведи задачу: экспорт в CSV', NEW_ITEM],
+    ['item.create', 'Заведи задачу про экспорт в CSV', NEW_ITEM],
+    ['item.create', 'Создай баг: не работает вход', NEW_ITEM],
+    ['item.create', 'Заведите новую задачу про экспорт', NEW_ITEM],
+    ['item.create', 'Создай задачи: экспорт и импорт', NEW_ITEM],
+    ['item.create', 'Create a task: export the board', NEW_ITEM],
+    ['item.create', 'Create task to export the board', NEW_ITEM],
+    ['item.edit', 'Переименуй TC-12 в «Экспорт»', TITLE],
+    ['item.edit', 'Переименуй задачу TC-12 в «Экспорт»', TITLE],
+    ['item.edit', 'ПЕРЕИМЕНУЙ tc-12: Экспорт', TITLE],
+    ['item.edit', 'Исправь заголовок TC-12: Экспорт в CSV', TITLE],
+    ['item.edit', 'Исправь опечатку в TC-12', BODY],
+    ['item.edit', 'Перепиши описание TC-12 короче', BODY],
+    ['item.edit', 'Измени описание задачи TC-12', BODY],
+    ['item.edit', 'Rename TC-12 to Export', TITLE],
+    ['item.edit', 'Edit the title of TC-12 to Export', TITLE],
+    ['item.edit', 'Edit the description of TC-12', BODY],
+    ['item.edit', 'Rewrite TC-12 shorter', BODY],
+    ['item.plan', 'Перенеси TC-12 в спринт 3', plan({ sprint: 3 })],
+    ['item.plan', 'Поставь TC-12 в спринт 3', plan({ sprint: 3 })],
+    ['item.plan', 'Подними TC-12 в начало очереди', FIRST],
+    ['item.plan', 'Подними TC-12 выше', UP],
+    ['item.plan', 'Перенеси задачу TC-12 в бэклог', OUT_OF_SPRINT],
+    ['item.plan', 'Move TC-12 to sprint 2', SPRINT_2],
+    ['item.plan', 'Move TC-12 up', UP],
+    ['item.plan', 'Schedule TC-12 for sprint 4', plan({ sprint: 4 })],
+    ['item.plan', 'Prioritise TC-12 to the top', FIRST],
+  ] as const)('keeps the natural order %s %j', (kind, body, action) => {
+    expect(workWordOf(kind, body, kind === 'item.create' ? null : 'TC-12', action)).not.toBeNull();
   });
 
   // SECURITY finding 4 and QA finding 3 on PR #1590: a clause after the object, a retraction or a second order.
   it.each([
-    ['item.edit', 'Rewrite TC-12, in Rust'],
-    ['item.edit', 'Rewrite TC-12: in Rust'],
-    ['item.edit', 'Перепиши TC-12, на Go'],
-    ['item.edit', 'Перепиши TC-12. На Go.'],
-    ['item.edit', 'Перепиши TC-12 — на Go'],
-    ['item.create', 'Создай задачу — в Jira'],
-    ['item.create', 'Create a bug - report it to Jira'],
-    ['item.plan', 'Перенеси TC-12 в спринт 2, нет, не надо'],
-    ['item.create', 'Создай задачу, хотя нет, не надо'],
-    ['item.create', 'Создай задачу — нет, не надо'],
-    ['item.create', 'Заведи задачу, но не сейчас'],
+    ['item.edit', 'Rewrite TC-12, in Rust', BODY],
+    ['item.edit', 'Rewrite TC-12: in Rust', BODY],
+    ['item.edit', 'Перепиши TC-12, на Go', BODY],
+    ['item.edit', 'Перепиши TC-12. На Go.', BODY],
+    ['item.edit', 'Перепиши TC-12 — на Go', BODY],
+    ['item.create', 'Создай задачу — в Jira', NEW_ITEM],
+    ['item.create', 'Create a bug - report it to Jira', NEW_ITEM],
+    ['item.plan', 'Перенеси TC-12 в спринт 2, нет, не надо', SPRINT_2],
+    ['item.create', 'Создай задачу, хотя нет, не надо', NEW_ITEM],
+    ['item.create', 'Создай задачу — нет, не надо', NEW_ITEM],
+    ['item.create', 'Заведи задачу, но не сейчас', NEW_ITEM],
     // Pinned as orders before #1590; a bare «перепиши» needs how, and a new item's dash may start another object.
-    ['item.edit', 'перепиши задачу tc-12, коротко'],
-    ['item.create', 'Заведи задачу — экспорт в CSV'],
-    ['item.create', 'Заведи задачу!'],
-    ['item.plan', 'Move TC-12 first, then close it'],
-    ['item.edit', 'Переименуй TC-12 в «Экспорт», never mind'],
-    ['item.plan', 'Move TC-12 to the top, not now'],
-    ['item.create', 'Заведи задачу про экспорт, потом закрой TC-3'],
-  ] as const)('gives a card for %s %j', (kind, body) => {
-    expect(workWordOf(kind, body, kind === 'item.create' ? null : 'TC-12')).toBeNull();
+    ['item.edit', 'перепиши задачу tc-12, коротко', BODY],
+    ['item.create', 'Заведи задачу — экспорт в CSV', NEW_ITEM],
+    ['item.create', 'Заведи задачу!', NEW_ITEM],
+    ['item.plan', 'Move TC-12 first, then close it', FIRST],
+    ['item.edit', 'Переименуй TC-12 в «Экспорт», never mind', TITLE],
+    ['item.plan', 'Move TC-12 to the top, not now', FIRST],
+    ['item.create', 'Заведи задачу про экспорт, потом закрой TC-3', NEW_ITEM],
+  ] as const)('gives a card for %s %j', (kind, body, action) => {
+    expect(workWordOf(kind, body, kind === 'item.create' ? null : 'TC-12', action)).toBeNull();
+  });
+
+  // QA on the plugin PR (#1590): the order authorises only the place, field and nothing more it names.
+  it.each([
+    ['Перенеси TC-12 в спринт 2', SPRINT_2],
+    ['Move TC-12 out of the sprint', OUT_OF_SPRINT],
+    ['Перенеси TC-12 в бэклог', OUT_OF_SPRINT],
+    ['Подними TC-12 наверх', FIRST],
+    ['Опусти TC-12 ниже', DOWN],
+  ] as const)('runs a plan whose place the order names: %j %j', (body, action) => {
+    expect(workWordOf('item.plan', body, 'TC-12', action)).not.toBeNull();
+  });
+
+  it.each([
+    ['Перенеси TC-12 в спринт 2', plan({ sprint: 6 })],
+    ['Перенеси TC-12 в спринт 2', FIRST],
+    ['Перенеси TC-12 в спринт 2', plan({ sprint: 2, move: 'first' })],
+    ['Перенеси TC-12 в бэклог', SPRINT_2],
+    ['Move TC-12 to the top', UP],
+    ['Подними TC-12 выше', FIRST],
+    ['Move TC-12 out of the sprint', DOWN],
+    // No exact counterpart in the contract, or a place the text cannot pin down.
+    ['Опусти TC-12 в конец очереди', DOWN],
+    ['Move TC-12 to the bottom', DOWN],
+    ['перенеси tc-12 в следующий спринт', SPRINT_2],
+    ['Move TC-12 to the current sprint', SPRINT_2],
+    ['Перенеси TC-12 в спринт', SPRINT_2],
+  ] as const)('gives a card for a plan whose action does more or else: %j %j', (body, action) => {
+    expect(workWordOf('item.plan', body, 'TC-12', action)).toBeNull();
+  });
+
+  it.each([
+    ['Измени заголовок TC-12 на «Экспорт»', { change: {}, text: { title: 'Экспорт', body: 'Другое.' } }],
+    ['Измени заголовок TC-12 на «Экспорт»', BODY],
+    ['Измени заголовок TC-12 на «Экспорт»', { change: { severity: 'critical' }, text: { title: 'Экспорт' } }],
+    ['Edit the description of TC-12', TITLE],
+    ['Edit the description of TC-12', { change: { kind: 'bug' }, text: { body: 'CSV' } }],
+    ['Rename TC-12 to Export', BODY],
+    ['Перепиши TC-12 короче', { change: { severity: 'low' }, text: { body: 'Коротко.' } }],
+    ['Перепиши TC-12 короче', { change: {}, text: null }],
+  ] as const)('gives a card for an edit that changes more than the order names: %j %j', (body, action) => {
+    expect(workWordOf('item.edit', body, 'TC-12', action as ChatActionOrdered)).toBeNull();
   });
 
   it('never asks for a note', () => {
-    expect(workWordOf('comment.note', 'Заведи заметку на TC-12', 'TC-12')).toBeNull();
+    expect(workWordOf('comment.note', 'Заведи заметку на TC-12', 'TC-12', BODY)).toBeNull();
   });
 
   it('ignores invisible characters before the word', () => {
