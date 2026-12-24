@@ -123,6 +123,10 @@ test('the owner reads a runner’s window and changes the concurrency rule throu
   const window = card.locator('[data-window="five_hour"]');
   await expect(window.locator('.tc-sr-only')).toHaveText(`5 часов: занято 62 %, В норме, ${resetWords()}.`);
   await expect(page.getByTestId('limits-hero')).toBeVisible();
+  // #1547 P1-4: the account's run limits are not a project's money budget; this project's own one is one click away.
+  await expect(page.getByRole('heading', { name: ru('limits.projectsBudget.title') })).toBeVisible();
+  const budgetLink = page.getByTestId('limits-project-entry').getByRole('link');
+  await expect(budgetLink).toHaveAttribute('href', `/settings/projects/${SLUG}/team?focus=budget`);
   await expectAccessible(page, 'limits ready');
 
   // 62 % is in the default rule's middle band (50–75 %, two sessions): one more, then the review dialog.

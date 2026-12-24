@@ -4,6 +4,7 @@ import { ApplicationInitStatus } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { analyticsFixture } from '@console/entities/analytics';
+import { PROJECTS_URL } from '@console/entities/project';
 import {
   accountLimitsFixture,
   limitReadingFixture,
@@ -51,7 +52,7 @@ describe('limitsTopRowsOf', () => {
 describe('LimitsPanel', () => {
   let fixture: ComponentFixture<LimitsPanel>;
 
-  async function render(read: LimitsReadResult): Promise<HTMLElement> {
+  async function render(read: LimitsReadResult, projects: readonly object[] = []): Promise<HTMLElement> {
     TestBed.configureTestingModule({
       providers: [
         provideConsoleI18n(),
@@ -66,9 +67,15 @@ describe('LimitsPanel', () => {
     await TestBed.inject(RunnerLimitsStore).start('acc-1');
     fixture = TestBed.createComponent(LimitsPanel);
     await fixture.whenStable();
-    TestBed.inject(HttpTestingController)
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne(PROJECTS_URL).flush(projects);
+    http
       .match(() => true)
       .forEach((request) => request.flush(analyticsFixture()));
+    await fixture.whenStable();
+    // The `ProjectsStore` load resolves a tick after `flush()` (it is not pre-loaded like `RunnerLimitsStore`
+    // above): give the zoneless scheduler one more pass so the signal's new value reaches the view.
+    await new Promise((resolve) => setTimeout(resolve, 0));
     await fixture.whenStable();
     return fixture.nativeElement as HTMLElement;
   }
@@ -163,5 +170,27 @@ describe('LimitsPanel', () => {
   it('offers a retry when nothing ever loaded', async () => {
     const host = await render({ ok: false, failure: 'error', retryAfterSeconds: null });
     expect(text(host.querySelector('[data-testid="limits-error"]'))).toContain('Не удалось загрузить лимиты');
+  });
+
+  it('lists every active project’s own budget, each opening Team at the budget field (#1547 P1-4)', async () => {
+    const host = await render({ ok: true, value: accountLimitsFixture(NOW) }, [
+      {
+        slug: 'tc',
+        repo: 'geeera/tc',
+        displayName: 'Team Console',
+        routineId: null,
+        addedAt: '2026-09-29T00:00:00Z',
+        archivedAt: null,
+      },
+    ]);
+    const entries = host.querySelectorAll('[data-testid="limits-project-entry"]');
+    expect(entries).toHaveLength(1);
+    expect(text(entries[0])).toBe('Team Console');
+    expect(entries[0]?.querySelector('a')?.getAttribute('href')).toBe('/settings/projects/tc/team?focus=budget');
+  });
+
+  it('shows no projects-budget section without an active project', async () => {
+    const host = await render({ ok: true, value: accountLimitsFixture(NOW) });
+    expect(host.querySelector('[data-testid="limits-projects-budget"]')).toBeNull();
   });
 });
