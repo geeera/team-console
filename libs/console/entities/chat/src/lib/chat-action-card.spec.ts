@@ -175,11 +175,17 @@ describe('ChatActionCard', () => {
     q('chat-action-retry')?.click();
     expect(host.answers).toEqual(['confirm']);
 
+    // Refused as stale while the card still reads open: the reason shows, with no Retry.
     host.failure.set(failure('action-stale'));
-    host.state.set('stale');
     fixture.detectChanges();
     expect(q('chat-action-error')?.textContent).toContain('Ничего не сделано');
     expect(q('chat-action-retry')).toBeNull();
+
+    // Once the card itself is stale, its state line alone says so.
+    host.state.set('stale');
+    fixture.detectChanges();
+    expect(q('chat-action-error')).toBeNull();
+    expect(q('chat-action-status')?.textContent).toContain('Ничего не сделано');
   });
 
   it('words an edit, a plan and a note with their item', async () => {

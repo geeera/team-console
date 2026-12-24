@@ -127,7 +127,11 @@ export class ChatActionCard {
   });
   protected readonly failureKey = computed(() => {
     const failure = this.failure();
-    return failure === null ? null : chatFailureKeyOf(failure);
+    // Once a refusal has closed the card, its state line says the same thing; one sentence is enough.
+    if (failure === null || (closesChatCard(failure) && !this.isOpen())) {
+      return null;
+    }
+    return chatFailureKeyOf(failure);
   });
   protected readonly canRetry = computed(() => {
     const failure = this.failure();

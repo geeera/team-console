@@ -348,8 +348,9 @@ test('a card the item outran: the tap runs nothing, and the card says it is out 
     await card
       .getByRole('button', { name: ru('chat.action.yes.edit', { key: `TC-${String(number)}` }) })
       .click();
-    await expect(card.getByTestId('chat-action-error')).toContainText(ru('chat.actionErr.stale'));
     await expect(card.getByTestId('chat-action-state')).toHaveText(ru('chat.action.state.stale'));
+    await expect(card.getByTestId('chat-action-status')).toHaveText(ru('chat.action.status.stale'));
+    await expect(card.getByTestId('chat-action-error')).toHaveCount(0);
     await expect(card.getByTestId('chat-action-retry')).toHaveCount(0);
     expect(await itemTitles(api)).toContain('Экспорт, правка владельца');
     await expectAccessible(page, 'Chat, a stale card');
