@@ -127,6 +127,11 @@ test.describe('with a file store', () => {
     await box.getByTestId('comment-send').click();
     const history = page.getByTestId('task-history');
     await expect(history.getByTestId('attachment-tile')).toHaveCount(2);
+    // In the order they were attached, whichever upload was done first.
+    await expect(history.getByTestId('attachment-tile').first().locator('img')).toHaveAttribute(
+      'alt',
+      'before.jpg',
+    );
     await expect(box.getByTestId('attach-row')).toHaveCount(0);
     await expect(box.getByTestId('comment-field')).toBeFocused();
     await expect(history).not.toContainText('[files]');
@@ -138,16 +143,28 @@ test.describe('with a file store', () => {
     await expectDrawn(viewer.getByTestId('attachment-image'));
     await viewer.getByTestId('attachment-remove').click();
     const confirm = page.getByRole('alertdialog', { name: ru('attachments.remove.title') });
+    // The focus goes back to its opener in every engine: Safari does not focus a pressed button by itself.
+    await confirm.getByRole('button', { name: ru('attachments.remove.cancel') }).click();
+    await expect(viewer.getByTestId('attachment-remove')).toBeFocused();
+    await viewer.getByTestId('attachment-remove').click();
     await expect(confirm).toContainText(ru('attachments.remove.message'));
     await confirm.getByRole('button', { name: ru('attachments.remove.ok') }).click();
     await expect(page.getByRole('dialog', { name: 'before.jpg' })).toBeVisible();
     await page.keyboard.press('Escape');
+    await expect(history.getByTestId('attachment-tile').first()).toBeFocused();
     await expect(history.getByTestId('attachment-gone')).toContainText(ru('attachments.file.deleted'));
 
     // The same after a reload: the server says it, not only this page.
     await page.reload();
     await expect(history.getByTestId('attachment-gone')).toContainText('after.jpg');
     await expect(history.getByTestId('attachment-tile')).toHaveCount(1);
+
+    // The last picture deleted in the viewer closes it, and the line that says so has the focus.
+    await history.getByTestId('attachment-tile').click();
+    await page.getByTestId('attachment-remove').click();
+    await confirm.getByRole('button', { name: ru('attachments.remove.ok') }).click();
+    await expect(history.getByTestId('attachment-tile')).toHaveCount(0);
+    await expect(history.locator('[data-file]').filter({ hasText: 'before.jpg' })).toBeFocused();
   });
 });
 
