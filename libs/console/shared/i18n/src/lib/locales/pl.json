@@ -1363,7 +1363,8 @@
     "github": {
       "line": "Dostępne na GitHubie: {{n}}",
       "add": "Dodaj projekt z GitHuba"
-    }
+    },
+    "setupOpenAria": "{{name}}: wymaga konfiguracji. Otwórz konfigurację projektu"
   },
   "settings": {
     "title": "Ustawienia",
@@ -1613,12 +1614,13 @@
       "busy": "Archiwizowanie…",
       "error": "Nie udało się zarchiwizować. Projekt pozostał na liście.",
       "toast": "{{name}} w archiwum"
-    }
+    },
+    "projectLink": "Ustawienia projektu"
   },
   "commands": {
-    "open": "Polecenia",
-    "openAria": "Polecenia projektu {{name}}",
-    "title": "Polecenia · {{name}}",
+    "open": "Działania",
+    "openAria": "Działania projektu {{name}}",
+    "title": "Działania · {{name}}",
     "close": "Zamknij polecenia",
     "banner": {
       "ownerLead": "{{name}}: wstrzymano od {{time}}.",
@@ -2159,7 +2161,7 @@
       "search": "Szukaj",
       "attention": "Wymaga uwagi",
       "longTitle": "Bardzo długa nazwa projektu, która nie mieści się w jednym wierszu",
-      "commands": "Polecenia"
+      "commands": "Działania"
     },
     "stateBlock": {
       "deskStamp": "Wszystko rozstrzygnięte",
@@ -3624,7 +3626,7 @@
       "preset": "Zestaw",
       "access": "Jak zespół korzysta z Claude",
       "roles": "Role",
-      "limits": "Limity",
+      "limits": "Budżet",
       "rules": "Reguły"
     },
     "index": "Sekcje ustawień zespołu",
@@ -3688,7 +3690,7 @@
       "reset": "Przywróć",
       "resetAria": "Przywróć dla roli „{{role}}” wartości z zestawu",
       "limits": "{{minutes}} min · {{turns}} kroków · {{parallel}} naraz",
-      "limitsAria": "{{role}}: limity na job",
+      "limitsAria": "{{role}}: limity roli",
       "summary": "Włączone: {{on}} z {{total}}"
     },
     "model": {
@@ -3717,7 +3719,7 @@
       "notAllowed": "Niedostępne dla tej roli: {{models}}."
     },
     "limits": {
-      "title": "Limity: {{role}}",
+      "title": "Limity roli: {{role}}",
       "minutes": "Minut na job",
       "turns": "Kroków na job",
       "parallel": "Jobów równolegle",
@@ -3824,7 +3826,7 @@
       "off": "wyłączona",
       "yes": "wł.",
       "no": "wył.",
-      "noBudget": "bez limitu",
+      "noBudget": "bez budżetu",
       "ownerOnly": "widoczne tylko dla właściciela projektu",
       "none": "brak",
       "api_key": "Klucz API",
@@ -4515,7 +4517,7 @@
       "yes": "tak",
       "model": "Model",
       "effort": "Wysiłek",
-      "limits": "Limity",
+      "limits": "Limity roli",
       "rule": "Reguła",
       "lastVerdict": "Ostatni werdykt",
       "reviewerContext": "Co widzi recenzent",
@@ -4556,7 +4558,9 @@
     "stale": "Ustawienia zmieniono w innym miejscu. Pokazano najnowsze, zmiana nie została zapisana.",
     "failed": "Nie udało się zapisać. Schemat się nie zmienił.",
     "reason": "Szybka zmiana na schemacie zespołu",
-    "reasonUndo": "Cofnięcie szybkiej zmiany na schemacie zespołu"
+    "reasonUndo": "Cofnięcie szybkiej zmiany na schemacie zespołu",
+    "changeEnabled": "{{role}}: {{state}}",
+    "changeModel": "Model {{role}}: {{from}} → {{to}}"
   },
   "analytics": {
     "title": "Analityka",
@@ -4702,7 +4706,8 @@
       "costPerItem": "Koszt zadania",
       "costPerItemSub": "Mediana na scalony PR: programowanie, kontrole i poprawki",
       "topItems": "Najdroższe zadania",
-      "locked": "Wydatki widzi właściciel konta"
+      "locked": "Wydatki widzi właściciel konta",
+      "openBudget": "Budżet projektu"
     },
     "capacity": {
       "title": "Moc przerobowa",
@@ -5244,7 +5249,10 @@
     "open": "Otwórz limity",
     "runnerLine": "Limity Claude: {{window}} — {{percent}}, {{reset}}",
     "runnerLineStatus": "Limity Claude: {{window}} — {{status}}, {{reset}}",
-    "runnerLineNone": "Limity Claude: brak jeszcze danych"
+    "runnerLineNone": "Limity Claude: brak jeszcze danych",
+    "projectsBudget": {
+      "title": "Budżety projektów"
+    }
   },
   "cost": {
     "label": "Koszt",

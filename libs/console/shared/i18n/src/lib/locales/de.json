@@ -1363,7 +1363,8 @@
     "github": {
       "line": "Auf GitHub verfügbar: {{n}}",
       "add": "Projekt von GitHub hinzufügen"
-    }
+    },
+    "setupOpenAria": "{{name}}: Einrichtung nötig. Projekteinrichtung öffnen"
   },
   "settings": {
     "title": "Einstellungen",
@@ -1613,12 +1614,13 @@
       "busy": "Wird archiviert…",
       "error": "Archivieren fehlgeschlagen. Das Projekt steht weiterhin in der Liste.",
       "toast": "{{name}} archiviert"
-    }
+    },
+    "projectLink": "Projekteinstellungen"
   },
   "commands": {
-    "open": "Befehle",
-    "openAria": "Befehle für {{name}}",
-    "title": "Befehle · {{name}}",
+    "open": "Aktionen",
+    "openAria": "Aktionen für {{name}}",
+    "title": "Aktionen · {{name}}",
     "close": "Befehle schließen",
     "banner": {
       "ownerLead": "{{name}} ist seit {{time}} pausiert.",
@@ -2159,7 +2161,7 @@
       "search": "Suchen",
       "attention": "Braucht Ihre Aufmerksamkeit",
       "longTitle": "Ein sehr langer Projektname, der nicht in eine Zeile passt",
-      "commands": "Befehle"
+      "commands": "Aktionen"
     },
     "stateBlock": {
       "deskStamp": "Alles entschieden",
@@ -3624,7 +3626,7 @@
       "preset": "Set",
       "access": "Wie das Team auf Claude zugreift",
       "roles": "Rollen",
-      "limits": "Limits",
+      "limits": "Budget",
       "rules": "Regeln"
     },
     "index": "Abschnitte der Teameinstellungen",
@@ -3688,7 +3690,7 @@
       "reset": "Reset",
       "resetAria": "{{role}} auf das Set zurücksetzen",
       "limits": "{{minutes}} Min. · {{turns}} Schritte · {{parallel}} parallel",
-      "limitsAria": "{{role}}: Limits pro Job",
+      "limitsAria": "{{role}}: Rollengrenzen",
       "summary": "{{on}} von {{total}} aktiv"
     },
     "model": {
@@ -3717,7 +3719,7 @@
       "notAllowed": "Für diese Rolle nicht verfügbar: {{models}}."
     },
     "limits": {
-      "title": "Limits: {{role}}",
+      "title": "Rollengrenzen: {{role}}",
       "minutes": "Minuten pro Job",
       "turns": "Schritte pro Job",
       "parallel": "Parallele Jobs",
@@ -3824,7 +3826,7 @@
       "off": "aus",
       "yes": "an",
       "no": "aus",
-      "noBudget": "kein Limit",
+      "noBudget": "kein Budget",
       "ownerOnly": "nur für den Projektinhaber sichtbar",
       "none": "keine",
       "api_key": "API-Schlüssel",
@@ -4515,7 +4517,7 @@
       "yes": "ja",
       "model": "Modell",
       "effort": "Denktiefe",
-      "limits": "Limits",
+      "limits": "Rollengrenzen",
       "rule": "Regel",
       "lastVerdict": "Letztes Urteil",
       "reviewerContext": "Was der Reviewer sieht",
@@ -4556,7 +4558,9 @@
     "stale": "Die Einstellungen wurden an anderer Stelle geändert. Der neueste Stand wird angezeigt; Ihre Änderung wurde nicht gespeichert.",
     "failed": "Speichern fehlgeschlagen. Das Schema ist unverändert.",
     "reason": "Schnelle Änderung im Team-Schema",
-    "reasonUndo": "Schnelle Änderung im Team-Schema rückgängig gemacht"
+    "reasonUndo": "Schnelle Änderung im Team-Schema rückgängig gemacht",
+    "changeEnabled": "{{role}}: {{state}}",
+    "changeModel": "Modell {{role}}: {{from}} → {{to}}"
   },
   "analytics": {
     "title": "Analysen",
@@ -4702,7 +4706,8 @@
       "costPerItem": "Kosten pro Aufgabe",
       "costPerItemSub": "Median pro gemergtem PR: Entwicklung, Prüfungen und Nacharbeit",
       "topItems": "Teuerste Aufgaben",
-      "locked": "Ausgaben sieht der Kontoinhaber"
+      "locked": "Ausgaben sieht der Kontoinhaber",
+      "openBudget": "Projektbudget"
     },
     "capacity": {
       "title": "Kapazität",
@@ -5244,7 +5249,10 @@
     "open": "Limits öffnen",
     "runnerLine": "Claude-Limits: {{window}} — {{percent}}, {{reset}}",
     "runnerLineStatus": "Claude-Limits: {{window}} — {{status}}, {{reset}}",
-    "runnerLineNone": "Claude-Limits: noch keine Daten"
+    "runnerLineNone": "Claude-Limits: noch keine Daten",
+    "projectsBudget": {
+      "title": "Projektbudgets"
+    }
   },
   "cost": {
     "label": "Kosten",

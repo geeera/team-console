@@ -1363,7 +1363,8 @@
     "github": {
       "line": "Disponíveis no GitHub: {{n}}",
       "add": "Adicionar projeto do GitHub"
-    }
+    },
+    "setupOpenAria": "{{name}}: precisa de configuração. Abrir a configuração do projeto"
   },
   "settings": {
     "title": "Ajustes",
@@ -1613,12 +1614,13 @@
       "busy": "Arquivando…",
       "error": "Não foi possível arquivar. O projeto continua na lista.",
       "toast": "{{name}} arquivado"
-    }
+    },
+    "projectLink": "Configurações do projeto"
   },
   "commands": {
-    "open": "Comandos",
-    "openAria": "Comandos de {{name}}",
-    "title": "Comandos · {{name}}",
+    "open": "Ações",
+    "openAria": "Ações de {{name}}",
+    "title": "Ações · {{name}}",
     "close": "Fechar comandos",
     "banner": {
       "ownerLead": "{{name}} está em pausa desde {{time}}.",
@@ -2159,7 +2161,7 @@
       "search": "Buscar",
       "attention": "Precisa da sua atenção",
       "longTitle": "Nome de projeto muito longo, que não cabe na linha",
-      "commands": "Comandos"
+      "commands": "Ações"
     },
     "stateBlock": {
       "deskStamp": "Tudo resolvido",
@@ -3624,7 +3626,7 @@
       "preset": "Predefinição",
       "access": "Como a equipe acessa o Claude",
       "roles": "Funções",
-      "limits": "Limites",
+      "limits": "Orçamento",
       "rules": "Regras"
     },
     "index": "Seções das configurações da equipe",
@@ -3688,7 +3690,7 @@
       "reset": "Redefinir",
       "resetAria": "Redefinir {{role}} para a predefinição",
       "limits": "{{minutes}} min · {{turns}} turnos · {{parallel}} simultâneos",
-      "limitsAria": "{{role}}: limites por job",
+      "limitsAria": "{{role}}: limites da função",
       "summary": "{{on}} de {{total}} ativas"
     },
     "model": {
@@ -3717,7 +3719,7 @@
       "notAllowed": "Indisponível para esta função: {{models}}."
     },
     "limits": {
-      "title": "Limites: {{role}}",
+      "title": "Limites da função: {{role}}",
       "minutes": "Minutos por job",
       "turns": "Turnos por job",
       "parallel": "Jobs em paralelo",
@@ -3824,7 +3826,7 @@
       "off": "desativado",
       "yes": "ativado",
       "no": "desativado",
-      "noBudget": "sem limite",
+      "noBudget": "sem orçamento",
       "ownerOnly": "visível somente para o proprietário do projeto",
       "none": "nenhum",
       "api_key": "Chave de API",
@@ -4515,7 +4517,7 @@
       "yes": "sim",
       "model": "Modelo",
       "effort": "Esforço",
-      "limits": "Limites",
+      "limits": "Limites da função",
       "rule": "Regra",
       "lastVerdict": "Último veredito",
       "reviewerContext": "O que o revisor vê",
@@ -4556,7 +4558,9 @@
     "stale": "As configurações foram alteradas em outro lugar. As mais recentes estão na tela; sua alteração não foi salva.",
     "failed": "Não foi possível salvar. O grafo não mudou.",
     "reason": "Edição rápida no grafo da equipe",
-    "reasonUndo": "Edição rápida no grafo da equipe desfeita"
+    "reasonUndo": "Edição rápida no grafo da equipe desfeita",
+    "changeEnabled": "{{role}}: {{state}}",
+    "changeModel": "Modelo {{role}}: {{from}} → {{to}}"
   },
   "analytics": {
     "title": "Análises",
@@ -4702,7 +4706,8 @@
       "costPerItem": "Custo por tarefa",
       "costPerItemSub": "Mediana por PR mesclado: desenvolvimento, verificações e retrabalho",
       "topItems": "Tarefas mais caras",
-      "locked": "Os gastos ficam visíveis para o dono da conta"
+      "locked": "Os gastos ficam visíveis para o dono da conta",
+      "openBudget": "Orçamento do projeto"
     },
     "capacity": {
       "title": "Capacidade",
@@ -5244,7 +5249,10 @@
     "open": "Abrir limites",
     "runnerLine": "Limites do Claude: {{window}} — {{percent}}, {{reset}}",
     "runnerLineStatus": "Limites do Claude: {{window}} — {{status}}, {{reset}}",
-    "runnerLineNone": "Limites do Claude: ainda sem dados"
+    "runnerLineNone": "Limites do Claude: ainda sem dados",
+    "projectsBudget": {
+      "title": "Orçamentos dos projetos"
+    }
   },
   "cost": {
     "label": "Custo",
