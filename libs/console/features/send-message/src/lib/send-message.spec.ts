@@ -1,14 +1,22 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { ChatStore, chatStatusFixture, ownerMessageFixture, projectChatUrl } from '@console/entities/chat';
+import {
+  CHAT_FIXTURE_IDS,
+  chatActionFixture,
+  ChatStore,
+  chatStatusFixture,
+  ownerMessageFixture,
+  pmMessageFixture,
+  projectChatUrl,
+} from '@console/entities/chat';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import {
   memoryPersistedStateStorage,
   PERSISTED_STATE_STORAGE,
   PersistedStateStore,
 } from '@console/shared/persisted-state';
-import { PROBLEM_TYPE_PREFIX } from '@shared/contracts';
+import { PROBLEM_TYPE_PREFIX, type ChatActionDto } from '@shared/contracts';
 import { SendMessage } from './send-message';
 
 const SLUG = 'team-console';
@@ -235,5 +243,265 @@ describe('SendMessage', () => {
 
     type('');
     expect(fixture.componentInstance.hasDraft()).toBe(false);
+  });
+
+  describe('the confirmation chip (#1553)', () => {
+    const CARD = chatActionFixture();
+    const NEWER = chatActionFixture({
+      id: CHAT_FIXTURE_IDS.otherAction,
+      messageId: CHAT_FIXTURE_IDS.fourth,
+      kind: 'item.plan',
+      target: { item: 12 },
+      link: { itemKey: 'TC-12' },
+      text: null,
+      change: { sprint: 2 },
+    });
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-11-30T10:45:00.000Z'));
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function withCard(): ReturnType<typeof setup> {
+      const parts = setup();
+      parts.store.messages.set([ownerMessageFixture(), pmMessageFixture({ action: CARD })]);
+      parts.fixture.detectChanges();
+      return parts;
+    }
+
+    const chip = (root: HTMLElement) => root.querySelector('[data-testid="chat-confirm-chip"]');
+
+    it('attaches «Подтверждаю: …» to the newest open card and sends confirms with a confirmation word only', async () => {
+      const { fixture, root, type, http, field } = withCard();
+      expect(chip(root)?.textContent).toContain('Подтверждаю: создать задачу');
+      expect(field.getAttribute('aria-describedby')).toContain('-chip');
+
+      type('Да!');
+      const sent = fixture.componentInstance.send();
+      const request = http.expectOne(URL);
+      expect(request.request.body).toMatchObject({ body: 'Да!', confirms: CARD.id });
+      request.flush(
+        {
+          message: ownerMessageFixture({ id: CHAT_FIXTURE_IDS.third, body: 'Да!' }),
+          status: chatStatusFixture(),
+          action: chatActionFixture({ state: 'executed', changedAt: '2026-11-30T10:45:00.000Z' }),
+        },
+        { status: 201, statusText: 'Created' },
+      );
+      await sent;
+      fixture.detectChanges();
+      expect(chip(root)).toBeNull();
+    });
+
+    it('attaches no chip to a card this console does not understand (#1590)', () => {
+      const parts = setup();
+      parts.store.messages.set([
+        ownerMessageFixture(),
+        pmMessageFixture({ action: chatActionFixture({ kind: 'decision.approve' }) }),
+      ]);
+      parts.fixture.detectChanges();
+      expect(chip(parts.root)).toBeNull();
+      parts.store.messages.set([
+        ownerMessageFixture(),
+        pmMessageFixture({
+          action: chatActionFixture({
+            change: { kind: 'feature', label: 'urgent' } as ChatActionDto['change'],
+          }),
+        }),
+      ]);
+      parts.fixture.detectChanges();
+      expect(chip(parts.root)).toBeNull();
+    });
+
+    it('sends any other text as an ordinary message, keeping the chip', async () => {
+      const { fixture, root, type, http } = withCard();
+      type('да, но назовите иначе');
+      const sent = fixture.componentInstance.send();
+      const request = http.expectOne(URL);
+      expect(request.request.body).not.toHaveProperty('confirms');
+      request.flush(
+        { message: ownerMessageFixture({ id: CHAT_FIXTURE_IDS.third }), status: chatStatusFixture() },
+        { status: 201, statusText: 'Created' },
+      );
+      await sent;
+      fixture.detectChanges();
+      expect(chip(root)).not.toBeNull();
+    });
+
+    it('never moves to a newer card: the chip goes, a line says so, and a «да» then confirms nothing', async () => {
+      const { fixture, root, type, http, store } = withCard();
+      type('да');
+      store.messages.update((held) => [
+        ...held,
+        pmMessageFixture({ id: CHAT_FIXTURE_IDS.fourth, action: NEWER }),
+      ]);
+      fixture.detectChanges();
+      expect(chip(root)).toBeNull();
+      expect(root.querySelector('[data-testid="chat-confirm-chip-gone"]')).not.toBeNull();
+      void fixture.componentInstance.send();
+      expect(http.expectOne(URL).request.body).not.toHaveProperty('confirms');
+    });
+
+    describe('a card that replaces the chip’s card (PR #1590)', () => {
+      // The same kind, target and title: the chip would read exactly the same on it.
+      const REPLACING = chatActionFixture({
+        id: CHAT_FIXTURE_IDS.otherAction,
+        messageId: CHAT_FIXTURE_IDS.fourth,
+      });
+      const gone = (root: HTMLElement) => root.querySelector('[data-testid="chat-confirm-chip-gone"]');
+
+      function replaced(): ReturnType<typeof setup> {
+        const parts = withCard();
+        parts.store.messages.set([
+          ownerMessageFixture(),
+          pmMessageFixture({ action: { ...CARD, state: 'stale', changedAt: '2026-11-30T10:44:00.000Z' } }),
+          pmMessageFixture({ id: CHAT_FIXTURE_IDS.fourth, action: REPLACING }),
+        ]);
+        parts.fixture.detectChanges();
+        return parts;
+      }
+
+      it('names its card by the PM’s title, isolated for either direction', () => {
+        const { root } = withCard();
+        const subject = root.querySelector('[data-testid="chat-confirm-chip-subject"]');
+        expect(subject?.tagName).toBe('BDI');
+        expect(subject?.getAttribute('dir')).toBe('auto');
+        expect(subject?.textContent?.trim()).toBe(`«${CARD.text?.title ?? ''}»`);
+      });
+
+      it('with an empty field, attaches no chip to the newer card by itself, says so, and a «да» confirms nothing', async () => {
+        const { fixture, root, type, http } = replaced();
+        expect(chip(root)).toBeNull();
+        expect(gone(root)).not.toBeNull();
+        // Typing and clearing the field is no act on a card: still no chip.
+        type('x');
+        type('');
+        expect(chip(root)).toBeNull();
+        type('да');
+        const sent = fixture.componentInstance.send();
+        const request = http.expectOne(URL);
+        expect(request.request.body).not.toHaveProperty('confirms');
+        request.flush(
+          {
+            message: ownerMessageFixture({ id: CHAT_FIXTURE_IDS.third, body: 'да' }),
+            status: chatStatusFixture(),
+          },
+          { status: 201, statusText: 'Created' },
+        );
+        await sent;
+      });
+
+      it('puts the chip on the newer card only by the owner’s own act on it, and then «да» confirms that card', () => {
+        const { fixture, root, type, http, field } = replaced();
+        const composer = fixture.componentInstance;
+        expect(composer.canAttachChipTo(CARD)).toBe(false);
+        expect(composer.canAttachChipTo(REPLACING)).toBe(true);
+        composer.attachChip(REPLACING);
+        fixture.detectChanges();
+        expect(composer.chipActionId()).toBe(REPLACING.id);
+        expect(gone(root)).toBeNull();
+        expect(document.activeElement).toBe(field);
+        type('да');
+        void composer.send();
+        expect(http.expectOne(URL).request.body).toMatchObject({ body: 'да', confirms: REPLACING.id });
+      });
+
+      it('re-checks the chip at send: one whose card is no longer the newest sends nothing at all', () => {
+        const { fixture, root, store, type, http, drafts } = withCard();
+        type('да');
+        // The newer card lands between the last render and the tap on Send.
+        store.messages.update((held) => [
+          ...held,
+          pmMessageFixture({ id: CHAT_FIXTURE_IDS.fourth, action: REPLACING }),
+        ]);
+        void fixture.componentInstance.send();
+        http.expectNone(URL);
+        fixture.detectChanges();
+        expect(chip(root)).toBeNull();
+        expect(gone(root)).not.toBeNull();
+        expect(drafts.projects()[SLUG]?.chatDraft).toBe('да');
+      });
+    });
+
+    it('attaches no chip over the owner’s draft, and none to a card only the console confirms', () => {
+      const parts = setup();
+      parts.type('мой вопрос');
+      parts.store.messages.set([pmMessageFixture({ action: CARD })]);
+      parts.fixture.detectChanges();
+      expect(chip(parts.root)).toBeNull();
+      parts.type('');
+      expect(chip(parts.root)).not.toBeNull();
+
+      parts.store.messages.set([
+        pmMessageFixture({ action: CARD }),
+        pmMessageFixture({
+          id: CHAT_FIXTURE_IDS.fourth,
+          action: { ...NEWER, kind: 'item.close', confirmWith: 'console' },
+        }),
+      ]);
+      parts.fixture.detectChanges();
+      expect(chip(parts.root)).toBeNull();
+    });
+
+    it('removes the chip with its ×, for good, and keeps focus in the field', () => {
+      const { fixture, root, field } = withCard();
+      (root.querySelector('[data-testid="chat-confirm-chip-remove"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(chip(root)).toBeNull();
+      expect(document.activeElement).toBe(field);
+    });
+
+    it('keeps the text and says why when the thread’s Retry of a «да» is refused, never taking it as landed (#1590)', async () => {
+      const { fixture, root, type, http, drafts, store } = withCard();
+      type('да');
+      const sent = fixture.componentInstance.send();
+      http.expectOne(URL).flush({}, { status: 500, statusText: 'Server Error' });
+      await sent;
+      fixture.detectChanges();
+      const [failed] = store.pending();
+      expect(failed?.state).toBe('failed');
+
+      // The card closes meanwhile; the owner taps Retry on the not-sent row, and the Worker refuses it.
+      const retried = store.retry(failed?.clientKey ?? '');
+      const { body, ...init } = problem(409, 'chat-action-stale');
+      http.expectOne(URL).flush(body, init);
+      const reread = await vi.waitFor(() =>
+        http.expectOne((request) => request.url.endsWith('/chat/actions')),
+      );
+      reread.flush({ actions: [], latestChangeAt: null });
+      await retried;
+      fixture.detectChanges();
+      expect(store.pending()).toEqual([]);
+      expect(drafts.projects()[SLUG]?.chatDraft).toBe('да');
+      const error = root.querySelector('[data-testid="chat-send-error"]');
+      expect(error?.textContent).toContain('Ничего не сделано');
+      expect(error?.textContent).toContain('текст остался в поле');
+      expect(chip(root)).toBeNull();
+    });
+
+    it('keeps the text and says why when the card is closed by the time the «да» arrives', async () => {
+      const { fixture, root, type, http, drafts, store } = withCard();
+      type('да');
+      const sent = fixture.componentInstance.send();
+      const { body, ...init } = problem(409, 'chat-action-stale');
+      http.expectOne(URL).flush(body, init);
+      // The refusal brings the card up to date before the send answers.
+      const reread = await vi.waitFor(() =>
+        http.expectOne((request) => request.url.endsWith('/chat/actions')),
+      );
+      reread.flush({ actions: [], latestChangeAt: null });
+      await sent;
+      fixture.detectChanges();
+      expect(drafts.projects()[SLUG]?.chatDraft).toBe('да');
+      expect(store.pending()).toEqual([]);
+      const error = root.querySelector('[data-testid="chat-send-error"]');
+      expect(error?.textContent).toContain('Ничего не сделано');
+      expect(error?.textContent).toContain('текст остался в поле');
+      expect(chip(root)).toBeNull();
+    });
   });
 });

@@ -2,10 +2,14 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import {
   CHAT_FIXTURE_IDS,
+  chatActionFixture,
+  chatActionUrl,
   chatStatusFixture,
+  ChatStore,
   chatStatusUrl,
   ownerMessageFixture,
   pmMessageFixture,
@@ -67,12 +71,36 @@ class FakeIntersectionObserver {
   }
 }
 
+/** The composer's size observer, driven by the case: `resize(h)` says the composer is now `h` pixels tall. */
+class FakeResizeObserver {
+  static instances: FakeResizeObserver[] = [];
+  readonly observed: Element[] = [];
+  disconnected = false;
+  constructor(private readonly callback: ResizeObserverCallback) {
+    FakeResizeObserver.instances.push(this);
+  }
+  observe(element: Element): void {
+    this.observed.push(element);
+  }
+  unobserve(): void {
+    return;
+  }
+  disconnect(): void {
+    this.disconnected = true;
+  }
+  resize(height: number): void {
+    this.callback([{ contentRect: { height } } as ResizeObserverEntry], this as unknown as ResizeObserver);
+  }
+}
+
 describe('ChatThread', () => {
   let http: HttpTestingController;
 
   beforeEach(() => {
     FakeIntersectionObserver.instances = [];
     vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
+    FakeResizeObserver.instances = [];
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
     TestBed.configureTestingModule({
       imports: [Host],
@@ -109,6 +137,54 @@ describe('ChatThread', () => {
   const rows = (root: HTMLElement): string[] =>
     [...root.querySelectorAll<HTMLElement>('[data-message-id]')].map((row) => row.dataset['messageId'] ?? '');
 
+  describe('a composer that grows (#1553: the chip, a longer draft, an error line)', () => {
+    async function opened() {
+      const scrollTo = vi.fn();
+      Object.defineProperty(document.documentElement, 'scrollTo', { value: scrollTo, configurable: true });
+      const view = await render();
+      http
+        .expectOne((r) => r.url === CHAT)
+        .flush({ messages: [pmMessageFixture(), ownerMessageFixture()], nextCursor: null });
+      http.expectOne(STATUS).flush(chatStatusFixture());
+      await view.settle();
+      const box = view.root.querySelector('.thread__composer');
+      const observer = FakeResizeObserver.instances.find((candidate) =>
+        candidate.observed.includes(box as Element),
+      );
+      expect(observer).toBeDefined();
+      observer?.resize(120);
+      scrollTo.mockClear();
+      return { ...view, observer, scrollTo };
+    }
+
+    afterEach(() => {
+      Reflect.deleteProperty(document.documentElement, 'scrollTo');
+    });
+
+    it('keeps a reader at the end at the end, so the newest row stays above it', async () => {
+      const { observer, scrollTo, fixture } = await opened();
+      observer?.resize(260);
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: document.documentElement.scrollHeight });
+      // Shrinking, or the same height again, never scrolls: only growth can cover the newest row.
+      observer?.resize(200);
+      observer?.resize(200);
+      expect(scrollTo).toHaveBeenCalledOnce();
+
+      fixture.destroy();
+      expect(observer?.disconnected).toBe(true);
+    });
+
+    it('leaves a reader who scrolled up where they are', async () => {
+      const { observer, scrollTo, root } = await opened();
+      const end = root.querySelector<HTMLElement>('.thread__end');
+      vi.spyOn(end as HTMLElement, 'getBoundingClientRect').mockReturnValue(
+        DOMRect.fromRect({ x: 0, y: window.innerHeight + 2000, width: 1, height: 1 }),
+      );
+      observer?.resize(260);
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+  });
+
   it('shows the thread oldest to newest, the wake line and the composer', async () => {
     const { root, settle } = await render();
     expect(root.querySelector('[data-testid="chat-loading"]')).not.toBeNull();
@@ -124,6 +200,92 @@ describe('ChatThread', () => {
     expect(root.querySelector('[data-testid="chat-empty"]')).toBeNull();
     expect(root.querySelector('[data-testid="chat-older"]')).toBeNull();
     expect(root.querySelector('[data-testid="chat-suggestions"]')).toBeNull();
+  });
+
+  it('carries a PM reply’s card under it; the owner taps it, a member reads it without buttons (#1553)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-30T10:45:00.000Z'));
+    try {
+      const card = chatActionFixture();
+      const { root, settle, host, fixture } = await render();
+      http
+        .expectOne((r) => r.url === CHAT)
+        .flush({ messages: [pmMessageFixture({ action: card }), ownerMessageFixture()], nextCursor: null });
+      http.expectOne(STATUS).flush(chatStatusFixture({ actionsChangedAt: card.changedAt }));
+      await settle();
+      const reply = root.querySelector(`[data-message-id="${CHAT_FIXTURE_IDS.second}"]`) as HTMLElement;
+      expect(reply.querySelector('tc-chat-message tc-chat-action-card')).not.toBeNull();
+      expect(root.querySelector('[data-testid="chat-confirm-chip"]')?.textContent).toContain(
+        'создать задачу',
+      );
+
+      // The card ignores a tap until it has held still (the tap guard).
+      await vi.waitFor(() =>
+        expect(root.querySelector('tc-chat-action-card')?.getAttribute('data-armed')).toBe('true'),
+      );
+      (root.querySelector('[data-testid="chat-action-yes"]') as HTMLButtonElement).click();
+      const tap = http.expectOne(chatActionUrl(SLUG, card.id, 'confirm'));
+      tap.flush(
+        chatActionFixture({
+          state: 'executed',
+          link: { itemKey: 'TC-14' },
+          changedAt: '2026-11-30T10:45:00.000Z',
+        }),
+      );
+      await settle();
+      expect(root.querySelector('[data-testid="chat-action-state"]')?.textContent?.trim()).toBe('Сделано');
+      expect(root.querySelector('[data-testid="chat-confirm-chip"]')).toBeNull();
+
+      host.canWrite.set(false);
+      fixture.detectChanges();
+      expect(root.querySelector('tc-chat-action-card')).not.toBeNull();
+      expect(root.querySelector('[data-testid="chat-action-no"]')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('marks the card the chip names; after a replacing card, only that card’s own control brings the chip back (#1590)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-30T10:45:00.000Z'));
+    try {
+      const card = chatActionFixture();
+      const replacing = chatActionFixture({
+        id: CHAT_FIXTURE_IDS.otherAction,
+        messageId: CHAT_FIXTURE_IDS.fourth,
+      });
+      const { root, settle, fixture } = await render();
+      http
+        .expectOne((r) => r.url === CHAT)
+        .flush({ messages: [pmMessageFixture({ action: card }), ownerMessageFixture()], nextCursor: null });
+      http.expectOne(STATUS).flush(chatStatusFixture({ actionsChangedAt: card.changedAt }));
+      await settle();
+      const marks = () => [...root.querySelectorAll('[data-testid="chat-action-chip-mark"]')];
+      expect(marks()).toHaveLength(1);
+
+      const store = fixture.debugElement.query(By.directive(ChatThread)).injector.get(ChatStore);
+      store.messages.set([
+        pmMessageFixture({ action: { ...card, state: 'stale', changedAt: '2026-11-30T10:44:00.000Z' } }),
+        ownerMessageFixture(),
+        pmMessageFixture({ id: CHAT_FIXTURE_IDS.fourth, action: replacing }),
+      ]);
+      await settle();
+      expect(root.querySelector('[data-testid="chat-confirm-chip"]')).toBeNull();
+      expect(marks()).toHaveLength(0);
+      const controls = root.querySelectorAll<HTMLButtonElement>('[data-testid="chat-action-use-field"]');
+      expect(controls).toHaveLength(1);
+      expect(controls[0]?.closest('[data-message-id]')?.getAttribute('data-message-id')).toBe(
+        CHAT_FIXTURE_IDS.fourth,
+      );
+      controls[0]?.click();
+      await settle();
+      expect(root.querySelector('[data-testid="chat-confirm-chip"]')).not.toBeNull();
+      expect(marks()[0]?.closest('[data-message-id]')?.getAttribute('data-message-id')).toBe(
+        CHAT_FIXTURE_IDS.fourth,
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('says the thread is empty, and hides the composer for a member', async () => {

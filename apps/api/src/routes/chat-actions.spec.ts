@@ -341,6 +341,59 @@ describe('a Tier-A action runs at once only when the owner asked for exactly tha
     expect((await itemOf(project, item.number)).sprint).toBe(1);
   });
 
+  it('runs a plan only to the place the owner named; another sprint or a queue move is a card (#1590)', async () => {
+    const project = await seedTrackerProject();
+    const dueOn = (days: number) => new Date(Date.now() + days * 24 * 60 * MINUTE).toISOString().slice(0, 10);
+    expect((await send('POST', `${P}/${project.slug}/sprints`, { dueOn: dueOn(30) })).status).toBe(201);
+    expect((await send('POST', `${P}/${project.slug}/sprints`, { dueOn: dueOn(44) })).status).toBe(201);
+    const item = await seededItem(project);
+    const plan = (turn: ChatTurn, change: Record<string, unknown>) =>
+      actionBody(turn, {
+        kind: 'item.plan',
+        target: { item: item.number },
+        binding: { version: item.version },
+        change,
+      });
+
+    const turn = await seedChatTurn(project, `Поставь ${item.key} в спринт 1`);
+    expect((await written(project, turn, plan(turn, { sprint: 2 }))).state).toBe('proposed');
+    const moved = await nextTurn(project, turn, `Поставь ${item.key} в спринт 1`);
+    expect((await written(project, moved, plan(moved, { move: 'first' }))).state).toBe('proposed');
+    const relative = await nextTurn(project, moved, `Поставь ${item.key} в следующий спринт`);
+    expect((await written(project, relative, plan(relative, { sprint: 2 }))).state).toBe('proposed');
+    expect((await itemOf(project, item.number)).sprint).toBeNull();
+
+    const named = await nextTurn(project, relative, `Поставь ${item.key} в спринт 2`);
+    expect(await written(project, named, plan(named, { sprint: 2 }))).toMatchObject({ state: 'executed' });
+    expect((await itemOf(project, item.number)).sprint).toBe(2);
+  });
+
+  it('runs an edit only of the field the owner named; another text member or a change member is a card (#1590)', async () => {
+    const project = await seedTrackerProject();
+    const item = await seededItem(project);
+    const key = `${project.keyPrefix}-${String(item.number)}`;
+    const edit = (turn: ChatTurn, text: Record<string, string>, change: Record<string, unknown> = {}) =>
+      actionBody(turn, {
+        kind: 'item.edit',
+        target: { item: item.number },
+        binding: { version: item.version },
+        text,
+        change,
+      });
+
+    const turn = await seedChatTurn(project, `Исправь заголовок ${key}: про CSV`);
+    expect((await written(project, turn, edit(turn, { title: 'CSV', body: 'Other body' }))).state).toBe(
+      'proposed',
+    );
+    const severity = await nextTurn(project, turn, `Исправь заголовок ${key}: про CSV`);
+    expect(
+      (await written(project, severity, edit(severity, { title: 'CSV' }, { severity: 'critical' }))).state,
+    ).toBe('proposed');
+    const body = await nextTurn(project, severity, `Исправь заголовок ${key}: про CSV`);
+    expect((await written(project, body, edit(body, { body: 'Only the body' }))).state).toBe('proposed');
+    expect((await itemOf(project, item.number)).title).toBe(item.title);
+  });
+
   it('only proposes comment.note, whatever the message says', async () => {
     const project = await seedTrackerProject();
     const item = await seededItem(project);

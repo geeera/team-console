@@ -5,4 +5,6 @@ export * from './lib/chat-client-key';
 export * from './lib/chat.api';
 export * from './lib/chat.store';
 export * from './lib/chat-message-row';
+export * from './lib/chat-action.model';
+export * from './lib/chat-action-card';
 export * from './lib/chat.fixture';

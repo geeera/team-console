@@ -1,0 +1,247 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { TranslocoPipe, TranslocoPluralPipe, TranslocoService } from '@console/shared/i18n';
+import { Button, Card, Icon, type IconName } from '@console/shared/ui';
+import { isChatActionUnderstood, type ChatActionDto, type ChatActionViewState } from '@shared/contracts';
+import {
+  chatActionFieldsOf,
+  chatActionItemNumberOf,
+  chatActionTitleOf,
+  chatActionYesOf,
+  isLongChatActionText,
+  type ChatActionField,
+  type ChatCopy,
+} from './chat-action.model';
+import { chatFailureKeyOf, closesChatCard, type ChatFailure } from './chat-failure';
+import type { ChatActionTap } from './chat.store';
+
+let nextId = 0;
+
+interface StateMark {
+  readonly icon: IconName;
+  readonly tone: 'positive' | 'negative' | 'neutral';
+}
+
+/**
+ * A finished card's small mark beside its state word. The kit's side stamp would take a column of the card's width
+ * on the phone, and a receipt under a chat reply stays compact.
+ */
+const MARK_OF_STATE: Readonly<Record<ChatActionViewState, StateMark | null>> = {
+  proposed: null,
+  confirmed: { icon: 'check', tone: 'positive' },
+  executed: { icon: 'check', tone: 'positive' },
+  stale: { icon: 'minus', tone: 'neutral' },
+  dismissed: { icon: 'x', tone: 'negative' },
+  expired: { icon: 'minus', tone: 'neutral' },
+};
+
+/** A failure a second tap may get past: no answer, a raced write or a server error; a closed card never. */
+/**
+ * How long «Да» and «Нет» ignore a tap after the card first appears or the thread scrolls by itself (PR #1590): a card
+ * that slides under a finger already on its way down must not take that tap. Long enough for one reflex tap, short
+ * enough that a deliberate one never meets it. The buttons stay focusable and look the same meanwhile.
+ */
+export const CHAT_CARD_TAP_GUARD_MS = 600;
+
+const RETRYABLE = new Set<ChatFailure['kind']>(['offline', 'timeout', 'action-conflict', 'error']);
+
+/** One field as the template draws it: the PM's text folded when long, or the console's own value. */
+interface FieldView {
+  readonly id: string;
+  readonly field: ChatActionField;
+  readonly isLong: boolean;
+  readonly length: number;
+}
+
+/**
+ * The card a PM reply carries (#1553, ADR 0011 d.8–11): what the action writes, field by field, in the console's own
+ * words, the PM's title, body or note as plain text (`textContent`, `dir="auto"`, never markdown or HTML) folded with
+ * its length when long, and the state. While it is an open proposal the owner answers with a button that names the
+ * action, or «Нет»; a `console` card offers no yes here, and a member (`canAct` off) sees no buttons. After an
+ * answer focus moves to the state line, and a state change is announced once, here (the thread's log is told off).
+ */
+@Component({
+  selector: 'tc-chat-action-card',
+  imports: [Button, Card, Icon, RouterLink, TranslocoPipe, TranslocoPluralPipe],
+  templateUrl: './chat-action-card.html',
+  styleUrl: './chat-action-card.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    class: 'tc-chat-action-card',
+    'aria-live': 'off',
+    '[attr.data-state]': 'state()',
+    '[attr.data-kind]': 'action().kind',
+    '[attr.data-armed]': 'isArmed()',
+  },
+})
+export class ChatActionCard {
+  private readonly announcer = inject(LiveAnnouncer);
+  private readonly transloco = inject(TranslocoService);
+  private readonly statusLine = viewChild.required<ElementRef<HTMLElement>>('statusLine');
+
+  readonly action = input.required<ChatActionDto>();
+  /** The state shown now: the store's, with a proposal past `expiresAt` already `expired`. */
+  readonly state = input.required<ChatActionViewState>();
+  readonly slug = input.required<string>();
+  /** The owner of the project may answer; a member reads the card only. */
+  readonly canAct = input(false);
+  /** The tap on its way, if any: both buttons stay focusable and say they are busy. */
+  readonly tap = input<ChatActionTap | null>(null);
+  readonly failure = input<ChatFailure | null>(null);
+  /** The composer's chip names this card: a «да» in the field confirms it, and the card says so. */
+  readonly hasChip = input(false);
+  /** The owner may put the chip on this card by hand (it is the newest open one a word confirms, and no chip is up). */
+  readonly offersField = input(false);
+  /** Moves each time the thread scrolls by itself, so the card ignores taps for the guard time again. */
+  readonly rearm = input(0);
+  readonly answer = output<ChatActionTap>();
+  /** The owner asked to answer this card with a word in the message field. */
+  readonly useField = output<void>();
+
+  protected readonly id = `tc-chat-action-${String(nextId++)}`;
+  protected readonly title = computed(() => chatActionTitleOf(this.action()));
+  protected readonly yes = computed(() => chatActionYesOf(this.action()));
+  protected readonly mark = computed(() => MARK_OF_STATE[this.state()]);
+  protected readonly isOpen = computed(() => this.state() === 'proposed');
+  /** A card from a newer Worker says more than this console can show: it may be dismissed, never confirmed here. */
+  protected readonly isUnderstood = computed(() => isChatActionUnderstood(this.action()));
+  protected readonly offersYes = computed(
+    () => this.isOpen() && this.canAct() && this.action().confirmWith === 'word' && this.isUnderstood(),
+  );
+  protected readonly offersNo = computed(() => this.isOpen() && this.canAct());
+  protected readonly isBusy = computed(() => this.tap() !== null);
+  protected readonly hasPmText = computed(() => this.action().text !== null);
+  protected readonly fields = computed<readonly FieldView[]>(() =>
+    chatActionFieldsOf(this.action()).map((field, index) => {
+      const text = 'text' in field ? field.text : '';
+      return {
+        id: `${this.id}-field-${String(index)}`,
+        field,
+        isLong: isLongChatActionText(text),
+        length: [...text].length,
+      };
+    }),
+  );
+  protected readonly link = computed(() => {
+    const action = this.action();
+    const number = chatActionItemNumberOf(action);
+    return action.link === null || number === null
+      ? null
+      : { key: action.link.itemKey, route: ['/p', this.slug(), 't', String(number)] };
+  });
+  protected readonly statusKey = computed(() => {
+    const state = this.state();
+    if (state !== 'proposed') {
+      return `chat.action.status.${state}`;
+    }
+    if (!this.isUnderstood()) {
+      return 'chat.action.status.unknown';
+    }
+    if (this.action().confirmWith === 'console') {
+      return 'chat.action.status.consoleOnly';
+    }
+    if (!this.canAct()) {
+      return 'chat.action.status.waiting';
+    }
+    // Only the card the chip names may promise that a «да» in the field confirms it.
+    return this.hasChip() ? 'chat.action.status.proposedChip' : 'chat.action.status.proposed';
+  });
+  protected readonly failureKey = computed(() => {
+    const failure = this.failure();
+    // Once a refusal has closed the card, its state line says the same thing; one sentence is enough.
+    if (failure === null || (closesChatCard(failure) && !this.isOpen())) {
+      return null;
+    }
+    return chatFailureKeyOf(failure);
+  });
+  protected readonly canRetry = computed(() => {
+    const failure = this.failure();
+    return failure !== null && !closesChatCard(failure) && RETRYABLE.has(failure.kind) && this.isOpen();
+  });
+  /** A finished card is a receipt: its fields wait behind one control, the title, state and link stay in view. */
+  protected readonly showsFields = computed(() => this.isOpen() || this.isDetailsOpen());
+  protected readonly isDetailsOpen = signal(false);
+  /** Field ids the owner unfolded. */
+  protected readonly unfolded = signal<ReadonlySet<string>>(new Set());
+  /** The answer last given here, so a retry repeats it and focus lands on the state line once it is through. */
+  private lastAnswer: ChatActionTap | null = null;
+  /** «Да» and «Нет» take a tap only once the card has held still for `CHAT_CARD_TAP_GUARD_MS`. */
+  protected readonly isArmed = signal(false);
+
+  constructor() {
+    effect((onCleanup) => {
+      this.rearm();
+      this.isArmed.set(false);
+      const timer = setTimeout(() => this.isArmed.set(true), CHAT_CARD_TAP_GUARD_MS);
+      onCleanup(() => clearTimeout(timer));
+    });
+    let shown: ChatActionViewState | null = null;
+    effect(() => {
+      const state = this.state();
+      untracked(() => {
+        if (shown !== null && shown !== state) {
+          const title = this.transloco.translate(this.title().key, this.title().params);
+          const line = this.transloco.translate(this.statusKey());
+          void this.announcer.announce(`${title}. ${line}`, 'polite');
+          if (this.lastAnswer !== null) {
+            this.lastAnswer = null;
+            // The buttons are gone: focus stays on this card instead of falling back to the page.
+            queueMicrotask(() => this.statusLine().nativeElement.focus());
+          }
+        }
+        shown = state;
+      });
+    });
+  }
+
+  protected give(answer: ChatActionTap): void {
+    if (this.isBusy() || !this.isArmed()) {
+      return;
+    }
+    this.lastAnswer = answer;
+    this.answer.emit(answer);
+  }
+
+  protected retry(): void {
+    this.give(this.lastAnswer ?? 'confirm');
+  }
+
+  protected toggleDetails(): void {
+    this.isDetailsOpen.update((open) => !open);
+  }
+
+  protected isUnfolded(id: string): boolean {
+    return this.unfolded().has(id);
+  }
+
+  protected toggle(id: string): void {
+    this.unfolded.update((held) => {
+      const next = new Set(held);
+      if (!next.delete(id)) {
+        next.add(id);
+      }
+      return next;
+    });
+  }
+
+  protected textOf(field: ChatActionField): string | null {
+    return 'text' in field ? field.text : null;
+  }
+
+  protected copyOf(field: ChatActionField): ChatCopy | null {
+    return 'copy' in field ? field.copy : null;
+  }
+}

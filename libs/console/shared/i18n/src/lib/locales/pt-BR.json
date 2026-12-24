@@ -82,6 +82,113 @@
       "nextSprint": "O que está previsto para o próximo sprint?",
       "demo": "O que você vai mostrar na demo?",
       "off": "Limpe o campo para escolher um exemplo"
+    },
+    "chip": {
+      "label": "Confirmo: {{action}}",
+      "remove": "Remover a confirmação",
+      "hint": "Responder “ok” ou “yes” confirma este cartão. Qualquer outro texto vai como mensagem comum.",
+      "gone": "Confirmação removida: chegou outro cartão ou este foi fechado. Responda no próprio cartão, pelo botão ou por “Responder “ok” no campo de mensagem”.",
+      "textKept": "Não enviado; seu texto continua no campo.",
+      "do": {
+        "create": "criar uma tarefa",
+        "edit": "alterar {{key}}",
+        "plan": "mover {{key}}",
+        "note": "uma nota em {{key}}",
+        "unknown": "a ação “{{kind}}”"
+      },
+      "subject": "“{{title}}”"
+    },
+    "actionErr": {
+      "stale": "Nada foi feito: a tarefa mudou depois da proposta, ou o PM propôs outra coisa.",
+      "expired": "Nada foi feito: o prazo para confirmar acabou. Peça ao PM de novo.",
+      "ended": "Nada foi feito: este cartão já está fechado.",
+      "consoleOnly": "Esta ação é confirmada só numa tela do console, não no chat.",
+      "conflict": "A tarefa foi alterada no mesmo instante. Nada foi feito — tente de novo.",
+      "notFound": "O cartão não foi encontrado. Nada foi feito.",
+      "confirmWord": "Com um cartão, só “ok” ou “yes” é enviado. Remova a confirmação para escrever ao PM."
+    },
+    "action": {
+      "state": {
+        "proposed": "Proposta do PM",
+        "confirmed": "Confirmado",
+        "executed": "Feito",
+        "stale": "Desatualizado",
+        "dismissed": "Recusado",
+        "expired": "Expirado"
+      },
+      "title": {
+        "create": "Criar uma tarefa",
+        "edit": "Alterar {{key}}",
+        "plan": "Mover {{key}}",
+        "note": "Nota em {{key}}",
+        "unknown": "Ação “{{kind}}”"
+      },
+      "yes": {
+        "create": "Sim, criar a tarefa",
+        "edit": "Sim, alterar {{key}}",
+        "plan": "Sim, mover {{key}}",
+        "note": "Sim, adicionar a nota",
+        "unknown": "Sim, executar “{{kind}}”"
+      },
+      "no": "Não, deixe",
+      "field": {
+        "title": "Título",
+        "newTitle": "Novo título",
+        "kind": "Tipo",
+        "newKind": "Novo tipo",
+        "severity": "Gravidade",
+        "newSeverity": "Nova gravidade",
+        "sprint": "Sprint",
+        "queue": "Fila",
+        "body": "Descrição",
+        "newBody": "Nova descrição",
+        "note": "Texto da nota"
+      },
+      "severity": {
+        "critical": "Crítica",
+        "high": "Alta",
+        "medium": "Média",
+        "low": "Baixa"
+      },
+      "severityNone": "Sem gravidade",
+      "sprintN": "Sprint {{n}}",
+      "sprintNone": "Fora do sprint, para o backlog",
+      "move": {
+        "first": "Para o início da fila",
+        "up": "Mais acima na fila",
+        "down": "Mais abaixo na fila"
+      },
+      "pmWords": "O PM escreveu o título e o texto — confira antes de confirmar.",
+      "more": {
+        "one": "Mostrar o texto todo · {{n}} caractere",
+        "few": "Mostrar o texto todo · {{n}} caracteres",
+        "many": "Mostrar o texto todo · {{n}} caracteres",
+        "other": "Mostrar o texto todo · {{n}} caracteres"
+      },
+      "less": "Recolher o texto",
+      "details": {
+        "show": {
+          "one": "Detalhes · {{n}} campo",
+          "few": "Detalhes · {{n}} campos",
+          "many": "Detalhes · {{n}} campos",
+          "other": "Detalhes · {{n}} campos"
+        },
+        "hide": "Ocultar detalhes"
+      },
+      "status": {
+        "proposed": "Nada muda até você confirmar.",
+        "waiting": "Aguardando a confirmação do dono.",
+        "consoleOnly": "Esta ação é confirmada só numa tela do console, não no chat.",
+        "confirmed": "Confirmado, em execução.",
+        "executed": "Feito.",
+        "stale": "Nada foi feito: a tarefa mudou depois da proposta, ou o PM propôs outra coisa.",
+        "dismissed": "Você recusou. Nada foi feito.",
+        "expired": "O prazo para confirmar acabou. Nada foi feito — peça ao PM de novo.",
+        "unknown": "Esta versão do console não consegue mostrar o cartão por inteiro, então ele não pode ser confirmado aqui. Atualize o app; recusar você já pode agora.",
+        "proposedChip": "Nada muda até você confirmar. Responder “ok” no campo de mensagem confirma este cartão."
+      },
+      "chipMark": "· “ok” no campo",
+      "useField": "Responder “ok” no campo de mensagem"
     }
   },
   "notFound": {
