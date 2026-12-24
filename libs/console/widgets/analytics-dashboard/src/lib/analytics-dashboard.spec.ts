@@ -313,6 +313,14 @@ describe('AnalyticsDashboard', () => {
       expect(values[4]?.querySelector('.tc-sr-only')?.textContent).toBe('стоимость неизвестна');
     });
 
+    it('says the cost is unknown, never «0 $», when no job of the period reported one', async () => {
+      const { root } = await render('unknown-cost');
+      expect(text(root, 'tc-spend-card .block__sub')).toBe('стоимость неизвестна');
+      expect(text(root, '[data-kpi="spend"] .mon__value')).toContain('—');
+      expect(text(root, '[data-testid="analytics-spend-stages"]')).toContain('стоимость неизвестна');
+      expect(root.querySelector('tc-spend-card')?.textContent).not.toMatch(/не меньше 0/);
+    });
+
     it('says a period had no task spend beside the shared one', async () => {
       const { root } = await render('shared-only');
       const stages = text(root, '[data-testid="analytics-spend-stages"]');

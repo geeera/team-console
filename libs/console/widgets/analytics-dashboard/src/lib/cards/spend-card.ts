@@ -87,6 +87,11 @@ export class SpendCard {
     return slug === null ? null : teamLimitsLinkOf(slug);
   });
 
+  /** Jobs ran and none reported a cost: the sum is unknown, not zero (#1562). */
+  private readonly isSpendUnknown = computed(
+    () => (this.cost()?.missingJobs ?? 0) > 0 && (this.data().kpis.spend?.value ?? 0) === 0,
+  );
+
   protected readonly total = computed(() => this.format().usd(this.data().kpis.spend?.value ?? 0));
 
   protected readonly legend = computed(() => {
@@ -130,6 +135,9 @@ export class SpendCard {
   });
 
   protected readonly srSpend = computed(() => {
+    if (this.isSpendUnknown()) {
+      return this.chartSub();
+    }
     const data = this.data();
     const format = this.format();
     const spend = data.kpis.spend;
@@ -185,9 +193,18 @@ export class SpendCard {
     return rows.map((row) => {
       const bar = this.rankRowOf(row, this.stageName(row.key), max);
       const value = this.stageValue(row);
-      return row.missing === 0
-        ? bar
-        : { ...bar, valueText: row.value === 0 ? value : `${value} · ${this.format().percent(row.share)}` };
+      if (row.missing === 0) {
+        return bar;
+      }
+      return row.value === 0
+        ? {
+            ...bar,
+            valueText: value,
+            valueSpoken: this.format().translate('analytics.spend.unknownAria'),
+            // Its share would read «0 %».
+            tip: [],
+          }
+        : { ...bar, valueText: `${value} · ${this.format().percent(row.share)}` };
     });
   });
   protected readonly srStages = computed(() => this.format().rankedSummary(this.stageRows()));
@@ -211,12 +228,15 @@ export class SpendCard {
       : null;
   });
 
-  protected readonly chartSub = computed(() =>
-    this.format().translate(
+  protected readonly chartSub = computed(() => {
+    if (this.isSpendUnknown()) {
+      return this.format().translate('analytics.spend.unknownAria');
+    }
+    return this.format().translate(
       (this.cost()?.missingJobs ?? 0) > 0 ? 'analytics.spend.chartSubAtLeast' : 'analytics.spend.chartSub',
       { total: this.total() },
-    ),
-  );
+    );
+  });
 
   private projectName(slug: string): string {
     return this.data().projects.find((project) => project.slug === slug)?.name ?? slug;
@@ -294,7 +314,11 @@ export class SpendCard {
   protected readonly stageTable = computed((): readonly AnalyticsTableRow[] =>
     (this.cost()?.byStage ?? []).map((row) => ({
       head: this.stageName(row.key),
-      cells: [this.stageValue(row), this.format().percent(row.share), this.format().number(row.count)],
+      cells: [
+        this.stageValue(row),
+        row.value === 0 && row.missing > 0 ? '—' : this.format().percent(row.share),
+        this.format().number(row.count),
+      ],
     })),
   );
   protected readonly modelTable = computed(() =>

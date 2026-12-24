@@ -334,6 +334,16 @@ describe('analyticsOf', () => {
     expect(dto.cost?.topItems.map((row) => [row.key, row.cost, row.costMissing])).toEqual([['TC-12', 7, 1]]);
   });
 
+  it('charges a design revision to its task, not to the shared spend', () => {
+    const jobs = [
+      job({ project: 'tc', kind: 'task', role: 'dev', itemNumber: 12, cost: 4 }),
+      job({ project: 'tc', kind: 'design-revision', role: 'ui-designer', itemNumber: 12, cost: 2 }),
+    ];
+    const { dto } = dtoOf({ ...seededFacts(), jobs });
+    expect(dto.cost?.sharedUsd).toBe(0);
+    expect(dto.cost?.topItems.map((row) => [row.key, row.cost])).toEqual([['TC-12', 6]]);
+  });
+
   it('names a task once at its cost over all its PRs, and an unreported cost as unknown', () => {
     const base = seededFacts();
     const [pull] = base.pulls.filter((candidate) => candidate.number === 31);
@@ -600,13 +610,17 @@ describe('analyticsRowsOf', () => {
     expect(dto.kpis.leadTimeHours?.value).toBe(51);
   });
 
-  it("a member's rows carry no cost", () => {
-    const { derived } = dtoOf();
+  it("a member's rows carry no cost, nor how many jobs reported none", () => {
+    const base = seededFacts();
+    const review = job({ project: 'tc', kind: 'review', role: 'qa', prNumber: 31, cost: null });
+    const { derived } = dtoOf({ ...base, jobs: [...base.jobs, review] });
+    const owners = analyticsRowsOf(derived, { metric: 'merged', bucket: null, offset: 0, limit: 50 });
+    expect(owners.rows.some((row) => row.costMissing > 0)).toBe(true);
     const rows = memberRowsOf(
       analyticsRowsOf(derived, { metric: 'merged', bucket: null, offset: 0, limit: 50 }),
     );
     expect(rows.costVisible).toBe(false);
-    expect(rows.rows.every((row) => row.cost === null)).toBe(true);
+    expect(rows.rows.every((row) => row.cost === null && row.costMissing === 0)).toBe(true);
   });
 
   it("a member's job rows carry no cost and no runner", () => {
@@ -725,6 +739,11 @@ describe('familyOfRole', () => {
 // The console's specs (#783 S3/S4) read these: the seeded week as the owner, a member and the drill-down see it.
 // A failure prints the actual body; `UPDATE_FIXTURES=1` rewrites them after a deliberate contract change.
 describe('fixtures', () => {
+  // The ids must not move when a spec is added above.
+  beforeEach(() => {
+    jobSeq = 0;
+  });
+
   const fixtures = {
     'analytics.owner.json': () => dtoOf().dto,
     'analytics.member.json': () => memberViewOf(dtoOf().dto),

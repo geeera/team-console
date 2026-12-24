@@ -20,6 +20,7 @@ export type AnalyticsFixtureVariant =
   | 'empty'
   | 'ninety-days'
   | 'partial-cost'
+  | 'unknown-cost'
   | 'shared-only';
 
 const DAY_MS = 86_400_000;
@@ -275,19 +276,26 @@ function sprint(
   };
 }
 
+function zeroKpi(count: number): AnalyticsKpiDto {
+  return kpi(
+    0,
+    null,
+    Array.from({ length: count }, () => null),
+  );
+}
+
 function empty(dto: AnalyticsDto): AnalyticsDto {
-  const zero = (count: number): AnalyticsKpiDto =>
-    kpi(
-      0,
-      null,
-      Array.from({ length: count }, () => null),
-    );
   const count = dto.buckets.length;
   return {
     ...dto,
     historyFrom: null,
     shortHistory: true,
-    kpis: { spend: zero(count), merged: zero(count), leadTimeHours: zero(count), rework: zero(count) },
+    kpis: {
+      spend: zeroKpi(count),
+      merged: zeroKpi(count),
+      leadTimeHours: zeroKpi(count),
+      rework: zeroKpi(count),
+    },
   };
 }
 
@@ -366,6 +374,26 @@ export function analyticsFixture(variant: AnalyticsFixtureVariant = 'owner'): An
                   },
                 ],
           ),
+        },
+      };
+    }
+    case 'unknown-cost': {
+      const dto = base(5, 6);
+      return {
+        ...dto,
+        kpis: { ...dto.kpis, spend: zeroKpi(dto.buckets.length) },
+        cost: dto.cost && {
+          ...dto.cost,
+          families: [],
+          byFamily: dto.cost.byFamily.map(() => ({ build: 0, check: 0, plan: 0, other: 0 })),
+          byStage: [{ key: 'dev', value: 0, share: 0, count: 4, missing: 4 }],
+          byModel: [],
+          byProject: [],
+          costPerItem: { ...zeroKpi(dto.buckets.length), value: null },
+          missingJobs: 4,
+          partialPrs: 0,
+          sharedUsd: 0,
+          topItems: [],
         },
       };
     }

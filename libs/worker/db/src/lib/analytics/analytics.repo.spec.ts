@@ -117,6 +117,21 @@ describe('AnalyticsRepo.factsOf', () => {
     );
   });
 
+  it('reads the PR and head of any kind, and the task a design revision redraws (#1562)', async () => {
+    const slug = await seedGitHubProject();
+    await seedJob(slug, { kind: 'review', role: 'qa', payload: { pr: 12, head_sha: 'a'.repeat(40) } });
+    await seedJob(slug, { kind: 'task', role: 'dev', payload: { items: [7], pr: 12 } });
+    await seedJob(slug, { kind: 'design-revision', role: 'ui-designer', payload: { items: [9] } });
+    const facts = await new AnalyticsRepo(env.DB).factsOf(windowOf([slug]), LOADED_AT);
+    expect(facts.jobs.map((job) => [job.kind, job.pr, job.headSha, job.itemNumber])).toEqual(
+      expect.arrayContaining([
+        ['review', 12, 'a'.repeat(40), null],
+        ['task', 12, null, 7],
+        ['design-revision', null, null, 9],
+      ]),
+    );
+  });
+
   it('derives every job’s model exactly as jobModelOfRecord does', async () => {
     const slug = await projectWithRevision();
     const jobs = [

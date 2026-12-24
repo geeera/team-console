@@ -44,6 +44,7 @@ export const GithubTracker: Story = ready('github-project', 'За 30 дней ·
 export const ShortHistory: Story = ready('short-history');
 export const Empty: Story = ready('empty');
 export const PartialCost: Story = ready('partial-cost');
+export const UnknownCost: Story = ready('unknown-cost');
 export const SharedSpendOnly: Story = ready('shared-only');
 export const Loading: Story = { args: { status: 'loading', data: null } };
 export const SectionError: Story = { args: { failure: 'offline' } };
