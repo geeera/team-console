@@ -157,6 +157,23 @@ design more strictly, or a condition of the approval adds to it:
   the threat model's "never text" is corrected to that. Audit rows and logs carry ids, enums and numbers only.
 - **`owner_decisions.via = 'chat'`** comes with the decision kinds; this migration only creates `decision_id`.
 
+### As built (slice 2b, #1553): the console
+
+- **The card is the console's words.** Heading, field labels, values of `kind`, `severity`, `sprint` and `move`, the
+  state and the buttons are copy keyed by the card's kind, target and enums; the PM's `title`, `body` and note are shown
+  as plain text (`textContent`, `dir="auto"`), never markdown or HTML, with a line saying the PM wrote them. A text over
+  280 characters or six lines starts folded behind a control that names its length. The confirm button names the action
+  («Да, создать задачу»); a `console` card has none; a member sees the card without buttons.
+- **The chip never moves.** It attaches only while the field is empty, to the newest open proposal on screen whose
+  `confirmWith` is `word`. When another card becomes the newest open one, or this one closes, the chip goes, a line says
+  so if the owner has typed, and no chip is attached for the newer card until the field is empty again. A send carries
+  `confirms` only with the chip and `isChatConfirmBody`; anything else is an ordinary message.
+- **A refused confirmation stores nothing on screen either**: no "not sent" row, the text stays in the field with the
+  reason, and the card is read again (or marked expired at once on `chat-action-expired`). A raced write
+  (`chat-action-conflict`) keeps the row and Retry, with the same card.
+- **Expiry needs no read**: an open proposal shows `expired` at `expiresAt` by the client's clock, one timer for the
+  soonest one.
+
 ## References
 
 - Architect note and PM grooming on #17 (2026-11-30); ADR 0001 d.11–12, ADR 0006 Phase 4, ADR 0008, ADR 0010.

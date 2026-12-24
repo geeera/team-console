@@ -220,6 +220,14 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   `note` headed with the authorising message id. Message, transition, effect and audit rows are one batch; a replayed
   `clientKey` answers the stored outcome. Cards reach the console on their reply (`ChatMessageDto.action`) and, once
   `ChatStatusDto.actionsChangedAt` moves, through `GET …/chat/actions?changedSince=`. Audit rows and logs carry ids only.
+  Console (slice 2b): `ChatStore` reads the changed cards once `actionsChangedAt` passes the newest card it holds (paged,
+  inclusive bound) and patches them onto their messages, turns an open proposal `expired` at `expiresAt` by one timer, and
+  taps through `tap(id, confirm|dismiss)`; `ChatActionCard` (projected under the PM reply) words every field from kind,
+  target and enums (`chatActionFieldsOf`), shows the PM's text by `textContent` with `dir="auto"`, folds a long one with
+  its length, offers a yes naming the action only for `confirmWith: 'word'` and the owner, and moves focus to its state
+  line after an answer; `SendMessage` attaches the «Подтверждаю: …» chip only over an empty field to the newest open
+  word card, never retargets it, and sends `confirms` only when `isChatConfirmBody` holds; a refused confirmation keeps
+  the text and leaves no "not sent" row. The problem slugs are mapped once in `chatFailureOf`.
   Console (slice 3, `CHAT_TAB_ENABLED = true`): `@console/entities/chat` (`ChatApi` — every answer through the
   contract guards; `chatFailureOf` maps the problem slugs once; `ChatStore`, provided by the thread: messages
   ascending by id, `older()` by `nextCursor`, the status polled with `pollWhileVisible` at the jobs cadence, the
