@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test';
-import { OWNER_ACCOUNT_ID } from '@shared/contracts';
+import { OWNER_ACCOUNT_ID, TEAM_CONFIG_SCHEMA } from '@shared/contracts';
 import { seedTrackerItem, seedTrackerProject } from '../../testing/tracker-kit';
+import { TeamConfigRepo } from '../team-config/team-config.repo';
 import { TaskCostRepo } from './task-cost.repo';
 
 // #1562: every job of a task or of a sprint's tasks, as the cost breakdown reads it.
@@ -96,6 +97,42 @@ describe('TaskCostRepo.factsOf', () => {
     });
     const unknown = { cost: null, usage: null, mainTokens: { input: null } };
     expect(jobs.slice(1)).toMatchObject([unknown, unknown]);
+  });
+
+  it('names each job’s model from the team configuration it ran under', async () => {
+    const { slug } = await seedTrackerProject();
+    const at = '2026-12-01T09:00:00.000Z';
+    for (const [index, model] of (['claude-sonnet-5', 'claude-opus-5-5'] as const).entries()) {
+      const saved = await new TeamConfigRepo(env.DB).save({
+        projectSlug: slug,
+        expectedRevision: index,
+        config: {
+          schema: TEAM_CONFIG_SCHEMA,
+          access: { source: 'subscription' },
+          roles: { dev: { model } },
+        },
+        diff: [{ path: 'roles.dev.model' }],
+        reason: null,
+        id: `01M6YSNJ0000000000TCRV000${String(index)}`,
+        at,
+        by: 'owner',
+        audit: {
+          accountId: OWNER_ACCOUNT_ID,
+          at,
+          actorKind: 'user',
+          actor: 'owner',
+          kind: 'team-config.changed',
+          target: slug,
+        },
+      });
+      expect(saved.kind).toBe('saved');
+      const id = await seedJob(slug, { kind: 'task', role: 'dev', payload: { items: [7] } });
+      await env.DB.prepare('UPDATE jobs SET team_config_revision = ?2 WHERE id = ?1')
+        .bind(id, index + 1)
+        .run();
+    }
+    const { jobs } = await new TaskCostRepo(env.DB).factsOf(slug, { item: 7 });
+    expect(jobs.map((job) => job.configuredModel)).toEqual(['claude-sonnet-5', 'claude-opus-5-5']);
   });
 
   it('reads the jobs of the tasks now in the sprint', async () => {

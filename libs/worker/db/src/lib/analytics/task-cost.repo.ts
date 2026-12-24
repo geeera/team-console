@@ -63,6 +63,12 @@ interface JobRow {
   cache_write: unknown;
 }
 
+interface RevisionRow {
+  project_slug: string;
+  revision: number;
+  config: string;
+}
+
 const countOf = (value: unknown): number | null =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
 const usdOf = (value: unknown): number | null =>
@@ -86,7 +92,7 @@ export class TaskCostRepo {
     const [targets, value] =
       'item' in selector ? [TARGETS.item, selector.item] : [TARGETS.sprint, selector.sprint];
     const slugs = JSON.stringify([slug]);
-    const [jobs, titles, project, revisions] = await this.db.batch<Record<string, unknown>>([
+    const [jobs, titles, project] = await this.db.batch<Record<string, unknown>>([
       this.db
         .prepare(
           `WITH ${LINKS_CTE}, ${targets},
@@ -115,21 +121,11 @@ export class TaskCostRepo {
         )
         .bind(slugs, value, slug),
       this.db.prepare(`SELECT access_source, key_prefix FROM projects WHERE slug = ?1`).bind(slug),
-      this.db
-        .prepare(
-          `SELECT project_slug, revision, config FROM team_config_revisions
-            WHERE project_slug = ?1 AND revision IN (
-              SELECT DISTINCT team_config_revision FROM jobs
-               WHERE project_slug = ?1 AND team_config_revision IS NOT NULL)`,
-        )
-        .bind(slug),
     ]);
+    const jobRows = (jobs?.results ?? []) as unknown as JobRow[];
     const row = project?.results[0] as { access_source: string; key_prefix: string | null } | undefined;
     const accessSource: AccessSource = row?.access_source === 'api_key' ? 'api_key' : 'subscription';
-    const models = modelResolver(
-      (revisions?.results ?? []) as unknown as { project_slug: string; revision: number; config: string }[],
-      { [slug]: accessSource },
-    );
+    const models = modelResolver(await this.revisionsOf(slug, jobRows), { [slug]: accessSource });
     return {
       accessSource,
       keyPrefix: row?.key_prefix ?? null,
@@ -139,7 +135,7 @@ export class TaskCostRepo {
           item.title,
         ]),
       ),
-      jobs: ((jobs?.results ?? []) as unknown as JobRow[]).flatMap((job): TaskCostJob[] =>
+      jobs: jobRows.flatMap((job): TaskCostJob[] =>
         isJobState(job.state)
           ? [
               {
@@ -165,6 +161,22 @@ export class TaskCostRepo {
           : [],
       ),
     };
+  }
+
+  /** Only the revisions these jobs ran under: a project's history of them grows without end. */
+  private async revisionsOf(slug: string, jobs: readonly JobRow[]): Promise<RevisionRow[]> {
+    const revisions = [...new Set(jobs.flatMap((job) => job.team_config_revision ?? []))];
+    if (revisions.length === 0) {
+      return [];
+    }
+    const { results } = await this.db
+      .prepare(
+        `SELECT project_slug, revision, config FROM team_config_revisions
+          WHERE project_slug = ?1 AND revision IN (SELECT value FROM json_each(?2))`,
+      )
+      .bind(slug, JSON.stringify(revisions))
+      .all<RevisionRow>();
+    return results;
   }
 }
 
