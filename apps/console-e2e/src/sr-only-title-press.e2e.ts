@@ -59,11 +59,9 @@ test('Settings: the first mouse press after arrival turns push on, the focused t
   // Soft, so a regression of the directive itself is named and the press below still shows its effect.
   await expect.soft(title(page)).toHaveClass(/\btc-sr-only\b/);
   const enable = off.getByRole('button', { name: ru('push.enable') });
-  // Since #1531 the Connections group comes first and Turn on sits below the 390 × 844 fold (#1534: the placement
-  // itself is an owner decision, left as is) — scroll to it once, the way a user would, before the held press.
-  await enable.scrollIntoViewIfNeeded();
-  const scrollY = await page.evaluate(() => window.scrollY);
-  await expectPressable(page, enable, scrollY);
+  // #1544: «Это устройство» renders first on the phone, so Turn on is inside the 390 × 844 fold already — no scroll
+  // needed before the held press (contrast the pre-#1544 version of this spec, which had to scroll to it).
+  await expectPressable(page, enable);
 
   await heldMousePress(page, enable);
 

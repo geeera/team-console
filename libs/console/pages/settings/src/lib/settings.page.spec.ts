@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ApplicationInitStatus, ErrorHandler } from '@angular/core';
+import { BreakpointObserver, type BreakpointState } from '@angular/cdk/layout';
+import { ApplicationInitStatus, ErrorHandler, type Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -24,6 +25,7 @@ import {
 } from '@console/shared/i18n';
 import { signal } from '@angular/core';
 import { pickSelectOption, selectLabelOf, selectOptionsOf, selectValueOf } from '@console/shared/ui/testing';
+import { BehaviorSubject } from 'rxjs';
 import { settingsRoutes } from './settings.routes';
 
 const CONNECTED = {
@@ -66,6 +68,7 @@ describe('SettingsPage', () => {
       connection = CONNECTED as object,
       environment = DEV_STATUS as object | number,
       copyLoader = undefined as (() => Promise<EnvironmentCopyChunks>) | undefined,
+      extraProviders = [] as Provider[],
     } = {},
   ): Promise<void> {
     TestBed.configureTestingModule({
@@ -80,6 +83,7 @@ describe('SettingsPage', () => {
         { provide: LANGUAGE_STORAGE, useValue: languageStorage },
         { provide: ErrorHandler, useValue: { handleError } },
         ...(copyLoader === undefined ? [] : [{ provide: ENVIRONMENT_COPY_LOADER, useValue: copyLoader }]),
+        ...extraProviders,
       ],
     });
     await TestBed.inject(ApplicationInitStatus).donePromise;
@@ -139,6 +143,33 @@ describe('SettingsPage', () => {
     // #1534: the card's own heading nests under the item's kicker (h3), rather than sitting beside it.
     expect(text('[data-testid="gh-connected"] h4')).toBe('Подключено как geeera');
     expect(text('[data-testid="app-built-at"]')).toBe('2026-09-29T10:00:00.000Z');
+  });
+
+  it('moves the two groups instead of recreating them when the viewport crosses the phone breakpoint (#1544 rework)', async () => {
+    const state = new BehaviorSubject<BreakpointState>({ matches: false, breakpoints: {} });
+    const observe = vi.fn(() => state.asObservable());
+    await open('/settings', {
+      extraProviders: [
+        { provide: BreakpointObserver, useValue: { isMatched: () => state.value.matches, observe } },
+      ],
+    });
+
+    const groupOrder = (): string[] =>
+      Array.from(
+        root().querySelectorAll('[data-testid="connections-group"], [data-testid="device-group"]'),
+      ).map((el) => el.getAttribute('data-testid') ?? '');
+    expect(groupOrder()).toEqual(['connections-group', 'device-group']);
+    // The GitHub card renders only inside the connections group — a stable handle on that view.
+    const connectionsCard = root().querySelector('[data-testid="gh-connected"]');
+    const deviceGroup = root().querySelector('[data-testid="device-group"]');
+
+    state.next({ matches: true, breakpoints: {} });
+    await settle();
+
+    expect(groupOrder()).toEqual(['device-group', 'connections-group']);
+    // Still the same nodes — `@for`/`track` moved the existing views, it did not destroy and recreate them.
+    expect(root().querySelector('[data-testid="gh-connected"]')).toBe(connectionsCard);
+    expect(root().querySelector('[data-testid="device-group"]')).toBe(deviceGroup);
   });
 
   it('gives a page-sized title only to a group of two or more rows, and says "this device only" once', async () => {
