@@ -1,6 +1,9 @@
 import { Hono } from 'hono';
 import {
   CHAT_ACTIONS_PAGE_MAX,
+  CHAT_ACTIONS_PER_JOB,
+  CHAT_ACTIONS_PER_MESSAGE,
+  CHAT_REPLIES_PER_JOB,
   OWNER_USER_ID,
   chatActionConfirmPathOf,
   chatActionTierOf,
@@ -247,10 +250,10 @@ async function propose(c: Context, github: ApiGitHub, pushOptions: NoticePushOpt
     return message;
   }
   const counts = await actions.countsOf(message.id, job.id);
-  if (counts.message >= 3) return chatActionCap(c, 'message');
-  if (counts.job >= 5) return chatActionCap(c, 'job');
+  if (counts.message >= CHAT_ACTIONS_PER_MESSAGE) return chatActionCap(c, 'message');
+  if (counts.job >= CHAT_ACTIONS_PER_JOB) return chatActionCap(c, 'job');
   const messages = new ChatMessagesRepo(c.env.DB);
-  if ((await messages.replyCountOf(job.id)) >= 5) {
+  if ((await messages.replyCountOf(job.id)) >= CHAT_REPLIES_PER_JOB) {
     return problem(c, {
       type: 'chat-reply-cap',
       title: 'Conflict',
@@ -263,7 +266,7 @@ async function propose(c: Context, github: ApiGitHub, pushOptions: NoticePushOpt
     return problem(c, { type: 'item-not-found', title: 'Item not found', status: 404 });
   }
   if (item !== null && item.version !== input.binding.version) {
-    return chatActionStale(c);
+    return (await racedReplay(c, project, input, job.id)) ?? chatActionStale(c);
   }
   const isApproved = item !== null && item.approvedAt !== null;
   if (input.kind === 'item.edit' && isApproved && input.text !== null) {
@@ -385,8 +388,10 @@ async function propose(c: Context, github: ApiGitHub, pushOptions: NoticePushOpt
     }
     return answer;
   }
-  if (outcome === 'stale') return chatActionStale(c);
-  if (outcome === 'lost-race') return chatActionConflict(c);
+  if (outcome !== 'ok') {
+    const winner = await racedReplay(c, project, input, job.id);
+    return winner ?? (outcome === 'stale' ? chatActionStale(c) : chatActionConflict(c));
+  }
 
   const stored = await actions.find(project.slug, id);
   if (stored === null) {
@@ -410,6 +415,25 @@ async function propose(c: Context, github: ApiGitHub, pushOptions: NoticePushOpt
     }),
   );
   return c.json(dtoOf(project, stored), 201);
+}
+
+/**
+ * The stored action of a concurrent request with the same key, or `null`. A run bumps its item's version, so the loser
+ * of such a race sees a moved item before it sees the key: the first receipt answers it, never «stale».
+ */
+async function racedReplay(
+  c: Context,
+  project: TrackerProject,
+  input: ChatActionInput,
+  jobId: string,
+): Promise<Response | null> {
+  const winner = await new ChatActionsRepo(c.env.DB).findByClientKey(project.slug, input.clientKey);
+  return winner !== null &&
+    winner.jobId === jobId &&
+    winner.authorisedByMessageId === input.authorisedBy &&
+    isSameAction(winner, input)
+    ? replayed(c, dtoOf(project, winner))
+    : null;
 }
 
 /** What a refused action batch answers, read from the guard that refused it; `null` for any other failure. */
@@ -436,13 +460,9 @@ async function refusedProposal(
       });
     case 'open-conflict':
       return chatActionConflict(c);
-    case 'replaced': {
+    case 'replaced':
       // A concurrent request with the same key won the INSERT: it answers, this one wrote nothing.
-      const winner = await new ChatActionsRepo(c.env.DB).findByClientKey(project.slug, input.clientKey);
-      return winner !== null && winner.jobId === jobId && isSameAction(winner, input)
-        ? replayed(c, dtoOf(project, winner))
-        : chatActionConflict(c);
-    }
+      return (await racedReplay(c, project, input, jobId)) ?? chatActionConflict(c);
     case 'state':
     case null:
       break;
@@ -494,8 +514,15 @@ export function confirmerOf(c: Context): string {
   return identity.kind === 'user' && identity.userId !== null ? identity.userId : OWNER_USER_ID;
 }
 
-/** Ends an open proposal `stale` (the binding no longer holds) and answers 409, nothing else written (d.11). */
-async function staleAnswer(c: Context, project: TrackerProject, record: ChatActionRecord): Promise<Response> {
+/**
+ * Ends an open proposal `stale` (the binding no longer holds) and answers 409, nothing else written (d.11). When the
+ * row is not open any more, a concurrent confirmation or dismissal moved it (a run bumps the item's version): `lost`.
+ */
+async function staleOutcome(
+  c: Context,
+  project: TrackerProject,
+  record: ChatActionRecord,
+): Promise<ConfirmOutcome> {
   const at = new Date().toISOString();
   await c.env.DB.batch(
     new ChatActionsRepo(c.env.DB).endStatements(
@@ -510,7 +537,8 @@ async function staleAnswer(c: Context, project: TrackerProject, record: ChatActi
       }),
     ),
   );
-  return chatActionStale(c);
+  const now = await new ChatActionsRepo(c.env.DB).find(project.slug, record.id);
+  return now?.state === 'stale' ? { kind: 'refused', response: chatActionStale(c) } : { kind: 'lost' };
 }
 
 /**
@@ -526,7 +554,8 @@ async function runConfirmation(
   const { project, record } = confirmation;
   const now = new Date();
   if (record.state !== 'proposed') {
-    return { kind: 'refused', response: chatActionEnded(c, record.state) };
+    // Ended before, or by a concurrent request: the caller answers the replay or the state it holds.
+    return { kind: 'lost' };
   }
   if (isExpired(record, now)) {
     return { kind: 'refused', response: chatActionExpired(c) };
@@ -536,7 +565,7 @@ async function runConfirmation(
   }
   const item = await targetItemOf(c, project, record.target);
   if (item === 'missing' || (item !== null && item.version !== record.binding.version)) {
-    return { kind: 'refused', response: await staleAnswer(c, project, record) };
+    return staleOutcome(c, project, record);
   }
   const at = now.toISOString();
   const effect = await chatActionEffectOf(c, {
@@ -609,7 +638,7 @@ async function runConfirmation(
     throw error;
   }
   if (outcome === 'stale') {
-    return { kind: 'refused', response: await staleAnswer(c, project, record) };
+    return staleOutcome(c, project, record);
   }
   if (outcome === 'lost-race') {
     return { kind: 'refused', response: chatActionConflict(c) };

@@ -458,6 +458,21 @@ describe('a replay runs nothing twice', () => {
     expect(again.headers.get('Idempotent-Replayed')).toBe('true');
   });
 
+  it('answers a raced retry of an edit with the first receipt, never as stale', async () => {
+    const project = await seedTrackerProject();
+    const item = await seededItem(project);
+    const turn = await seedChatTurn(project, `Переименуй ${item.key}: Экспорт`);
+    const body = actionBody(turn, {
+      kind: 'item.edit',
+      target: { item: item.number },
+      binding: { version: item.version },
+      text: { title: 'Экспорт' },
+    });
+    const responses = await Promise.all([0, 1, 2, 3].map(() => sendAction(project, turn, body)));
+    expect(responses.map((response) => response.status).sort()).toEqual([200, 200, 200, 201]);
+    expect((await itemOf(project, item.number)).version).toBe(item.version + 1);
+  });
+
   it('refuses a clientKey reused for another action (422 chat-key-reused)', async () => {
     const project = await seedTrackerProject();
     const turn = await seedChatTurn(project, 'Заведи задачу');
@@ -630,6 +645,44 @@ describe('the owner taps a card', () => {
     const audits = await auditsOf(action.id);
     expect(audits.filter((row) => row.kind === 'chat.action-executed')).toHaveLength(1);
     expect(audits.at(-1)?.details).toMatchObject({ via: 'tap', message: action.authorisedBy });
+  });
+
+  it('runs an edit once under concurrent taps or sends: the losers answer the run, not a stale card', async () => {
+    const editProposal = async (): Promise<{
+      project: SeededProject;
+      item: ItemDto;
+      action: ChatActionDto;
+    }> => {
+      const project = await seedTrackerProject();
+      const item = await seededItem(project);
+      const turn = await seedChatTurn(project, 'Что с названием?');
+      const action = await written(
+        project,
+        turn,
+        actionBody(turn, {
+          kind: 'item.edit',
+          target: { item: item.number },
+          binding: { version: item.version },
+          text: { title: 'Экспорт' },
+        }),
+      );
+      expect(action.state).toBe('proposed');
+      return { project, item, action };
+    };
+    const tapped = await editProposal();
+    const taps = await Promise.all(
+      [0, 1, 2].map(() => send('POST', confirmPath(tapped.project, tapped.action.id), {})),
+    );
+    expect(taps.map((response) => response.status)).toEqual([200, 200, 200]);
+    expect((await itemOf(tapped.project, tapped.item.number)).version).toBe(tapped.item.version + 1);
+
+    const said = await editProposal();
+    const body = { body: 'да', clientKey: newKey().slice(0, 60), confirms: said.action.id };
+    const sends = await Promise.all(
+      [0, 1, 2].map(() => send('POST', `${P}/${said.project.slug}/chat`, body)),
+    );
+    expect(sends.map((response) => response.status).sort()).toEqual([200, 200, 201]);
+    expect((await itemOf(said.project, said.item.number)).version).toBe(said.item.version + 1);
   });
 
   it('dismisses an open card; a confirmed one cannot be dismissed', async () => {
