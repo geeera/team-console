@@ -86,6 +86,7 @@ describe('toolControlsOf', () => {
       '.claude/product-team/scripts/chat thread …',
       '.claude/product-team/scripts/chat progress',
       '.claude/product-team/scripts/chat reply --body-file -',
+      '.claude/product-team/scripts/chat act --body-file -',
       '.claude/product-team/scripts/backlog show …',
       '.claude/product-team/scripts/backlog list …',
     ]);
@@ -103,15 +104,21 @@ describe('toolControlsOf', () => {
 
 /**
  * The CLI's reading of the allow-list (ADR 0011 d.12, checked against CLI 2.1.325): a rule without `:*` admits its
- * command exactly, a `:*` rule adds arguments but no chained, piped or redirected part, and the one command with a
- * here-document is admitted only with a quoted word, which expands nothing.
+ * command exactly, a `:*` rule adds arguments but no chained, piped or redirected part, and a body-file command is
+ * admitted with a here-document only under its quoted word, which expands nothing.
  */
+const HERE_DOC_WORDS: Readonly<Record<string, string>> = {
+  '.claude/product-team/scripts/chat reply --body-file -': 'REPLY',
+  '.claude/product-team/scripts/chat act --body-file -': 'ACTION',
+};
+
 function isAdmittedBy(rules: readonly AllowedCommand[], command: string): boolean {
   return rules.some(
     (rule) =>
       command === rule.command ||
       (rule.anyArguments === true && command.startsWith(`${rule.command} `) && !/[;|&<>$`]/.test(command)) ||
-      command === `${rule.command} <<'REPLY'`,
+      (Object.hasOwn(HERE_DOC_WORDS, rule.command) &&
+        command === `${rule.command} <<'${HERE_DOC_WORDS[rule.command] ?? ''}'`),
   );
 }
 
@@ -152,14 +159,15 @@ describe('the exact chat commands (ADR 0011 d.12)', () => {
     `${command} || env`,
     `${command} > /tmp/out`,
     `${command} < /tmp/reply.md`,
-    `${command} <<REPLY`,
+    `${command} <<${HERE_DOC_WORDS[command] ?? 'REPLY'}`,
+    `${command} <<'EOF'`,
     `${command} $(env)`,
   ];
 
   it('admits each body-file command exactly, with a quoted here-document only', () => {
     for (const { command } of bodyFileRules) {
       expect(isAdmittedBy(allowed, command)).toBe(true);
-      expect(isAdmittedBy(allowed, `${command} <<'REPLY'`)).toBe(true);
+      expect(isAdmittedBy(allowed, `${command} <<'${HERE_DOC_WORDS[command] ?? ''}'`)).toBe(true);
     }
   });
 
@@ -200,11 +208,12 @@ describe('the vendored pm-chat skill against the chat allow-list (#1553)', () =>
     expect(named.filter((command) => !isNamed(command))).toEqual([]);
   });
 
-  it('has a use for every command the runner allows, and sends the reply through a quoted here-document', () => {
+  it('has a use for every command the runner allows, and sends the reply and the action through quoted here-documents', () => {
     for (const { command } of allowed) {
       expect(named.some((used) => used.startsWith(command))).toBe(true);
     }
     expect(named).toContain(".claude/product-team/scripts/chat reply --body-file - <<'REPLY'");
+    expect(named).toContain(".claude/product-team/scripts/chat act --body-file - <<'ACTION'");
   });
 });
 

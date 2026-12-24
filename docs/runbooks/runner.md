@@ -585,7 +585,8 @@ repository's own `.claude/settings.json` `permissions` do not apply to a job. Th
 project settings stays as the first line.
 
 **A chat job's tools (#1553).** A `chat` job starts with `--permission-mode dontAsk`, may run only the plugin
-commands its skill uses (`chat unanswered|thread|progress`, `chat reply --body-file -`, `backlog show|list`) and the CLI's
+commands its skill uses (`chat unanswered|thread|progress`, `chat reply --body-file -`, `chat act --body-file -`,
+`backlog show|list`) and the CLI's
 built-in read-only commands inside its clone, and has only the Bash
 and Read tools (`--tools Bash,Read`): no subagents, no web, no messages to other sessions, no schedules. It loads no user settings either
 (`--setting-sources ''`), because a permission rule there would add to that list. The job's `--settings` file (effort,
