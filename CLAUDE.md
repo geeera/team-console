@@ -245,8 +245,9 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   taps through `tap(id, confirm|dismiss)`; `ChatActionCard` (projected under the PM reply) words every field from kind,
   target and enums (`chatActionFieldsOf`), shows the PM's text by `textContent` with `dir="auto"`, folds a long one with
   its length, offers a yes naming the action only for `confirmWith: 'word'` and the owner, and moves focus to its state
-  line after an answer; its 600 ms tap guard holds back only a pointer tap on an unfocused button of a card that just
-  moved, never a click with `detail` 0 (Enter, Space, a screen reader's click), and at most one per arming (slice 2c);
+  line after an answer; its 600 ms tap guard holds back every click whose pointer went down while the card was unsettled,
+  unless the button had focus before the card last moved, and never a click with `detail` 0 (Enter, Space, a screen
+  reader's click; slice 2c);
   `SendMessage` attaches the «Подтверждаю: … «title»» chip by itself only over an empty field to
   the newest open word card it understands and only until a chip has gone (then only `attachChip` from the card's own
   «Ответить «да» в поле сообщения», PR #1590), never retargets it, re-checks it at send, and sends `confirms` only when

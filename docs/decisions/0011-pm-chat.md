@@ -218,19 +218,22 @@ design more strictly, or a condition of the approval adds to it:
   export, no", a later line) leaves a card, whatever its words. A new item's or edit's text with a comma or a second
   line is a card too, and so is «Перенеси TC-12 в бэклог, позже», which ran before.
 - **A second order inside the clause is a card** (QA on PR #1590): a word joined by «и», «а», "and" or "plus" starts
-  one when it is a verb the chat knows to order with (the work words plus a short list such as «закрой», «удали»,
+  one when it is a verb the chat knows to order with (the work words plus a short list such as «удали», «отмени»,
   `close`, `delete`, `merge`) or, in Russian, has an imperative's ending (`-й` but not an adjective's `-ый`/`-ий`,
-  `-ь`, `-йте`, `-ьте`, `-ите`); «затем», «также», "then" and "also" start one anywhere. «Импорт и экспорт» in a title
+  `-ь`, `-йте`, `-ьте`, `-ите`), which is what catches «закрой» (it is not in the list); «затем», «также», "then" and "also" start one anywhere. «Импорт и экспорт» in a title
   still runs; a noun with such an ending («и роль») is a card, since in doubt a card costs only a tap.
 - **Only narrower.** Every phrase in the spec tables and these, across every kind, key and action shape, was judged by
   the slice 2b and 2c code side by side: nothing that was a card runs now. Left as before, and bounded by RR30: an
   alternative inside the clause with no punctuation and no order verb ("Create a task about export or not", "Rename
   TC-12 to Export or Import") still runs.
 - **The tap guard holds back pointer taps alone** (QA on PR #1590): it swallowed Enter, Space and screen-reader
-  activation for 600 ms, silently. A click is held back only when a primary mouse, touch or pen pointer went down on a
-  button that did not have focus while the card was unsettled, the click reports a click count (`detail` above 0:
-  Enter, Space and pointer-less assistive clicks report 0 in Chrome, Firefox and Safari), and no tap has been held back
-  since the card last moved; so an assistive tool that does send a full pointer sequence is held back at most once.
+  activation for 600 ms, silently. A click is held back when a mouse, touch or pen pointer went down on the button
+  while the card was unsettled, every such click and not the first alone (SECURITY on PR #1600), a fast double tap
+  and a press that lifts after the guard included. A click with `detail` 0 always passes: Enter, Space and
+  pointer-less assistive clicks report no click count in Chrome, Firefox and Safari. A pointer on a button that had
+  focus already when the card last appeared or moved passes too; focus gained since proves nothing, a tap gives it.
+  Left: an assistive tool that sends a full pointer sequence on a button it has not focused before the card moved is
+  held back until the guard is over.
 - **The runner allows `chat act --body-file -`** (plugin 0.14.0, vendored in this slice): exact, like `chat reply`; no
   other argument or path, no chain to a command that is not allowed, no redirect to a file. The CLI judges each part of
   a pipe on its own, so text from a read-only command inside the clone (`cat`, `echo`, `< file`) and a here-document
