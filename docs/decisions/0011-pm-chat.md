@@ -112,9 +112,9 @@ design more strictly, or a condition of the approval adds to it:
   and «задачу» for a new item; a verb and the item's own key for an edit, with a field named («описание TC-12») unless
   the verb is itself about text («переименуй»), since «исправь TC-12» may mean the defect in the product; a verb, the
   key and its place right after it («в спринт 2», «в начало очереди», «выше», "to the top"), ending the clause, for a
-  plan. What may follow the object is closed too (SECURITY's Low residuals on PR #1583): the end of the line, `:`, `,`
-  or `.`, and for a new item «про»|«о»|«на тему»|`about`|`for`|`to`, for an edit «на»|`to` after a field and «в»|`to`
-  after a rename — so «задачу в Jira», "a task list", "a feature branch", "TC-12 in Rust", "TC-12's endpoint" and
+  plan. What may follow the object is closed too (SECURITY's Low residuals on PR #1583): the end of the line, `:`, `,`,
+  `.` or a dash, and for a new item «про»|«о»|«на тему»|`about`|`for`|`to`, for an edit how the text should change
+  («короче», `shorter`), «на»|`to` after a field and «в»|`to` after a rename — so «задачу в Jira», "a task list", "a feature branch", "TC-12 in Rust", "TC-12's endpoint" and
   "TC-12 demo at the top of the hour" order nothing. Verbs that also start questions or other orders («уточни», «добавь»,
   `update`, `change`, `add`) are not in the list, and a message with a question mark orders nothing. Whatever does not
   fit is a card, which costs the owner one tap.

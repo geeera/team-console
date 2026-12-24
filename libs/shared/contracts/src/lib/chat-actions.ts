@@ -142,17 +142,20 @@ const ITEM_NOUN = /^ (?:the )?(?:задачу|задачи|задаче|зада
  * "TC-12 in Rust" order something else. The end of the line or a `:`/`,`/`.` always may; then, per kind, a few words
  * that start the order's own detail. Anything else is a card: a missed order costs a tap, a misread one runs.
  */
-const ORDER_END = /^(?:$|[:.,])/u;
+const ORDER_END = /^(?:$|[:.,]| [—–-] )/u;
 const AFTER_NEW_ITEM = /^ (?:про|о|об|на тему|чтобы|about|for|to)(?: |$)/u;
 const AFTER_EDITED_FIELD = /^ (?:на|to)(?: |$)/u;
 const AFTER_RENAMED_ITEM = /^ (?:в|to)(?: |$)/u;
+/** How the text should change, for an edit that names no new value: «перепиши TC-12 короче», "rewrite TC-12 shorter". */
+const AFTER_EDITED_TEXT =
+  /^ (?:короче|понятнее|проще|яснее|подробнее|покороче|shorter|clearer|simpler|more clearly|in plain words)(?=$|[.,;:!])/u;
 /** The place of a plan, right after the key and ending its clause: «в спринт 2», «в начало очереди», "to the top". */
 const PLAN_PLACE = new RegExp(
   [
     '^ (?:',
     'в (?:(?:следующий|текущий|этот|новый) )?спринт(?: \\d+)?|из спринта|в бэклог|',
     'в (?:начало|конец)(?: очереди)?|наверх|вверх|вниз|выше|ниже|',
-    '(?:to|into) (?:the )?(?:(?:next|current|this|new) )?sprint(?: \\d+)?|out of (?:the )?sprint|',
+    '(?:to|into|for) (?:the )?(?:(?:next|current|this|new) )?sprint(?: \\d+)?|out of (?:the )?sprint|',
     '(?:to|into) (?:the )?backlog|to the (?:top|bottom|front|end)(?: of the (?:queue|backlog))?|',
     'up|down|higher|lower|first',
     ')(?=$|[.,;:!])',
@@ -184,9 +187,10 @@ function afterItemKey(rest: string, key: string): string | null {
  * The verb of `body` when the message orders exactly `kind`, or `null`, which means a card the owner confirms. The
  * order is the start of the first line, in one of these shapes, and a message with a question mark never is one:
  *
- * - `item.create`: verb + «задачу»|`task`…, then the end, `:`/`,`/`.` or «про»|`about`… (never «в Jira», "list");
+ * - `item.create`: verb + «задачу»|`task`…, then the end, `:`/`,`/`.`/a dash or «про»|`about`… (never «в Jira», "list");
  * - `item.edit`: verb + the item's key, for a verb that is about text, or any edit verb + a field + the key; then the
- *   end or `:`/`,`/`.`, «на»|`to` after a field («заголовок TC-12 на …») and «в»|`to` after a rename;
+ *   end, `:`/`,`/`.`/a dash, how the text should change («короче»), «на»|`to` after a field («заголовок TC-12 на …»)
+ *   and «в»|`to` after a rename;
  * - `item.plan`: verb + the key + its place right after it («в спринт 2», «выше», "to the top"), ending the clause.
  *
  * The key is therefore the order's own object, never one in quoted or pasted text. `comment.note` always gets a card.
@@ -224,6 +228,7 @@ export function workWordOf(kind: ChatActionKind, body: string, itemKey: string |
   }
   const isOrderEnd =
     ORDER_END.test(tail) ||
+    AFTER_EDITED_TEXT.test(tail) ||
     (field !== '' && AFTER_EDITED_FIELD.test(tail)) ||
     (RENAME_WORDS.includes(word) && AFTER_RENAMED_ITEM.test(tail));
   return isOrderEnd ? word : null;

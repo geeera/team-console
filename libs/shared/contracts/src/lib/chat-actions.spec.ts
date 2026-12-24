@@ -144,6 +144,41 @@ describe('the work word judge (d.8)', () => {
     expect(workWordOf('item.plan', body, 'TC-12')).toBeNull();
   });
 
+  // QA's natural orders on PR 1583 (review 6497399299), with the elided text written out; «Create a new feature …»
+  // is not among them any more, since "a feature branch" is now a card.
+  it.each([
+    ['item.create', 'Заведи задачу: экспорт в CSV'],
+    ['item.create', 'Заведи задачу про экспорт в CSV'],
+    ['item.create', 'Создай баг: не работает вход'],
+    ['item.create', 'Заведите новую задачу про экспорт'],
+    ['item.create', 'Создай задачи: экспорт и импорт'],
+    ['item.create', 'Create a task: export the board'],
+    ['item.create', 'Create task to export the board'],
+    ['item.create', 'Заведи задачу — экспорт в CSV'],
+    ['item.edit', 'Переименуй TC-12 в «Экспорт»'],
+    ['item.edit', 'Переименуй задачу TC-12 в «Экспорт»'],
+    ['item.edit', 'ПЕРЕИМЕНУЙ tc-12: Экспорт'],
+    ['item.edit', 'Исправь заголовок TC-12: Экспорт в CSV'],
+    ['item.edit', 'Исправь опечатку в TC-12'],
+    ['item.edit', 'Перепиши описание TC-12 короче'],
+    ['item.edit', 'Измени описание задачи TC-12'],
+    ['item.edit', 'Rename TC-12 to Export'],
+    ['item.edit', 'Edit the title of TC-12 to Export'],
+    ['item.edit', 'Edit the description of TC-12'],
+    ['item.edit', 'Rewrite TC-12 shorter'],
+    ['item.plan', 'Перенеси TC-12 в спринт 3'],
+    ['item.plan', 'Поставь TC-12 в спринт 3'],
+    ['item.plan', 'Подними TC-12 в начало очереди'],
+    ['item.plan', 'Подними TC-12 выше'],
+    ['item.plan', 'Перенеси задачу TC-12 в бэклог'],
+    ['item.plan', 'Move TC-12 to sprint 2'],
+    ['item.plan', 'Move TC-12 up'],
+    ['item.plan', 'Schedule TC-12 for sprint 4'],
+    ['item.plan', 'Prioritise TC-12 to the top'],
+  ] as const)('keeps the natural order %s %j', (kind, body) => {
+    expect(workWordOf(kind, body, kind === 'item.create' ? null : 'TC-12')).not.toBeNull();
+  });
+
   it('never asks for a note', () => {
     expect(workWordOf('comment.note', 'Заведи заметку на TC-12', 'TC-12')).toBeNull();
   });
