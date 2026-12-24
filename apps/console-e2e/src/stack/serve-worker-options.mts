@@ -13,6 +13,8 @@ export interface ServeWorkerOptions {
   readonly persistTo: string;
   /** `--var NAME:value` of `wrangler dev`: plain-text bindings over the config's `vars`. */
   readonly vars: Readonly<Record<string, string>>;
+  /** Bindings to a local R2 bucket each; the deployed Worker has none until the owner switches files on (#1555). */
+  readonly r2Buckets?: readonly string[];
 }
 
 /** The environment variable that carries the options, so the run's throwaway keys never sit in a process list. */
@@ -36,6 +38,7 @@ function isServeWorkerOptions(value: unknown): value is ServeWorkerOptions {
   }
   const options = value as Record<string, unknown>;
   const vars = options['vars'];
+  const r2Buckets = options['r2Buckets'];
   return (
     isNonEmptyString(options['config']) &&
     (options['env'] === undefined || isNonEmptyString(options['env'])) &&
@@ -46,7 +49,8 @@ function isServeWorkerOptions(value: unknown): value is ServeWorkerOptions {
     typeof vars === 'object' &&
     vars !== null &&
     !Array.isArray(vars) &&
-    Object.values(vars).every((entry) => typeof entry === 'string')
+    Object.values(vars).every((entry) => typeof entry === 'string') &&
+    (r2Buckets === undefined || (Array.isArray(r2Buckets) && r2Buckets.every(isNonEmptyString)))
   );
 }
 

@@ -18,7 +18,7 @@
   </tc-state-block>
   } @else {
   <!-- Keyed by the address: the next file is a new element, never the old picture under a new name. -->
-  @for (address of [src()]; track address) { @if (isImage()) { @if (!loaded()) {
+  @for (stage of stages(); track stage.src) { @if (isImage()) { @if (!loaded()) {
   <div
     class="viewer__skeleton"
     role="img"
@@ -33,7 +33,7 @@
     data-testid="attachment-image"
     [class.viewer__img--zoomed]="zoomed()"
     [class.viewer__img--pending]="!loaded()"
-    [src]="address"
+    [src]="stage.src"
     [alt]="current()?.name ?? ''"
     (load)="loaded.set(true)"
     (error)="onFailed()"
@@ -46,7 +46,7 @@
     playsinline
     preload="none"
     data-testid="attachment-video"
-    [src]="address"
+    [src]="stage.src"
     [attr.aria-label]="current()?.name"
     (error)="onFailed()"
   ></video>

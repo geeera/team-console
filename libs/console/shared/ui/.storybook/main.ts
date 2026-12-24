@@ -77,12 +77,20 @@ const config: StorybookConfig = {
     '../../../features/answer-question/src/**/*.stories.ts',
     // «По очереди»: the queue's card, stamp, leave question and end screens (#1323 slice 3).
     '../../../widgets/answer-queue/src/**/*.stories.ts',
+    // Attached files (#1555): the control and its rows, the grid of a sent message, the viewer.
+    '../../../entities/attachment/src/**/*.stories.ts',
+    '../../../features/attachment-viewer/src/**/*.stories.ts',
     // The runner help's views (#1552).
     '../../../widgets/runner-help/src/**/*.stories.ts',
   ],
   // One design render on the api's file route, so the preview and viewer stories show a real image (#277).
   staticDirs: [
     { from: './public', to: '/' },
+    // One picture on the content route of ten files (#1555), so the grid and the viewer show real images.
+    ...Array.from({ length: 10 }, (_, n) => ({
+      from: './attachment',
+      to: `/api/v1/projects/tc/attachments/01KD00000000000000000000${String(n + 1).padStart(2, '0')}`,
+    })),
     // The app's own font files, so stories and screenshots render the faces that ship (#375).
     { from: '../../../../../apps/console/public/fonts', to: '/fonts' },
   ],

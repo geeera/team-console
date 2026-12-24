@@ -2,6 +2,13 @@ import { ApplicationInitStatus, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import {
+  attachmentFailureOfKind,
+  attachmentFixture,
+  AttachmentsApi,
+  LIMITS_FIXTURE,
+  uploadFixture,
+} from '@console/entities/attachment';
+import {
   itemFixture,
   ItemsApi,
   type CreateQuickTaskInput,
@@ -43,7 +50,13 @@ const failed = (kind: TrackerFailure['kind'], field: string | null = null): Trac
   failure: { kind, field, retryAfter: null },
 });
 
-async function render(answers: TrackerWrite<ItemDto>[], sprints: () => TrackerSprintDto[] = () => SPRINTS) {
+const noFiles = { limits: async () => ({ ok: true, value: { enabled: false } }) };
+
+async function render(
+  answers: TrackerWrite<ItemDto>[],
+  sprints: () => TrackerSprintDto[] = () => SPRINTS,
+  files: object = noFiles,
+) {
   const calls: { input: CreateQuickTaskInput; key: string }[] = [];
   const sprintReads = { n: 0 };
   const close = vi.fn();
@@ -58,6 +71,7 @@ async function render(answers: TrackerWrite<ItemDto>[], sprints: () => TrackerSp
         provide: DIALOG_DATA,
         useValue: { projects: [PROJECT], slug: 'team-console', into: signal('') } satisfies QuickTaskData,
       },
+      { provide: AttachmentsApi, useValue: files },
       {
         provide: ItemsApi,
         useValue: {
@@ -246,5 +260,84 @@ describe('QuickTaskSheet (#107)', () => {
     await type('quick-task-title', '');
     await type('quick-task-body', ' ');
     expect(store.quickTaskDraft()).toBeUndefined();
+  });
+});
+
+describe('QuickTaskSheet with files (#1555)', () => {
+  const pick = async (root: HTMLElement, stable: () => Promise<void>): Promise<void> => {
+    const input = root.querySelector<HTMLInputElement>('[data-testid="attach-input"]');
+    if (input === null) throw new Error('no file input');
+    Object.defineProperty(input, 'files', { value: [new File(['x'], 'a.txt')], configurable: true });
+    input.dispatchEvent(new Event('change'));
+    await stable();
+    await stable();
+  };
+  const filesApi = () => ({
+    limits: async () => ({ ok: true, value: LIMITS_FIXTURE }),
+    create: async () => ({ ok: true, value: uploadFixture() }),
+    part: async (_s: string, _i: string, n: number) => ({ ok: true, value: { n, etag: 'e' } }),
+    complete: vi.fn(async (): Promise<unknown> => ({ ok: true, value: attachmentFixture() })),
+    remove: vi.fn(async () => ({ ok: true, value: null })),
+  });
+
+  it('shows no trace of files while they are off', async () => {
+    const { root } = await render([]);
+    expect(root.querySelector('[data-testid^="attach-"]')).toBeNull();
+  });
+
+  it('files the task with its files, which still needs a title', async () => {
+    const item = itemFixture({ number: 12, key: 'TC-12' });
+    const { root, calls, type, create, stable } = await render(
+      [{ ok: true, value: item, replayed: false }],
+      () => SPRINTS,
+      filesApi(),
+    );
+    await pick(root, stable);
+    await create();
+    expect(calls).toHaveLength(0);
+    await type('quick-task-title', 'With a file');
+    await create();
+    expect(calls[0]?.input.attachments).toEqual([attachmentFixture().id]);
+  });
+
+  it('holds the task on a file that failed, and deletes the files of a cleared form', async () => {
+    const api = filesApi();
+    api.complete.mockResolvedValueOnce({ ok: false, failure: attachmentFailureOfKind('budget') });
+    const { root, calls, type, create, stable } = await render([], () => SPRINTS, api);
+    await type('quick-task-title', 'With a file');
+    await pick(root, stable);
+    await create();
+    expect(calls).toHaveLength(0);
+    expect(root.querySelector('[data-testid="attach-notice"]')).not.toBeNull();
+    root.querySelector<HTMLButtonElement>('[data-testid="attach-remove"]')?.click();
+    await stable();
+    expect(api.remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('uploads again under a new key when the send was refused over the files', async () => {
+    const refused: TrackerWrite<ItemDto> = {
+      ok: false,
+      failure: {
+        kind: 'not-found',
+        field: null,
+        retryAfter: null,
+        problem: { slug: 'attachment-not-found', extensions: {} },
+      },
+    };
+    const item = itemFixture({ number: 12, key: 'TC-12' });
+    const { root, calls, type, create, stable } = await render(
+      [refused, { ok: true, value: item, replayed: false }],
+      () => SPRINTS,
+      filesApi(),
+    );
+    await type('quick-task-title', 'With a file');
+    await pick(root, stable);
+    await create();
+    expect(root.querySelector('[data-testid="quick-task-failure"]')).toBeNull();
+    root.querySelector<HTMLButtonElement>('[data-testid="attach-retry"]')?.click();
+    await stable();
+    await create();
+    expect(calls).toHaveLength(2);
+    expect(calls[0]?.key).not.toBe(calls[1]?.key);
   });
 });

@@ -1,0 +1,167 @@
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
+import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
+import { ru } from './support/i18n';
+import { apiClient, seed } from './support/stack';
+import { createItem, switchToConsoleTracker } from './support/tracker-seed';
+
+/**
+ * Files on tasks and comments (#1555): attach, send, see and open them again, against the real api with a local bucket.
+ * The deployed environments have none yet, so the last test starts the api as they run: no trace of files there.
+ */
+
+const SLUG = 'team-console';
+const PLACE = 'GPS 50.4501 30.5234';
+
+interface PickedFile {
+  readonly name: string;
+  readonly mimeType: string;
+  readonly buffer: Buffer;
+}
+
+/** A photo as a phone saves it: a real JPEG drawn by the browser, with an EXIF block that says where it was taken. */
+async function photoWithPlace(page: Page, name: string, colour: string): Promise<PickedFile> {
+  const base64 = await page.evaluate((fill) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 320;
+    canvas.height = 200;
+    const context = canvas.getContext('2d');
+    if (context === null) throw new Error('no 2d context');
+    context.fillStyle = fill;
+    context.fillRect(0, 0, 320, 200);
+    return canvas.toDataURL('image/jpeg').split(',')[1] ?? '';
+  }, colour);
+  const jpeg = Buffer.from(base64, 'base64');
+  const data = Buffer.concat([Buffer.from('Exif\0\0'), Buffer.from(PLACE)]);
+  const head = Buffer.from([0xff, 0xe1, 0, data.length + 2]);
+  return {
+    name,
+    mimeType: 'image/jpeg',
+    buffer: Buffer.concat([jpeg.subarray(0, 2), head, data, jpeg.subarray(2)]),
+  };
+}
+
+const notes: PickedFile = { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Plain notes') };
+
+/** Through the paperclip, as a person does: the press opens the browser's own file dialog. */
+async function attach(page: Page, scope: Locator, ...files: PickedFile[]): Promise<void> {
+  const chooser = page.waitForEvent('filechooser');
+  await scope.getByRole('button', { name: ru('attachments.attach') }).click();
+  await (await chooser).setFiles([...files]);
+}
+
+/** The picture has really loaded, not only its element. */
+async function expectDrawn(image: Locator): Promise<void> {
+  await expect
+    .poll(() => image.evaluate((element) => (element instanceof HTMLImageElement ? element.naturalWidth : 0)))
+    .toBeGreaterThan(0);
+}
+
+test.describe('with a file store', () => {
+  let api: APIRequestContext;
+
+  test.beforeAll(async ({ stack }, testInfo) => {
+    requireLocalStack(stack);
+    await seed(stack, ['geeera/team-console'], { files: true });
+    await switchToConsoleTracker(testInfo.workerIndex, SLUG, 'TC');
+    api = await apiClient(stack);
+  });
+
+  test.afterAll(async () => {
+    await api?.dispose();
+  });
+
+  test('files a task with a photo and a note, and opens the photo from the task', async ({ page }) => {
+    await page.goto(`/p/${SLUG}/board`);
+    await page.getByTestId('new-task-open').click();
+    const sheet = page.getByRole('dialog', { name: new RegExp(ru('quickTask.title')) });
+    await sheet.getByTestId('quick-task-title').fill('The header jumps');
+    await attach(page, sheet, await photoWithPlace(page, 'photo.jpg', 'teal'), notes);
+    const rows = sheet.getByTestId('attach-row');
+    await expect(rows).toHaveCount(2);
+    await expect(sheet.locator('[data-testid="attach-row"][data-state="ready"]')).toHaveCount(2);
+    await expectDrawn(rows.first().locator('img'));
+    await expectAccessible(page, 'new task form with files');
+    await sheet.getByTestId('quick-task-create').click();
+    await sheet.getByTestId('quick-task-open').click();
+
+    const files = page.getByTestId('task-files');
+    const tile = files.getByRole('button', { name: ru('attachments.file.open', { name: 'photo.jpg' }) });
+    await expectDrawn(tile.locator('img'));
+    const src = (await tile.locator('img').getAttribute('src')) ?? '';
+    const stored = await (await api.get(src)).body();
+    expect(stored.subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff]));
+    expect(stored.includes(PLACE)).toBe(false);
+    const download = page.waitForEvent('download');
+    await files
+      .getByRole('link', { name: ru('attachments.file.downloadAria', { name: 'notes.txt' }) })
+      .click();
+    expect((await download).suggestedFilename()).toBe('notes.txt');
+    await expectAccessible(page, 'task with files');
+
+    await tile.click();
+    const viewer = page.getByRole('dialog', { name: 'photo.jpg' });
+    await expectDrawn(viewer.getByTestId('attachment-image'));
+    await expect(viewer.getByTestId('attachment-next')).toHaveCount(0);
+    await viewer.getByTestId('attachment-zoom').click();
+    await expect(viewer.getByRole('region', { name: ru('attachments.viewer.stage') })).toBeVisible();
+    await expectAccessible(page, 'attachment viewer');
+    await page.keyboard.press('Escape');
+    await expect(viewer).toBeHidden();
+    await expect(tile).toBeFocused();
+  });
+
+  test('sends files alone as a comment, turns through them, and lets the owner delete one', async ({
+    page,
+  }) => {
+    const number = await createItem(api, SLUG, { title: 'With comments' });
+    await page.goto(`/p/${SLUG}/t/${String(number)}`);
+    const box = page.locator('tc-item-comment');
+    await attach(
+      page,
+      box,
+      await photoWithPlace(page, 'before.jpg', 'maroon'),
+      await photoWithPlace(page, 'after.jpg', 'green'),
+      notes,
+    );
+    // Pressed at once: the comment goes by itself when the uploads are done.
+    await box.getByTestId('comment-send').click();
+    const history = page.getByTestId('task-history');
+    await expect(history.getByTestId('attachment-tile')).toHaveCount(2);
+    await expect(box.getByTestId('attach-row')).toHaveCount(0);
+    await expect(box.getByTestId('comment-field')).toBeFocused();
+    await expect(history).not.toContainText('[files]');
+
+    await history.getByTestId('attachment-tile').first().click();
+    await expect(page.getByRole('dialog', { name: 'before.jpg' })).toBeVisible();
+    await page.keyboard.press('ArrowRight');
+    const viewer = page.getByRole('dialog', { name: 'after.jpg' });
+    await expectDrawn(viewer.getByTestId('attachment-image'));
+    await viewer.getByTestId('attachment-remove').click();
+    const confirm = page.getByRole('alertdialog', { name: ru('attachments.remove.title') });
+    await expect(confirm).toContainText(ru('attachments.remove.message'));
+    await confirm.getByRole('button', { name: ru('attachments.remove.ok') }).click();
+    await expect(page.getByRole('dialog', { name: 'before.jpg' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(history.getByTestId('attachment-gone')).toContainText(ru('attachments.file.deleted'));
+
+    // The same after a reload: the server says it, not only this page.
+    await page.reload();
+    await expect(history.getByTestId('attachment-gone')).toContainText('after.jpg');
+    await expect(history.getByTestId('attachment-tile')).toHaveCount(1);
+  });
+});
+
+test('shows no trace of files where they are off', async ({ page, stack }, testInfo) => {
+  requireLocalStack(stack);
+  await seed(stack, ['geeera/team-console']);
+  await switchToConsoleTracker(testInfo.workerIndex, SLUG, 'TC');
+  const api = await apiClient(stack);
+  const number = await createItem(api, SLUG, { title: 'As before' }).finally(() => api.dispose());
+  const asked = page.waitForResponse((response) => response.url().endsWith('/attachments/limits'));
+  await page.goto(`/p/${SLUG}/t/${String(number)}`);
+  expect(await (await asked).json()).toEqual({ enabled: false });
+  await page.getByTestId('comment-field').fill('Only words');
+  await expect(page.getByTestId('attach-button')).toHaveCount(0);
+  await page.getByTestId('comment-send').click();
+  await expect(page.getByTestId('task-history')).toContainText('Only words');
+});

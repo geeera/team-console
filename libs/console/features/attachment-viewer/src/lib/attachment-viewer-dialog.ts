@@ -96,6 +96,8 @@ export class AttachmentViewerDialog {
     const url = attachmentContentUrl(this.data.slug, file.id);
     return this.attempt() === 0 ? url : `${url}&attempt=${String(this.attempt())}`;
   });
+  /** One entry, keyed by its address in the template. */
+  protected readonly stages = computed(() => [{ src: this.src() }]);
   protected readonly downloadUrl = computed(() => {
     const file = this.current();
     return file === null ? '' : attachmentContentUrl(this.data.slug, file.id);

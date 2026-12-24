@@ -23,6 +23,11 @@ describe('parseServeWorkerOptions', () => {
     expect(parseServeWorkerOptions(JSON.stringify(fake))).toEqual({ ...fake, env: undefined });
   });
 
+  it('accepts local buckets (#1555)', () => {
+    const withFiles = { ...api, r2Buckets: ['FILES'] };
+    expect(parseServeWorkerOptions(JSON.stringify(withFiles))).toEqual(withFiles);
+  });
+
   it('throws when the variable is missing or empty', () => {
     expect(() => parseServeWorkerOptions(undefined)).toThrow('SERVE_WORKER_OPTIONS is not set');
     expect(() => parseServeWorkerOptions('')).toThrow('SERVE_WORKER_OPTIONS is not set');
@@ -41,6 +46,7 @@ describe('parseServeWorkerOptions', () => {
     ['a var that is not text', { ...api, vars: { GITHUB_MOCK: true } }],
     ['vars as a list', { ...api, vars: ['ENVIRONMENT:local'] }],
     ['an empty env', { ...api, env: '' }],
+    ['a bucket without a name', { ...api, r2Buckets: [''] }],
   ])('throws on %s', (_case, options) => {
     expect(() => parseServeWorkerOptions(JSON.stringify(options))).toThrow(
       'does not hold a valid set of options',
