@@ -131,7 +131,6 @@ describe('the work word judge (d.8)', () => {
     ['Move TC-12 to the top', FIRST],
     ['Перенеси TC-12 в спринт 2', SPRINT_2],
     ['Поставь задачу TC-12 в начало очереди', FIRST],
-    ['Перенеси TC-12 в бэклог, позже', OUT_OF_SPRINT],
     ['Move TC-12 to sprint 3.', plan({ sprint: 3 })],
     ['Move the task TC-12 to the top of the queue', FIRST],
   ] as const)('orders a plan of TC-12 in %j', (body, action) => {
@@ -214,6 +213,40 @@ describe('the work word judge (d.8)', () => {
     ['item.create', 'Заведи задачу про экспорт, потом закрой TC-3', NEW_ITEM],
   ] as const)('gives a card for %s %j', (kind, body, action) => {
     expect(workWordOf(kind, body, kind === 'item.create' ? null : 'TC-12', action)).toBeNull();
+  });
+
+  // SECURITY Low residual 1 on PR #1590: a self-correction after the order ran its first value. An order that runs at
+  // once is one line and one clause, and nothing but closing punctuation follows a plan's place.
+  it.each([
+    ['item.plan', 'Move TC-12 to sprint 2, no, 3', SPRINT_2],
+    ['item.plan', 'Move TC-12 to sprint 2, or 3', SPRINT_2],
+    ['item.plan', 'Move TC-12 to sprint 2! Wait, sprint 3', SPRINT_2],
+    ['item.plan', 'Перенеси TC-12 в спринт 2, точнее в 3', SPRINT_2],
+    ['item.plan', 'Перенеси TC-12 в спринт 2.5', SPRINT_2],
+    ['item.plan', 'Перенеси TC-12 в спринт 2, или в 3', SPRINT_2],
+    ['item.plan', 'Перенеси TC-12 в спринт 2 или в 3', SPRINT_2],
+    ['item.plan', 'Перенеси TC-12 в спринт 2\nнет, в 3', SPRINT_2],
+    ['item.plan', 'Move TC-12 up, down', UP],
+    ['item.plan', 'Перенеси TC-12 в бэклог, позже', OUT_OF_SPRINT],
+    ['item.create', 'Create a task about export, no', NEW_ITEM],
+    ['item.create', 'Create a task about export, or not', NEW_ITEM],
+    ['item.create', 'Заведи задачу про экспорт\nнет, не надо', NEW_ITEM],
+    ['item.create', 'Заведи задачу: экспорт — срочно', NEW_ITEM],
+    ['item.edit', 'Rename TC-12 to Export, no, Import', TITLE],
+    ['item.edit', 'Переименуй TC-12 в «Экспорт», точнее «Импорт»', TITLE],
+    ['item.edit', 'Исправь заголовок TC-12, там опечатка', TITLE],
+  ] as const)('gives a card for a self-correction or a later clause: %s %j', (kind, body, action) => {
+    expect(workWordOf(kind, body, kind === 'item.create' ? null : 'TC-12', action)).toBeNull();
+  });
+
+  it.each([
+    ['item.plan', 'Move TC-12 to sprint 2.', SPRINT_2],
+    ['item.plan', 'Перенеси TC-12 в спринт 2!', SPRINT_2],
+    ['item.plan', 'Подними TC-12 выше…', UP],
+    ['item.create', 'Заведи задачу.', NEW_ITEM],
+    ['item.edit', 'Rename TC-12 to Export.', TITLE],
+  ] as const)('still runs an order that ends in closing punctuation: %s %j', (kind, body, action) => {
+    expect(workWordOf(kind, body, kind === 'item.create' ? null : 'TC-12', action)).not.toBeNull();
   });
 
   // QA on the plugin PR (#1590): the order authorises only the place, field and nothing more it names.
