@@ -10,6 +10,7 @@ import {
   type ChatActionText,
   type ChatActionUnauthorisedReason,
 } from '@shared/contracts';
+import { withoutInvisibles } from '@shared/plain-text';
 import { problem, type WorkerContext } from '@worker/core';
 import {
   ChatActionsRepo,
@@ -247,7 +248,7 @@ export async function chatActionEffectOf(
             severity: action.change.severity ?? null,
             tier: null,
             sprint: null,
-            title: action.text?.title ?? '',
+            title: withoutInvisibles(action.text?.title ?? ''),
             body: action.text?.body ?? '',
             flags: [],
           },
