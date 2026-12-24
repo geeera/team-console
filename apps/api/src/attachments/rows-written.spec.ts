@@ -410,3 +410,79 @@ describe('D1 rows read per request (#1577)', () => {
     expect(listGrowth, 'one file more on the item, not the history').toBeLessThanOrEqual(5);
   });
 });
+
+/**
+ * #1584 (threat model F20): what one expiry run may cost at most, and that a backlog costs a run no more. The holders
+ * hold one file each, over both links' passes and both tasks' passes.
+ */
+describe('D1 rows per expiry run (#1584)', () => {
+  const HOLDERS = 20;
+  const FILES = 5;
+  const AT = new Date('2028-06-01T03:00:00.000Z');
+
+  /** `count` tasks closed on 2026-01-01, each with one file sent before that. */
+  async function seedDue(slug: string, accountId: string, count: number, tag: string) {
+    const old = '2025-12-01T00:00:00.000Z';
+    const prefix = ulidFloorOf(new Date(old)).slice(0, 10);
+    const numbers = `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1)`;
+    const base = tag === 'A' ? 1_000 : 5_000;
+    await env.DB.batch([
+      env.DB.prepare(
+        `${numbers} INSERT INTO items (project_slug, number, kind, status, title, body, closed_at, closed_reason,
+           created_by_kind, created_by, created_at, updated_at, version, source, rank)
+         SELECT ?2, ?3 + i, 'chore', 'done', 'x', '', '2026-01-01T00:00:00.000Z', 'done', 'owner', 'o',
+           '${old}', '${old}', 1, 'console', ?3 + i FROM n`,
+      ).bind(count, slug, base),
+      env.DB.prepare(
+        `${numbers} INSERT INTO attachments (id, account_id, project_slug, name, size_bytes, media_type, kind, state,
+           client_key, created_at, ready_at)
+         SELECT ?2 || ?5 || printf('%015d', i), ?3, ?4, 'f', 1, 'image/png', 'image', 'ready', 'due-file-' || ?5 || i,
+           '${old}', '${old}' FROM n`,
+      ).bind(count, prefix, accountId, slug, tag),
+      env.DB.prepare(
+        `${numbers} INSERT INTO attachment_links (attachment_id, item_id, created_at)
+         SELECT ?2 || ?5 || printf('%015d', i),
+           (SELECT id FROM items WHERE project_slug = ?3 AND number = ?4 + i), '${old}' FROM n`,
+      ).bind(count, prefix, slug, base, tag),
+    ]);
+  }
+
+  it('stays within its bound on a full run, whatever the backlog, and reads nothing on an hour with none', async () => {
+    const { owner, slug } = await seedFileOwner();
+    const repo = new AttachmentsRepo(env.DB);
+    while ((await repo.sweepExpired(AT, 200)).holders > 0) {
+      /* what other cases left */
+    }
+    const run = (options: { onlyBehind?: boolean } = {}) =>
+      measured((bindings) =>
+        new AttachmentsRepo(bindings.DB).sweepExpired(AT, HOLDERS, { files: FILES, ...options }),
+      );
+    const quietHour = await run({ onlyBehind: true });
+    expect({ rows: quietHour.rows, read: quietHour.read }).toEqual({ rows: 0, read: 0 });
+
+    await seedDue(slug, owner.account.id, 60, 'A');
+    const small = await run();
+    // The two passes for other files retire five each; the two for videos find none and walk on.
+    expect(small.value).toEqual({ expired: 2 * FILES, holders: 4 * HOLDERS, behind: 4 });
+    await seedDue(slug, owner.account.id, 1_500, 'B');
+    const large = await run({ onlyBehind: true });
+    expect(large.value).toEqual({ expired: 2 * FILES, holders: 4 * HOLDERS, behind: 4 });
+    console.info(
+      'attachment expiry rows',
+      JSON.stringify({
+        small: { rows: small.rows, read: small.read },
+        large: { rows: large.rows, read: large.read },
+      }),
+    );
+    for (const { rows, read } of [small, large]) {
+      // ADR 0016 "Limits": 4 written rows per file and 2 per pass; 10 read per holder of one file.
+      expect(rows).toBeLessThanOrEqual(2 * FILES * 4 + 4 * 2);
+      expect(read).toBeLessThanOrEqual(4 * HOLDERS * 10);
+    }
+    let runs = 0;
+    while ((await repo.sweepExpired(AT, 200, { onlyBehind: true })).behind > 0) {
+      runs += 1;
+      expect(runs).toBeLessThan(50);
+    }
+  });
+});

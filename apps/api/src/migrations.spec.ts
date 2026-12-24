@@ -169,6 +169,7 @@ describe('migrations on a fresh D1', () => {
       '0070_decision_log_edits_newest.sql',
       '0071_attachments.sql',
       '0072_chat_actions.sql',
+      '0073_attachment_expiry.sql',
     ]);
   });
 

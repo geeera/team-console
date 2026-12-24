@@ -6,6 +6,7 @@ import {
   ATTACHMENT_UPLOADS_PER_HOUR,
   OWNER_ACCOUNT_ID,
 } from '@shared/contracts';
+import { newUlid } from '@worker/core';
 import type { NewAuditEvent } from '../accounts/audit.repo';
 import { seedGitHubProject, seedTrackerItem, seedTrackerProject } from '../../testing/tracker-kit';
 import {
@@ -1156,6 +1157,186 @@ describe('sweepExpired', () => {
     expect((await repo.sweepExpired(new Date('2026-12-10T00:00:00.000Z'), 50)).expired, 'the video').toBe(1);
     expect((await repo.sweepExpired(new Date('2027-06-01T00:00:00.000Z'), 50)).expired, 'the file').toBe(1);
     expect(await purgesOf(file)).toHaveLength(1);
+  });
+
+  describe('misses no file and catches up (#1584)', () => {
+    const FAR = new Date('2027-06-01T00:00:00.000Z');
+    const close = (itemId: number, at: string) =>
+      env.DB.prepare(`UPDATE items SET status = 'done', closed_at = ?2, closed_reason = 'done' WHERE id = ?1`)
+        .bind(itemId, at)
+        .run();
+    const linkIds = async (): Promise<number[]> =>
+      (await env.DB.prepare(`SELECT id FROM attachment_links ORDER BY id`).all<{ id: number }>()).results.map(
+        (row) => row.id,
+      );
+    const stateOf = async (id: string) =>
+      (
+        await env.DB.prepare(`SELECT state FROM attachments WHERE id = ?1`)
+          .bind(id)
+          .first<{ state: string }>()
+      )?.state;
+
+    it('expires a file whose link took the id of a removed one the pass had walked', async () => {
+      const { slug } = await seedTrackerProject();
+      const itemId = await seedTrackerItem(slug, 1);
+      await close(itemId, LONG_AGO);
+      const kept = await seedFile(slug);
+      const removed = await seedFile(slug);
+      await linkToItem(slug, await seedTrackerItem(slug, 2), [kept, removed], owner(OWNER), LONG_AGO);
+      const before = await linkIds();
+      await repo.sweepExpired(LATER, 50);
+      // The way an account's deletion takes links: with their file, by cascade.
+      await env.DB.prepare(`DELETE FROM attachments WHERE id = ?1`).bind(removed).run();
+      const late = await seedFile(slug);
+      await linkToItem(slug, itemId, [late]);
+      expect(await linkIds(), 'SQLite gives the freed id again').toEqual(before);
+      expect((await repo.sweepExpired(FAR, 50)).expired).toBe(1);
+      expect(await stateOf(late)).toBe('deleted');
+      expect(await stateOf(kept), 'its open task holds it').toBe('ready');
+    });
+
+    it('expires the files of a task closed with a time the pass had already gone by', async () => {
+      const { slug } = await seedTrackerProject();
+      const first = await seedTrackerItem(slug, 1);
+      const second = await seedTrackerItem(slug, 2);
+      const file = await seedFile(slug);
+      await linkToItem(slug, first, [file], owner(OWNER), LONG_AGO);
+      await close(second, '2026-03-01T00:00:00.000Z');
+      await repo.sweepExpired(LATER, 50);
+      await close(first, '2026-02-01T00:00:00.000Z');
+      expect((await repo.sweepExpired(LATER, 50)).expired).toBe(1);
+      expect(await stateOf(file)).toBe('deleted');
+    });
+
+    it('does not go by a task whose closing moved behind the pass while it ran', async () => {
+      const { slug } = await seedTrackerProject();
+      const first = await seedTrackerItem(slug, 1);
+      const second = await seedTrackerItem(slug, 2);
+      const third = await seedTrackerItem(slug, 3);
+      const file = await seedFile(slug, {}, { kind: 'video' });
+      await linkToItem(slug, first, [file], owner(OWNER), LONG_AGO);
+      await close(second, '2026-02-01T00:00:00.000Z');
+      await repo.sweepExpired(LATER, 50);
+      await close(third, '2026-03-01T00:00:00.000Z');
+      // The closing lands after the pass chose its tasks and before it stores where it stopped.
+      let isClosed = false;
+      const racing = new Proxy(env.DB, {
+        get(target, property) {
+          if (property === 'prepare') {
+            return (sql: string) => {
+              const statement = target.prepare(sql);
+              return sql.includes(`deleted_reason = 'expired'`)
+                ? new Proxy(statement, {
+                    get(inner, name) {
+                      if (name !== 'bind') return Reflect.get(inner, name) as unknown;
+                      return (...values: unknown[]) => {
+                        const bound = inner.bind(...values);
+                        return {
+                          all: async () => {
+                            const result = await bound.all();
+                            if (!isClosed) {
+                              isClosed = true;
+                              await close(first, '2026-01-01T00:00:00.000Z');
+                            }
+                            return result;
+                          },
+                        };
+                      };
+                    },
+                  })
+                : statement;
+            };
+          }
+          const member: unknown = Reflect.get(target, property);
+          return typeof member === 'function'
+            ? (member as (...a: unknown[]) => unknown).bind(target)
+            : member;
+        },
+      });
+      await new AttachmentsRepo(racing).sweepExpired(LATER, 50);
+      expect(isClosed).toBe(true);
+      await repo.sweepExpired(LATER, 50);
+      expect(await stateOf(file)).toBe('deleted');
+    });
+
+    it('goes on from a full pass until nothing is due, and only the passes left behind go on', async () => {
+      const { slug } = await seedTrackerProject();
+      const files: string[] = [];
+      for (let number = 1; number <= 5; number += 1) {
+        const itemId = await seedTrackerItem(slug, number);
+        const file = await seedFile(slug);
+        await linkToItem(slug, itemId, [file], owner(OWNER), LONG_AGO);
+        await close(itemId, `2026-01-0${String(number)}T00:00:00.000Z`);
+        files.push(file);
+      }
+      expect((await repo.sweepExpired(LATER, 2)).behind).toBe(4);
+      let runs = 0;
+      while ((await repo.sweepExpired(LATER, 2, { onlyBehind: true })).behind > 0) {
+        runs += 1;
+        // Tasks are never deleted, so other cases' closed ones are walked too.
+        expect(runs, 'it ends').toBeLessThan(500);
+      }
+      expect(await Promise.all(files.map(stateOf))).toEqual(files.map(() => 'deleted'));
+      expect(await repo.sweepExpired(LATER, 2, { onlyBehind: true }), 'nothing left to do').toEqual({
+        expired: 0,
+        holders: 0,
+        behind: 0,
+      });
+    });
+
+    it('retires at most `files` per pass, and comes back to the same task for the rest', async () => {
+      const { slug } = await seedTrackerProject();
+      const itemId = await seedTrackerItem(slug, 1);
+      const files = [];
+      for (let index = 0; index < 5; index += 1) {
+        files.push(await seedFile(slug));
+      }
+      await linkToItem(slug, itemId, files, owner(OWNER), LONG_AGO);
+      await repo.sweepExpired(LATER, 50);
+      await close(itemId, '2026-01-01T00:00:00.000Z');
+      expect(await repo.sweepExpired(LATER, 50, { files: 2 })).toMatchObject({ expired: 2, behind: 1 });
+      expect(await repo.sweepExpired(LATER, 50, { files: 2, onlyBehind: true })).toMatchObject({
+        expired: 2,
+        behind: 1,
+      });
+      expect(await repo.sweepExpired(LATER, 50, { files: 2, onlyBehind: true })).toMatchObject({
+        expired: 1,
+        behind: 0,
+      });
+      expect(await Promise.all(files.map(stateOf))).toEqual(files.map(() => 'deleted'));
+    });
+  });
+});
+
+describe('ulidFloorOf', () => {
+  it('never falls as time goes on, over every digit it carries', () => {
+    const instants = [
+      0,
+      1,
+      31,
+      32,
+      1023,
+      1024,
+      2 ** 35 - 1,
+      2 ** 35,
+      Date.parse(NOW),
+      Date.parse(NOW) + 1,
+      2 ** 43,
+    ];
+    const floors = instants.map((at) => ulidFloorOf(new Date(at)));
+    expect([...floors].sort()).toEqual(floors);
+    expect(new Set(floors).size).toBe(floors.length);
+  });
+
+  it('is never above an id made at the same instant, and above every id made before it', () => {
+    for (const at of [Date.parse(NOW), 32 ** 3 * 1000, 2 ** 40]) {
+      const floor = ulidFloorOf(new Date(at));
+      expect(floor).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/);
+      for (let index = 0; index < 20; index += 1) {
+        expect(newUlid(at) >= floor).toBe(true);
+        expect(newUlid(at - 1) < floor).toBe(true);
+      }
+    }
   });
 });
 
