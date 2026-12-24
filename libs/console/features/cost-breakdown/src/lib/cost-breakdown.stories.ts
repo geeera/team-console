@@ -77,7 +77,7 @@ export const PartlyUnknown: Story = {
   decorators: [
     answering(
       costFixture(
-        { usd: 8.2, missing: 2 },
+        { usd: 8.2, jobs: 4, missing: 2 },
         {
           stages: [
             { stage: 'dev', usd: 7, jobs: 2, missing: 1 },
@@ -119,20 +119,20 @@ export const Sprint: Story = {
   decorators: [
     answering(
       costFixture(
-        { usd: 48.7, jobs: 31 },
+        {},
         {
           sprint: {
-            tasks: 5,
+            tasks: 3,
             top: [
               {
                 number: 7,
                 key: 'AC-7',
                 title: 'Вход по ссылке из письма для приглашённых участников',
-                usd: 21.4,
+                usd: 6.4,
                 missing: 0,
               },
-              { number: 9, key: 'AC-9', title: 'Экспорт отчёта', usd: 12.05, missing: 1 },
-              { number: 4, key: 'AC-4', title: 'Тёмная тема', usd: 6.3, missing: 0 },
+              { number: 9, key: 'AC-9', title: 'Экспорт отчёта', usd: 4.1, missing: 1 },
+              { number: 4, key: 'AC-4', title: 'Тёмная тема', usd: 1.9, missing: 0 },
             ],
           },
         },
