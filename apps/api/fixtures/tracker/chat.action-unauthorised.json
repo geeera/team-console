@@ -26,7 +26,14 @@
     }
   },
   "response": {
-    "status": 0,
-    "body": null
+    "status": 409,
+    "body": {
+      "type": "https://team-console/problems/chat-action-unauthorised",
+      "title": "Conflict",
+      "status": 409,
+      "instance": "request-id",
+      "detail": "Only an owner message of this project, at most 30 minutes old, authorises a chat action",
+      "reason": "not-found"
+    }
   }
 }

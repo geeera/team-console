@@ -15,7 +15,13 @@
     }
   },
   "response": {
-    "status": 0,
-    "body": null
+    "status": 403,
+    "body": {
+      "type": "https://team-console/problems/chat-kind",
+      "title": "Forbidden",
+      "status": 403,
+      "instance": "request-id",
+      "detail": "A chat job reads the project and writes its replies only"
+    }
   }
 }

@@ -249,13 +249,15 @@ const seedChatProposal: Setup = async (project) => {
       clientKey: 'action-0001',
       reply: 'Shall I file it?',
     },
-    { key: null, job: { role: 'pm', kind: 'chat', ...(seeded.jobId === undefined ? {} : { jobId: seeded.jobId }) } },
+    {
+      key: null,
+      job: { role: 'pm', kind: 'chat', ...(seeded.jobId === undefined ? {} : { jobId: seeded.jobId }) },
+    },
   );
   if (written.status !== 201) {
     throw new Error(`writing a chat action answered ${String(written.status)}`);
   }
   return seeded;
-};
 };
 
 const seedFeature = (project: SeededProject, title: string, status?: 'approved') =>
@@ -717,7 +719,12 @@ function stabilised(value: unknown, ids: SeenIds, key = ''): unknown {
   if (typeof value === 'number' && (key === 'id' || key === 'next' || key.endsWith('Id'))) {
     return renumberedIn(ids, ID_FAMILIES[key] ?? key, value);
   }
-  if (typeof value === 'string' && (key === 'id' || key.endsWith('Id')) && ULID.test(value)) {
+  // #1553: a chat action's `authorisedBy` names an owner message by its ULID.
+  if (
+    typeof value === 'string' &&
+    (key === 'id' || key.endsWith('Id') || key === 'authorisedBy') &&
+    ULID.test(value)
+  ) {
     return String(renumberedIn(ids, `ulid:${key}`, value)).padStart(26, '0');
   }
   // #1039: a child names its parent job in `requestedBy` (`job:<id>`).
@@ -800,7 +807,10 @@ describe('the tracker contract fixtures (#445, #611)', () => {
       fixture.request.body === undefined
         ? undefined
         : JSON.parse(
-            toProject(JSON.stringify(fixture.request.body), named).replace('{message}', seeded.messageId ?? ''),
+            toProject(JSON.stringify(fixture.request.body), named).replace(
+              '{message}',
+              seeded.messageId ?? '',
+            ),
           );
     // GitHub has the pull request a pr-link fixture names, with the fixture's branch (#529).
     const link = body as { number?: unknown; headRef?: unknown } | undefined;
