@@ -121,7 +121,7 @@ design more strictly, or a condition of the approval adds to it:
   «потом», "never mind", "not now") or starts a second order in a later clause («…, потом закрой TC-3», "…, then close
   it"; PR #1590). Verbs that also start questions or other orders («уточни», «добавь»,
   `update`, `change`, `add`) are not in the list, and a message with a question mark orders nothing. Whatever does not
-  fit is a card, which costs the owner one tap.
+  fit is a card, which costs the owner one tap. Slice 2c replaces the first line with the whole message (below).
 - **The order authorises only what it names** (QA on the plugin PR, PR #1590). The route passes the action's own
   `change` and `text` to `workWordOf`, judged against the stored owner message, and a mismatch is a card, never a
   refusal. A plan runs at once only when the place the order names equals `change` exactly: «в спринт 2»|"to sprint 2"
@@ -195,7 +195,7 @@ design more strictly, or a condition of the approval adds to it:
 - **A card that just moved takes no tap** (PR #1590): «Да» and «Нет» ignore activation for `CHAT_CARD_TAP_GUARD_MS`
   (600 ms) after the card first appears and after each of the thread's own scrolls to the end, so a card sliding under
   a finger already on its way down never takes that tap. The buttons stay focusable and look the same; keyboard and
-  screen-reader activation work once the guard is over. The card exposes `data-armed`, which the e2e waits on.
+  screen-reader activation work once the guard is over (slice 2c narrows the guard to pointer taps, below). The card exposes `data-armed`, which the e2e waits on.
 - **A refused confirmation stores nothing on screen either**: no "not sent" row, the text stays in the field with the
   reason, and the card is read again (or marked expired at once on `chat-action-expired`). The same holds for the
   thread's Retry of a failed «да»: the store keeps why it left the pending list (`takeRefusal`), so the composer never
@@ -207,6 +207,32 @@ design more strictly, or a condition of the approval adds to it:
   such card cannot fail the message list it rides on.
 - **Expiry needs no read**: an open proposal shows `expired` at `expiresAt` by the client's clock, one timer for the
   soonest one.
+
+### As built (slice 2c, #1553)
+
+- **An order that runs at once is the whole message, one line and one clause** (SECURITY's Low residual 1 on PR #1590:
+  "Move TC-12 to sprint 2, no, 3" ran sprint 2). Once a closing run of `.`, `!` or `…` is off, the message may hold no
+  line break, comma, semicolon, `&`, inner `.`/`!`/`…` or spaced dash; and a plan's place must be everything after the
+  key but that closing punctuation. This is a closed rule rather than a longer list of correction words: whatever comes
+  in a later clause or sentence ("…, or 3", "…! Wait, sprint 3", «…, точнее в 3», «в спринт 2.5», "Create a task about
+  export, no", a later line) leaves a card, whatever its words. A new item's or edit's text with a comma or a second
+  line is a card too, and so is «Перенеси TC-12 в бэклог, позже», which ran before.
+- **A second order inside the clause is a card** (QA on PR #1590): a word joined by «и», «а», "and" or "plus" starts
+  one when it is a verb the chat knows to order with (the work words plus a short list such as «закрой», «удали»,
+  `close`, `delete`, `merge`) or, in Russian, has an imperative's ending (`-й` but not an adjective's `-ый`/`-ий`,
+  `-ь`, `-йте`, `-ьте`, `-ите`); «затем», «также», "then" and "also" start one anywhere. «Импорт и экспорт» in a title
+  still runs; a noun with such an ending («и роль») is a card, since in doubt a card costs only a tap.
+- **Only narrower.** Every phrase in the spec tables and these, across every kind, key and action shape, was judged by
+  the slice 2b and 2c code side by side: nothing that was a card runs now. Left as before, and bounded by RR30: an
+  alternative inside the clause with no punctuation and no order verb ("Create a task about export or not", "Rename
+  TC-12 to Export or Import") still runs.
+- **The tap guard holds back pointer taps alone** (QA on PR #1590): it swallowed Enter, Space and screen-reader
+  activation for 600 ms, silently. A click is held back only when a primary mouse, touch or pen pointer went down on a
+  button that did not have focus while the card was unsettled, the click reports a click count (`detail` above 0:
+  Enter, Space and pointer-less assistive clicks report 0 in Chrome, Firefox and Safari), and no tap has been held back
+  since the card last moved; so an assistive tool that does send a full pointer sequence is held back at most once.
+- **The runner allows `chat act --body-file -`** (plugin 0.14.0, vendored in this slice): exact, like `chat reply`, with
+  its quoted `ACTION` here-document; no other arguments, path, pipe, chain or redirect.
 
 ## References
 
