@@ -81,13 +81,12 @@ import {
   CardStamp,
   Chip,
   type ChipTone,
+  ColumnStacks,
   type IconName,
   type DialogRef,
   Icon,
   leave,
-  LiveDot,
   markArrival,
-  Monitor,
   Receipt,
   Seal,
   injectRetryFocus,
@@ -161,9 +160,8 @@ interface Row {
     Button,
     Callout,
     Chip,
+    ColumnStacks,
     Icon,
-    LiveDot,
-    Monitor,
     NgTemplateOutlet,
     OrchestrationWait,
     QuestionCard,
@@ -327,6 +325,16 @@ export class QuestionList implements AnswerQueueSource {
       this.actionsDrifts().length +
       this.orchestrationWaits().length +
       this.stalledJobs().length,
+  );
+  /**
+   * Needs you's summary line, «Ждут ответа: n · проектов: k» (#1549: the page header's subtitle, no longer a band in
+   * the list): the waiting count and the projects that need the owner, once the list is read; `null` on one project's
+   * list and while nothing waits.
+   */
+  readonly lead = computed<{ readonly n: number; readonly k: number } | null>(() =>
+    this.state() === 'ready' && this.isAllProjects() && this.waiting().length > 0
+      ? { n: this.waiting().length, k: this.projectCount() }
+      : null,
   );
   /** The lead's project count: projects with a waiting card and projects with a row above the cards alike. */
   protected readonly projectCount = computed(
@@ -493,14 +501,12 @@ export class QuestionList implements AnswerQueueSource {
   }
 
   /**
-   * Where focus goes when the queue closes and its button is gone (nothing left to queue): the lead line, else the
-   * empty state, else the list itself (UX spec §8).
+   * Where focus goes when the queue closes and its button is gone (nothing left to queue): the empty state, else the
+   * list itself (UX spec §8; the lead line is the page header's subtitle since #1549).
    */
   focusLead(): void {
     const host = this.host.nativeElement;
-    const target =
-      host.querySelector<HTMLElement>('[data-testid="lead"], [data-testid="empty"], .questions__list') ??
-      host;
+    const target = host.querySelector<HTMLElement>('[data-testid="empty"], .questions__list') ?? host;
     if (!target.hasAttribute('tabindex')) {
       target.tabIndex = -1;
     }
@@ -606,7 +612,7 @@ export class QuestionList implements AnswerQueueSource {
   /**
    * «Запустить снова» queued a job (#1320 S3): the list says so, reads Needs you again (the row goes once the newer job
    * exists), and focus moves from the vanished button to the next row's first action, else to the attention list,
-   * else (no attention row left) to the lead or the empty state.
+   * else (no attention row left) to the empty state, else the list.
    */
   protected async onStalledQueued(kind: RunNowKind, slug: string): Promise<void> {
     const host = this.host.nativeElement;
@@ -629,7 +635,7 @@ export class QuestionList implements AnswerQueueSource {
         const target =
           action ??
           list ??
-          host.querySelector<HTMLElement>('[data-testid="lead"], [data-testid="empty"]') ??
+          host.querySelector<HTMLElement>('[data-testid="empty"], .questions__list') ??
           host;
         if (target !== action && target !== list && !target.hasAttribute('tabindex')) {
           target.tabIndex = -1;

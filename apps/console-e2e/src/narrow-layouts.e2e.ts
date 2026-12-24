@@ -3,6 +3,7 @@ import { expect, expectAccessible, requireLocalStack, test } from './support/fix
 import { ru } from './support/i18n';
 import { seedConsoleProjects } from './support/console-project';
 import { settled } from './support/motion';
+import { boxOf, expectNoSidewaysOverflow } from './support/geometry';
 import { seed } from './support/stack';
 
 /**
@@ -17,45 +18,6 @@ const BOARD = '/p/team-console/board';
 const WIDTHS = [320, 390, 768, 1280, 1440] as const;
 const RUN_WIDTHS = [320, 390, 768, 1000, 1280, 1440] as const;
 const HEIGHT = 900;
-
-interface Box {
-  readonly left: number;
-  readonly right: number;
-  readonly top: number;
-  readonly bottom: number;
-  readonly width: number;
-}
-
-async function boxOf(locator: Locator): Promise<Box> {
-  const box = await locator.boundingBox();
-  if (box === null) {
-    throw new Error(`${String(locator)} has no box`);
-  }
-  return { left: box.x, right: box.x + box.width, top: box.y, bottom: box.y + box.height, width: box.width };
-}
-
-/** Runs in the page: what reaches past the viewport sideways, the document itself or the shell's clipped column. */
-function sidewaysOverflowOf(): string[] {
-  const found: string[] = [];
-  const root = document.documentElement;
-  if (root.scrollWidth > root.clientWidth) {
-    found.push(`document ${String(root.scrollWidth)}px in ${String(root.clientWidth)}px`);
-  }
-  // `<main>` clips (overflow-x: clip) as a guard; content past it would be cut, not scrolled, so it counts too.
-  const main = document.querySelector<HTMLElement>('#tc-main');
-  if (main !== null && main.scrollWidth > main.clientWidth + 1) {
-    found.push(`main ${String(main.scrollWidth)}px in ${String(main.clientWidth)}px`);
-  }
-  const bar = document.querySelector<HTMLElement>('header.shell__bar');
-  if (bar !== null && bar.scrollWidth > bar.clientWidth + 1) {
-    found.push(`top bar ${String(bar.scrollWidth)}px in ${String(bar.clientWidth)}px`);
-  }
-  return found;
-}
-
-async function expectNoSidewaysOverflow(page: Page, what: string): Promise<void> {
-  expect(await page.evaluate(sidewaysOverflowOf), `${what}: nothing past the viewport sideways`).toEqual([]);
-}
 
 /**
  * The content that only exists once a path has finished loading (#1527): waiting for the shared `loading`

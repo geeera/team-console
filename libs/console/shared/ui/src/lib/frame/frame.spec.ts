@@ -110,4 +110,34 @@ describe('Frame', () => {
     expect(element.querySelector('iframe')).toBeNull();
     expect(element.querySelector('[data-testid="frame-refused"]')).not.toBeNull();
   });
+
+  /*
+   * #1549 (UX audit P3-14): the refused state is a compact note — no aspect box — and names the page once. The
+   * audit's demo card was a loaded frame of the published `kit-frame--embedded` story, which draws this very note
+   * inside it (a Frame never embeds its own origin), so the box and the second URL were the story's, not this state's.
+   */
+  it('draws the refused state without the aspect box and with exactly one URL line', async () => {
+    const { fixture, element } = await render();
+    fixture.componentInstance.origins.set([]);
+    await fixture.whenStable();
+
+    expect(element.querySelector('.tc-frame__view')).toBeNull();
+    expect(element.querySelector('tc-frame')?.classList).toContain('tc-frame--refused');
+    expect(element.querySelectorAll('[data-testid="frame-open"]')).toHaveLength(1);
+    expect(element.querySelectorAll('.tc-frame__host')).toHaveLength(1);
+    expect(element.querySelector('.tc-frame__host')?.textContent).toBe('team-console-storybook.pages.dev');
+    expect(element.querySelector('[data-testid="frame-refused"]')?.textContent).not.toContain(
+      'team-console-storybook.pages.dev',
+    );
+  });
+
+  it('never frames the page’s own origin, so a published Storybook draws its own Frame stories refused', async () => {
+    const { fixture, element } = await render();
+    fixture.componentInstance.src.set(`${location.origin}/iframe.html?id=kit-callout--tones`);
+    fixture.componentInstance.origins.set([location.origin]);
+    await fixture.whenStable();
+
+    expect(element.querySelector('iframe')).toBeNull();
+    expect(element.querySelector('[data-testid="frame-refused"]')).not.toBeNull();
+  });
 });

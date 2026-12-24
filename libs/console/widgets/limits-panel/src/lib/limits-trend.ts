@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { LimitsFormat, trendTableOf } from '@console/entities/runner-limits';
 import { intlLocaleOf, localUsdOf } from '@console/shared/i18n';
-import { Monitor } from '@console/shared/ui';
+import { Button, Icon, Monitor } from '@console/shared/ui';
 import type { LimitStatus, LimitTrendDayDto, RunnerSpendDayDto } from '@shared/contracts';
 
 const CHART_W = 280;
@@ -59,7 +59,7 @@ const STATUS_CELLS: Readonly<Record<LimitStatus, string>> = {
  */
 @Component({
   selector: 'tc-limits-trend',
-  imports: [Monitor],
+  imports: [Button, Icon, Monitor],
   templateUrl: './limits-trend.html',
   styleUrl: './limits-trend.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

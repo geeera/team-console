@@ -326,7 +326,7 @@ test('an owner with no notices sees the empty list and no badge; a failed load s
   );
   await page.reload();
   const failed = page.getByTestId('notices-error');
-  await expect(failed).toContainText(ru('notices.loadFailed'));
+  await expect(failed).toContainText(ru('notices.loadFailedTitle'));
   await expect(page.getByTestId('notices-empty')).toHaveCount(0);
   await expectAccessible(page, 'Notices that failed to load');
 

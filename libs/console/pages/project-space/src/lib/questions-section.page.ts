@@ -44,6 +44,7 @@ import { map } from 'rxjs';
           tc-button
           size="sm"
           variant="quiet"
+          class="questions-section__decisions"
           data-testid="questions-decision-log"
           [routerLink]="['/decisions']"
           [queryParams]="{ project: project.slug }"
@@ -63,6 +64,14 @@ import { map } from 'rxjs';
     }
   `,
   styles: `
+    /* #1549 (UX audit P3-15): the head and the list one stack gap apart, as on every page; at 320 px the queue
+       button had sat on the first card. */
+    :host {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-4);
+    }
+
     .questions-section__head {
       display: flex;
       flex-wrap: wrap;
@@ -72,6 +81,11 @@ import { map } from 'rxjs';
 
     .questions-section__queue {
       margin-inline-start: auto;
+    }
+
+    /* A quiet button's glyph starts at the column's edge, the edge the cards and an empty state's glyph start at. */
+    .questions-section__decisions {
+      margin-inline-start: calc(var(--space-3) * -1);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -128,8 +128,9 @@
     "title": "Komunikaty",
     "loading": "Wczytywanie komunikatów…",
     "loadFailed": "Nie udało się wczytać komunikatów. Należy spróbować ponownie.",
-    "forbidden": "Komunikaty widzą tylko właściciele konta.",
-    "empty": "Brak nowych komunikatów.",
+    "loadFailedTitle": "Nie udało się wczytać komunikatów",
+    "forbidden": "Komunikaty widzą tylko właściciele konta",
+    "empty": "Brak nowych komunikatów",
     "unread": "Nieprzeczytane",
     "at": "{{day}}, {{time}}",
     "kind": {
@@ -349,9 +350,9 @@
       "thumbAria": "Ekran {{i}} z {{n}}: {{caption}}. Otwórz",
       "all": "Wszystkie ekrany ({{n}})",
       "none": "Zespół nie dołączył ekranów do tego designu. Zmiany widać w PR na GitHub.",
-      "noneNoPr": "Zespół nie dołączył ekranów do tego designu.",
+      "noneNoPr": "Zespół nie dołączył ekranów do tego designu",
       "openPr": "Otwórz PR na GitHub",
-      "failed": "Nie udało się wczytać ekranów."
+      "failed": "Nie udało się wczytać ekranów"
     },
     "opensGitHub": "(otworzy się w nowej karcie)",
     "openTask": "Otwórz zadanie {{key}}",
@@ -1554,7 +1555,7 @@
       "loadFailed": "Nie udało się sprawdzić konfiguracji",
       "notFound": {
         "title": "Nie znaleziono projektu",
-        "body": "Projektu „{{slug}}” nie ma na liście albo jest w archiwum."
+        "body": "Projektu „{{slug}}” nie ma na liście albo jest w archiwum"
       },
       "readyWaiting": {
         "title": "Projekt gotowy. Oczekiwanie na pierwsze zdarzenie z GitHub",
@@ -1791,7 +1792,7 @@
     },
     "external": "(otworzy się na GitHubie)",
     "batch": {
-      "approve": "Zatwierdź rekomendacje zespołu ({{n}})",
+      "approve": "Zatwierdź rekomendacje zespołu · {{n}}",
       "approveNone": "Brak pozycji do zbiorczego zatwierdzenia",
       "title": "Zatwierdzić rekomendacje zespołu?",
       "titleAll": "Zatwierdzić rekomendacje zespołu we wszystkich projektach?",
@@ -1949,8 +1950,8 @@
     "pick": {
       "title": "Którego zadania dotyczy prośba?",
       "find": "Szukaj po numerze lub tytule",
-      "empty": "Brak otwartych zadań.",
-      "none": "Nic nie znaleziono dla „{{q}}”.",
+      "empty": "Brak otwartych zadań",
+      "none": "Nic nie znaleziono dla „{{q}}”",
       "loading": "Wczytywanie zadań…",
       "error": "Nie udało się wczytać zadań z GitHuba. Można spróbować ponownie.",
       "pending": "czeka na PM",
@@ -3560,7 +3561,7 @@
       "back": "Wróć do bieżącego przebiegu",
       "latest": "To ostatni przebieg projektu.",
       "noEnding": "Sposób zakończenia przebiegu jest zapisywany tylko dla ostatniego.",
-      "notFound": "W tym projekcie nie ma takiego przebiegu.",
+      "notFound": "W tym projekcie nie ma takiego przebiegu",
       "tasks": "Zadania przebiegu"
     },
     "watch": {
@@ -3767,7 +3768,7 @@
       "slow": "Ustawienia zespołu wciąż się wczytują",
       "failTitle": "Nie wczytano ustawień zespołu",
       "fail": "Ustawienia na serwerze są w porządku. Sprawdź połączenie i ponów.",
-      "notFound": "Taki projekt nie istnieje lub jest niedostępny."
+      "notFound": "Taki projekt nie istnieje lub jest niedostępny"
     },
     "preset": {
       "economy": "Ekonomiczny",
@@ -4038,7 +4039,7 @@
       "loading": "Wczytywanie historii",
       "failedTitle": "Nie wczytano historii",
       "failed": "Ustawienia na stronie są aktualne; nie wczytała się tylko lista wersji.",
-      "empty": "Brak zmian.",
+      "empty": "Brak zmian",
       "back": "Historia",
       "revision": "Wersja {{n}}",
       "revisionLoading": "Wczytywanie wersji {{n}}",
@@ -4277,7 +4278,7 @@
       "copyAria": "Kopiuj plik team-console-runner.yml",
       "create": "Utwórz plik na GitHubie",
       "protected": "Jeśli {{branch}} jest chroniona, GitHub zaproponuje utworzenie gałęzi i PR; należy go scalić.",
-      "err": "Nie udało się wczytać pliku.",
+      "err": "Nie udało się wczytać pliku",
       "blob": "Zobacz plik na GitHubie",
       "misconfigured": "Konsola nie może teraz zbudować pliku. Problem leży po naszej stronie; repozytorium jest w porządku. Spróbuj ponownie później."
     },
@@ -5257,7 +5258,6 @@
       "sr": "Tydzień na runnerze {{runner}}: szczyt okna „5 godzin” — {{peak}} {{day}}; okno „Tydzień” — od {{from}} do {{to}}.",
       "srSpend": "Wydatki runnera {{runner}} z 7 dni: {{total}}.",
       "table": "Jako tabela",
-      "chart": "Jako wykres",
       "statusStrip": "Stan według dni"
     },
     "table": {
@@ -5530,7 +5530,7 @@
       },
       "showSkipped": "Pokaż komentarze ({{n}})",
       "addProject": "Przenieś {{name}}",
-      "ownerOnly": "Przeniesienie jest dostępne tylko dla właściciela konta."
+      "ownerOnly": "Przeniesienie jest dostępne tylko dla właściciela konta"
     },
     "redacted": "[sekret ukryty]",
     "redactedSr": "sekret ukryty",

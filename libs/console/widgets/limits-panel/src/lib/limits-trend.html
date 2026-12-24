@@ -1,13 +1,16 @@
 <div class="trend__head">
   <span class="trend__title">{{ words().t('limits.trend.title') }}</span>
+  <!-- #1549: the same kit toggle as Analytics' «Таблицей»; its name stays, aria-pressed says the state. -->
   <button
+    tc-button
+    variant="quiet"
+    size="sm"
     type="button"
-    class="trend__toggle"
     data-testid="limits-trend-toggle"
     [attr.aria-pressed]="isTable()"
     (click)="isTable.set(!isTable())"
   >
-    {{ words().t(isTable() ? 'limits.trend.chart' : 'limits.trend.table') }}
+    <tc-icon name="grid" size="sm" />{{ words().t('limits.trend.table') }}
   </button>
 </div>
 <p class="tc-sr-only">{{ summary() }}</p>
