@@ -14,7 +14,14 @@ import { jobResultWithoutCost } from './jobs';
 // #1407: what a job cost is the account owner's (ADR 0013, as `GET …/cost`); no job DTO a member reads carries it.
 
 const RUN = '01M6YSNJ00000000000000RRC7';
-const METRICS = { exitCode: 0, total_cost_usd: 0.07, costUsd: 0.07, turns: 3, next: 'review' };
+const METRICS = {
+  exitCode: 0,
+  total_cost_usd: 0.07,
+  costUsd: 0.07,
+  turns: 3,
+  next: 'review',
+  modelUsage: [{ model: 'claude-opus-5-5', usd: 0.4, tokens: {} }],
+};
 
 let seeded = 0;
 
