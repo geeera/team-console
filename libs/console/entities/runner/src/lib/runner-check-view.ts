@@ -1,4 +1,8 @@
-import type { RunnerCheckReason } from '@shared/contracts';
+import {
+  isRunnerStoredCheckReason,
+  type RunnerCheckReason,
+  type RunnerLastCheckDto,
+} from '@shared/contracts';
 import { UNKNOWN_CHECK_REASON, type RunnerCheck, type RunnerCheckOutcome } from './runner-check.model';
 import type { RunnerPlatform } from './runner-host';
 
@@ -146,4 +150,17 @@ export function checkToneOf(view: CheckView): 'neutral' | 'success' | 'warning' 
     default:
       return 'warning';
   }
+}
+
+/**
+ * #1552: a runner's stored last check as the panel shows it, without starting a new one: a pass, or the failure's
+ * state, an unknown code as `unknown`.
+ */
+export function storedCheckViewOf(check: RunnerLastCheckDto): CheckView {
+  if (check.state === 'passed') {
+    return { kind: 'passed', version: null };
+  }
+  return checkViewOfReason(
+    check.reason !== null && isRunnerStoredCheckReason(check.reason) ? check.reason : UNKNOWN_CHECK_REASON,
+  );
 }

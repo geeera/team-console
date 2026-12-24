@@ -1,4 +1,4 @@
-import { NODE_FILE, RUNNER_INSTALL_PREFIX } from '@shared/contracts';
+import { LAUNCH_DAEMON_PATH, LAUNCH_LABEL, NODE_FILE, RUNNER_INSTALL_PREFIX } from '@shared/contracts';
 import { JOB_USER, RUNNER_USER } from '../backends/user';
 import { RUNNER_HOME_ENV } from '../config/config';
 
@@ -7,8 +7,8 @@ import { RUNNER_HOME_ENV } from '../config/config';
  * these templates rendered with the documented defaults; `templates.spec.ts` keeps them identical.
  */
 
-export const LAUNCH_LABEL = 'com.team-console.runner';
-export const LAUNCH_DAEMON_PATH = `/Library/LaunchDaemons/${LAUNCH_LABEL}.plist`;
+// The console's help dialog builds its commands from the same label (#1552); re-exported so runner imports stay put.
+export { LAUNCH_DAEMON_PATH, LAUNCH_LABEL };
 export const SUDOERS_PATH = '/etc/sudoers.d/team-console-runner';
 export const SYSTEMD_UNIT_NAME = 'team-console-runner.service';
 

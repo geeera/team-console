@@ -135,6 +135,16 @@ export class RunnerCheckFlow {
     return true;
   }
 
+  /**
+   * #1552: the runner help opened the panel on the runner's stored check. An automatic open must not act on the
+   * machine, so nothing starts; the owner's «Проверить снова» (`press`) starts one.
+   */
+  review(arrival: CheckArrival, stored: CheckView): void {
+    this.target = { accountId: arrival.accountId, runnerId: arrival.runnerId, platform: arrival.platform };
+    this.autoStarted = true;
+    this.local.set(stored);
+  }
+
   /** Takes the target; whether a first start may go out (once per flow, never below the minimum, never offline). */
   private mayStartOn(arrival: CheckArrival): boolean {
     this.target = { accountId: arrival.accountId, runnerId: arrival.runnerId, platform: arrival.platform };

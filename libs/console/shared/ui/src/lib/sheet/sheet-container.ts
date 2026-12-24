@@ -24,8 +24,8 @@ import { SheetCloseGuard } from './sheet-close-guard';
 import { SheetFooterSlot } from './sheet-footer';
 
 export interface SheetFrame {
-  /** Already translated; rendered as the dialog's heading and its accessible name. */
-  readonly title: string;
+  /** Already translated; rendered as the dialog's heading and its accessible name (`SheetOptions.title`). */
+  readonly title: Signal<string>;
   readonly titleId: string;
   /** Bottom sheet on the phone, centred dialog elsewhere. */
   readonly presentation: 'sheet' | 'dialog';

@@ -1036,6 +1036,26 @@ returns a project to the account default; a saved account default bumps the proj
 refreshes its summary and keeps unsaved edits); page `/settings/runners` in `console-pages-settings` (lazy). The e2e
 stack sets `RUNNER_RELEASE_VERSION`/`RUNNER_MINIMUM_VERSION` (0.3.0/0.2.0) for `runners.e2e.ts`. The runner's own
 paused/usage-limit state is not shown yet: the runner reports none until 2-B.
+Runner help (#1552, UX note on the issue): when no runner takes the account's work, the console says why once per
+state and session. `runnerHelpOf` (`@console/entities/runner`) picks the state in a fixed order over the machines
+(not revoked, not `actions-ephemeral`; any hosted or paused one is healthy): `no-runner` → `outdated` (none on the
+minimum) → `offline` → `sign-in` (online, newest `lastCheck` a `credential-*` failure) → `no-projects`; the subject is
+the most recently seen of the filtered runners. The API adds `RunnerDto.lastCheck` (newest finished check,
+`RunnerChecksRepo.latestFinishedOf`, one query) and `RunnerListDto.pullProjects`; `effectiveRunnerVersionOf` raises a
+stored version below 0.2.0 that declares the smoke check to 0.2.0 on the runner list, `/runner/self` and the limits
+read, for display and advice only, never to authorise or enforce a minimum (the runner reporting its own version is a
+follow-up). The commands are pure strings in
+`runner-help-commands.ts` from contract constants, release and arch checked before they enter one; every block that
+runs `sudo tar` starts with the attestation and checksum (`macVerifyCommandsOf`), and a spec holds it. The shell reads
+only `RunnerHelpEntry` (sidebar row above «Добавить проект», the phone top bar's last action, so it folds after
+Notices and Settings, with no `tcActionAttention`); the controller, dialog
+and `RunnerSetupFlow` (the add-runner composition, shared with Settings › Runners) are `@console/widgets/runner-help`,
+started lazily by `provideRunnerHelp()`. It opens by itself only for an owner, after a successful read, on a quiet page
+(no sheet, no draft, no install card, not `/settings/runners`, `/settings/projects/:slug` or `#add-project`), and
+records the state in `sessionStorage` `tc.runner-help.v1`; the entry records nothing. Sign-in opens `RunnerCheckDialog`
+on the stored check (`flow.review`, starts nothing). E2e specs get `runnerHelp: 'answered'` (every state marked shown)
+unless they opt into `fresh`.
+
 Settings › Team (#688, UX spec on #630): `@console/features/team-config`, page `/settings/projects/:slug/team` in
 `console-pages-settings` (its own lazy chunk, `canDeactivate` "Leave without saving?"). The form edits a complete
 `TeamDraft` (`team-draft.ts`) and turns it into a document only at save (`documentOf`): one `PUT` with `If-Match`,

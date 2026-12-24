@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -29,6 +30,7 @@ import {
   Chip,
   Field,
   Icon,
+  isPhoneSignal,
   List,
   ListRow,
   Select,
@@ -38,6 +40,9 @@ import {
 } from '@console/shared/ui';
 import { CONSOLE_ENVIRONMENT_PATH } from './environment/environment-paths';
 import { readNavigationState } from './settings-navigation';
+
+/** The two row groups above the operator section, named so `@for` can track and reorder them (#1544 rework). */
+export type SettingsGroupKey = 'connections' | 'device';
 
 /**
  * `/settings` (#24): the GitHub connection, installing the app (#761) and the look (#1179), notifications, Runners, the language switch,
@@ -56,6 +61,7 @@ import { readNavigationState } from './settings-navigation';
     InstallSettings,
     List,
     ListRow,
+    NgTemplateOutlet,
     PushSettingsCard,
     Select,
     SkinSetting,
@@ -70,6 +76,24 @@ import { readNavigationState } from './settings-navigation';
 export class SettingsPage {
   private readonly language = inject(ConsoleLanguage);
   private readonly router = inject(Router);
+
+  /**
+   * #1544: on a phone, «Это устройство» (push included) goes first so the switch is on the first screen; desktop
+   * keeps Подключения first. A `@media` + CSS `order` would move the groups visually only, leaving the tab/reading
+   * order as Подключения-then-device under a visual device-then-Подключения — a mismatch (WCAG 2.4.3). So the DOM
+   * itself is reordered from this signal instead, the shared `isPhoneSignal()` the overview, needs-you and
+   * project-space pages already use.
+   */
+  protected readonly isPhone = isPhoneSignal();
+  /**
+   * Which group's `ng-template` comes first, as a `@for` track value (#1544 rework): on `isPhone()` toggling across a
+   * resize or a rotation, `@for` tracks `'connections'`/`'device'` themselves, so Angular moves the two existing
+   * views instead of destroying and recreating them — crossing the breakpoint must not lose the GitHub card's
+   * post-disconnect `manageUrl`, replay the OAuth outcome, close an open install guide, or drop focus.
+   */
+  protected readonly groupOrder = computed<readonly SettingsGroupKey[]>(() =>
+    this.isPhone() ? ['device', 'connections'] : ['connections', 'device'],
+  );
 
   protected readonly appInfo = inject(AppInfoStore);
   private readonly deployment = inject(DeploymentStore);

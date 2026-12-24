@@ -5,6 +5,7 @@ import {
   type EnrolmentCodeDto,
   type RunnerDto,
   type RunnerListDto,
+  type RunnerSelfDto,
 } from '@shared/contracts';
 import { ENROLMENT_CODE_PREFIX } from '@shared/redaction';
 import {
@@ -36,6 +37,7 @@ import {
   sendAsSession,
   type SessionUser,
 } from '../testing/session-kit';
+import { localEnv } from '../testing/github-kit';
 import { seedTrackerProject, send, sendAsService, slugOf } from '../testing/tracker-kit';
 
 // #467, ADR 0008 row 2-A: `POST /accounts/:id/runners/enrolment-code`, `GET …/runners`, `PATCH …/runners/:runner`,
@@ -244,6 +246,110 @@ describe('runner list, allowed projects and revoke', () => {
     expect(unset.runners.every((runner) => !runner.belowMinimum)).toBe(true);
   });
 
+  // #1552: `runners.version` is written at enrolment only; a 0.1.0 runner updated by hand declares the smoke check.
+  it('reads a runner below 0.2.0 that declares the smoke check as 0.2.0, on the list and on GET /runner/self', async () => {
+    const updated = await enrolRunner(owner.account.id, { as: owner, enrol: { version: '0.1.0' } });
+    const stale = await enrolRunner(owner.account.id, { as: owner, enrol: { version: '0.1.0' } });
+    expect((await sendAsRunner(updated, 'POST', CLAIM, { checks: ['smoke'] })).status).toBe(204);
+    expect((await sendAsRunner(stale, 'POST', CLAIM, {})).status).toBe(204);
+    const bindings = accessEnv(uniqueTeamDomain(), {
+      RUNNER_RELEASE_VERSION: '0.2.0',
+      RUNNER_MINIMUM_VERSION: '0.2.0',
+    });
+
+    const list = (await (
+      await sendAsSession(owner, 'GET', runnersPath(owner.account.id), undefined, {}, bindings)
+    ).json()) as RunnerListDto;
+    const rowOf = (id: string): RunnerDto | undefined => list.runners.find((runner) => runner.id === id);
+    expect(rowOf(updated.id)).toMatchObject({ version: '0.2.0', belowMinimum: false });
+    expect(rowOf(stale.id)).toMatchObject({ version: '0.1.0', belowMinimum: true });
+
+    // The runner door: the pool's own environment (its JWT audience), with the same minimum.
+    const selfBindings = localEnv({ RUNNER_MINIMUM_VERSION: '0.2.0' });
+    const self = (await (
+      await sendAsRunner(updated, 'GET', '/api/v1/runner/self', undefined, { bindings: selfBindings })
+    ).json()) as RunnerSelfDto;
+    expect(self.runner).toMatchObject({ version: '0.2.0', belowMinimum: false });
+    const staleSelf = (await (
+      await sendAsRunner(stale, 'GET', '/api/v1/runner/self', undefined, { bindings: selfBindings })
+    ).json()) as RunnerSelfDto;
+    expect(staleSelf.runner).toMatchObject({ version: '0.1.0', belowMinimum: true });
+    // The stored row is what enrolment wrote: the effective version is a reading, never a write.
+    const stored = await env.DB.prepare(`SELECT version FROM runners WHERE id = ?1`)
+      .bind(updated.id)
+      .first<{ version: string }>();
+    expect(stored?.version).toBe('0.1.0');
+  });
+
+  it('carries each runner’s newest finished check and the account’s pull projects, never another account’s (#1552)', async () => {
+    const account = await seedSessionUser('owner');
+    const checked = await enrolRunner(account.account.id, { as: account });
+    const unchecked = await enrolRunner(account.account.id, { as: account });
+    const stranger = await seedSessionUser('owner');
+    const theirs = await enrolRunner(stranger.account.id, { as: stranger });
+    const insert = async (
+      runner: TestRunner,
+      accountId: string,
+      id: string,
+      at: string,
+      reason: string,
+    ): Promise<void> => {
+      await env.DB.prepare(
+        `INSERT INTO runner_checks (id, account_id, runner_id, kind, requested_by, state, reason, created_at, finished_at)
+         VALUES (?1, ?2, ?3, 'smoke', 'owner', 'failed', ?4, ?5, ?5)`,
+      )
+        .bind(id, accountId, runner.id, reason, at)
+        .run();
+    };
+    await insert(
+      checked,
+      account.account.id,
+      '01M6YSNJ00000000NASTCHK001',
+      '2026-12-20T10:00:00.000Z',
+      'timeout',
+    );
+    await insert(
+      checked,
+      account.account.id,
+      '01M6YSNJ00000000NASTCHK002',
+      '2026-12-21T10:00:00.000Z',
+      'credential-missing',
+    );
+    await insert(
+      theirs,
+      stranger.account.id,
+      '01M6YSNJ00000000NASTCHK003',
+      '2026-12-22T10:00:00.000Z',
+      'credential-unreadable',
+    );
+    await seedAccountProject(account.account);
+    const actions = await seedAccountProject(account.account);
+    await env.DB.prepare(`UPDATE projects SET dispatch = 'actions' WHERE slug = ?1`).bind(actions.slug).run();
+    await seedAccountProject(stranger.account);
+
+    const response = await sendAsSession(account, 'GET', runnersPath(account.account.id));
+    const text = await response.text();
+    const body = JSON.parse(text) as RunnerListDto;
+    expect(body.pullProjects).toBe(1);
+    expect(body.runners.find((runner) => runner.id === checked.id)?.lastCheck).toEqual({
+      state: 'failed',
+      reason: 'credential-missing',
+      finishedAt: '2026-12-21T10:00:00.000Z',
+    });
+    expect(body.runners.find((runner) => runner.id === unchecked.id)?.lastCheck).toBeNull();
+    expect(text).not.toContain('credential-unreadable');
+    expect(text).not.toContain(theirs.id);
+
+    // A change answers the runner in the same shape, its last check included.
+    const patched = (await (
+      await sendAsSession(account, 'PATCH', `${runnersPath(account.account.id)}/${checked.id}`, {
+        projectScope: 'all',
+        allowedProjects: [],
+      })
+    ).json()) as RunnerDto;
+    expect(patched.lastCheck).toMatchObject({ state: 'failed', reason: 'credential-missing' });
+  });
+
   it('changes the scope inside the account and refuses foreign slugs and foreign runners', async () => {
     const mine = await enrolRunner(owner.account.id, { as: owner });
     const project = await seedAccountProject(owner.account);
@@ -424,6 +530,7 @@ describe('runner list, allowed projects and revoke', () => {
       'hosted',
       'id',
       'isolation',
+      'lastCheck',
       'lastSeenAt',
       'lastSeenCountry',
       'name',

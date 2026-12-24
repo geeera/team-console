@@ -212,7 +212,7 @@ describe('ProjectEnvironmentPage (#750)', () => {
     expect(guide.querySelector('h1')?.textContent?.trim()).toBe('ROUTINE_TOKEN_STORIFY');
     expect(document.activeElement).toBe(guide.querySelector('h1'));
     expect(text('[data-testid="env-guide-status"]')).toBe('Не задано');
-    expect(guide.textContent).toContain('Worker консоли (api), проект storify');
+    expect(guide.textContent).toContain('Исполнитель консоли (api), проект storify');
     const back = guide.querySelector('nav a') as HTMLAnchorElement;
     expect(back.getAttribute('href')).toBe('/settings/projects/storify/environment');
     expect(back.textContent?.trim()).toBe('Окружение Storify');

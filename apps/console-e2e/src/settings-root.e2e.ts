@@ -5,6 +5,7 @@ import { seedConsoleProjects } from './support/console-project';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { settled } from './support/motion';
+import { emulatePush, fakePushDevice } from './support/push';
 
 /**
  * The Settings root as one grouped list (#1531; #1423 UX audit B2, S10 P3-16). A page-sized title only over a group
@@ -72,11 +73,13 @@ for (const [width, project] of [
     await openRoot(page, width);
 
     const { kicker, headings } = await headingsOf(page);
-    expect(headings.map((heading) => heading.text)).toEqual([
-      ru('settings.groups.connections'),
-      ru('settings.groups.device'),
-      ru('settings.groups.console'),
-    ]);
+    // #1544: on the phone «Это устройство» comes first, so the push switch is on the first screen; desktop is
+    // unchanged — the console group (#750, operator only) is last on both.
+    expect(headings.map((heading) => heading.text)).toEqual(
+      width === 390
+        ? [ru('settings.groups.device'), ru('settings.groups.connections'), ru('settings.groups.console')]
+        : [ru('settings.groups.connections'), ru('settings.groups.device'), ru('settings.groups.console')],
+    );
     for (const heading of headings) {
       if (heading.fontSize > kicker) {
         expect(heading.rows, `${heading.text} holds two or more rows`).toBeGreaterThanOrEqual(2);
@@ -112,3 +115,45 @@ for (const [width, project] of [
     await expectAccessible(page, `Settings root at ${width}`);
   });
 }
+
+test('at the real phone size (390×844): «Это устройство» comes before «Подключения», and the push switch needs no scroll (#1544)', async ({
+  page,
+  context,
+  stack,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'iphone', 'the iphone project');
+  const subscription = await fakePushDevice(stack);
+  await emulatePush(context, subscription, { permission: 'default', isSubscribed: false });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/settings');
+  await expect(page.getByTestId('env-entry')).toBeVisible();
+  await expect(page.getByTestId('gh-loading')).toBeHidden();
+  await expect(page.getByTestId('push-off')).toBeVisible();
+  await settled(page);
+
+  const deviceGroup = page.getByTestId('device-group');
+  const connectionsGroup = page.getByTestId('connections-group');
+  const deviceTop = (await deviceGroup.boundingBox())?.y ?? Number.POSITIVE_INFINITY;
+  const connectionsTop = (await connectionsGroup.boundingBox())?.y ?? Number.NEGATIVE_INFINITY;
+  expect(deviceTop, 'device group renders above the connections group').toBeLessThan(connectionsTop);
+  // DOM order follows the visual one (#1544: `order` alone would have left them apart for Tab/a11y).
+  expect(
+    await page.evaluate(() => {
+      const root = document.querySelector('.settings') as HTMLElement;
+      const device = root.querySelector('[data-testid="device-group"]');
+      const connections = root.querySelector('[data-testid="connections-group"]');
+      return device !== null && connections !== null
+        ? device.compareDocumentPosition(connections) === Node.DOCUMENT_POSITION_FOLLOWING
+        : false;
+    }),
+  ).toBe(true);
+
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  const box = await page.getByTestId('push-off').boundingBox();
+  expect(box, 'the push switch is rendered').not.toBeNull();
+  if (box !== null) {
+    expect(box.y, 'the push switch starts inside the first screen').toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height, 'the push switch ends inside the first screen').toBeLessThanOrEqual(844);
+  }
+  await expectAccessible(page, 'Settings root at the real phone size');
+});

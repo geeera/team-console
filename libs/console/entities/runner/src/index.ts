@@ -15,3 +15,7 @@ export * from './lib/runner-check-panel';
 export * from './lib/runner-projects-picker';
 export * from './lib/runner-scope-picker';
 export * from './lib/runner.fixture';
+export * from './lib/runner-help.model';
+export * from './lib/runner-help-commands';
+export * from './lib/runner-help-entry';
+export * from './lib/poll-timer';

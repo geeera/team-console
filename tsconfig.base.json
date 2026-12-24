@@ -152,7 +152,8 @@
       "@console/entities/gate": ["./libs/console/entities/gate/src/index.ts"],
       "@console/features/gate-source": ["./libs/console/features/gate-source/src/index.ts"],
       "@console/entities/schedule": ["./libs/console/entities/schedule/src/index.ts"],
-      "@console/features/schedule": ["./libs/console/features/schedule/src/index.ts"]
+      "@console/features/schedule": ["./libs/console/features/schedule/src/index.ts"],
+      "@console/widgets/runner-help": ["./libs/console/widgets/runner-help/src/index.ts"]
     }
   },
   "exclude": ["node_modules", "tmp"]

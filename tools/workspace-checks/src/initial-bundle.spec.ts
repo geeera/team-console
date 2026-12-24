@@ -32,6 +32,9 @@ const STAR_ONLY_BARRELS = [
   'libs/console/features/install-app/src/index.ts',
   // #1524: a named re-export put the date formatters only lazy screens use into the shell's chunk.
   'libs/console/shared/i18n/src/index.ts',
+  // #1552: the shell reads the runner help's entry and the app starts the help; the rest is lazy.
+  'libs/console/entities/runner/src/index.ts',
+  'libs/console/widgets/runner-help/src/index.ts',
 ];
 
 /** Shipped sources: every `src/` under apps/ and libs/, without specs, stories, e2e specs and test setup. */

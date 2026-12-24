@@ -202,4 +202,38 @@ describe('SendMessage', () => {
       (fixture.nativeElement as HTMLElement).remove();
     }
   });
+
+  // #1544: a chip's text is not a draft (hasDraft stays false) exactly while the field holds it unchanged.
+  it('fill is not a draft; a second fill replaces the text and is still not a draft', () => {
+    const { fixture, field } = setup();
+    fixture.componentInstance.fill('Что сейчас в работе?');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.hasDraft()).toBe(false);
+
+    fixture.componentInstance.fill('Что мешает команде?');
+    fixture.detectChanges();
+    expect(field.value).toBe('Что мешает команде?');
+    expect(fixture.componentInstance.hasDraft()).toBe(false);
+  });
+
+  it('editing a filled suggestion turns it into a draft', () => {
+    const { fixture, type } = setup();
+    fixture.componentInstance.fill('Что сейчас в работе?');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.hasDraft()).toBe(false);
+
+    type('Что сейчас в работе? И ещё кое-что');
+    expect(fixture.componentInstance.hasDraft()).toBe(true);
+  });
+
+  it('clearing an edited draft turns hasDraft off again', () => {
+    const { fixture, type } = setup();
+    fixture.componentInstance.fill('Что сейчас в работе?');
+    fixture.detectChanges();
+    type('Что сейчас в работе? И ещё кое-что');
+    expect(fixture.componentInstance.hasDraft()).toBe(true);
+
+    type('');
+    expect(fixture.componentInstance.hasDraft()).toBe(false);
+  });
 });

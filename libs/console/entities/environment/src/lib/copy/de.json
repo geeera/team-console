@@ -7,7 +7,7 @@
   },
   "console": {
     "title": "Umgebung der Konsole",
-    "lead": "Secrets und Variablen der Konsole selbst: Worker, GitHub, lokaler Start. Werte zeigt und speichert die Konsole nicht.",
+    "lead": "Secrets und Variablen der Konsole selbst: Ausführer, GitHub, lokaler Start. Werte zeigt und speichert die Konsole nicht.",
     "sub": "{{env}} · Schlüssel und Adressen, die die Konsole zum Laufen braucht",
     "forbidden": "Die Umgebung der Konsole sieht nur ihr Betreiber"
   },
@@ -85,15 +85,15 @@
   },
   "group": {
     "api": {
-      "title": "Worker der Konsole (api)",
+      "title": "Ausführer der Konsole (api)",
       "hint": "Die Konsole prüft sie selbst."
     },
     "github-vars": {
       "title": "GitHub-Umgebungsvariablen",
-      "hint": "Am Worker geprüft: Der Wert hat ihn mit dem letzten Deploy erreicht."
+      "hint": "Am Ausführer geprüft: Der Wert hat ihn mit dem letzten Deploy erreicht."
     },
     "hooks": {
-      "title": "Webhook-Worker (hooks)",
+      "title": "Webhook-Ausführer (hooks)",
       "hint": "Die Konsole sieht sie nicht – setup prüft sie."
     },
     "github-secrets": {
@@ -159,10 +159,10 @@
       "fixed": "Im Repository festgelegt"
     },
     "place": {
-      "api": "Worker der Konsole (api)",
+      "api": "Ausführer der Konsole (api)",
       "github-vars": "GitHub-Umgebungsvariable {{env}}",
-      "projects": "Worker der Konsole (api), Projekt {{project}}",
-      "hooks": "Webhook-Worker (hooks)",
+      "projects": "Ausführer der Konsole (api), Projekt {{project}}",
+      "hooks": "Webhook-Ausführer (hooks)",
       "github-secrets": "GitHub-Umgebungs-Secret {{env}}",
       "repo": "Repository-Secret",
       "local": "Auf Ihrem Computer"
