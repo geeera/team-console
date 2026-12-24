@@ -993,13 +993,20 @@ describe('runJob for a console run’s step and child (#1039)', () => {
         restarts: 0,
       });
       expect(watchNotices(events)).toEqual([]);
-      // A job the watcher never acted on finishes with exactly the metrics it had before #1320.
+      // A job the watcher never acted on finishes with exactly the CLI's own metrics: no watcher counts (#1320).
       expect(finish.metrics).toEqual({
         exitCode: 0,
         costUsd: 0.0123,
         total_cost_usd: 0.0123,
         turns: 3,
         durationMs: 1500,
+        modelUsage: [
+          {
+            model: 'claude-opus-5-5',
+            usd: 0.0123,
+            tokens: { input: 12, output: 340, cacheRead: 5600, cacheWrite: 78 },
+          },
+        ],
       });
     }, 30_000);
   });
