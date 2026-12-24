@@ -1,7 +1,7 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { PROBLEM_TYPE_PREFIX } from '@shared/contracts';
 import { TimeoutError } from 'rxjs';
-import { chatFailureKeyOf, chatFailureOf, closesChatCard } from './chat-failure';
+import { chatFailureKeyOf, chatFailureOf, closesChatCard, endsChatConfirmation } from './chat-failure';
 
 function http(status: number, slug?: string, extra: Record<string, unknown> = {}, headers?: HttpHeaders) {
   return new HttpErrorResponse({
@@ -72,5 +72,13 @@ describe('chatFailureOf', () => {
     expect(closesChatCard(chatFailureOf(http(409, 'chat-action-conflict')))).toBe(false);
     expect(closesChatCard(chatFailureOf(http(422, 'chat-confirm-word')))).toBe(false);
     expect(closesChatCard(chatFailureOf(http(0)))).toBe(false);
+  });
+
+  it('ends a confirmation on a closed card or a body that is no confirmation word, never on a retryable failure', () => {
+    expect(endsChatConfirmation(chatFailureOf(http(409, 'chat-action-stale')))).toBe(true);
+    expect(endsChatConfirmation(chatFailureOf(http(422, 'chat-confirm-word')))).toBe(true);
+    expect(endsChatConfirmation(chatFailureOf(http(409, 'chat-action-conflict')))).toBe(false);
+    expect(endsChatConfirmation(chatFailureOf(http(500)))).toBe(false);
+    expect(endsChatConfirmation(chatFailureOf(http(0)))).toBe(false);
   });
 });

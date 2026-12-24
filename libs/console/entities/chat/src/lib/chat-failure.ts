@@ -141,3 +141,11 @@ const CARD_CLOSED_KINDS: ReadonlySet<ChatFailureKind> = new Set([
 export function closesChatCard(failure: ChatFailure): boolean {
   return CARD_CLOSED_KINDS.has(failure.kind);
 }
+
+/**
+ * A refusal of a confirming send that stored nothing and would be refused again (the card closed, or the text is not
+ * a confirmation word): the send is over, the text goes back to the owner with the reason.
+ */
+export function endsChatConfirmation(failure: ChatFailure): boolean {
+  return closesChatCard(failure) || failure.kind === 'confirm-word';
+}

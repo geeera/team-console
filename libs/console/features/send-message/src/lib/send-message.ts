@@ -15,7 +15,7 @@ import {
   chatActionChipOf,
   ChatStore,
   chatFailureKeyOf,
-  closesChatCard,
+  endsChatConfirmation,
   newChatClientKey,
   type ChatFailure,
 } from '@console/entities/chat';
@@ -108,7 +108,7 @@ export class SendMessage {
   /** A refused confirmation stored nothing: the owner is told their text is still here. */
   protected readonly isTextKept = computed(() => {
     const failure = this.failure();
-    return failure !== null && (closesChatCard(failure) || failure.kind === 'confirm-word');
+    return failure !== null && endsChatConfirmation(failure);
   });
   private pending: PendingMessage | null = null;
   private isSendingOwn = false;
@@ -217,10 +217,7 @@ export class SendMessage {
     }
     if (!result.ok) {
       this.failure.set(result.failure);
-      if (
-        pending.confirms !== undefined &&
-        (closesChatCard(result.failure) || result.failure.kind === 'confirm-word')
-      ) {
+      if (pending.confirms !== undefined && endsChatConfirmation(result.failure)) {
         // Nothing was stored and the same send would be refused again: the text stays, the chip goes.
         this.pending = null;
         this.spendChip(pending.confirms);

@@ -17,7 +17,7 @@ import {
   nextChatActionExpiryOf,
   withChatActions,
 } from './chat-action.model';
-import { closesChatCard, type ChatFailure, type ChatResult } from './chat-failure';
+import { closesChatCard, endsChatConfirmation, type ChatFailure, type ChatResult } from './chat-failure';
 import { ChatApi } from './chat.api';
 
 /** While the PM's turn is live (queued or running) or a send is on its way, the status is read this often. */
@@ -50,10 +50,6 @@ const LIVE_WAKES = new Set<ChatStatusDto['wake']>(['queued', 'running']);
 
 /** A tap on a card on its way: which answer the owner gave. */
 export type ChatActionTap = 'confirm' | 'dismiss';
-
-/** A refusal of a confirming send that stored nothing and would be refused again: the text goes back to the owner. */
-const isFinalConfirmRefusal = (failure: ChatFailure): boolean =>
-  closesChatCard(failure) || failure.kind === 'confirm-word';
 
 /** Ascending by id (ULIDs are time-ordered), each id once: the thread's order is the Worker's. */
 function merged(held: readonly ChatMessageDto[], incoming: readonly ChatMessageDto[]): ChatMessageDto[] {
@@ -245,7 +241,7 @@ export class ChatStore {
       if (result.failure.kind === 'forbidden') {
         this.writeRefused.set(true);
       }
-      if (confirms !== undefined && isFinalConfirmRefusal(result.failure)) {
+      if (confirms !== undefined && endsChatConfirmation(result.failure)) {
         this.dropPending(clientKey);
         await this.afterCardRefusal(slug, ticket, confirms, result.failure);
         return result;
