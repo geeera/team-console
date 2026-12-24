@@ -166,7 +166,36 @@ const CLOSING_PUNCTUATION = /[.!…]+$/u;
  * residual 1 on PR #1590): a self-correction or an alternative after the order ("…, no, 3", "…, or not", "! Wait,
  * sprint 3", «…, точнее в 3») is a later clause, so it leaves a card whatever its words. Closed, unlike a word list.
  */
-const CLAUSE_BREAK = /[\n\r\u2028\u2029,;.!…]|\s[—–-]\s/u;
+const CLAUSE_BREAK = /[\n\r\u2028\u2029,;.!…&]|\s[—–-]\s/u;
+
+/**
+ * A second order joined by «и»/«а»/"and"/"plus" inside the one clause («переименуй TC-12 в Экспорт и закрой», QA on
+ * PR #1590). A joined word starts an order when it is a verb the chat knows to order with, or, in Russian, has an
+ * imperative's ending (`-й`, `-ь`, `-йте`, `-ьте`, `-ите`, not an adjective's `-ый`/`-ий`), so «импорт и экспорт»
+ * stays a title while «и сделай» does not. A noun with such an ending («и роль») is a card too: in doubt, a card.
+ * «Затем», «также», "then" and "also" start a second order anywhere.
+ */
+const JOINED_WORD = /(?:^|\s)(?:и|а|and|plus)\s+(\p{L}+)/gu;
+const SEQUENCE_WORD = /(?:^|[^\p{L}])(?:затем|также|then|also)(?=$|[^\p{L}])/u;
+const RUSSIAN_IMPERATIVE = /^\p{Script=Cyrillic}{2,}(?:[^ыи]й|ь|йте|ьте|ите)$/u;
+const ORDER_VERBS: ReadonlySet<string> = new Set([
+  ...Object.values(CHAT_WORK_WORDS).flat(),
+  ...['удали', 'перенеси', 'запусти', 'отмени', 'напиши', 'сохрани', 'опусти', 'подними', 'заведи', 'убери'],
+  ...['верни', 'выкати', 'смёрджи', 'смерджи', 'слей', 'обнови', 'назначь', 'пометь', 'одобри', 'отклони'],
+  ...['close', 'delete', 'remove', 'cancel', 'merge', 'add', 'move', 'create', 'rename', 'edit', 'rewrite'],
+  ...['schedule', 'start', 'stop', 'pause', 'resume', 'approve', 'reject', 'assign', 'mark', 'set', 'put'],
+  ...['make', 'open', 'reopen', 'ship', 'deploy', 'release', 'update', 'change', 'fix', 'label', 'drop'],
+]);
+
+/** Whether the order goes on to another one: a joined verb (`JOINED_WORD`) or a sequence word. */
+function hasSecondOrder(rest: string): boolean {
+  if (SEQUENCE_WORD.test(rest)) {
+    return true;
+  }
+  return [...rest.matchAll(JOINED_WORD)].some(
+    ([, word = '']) => ORDER_VERBS.has(word) || RUSSIAN_IMPERATIVE.test(word),
+  );
+}
 
 const AFTER_NEW_ITEM = /^ (?:про|о|об|на тему|чтобы|about|for|to)(?: |$)/u;
 const AFTER_EDITED_FIELD = /^ (?:на|to)(?: |$)/u;
@@ -316,7 +345,7 @@ export function workWordOf(
     return null;
   }
   const rest = text.slice(word.length).replace(/\s+/gu, ' ');
-  if (RETRACTION.test(rest)) {
+  if (RETRACTION.test(rest) || hasSecondOrder(rest)) {
     return null;
   }
   if (kind === 'item.create') {

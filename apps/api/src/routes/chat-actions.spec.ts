@@ -372,7 +372,8 @@ describe('a Tier-A action runs at once only when the owner asked for exactly tha
     'runs no self-corrected plan at once in %j: the first value waits on a card (SECURITY Low residual 1, #1590)',
     async (message) => {
       const project = await seedTrackerProject();
-      const dueOn = (days: number) => new Date(Date.now() + days * 24 * 60 * MINUTE).toISOString().slice(0, 10);
+      const dueOn = (days: number) =>
+        new Date(Date.now() + days * 24 * 60 * MINUTE).toISOString().slice(0, 10);
       expect((await send('POST', `${P}/${project.slug}/sprints`, { dueOn: dueOn(30) })).status).toBe(201);
       expect((await send('POST', `${P}/${project.slug}/sprints`, { dueOn: dueOn(44) })).status).toBe(201);
       const item = await seededItem(project);

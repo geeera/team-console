@@ -239,6 +239,29 @@ describe('the work word judge (d.8)', () => {
     expect(workWordOf(kind, body, kind === 'item.create' ? null : 'TC-12', action)).toBeNull();
   });
 
+  // QA on PR #1590: a second order joined by «и»/"and" or after a full stop is a card; a title with «и» is not.
+  it.each([
+    ['item.edit', 'Переименуй TC-12 в Экспорт и закрой', TITLE],
+    ['item.edit', 'Переименуй TC-12 в Экспорт и сделай его первым', TITLE],
+    ['item.edit', 'Rename TC-12 to Export and close it', TITLE],
+    ['item.edit', 'Rename TC-12 to Export & close it', TITLE],
+    ['item.create', 'Создай задачу про экспорт. Закрой TC-3', NEW_ITEM],
+    ['item.create', 'Заведи задачу про экспорт и удали TC-3', NEW_ITEM],
+    ['item.create', 'Create a task about export then close TC-3', NEW_ITEM],
+    ['item.plan', 'Move TC-12 to sprint 2. Close TC-3', SPRINT_2],
+  ] as const)('gives a card for a second order: %s %j', (kind, body, action) => {
+    expect(workWordOf(kind, body, kind === 'item.create' ? null : 'TC-12', action)).toBeNull();
+  });
+
+  it.each([
+    ['item.create', 'Создай задачу про импорт и экспорт', NEW_ITEM],
+    ['item.create', 'Create a task about import and export', NEW_ITEM],
+    ['item.edit', 'Переименуй TC-12 в Импорт и экспорт', TITLE],
+    ['item.edit', 'Rename TC-12 to Import and export', TITLE],
+  ] as const)('still runs an order whose title holds «и» or "and": %s %j', (kind, body, action) => {
+    expect(workWordOf(kind, body, kind === 'item.create' ? null : 'TC-12', action)).not.toBeNull();
+  });
+
   it.each([
     ['item.plan', 'Move TC-12 to sprint 2.', SPRINT_2],
     ['item.plan', 'Перенеси TC-12 в спринт 2!', SPRINT_2],
