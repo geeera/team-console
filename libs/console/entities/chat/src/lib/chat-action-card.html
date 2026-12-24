@@ -1,20 +1,43 @@
-<tc-card
-  flush
-  role="group"
-  data-testid="chat-action"
-  [stamp]="stamp()"
-  [stampAside]="stamp() !== null"
-  [attr.aria-labelledby]="id + '-title'"
->
-  <span tc-card-kind data-testid="chat-action-state">{{ 'chat.action.state.' + state() | transloco }}</span>
+<tc-card flush role="group" data-testid="chat-action" [attr.aria-labelledby]="id + '-title'">
+  <span tc-card-kind>
+    @if (mark(); as mark) {
+    <tc-icon
+      class="action__mark"
+      data-testid="chat-action-mark"
+      [class.action__mark--positive]="mark.tone === 'positive'"
+      [class.action__mark--negative]="mark.tone === 'negative'"
+      [class.action__mark--neutral]="mark.tone === 'neutral'"
+      [name]="mark.icon"
+      size="sm"
+    />
+    }
+    <span data-testid="chat-action-state">{{ 'chat.action.state.' + state() | transloco }}</span>
+  </span>
   @if (link(); as link) {
-  <a tc-card-number data-testid="chat-action-link" [routerLink]="link.route">{{ link.key }}</a>
+  <a tc-card-number class="action__link" data-testid="chat-action-link" [routerLink]="link.route"
+    >{{ link.key }}</a
+  >
   }
   <h3 tc-card-title [id]="id + '-title'" data-testid="chat-action-title">
     {{ title().key | transloco: title().params }}
   </h3>
-  @if (fields().length > 0) {
-  <dl class="action__fields" data-testid="chat-action-fields">
+  @if (fields().length > 0 && !isOpen()) {
+  <button
+    tc-button
+    size="sm"
+    variant="quiet"
+    type="button"
+    class="action__details"
+    data-testid="chat-action-details"
+    [attr.aria-expanded]="isDetailsOpen()"
+    [attr.aria-controls]="id + '-fields'"
+    (click)="toggleDetails()"
+  >
+    {{ (isDetailsOpen() ? 'chat.action.details.hide' : 'chat.action.details.show') | transloco: { n:
+    fields().length } }}
+  </button>
+  } @if (fields().length > 0 && showsFields()) {
+  <dl class="action__fields" data-testid="chat-action-fields" [id]="id + '-fields'">
     @for (view of fields(); track view.id) {
     <div class="action__field">
       <dt>{{ view.field.label | transloco }}</dt>

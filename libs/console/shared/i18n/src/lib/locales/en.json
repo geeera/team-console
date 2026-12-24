@@ -160,6 +160,10 @@
       "pmWords": "The PM wrote the title and text — check them before you confirm.",
       "more": "Show the whole text · {{n}} characters",
       "less": "Fold the text",
+      "details": {
+        "show": "Details · {{n}} fields",
+        "hide": "Hide details"
+      },
       "status": {
         "proposed": "Nothing changes until you confirm. You can also reply “yes” in the message field.",
         "waiting": "Waiting for the owner to confirm.",

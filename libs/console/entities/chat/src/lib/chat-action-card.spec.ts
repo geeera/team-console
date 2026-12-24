@@ -155,6 +155,35 @@ describe('ChatActionCard', () => {
     expect(announced).toHaveLength(1);
   });
 
+  it('keeps a finished card compact: its fields behind one control, the title, state, mark and link in view', async () => {
+    const { q, fixture } = await render((host) => {
+      host.action.set(chatActionFixture({ state: 'executed', link: { itemKey: 'TC-14' } }));
+      host.state.set('executed');
+    });
+    expect(q('chat-action-fields')).toBeNull();
+    expect(q('chat-action-title')?.textContent?.trim()).toBe('Создать задачу');
+    expect(q('chat-action-link')?.textContent?.trim()).toBe('TC-14');
+    expect(q('chat-action-mark')?.classList).toContain('action__mark--positive');
+    const details = q('chat-action-details') as HTMLButtonElement;
+    expect(details.textContent?.trim()).toBe('Подробности · полей: 4');
+    expect(details.getAttribute('aria-expanded')).toBe('false');
+
+    details.click();
+    fixture.detectChanges();
+    const fields = q('chat-action-fields');
+    expect(fields).not.toBeNull();
+    expect(details.getAttribute('aria-controls')).toBe(fields?.id);
+    expect(details.getAttribute('aria-expanded')).toBe('true');
+    expect(details.textContent?.trim()).toBe('Скрыть подробности');
+  });
+
+  it('shows an open proposal’s fields with no details control and no mark', async () => {
+    const { q } = await render();
+    expect(q('chat-action-fields')).not.toBeNull();
+    expect(q('chat-action-details')).toBeNull();
+    expect(q('chat-action-mark')).toBeNull();
+  });
+
   it.each([
     ['stale', 'Устарело'],
     ['dismissed', 'Отклонено'],

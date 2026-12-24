@@ -31,6 +31,39 @@
   line-height: var(--lh-snug);
 }
 
+/* A task link reads as one, in either theme and skin: the accent's text colour, not the browser's blue. */
+.action__link {
+  color: var(--accent-text);
+  text-underline-offset: var(--space-1);
+}
+
+.action__link:hover {
+  text-decoration-thickness: var(--border-w-strong);
+}
+
+.action__link:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: var(--focus-offset);
+  border-radius: var(--r-xs);
+}
+
+.action__mark--positive {
+  color: var(--success-text);
+}
+
+.action__mark--negative {
+  color: var(--danger-text);
+}
+
+.action__mark--neutral {
+  color: var(--text-3);
+}
+
+/* The details control is as wide as its words, not the card. */
+.action__details {
+  justify-self: start;
+}
+
 /* The PM's words keep their own line breaks and never widen the thread. */
 .action__text {
   margin: 0;

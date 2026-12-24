@@ -133,7 +133,7 @@ export const ConsoleOnly: Story = {
   },
 };
 
-/** Done: the stamp, the state line and the link to the task it made. */
+/** Done: a compact receipt with its mark, the state line and the link to the task; the fields behind Details. */
 export const Executed: Story = { args: { action: EXECUTED, state: 'executed' } };
 
 /** Out of date: the item moved or the PM proposed something else; nothing was done. */

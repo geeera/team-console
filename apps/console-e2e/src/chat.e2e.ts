@@ -242,7 +242,19 @@ test('a PM proposal: the card names every field, a planted title stays text, and
     await expect(card.getByTestId('chat-action-status')).toBeFocused();
     await expect(card.getByTestId('chat-action-link')).toHaveText(/^TC-\d+$/);
     await expect(card.getByTestId('chat-action-link')).toHaveAttribute('href', /^\/p\/team-console\/t\/\d+$/);
-    await expect(card.getByRole('button')).toHaveCount(0);
+    await expect(card.getByTestId('chat-action-yes')).toHaveCount(0);
+    await expect(card.getByTestId('chat-action-no')).toHaveCount(0);
+    // The receipt is compact: the fields wait behind one control, which brings them back.
+    await expect(card.getByTestId('chat-action-fields')).toHaveCount(0);
+    const details = card.getByTestId('chat-action-details');
+    await expect(details).toHaveAttribute('aria-expanded', 'false');
+    await details.click();
+    await expect(card.getByTestId('chat-action-text').first()).toHaveText(planted);
+    await expect(details).toHaveAttribute('aria-expanded', 'true');
+    // The task link takes the console's accent, never the browser's default link blue.
+    expect(
+      await card.getByTestId('chat-action-link').evaluate((link) => getComputedStyle(link).color),
+    ).not.toBe('rgb(0, 0, 238)');
     expect(await itemTitles(api)).toContain(planted);
     await expectAccessible(page, 'Chat, an executed card');
   } finally {

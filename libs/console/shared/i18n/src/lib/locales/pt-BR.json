@@ -160,6 +160,10 @@
       "pmWords": "O PM escreveu o título e o texto — confira antes de confirmar.",
       "more": "Mostrar o texto todo · {{n}} caracteres",
       "less": "Recolher o texto",
+      "details": {
+        "show": "Detalhes · {{n}} campos",
+        "hide": "Ocultar detalhes"
+      },
       "status": {
         "proposed": "Nada muda até você confirmar. Você também pode responder “ok” no campo de mensagem.",
         "waiting": "Aguardando a confirmação do dono.",

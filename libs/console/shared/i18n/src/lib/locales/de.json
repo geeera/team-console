@@ -160,6 +160,10 @@
       "pmWords": "Titel und Text hat der PM geschrieben – prüfen Sie sie vor dem Bestätigen.",
       "more": "Ganzen Text zeigen · {{n}} Zeichen",
       "less": "Text einklappen",
+      "details": {
+        "show": "Details · {{n}} Felder",
+        "hide": "Details ausblenden"
+      },
       "status": {
         "proposed": "Bis Sie bestätigen, ändert sich nichts. Sie können auch im Nachrichtenfeld „ok“ antworten.",
         "waiting": "Wartet auf die Bestätigung des Eigentümers.",

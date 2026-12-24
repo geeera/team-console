@@ -160,6 +160,10 @@
       "pmWords": "Tytuł i tekst napisał PM — sprawdź je przed potwierdzeniem.",
       "more": "Pokaż cały tekst · znaków: {{n}}",
       "less": "Zwiń tekst",
+      "details": {
+        "show": "Szczegóły · pola: {{n}}",
+        "hide": "Ukryj szczegóły"
+      },
       "status": {
         "proposed": "Dopóki nie potwierdzisz, nic się nie zmieni. Możesz też odpowiedzieć „ok” w polu wiadomości.",
         "waiting": "Czeka na potwierdzenie właściciela.",

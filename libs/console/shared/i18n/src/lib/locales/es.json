@@ -160,6 +160,10 @@
       "pmWords": "El PM escribió el título y el texto: revíselos antes de confirmar.",
       "more": "Mostrar todo el texto · {{n}} caracteres",
       "less": "Contraer el texto",
+      "details": {
+        "show": "Detalles · {{n}} campos",
+        "hide": "Ocultar detalles"
+      },
       "status": {
         "proposed": "Nada cambia hasta que usted confirme. También puede responder «ok» en el campo del mensaje.",
         "waiting": "Esperando la confirmación del propietario.",

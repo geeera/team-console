@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
-import { Button, Card, type CardStamp } from '@console/shared/ui';
+import { Button, Card, Icon, type IconName } from '@console/shared/ui';
 import type { ChatActionDto, ChatActionViewState } from '@shared/contracts';
 import {
   chatActionFieldsOf,
@@ -30,13 +30,22 @@ import type { ChatActionTap } from './chat.store';
 
 let nextId = 0;
 
-const STAMP_OF_STATE: Readonly<Record<ChatActionViewState, CardStamp | null>> = {
+interface StateMark {
+  readonly icon: IconName;
+  readonly tone: 'positive' | 'negative' | 'neutral';
+}
+
+/**
+ * A finished card's small mark beside its state word. The kit's side stamp would take a column of the card's width
+ * on the phone, and a receipt under a chat reply stays compact.
+ */
+const MARK_OF_STATE: Readonly<Record<ChatActionViewState, StateMark | null>> = {
   proposed: null,
-  confirmed: 'positive',
-  executed: 'positive',
-  stale: 'neutral',
-  dismissed: 'negative',
-  expired: 'neutral',
+  confirmed: { icon: 'check', tone: 'positive' },
+  executed: { icon: 'check', tone: 'positive' },
+  stale: { icon: 'minus', tone: 'neutral' },
+  dismissed: { icon: 'x', tone: 'negative' },
+  expired: { icon: 'minus', tone: 'neutral' },
 };
 
 /** A failure a second tap may get past: no answer, a raced write or a server error; a closed card never. */
@@ -59,7 +68,7 @@ interface FieldView {
  */
 @Component({
   selector: 'tc-chat-action-card',
-  imports: [Button, Card, RouterLink, TranslocoPipe],
+  imports: [Button, Card, Icon, RouterLink, TranslocoPipe],
   templateUrl: './chat-action-card.html',
   styleUrl: './chat-action-card.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -89,7 +98,7 @@ export class ChatActionCard {
   protected readonly id = `tc-chat-action-${String(nextId++)}`;
   protected readonly title = computed(() => chatActionTitleOf(this.action()));
   protected readonly yes = computed(() => chatActionYesOf(this.action()));
-  protected readonly stamp = computed(() => STAMP_OF_STATE[this.state()]);
+  protected readonly mark = computed(() => MARK_OF_STATE[this.state()]);
   protected readonly isOpen = computed(() => this.state() === 'proposed');
   protected readonly offersYes = computed(
     () => this.isOpen() && this.canAct() && this.action().confirmWith === 'word',
@@ -137,6 +146,9 @@ export class ChatActionCard {
     const failure = this.failure();
     return failure !== null && !closesChatCard(failure) && RETRYABLE.has(failure.kind) && this.isOpen();
   });
+  /** A finished card is a receipt: its fields wait behind one control, the title, state and link stay in view. */
+  protected readonly showsFields = computed(() => this.isOpen() || this.isDetailsOpen());
+  protected readonly isDetailsOpen = signal(false);
   /** Field ids the owner unfolded. */
   protected readonly unfolded = signal<ReadonlySet<string>>(new Set());
   /** The answer last given here, so a retry repeats it and focus lands on the state line once it is through. */
@@ -172,6 +184,10 @@ export class ChatActionCard {
 
   protected retry(): void {
     this.give(this.lastAnswer ?? 'confirm');
+  }
+
+  protected toggleDetails(): void {
+    this.isDetailsOpen.update((open) => !open);
   }
 
   protected isUnfolded(id: string): boolean {

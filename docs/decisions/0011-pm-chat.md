@@ -163,7 +163,9 @@ design more strictly, or a condition of the approval adds to it:
   state and the buttons are copy keyed by the card's kind, target and enums; the PM's `title`, `body` and note are shown
   as plain text (`textContent`, `dir="auto"`), never markdown or HTML, with a line saying the PM wrote them. A text over
   280 characters or six lines starts folded behind a control that names its length. The confirm button names the action
-  («Да, создать задачу»); a `console` card has none; a member sees the card without buttons.
+  («Да, создать задачу»); a `console` card has none; a member sees the card without buttons. A finished card is a
+  compact receipt: title, state with a small mark (not the kit's side stamp, which would take a column on the phone)
+  and the task link stay in view, the fields wait behind one Details control.
 - **The chip never moves.** It attaches only while the field is empty, to the newest open proposal on screen whose
   `confirmWith` is `word`. When another card becomes the newest open one, or this one closes, the chip goes, a line says
   so if the owner has typed, and no chip is attached for the newer card until the field is empty again. A send carries
