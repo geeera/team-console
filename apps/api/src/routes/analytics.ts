@@ -16,13 +16,14 @@ import {
   hasLoadRunner,
   memberRowsOf,
   memberViewOf,
-  projectCostOf,
+  runCostOf,
+  taskCostOf,
   type AnalyticsDerived,
   type AnalyticsPeriod,
   type AnalyticsScopeProject,
 } from '@worker/analytics';
 import { problem, sha256Hex, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
-import { AnalyticsRepo, type ProjectRow } from '@worker/db';
+import { AnalyticsRepo, TaskCostRepo, type ProjectRow } from '@worker/db';
 import { readCacheKey, type ReadCacheKey } from '@worker/github';
 import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
@@ -207,10 +208,11 @@ export function createAnalyticsRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
 }
 
 /**
- * `GET /api/v1/projects/:slug/cost?item=N | run=<ulid>` (#1326 S2): what a task or a run cost, through the one
- * per-job figure (`JOB_COST_SQL`). The project is reached through the request's scope (another account's slug is the
- * same 404 as a missing one); the figure is the account owner's (`canManageProject`, 403 `account-owner-only`, as
- * `metric=cost` is); a job identity never reaches it (`jobScopeMiddleware`).
+ * `GET /api/v1/projects/:slug/cost?item=N | sprint=N | run=<ulid>` (#1326 S2, #1562): what a task, the tasks now in a
+ * sprint, or a run cost, and for the first two why (`detail`), through the one per-job figure (`JOB_COST_SQL`). The
+ * project is reached through the request's scope (another account's slug is the same 404 as a missing one); the figure
+ * is the account owner's (`canManageProject`, 403 `account-owner-only`, as `metric=cost` is); a job identity never
+ * reaches it (`jobScopeMiddleware`).
  */
 export function createProjectCostRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
   return new Hono<WorkerHonoEnv<ApiEnv>>().get('/:slug/cost', async (c) => {
@@ -234,11 +236,15 @@ export function createProjectCostRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
     if (query instanceof Response) {
       return query;
     }
-    const facts = await new AnalyticsRepo(c.env.DB).costOf(
-      row.slug,
-      query.kind === 'item' ? { item: query.item } : { run: query.run },
-    );
     c.header('Cache-Control', 'no-store');
-    return c.json(projectCostOf(facts.roles, facts.accessSource));
+    if (query.kind === 'run') {
+      const facts = await new AnalyticsRepo(c.env.DB).runCostOf(row.slug, query.run);
+      return c.json(runCostOf(facts.roles, facts.accessSource));
+    }
+    const facts = await new TaskCostRepo(c.env.DB).factsOf(
+      row.slug,
+      query.kind === 'item' ? { item: query.item } : { sprint: query.sprint },
+    );
+    return c.json(taskCostOf(facts, query.kind));
   });
 }

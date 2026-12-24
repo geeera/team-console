@@ -298,6 +298,7 @@ describe('RunView (#1036)', () => {
       running: 0,
       byFamily: { build: 20, check: 11.2 },
       pricing: 'api-estimate',
+      detail: null,
     };
     const owner = await render({ reads: [ok(orchestrationRunFixture())], cost });
     expect(owner.costApi.get).toHaveBeenCalledWith('team-console', {

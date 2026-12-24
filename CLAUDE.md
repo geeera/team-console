@@ -150,6 +150,11 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   `sweepLimitReadings` keeps 8 days, a revoke deletes the runner's readings (0066 trigger). `accounts.limit_policy`
   is written only by `AccountsRepo.setLimitPolicy` (compare-and-set on `limit_policy_revision`, audited
   `limit-policy.changed`); the policy only ever lowers a cap and never touches a running job.
+- Cost of a result (#1562): `GET …/projects/:slug/cost?item=|sprint=|run=` is the account owner's alone; `TaskCostRepo`
+  reads a task's jobs (its own and the checks of every linked pull request), `taskCostOf` of `@worker/analytics` puts
+  each into exactly one `COST_STAGES` stage. Stages and models each add up to `usd` to the cent (`centsAddingUp`). An
+  unreported cost, split or token count is counted (`missing`, `unsplit`, `tokensMissing`), never read as zero. A job's
+  split by model is `metrics.modelUsage`, read only through `jobModelUsageOf` and stripped with the other cost metrics.
 - Files (#1555 slice 1, ADR 0016, threat model `docs/security/1555-file-attachments.md`, migration 0071;
   `AttachmentsRepo` the only reader and writer of `attachments`, `attachment_links`, `attachment_purges`,
   `attachment_usage`, `attachment_job_usage`, `attachment_sweeps`; `attachment_account_bytes` written by 0071's triggers alone): bytes in a private R2 bucket (`FILES?: R2Bucket`, absent → limits

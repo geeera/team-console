@@ -347,12 +347,13 @@ export type {
   AnalyticsVerdictRecord,
   AnalyticsWindow,
   CostRoleRecord,
-  CostSelector,
   ProjectCostFacts,
   MergedCounts,
   RunnerCostRecord,
   MergedCountWindow,
 } from './lib/analytics/analytics.repo';
+export { TaskCostRepo } from './lib/analytics/task-cost.repo';
+export type { TaskCostFacts, TaskCostJob, TaskCostSelector } from './lib/analytics/task-cost.repo';
 export { DesignRevisionsRepo } from './lib/design-revisions/design-revisions.repo';
 export type {
   DesignRevisionClose,
