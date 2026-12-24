@@ -59,7 +59,7 @@ const API: Partial<AttachmentsApi> = {
   imports: [AttachButton, AttachField, TranslocoPipe],
   template: `
     <form
-      style="position: relative; display: grid; gap: var(--space-2); max-width: var(--measure)"
+      style="position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); max-width: var(--measure)"
       (submit)="$event.preventDefault()"
     >
       <tc-attach-field #files slug="tc" />

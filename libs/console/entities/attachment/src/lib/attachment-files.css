@@ -7,6 +7,7 @@
 .files__grid,
 .files__rows {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   margin: 0;
   padding: 0;
@@ -15,10 +16,6 @@
 
 .files__grid {
   grid-template-columns: repeat(auto-fill, minmax(var(--thumb-grid-min), 1fr));
-}
-
-.files__rows {
-  grid-template-columns: minmax(0, 1fr);
 }
 
 .files__grid > li {
@@ -97,7 +94,7 @@
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
-  min-height: var(--control-h-touch);
+  min-height: var(--control-h);
   padding: var(--space-1) var(--space-3);
   border-radius: var(--r-md);
   color: var(--text);
