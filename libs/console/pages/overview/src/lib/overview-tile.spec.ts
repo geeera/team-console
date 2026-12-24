@@ -17,6 +17,7 @@ const project = (dueOn: string | null): Extract<OverviewProject, { kind: 'read' 
   sprint: dueOn === null ? null : { number: 3, title: 'Sprint 03', dueOn, planned: 8, shipped: 3 },
   needsYou: [],
   setup: false,
+  setupUrl: null,
   snooze: { snoozed: false },
   goal: null,
 });
@@ -123,7 +124,7 @@ describe('OverviewTile «До цели» line (#1324 §2.2)', () => {
   });
 });
 
-describe('OverviewTile «Нужна настройка» opens setup, outside the board link (#1547 P1-4)', () => {
+describe('OverviewTile «Нужна настройка» opens the owner checklist, outside the board link (#1547 P1-4, amended #1591/#1592)', () => {
   async function render(row: OverviewProject): Promise<HTMLElement> {
     TestBed.configureTestingModule({ providers: [provideConsoleI18n(), provideRouter([])] });
     await TestBed.inject(ApplicationInitStatus).donePromise;
@@ -134,22 +135,45 @@ describe('OverviewTile «Нужна настройка» opens setup, outside th
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('links to the project’s own setup page, never the board, in the goal row’s place', async () => {
+  it('links straight to the checklist setupUrl names, external-link treatment included, never the board', async () => {
     const root = await render({
       ...project('2026-10-16'),
       setup: true,
+      setupUrl: 'https://github.com/geeera/team-console/blob/HEAD/.product-team/owner-checklist.md',
       goal: { inTheWay: 3, complete: true },
     });
     const link = root.querySelector<HTMLAnchorElement>('[data-testid="overview-setup"]');
-    expect(link?.getAttribute('href')).toBe('/settings/projects/alpha');
-    expect(link?.getAttribute('aria-label')).toBe('Alpha: нужна настройка. Открыть настройку проекта');
+    expect(link?.getAttribute('href')).toBe(
+      'https://github.com/geeera/team-console/blob/HEAD/.product-team/owner-checklist.md',
+    );
+    expect(link?.getAttribute('target')).toBe('_blank');
+    expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
     expect(link?.closest('[data-testid="overview-row"]')).toBeNull();
-    // A project still mid-setup shows no goal line: setup comes first.
-    expect(root.querySelector('[data-testid="overview-goal"]')).toBeNull();
+    // An empty `team.reviewer_logins` still runs the team: the goal line is unchanged and independent of setup.
+    expect(root.querySelector('[data-testid="overview-goal"]')).not.toBeNull();
     expect(root.querySelector('[data-testid="overview-row"]')?.getAttribute('href')).toBe('/p/alpha/board');
   });
 
-  it('shows the goal line instead once setup is done', async () => {
+  it('is plain text with no link once setupUrl is missing or is not a page on github.com', async () => {
+    const root = await render({
+      ...project('2026-10-16'),
+      setup: true,
+      setupUrl: null,
+    });
+    const row = root.querySelector('[data-testid="overview-setup"]');
+    expect(row?.tagName).toBe('SPAN');
+    expect(row?.textContent?.trim()).toBe('Открыть настройку проекта');
+
+    TestBed.resetTestingModule();
+    const spoofed = await render({
+      ...project('2026-10-16'),
+      setup: true,
+      setupUrl: 'https://evil.example/.product-team/owner-checklist.md',
+    });
+    expect(spoofed.querySelector('[data-testid="overview-setup"]')?.tagName).toBe('SPAN');
+  });
+
+  it('shows no setup row once setup is done', async () => {
     const root = await render({
       ...project('2026-10-16'),
       setup: false,

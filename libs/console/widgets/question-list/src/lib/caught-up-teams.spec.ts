@@ -19,6 +19,7 @@ const READ_PROJECT: OverviewProject = {
   sprint: { number: 3, title: 'Sprint 03', dueOn: '2026-10-16', planned: 8, shipped: 3 },
   needsYou: [],
   setup: false,
+  setupUrl: null,
   snooze: { snoozed: false },
   goal: null,
 };
