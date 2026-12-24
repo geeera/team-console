@@ -127,9 +127,12 @@ const pageSizeOf = (limit: number | undefined): number =>
 export class ChatMessagesRepo {
   constructor(private readonly db: D1Database) {}
 
-  /** An owner's message and its audit row; the author is the identity's, passed in by the route. */
-  async insertOwner(message: NewOwnerMessage, audit: NewAuditEvent): Promise<ChatWriteOutcome> {
-    const write = this.db
+  /**
+   * The owner's message INSERT alone, for a batch that also runs what the message confirms (#1553 d.9): it writes
+   * nothing when the key was used, and the confirmation's compare-and-set then refuses to move.
+   */
+  ownerStatement(message: NewOwnerMessage): D1PreparedStatement {
+    return this.db
       .prepare(
         `INSERT INTO chat_messages (${COLUMNS})
          SELECT ?1, ?2, ?3, 'owner', ?4, NULL, ?5, ?6, ?7
@@ -144,6 +147,11 @@ export class ChatMessagesRepo {
         message.clientKey,
         message.at,
       );
+  }
+
+  /** An owner's message and its audit row; the author is the identity's, passed in by the route. */
+  async insertOwner(message: NewOwnerMessage, audit: NewAuditEvent): Promise<ChatWriteOutcome> {
+    const write = this.ownerStatement(message);
     const [result] = await this.db.batch([...auditedWrite(this.db, write, audit)]);
     if (result !== undefined && result.meta.changes === 1) {
       return { kind: 'inserted', message: await this.mustFind(message.projectSlug, message.id) };
@@ -152,6 +160,47 @@ export class ChatMessagesRepo {
       message,
       (first) => first.authorKind === 'owner' && first.authorUserId === message.authorUserId,
     );
+  }
+
+  /**
+   * The reply that carries an action card (#1553), for the action's batch: no client key of its own (the action's
+   * answers a retry), the per-job cap judged inside the INSERT and 0053's live-job trigger as for any reply. When the
+   * cap is reached nothing is inserted, and the action's receipt trigger then refuses the whole batch.
+   */
+  receiptStatement(reply: Omit<NewPmReply, 'clientKey'>): D1PreparedStatement {
+    return this.db
+      .prepare(
+        `INSERT INTO chat_messages (${COLUMNS})
+         SELECT ?1, ?2, ?3, 'pm', NULL, ?4, ?5, NULL, ?6
+         WHERE (SELECT count(*) FROM chat_messages WHERE job_id = ?4) < ?7`,
+      )
+      .bind(
+        reply.id,
+        reply.accountId,
+        reply.projectSlug,
+        reply.jobId,
+        reply.body,
+        reply.at,
+        CHAT_REPLIES_PER_JOB,
+      );
+  }
+
+  /** One message of the project, or `null`: another project's id reads as missing. */
+  async find(projectSlug: string, id: string): Promise<ChatMessageRecord | null> {
+    const row = await this.db
+      .prepare(`SELECT ${COLUMNS} FROM chat_messages WHERE project_slug = ?1 AND id = ?2`)
+      .bind(projectSlug, id)
+      .first<ChatRow>();
+    return row === null ? null : toRecord(row);
+  }
+
+  /** How many replies the job wrote (the action route's early answer to the cap). */
+  async replyCountOf(jobId: string): Promise<number> {
+    const row = await this.db
+      .prepare(`SELECT count(*) AS n FROM chat_messages WHERE job_id = ?1`)
+      .bind(jobId)
+      .first<{ n: number }>();
+    return row?.n ?? 0;
   }
 
   /**

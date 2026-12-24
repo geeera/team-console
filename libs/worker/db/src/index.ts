@@ -307,6 +307,15 @@ export type {
 } from './lib/team-config/team-config.repo';
 export { ProjectSpendRepo, utcMonthOf } from './lib/team-config/project-spend.repo';
 export type { ProjectSpendRecord } from './lib/team-config/project-spend.repo';
+export {
+  ChatActionsRepo,
+  chatActionRefusalOf,
+  chatActionTargetText,
+  type ChatActionExecution,
+  type ChatActionRecord,
+  type ChatActionRefusal,
+  type NewChatAction,
+} from './lib/chat/chat-actions.repo';
 export { ChatMessagesRepo } from './lib/chat/chat-messages.repo';
 export type {
   ChatJobRef,

@@ -26,6 +26,7 @@ export type TrackerRefusalType =
   | 'child-role'
   | 'chat-role'
   | 'chat-reply-role'
+  | 'chat-action-role'
   | 'design-revision-role'
   | 'attachment-link-role';
 
@@ -214,6 +215,24 @@ export const TRACKER_MATRIX = {
     refusal: 'chat-reply-role',
     detail: 'PM replies are written by the project’s chat job',
   },
+  // #1553 (ADR 0011 d.7–11): the cards. The account and the `pm` job read them; only the `pm` job writes one (the
+  // route adds `kind = 'chat'`, the schema a live chat job of the project); only the owner taps one. The owner-only
+  // rows of runs, pauses and decisions stay closed to every job: a chat action never widens them.
+  [`GET ${P}/chat/actions`]: {
+    ...READ,
+    job: PM_ONLY,
+    refusal: 'chat-role',
+    detail: 'Chat actions are read by the account and the PM',
+  },
+  [`POST ${P}/chat/actions`]: {
+    owner: false,
+    member: false,
+    job: PM_ONLY,
+    refusal: 'chat-action-role',
+    detail: 'Chat actions are written by the project’s chat job',
+  },
+  [`POST ${P}/chat/actions/:id/confirm`]: OWNER_ONLY('A chat action is confirmed by the owner'),
+  [`POST ${P}/chat/actions/:id/dismiss`]: OWNER_ONLY('A chat action is dismissed by the owner'),
   // #1171 (#780 S6): design revisions. The owner's edits are owner text the designer acts on: the owner writes and
   // withdraws; the owner and the project's `ui-designer` job read; only that job answers, and only for an issue it
   // holds (`item-not-held`, the route's). A member gets 403 on every row, reads included (addendum §0 Q10).
@@ -378,10 +397,10 @@ const JOB_QUERY_REQUIRED: Partial<Readonly<Record<TrackerRoute, string>>> = {
 /**
  * The writes of a job kind that is narrower than its role (#1553, ADR 0011 decision 12). A `chat` job reads the owner's
  * messages and every task text with a `pm` token, so it is assumed steerable: it reads what a `pm` job reads and
- * writes its replies, nothing else. An allow-list: a write row added to the matrix later is refused until it is listed.
+ * writes its replies and its chat actions, nothing else (no file link either, #1555). An allow-list: a write row added to the matrix later is refused until it is listed.
  */
 const JOB_KIND_WRITES: ReadonlyMap<string, ReadonlyMap<TrackerRoute, RoutePattern>> = new Map([
-  ['chat', routePatternsOf<TrackerRoute>([`POST ${P}/chat/replies`])],
+  ['chat', routePatternsOf<TrackerRoute>([`POST ${P}/chat/replies`, `POST ${P}/chat/actions`])],
 ]);
 
 /** Whether `method path` is a write the job's kind does not have, whatever its role's matrix row says. */
