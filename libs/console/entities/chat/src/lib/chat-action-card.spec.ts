@@ -182,19 +182,51 @@ describe('ChatActionCard', () => {
       expect(host.answers).toEqual(['confirm']);
     });
 
-    it('takes a pointer tap on a button that already had focus inside the guard time', async () => {
-      const { q, host } = await render();
+    it('takes a pointer tap on a button that had focus before the card last moved', async () => {
+      const { q, host, fixture } = await render();
+      vi.advanceTimersByTime(CHAT_CARD_TAP_GUARD_MS);
       const no = q('chat-action-no');
       no?.focus();
+      host.rearm.set(1);
+      fixture.detectChanges();
       pointerTap(no);
       expect(host.answers).toEqual(['dismiss']);
     });
 
-    it('holds back one pointer tap per arming: a second tap is deliberate', async () => {
+    it('holds back a pointer tap on a button focused only since the card appeared or moved', async () => {
+      const { q, host } = await render();
+      const no = q('chat-action-no');
+      no?.focus();
+      pointerTap(no);
+      expect(host.answers).toEqual([]);
+    });
+
+    it('holds back every pointer tap inside the guard, a fast double tap included', async () => {
       const { q, host } = await render();
       pointerTap(q('chat-action-yes'));
-      expect(host.answers).toEqual([]);
       pointerTap(q('chat-action-yes'));
+      pointerTap(q('chat-action-no'));
+      expect(host.answers).toEqual([]);
+    });
+
+    it('holds back a press that went down inside the guard and lifted after it', async () => {
+      const { q, host, fixture } = await render();
+      const yes = q('chat-action-yes');
+      const down = new MouseEvent('pointerdown', { bubbles: true, cancelable: true });
+      Object.defineProperties(down, { pointerType: { value: 'touch' }, isPrimary: { value: true } });
+      yes?.dispatchEvent(down);
+      vi.advanceTimersByTime(CHAT_CARD_TAP_GUARD_MS);
+      fixture.detectChanges();
+      yes?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+      expect(host.answers).toEqual([]);
+      pointerTap(yes);
+      expect(host.answers).toEqual(['confirm']);
+    });
+
+    it('takes a click with no click count even right after a held-back pointer', async () => {
+      const { q, host } = await render();
+      pointerTap(q('chat-action-yes'));
+      keyActivate(q('chat-action-yes'));
       expect(host.answers).toEqual(['confirm']);
     });
 

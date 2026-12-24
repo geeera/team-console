@@ -48,7 +48,6 @@ const MARK_OF_STATE: Readonly<Record<ChatActionViewState, StateMark | null>> = {
   expired: { icon: 'minus', tone: 'neutral' },
 };
 
-/** A failure a second tap may get past: no answer, a raced write or a server error; a closed card never. */
 /**
  * How long «Да» and «Нет» ignore a pointer tap after the card first appears or the thread scrolls by itself (PR #1590):
  * a card that slides under a finger already on its way down must not take that tap. Long enough for one reflex tap,
@@ -57,6 +56,7 @@ const MARK_OF_STATE: Readonly<Record<ChatActionViewState, StateMark | null>> = {
  */
 export const CHAT_CARD_TAP_GUARD_MS = 600;
 
+/** A failure a second tap may get past: no answer, a raced write or a server error; a closed card never. */
 const RETRYABLE = new Set<ChatFailure['kind']>(['offline', 'timeout', 'action-conflict', 'error']);
 
 /** One field as the template draws it: the PM's text folded when long, or the console's own value. */
@@ -181,16 +181,16 @@ export class ChatActionCard {
   private lastAnswer: ChatActionTap | null = null;
   /** «Да» and «Нет» take a pointer tap only once the card has held still for `CHAT_CARD_TAP_GUARD_MS`. */
   protected readonly isArmed = signal(false);
-  /** The button a pointer went down on while the card was moving, and not already focused; its click is held back. */
+  /** The button a pointer last went down on while the card was unsettled; its click is held back. */
   private guardedTarget: EventTarget | null = null;
-  /** One held-back tap per arming: a second one is deliberate (or an assistive tool trying again), never a reflex. */
-  private hasHeldBackTap = false;
+  /** What had focus when the card last appeared or moved: only that focus shows the owner aimed before it moved. */
+  private focusedAtRearm: Element | null = null;
 
   constructor() {
     effect((onCleanup) => {
       this.rearm();
       this.isArmed.set(false);
-      this.hasHeldBackTap = false;
+      this.focusedAtRearm = untracked(() => document.activeElement);
       const timer = setTimeout(() => this.isArmed.set(true), CHAT_CARD_TAP_GUARD_MS);
       onCleanup(() => clearTimeout(timer));
     });
@@ -214,33 +214,27 @@ export class ChatActionCard {
   }
 
   /**
-   * Notes a pointer landing on a button of a card that has not held still. Only a real pointer counts, and not on a
-   * button that already had focus: a keyboard user, or a screen reader whose cursor moved focus there, aimed at it.
+   * Notes a pointer landing on a button of a card that has not held still (SECURITY on PR #1600: every such tap, not
+   * the first alone). A button that had focus already when the card last appeared or moved is exempt: a keyboard or
+   * screen-reader user aimed at it before the card moved. Focus gained since proves nothing, a tap gives it too.
    */
   protected notePointer(event: PointerEvent): void {
     const isPointer =
       event.pointerType === 'mouse' || event.pointerType === 'touch' || event.pointerType === 'pen';
-    this.guardedTarget =
-      !this.isArmed() && isPointer && event.isPrimary && document.activeElement !== event.currentTarget
-        ? event.currentTarget
-        : null;
+    const wasAimedAt =
+      event.currentTarget === this.focusedAtRearm && document.activeElement === event.currentTarget;
+    this.guardedTarget = !this.isArmed() && isPointer && !wasAimedAt ? event.currentTarget : null;
   }
 
   /**
-   * Whether this click is the pointer tap `notePointer` held back. A click with `detail` 0 never is: Enter, Space and
-   * the clicks screen readers send without a pointer report no click count in Chrome, Firefox and Safari. A click a
-   * tool sends after a full pointer sequence on an unfocused button can meet the guard once, and the next one passes.
+   * Whether this click is a pointer tap `notePointer` held back, judged by where its pointer went down, so a press that
+   * outlasts the guard is held back too. A click with `detail` 0 always passes: Enter, Space and the clicks screen
+   * readers send without a pointer report no click count in Chrome, Firefox and Safari.
    */
   private isGuardedTap(event: MouseEvent): boolean {
     const isGuarded =
-      !this.isArmed() &&
-      !this.hasHeldBackTap &&
-      event.detail !== 0 &&
-      this.guardedTarget === event.currentTarget;
+      event.detail !== 0 && this.guardedTarget !== null && this.guardedTarget === event.currentTarget;
     this.guardedTarget = null;
-    if (isGuarded) {
-      this.hasHeldBackTap = true;
-    }
     return isGuarded;
   }
 
