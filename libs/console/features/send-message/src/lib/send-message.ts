@@ -178,6 +178,16 @@ export class SendMessage {
         // While this composer's own send is out, its answer decides (a refused confirmation also leaves the list).
         if (mine !== null && !this.isSendingOwn() && !pending.some((send) => send.clientKey === mine.key)) {
           this.pending = null;
+          const refusal = this.store.takeRefusal(mine.key);
+          if (refusal !== null) {
+            // The Retry was refused, not stored: the text stays with the reason, and the chip of that card goes.
+            this.failure.set(refusal);
+            if (mine.confirms !== undefined) {
+              this.spendChip(mine.confirms);
+              this.isAutoChipHeld.set(true);
+            }
+            return;
+          }
           this.failure.set(null);
           if (this.draft() === mine.body) {
             this.drafts.setChatDraft(this.slug(), '');
@@ -262,6 +272,7 @@ export class SendMessage {
       if (pending.confirms !== undefined && endsChatConfirmation(result.failure)) {
         // Nothing was stored and the same send would be refused again: the text stays, the chip goes.
         this.pending = null;
+        this.store.takeRefusal(pending.key);
         this.spendChip(pending.confirms);
         this.isAutoChipHeld.set(true);
       }

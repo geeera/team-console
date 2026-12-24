@@ -455,6 +455,34 @@ describe('SendMessage', () => {
       expect(document.activeElement).toBe(field);
     });
 
+    it('keeps the text and says why when the thread’s Retry of a «да» is refused, never taking it as landed (#1590)', async () => {
+      const { fixture, root, type, http, drafts, store } = withCard();
+      type('да');
+      const sent = fixture.componentInstance.send();
+      http.expectOne(URL).flush({}, { status: 500, statusText: 'Server Error' });
+      await sent;
+      fixture.detectChanges();
+      const [failed] = store.pending();
+      expect(failed?.state).toBe('failed');
+
+      // The card closes meanwhile; the owner taps Retry on the not-sent row, and the Worker refuses it.
+      const retried = store.retry(failed?.clientKey ?? '');
+      const { body, ...init } = problem(409, 'chat-action-stale');
+      http.expectOne(URL).flush(body, init);
+      const reread = await vi.waitFor(() =>
+        http.expectOne((request) => request.url.endsWith('/chat/actions')),
+      );
+      reread.flush({ actions: [], latestChangeAt: null });
+      await retried;
+      fixture.detectChanges();
+      expect(store.pending()).toEqual([]);
+      expect(drafts.projects()[SLUG]?.chatDraft).toBe('да');
+      const error = root.querySelector('[data-testid="chat-send-error"]');
+      expect(error?.textContent).toContain('Ничего не сделано');
+      expect(error?.textContent).toContain('текст остался в поле');
+      expect(chip(root)).toBeNull();
+    });
+
     it('keeps the text and says why when the card is closed by the time the «да» arrives', async () => {
       const { fixture, root, type, http, drafts, store } = withCard();
       type('да');

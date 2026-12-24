@@ -192,9 +192,15 @@ design more strictly, or a condition of the approval adds to it:
   confirmation lets the next card get one by itself again. At send the chip must still name the newest open card, or
   nothing is sent and the line says the chip went. A send carries `confirms` only with that chip and
   `isChatConfirmBody`; anything else is an ordinary message.
+- **A card that just moved takes no tap** (PR #1590): «Да» and «Нет» ignore activation for `CHAT_CARD_TAP_GUARD_MS`
+  (600 ms) after the card first appears and after each of the thread's own scrolls to the end, so a card sliding under
+  a finger already on its way down never takes that tap. The buttons stay focusable and look the same; keyboard and
+  screen-reader activation work once the guard is over. The card exposes `data-armed`, which the e2e waits on.
 - **A refused confirmation stores nothing on screen either**: no "not sent" row, the text stays in the field with the
-  reason, and the card is read again (or marked expired at once on `chat-action-expired`). A raced write
-  (`chat-action-conflict`) keeps the row and Retry, with the same card.
+  reason, and the card is read again (or marked expired at once on `chat-action-expired`). The same holds for the
+  thread's Retry of a failed «да»: the store keeps why it left the pending list (`takeRefusal`), so the composer never
+  reads a refusal as landed and keeps the text with the reason (PR #1590). A raced write (`chat-action-conflict`) keeps
+  the row and Retry, with the same card.
 - **A card this console does not understand is never confirmed here** (PR #1590): an unknown `kind`, or a member of
   `target`, `text` or `change` the contract does not name (`isChatActionUnderstood`), gets «Нет» and a line asking to
   update the app, no «Да» and no chip. The DTO guards check the members they know and let the others through, so one

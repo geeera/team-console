@@ -95,6 +95,11 @@ export class ChatStore {
   /** A send the Worker refused with 403: a member reads the chat and never writes it, so the composer goes. */
   readonly writeRefused = signal(false);
   private readonly pendingByKey = signal<ReadonlyMap<string, PendingSend>>(new Map());
+  /**
+   * Confirmations that left the pending list refused rather than stored, by client key: a send that vanishes from
+   * `pending()` either landed or sits here, so the composer keeps its text for a refusal (PR #1590).
+   */
+  private readonly refusedByKey = signal<ReadonlyMap<string, ChatFailure>>(new Map());
   /** The clock the cards' expiry is read against; moved by the timer of the soonest open proposal. */
   private readonly now = signal(Date.now());
   /** Cards the Worker answered as expired while this clock still had time left on them. */
@@ -242,6 +247,7 @@ export class ChatStore {
         this.writeRefused.set(true);
       }
       if (confirms !== undefined && endsChatConfirmation(result.failure)) {
+        this.refusedByKey.update((held) => new Map(held).set(clientKey, result.failure));
         this.dropPending(clientKey);
         await this.afterCardRefusal(slug, ticket, confirms, result.failure);
         return result;
@@ -259,6 +265,18 @@ export class ChatStore {
       this.status.set('ready');
     }
     return result;
+  }
+
+  /**
+   * Why the send under `clientKey` left the pending list without being stored, once: the record is gone after this
+   * read. `null` when it landed, or was never refused.
+   */
+  takeRefusal(clientKey: string): ChatFailure | null {
+    const failure = this.refusedByKey().get(clientKey) ?? null;
+    if (failure !== null) {
+      this.refusedByKey.update((held) => without(held, clientKey));
+    }
+    return failure;
   }
 
   /** Resends a failed send with its own key, text and card, so the Worker stores one row however often this is tapped. */
