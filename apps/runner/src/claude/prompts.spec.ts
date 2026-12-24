@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { JOB_KINDS } from '@shared/contracts';
 import { LaunchRefusal } from '../jobs/refusal';
-import { claudeLaunchArgv, type AllowedCommand } from './launch-argv';
+import { hereDocExamplesOf, isAdmittedByCli } from '../testing/chat-skill-commands';
+import { claudeLaunchArgv } from './launch-argv';
 import { kindLaunchOf, promptOf, toolControlsOf } from './prompts';
 
 /**
@@ -102,26 +103,6 @@ describe('toolControlsOf', () => {
   );
 });
 
-/**
- * The CLI's reading of the allow-list (ADR 0011 d.12, checked against CLI 2.1.325): a rule without `:*` admits its
- * command exactly, a `:*` rule adds arguments but no chained, piped or redirected part, and a body-file command is
- * admitted with a here-document only under its quoted word, which expands nothing.
- */
-const HERE_DOC_WORDS: Readonly<Record<string, string>> = {
-  '.claude/product-team/scripts/chat reply --body-file -': 'REPLY',
-  '.claude/product-team/scripts/chat act --body-file -': 'ACTION',
-};
-
-function isAdmittedBy(rules: readonly AllowedCommand[], command: string): boolean {
-  return rules.some(
-    (rule) =>
-      command === rule.command ||
-      (rule.anyArguments === true && command.startsWith(`${rule.command} `) && !/[;|&<>$`]/.test(command)) ||
-      (Object.hasOwn(HERE_DOC_WORDS, rule.command) &&
-        command === `${rule.command} <<'${HERE_DOC_WORDS[rule.command] ?? ''}'`),
-  );
-}
-
 describe('the exact chat commands (ADR 0011 d.12)', () => {
   const allowed = toolControlsOf(kindLaunchOf('chat')).allowedCommands ?? [];
   const exact = allowed.filter((rule) => rule.anyArguments !== true);
@@ -147,33 +128,43 @@ describe('the exact chat commands (ADR 0011 d.12)', () => {
     }
   });
 
-  const variantsOf = (command: string): readonly string[] => [
+  const refusedVariantsOf = (command: string): readonly string[] => [
     `${command} --limit 5`,
     `${command} -`,
     command.replace(/ -$/u, ' /tmp/reply.md'),
     command.replace(/ -$/u, ' ./reply.md'),
-    `${command} | cat`,
     `cat /tmp/reply.md | ${command}`,
     `${command}; env`,
     `${command} && env`,
     `${command} || env`,
+    `${command} | sh`,
     `${command} > /tmp/out`,
     `${command} < /tmp/reply.md`,
-    `${command} <<${HERE_DOC_WORDS[command] ?? 'REPLY'}`,
-    `${command} <<'EOF'`,
+    `${command} <<REPLY\nplain\nREPLY`,
+    `${command} <<'REPLY'\n{"kind": "item.create"}\nREPLY`,
+    `${command} <<'REPLY'\n{'kind': 1}\nREPLY`,
     `${command} $(env)`,
   ];
+  /** Admitted by the CLI, contrary to what d.12 said before PR #1600: each part of a pipe is judged on its own. */
+  const admittedVariantsOf = (command: string): readonly string[] => [
+    command,
+    `${command} <<'REPLY'\nplain text\nREPLY`,
+    `${command} <<'EOF'\nplain text\nEOF`,
+    `echo hi | ${command}`,
+    `cat notes.md | ${command}`,
+    `${command} | cat`,
+    `${command} < notes.md`,
+  ];
 
-  it('admits each body-file command exactly, with a quoted here-document only', () => {
+  it('admits a body-file command alone, fed by a quoted here-document or by text from inside the clone', () => {
     for (const { command } of bodyFileRules) {
-      expect(isAdmittedBy(allowed, command)).toBe(true);
-      expect(isAdmittedBy(allowed, `${command} <<'${HERE_DOC_WORDS[command] ?? ''}'`)).toBe(true);
+      expect(admittedVariantsOf(command).filter((variant) => !isAdmittedByCli(allowed, variant))).toEqual([]);
     }
   });
 
-  it('admits no variant of a body-file command: other arguments, a path, a pipe, a chain or a redirect', () => {
+  it('refuses other arguments, a path, a chain, a redirect out, text from outside the clone and a JSON here-document', () => {
     for (const { command } of bodyFileRules) {
-      expect(variantsOf(command).filter((variant) => isAdmittedBy(allowed, variant))).toEqual([]);
+      expect(refusedVariantsOf(command).filter((variant) => isAdmittedByCli(allowed, variant))).toEqual([]);
     }
   });
 });
@@ -201,7 +192,8 @@ describe('the vendored pm-chat skill against the chat allow-list (#1553)', () =>
 
   it('names no command the runner refuses', () => {
     const isNamed = (command: string): boolean =>
-      isAdmittedBy(allowed, command) ||
+      // A here-document's opening line: its body is judged with the example below.
+      isAdmittedByCli(allowed, command.replace(/ <<'[A-Z]+'$/u, '')) ||
       // Prose may name the subcommand alone (`CH reply`).
       allowed.some((rule) => command === rule.command.split(' ').slice(0, 2).join(' '));
     expect(named.length).toBeGreaterThan(5);
@@ -215,6 +207,24 @@ describe('the vendored pm-chat skill against the chat allow-list (#1553)', () =>
     expect(named).toContain(".claude/product-team/scripts/chat reply --body-file - <<'REPLY'");
     expect(named).toContain(".claude/product-team/scripts/chat act --body-file - <<'ACTION'");
   });
+});
+
+describe("the vendored pm-chat skill's here-document examples (#1553, QA on PR #1600)", () => {
+  const skill = readFileSync(new URL('../../../../.claude/skills/pm-chat/SKILL.md', import.meta.url), 'utf8');
+  const allowed = toolControlsOf(kindLaunchOf('chat')).allowedCommands ?? [];
+  const examples = hereDocExamplesOf(skill);
+
+  it('finds them', () => {
+    expect(examples.length).toBeGreaterThan(0);
+  });
+
+  // The real CLI's verdict on the same examples is the real-CLI block of launch-argv.spec.ts.
+  it.each(examples.map((example) => [example.command, example.script] as const))(
+    'admits the example of %s as the CLI does',
+    (_command, script) => {
+      expect(isAdmittedByCli(allowed, script)).toBe(true);
+    },
+  );
 });
 
 describe('kindLaunchOf', () => {

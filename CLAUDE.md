@@ -212,7 +212,10 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   row, and `jobScopeMiddleware` refuses it every write but `POST …/chat/replies` (403 `chat-kind`;
   `isRefusedToJobKind` in `auth/tracker-matrix.ts`, an allow-list, so a new write row stays closed to it). The runner
   launches it with `--permission-mode dontAsk` and Bash allowed for exactly the skill's own commands
-  (`CHAT_COMMANDS` in `apps/runner/src/claude/prompts.ts`; a skill change that needs another command changes that list),
+  (`CHAT_COMMANDS` in `apps/runner/src/claude/prompts.ts`; a skill change that needs another command changes that list;
+  the CLI judges each part of a pipe on its own, so text from a read-only command in the clone or a here-document under
+  any quoted word reaches them, but never a here-document whose body has a `{` then a quote: `launch-argv.spec.ts`
+  replays the vendored skill's examples on the real CLI where one is installed, `prompts.spec.ts` against its model),
   no setting source (a user-settings rule would add to the list) and `--tools Bash,Read` as the whole tool set (`dontAsk`
   never refuses a tool that asks for no permission, such as `SendMessage`), and names the skill's file
   in the prompt, since the session loads no project skill. `KindLaunch.commands` is required, so a new kind decides it;
