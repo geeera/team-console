@@ -4652,6 +4652,14 @@
           "unknown": "Nieznane"
         }
       }
+    },
+    "summary": {
+      "title": "Co się zmieni dla Ciebie",
+      "source": "Według autora PR",
+      "missing": "Autor nie opisał, co się zmieni dla Ciebie.",
+      "cut": "Tekst ma ponad 1000 znaków; pokazano początek.",
+      "failed": "Nie udało się odczytać tekstu autora. Nie wpływa to na scalenie.",
+      "loading": "Wczytujemy tekst autora"
     }
   },
   "schedule": {

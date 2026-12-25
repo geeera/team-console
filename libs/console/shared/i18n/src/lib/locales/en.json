@@ -4652,6 +4652,14 @@
           "unknown": "Unknown"
         }
       }
+    },
+    "summary": {
+      "title": "What changes for you",
+      "source": "In the PR author’s words",
+      "missing": "The author didn’t describe what changes for you.",
+      "cut": "The text is longer than 1,000 characters; this is the beginning.",
+      "failed": "Couldn’t read the author’s text. This doesn’t affect merging.",
+      "loading": "Loading the author’s text"
     }
   },
   "schedule": {

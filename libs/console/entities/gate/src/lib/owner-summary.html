@@ -1,0 +1,46 @@
+<section
+  class="tc-owner-summary__body"
+  aria-labelledby="tc-owner-summary-title"
+  data-testid="owner-summary"
+  [attr.aria-busy]="state().kind === 'loading' ? 'true' : null"
+>
+  <h2 class="tc-owner-summary__title" id="tc-owner-summary-title">{{ 'gate.summary.title' | transloco }}</h2>
+  @switch (state().kind) { @case ('loading') {
+  <span class="tc-sr-only">{{ 'gate.summary.loading' | transloco }}</span>
+  <div class="tc-owner-summary__skeleton" aria-hidden="true" data-testid="owner-summary-loading">
+    <span class="tc-owner-summary__bone"></span>
+    <span class="tc-owner-summary__bone tc-owner-summary__bone--short"></span>
+  </div>
+  } @case ('text') { @if (state(); as summary) { @if (summary.kind === 'text') {
+  <p class="tc-kicker tc-owner-summary__source" id="tc-owner-summary-source">
+    {{ 'gate.summary.source' | transloco }}
+  </p>
+  <blockquote tc-callout class="tc-owner-summary__quote" aria-labelledby="tc-owner-summary-source">
+    <p class="tc-owner-summary__text" dir="auto" data-testid="owner-summary-text">{{ summary.text }}</p>
+  </blockquote>
+  @if (summary.truncated) {
+  <p class="tc-owner-summary__note" data-testid="owner-summary-cut">{{ 'gate.summary.cut' | transloco }}</p>
+  } } } } @case ('missing') {
+  <p class="tc-owner-summary__note" data-testid="owner-summary-missing">
+    {{ 'gate.summary.missing' | transloco }}
+  </p>
+  } @case ('failed') {
+  <p class="tc-owner-summary__note" data-testid="owner-summary-failed">
+    {{ 'gate.summary.failed' | transloco }}
+  </p>
+  <div>
+    <button
+      tc-button
+      size="sm"
+      type="button"
+      data-testid="owner-summary-retry"
+      [loading]="retrying()"
+      (click)="retry.emit()"
+    >
+      @if (!retrying()) {
+      <tc-icon name="refresh" size="sm" />
+      } {{ 'gate.retry' | transloco }}
+    </button>
+  </div>
+  } }
+</section>

@@ -19,6 +19,8 @@ import {
   GateApi,
   GateCard,
   githubPullRequestUrlOf,
+  OwnerSummary,
+  ownerSummaryStateOf,
   readinessOf,
   ReadinessCard,
   shortShaOf,
@@ -26,6 +28,7 @@ import {
   type GateAnswer,
   type GateFailure,
   type GateResult,
+  type OwnerSummaryState,
 } from '@console/entities/gate';
 import { itemNumberOfSegment } from '@console/entities/item';
 import { ProjectsStore } from '@console/entities/project';
@@ -52,6 +55,8 @@ export const CI_POLL_MAX_MS = 20 * 60_000;
  * readiness card says in the owner's words whether it can go in and what is missing; the gate's own card and the
  * verdict rows stay unchanged under «Подробности для разработчиков». The three reads stand apart, so a gate that
  * could not be read still shows the PR and its verdicts, and the card says «Не удалось проверить», never ready.
+ * «Что изменится для вас» (slice 2) is a fourth read of its own, live from GitHub: on load and «Обновить» only, never
+ * on the CI poll, and its failure touches neither the card nor the rest of the page.
  */
 @Component({
   selector: 'tc-pr-section-page',
@@ -60,6 +65,7 @@ export const CI_POLL_MAX_MS = 20 * 60_000;
     GateCard,
     Icon,
     LocalTimePipe,
+    OwnerSummary,
     PinnedColumn,
     ReadinessCard,
     RouterLink,
@@ -125,6 +131,12 @@ export class PrSectionPage {
     const gate = this.view()?.gate;
     return gate?.state === 'ok' ? gate.value.judged_at : null;
   });
+  /**
+   * The author's words for the owner; `null` hides the block, for an API that predates the read (404 on its path),
+   * so an older Worker never breaks the page.
+   */
+  protected readonly summary = signal<OwnerSummaryState | null>({ kind: 'loading' });
+  protected readonly summaryRetrying = signal(false);
   /** «Обновить» or «Повторить» is on its way; the page keeps what it shows meanwhile. */
   protected readonly refreshing = signal<'refresh' | 'retry' | null>(null);
   protected readonly autoRefreshOver = signal(false);
@@ -157,6 +169,22 @@ export class PrSectionPage {
     void this.reread('retry');
   }
 
+  /** The summary's «Повторить» after a failed read: that read alone, the card untouched. */
+  protected retrySummary(): void {
+    void this.rereadSummary();
+  }
+
+  private async rereadSummary(): Promise<void> {
+    const slug = this.slug();
+    const number = this.number();
+    if (slug === null || number === null || this.summaryRetrying()) {
+      return;
+    }
+    this.summaryRetrying.set(true);
+    await this.readSummary(slug, number);
+    this.summaryRetrying.set(false);
+  }
+
   /** The whole page could not load: start over. */
   protected retry(): void {
     const slug = this.slug();
@@ -170,9 +198,24 @@ export class PrSectionPage {
     this.view.set(null);
     this.ciSince = null;
     this.autoRefreshOver.set(false);
+    this.summary.set({ kind: 'loading' });
+    void this.readSummary(slug, number);
     const view = await this.read(slug, number, false);
     if (view !== null) {
       this.show(view);
+    }
+  }
+
+  /** Shows the answer unless a later navigation owns the page by then; a failed read keeps no stale text. */
+  private async readSummary(slug: string, number: number): Promise<void> {
+    const result = await this.api.pullRequestSummary(slug, number);
+    if (this.slug() !== slug || this.number() !== number) {
+      return;
+    }
+    if (result.ok) {
+      this.summary.set(ownerSummaryStateOf(result.value));
+    } else {
+      this.summary.set(result.failure.kind === 'not-found' ? null : { kind: 'failed' });
     }
   }
 
@@ -183,7 +226,8 @@ export class PrSectionPage {
       return;
     }
     this.refreshing.set(kind);
-    const view = await this.read(slug, number, true);
+    const summary = kind === 'refresh' ? this.readSummary(slug, number) : Promise.resolve();
+    const [view] = await Promise.all([this.read(slug, number, true), summary]);
     this.refreshing.set(null);
     if (view === null) {
       return;

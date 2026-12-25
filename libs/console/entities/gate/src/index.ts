@@ -7,3 +7,4 @@ export * from './lib/verdict-list';
 export * from './lib/readiness.model';
 export * from './lib/readiness-card';
 export * from './lib/gate.fixture';
+export * from './lib/owner-summary';

@@ -1,0 +1,60 @@
+/* #1556 slice 2: the summary block's insides, as the visual pass draws them; the page gives it its panel. */
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.tc-owner-summary__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.tc-owner-summary__title {
+  margin: 0;
+  font: var(--type-card-title);
+}
+
+.tc-owner-summary__source {
+  margin: 0;
+}
+
+.tc-owner-summary__quote {
+  margin: 0;
+}
+
+/* The author's line breaks are theirs; nothing in the text is markup. */
+.tc-owner-summary__text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-size: var(--fs-md);
+  line-height: var(--lh-body);
+}
+
+.tc-owner-summary__note {
+  max-width: var(--measure);
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-body);
+}
+
+/* Still bones, under any motion setting. */
+.tc-owner-summary__skeleton {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.tc-owner-summary__bone {
+  display: block;
+  height: var(--fs-sm);
+  border-radius: var(--r-sm);
+  background: var(--bg-sunken);
+}
+
+.tc-owner-summary__bone--short {
+  width: 70%;
+}

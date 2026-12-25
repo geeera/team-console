@@ -1,4 +1,5 @@
 import {
+  PULL_REQUEST_SUMMARY_MAX_CODE_POINTS,
   SPRINT_CI_STATES,
   isGateMergeable,
   isGateMergeBlocker,
@@ -17,6 +18,7 @@ import {
   type GateVerdictRole,
   type PullRequestDto,
   type PullRequestStateDto,
+  type PullRequestSummaryDto,
   type VerdictListDto,
   type VerdictShadowDto,
 } from '@shared/contracts';
@@ -204,6 +206,26 @@ export function isPullRequestDto(value: unknown): value is PullRequestDto {
     typeof pr['ciStale'] === 'boolean' &&
     typeof pr['updatedAt'] === 'string' &&
     typeof pr['syncedAt'] === 'string'
+  );
+}
+
+/** #1556 slice 2: the author's text for the owner; longer than the contract's limit is not this API's answer. */
+export function isPullRequestSummaryDto(value: unknown): value is PullRequestSummaryDto {
+  if (!isRecord(value)) {
+    return false;
+  }
+  const { number, text, truncated } = value;
+  return (
+    typeof number === 'number' &&
+    Number.isSafeInteger(number) &&
+    number >= 1 &&
+    typeof truncated === 'boolean' &&
+    (text === null ||
+      (typeof text === 'string' &&
+        text.length > 0 &&
+        // Code units bound code points from above; the exact count only when that bound is passed.
+        (text.length <= PULL_REQUEST_SUMMARY_MAX_CODE_POINTS ||
+          Array.from(text).length <= PULL_REQUEST_SUMMARY_MAX_CODE_POINTS)))
   );
 }
 

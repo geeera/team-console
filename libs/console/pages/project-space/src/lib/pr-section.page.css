@@ -127,7 +127,8 @@
   }
 }
 
-.pr-section__dev {
+/* The main column's panels: the author's summary and the developer details. */
+.pr-section__panel {
   min-width: 0;
   padding: var(--pad-card);
   border: var(--border-w) solid var(--border);

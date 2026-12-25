@@ -4652,6 +4652,14 @@
           "unknown": "Desconhecido"
         }
       }
+    },
+    "summary": {
+      "title": "O que muda para você",
+      "source": "Nas palavras do autor do PR",
+      "missing": "O autor não descreveu o que muda para você.",
+      "cut": "O texto tem mais de 1.000 caracteres; este é o começo.",
+      "failed": "Não foi possível ler o texto do autor. Isso não afeta a mesclagem.",
+      "loading": "Carregando o texto do autor"
     }
   },
   "schedule": {

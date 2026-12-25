@@ -93,9 +93,28 @@ describe('localIssueThreads (GITHUB_MOCK + GITHUB_FAKE_ORIGIN, #114)', () => {
     await expect(served.json()).resolves.toEqual([{ number: 176 }]);
     const other = await fetch('https://api.github.com/repos/geeera/fieldnote/pulls?state=open', {});
     await expect(other.json()).resolves.toEqual([{ number: 92 }]);
-    // A single pull request is not a list the fake serves.
+  });
+
+  it('reads one pull request from the fake when it holds it and the mock let the token in (#1556), else the mock', async () => {
+    const env = localEnv({ GITHUB_FAKE_ORIGIN: 'http://127.0.0.1:9999' });
+    const fake: FetchLike = async (input) =>
+      input.endsWith('geeera/team-console/pulls/176')
+        ? answer(200, { number: 176, body: 'faked' })
+        : answer(404, {});
+    const mock: FetchLike = async (input) => {
+      if (input.includes('geeera/locked')) {
+        return answer(404, { message: 'Not Found' });
+      }
+      return input.includes('/pulls/') ? answer(404, { message: 'Not Found' }) : answer(200, { id: 1 });
+    };
+    const fetch = localIssueThreads(env, mock, fake);
+
     const one = await fetch('https://api.github.com/repos/geeera/team-console/pulls/176', {});
-    await expect(one.json()).resolves.toEqual([{ number: 92 }]);
+    await expect(one.json()).resolves.toEqual({ number: 176, body: 'faked' });
+    expect((await fetch('https://api.github.com/repos/geeera/team-console/pulls/9', {})).status).toBe(404);
+    // A token the mock does not let read the repository never reaches the fake's copy.
+    const locked = await fetch('https://api.github.com/repos/geeera/locked/pulls/176', {});
+    expect(locked.status).toBe(404);
   });
 
   it('lays a commit the fake holds over the mock tree, and reads its blobs from the fake (#1173)', async () => {
