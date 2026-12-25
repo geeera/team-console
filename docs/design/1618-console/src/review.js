@@ -1,7 +1,7 @@
 /** Review page: the overview text, the directions side by side, and each one full size. */
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const ids = Object.keys(DIRS); const app = document.getElementById('app'); const small = matchMedia('(max-width: 899px)');
-const SCREENS = [['home', 'Главная'], ['questions', 'Вопросы'], ['chat', 'Чат'], ['board', 'Доска'], ['designs', 'Дизайны']];
+const SCREENS = [['home', 'Сегодня'], ['questions', 'Ждут вас'], ['chat', 'Чат'], ['board', 'Доска'], ['designs', 'Дизайн']];
 // The chosen direction has more screens than the three it was picked from.
 const MORE = [['team', 'Команда'], ['analytics', 'Аналитика'], ['settings', 'Настройки']];
 const screens = () => (s.view === 'd' ? [...SCREENS, ...MORE] : SCREENS);
@@ -9,7 +9,7 @@ const SCENES = [['normal', 'Обычное'], ['empty', 'Пусто'], ['error',
 const s = { view: 'overview', screen: 'designs', theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light', scene: 'normal', device: 'mac', motion: 'on' };
 let live = [];
 const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) k.startsWith('on') ? e.addEventListener(k.slice(2), v) : e.setAttribute(k, v); e.append(...kids); return e; };
-const eff = () => ({ screen: s.screen, theme: s.theme, scene: s.scene, motion: reduced.matches ? 'off' : s.motion, onNavigate: (screen) => { if (screen !== s.screen) set({ screen }); } });
+const eff = () => ({ screen: s.screen, theme: s.theme, scene: s.scene, motion: reduced.matches ? 'off' : s.motion, onNavigate: (screen) => { if (screen !== s.screen) set({ screen }); }, onTheme: (theme) => { if (theme !== s.theme) set({ theme }); } });
 function host(d) { const e = h('div', { class: 'host' }); const root = e.attachShadow({ mode: 'open' }); const st = document.createElement('style'); st.textContent = CSS_OF[d]; const box = document.createElement('div'); box.style.height = '100%'; root.append(st, box); live.push([d, root, null]); return e; }
 const seg = (cls, label, list, key) => h('div', { class: 'seg ' + cls, role: 'group', 'aria-label': label }, ...list.map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(s[key] === v), 'data-key': key, 'data-v': v, onclick: () => set({ [key]: v }) }, t)));
 const pick = (label, list, key) => { const el = h('select', { id: 'pick-' + key, onchange: (e) => set({ [key]: e.target.value }) }, ...list.map(([v, t]) => h('option', { value: v }, t))); el.value = s[key]; return h('label', { class: 'set' }, h('span', { class: 'wide' }, label), el); };

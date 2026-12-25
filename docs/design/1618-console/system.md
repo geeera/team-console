@@ -84,11 +84,11 @@ pins the table.
 | Any text input, select, number, date and time field, the composer | The edge becomes ink and 2 px thick (1 px border plus 1 px inset). No glow, no colour, no gap, no shift. |
 | Everything else, after a key                                      | A 2 px `--focus` ring, 2 px away, following the control's radius.                                        |
 | Everything else, after a click or a tap                           | No ring. `data-input` already tells the two apart.                                                       |
-| A heading focused on arrival                                      | A ring only after a key.                                                                                 |
+| A heading focused on arrival                                      | No ring: it is not a control, focus only tells a screen reader where to start.                           |
 
 The field's edge goes from `--control-edge` to `--text`: 5.2:1 between the two states in light and 3.7:1 in dark, and at least
-15:1 against the page. In forced-colours mode the outline comes back (`outline: 2px solid transparent`).
-It is one rule in the kit (`--field-focus-shadow` **new**), not seven copies: `field.css`, `number-input.css`, `time-field.css`, the
+15:1 against the page. The edge is drawn as an outline inside the field, so forced-colours mode shows it too.
+It is one rule in the kit (`--field-focus-edge` **new**, on `.tc-input` and `.tc-field-edge`; slice 2, #1642), not seven copies: `field.css`, `number-input.css`, `time-field.css`, the
 date picker, `send-message.css`, `item-comment.css` and the search field read it.
 
 ### Motion
@@ -197,3 +197,18 @@ alternative, and «Демо 1 января, через 7 дней» is also writ
   the group «Утверждено» with their rounds, comments and links. Nothing is deleted from the repository or the database.
 - **«Было».** Attached by the team to every PR that changes the interface; without it the last approved version, labelled
   «Последний утверждённый вид». A new screen says that there is nothing to compare with.
+
+## 6. Choices made while drawing the eight screens
+
+Direction `d` of the prototype settles what the sections above left open.
+
+- **Titles.** A page name is 32 px. A task, a question and a design are objects: on the phone their title is 23 px.
+- **720 to 899 px.** One column, 688 px wide, with the phone's bottom bar.
+- **«Дизайн».** From 1200 px «Что изменилось» stands beside the picture. Marks are always `#08686f`, because the picture is always light.
+  «Было» keeps the list of changes and hides the marks.
+- **«Команда».** The status is the page title. Role details open in the right column, on the phone in a sheet. Jobs live here, not on the board.
+  «Схема» appears from 1000 px. When the runner is away, no job and no resource line says it is running.
+- **«Аналитика».** The conclusion is the title. Series are ink and the edge grey, the budget is a dashed line, every chart opens as a table.
+- **«Настройки».** Every change goes through one save bar, and leaving with unsaved changes asks first. Archiving asks for the project's name.
+- **Navigation.** Eight sections in the top bar; what does not fit goes to «Ещё». On the phone: «Ждут вас», «Чат», «Доска», «Дизайн», «Ещё».
+- **Not drawn.** Tables and code in a chat reply. Slice 3 must design them.

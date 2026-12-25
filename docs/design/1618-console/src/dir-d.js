@@ -165,7 +165,7 @@ export function mount(root, state) {
   const seg = (name, items, value, label, cls = '') => `<div class="seg ${cls}" role="group" aria-label="${label}">${items.map(([v, t, ic]) => `<button type="button" data-act="${name}" data-arg="${v}" aria-pressed="${v === value}">${ic ? icon(ic) : ''}<span>${t}</span></button>`).join('')}</div>`;
   const live = (on = true, cls = '') => `<i class="live${on && moving() ? ' on' : ''}${on ? '' : ' idle'} ${cls}" aria-hidden="true"></i>`;
   const facts = (items) => `<ul class="facts">${items.map(([k, v]) => `<li><span>${k}</span><span>${v}</span></li>`).join('')}</ul>`;
-  const resources = () => (cur.scene === 'empty' ? '<p class="none">Появятся после первого задания команды.</p>' : facts([['Раннер', esc(project.runner)], ['Лимит', `<span class="num">${esc(project.limit)}</span>`], ['Расходы', `<span class="num">${esc(project.cost)}</span>`]]));
+  const resources = () => (cur.scene === 'empty' ? '<p class="none">Появятся после первого задания команды.</p>' : facts([['Раннер', teamKind() === 'stopped' ? `<span class="bad">Mac mini не на связи</span>` : esc(project.runner)], ['Лимит', `<span class="num">${esc(project.limit)}</span>`], ['Расходы', `<span class="num">${esc(project.cost)}</span>`]]));
 
   /** The receipt replaces the action bar: what was recorded, undo while the window is open, then the way on. */
   function receipt(id, nextLabel, nextAct) {
@@ -715,13 +715,13 @@ export function mount(root, state) {
     return `<ul class="nowl">${roles.map((r) => `<li><button type="button" class="nrow" data-act="role" data-arg="${r.key}" aria-pressed="${ui.role === r.key}"><span class="nrow-m">${live(r.state === 'live' && kind === 'work')}</span><span class="nrow-r">${esc(r.role)}</span><span class="nrow-d">${esc(line(r))}</span><span class="nrow-s num">${esc(r.since)}</span></button></li>`).join('')}${mine}</ul>`;
   }
   function jobRows() {
-    const kind = teamKind(); const word = { live: 'идёт', done: 'готово', fail: 'не прошло' }; const mark = { live: live(kind === 'work'), done: icon('check'), fail: icon('fail') };
+    const kind = teamKind(); const word = { live: kind === 'stopped' ? 'прервано' : 'идёт', done: 'готово', fail: 'не прошло' }; const mark = { live: live(kind === 'work'), done: icon('check'), fail: icon('fail') };
     const dl = (pairs) => `<dl class="inline">${pairs.map(([k, v]) => `<div><dt>${k}</dt><dd class="num">${esc(v)}</dd></div>`).join('')}</dl>`;
     const row = (j, queued) => {
       const open = ui.openJob === j.key; const help = jobHelp[j.what];
       const more = queued
         ? `<p>${esc(kind === 'paused' ? 'Начнётся, когда вы продолжите работу.' : kind === 'stopped' ? 'Начнётся, когда раннер вернётся на связь.' : j.why)}</p>${kind === 'work' ? `<div class="more-act">${btn('run-now', 'Запустить сейчас', { arg: j.key, ic: 'play' })}</div>` : ''}`
-        : `${dl([['Начато', j.at], [j.state === 'live' ? 'Идёт' : 'Заняло', j.took], ['Стоило', j.cost]])}${j.error ? `<p class="bad-text">${esc(j.error)}</p>` : ''}${help ? `<p>${esc(help.did)} ${esc(help.you)}</p>` : ''}${j.state === 'fail' ? `<div class="more-act">${btn('ask-job', 'Спросить PM', { arg: j.what, ic: 'chat' })}</div>` : ''}`;
+        : `${dl([['Начато', j.at], [j.state !== 'live' ? 'Заняло' : kind === 'stopped' ? 'Шло' : 'Идёт', j.took], ['Стоило', j.cost]])}${j.error ? `<p class="bad-text">${esc(j.error)}</p>` : ''}${help ? `<p>${esc(help.did)} ${esc(help.you)}</p>` : ''}${j.state === 'fail' ? `<div class="more-act">${btn('ask-job', 'Спросить PM', { arg: j.what, ic: 'chat' })}</div>` : ''}`;
       return `<li data-key="${j.key}" class="${open ? 'open' : ''}"><button type="button" class="run${j.state === 'fail' ? ' failed' : ''}" data-act="toggle-job" data-arg="${j.key}" aria-expanded="${open}">${icon('chev', 'tw')}<span class="run-w">${esc(j.what)}</span><span class="run-s">${queued ? `${icon('clock')}в очереди` : `${mark[j.state]}${word[j.state]}`}</span><span class="num run-at">${esc(queued ? j.eta : j.at)}</span></button>${open ? `<div class="more-in">${more}</div>` : ''}</li>`;
     };
     const q = queue(); const all = jobs();
