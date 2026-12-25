@@ -1,0 +1,1103 @@
+/*
+ * Static mirror of the shared kit (libs/console/shared/ui) for the #1559 mock, started from the #1556 mock's copy:
+ * the components' own rules, flattened from :host to classes. Tokens only; nothing here is a new value or a new
+ * component. Added for #1559: ListRow (list.css, list-row.css), the Sheet frame (sheet-container.css), IconButton,
+ * TopBar, TabBar/Tab, the danger Button and ConfirmDialog's caution line.
+ */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+}
+
+body {
+  font: var(--type-body);
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ol,
+ul,
+figure {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+a {
+  color: var(--accent-text);
+}
+
+:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.tc-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.tc-kicker {
+  font: var(--type-kicker);
+  letter-spacing: var(--ls-kicker);
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+/* Icon (icon.css) */
+.tc-icon {
+  display: inline-flex;
+  flex: none;
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+.tc-icon--sm {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.tc-icon svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Chip (chip.css) */
+.tc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--chip-h);
+  padding: 0 var(--space-2);
+  border-radius: var(--r-pill);
+  background: var(--bg-sunken);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-none);
+  white-space: nowrap;
+}
+
+.tc-chip__dot {
+  width: var(--dot-size);
+  height: var(--dot-size);
+  border-radius: var(--r-round);
+  background: currentColor;
+}
+
+.tc-chip--accent {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.tc-chip--success {
+  background: var(--success-soft);
+  color: var(--success-text);
+}
+
+.tc-chip--warning {
+  background: var(--warning-soft);
+  color: var(--warning-text);
+}
+
+.tc-chip--danger {
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+
+/* Button (button.css) */
+.tc-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--control-h);
+  padding: 0 var(--space-4);
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-tight);
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    border-color var(--dur-fast) var(--ease-standard),
+    transform var(--dur-fast) var(--ease-standard);
+}
+
+.tc-button:hover {
+  background: var(--hover-solid);
+}
+
+.tc-button:active {
+  transform: scale(var(--press-scale));
+}
+
+.tc-button--primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.tc-button--primary:hover {
+  background: var(--accent-hover);
+}
+
+.tc-button--quiet {
+  border-color: transparent;
+  background: none;
+  color: var(--text-2);
+}
+
+.tc-button--quiet:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.tc-button--sm {
+  min-height: var(--control-h-sm);
+  padding: 0 var(--space-3);
+  font-size: var(--fs-xs);
+}
+
+.tc-button--block {
+  display: flex;
+  width: 100%;
+}
+
+.tc-button--wrap {
+  max-width: 100%;
+  padding-block: var(--space-2);
+  white-space: normal;
+  text-align: center;
+}
+
+.tc-button:disabled,
+.tc-button[aria-disabled='true'] {
+  cursor: default;
+  opacity: var(--disabled-opacity);
+  transform: none;
+}
+
+/* Off with a reason (#114): focusable, readable, dashed — the reason sits under it. */
+.tc-button--off,
+.tc-button--off:hover {
+  opacity: 1;
+  border-style: dashed;
+  border-color: var(--border-strong);
+  background: none;
+  color: var(--text-2);
+}
+
+.tc-button--loading {
+  cursor: progress;
+}
+
+/* Spinner (spinner.css) */
+.tc-spinner {
+  display: inline-block;
+  flex: none;
+  width: var(--spinner-size);
+  height: var(--spinner-size);
+  border: var(--border-w-strong) solid var(--border-strong);
+  border-top-color: var(--accent);
+  border-radius: var(--r-round);
+  animation: tc-spin var(--dur-sig) linear infinite;
+}
+
+.tc-button--primary .tc-spinner {
+  border-color: transparent;
+  border-top-color: currentColor;
+}
+
+@keyframes tc-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.tc-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-h);
+  color: var(--accent-text);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  text-decoration: none;
+}
+
+.tc-link:hover {
+  text-decoration: underline;
+}
+
+/* Callout (callout.css): a rule on the left in the tone's colour, a serif title, a short body */
+.tc-callout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--space-2);
+  padding: var(--space-1) 0 var(--space-1) var(--space-4);
+  border-left: var(--border-w-strong) solid var(--border-strong);
+}
+
+.tc-callout--success {
+  border-left-color: var(--success-text);
+}
+
+.tc-callout--warning {
+  border-left-color: var(--warning-text);
+}
+
+.tc-callout--danger {
+  border-left-color: var(--danger-text);
+}
+
+.tc-callout > * {
+  margin: 0;
+}
+
+.tc-callout [tc-callout-title] {
+  font: var(--type-card-title);
+  overflow-wrap: anywhere;
+}
+
+.tc-callout [tc-callout-title]:focus {
+  outline: none;
+}
+
+.tc-callout p {
+  font-size: var(--fs-sm);
+  line-height: var(--lh-body);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+/* Seal, ink tone (seal.css, #1181) */
+.tc-seal {
+  --seal-ink: var(--success-text);
+}
+
+.tc-seal[data-ink='neutral'] {
+  --seal-ink: var(--text-2);
+}
+
+.tc-seal--ink {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-px) var(--space-2);
+  border: calc(var(--border-w) * 3) double currentColor;
+  border-radius: var(--r-sm);
+  color: var(--seal-ink);
+  font-family: var(--font-display);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-tight);
+  letter-spacing: var(--ls-caps);
+  text-transform: uppercase;
+  white-space: nowrap;
+  rotate: calc(var(--card-tilt) * 2);
+  text-shadow: var(--ink-glow);
+  animation: tc-seal-press var(--dur-base) var(--ease-emph) both;
+}
+
+@keyframes tc-seal-press {
+  from {
+    opacity: 0;
+    scale: 1.4;
+  }
+}
+
+/* Banner (banner.css) */
+.tc-banner {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-md);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-snug);
+  animation: tc-banner-in var(--dur-base) var(--ease-enter) both;
+}
+
+.tc-banner--warning {
+  background: var(--warning-soft);
+  color: var(--warning-text);
+}
+
+.tc-banner--danger {
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+
+.tc-banner [tc-banner-icon] {
+  flex: none;
+  align-self: flex-start;
+  height: 1lh;
+}
+
+.tc-banner [tc-banner-text] {
+  flex: 1 1 14rem;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.tc-banner [tc-banner-actions] {
+  flex: none;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.tc-banner [tc-banner-actions] .tc-button {
+  border-color: transparent;
+  background: var(--surface);
+  color: inherit;
+}
+
+@media (min-width: 900px) {
+  .tc-banner [tc-banner-text] {
+    max-width: var(--measure);
+  }
+
+  .tc-banner [tc-banner-actions] {
+    margin-inline-start: auto;
+  }
+}
+
+@media (min-width: 520px) {
+  .tc-banner [tc-banner-actions] {
+    margin-block: max(calc((1lh - var(--control-h)) / 2), calc(-1 * var(--space-2)));
+  }
+}
+
+@media (max-width: 519.98px) {
+  .tc-banner [tc-banner-actions] {
+    flex: 1 1 100%;
+    justify-content: flex-end;
+  }
+}
+
+@keyframes tc-banner-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--space-2) * -1));
+  }
+}
+
+/* Segmented on the choice track (segmented.css, segment.css, base.css .tc-track) */
+.tc-segmented {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tc-segmented__options {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+}
+
+.tc-track {
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+}
+
+.tc-track__cell {
+  position: relative;
+  isolation: isolate;
+  background: none;
+  color: var(--text-2);
+}
+
+.tc-track__cell::before {
+  content: '';
+  position: absolute;
+  inset: var(--selected-inset);
+  z-index: calc(var(--z-raised) * -1);
+  border-radius: calc(var(--r-md) - var(--selected-inset));
+  opacity: 0;
+  transition:
+    opacity var(--dur-fast) var(--ease-standard),
+    background-color var(--dur-fast) var(--ease-standard);
+}
+
+.tc-track__cell:hover {
+  color: var(--text);
+}
+
+.tc-track__cell:has(> input:checked) {
+  color: var(--text);
+}
+
+.tc-track__cell:has(> input:checked)::before {
+  opacity: 1;
+  background: var(--selected-bg);
+  box-shadow:
+    0 0 0 var(--border-w) var(--selected-border),
+    var(--selected-shadow);
+}
+
+.tc-segment {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-h);
+  padding: 0 var(--space-3);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-tight);
+  text-align: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tc-segment:has(input:focus-visible) {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: calc(-1 * var(--focus-w));
+}
+
+.tc-segment input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.tc-segment__text {
+  white-space: nowrap;
+}
+
+/* LiveDot (live-dot.css): breathes; still under reduced motion */
+.tc-live-dot {
+  display: inline-block;
+  flex: none;
+  align-self: center;
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--r-round);
+  background: var(--accent);
+  animation: tc-live-dot var(--dur-pulse) var(--ease-standard) infinite;
+}
+
+@keyframes tc-live-dot {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* Skeleton */
+.tc-skeleton {
+  display: block;
+  border-radius: var(--r-pill);
+  background: var(--skeleton);
+}
+
+/* Dialog / bottom sheet + scrim (sheet-container.css, overlay.css) and ConfirmDialog's body (confirm-dialog.css) */
+.tc-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-scrim);
+  background: var(--scrim);
+}
+
+.tc-dialog {
+  position: fixed;
+  z-index: var(--z-dialog);
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  width: min(var(--dialog-max-w), calc(100% - 2 * var(--space-4)));
+  max-height: var(--dialog-max-h);
+  padding: var(--space-6);
+  border-radius: var(--r-surface);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-2);
+  transform: translate(-50%, -50%);
+  animation: tc-dialog-settle var(--dur-base) var(--ease-enter) both;
+}
+
+@keyframes tc-dialog-settle {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + var(--motion-shift)));
+  }
+}
+
+.tc-dialog__title {
+  font: var(--type-card-title);
+  overflow-wrap: anywhere;
+}
+
+.tc-dialog__title:focus {
+  outline: none;
+}
+
+.tc-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.tc-grab {
+  display: none;
+  justify-self: center;
+  width: var(--grab-w);
+  height: var(--grab-h);
+  border-radius: var(--r-xs);
+  background: var(--border-strong);
+}
+
+.tc-confirm__items {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  padding-left: var(--space-5);
+  list-style: disc;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.tc-confirm__note {
+  padding-left: var(--space-3);
+  border-left: var(--border-w-strong) solid var(--border-strong);
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+
+.tc-confirm__error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-md);
+  background: var(--danger-soft);
+  color: var(--danger-text);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+
+.tc-confirm__error .tc-icon {
+  margin-top: var(--space-px);
+}
+
+@media (max-width: 519.98px) {
+  .tc-dialog {
+    inset-block: auto 0;
+    inset-inline: 0;
+    width: 100%;
+    max-height: var(--sheet-max-h);
+    padding: var(--space-3) var(--space-4) calc(var(--space-4) + var(--safe-bottom));
+    border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+    box-shadow: var(--shadow-3);
+    transform: none;
+    animation: tc-sheet-rise var(--dur-slow) var(--ease-enter) both;
+  }
+
+  .tc-grab {
+    display: block;
+  }
+
+  .tc-dialog__actions {
+    flex-direction: column-reverse;
+  }
+
+  .tc-dialog__actions > * {
+    width: 100%;
+  }
+}
+
+@keyframes tc-sheet-rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+/* The «Пульт» page grid (base.css): a layer behind the content, never the background of text */
+[data-skin='pult'] .tc-page-grid {
+  position: relative;
+  isolation: isolate;
+}
+
+[data-skin='pult'] .tc-page-grid::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: calc(var(--z-raised) * -1);
+  pointer-events: none;
+  background-image:
+    linear-gradient(var(--pult-grid) var(--border-w), transparent var(--border-w)),
+    linear-gradient(90deg, var(--pult-grid) var(--border-w), transparent var(--border-w));
+  background-size: var(--grid-cell) var(--grid-cell);
+}
+
+/* Reduced motion: loops stop; one-shots collapse with the duration tokens (tokens.css § 12). */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) .tc-live-dot,
+  :root:not([data-motion='full']) .tc-spinner,
+  :root:not([data-motion='full']) .tc-track__cell::before {
+    animation: none;
+    transition: none;
+  }
+
+  :root:not([data-motion='full']) .tc-banner {
+    animation: tc-banner-fade var(--dur-fade) linear both;
+  }
+}
+
+:root[data-motion='reduce'] .tc-live-dot,
+:root[data-motion='reduce'] .tc-spinner {
+  animation: none;
+}
+
+:root[data-motion='reduce'] .tc-banner {
+  animation: tc-banner-fade var(--dur-fade) linear both;
+}
+
+@keyframes tc-banner-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Button, danger (button.css) */
+.tc-button--danger {
+  border-color: transparent;
+  background: var(--danger);
+  color: var(--danger-contrast);
+}
+
+.tc-button--danger:hover {
+  background: var(--danger-hover);
+}
+
+.tc-button--danger .tc-spinner {
+  border-color: transparent;
+  border-top-color: currentColor;
+}
+
+/* IconButton (icon-button.css) */
+.tc-icon-button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--icon-button-size);
+  height: var(--icon-button-size);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.tc-icon-button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.tc-icon--lg {
+  width: var(--icon-size-lg);
+  height: var(--icon-size-lg);
+}
+
+/* List and ListRow (list.css, list-row.css) */
+.tc-list {
+  display: block;
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-surface);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  overflow: hidden;
+}
+
+.tc-list--plain {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.tc-list-row + .tc-list-row {
+  border-top: var(--border-w) solid var(--border);
+}
+
+.tc-list--plain .tc-list-row + .tc-list-row {
+  border-top: 0;
+}
+
+.tc-list-row__surface {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--control-h);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-snug);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  --row-sub: var(--text-3);
+}
+
+div.tc-list-row__surface {
+  cursor: default;
+}
+
+.tc-list--plain .tc-list-row__surface {
+  border-radius: var(--r-md);
+  padding: var(--space-1) var(--space-2);
+  color: var(--text-2);
+}
+
+.tc-list-row__surface:is(a, button):hover {
+  background: var(--hover);
+}
+
+.tc-list--plain .tc-list-row__surface[aria-current] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: inset 0 0 0 var(--border-w) var(--border);
+  --row-sub: var(--text-3);
+}
+
+.tc-list-row__surface:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: calc(-1 * var(--focus-w));
+}
+
+.tc-list-row__leading,
+.tc-list-row__trailing {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  color: var(--row-sub);
+}
+
+.tc-list-row--inset .tc-list-row__leading:empty {
+  width: var(--icon-size);
+}
+
+.tc-list-row__text {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.tc-list-row__title {
+  min-width: 0;
+  font-weight: var(--fw-medium);
+  overflow-wrap: anywhere;
+}
+
+.tc-list-row__subtitle {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--row-sub);
+  font-size: var(--fs-xs);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.tc-list-row__detail {
+  margin-top: var(--space-1);
+}
+
+/* align="start": the parts sit on the title's first line */
+.tc-list-row--start .tc-list-row__surface {
+  align-items: flex-start;
+}
+
+.tc-list-row--start :is(.tc-list-row__leading, .tc-list-row__trailing) {
+  block-size: calc(var(--fs-sm) * var(--lh-snug));
+}
+
+/* Sheet frame (sheet-container.css, overlay.css): bottom sheet on the phone, centred dialog from 520 px */
+.tc-sheet {
+  position: fixed;
+  z-index: var(--z-dialog);
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  display: flex;
+  flex-direction: column;
+  width: min(var(--dialog-max-w), calc(100% - var(--space-8)));
+  max-height: var(--dialog-max-h);
+  border-radius: var(--r-surface);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-2);
+  transform: translate(-50%, -50%);
+  animation: tc-dialog-settle var(--dur-base) var(--ease-enter) both;
+}
+
+.tc-sheet__grab {
+  display: none;
+  flex: none;
+  width: var(--grab-w);
+  height: var(--grab-h);
+  margin: var(--space-2) auto 0;
+  border-radius: var(--r-xs);
+  background: var(--border-strong);
+}
+
+.tc-sheet__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-5);
+}
+
+.tc-sheet__title {
+  min-width: 0;
+  font: var(--type-card-title);
+  overflow-wrap: anywhere;
+}
+
+.tc-sheet__title:focus {
+  outline: none;
+}
+
+.tc-sheet__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--space-5) var(--space-4);
+}
+
+.tc-sheet__foot {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5) var(--space-4);
+  border-top: var(--border-w) solid var(--border);
+  border-radius: 0 0 var(--r-surface) var(--r-surface);
+  background: var(--surface);
+}
+
+.tc-sheet__foot--lifted {
+  box-shadow: var(--shadow-1);
+}
+
+@media (max-width: 519.98px) {
+  .tc-sheet {
+    inset-block: auto 0;
+    inset-inline: 0;
+    width: 100%;
+    max-height: var(--sheet-max-h);
+    border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+    box-shadow: var(--shadow-3);
+    transform: none;
+    animation: tc-sheet-rise var(--dur-slow) var(--ease-enter) both;
+  }
+
+  .tc-sheet__grab {
+    display: block;
+  }
+
+  .tc-sheet__body {
+    padding-bottom: var(--space-4);
+  }
+
+  .tc-sheet__foot {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    padding-bottom: calc(var(--space-4) + var(--safe-bottom));
+    border-radius: 0;
+  }
+}
+
+/* ConfirmDialog's caution line (confirm-dialog.css): ochre, a wait rather than a refusal */
+.tc-confirm__caution {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-md);
+  background: var(--warning-soft);
+  color: var(--warning-text);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+
+.tc-confirm__caution .tc-icon,
+.tc-confirm__caution .tc-spinner {
+  margin-top: var(--space-px);
+}
+
+.tc-confirm__text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.tc-confirm__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+/* TopBar (top-bar.css), fold variant */
+.tc-top-bar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-chrome);
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-h-touch);
+  padding: calc(var(--space-1) + var(--safe-top)) calc(var(--space-2) + var(--safe-right)) var(--space-1)
+    calc(var(--space-2) + var(--safe-left));
+  border-bottom: var(--border-w) solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.tc-top-bar__title {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: calc(100% - var(--top-bar-actions-min));
+}
+
+.tc-top-bar__trailing {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+/* TabBar and Tab (tab-bar.css, tab.css) */
+.tc-tab-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tc-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--control-h);
+  padding: 0 var(--space-3);
+  border-radius: var(--r-sm);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  line-height: var(--lh-tight);
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.tc-tab[aria-current='page'] {
+  background: var(--selected-bg);
+  color: var(--text);
+  box-shadow:
+    0 0 0 var(--border-w) var(--selected-border),
+    var(--selected-shadow);
+}
+
+.tc-tab-bar--bottom {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-chrome);
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 0;
+  min-height: calc(var(--tab-bar-h) + var(--safe-bottom));
+  padding: var(--space-1) var(--space-1) calc(var(--space-1) + var(--safe-bottom));
+  border-radius: 0;
+  border-top: var(--border-w) solid var(--border);
+  background: var(--bg);
+}
+
+.tc-tab-bar--bottom .tc-tab {
+  flex-direction: column;
+  gap: var(--space-1);
+  min-height: var(--tab-bar-tab-h);
+  padding: var(--space-1) 0;
+  color: var(--text-3);
+  font-size: var(--fs-2xs);
+}
+
+.tc-tab-bar--bottom .tc-tab[aria-current='page'] {
+  background: none;
+  color: var(--accent-text);
+  box-shadow: none;
+}
+
+/* StateBlock, loading (state-block.css) is not drawn here: the pictures cover the result, not the page's load. */

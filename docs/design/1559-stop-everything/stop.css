@@ -1,0 +1,611 @@
+/*
+ * #1559 Stop everything: the shell (a copy of libs/console/widgets/app-shell and projects-sheet), the project space
+ * head (pages/project-space), a board stand-in, and the stop page. Every value is a token from tokens.css. No new
+ * colour, radius, font, size or duration.
+ */
+
+/* ---------- shell (app-shell.css) ---------- */
+.shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  background: var(--bg);
+}
+
+@media (min-width: 900px) {
+  .shell {
+    flex-direction: row;
+  }
+}
+
+.shell__sidebar {
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  display: none;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: var(--sidebar-w);
+  height: 100dvh;
+  padding: calc(var(--space-3) + var(--safe-top)) var(--space-2) calc(var(--space-2) + var(--safe-bottom))
+    calc(var(--space-2) + var(--safe-left));
+  border-right: var(--border-w) solid var(--border);
+  background: var(--bg-sunken);
+  overflow-y: auto;
+}
+
+@media (min-width: 900px) {
+  .shell__sidebar {
+    display: flex;
+  }
+
+  .shell__bar {
+    display: none;
+  }
+}
+
+.shell__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-2) var(--space-3);
+  font-family: var(--font-display);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-display);
+}
+
+.shell__brand .tc-icon {
+  color: var(--accent);
+}
+
+.shell__top,
+.shell__foot,
+.shell__stop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-px);
+}
+
+.shell__projects {
+  flex: 1;
+  min-height: 0;
+}
+
+.shell__foot {
+  margin-top: auto;
+  padding-top: var(--space-2);
+  border-top: var(--border-w) solid var(--border);
+}
+
+/* #1559: the stop row, a group of its own under Settings, with the foot's own divider above it. */
+.shell__stop {
+  padding-top: var(--space-2);
+  border-top: var(--border-w) solid var(--border);
+}
+
+/* projects-switcher (features/project-switcher) */
+.switcher__label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-2) var(--space-1);
+}
+
+.switcher__list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-px);
+}
+
+.shell__switch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--control-h-touch);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-display);
+  line-height: var(--lh-tight);
+  text-align: left;
+  cursor: pointer;
+}
+
+.shell__switch .tc-icon {
+  flex: none;
+  color: var(--text-3);
+}
+
+.shell__switch-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.shell__main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-x: clip;
+  outline: none;
+}
+
+/* #1559: the stopped banner at the top of main, above the outlet, in the page frame's gutters. */
+.shell__stopped {
+  width: 100%;
+  padding: var(--space-3) var(--pad-x) 0;
+}
+
+@media (max-width: 899.98px) {
+  .shell__stopped {
+    padding: var(--space-2) var(--space-4) 0;
+  }
+}
+
+.shell__stopped .tc-banner a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+  color: inherit;
+  font-weight: var(--fw-semibold);
+}
+
+/* The navigation sheet (projects-sheet.css) */
+.navsheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.navsheet__stop {
+  padding-top: var(--space-2);
+  border-top: var(--border-w) solid var(--border);
+}
+
+.navsheet__projects {
+  padding-top: var(--space-2);
+  border-top: var(--border-w) solid var(--border);
+}
+
+/* ---------- project space head (project-space.page.css) ---------- */
+.space {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+.space__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--pad-x) var(--space-3);
+  border-bottom: var(--border-w) solid var(--border);
+}
+
+.space__title {
+  font-family: var(--font-display);
+  font-size: var(--fs-2xl);
+  font-weight: var(--fw-display);
+  line-height: var(--lh-tight);
+}
+
+.space__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.space__tabs {
+  display: flex;
+  flex-basis: 100%;
+  min-width: 0;
+}
+
+.space__body {
+  flex: 1;
+  width: 100%;
+  padding: var(--space-4) var(--pad-x) var(--space-8);
+}
+
+.tc-kbd {
+  padding: 0 var(--space-1);
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--r-xs);
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+}
+
+@media (max-width: 519.98px) {
+  .space__head {
+    display: none;
+  }
+
+  .space__body {
+    padding: var(--space-3) var(--space-4) var(--space-6);
+  }
+}
+
+/* ---------- board stand-in: the sprint lanes beside the run column ---------- */
+.board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}
+
+@media (min-width: 900px) {
+  .board {
+    grid-template-columns: minmax(0, 1fr) var(--board-side-w);
+    align-items: start;
+  }
+}
+
+.board__lanes,
+.board__side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.board__sprint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.board__sprint h2 {
+  font: var(--type-section-title);
+}
+
+.lane {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.lane__label {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.lane__label span {
+  color: var(--text-3);
+}
+
+/* ---------- surfaces shared by the board stand-in and the stop page ---------- */
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--pad-card);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-surface);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.panel__title {
+  font: var(--type-card-title);
+}
+
+.panel__note {
+  max-width: var(--measure);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.panel__sub {
+  font: var(--type-row-title);
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+/* A start button that is off with its reason (#114 ActionBar pattern): the reason sits right under it. */
+.off-reason {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+}
+
+.off-reason p {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.field-stub {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.field-stub span {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+
+.field-stub div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-sm);
+}
+
+/* JobHeldLine (entities/job): inline, hourglass in the warning ink, words in --text-2 */
+.held {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.held .tc-icon {
+  display: inline-flex;
+  vertical-align: text-bottom;
+  margin-inline-end: var(--space-1);
+  color: var(--warning-text);
+}
+
+.job-row__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+/* ---------- page frame (base.css .tc-page) ---------- */
+.tc-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  width: 100%;
+  max-width: var(--page-w-full);
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-4) calc(var(--space-8) + var(--safe-bottom));
+}
+
+.tc-page--read {
+  max-width: var(--page-w-read);
+}
+
+@media (min-width: 900px) {
+  .tc-page {
+    margin-inline: var(--page-inset) auto;
+    padding-inline: var(--pad-x);
+  }
+}
+
+/* ---------- the stop page ---------- */
+.stop__head {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.stop__title {
+  font: var(--type-page-title);
+  overflow-wrap: anywhere;
+}
+
+.stop__title:focus {
+  outline: none;
+}
+
+.stop__who {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.stop__summary {
+  font: var(--type-row-title);
+  font-size: var(--fs-md);
+}
+
+.stop__group {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.stop__group-title {
+  font: var(--type-kicker);
+  letter-spacing: var(--ls-kicker);
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+/* A job's row: the status sentence is the title (in --text, regular weight, so a long one reads as prose), the
+   chip repeats it on the right, the facts sit under it quietly. */
+.job .tc-list-row__surface {
+  padding-block: var(--space-3);
+}
+
+.job .tc-list-row__title {
+  color: var(--text);
+  font-weight: var(--fw-regular);
+}
+
+.job .tc-list-row__subtitle {
+  margin-top: var(--space-1);
+  -webkit-line-clamp: 3;
+}
+
+.stop__count,
+.job .name {
+  white-space: nowrap;
+}
+
+/* Phone: the chip takes its own line above the sentence, so a long status keeps the row's full width. It is
+   aria-hidden, so the reading order (words first) does not change. */
+@media (max-width: 519.98px) {
+  .job .tc-list-row__surface {
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .job .tc-list-row__trailing {
+    order: -1;
+    block-size: auto;
+  }
+
+  .job .tc-list-row__text {
+    width: 100%;
+  }
+}
+
+.job .tc-chip .tc-icon {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+/* "What you can do": a disclosure in the row's detail slot */
+.job__help summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-h);
+  color: var(--accent-text);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  list-style: none;
+  cursor: pointer;
+}
+
+.job__help summary::-webkit-details-marker {
+  display: none;
+}
+
+.job__help summary .tc-icon {
+  transition: transform var(--dur-base) var(--ease-standard);
+}
+
+.job__help:not([open]) summary .tc-icon {
+  transform: rotate(-90deg);
+}
+
+.job__help ol {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  padding-left: var(--space-5);
+  list-style: decimal;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-body);
+}
+
+.job__help .tc-link,
+.job .tc-link {
+  min-height: var(--control-h);
+}
+
+.job__help li .tc-link {
+  display: flex;
+  width: max-content;
+  max-width: 100%;
+}
+
+.bullets {
+  display: grid;
+  gap: var(--space-2);
+  padding-left: var(--space-5);
+  list-style: disc;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-body);
+}
+
+.bullets li::marker {
+  color: var(--text-3);
+}
+
+.resume__action {
+  display: flex;
+}
+
+/* ConfirmDialog items: the lead word in ink (a run-in), the rest in --text-2 */
+.tc-confirm__items b {
+  color: var(--text);
+  font-weight: var(--fw-semibold);
+}
+
+/* ---------- mock-only chrome ---------- */
+.mock-toolbar {
+  position: fixed;
+  z-index: var(--z-toast);
+  inset-block-start: var(--space-2);
+  inset-inline-end: var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+  font-size: var(--fs-xs);
+}
+
+.mock-toolbar select {
+  min-height: var(--control-h-sm);
+  font: inherit;
+}
+
+.mock-frame {
+  display: grid;
+  place-items: start center;
+  min-height: 100dvh;
+  padding: var(--space-12) var(--space-4) var(--space-4);
+  background: var(--bg-sunken);
+}
+
+.mock-frame iframe {
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--bg);
+  box-shadow: var(--shadow-2);
+}
+
+.mock-bare {
+  display: block;
+  margin: 0 auto;
+  border: 0;
+}
+
+.is-locked,
+.is-locked body {
+  overflow: hidden;
+}
+
+@media (max-width: 519.98px) {
+  .panel {
+    padding: var(--space-4);
+  }
+
+  .mock-toolbar {
+    inset-block: auto calc(var(--tab-bar-h) + var(--space-2));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) .job__help summary .tc-icon {
+    transition: none;
+  }
+}

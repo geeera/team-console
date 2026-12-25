@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#1559 Stop everything — low-fidelity wireframe</title>
+<style>
+  /* Greyscale wireframe with one accent. Not visual design: the ui-designer styles it with the kit's tokens. */
+  :root { --ink:#1f1f1f; --ink2:#555; --ink3:#777; --line:#c8c8c8; --fill:#eee; --fill2:#f6f6f6; --paper:#fff; --accent:#2b63d9; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 15px/1.45 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:#dcdcdc; }
+  .bar { position:sticky; top:0; z-index:9; display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; padding:10px 16px; background:#fafafa; border-bottom:1px solid var(--line); }
+  .bar h1 { font-size:15px; margin:0; }
+  .bar label { font-size:13px; color:var(--ink2); display:flex; gap:6px; align-items:center; }
+  .bar select { font:inherit; font-size:14px; min-height:36px; }
+  .stage { display:flex; gap:32px; align-items:flex-start; padding:24px; }
+  .device { flex:none; }
+  .device > .label { font-size:12px; color:var(--ink2); margin:0 0 6px; }
+  .frame { position:relative; background:var(--paper); border:1px solid #999; overflow:hidden; }
+  .mac .frame { width:1280px; height:820px; display:grid; grid-template-columns:248px 1fr; }
+  .phone .frame { width:390px; height:844px; border-radius:28px; display:flex; flex-direction:column; }
+  .p320 .frame { width:320px; height:700px; border-radius:24px; display:flex; flex-direction:column; }
+  body.one .stage { padding:0; }
+  body.one .bar ~ .note, body.one .device > .label { display:none; }
+  .note { font-size:12px; color:var(--ink3); padding:0 24px 24px; max-width:1720px; }
+
+  a, .link { color:var(--accent); text-decoration:underline; text-underline-offset:2px; background:none; border:0; padding:0; font:inherit; cursor:pointer; }
+  :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+
+  /* Shell: sidebar (Mac) */
+  .side { border-right:1px solid var(--line); background:var(--fill2); display:flex; flex-direction:column; padding:12px 8px; gap:4px; overflow:auto; }
+  .brand { font-weight:700; padding:8px 10px 12px; margin:0; }
+  .row { display:flex; align-items:center; gap:10px; min-height:44px; padding:0 10px; border-radius:8px; border:0; background:none; font:inherit; color:var(--ink); text-align:left; width:100%; cursor:pointer; }
+  .row:hover { background:var(--fill); }
+  .row[aria-current="page"] { background:var(--fill); font-weight:600; }
+  .ico { width:18px; height:18px; flex:none; border:1.5px solid var(--ink2); border-radius:4px; display:inline-block; }
+  .ico.stop { border-radius:2px; width:14px; height:14px; margin:0 2px; }
+  .side .grow { flex:1; }
+  .side .projects { border-top:1px solid var(--line); border-bottom:1px solid var(--line); margin:8px 0; padding:8px 0; display:flex; flex-direction:column; gap:2px; }
+  .side .kick { font-size:12px; color:var(--ink3); padding:0 10px; text-transform:uppercase; letter-spacing:.04em; }
+  .divider { border-top:1px solid var(--line); margin:6px 0; }
+  .chip { flex:none; font-size:12px; font-weight:600; border:1px solid #888; border-radius:999px; padding:2px 8px; background:var(--paper); color:var(--ink2); white-space:nowrap; }
+  .row .chip { margin-left:auto; }
+
+  /* Shell: top bar (phone) */
+  .topbar { height:56px; display:flex; align-items:center; gap:4px; padding:0 8px 0 4px; border-bottom:1px solid var(--line); background:var(--fill2); flex:none; }
+  .title-btn { display:flex; align-items:center; gap:4px; min-height:44px; padding:0 10px; border:0; background:none; font:inherit; font-weight:650; cursor:pointer; overflow:hidden; white-space:nowrap; }
+  .topbar .sp { flex:1; }
+  .icon-btn { width:44px; height:44px; border:0; background:none; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; }
+
+  .main { overflow:auto; position:relative; display:flex; flex-direction:column; min-height:0; flex:1; }
+  .content { padding:24px 32px 48px; display:flex; flex-direction:column; gap:16px; }
+  .mac .content.narrow { max-width:720px; }
+  .phone .content, .p320 .content { padding:16px 16px 40px; }
+
+  .banner { border:1px dashed #666; background:var(--fill); padding:10px 16px; display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; }
+  .banner p { margin:0; flex:1 1 200px; }
+  .banner .ico { border-style:double; border-width:3px; }
+
+  .btn { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:0 16px; border:1px solid #888; border-radius:8px; background:var(--paper); font:inherit; color:var(--ink); cursor:pointer; }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  .btn.danger { background:#3a3a3a; border-color:#3a3a3a; color:#fff; font-weight:650; }
+  .btn.off { background:var(--fill); border-color:var(--line); color:var(--ink3); cursor:not-allowed; }
+  .btn.busy { background:var(--fill); color:var(--ink2); }
+  .btn.sm { padding:0 12px; font-size:14px; }
+  .muted { color:var(--ink2); font-size:14px; }
+  h2.page-h { margin:0; font-size:24px; line-height:1.25; }
+  h3 { margin:0; font-size:16px; }
+  p { margin:0; }
+
+  .box { border:1px solid var(--line); border-radius:12px; padding:16px; display:flex; flex-direction:column; gap:10px; }
+  .list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; border:1px solid var(--line); border-radius:12px; }
+  .list > li { padding:12px 14px; display:flex; flex-direction:column; gap:6px; border-top:1px solid var(--line); }
+  .list > li:first-child { border-top:0; }
+  .list .top { display:flex; gap:8px; align-items:flex-start; justify-content:space-between; }
+  .list .meta { font-size:13px; color:var(--ink2); }
+  details summary { min-height:44px; display:flex; align-items:center; cursor:pointer; font-weight:600; color:var(--accent); }
+  details ol { margin:0; padding-left:20px; display:flex; flex-direction:column; gap:6px; font-size:14px; }
+  .skel { background:repeating-linear-gradient(90deg, var(--fill) 0 60%, var(--fill2) 60% 100%); border-radius:6px; height:14px; }
+  .skel.l { height:24px; width:55%; }
+  .skel.b { height:64px; }
+  .bullets { margin:0; padding-left:20px; display:flex; flex-direction:column; gap:4px; }
+
+  /* Board stub */
+  .board-head { display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center; }
+  .cols { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:12px; }
+  .phone .cols, .p320 .cols { grid-template-columns:1fr; }
+  .col { border:1px solid var(--line); border-radius:10px; padding:10px; display:flex; flex-direction:column; gap:8px; background:var(--fill2); }
+  .card { border:1px solid #aaa; border-radius:8px; padding:10px; background:var(--paper); display:flex; flex-direction:column; gap:4px; font-size:14px; }
+  .held { font-size:13px; color:var(--ink2); }
+  .held::before { content:"⌛ "; }
+
+  /* Chat stub */
+  .msgs { display:flex; flex-direction:column; gap:10px; }
+  .msg { border:1px solid var(--line); border-radius:10px; padding:10px 12px; max-width:80%; font-size:14px; }
+  .msg.me { align-self:flex-end; background:var(--fill2); }
+  .composer { display:flex; gap:8px; align-items:flex-end; }
+  .composer textarea { flex:1; min-height:44px; font:inherit; border:1px solid #888; border-radius:8px; padding:10px; }
+
+  /* Sheets */
+  .scrim { position:absolute; inset:0; background:rgba(0,0,0,.35); display:flex; z-index:5; }
+  .mac .scrim { align-items:center; justify-content:center; }
+  .phone .scrim, .p320 .scrim { align-items:flex-end; }
+  .sheet { background:#fff; border:1px solid #888; padding:20px; display:flex; flex-direction:column; gap:12px; max-height:92%; overflow:auto; }
+  .mac .sheet { width:520px; border-radius:14px; }
+  .phone .sheet, .p320 .sheet { width:100%; border-radius:20px 20px 0 0; padding-bottom:28px; }
+  .sheet h3 { font-size:19px; }
+  .sheet ul { margin:0; padding-left:20px; display:flex; flex-direction:column; gap:8px; }
+  .sheet .btns { display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
+  .phone .sheet .btns, .p320 .sheet .btns { flex-direction:column-reverse; }
+  .phone .sheet .btns .btn, .p320 .sheet .btns .btn { width:100%; }
+  .err { border-left:3px solid #333; padding-left:10px; }
+  .nav-sheet .row { padding:0 6px; }
+</style>
+</head>
+<body>
+<div class="bar" role="region" aria-label="Wireframe controls">
+  <h1>#1559 Stop everything — wireframe</h1>
+  <label>State <select id="state"></select></label>
+  <label>Device <select id="device">
+    <option value="both">Mac 1280 + phone 390</option><option value="mac">Mac 1280</option>
+    <option value="phone">Phone 390</option><option value="phone320">Phone 320</option></select></label>
+</div>
+<div class="stage" id="stage"></div>
+<p class="note">Low fidelity: grey boxes, real copy (Russian, formal «вы»; English is in the spec). Colour is not designed: words and section headings carry every state. Invented account «Студия Север», projects atlas / harbor / storify, computers mac-studio / mac-mini; no real data.</p>
+
+<script>
+'use strict';
+const ACC = 'Студия Север';
+
+// Each state: screen (board | stop | chat), stopped flag, sheet, page variant.
+const S = {
+  idle: { label: 'Работа идёт: где кнопка', screen: 'board' },
+  'nav-sheet': { label: 'Телефон: меню с кнопкой', screen: 'board', nav: true },
+  confirm: { label: 'Подтверждение', screen: 'board', sheet: 'confirm' },
+  'confirm-full': { label: 'Подтверждение: 2 аккаунта, GitHub-трекер, участник в других', screen: 'board', sheet: 'confirm-full' },
+  stopping: { label: 'Останавливаем…', screen: 'board', sheet: 'stopping' },
+  'err-offline': { label: 'Ошибка: нет сети', screen: 'board', sheet: 'err-offline' },
+  checking: { label: 'Связь прервалась: проверяем', screen: 'board', sheet: 'checking' },
+  'err-not-stopped': { label: 'Проверили: не остановлено', screen: 'board', sheet: 'err-not-stopped' },
+  'err-unknown': { label: 'Неизвестно, остановилось ли', screen: 'board', sheet: 'err-unknown' },
+  'result-waiting': { label: 'Результат: часть ждёт ответа', screen: 'stop', stopped: true, page: 'waiting' },
+  'result-all': { label: 'Результат: все компьютеры ответили', screen: 'stop', stopped: true, page: 'all' },
+  'nothing-running': { label: 'Ничего не выполнялось', screen: 'stop', stopped: true, page: 'nothing' },
+  'already-stopped': { label: 'Уже остановлено с другого устройства', screen: 'stop', stopped: true, page: 'already' },
+  'deadline-passed': { label: 'Компьютер молчит после предела времени', screen: 'stop', stopped: true, page: 'deadline' },
+  'board-stopped': { label: 'Доска, пока работа остановлена', screen: 'board', stopped: true },
+  'chat-stopped': { label: 'Чат с PM, пока работа остановлена', screen: 'chat', stopped: true },
+  'resume-sheet': { label: 'Возобновить: подтверждение', screen: 'stop', stopped: true, page: 'all', sheet: 'resume', scrolled: true },
+  'resume-silent': { label: 'Возобновить, пока компьютер молчит', screen: 'stop', stopped: true, page: 'waiting', sheet: 'resume-silent', scrolled: true },
+  'resume-stale': { label: 'Возобновить из старой вкладки', screen: 'stop', stopped: true, page: 'all', sheet: 'resume-stale', scrolled: true },
+  resumed: { label: 'Работа возобновлена', screen: 'stop', page: 'resumed' },
+  'page-loading': { label: 'Страница: загрузка', screen: 'stop', stopped: true, page: 'loading' },
+  'page-error': { label: 'Страница: ошибка чтения', screen: 'stop', stopped: true, page: 'error' },
+  'page-offline': { label: 'Страница: нет сети', screen: 'stop', stopped: true, page: 'offline' },
+  member: { label: 'Участник (не владелец)', screen: 'board', stopped: true, member: true },
+};
+
+const go = (id) => `onclick="return pick('${id}')"`;
+
+function sidebar(st) {
+  const stopRow = st.member ? '' : st.stopped
+    ? `<button class="row" type="button" ${go('result-all')} aria-label="Работа остановлена с 14:05. Открыть подробности" ${st.screen === 'stop' ? 'aria-current="page"' : ''}><span class="ico stop" aria-hidden="true"></span>Работа остановлена<span class="chip" aria-hidden="true">Стоп</span></button>`
+    : `<button class="row" type="button" ${go('confirm')} aria-label="Остановить всю работу"><span class="ico stop" aria-hidden="true"></span>Остановить всё</button>`;
+  return `<nav class="side" aria-label="Навигация">
+    <p class="brand">Консоль</p>
+    <button class="row" type="button"><span class="ico" aria-hidden="true"></span>Ждут вас<span class="chip">3</span></button>
+    <button class="row" type="button"><span class="ico" aria-hidden="true"></span>Решения</button>
+    <button class="row" type="button"><span class="ico" aria-hidden="true"></span>Все проекты</button>
+    <button class="row" type="button"><span class="ico" aria-hidden="true"></span>Аналитика</button>
+    <button class="row" type="button"><span class="ico" aria-hidden="true"></span>Лимиты</button>
+    <div class="projects"><span class="kick">Проекты</span>
+      <button class="row" type="button" ${st.screen === 'board' ? 'aria-current="page"' : ''} ${go(st.stopped ? 'board-stopped' : 'idle')}>atlas</button>
+      <button class="row" type="button">harbor</button><button class="row" type="button">storify</button></div>
+    <div class="grow"></div>
+    <button class="row" type="button"><span class="ico" aria-hidden="true"></span>Добавить проект</button>
+    <button class="row" type="button"><span class="ico" aria-hidden="true"></span>Настройки</button>
+    ${stopRow ? `<div class="divider"></div>${stopRow}` : ''}
+  </nav>`;
+}
+
+function topbar(st) {
+  const title = st.screen === 'stop' ? 'Остановка работы' : 'atlas';
+  return `<header class="topbar"><button class="title-btn" type="button" aria-haspopup="dialog" aria-label="Выбрать проект" ${go(st.stopped ? 'nav-sheet-stopped' : 'nav-sheet')}>${title} ▾</button>
+    <span class="sp"></span><button class="icon-btn" type="button" aria-label="Другие действия">⋯</button></header>`;
+}
+
+function banner(st, device) {
+  if (!st.stopped) return '';
+  if (st.member) return `<div class="banner"><span class="ico" aria-hidden="true"></span><p><b>Владелец аккаунта остановил всю работу в 14:05.</b> Новые задачи не начнутся. Ваши идущие задания отменены.</p></div>`;
+  const text = device === 'mac'
+    ? '<b>Работа остановлена в 14:05.</b> Новые задания не начинаются, расписания пропускают запуски.'
+    : '<b>Работа остановлена в 14:05.</b>';
+  const more = st.screen === 'stop' ? '' : `<a href="#" ${go('result-all')}>Подробнее</a>`;
+  return `<div class="banner" role="region" aria-label="Работа остановлена"><span class="ico" aria-hidden="true"></span><p>${text}</p>${more}</div>`;
+}
+
+function board(st) {
+  const reason = st.member ? 'Владелец остановил работу в аккаунте.' : 'Работа остановлена. Сначала возобновите её.';
+  const run = st.stopped
+    ? `<div><button class="btn off" type="button" aria-disabled="true" aria-describedby="why-run">${st.member ? 'Начать' : 'Запустить'}</button><p class="muted" id="why-run">${reason}</p></div>`
+    : `<button class="btn primary" type="button">Запустить</button>`;
+  const held = st.stopped ? '<span class="held">Ждёт: работа остановлена</span>' : '<span class="held">Ждёт свободного места</span>';
+  const doing = st.stopped
+    ? '<div class="card"><b>Экспорт отчёта в PDF</b><span class="meta muted">Отменено: работа остановлена в 14:05 · стоимость неизвестна</span></div>'
+    : '<div class="card"><b>Экспорт отчёта в PDF</b><span class="muted">Разработка идёт · mac-studio</span></div>';
+  return `<div class="content"><div class="board-head"><h2 class="page-h">Доска</h2>${run}</div>
+    <div class="cols"><section class="col"><h3>Одобрено</h3><div class="card"><b>Тёмная тема отчётов</b>${held}</div></section>
+    <section class="col"><h3>В работе</h3>${doing}</section>
+    <section class="col"><h3>Проверка</h3><div class="card"><b>Импорт CSV</b><span class="muted">PR #212 · ревью одобрило</span></div><div class="card"><b>Фильтр по дате</b><span class="muted">PR #214 · идут проверки</span></div></section></div></div>`;
+}
+
+function chat() {
+  return `<div class="content"><h2 class="page-h">Чат с PM</h2>
+    <div class="msgs"><div class="msg">Спринт 14: две задачи в работе, одна на проверке.</div>
+    <div class="msg me">Отложи тёмную тему, сначала импорт.<br><span class="muted">Ответ после возобновления</span></div></div>
+    <p class="muted" role="note">Работа остановлена. PM ответит после возобновления, сообщение сохранится.</p>
+    <div class="composer"><label class="sr-only" for="msg">Сообщение</label><textarea id="msg" placeholder="Написать PM проекта atlas"></textarea><button class="btn primary" type="button">Отправить</button></div></div>`;
+}
+
+const ROWS = {
+  online: { chip: 'Ждём', text: 'Задание отменено. Ждём ответа от mac-studio, обычно до минуты.', meta: 'Ревью · atlas · «Импорт CSV»' },
+  offline: { chip: 'Не на связи', text: 'mac-mini не на связи с 13:52. Задание на нём может ещё идти. Когда компьютер выйдет на связь, задание прервётся в течение минуты: доступ к консоли у него уже закрыт. Даже без сети раннер должен прервать его сам не позже 15:40.', meta: 'Разработка · atlas · «Платёжная форма»', help: 'runner' },
+  deadline: { chip: 'Не на связи', text: 'mac-mini не на связи с 13:52. Предел времени задания прошёл в 15:40, но компьютер так и не ответил. Закончилось ли задание, консоль не знает.', meta: 'Разработка · atlas · «Платёжная форма»', help: 'runner' },
+  actions: { chip: 'GitHub', text: 'Запуск в GitHub Actions: доступ к консоли закрыт. Сам запуск консоль не видит. Чтобы прервать его, отмените его в GitHub.', meta: 'Тестирование · atlas · «Фильтр по дате»', help: 'actions' },
+  ended1: { chip: 'Завершено', text: 'mac-studio сообщил в 14:07: задание завершено.', meta: 'Разработка · atlas · «Экспорт отчёта в PDF»' },
+  ended2: { chip: 'Завершено', text: 'mac-studio сообщил в 14:06: задание завершено.', meta: 'PM · atlas · чат' },
+  ended3: { chip: 'Завершено', text: 'mac-studio сообщил в 14:08: задание завершено.', meta: 'Ревью · atlas · «Импорт CSV»' },
+  ended4: { chip: 'Завершено', text: 'mac-mini сообщил в 14:09: задание завершено.', meta: 'Разработка · atlas · «Платёжная форма»' },
+  notStarted: { chip: 'Отменено', text: 'Не успело начаться: отменено в 14:05.', meta: 'Разработка · atlas · «Тёмная тема отчётов»' },
+};
+
+function row(r) {
+  const help = r.help === 'runner'
+    ? `<details><summary>Что можно сделать</summary><ol>
+        <li>Подождать. Как только компьютер выйдет на связь, задание прервётся само.</li>
+        <li>Выключить компьютер или остановить на нём раннер. Задание прервётся вместе с ним. <a href="#" onclick="return false">Как это сделать</a></li>
+        <li>Отключить компьютер от аккаунта на странице «Раннеры». Его придётся подключать заново. <a href="#" onclick="return false">Открыть раннеры</a></li></ol></details>`
+    : r.help === 'actions' ? `<p><a href="#" onclick="return false">Открыть запуск в GitHub</a></p>` : '';
+  return `<li><div class="top"><p>${r.text}</p><span class="chip" aria-hidden="true">${r.chip}</span></div>
+    <p class="meta">${r.meta} · Стоимость неизвестна</p>${help}</li>`;
+}
+
+function stopPage(st, device) {
+  const p = st.page;
+  if (p === 'loading') return `<div class="content narrow" aria-busy="true"><span class="sr-only" role="status">Читаем состояние остановки</span><div class="skel l"></div><div class="skel" style="width:40%"></div><div class="skel b"></div><div class="skel b"></div></div>`;
+  if (p === 'error') return `<div class="content narrow"><div class="box"><h2 class="page-h" tabindex="-1">Не удалось прочитать состояние остановки</h2><p class="muted">Работа по-прежнему остановлена. Проверьте связь и попробуйте ещё раз.</p><div><button class="btn" type="button" ${go('result-waiting')}>Повторить</button></div></div></div>`;
+
+  let who = 'Остановили вы, сегодня в 14:05.';
+  // The summary leaves out parts that are zero (spec block 3). An Actions run never answers: it has its own group.
+  let summary = 'Отменено заданий: 6. Завершились: 2. Ждём ответа: 2. В GitHub Actions: 1. Не успели начаться: 1.';
+  let waiting = [ROWS.online, ROWS.offline];
+  let gha = [ROWS.actions];
+  let done = [ROWS.ended1, ROWS.ended2];
+  let notStarted = [ROWS.notStarted];
+  let heading = 'Работа остановлена';
+  if (p === 'all' || p === 'offline') { summary = 'Отменено заданий: 6. Завершились: 4. В GitHub Actions: 1. Не успели начаться: 1.'; waiting = []; done = [ROWS.ended4, ROWS.ended3, ROWS.ended1, ROWS.ended2]; }
+  if (p === 'deadline') { waiting = [ROWS.deadline]; done = [ROWS.ended3, ROWS.ended1, ROWS.ended2]; summary = 'Отменено заданий: 6. Завершились: 3. Ждём ответа: 1. В GitHub Actions: 1. Не успели начаться: 1.'; }
+  if (p === 'already') { who = 'Работа уже была остановлена: Анна К., сегодня в 14:02.'; }
+  if (p === 'nothing') { summary = 'Ничего не выполнялось, отменять было нечего. Новые задания не начнутся, пока вы не возобновите работу.'; waiting = []; gha = []; done = []; notStarted = []; }
+  if (p === 'resumed') { heading = 'Работа возобновлена'; who = 'Возобновили вы в 14:40.'; summary = 'Отменено заданий: 6. Завершились: 3. Ждём ответа: 1. В GitHub Actions: 1. Не успели начаться: 1.'; waiting = [ROWS.offline]; done = [ROWS.ended3, ROWS.ended1, ROWS.ended2]; }
+
+  const offline = p === 'offline' ? `<div class="banner"><p><b>Нет сети.</b> Показано состояние на 14:12.</p></div>` : '';
+  const waitSec = waiting.length ? `<section aria-labelledby="w-h"><h3 id="w-h">Ждём ответа</h3><ul class="list" style="margin-top:8px">${waiting.map(row).join('')}</ul></section>` : '';
+  const ghaSec = gha.length ? `<section aria-labelledby="g-h"><h3 id="g-h">В GitHub Actions</h3><ul class="list" style="margin-top:8px">${gha.map(row).join('')}</ul></section>` : '';
+  const doneSec = done.length ? `<section aria-labelledby="d-h"><h3 id="d-h">Завершились</h3><ul class="list" style="margin-top:8px">${done.map(row).join('')}</ul></section>` : '';
+  const nsSec = notStarted.length ? `<section aria-labelledby="n-h"><h3 id="n-h">Не успели начаться</h3><ul class="list" style="margin-top:8px">${notStarted.map(row).join('')}</ul></section>` : '';
+  const cant = p === 'nothing' ? '' : `<section class="box" aria-labelledby="c-h"><h3 id="c-h">Консоль не может остановить</h3><p>storify: проект на GitHub-трекере. Сессии в claude.ai, которые уже шли, консоль остановить не может. Остановите их в claude.ai. Новые запуски из консоли выключены.</p><p><a href="#" onclick="return false">Открыть claude.ai</a></p></section>`;
+  const held = p === 'resumed' ? '' : `<section class="box" aria-labelledby="h-h"><h3 id="h-h">Пока работа остановлена</h3><ul class="bullets">
+      <li>В очереди ждут: 5 заданий. Начнутся после возобновления.</li><li>Расписания пропускают запуски. Сами расписания не выключены.</li>
+      <li>Запуск вручную и запуск команды выключены.</li><li>Сообщения PM сохраняются. Он ответит после возобновления.</li></ul></section>`;
+  const resumeBtn = p === 'offline'
+    ? `<div><button class="btn off" type="button" aria-disabled="true" aria-describedby="why-res">Возобновить работу…</button><p class="muted" id="why-res">Нет сети. Возобновить можно, когда связь вернётся.</p></div>`
+    : `<div><button class="btn" type="button" aria-label="Возобновить работу в аккаунте «${ACC}»" ${go('resume-sheet')}>Возобновить работу…</button></div>`;
+  const resume = p === 'resumed' ? '' : `<section class="box" aria-labelledby="r-h" id="resume"><h3 id="r-h">Возобновить работу</h3><ul class="bullets">
+      <li>Возобновится: задания из очереди, прогоны команды со следующего шага, расписания, запуск вручную, ответы PM.</li>
+      <li>Останется как есть: проекты на паузе, остановка по бюджету, выключенные расписания, прогоны, которые ждут вашего ответа.</li>
+      <li>Отменённые задания не перезапустятся. Запустите их заново, если они нужны.</li></ul>${resumeBtn}</section>`;
+  const again = '';
+
+  return `<div class="content narrow">${offline}
+    <header style="display:flex;flex-direction:column;gap:6px"><h2 class="page-h" tabindex="-1" id="stop-h">${heading}</h2><p class="muted">${who}</p></header>
+    <p role="status" aria-live="polite"><b>${summary}</b></p>
+    ${waitSec}${ghaSec}${doneSec}${nsSec}${cant}${held}${resume}${again}</div>`;
+}
+
+function sheet(kind, device) {
+  if (!kind) return '';
+  const confirmItems = (full) => `<ul>
+    ${full ? '<li>Аккаунты: «Студия Север», «Личный».</li>' : ''}
+    <li><b>Остановится:</b> идущие задания отменятся, их доступ к консоли закроется сразу. На компьютерах, которые на связи, они прервутся в течение минуты. Новые задания не начнутся, расписания пропустят запуски.</li>
+    <li><b>Может пропасть:</b> несохранённая работа идущих заданий. То, что не отправлено в GitHub, удалится с компьютера.</li>
+    <li><b>Сохранится:</b> задачи, комментарии, PR и всё, что уже отправлено в GitHub. Решения, ответы и правка задач продолжат работать.</li>
+    ${full ? '<li><b>Не остановится:</b> сессии в claude.ai, которые уже идут в проектах на GitHub-трекере: storify. Новые из консоли не запустятся.</li><li>Аккаунты, где вы участник, это не затронет.</li>' : ''}
+  </ul><p class="muted">Возобновить работу можно в любой момент, отдельной кнопкой на странице остановки.</p>`;
+  const cancel = (dis) => `<button class="btn" type="button" ${dis ? 'disabled' : go('idle')}>Не останавливать</button>`;
+  const stopBtn = (label = 'Остановить всё', next = 'stopping') => `<button class="btn danger" type="button" ${go(next)}>${label}</button>`;
+  let title = 'Остановить всю работу?', body = confirmItems(false), err = '', btns = cancel() + stopBtn();
+  switch (kind) {
+    case 'confirm-full': title = 'Остановить всю работу в ваших аккаунтах?'; body = confirmItems(true); btns = cancel() + stopBtn('Остановить всё', 'result-waiting'); break;
+    case 'confirm': btns = cancel() + stopBtn('Остановить всё', 'stopping'); break;
+    case 'stopping': btns = cancel(true) + `<button class="btn busy" type="button" aria-busy="true" ${go('result-waiting')}>Останавливаем…</button>`; break;
+    case 'err-offline': err = 'Нет сети. Ничего не остановлено. Попробуйте, когда связь вернётся, или остановите с другого устройства.'; btns = cancel() + stopBtn('Повторить', 'stopping'); break;
+    // Spec: "busy, no button" while the stop is re-read; Cancel stays, held.
+    case 'checking': err = 'Проверяем, остановилась ли работа…'; btns = cancel(true); break;
+    case 'err-not-stopped': err = 'Работа не остановлена: консоль не приняла запрос. Повторите, это безопасно.'; btns = cancel() + stopBtn('Повторить', 'stopping'); break;
+    case 'err-unknown': err = 'Не знаем, остановилась ли работа: связь прервалась. Нажмите ещё раз. Если работа уже остановлена, повтор ничего не изменит.'; btns = cancel() + stopBtn('Остановить всё', 'already-stopped'); break;
+    case 'resume':
+    case 'resume-silent':
+    case 'resume-stale': {
+      title = `Возобновить работу в аккаунте «${ACC}»?`;
+      body = `<ul><li><b>Начнут выполняться:</b> 5 заданий из очереди. Продолжит прогон: atlas. PM ответит на 2 сообщения.</li>
+        <li><b>Не включится:</b> пауза проекта storify, остановка по бюджету в harbor. Расписание atlas остаётся выключенным.</li>
+        ${kind === 'resume-silent' ? '<li>mac-mini ещё не ответил. Его задание отменено и не продолжится. Когда компьютер выйдет на связь, он прервёт его и сможет взять новое.</li>' : ''}</ul>`;
+      const back = kind === 'resume-silent' ? 'result-waiting' : 'result-all';
+      btns = `<button class="btn" type="button" ${go(back)}>Отмена</button><button class="btn primary" type="button" ${go('resumed')}>Возобновить</button>`;
+      if (kind === 'resume-stale') {
+        err = 'Пока страница была открыта, работу остановили снова в 14:30. Обновите страницу и проверьте, что сейчас идёт.';
+        btns = `<button class="btn" type="button" ${go('result-all')}>Отмена</button><button class="btn primary" type="button" ${go('result-waiting')}>Обновить страницу</button>`;
+      }
+      break;
+    }
+  }
+  const errHtml = err ? `<p class="err" role="${kind === 'checking' ? 'status' : 'alert'}">${err}</p>` : '';
+  return `<div class="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-h"><h3 id="sh-h" tabindex="-1">${title}</h3>${body}${errHtml}<div class="btns">${btns}</div></div></div>`;
+}
+
+function navSheet(stopped) {
+  const stopRow = stopped
+    ? `<button class="row" type="button" ${go('result-all')} aria-label="Работа остановлена с 14:05. Открыть подробности"><span class="ico stop" aria-hidden="true"></span>Работа остановлена<span class="chip" aria-hidden="true">Стоп</span></button>`
+    : `<button class="row" type="button" ${go('confirm')} aria-label="Остановить всю работу"><span class="ico stop" aria-hidden="true"></span>Остановить всё</button>`;
+  return `<div class="scrim"><div class="sheet nav-sheet" role="dialog" aria-modal="true" aria-label="Навигация">
+    <button class="row" type="button"><span class="ico" aria-hidden="true"></span>Ждут вас<span class="chip">3</span></button>
+    <button class="row" type="button"><span class="ico" aria-hidden="true"></span>Решения</button>
+    <button class="row" type="button"><span class="ico" aria-hidden="true"></span>Все проекты</button>
+    <button class="row" type="button"><span class="ico" aria-hidden="true"></span>Аналитика</button>
+    <button class="row" type="button"><span class="ico" aria-hidden="true"></span>Лимиты</button>
+    <div class="divider"></div>${stopRow}
+    <div class="divider"></div><p class="muted" style="padding:0 6px">Проекты: atlas · harbor · storify</p>
+    <button class="btn primary" type="button">Добавить проект</button><button class="btn" type="button" ${go(stopped ? 'board-stopped' : 'idle')}>Настройки</button>
+  </div></div>`;
+}
+
+function screen(st, device) {
+  const body = st.screen === 'stop' ? stopPage(st, device) : st.screen === 'chat' ? chat() : board(st);
+  const isPhone = device !== 'mac';
+  const main = `<main class="main" id="main-${device}" tabindex="-1">${banner(st, device)}${body}</main>`;
+  const navOpen = isPhone && st.nav;
+  const sh = st.nav ? '' : sheet(st.sheet, device);
+  return isPhone
+    ? `${topbar(st)}${main}${navOpen ? navSheet(!!st.stopped) : ''}${sh}`
+    : `${sidebar(st)}${main}${sh}`;
+}
+
+// The phone's nav sheet while stopped: not a separate state in the menu, reached from the title button.
+S['nav-sheet-stopped'] = { label: 'Телефон: меню, пока работа остановлена', screen: 'board', stopped: true, nav: true };
+
+function render() {
+  const id = document.getElementById('state').value;
+  const dev = document.getElementById('device').value;
+  const devices = dev === 'both' ? ['mac', 'phone'] : [dev === 'phone320' ? 'p320' : dev];
+  document.body.classList.toggle('one', dev !== 'both');
+  const labels = { mac: 'Mac · 1280', phone: 'Phone · 390', p320: 'Phone · 320' };
+  document.getElementById('stage').innerHTML = devices.map((d) =>
+    `<div class="device ${d}"><p class="label">${labels[d]}${S[id].nav && d === 'mac' ? ' — на Mac кнопка всегда в боковой панели' : ''}</p>
+      <div class="frame">${screen(S[id], d)}</div></div>`).join('');
+  if (S[id].scrolled) document.querySelectorAll('#resume').forEach((el) => el.closest('.main').scrollTop = el.offsetTop - 80);
+  const url = new URL(location.href);
+  url.searchParams.set('state', id);
+  url.searchParams.set('device', dev);
+  history.replaceState(null, '', url);
+}
+
+function pick(id) {
+  document.getElementById('state').value = id;
+  render();
+  const h = document.querySelector('.sheet h3, #stop-h');
+  if (h) h.focus({ preventScroll: true });
+  return false;
+}
+
+const sel = document.getElementById('state');
+sel.innerHTML = Object.entries(S).map(([k, v]) => `<option value="${k}">${k}${v.label ? ' — ' + v.label : ''}</option>`).join('');
+const params = new URLSearchParams(location.search);
+sel.value = params.get('state') && S[params.get('state')] ? params.get('state') : 'idle';
+if (['mac', 'phone', 'phone320', 'both'].includes(params.get('device'))) document.getElementById('device').value = params.get('device');
+sel.addEventListener('change', render);
+document.getElementById('device').addEventListener('change', render);
+render();
+</script>
+</body>
+</html>
