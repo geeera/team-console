@@ -133,7 +133,29 @@ describe('the chat act version check', () => {
     expect(await decide(await prepare())).toEqual({ allowed: false, reason: 'not-regular-files' });
   });
 
+  it('holds it back when the commit has no skill', async () => {
+    fixtureGit(['rm', '-q', SKILL], fixture.repo);
+    fixtureGit(['commit', '-q', '-m', 'no skill'], fixture.repo);
+    expect(await decide(await prepare())).toEqual({ allowed: false, reason: 'not-regular-files' });
+  });
+
+  it('never gets as far as the check for a commit without the plugin tree: the launch is refused first', async () => {
+    fixtureGit(['rm', '-r', '-q', '.claude/product-team'], fixture.repo);
+    fixtureGit(['commit', '-q', '-m', 'no plugin'], fixture.repo);
+    await expect(prepare()).rejects.toMatchObject({ name: 'LaunchRefusal' });
+  });
+
   describe('when the clone and the read-only copy differ', () => {
+    it('holds it back when the clone’s skill is no regular file, even with the same object id', async () => {
+      await commitPlugin({ skill: 'README.md' }, 'skill');
+      const prepared = await prepare();
+      await unlink(join(clone, SKILL));
+      await symlink('README.md', join(clone, SKILL));
+      fixtureGit(['-C', clone, 'add', '-A', '.']);
+      fixtureGit(['-C', clone, 'commit', '-q', '-m', 'link']);
+      expect(await decide(prepared)).toEqual({ allowed: false, reason: 'clone-differs' });
+    });
+
     it('holds it back when the default branch moved between the clone and the copy', async () => {
       // Another fetch of the mirror (a second job on the same project) after this job's clone was made.
       const mirror = await syncMirror(fixture.home, 'team-console', fixture.repo, envs);
