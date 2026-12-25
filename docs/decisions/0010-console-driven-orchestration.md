@@ -295,7 +295,7 @@ picker dispatch it:
 | open, `in-progress` | none | 409 `child-item-not-approved`, `reason: rework-without-pr` |
 | `proposed`, `qa`, `blocked`, `done`, or without a recorded approval | any | 409 `child-item-not-approved`, `reason: status` (`closed` for a closed item) |
 | labelled `needs:owner` | any | 409 `child-item-not-approved`, `reason: needs-owner` |
-| open and approved, `pr` not linked to it | given | 409 `child-pr-not-linked` |
+| open, `approved` or `in-progress`, `pr` not linked to it | given | 409 `child-pr-not-linked` |
 | not an item of the project | any | 422 `child-item-unknown` |
 
 - One refused item refuses the whole request; nothing is enqueued. The problem names the first refused item in
