@@ -8,6 +8,7 @@ import { jobScopeMiddleware } from './auth/tracker-access.middleware';
 import { createAccountRoutes } from './routes/accounts';
 import { createAccountRunnerRoutes } from './routes/account-runners';
 import { createAccountLimitsRoutes } from './routes/account-limits';
+import { createAccountStopRoutes } from './routes/account-stop';
 import {
   createAccountEnrolmentIntentRoutes,
   createRunnerEnrolmentIntentRoutes,
@@ -87,6 +88,8 @@ export interface CreateApiAppOptions {
   readonly pushFetch?: FetchLike;
   /** Milliseconds since the epoch for the push routes; a seam for the test-push interval. */
   readonly pushNow?: () => number;
+  /** #1559: switches `POST …/accounts/:id/stop` on; only a test does until an account can be resumed. */
+  readonly accountStop?: boolean;
 }
 
 function isApiPath(path: string): boolean {
@@ -208,6 +211,8 @@ export function createApiApp(options: CreateApiAppOptions = {}): Hono<WorkerHono
   v1.route('/accounts', createAccountRunnerRoutes(pushOptions));
   // #1326 S2: «Лимиты» — the owner's runners' plan usage and the account's limit policy.
   v1.route('/accounts', createAccountLimitsRoutes());
+  // #1559: "Stop everything".
+  v1.route('/accounts', createAccountStopRoutes({ enabled: options.accountStop ?? false }));
   // #1102 (2-C): the owner revokes one role key of a runner of the account.
   v1.route('/accounts', createAccountRoleKeyRoutes());
   // The runner's own door: enrolment by the one-time code, then the runner JWT alone (`auth/runner-auth.ts`).

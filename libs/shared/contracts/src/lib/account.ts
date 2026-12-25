@@ -175,6 +175,9 @@ export const AUDIT_EVENT_KINDS = [
   // a start's details hold `resumed` only, a stop's none.
   'decision-import.started',
   'decision-import.stopped',
+  // #1559: an owner stopped all work of the account. Details hold the stop's id, and `again` for a repeated press that
+  // cancelled jobs which had become live since.
+  'account.stopped',
 ] as const;
 export type AuditEventKind = (typeof AUDIT_EVENT_KINDS)[number];
 export const isAuditEventKind = (value: unknown): value is AuditEventKind =>
