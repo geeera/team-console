@@ -634,6 +634,14 @@ const ROWS: readonly Row[] = [
     expect: (who) => (who === 'owner' ? refused('pull-request-not-found', 404) : refused('owner-only')),
     admittedRead: refused('pull-request-not-found', 404),
   },
+  // #1556 slice 2: the author's text for the owner is the account's, never a job's; a path that names no number is the
+  // route's 400 before any GitHub read (routes/pr-summary.spec.ts has the 200 and the member's read).
+  {
+    route: `GET ${P}/:slug/prs/:number/summary`,
+    setup: async (project) => ({ method: 'GET', path: `${P}/${project.slug}/prs/x/summary` }),
+    expect: (who) => (who === 'owner' ? refused('pull-request-number', 400) : refused('owner-only')),
+    admittedRead: refused('pull-request-number', 400),
+  },
   {
     route: `POST ${P}/:slug/prs/:number/reviews`,
     setup: async (project) => {
@@ -980,6 +988,8 @@ const OWNER_ROWS: readonly TrackerRoute[] = [
   `PUT ${P}/:slug/schedule`,
   // #1106: the verdict texts are the account's to read.
   `GET ${P}/:slug/prs/:number/verdicts`,
+  // #1556 slice 2: so is the PR author's text for the owner; no job reads it, so no model does.
+  `GET ${P}/:slug/prs/:number/summary`,
   // #759: the rendered runner workflow is the account's to read; no job needs it. The readiness check is the owner's.
   `GET ${P}/:slug/actions-setup/workflow`,
   `GET ${P}/:slug/actions-setup`,

@@ -9,3 +9,5 @@ export * from './lib/readiness.model';
 export * from './lib/readiness-card';
 export * from './lib/pr-gate.store';
 export * from './lib/gate.fixture';
+export * from './lib/owner-summary';
+export * from './lib/pr-summary.store';

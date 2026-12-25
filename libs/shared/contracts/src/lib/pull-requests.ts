@@ -66,3 +66,23 @@ export type PullRequestProblemType =
   | 'review-lineage'
   // #1102: a head from a fork is never reviewed or judged.
   | 'pull-request-fork';
+
+/** The most code points of the author's text for the owner that `GET …/prs/:number/summary` answers. */
+export const PULL_REQUEST_SUMMARY_MAX_CODE_POINTS = 1000;
+
+/**
+ * `GET …/prs/:number/summary` (#1556 slice 2): the `## For the owner` section of the pull request's body as GitHub
+ * has it now, read live and never stored. Words of the PR's author, for the page alone: never an input to the gate,
+ * a commit, a notification, a log line or a model call, so no job reads it (the route matrix).
+ */
+export interface PullRequestSummaryDto {
+  readonly number: number;
+  /**
+   * Plain text: controls, zero-width, bidi and other format characters removed, blank-line runs collapsed, at most
+   * `PULL_REQUEST_SUMMARY_MAX_CODE_POINTS` code points. Markdown, HTML and URLs are kept as characters: render by
+   * interpolation only. `null` when the body has no such section or it is empty.
+   */
+  readonly text: string | null;
+  /** The section was longer and `text` was cut; it ends with `…`. */
+  readonly truncated: boolean;
+}
