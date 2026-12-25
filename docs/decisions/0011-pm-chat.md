@@ -269,6 +269,45 @@ design more strictly, or a condition of the approval adds to it:
   `body-secret` refuses a pasted credential; SECURITY's notes on that review (a sentence saying a paste is content, a
   heading that says it is quoted) belong to the plugin.
 
+### As built (slice 3, #1553): start, pause, resume and stop from the chat
+
+- **Kinds** `run.start`, `run.stop` (graceful), `team.pause`, `team.resume`, tier `owner` (migration
+  `0077_chat_run_kinds`). There is no hard-stop, waiver or account kind: a hard cancel, a waived month, lifting a
+  budget pause and the account's stop (#1559) stay the console's own.
+- **Three ways in, one code path each.** A command word that is the whole message (`CHAT_COMMAND_WORDS`: `запускай`,
+  `старт`, `start`, `стоп`, `stop`, `пауза`, `pause`, `продолжай`, `resume`; trailing `.`, `!`, `…` ignored) runs in the
+  owner's send; a PM card runs on the owner's tap or on a send that carries `confirms` with a confirm word or the card's
+  own command word. Each passes `projectOwnerRefusal` and runs through the buttons' own code — `startOrchestrationRun`,
+  the graceful stop, the team-state pause and resume — never a second start path. The owner message, the effect and
+  the receipt row are one batch; the receipt row's state is `executed` only when the batch's own effect is proven by
+  the row it wrote (the step, the stopping mark, the pause or its lift), else the batch aborts and nothing is written.
+  A replayed `clientKey` answers the stored receipt. The receipt is a job-less `chat_actions` row naming the message,
+  audited `chat.action-executed` with `via: word` and the matched word, or `chat.action-confirmed {via: card|tap}`
+  (a confirming send is now `card`, slice 2a's `word`). Ids and enums only.
+- **A card binds the team as the PM saw it**: `{run}` for start and stop, `{pausedAt}` for pause and resume. A card
+  whose binding no longer holds ends `stale`, and a PM card that could not run now is refused when proposed.
+- **Refusals** answer 409 `chat-command-refused` with `reason` from `CHAT_COMMAND_REFUSALS` (for a word, the send's
+  `commandRefused`), worded by the console under the message with what to do next. The order of judging: the start
+  switch, then the tracker (`not-console-tracker` off the console tracker), then per kind — start: `account-stopped`,
+  `team-paused`, `run-stopping`, `run-active`, `no-runner`, `runner-offline` (stricter than the button, which queues for
+  an offline runner), and from the start itself `job-exists`, `access-source-hosted`; stop: `run-idle`,
+  `run-stopping`; pause: `team-already-paused`; resume: `team-not-paused`, `budget-stop` (a budget pause is lifted only
+  in the console).
+- **Starting from the chat ships switched off**: `CHAT_RUN_START_ENABLED` (`apps/api/src/chat/chat-run-switch.ts`) is
+  `false` and the Worker answers every start — word, card, tap, confirming send — with `start-off`, which the PM relays
+  («Запустить команду» on «Доска»). Pause, resume and stop do not depend on it. It is switched on, by changing the
+  constant in a reviewed PR, only after a plugin release whose `pm-chat` skill stops on the console's answer is vendored.
+- **A stopped account** (#1559): a start answers `account-stopped`; a resume may lift the project's own pause, and no job
+  is handed out and no step taken until the account is resumed in the console.
+- **Consent.** `acceptUnattendedRisk` is the schedule's alone (a start nobody watches); the board's Start asks for none,
+  and a word or tap in the chat is the owner's own attended request, so it asks for none either.
+- **Beside the kinds.** When the runner withheld `chat act` because the project's plugin is too old or names no version,
+  `ChatStatusDto.pluginUpdate` says so (from the newest `chatAct` notice of the last five `chat` jobs, an enum) and the
+  thread tells the owner that updating the team's plugin fixes it. An owner message that queues the PM's turn refreshes
+  the project's open pull requests in `waitUntil` through the existing sync (12 GitHub subrequests, only with a
+  registered installation, never failing the send), so the PM's `GET …/prs` shows a new head's CI; the job gains no
+  right.
+
 ## References
 
 - Architect note and PM grooming on #17 (2026-11-30); ADR 0001 d.11–12, ADR 0006 Phase 4, ADR 0008, ADR 0010.

@@ -296,6 +296,14 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   on the phone; `ChatWakeLine`/`chatWakeViewOf`: the one line under the last message, a spinner for `running` only;
   a member reads and never writes — `ChatSectionPage` hides the composer by `projectAccountRoleOf`, the store on the
   Worker's 403). `pushTargetOf` accepts exactly `/p/<slug>/chat`. The e2e `chat.e2e.ts` replies as a real runner.
+  Run control (#1553 slice 3, ADR 0011 "As built (slice 3)", migration 0077): kinds `run.start|run.stop|team.pause|
+  team.resume` (tier `owner`) run only in the owner's request — a whole-message command word (`chatCommandOf`), a tap,
+  or `confirms` — through `startOrchestrationRun`, `stopRunGracefully` and `writeTeamState`, with the receipt row in the
+  effect's batch (`batchWrapped`, `ChatActionsRepo.commandStatements`); refusals are 409 `chat-command-refused`
+  `reason` from `CHAT_COMMAND_REFUSALS` (`chatRunRefusalOf`), worded by the console under the message. A chat start
+  ships off: `CHAT_RUN_START_ENABLED` (`chat-run-switch.ts`, `false`, judged first on every path, `start-off`; specs
+  only override it); no hard-stop, waiver or account kind. `ChatStatusDto.pluginUpdate` and the PR refresh on a
+  queueing send (`chat-pr-refresh.ts`, `waitUntil`, 12 subrequests) sit beside it.
 - Verdicts and role keys (#1102, Phase 2-C S1, ADR 0006 "Amendment (#1102)", migration 0055; `VerdictsRepo` the only
   reader and writer of `verdicts`, `RoleKeysRepo` the only writer of `role_keys`): a verdict is a row only a
   console-enqueued `review` job could write. `POST /runner/keys` (runner JWT alone, `routes/runner-keys.ts`) registers
