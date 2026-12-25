@@ -3,6 +3,7 @@ import { createWorkerApp, markAssetResponse, problem, type LogSink, type WorkerH
 import { accountReadLimitMiddleware } from './auth/account-read-limit.middleware';
 import { authMiddleware } from './auth/auth.middleware';
 import { csrfMiddleware } from './auth/csrf.middleware';
+import { jobProjectDoor } from './auth/job-project-door';
 import { routeScopeMiddleware } from './auth/route-scope';
 import { jobScopeMiddleware } from './auth/tracker-access.middleware';
 import { createAccountRoutes } from './routes/accounts';
@@ -121,6 +122,13 @@ export function createApiApp(options: CreateApiAppOptions = {}): Hono<WorkerHono
   app.route('/', appIdentityRoutes);
   // The design renderer's sandboxed page (#780 S3), with its own CSP; Access covers it like the shell.
   app.route('/', designRendererRoutes);
+
+  // #1616: a job's project calls under the runner's path. Before the seam, since it answers every request itself: it
+  // authenticates the job, then sends the canonical `/projects/<slug>/…` request through this same app and its seam.
+  app.use(
+    '/api/v1/runner/jobs/:id/project/*',
+    jobProjectDoor((request, env, ctx) => app.fetch(request, env, ctx)),
+  );
 
   // The only auth seam, mounted once before every router; the route-inventory test in auth.middleware.spec.ts
   // proves every /api route sits behind it. Hono's '/api/*' also matches '/api' itself. A job identity goes no
