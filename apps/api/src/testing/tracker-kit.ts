@@ -256,16 +256,24 @@ export async function countRows(
   return row?.n ?? 0;
 }
 
-/** A pull request in D1's mirror (#463) as the hooks Worker writes it; head `a…a` and `open` unless told. */
+/**
+ * A pull request in D1's mirror (#463) as the hooks Worker writes it; head `a…a` on `feature/x` and `open` unless
+ * told, its head repository unjudged (`head_fork` NULL) unless `headFork` says.
+ */
 export async function seedPullRequest(
   slug: string,
   number: number,
-  options: { readonly headSha?: string; readonly state?: 'open' | 'closed' | 'merged' } = {},
+  options: {
+    readonly headSha?: string;
+    readonly state?: 'open' | 'closed' | 'merged';
+    readonly headRef?: string;
+    readonly headFork?: boolean;
+  } = {},
 ): Promise<void> {
   await env.DB.prepare(
     `INSERT INTO pull_requests (project_slug, external_id, number, title, head_ref, head_sha, base_ref, state, url,
-       updated_at, synced_at)
-     VALUES (?1, ?2, ?3, 'PR', 'feature/x', ?4, 'dev', ?5, ?6, ?7, ?7)`,
+       updated_at, synced_at, head_fork)
+     VALUES (?1, ?2, ?3, 'PR', ?8, ?4, 'dev', ?5, ?6, ?7, ?7, ?9)`,
   )
     .bind(
       slug,
@@ -275,6 +283,8 @@ export async function seedPullRequest(
       options.state ?? 'open',
       `https://github.com/acme/${slug}/pull/${String(number)}`,
       '2026-11-09T00:00:00.000Z',
+      options.headRef ?? 'feature/x',
+      options.headFork === undefined ? null : options.headFork ? 1 : 0,
     )
     .run();
 }

@@ -664,6 +664,41 @@ describe('OrchestrationRepo.enqueueChildren (#1127)', () => {
     readonly closed?: boolean;
     readonly ownerWait?: boolean;
     readonly prs?: readonly number[];
+    /** The request's pull request as the console holds it: open, own and naming the item unless said (#1567). */
+    readonly pull?: {
+      readonly state?: 'open' | 'merged' | 'closed';
+      readonly fork?: boolean;
+      readonly absent?: boolean;
+      readonly unnamed?: boolean;
+    };
+  }
+
+  const PULL_HEAD = 'feature/5-work';
+
+  /** The `pull_requests` row of pull request `number`, as a webhook delivery writes it. */
+  async function pullRow(slug: string, number: number, state: string, fork: boolean): Promise<void> {
+    await env.DB.prepare(
+      `INSERT INTO pull_requests (project_slug, external_id, number, title, head_ref, head_sha, base_ref, state, url,
+         updated_at, synced_at, head_fork)
+       VALUES (?1, ?2, ?3, 'PR', ?4, ?5, 'dev', ?6, 'https://github.com/acme/x/pull/1', ?7, ?7, ?8)`,
+    )
+      .bind(slug, `pr-${String(number)}`, number, PULL_HEAD, 'a'.repeat(40), state, T0, fork ? 1 : 0)
+      .run();
+  }
+
+  async function prCheckOf(slug: string, pr: number | null, seed: ItemSeed) {
+    if (pr === null) {
+      return null;
+    }
+    const pull = seed.pull ?? {};
+    if (pull.absent !== true) {
+      await pullRow(slug, pr, pull.state ?? 'open', pull.fork === true);
+    }
+    return {
+      number: pr,
+      headRef: pull.absent === true ? null : PULL_HEAD,
+      namedItems: pull.unnamed === true ? [] : [5],
+    };
   }
 
   async function item(slug: string, number: number, seed: ItemSeed): Promise<void> {
@@ -729,11 +764,36 @@ describe('OrchestrationRepo.enqueueChildren (#1127)', () => {
       40,
       'pr-not-linked',
     ],
+    [
+      'a merged pull request',
+      { status: 'in-progress', prs: [40], pull: { state: 'merged' } },
+      40,
+      'pr-not-open',
+    ],
+    [
+      'a closed pull request',
+      { status: 'in-progress', prs: [40], pull: { state: 'closed' } },
+      40,
+      'pr-not-open',
+    ],
+    ['a fork’s pull request', { status: 'in-progress', prs: [40], pull: { fork: true } }, 40, 'pr-not-open'],
+    [
+      'a pull request the console holds no row of',
+      { status: 'in-progress', prs: [40], pull: { absent: true } },
+      40,
+      'pr-not-open',
+    ],
+    [
+      'a pull request whose head names another item',
+      { status: 'in-progress', prs: [40], pull: { unnamed: true } },
+      40,
+      'pr-not-item',
+    ],
   ])('judges %s in the insert and in the diagnosis alike', async (_, seed, pr, reason) => {
     const slug = await project();
     const { runId, stepId } = await started(slug);
     await item(slug, 5, seed);
-    const check = { items: [5], pr };
+    const check = { items: [5], pr: await prCheckOf(slug, pr, seed) };
     const outcome = await repo.enqueueChildren(
       entriesOf(slug, runId, stepId, [5]),
       { runId, max: 10 },

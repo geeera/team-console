@@ -30,7 +30,9 @@ import childrenRunCap from '../../../fixtures/tracker/children.run-cap.json';
 import childrenBasePrefix from '../../../fixtures/tracker/children.base-prefix.json';
 import childrenItemNotApproved from '../../../fixtures/tracker/children.item-not-approved.json';
 import childrenItemUnknown from '../../../fixtures/tracker/children.item-unknown.json';
+import childrenPrNotItem from '../../../fixtures/tracker/children.pr-not-item.json';
 import childrenPrNotLinked from '../../../fixtures/tracker/children.pr-not-linked.json';
+import childrenPrNotOpen from '../../../fixtures/tracker/children.pr-not-open.json';
 import designRevisionsGet from '../../../fixtures/tracker/design-revisions.get.json';
 import designRevisionsGetRole from '../../../fixtures/tracker/design-revisions.get-role.json';
 import designRevisionsNotFound from '../../../fixtures/tracker/design-revisions.not-found.json';
@@ -733,6 +735,27 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
     childrenPrNotLinked,
     async (project) => {
       await seedWorkItems(project.slug, [12], { status: 'in-progress', prs: [41] });
+      return { jobId: (await seedClaimedRunStep(project.slug)).jobId };
+    },
+  ],
+  // #1567: the linked pull request as the console's row holds it.
+  'children.pr-not-open': [
+    childrenPrNotOpen,
+    async (project) => {
+      await seedWorkItems(project.slug, [12], { status: 'in-progress', prs: [40] });
+      await seedPullRequest(project.slug, 40, {
+        state: 'merged',
+        headRef: 'feature/12-login',
+        headFork: false,
+      });
+      return { jobId: (await seedClaimedRunStep(project.slug)).jobId };
+    },
+  ],
+  'children.pr-not-item': [
+    childrenPrNotItem,
+    async (project) => {
+      await seedWorkItems(project.slug, [12], { status: 'in-progress', prs: [40] });
+      await seedPullRequest(project.slug, 40, { headRef: 'feature/13-login', headFork: false });
       return { jobId: (await seedClaimedRunStep(project.slug)).jobId };
     },
   ],
