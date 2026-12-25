@@ -9,15 +9,15 @@ All sample text below is invented; the project is called «Пример» / "Exa
 | Option | At 1440 | At 1920 | Verdict |
 | ------ | ------- | ------- | ------- |
 | (a) Centre the 720 px column | 200 px empty on each side | 440 px empty on each side | Breaks #1145 (the column starts at the title's edge), still answers nothing. Rejected. |
-| (b) Thread plus a project rail | thread 696 + rail 392 | thread 880 + rail 392 | Fills the width with the two answers the owner asks the PM for most, without waiting for a PM turn. **Recommended.** |
+| (b) Thread plus a project rail | thread 696 + rail 392 | thread 880 + rail 688 | Fills the width with the two answers the owner asks the PM for most, without waiting for a PM turn. **Recommended.** |
 
 **Thread column.** It still starts at the title's edge (#1145). Its width is `min(880px, available)`, a new token in place
 of `--page-w-read` for the chat only. Message text stays at `--measure` (72ch): PM bubbles on the left edge, the owner's
 on the right, so the wider column only separates the two voices. The composer spans the column, which leaves room for
 the #1555 file list. Action cards (#1600) stay under their reply, inside the bubble's width. Neither is redesigned.
 
-**Project rail** («Коротко о проекте» / "Project at a glance"). It is `--pane-w` (392 px) wide and sits at the frame's
-right edge, under the header's actions, which is where the Commands pane opens. It sticks under the header. It reads
+**Project rail** («Коротко о проекте» / "Project at a glance"). It is at least `--pane-w` (392 px) wide and sits at the
+frame's right edge, under the header's actions, which is where the Commands pane opens. It sticks under the header. It reads
 only data that already exists. It never announces anything and is not a live region.
 
 | Block | Rows | Source (existing) | Action |
@@ -32,10 +32,10 @@ idle poll, and when `latestMessageId` or `actionsChangedAt` moves, because a PM 
 
 | Width (viewport) | Behaviour |
 | ---------------- | --------- |
-| 375, 768 | Unchanged phone frame: full-width thread, composer above the tab bar, no rail. Only the states, motion and the "new message" button below are added. |
+| 375, 768 | Same frame, but the page grid no longer runs behind the messages: full-width thread, composer above the tab bar, no rail. Only the states, motion and the "new message" button below are added. |
 | 900–1279 | One column, `min(880, body)`; no rail (the body is 580–959 px). |
 | 1440 | Body 1120: thread 696 + 32 gap + rail 392. |
-| 1920 | Body 1600: thread 880, rail 392 at the right edge, the gap between them is about 330 px. If the pictures show that gap as a void, the ui-designer may widen the rail up to 480 px. |
+| 1920 | Body 1600: thread 880 + 32 gap + rail 688. The rail takes all the width the thread leaves, so no gap is empty; each row then shows its state on the right. |
 | > 2048 | `--page-max` caps the frame as on every section. |
 | Commands pane open | The rail hides; the pane takes its place on the same edge (its team line would repeat the rail's). The thread is `min(880, body)`. |
 
@@ -96,7 +96,7 @@ The thread does not jump while the reader is scrolled up. Sending always scrolls
   instant. State is never told by motion alone: every state has words.
 - **Input focus (kit-wide, issue point 2):** one token-driven focus style for every text input (`field`, `number-input`,
   `date-picker`, composer, `item-comment`). It is calmer than today's outline and reaches 3:1 against neighbouring
-  colours in light, dark and «Пульт». It changes with a `--dur-fast` transition. Visuals are the ui-designer's.
+  colours in light, dark and «Пульт»: quiet after a click or tap, clear after a key (UI spec §3). It changes with a `--dur-fast` transition. Visuals are the ui-designer's.
 
 ## 5. Wireframes
 
@@ -126,7 +126,7 @@ The thread does not jump while the reader is scrolled up. Sending always scrolls
 |      |                          [Что мешает команде?]                      | В работе: 3 задачи  |
 |      | * Сообщение в очереди к PM: раннер в сети ...                       | Спринт 4, демо 30.12|
 |      | [Сообщение                                          ] [>]           | Открыть доску       |
-|      |<------------------------ 880 ------------------------>   ~330 gap   |<------ 392 -------> |
+|      |<------------------- 880 ------------------->  32  |<------------- 688 -------------> |
 +------+-------------------------------------------------------------------------------------------+
 ```
 
@@ -140,11 +140,15 @@ The thread does not jump while the reader is scrolled up. Sending always scrolls
 
 Issue AC 1 (uses the width) is met only when S2 ships. S1 alone just widens the column.
 
+Checked on dev: members may read the job list, questions, sprint and chat actions (`tracker-matrix.ts`), so the rail and
+the S2 details work for them too, and «Все вопросы» is shown to everyone. A failed status poll keeps the thread on screen.
+Open proposals come from the loaded messages: a proposal lives 30 minutes, so its message is near the end.
+
 ## 7. Acceptance additions
 
 - At 1440 and 1920 with the pane closed, the rail is present, the thread starts at the title's edge, and no message line
   is longer than 72ch. With the pane open, the rail is gone and nothing overlaps.
-- 375 and 768 screenshots match today's frame, apart from the added states.
+- 375 and 768 keep today's frame (top bar, tab bar, composer), apart from the added states and the plain ground.
 - Each row of §3 can be reached with fixtures and shows its exact copy. Members see no owner-only link.
 - Only «Отправляем…» and «PM работает над ответом» move. Under `prefers-reduced-motion` nothing slides or loops.
 - Scrolled up, a new reply shows the button and does not scroll. The button moves focus to the reply.
