@@ -32,5 +32,9 @@ export class GateCard {
   protected readonly tone = computed(() => OUTCOME_TONE[this.outcome()]);
   protected readonly glyph = GATE_ROLE_GLYPH;
   protected readonly requirements = computed(() => requirementRowsOf(this.gate()));
-  protected readonly isShadow = computed(() => this.gate().gate_source === 'github');
+  /** On the GitHub tracker this judgement is the only one the console has: nothing to compare it with (#1556). */
+  protected readonly judgesConsoleTracker = computed(() => this.gate().source === 'console');
+  protected readonly isShadow = computed(
+    () => this.judgesConsoleTracker() && this.gate().gate_source === 'github',
+  );
 }

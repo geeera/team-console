@@ -248,6 +248,14 @@ describe('GET …/prs/:number/gate', () => {
         'source',
         'verdicts',
         'why',
+        // #1556: additive, the same values on both trackers' answers.
+        'mergeable',
+        'draft',
+        'judged_at',
+        'base_sha',
+        'missing_codes',
+        'security_codes',
+        'merge_blockers',
       ].sort(),
     );
     expect(body).toMatchObject({
@@ -261,7 +269,15 @@ describe('GET …/prs/:number/gate', () => {
       source: 'console',
       gate_source: 'github',
       policy: { configured: true, revision: 0, qa: 'always', reviewer: 'code' },
+      // The mirror keeps no mergeability, and a draft does not block here: the console tracker's answer is unchanged.
+      mergeable: 'unknown',
+      draft: false,
+      base_sha: null,
+      missing_codes: [],
+      security_codes: [],
+      merge_blockers: ['off'],
     });
+    expect(Number.isNaN(Date.parse(body.judged_at))).toBe(false);
   });
 
   it('answers to a member’s and a job’s read too (the matrix row: READ)', async () => {
@@ -439,8 +455,9 @@ describe('GET …/prs/:number/gate', () => {
     expect(missing.status).toBe(404);
     expect(await missing.json()).toMatchObject({ type: expect.stringMatching(/\/pull-request-not-found$/) });
 
+    // #1556: a job still gets the 409 (an account person gets the GitHub-era judgement, github-judgement.spec.ts).
     const slug = await seedGitHubProject();
-    const early = await send('GET', `${P}/${slug}/prs/7/gate`);
+    const early = await send('GET', `${P}/${slug}/prs/7/gate`, undefined, { job: jobActor('qa') });
     expect(early.status).toBe(409);
     expect(await early.json()).toMatchObject({ type: expect.stringMatching(/\/tracker-not-cut-over$/) });
   });

@@ -130,7 +130,7 @@ export function isGateDto(value: unknown): value is GateDto {
     typeof value['base'] === 'string' &&
     typeof value['head_sha'] === 'string' &&
     isStringList(value['security_reasons']) &&
-    value['source'] === 'console' &&
+    (value['source'] === 'console' || value['source'] === 'github') &&
     isGateSource(value['gate_source'])
   );
 }

@@ -47,11 +47,14 @@ export interface GateRequirementDto {
   readonly why: string;
 }
 
-/** The policy as the gate applied it: the console's `gates` of one team-config revision. */
+/**
+ * The policy as the gate applied it: the console's `gates` of one team-config revision, or on the GitHub tracker the
+ * `review:` block of `project.yml` at the base commit (`configured: false` without one; no `source` or `revision`).
+ */
 export interface GatePolicyDto {
-  readonly configured: true;
-  readonly source: string;
-  readonly revision: number;
+  readonly configured: boolean;
+  readonly source?: string;
+  readonly revision?: number;
   readonly qa: string;
   readonly reviewer: string;
   readonly code_paths: readonly string[];
@@ -62,6 +65,111 @@ export interface GatePolicyDto {
 export interface GateCiDto {
   readonly state: 'pass' | 'fail' | 'pending' | 'unknown';
 }
+
+/**
+ * Which tracker's judgement answered (#1556): `console` reads the console's verdict rows and team config, `github`
+ * reads a project still on GitHub Issues live from GitHub (reviews, link records, `project.yml` at the base commit).
+ */
+export const GATE_JUDGES = ['console', 'github'] as const;
+export type GateJudge = (typeof GATE_JUDGES)[number];
+
+export const isGateJudge = (value: unknown): value is GateJudge =>
+  (GATE_JUDGES as readonly unknown[]).includes(value);
+
+/** GitHub's mergeability of the head: `unknown` while GitHub has not computed it, and on the console tracker. */
+export const GATE_MERGEABLE_STATES = ['clean', 'conflict', 'unknown'] as const;
+export type GateMergeable = (typeof GATE_MERGEABLE_STATES)[number];
+
+export const isGateMergeable = (value: unknown): value is GateMergeable =>
+  (GATE_MERGEABLE_STATES as readonly unknown[]).includes(value);
+
+/**
+ * One code per `missing` entry, in its order, so the console words a reason without reading its English (#1556).
+ * `refused-*` codes come alone: the gate did not judge, and such an answer never passes.
+ */
+export const GATE_MISSING_CODES = [
+  'qa-none',
+  'qa-changes',
+  'qa-older',
+  'review-none',
+  'review-changes',
+  'review-older',
+  'security-none',
+  'security-changes',
+  'security-older',
+  'ci-fail',
+  'ci-pending',
+  'ci-unknown',
+  'pr-closed',
+  'pr-merged',
+  'pr-draft',
+  'pr-conflict',
+  'fork-head',
+  'head-repository-unknown',
+  'branch-names-no-item',
+  /** The console's team config holds something the gate cannot act on. */
+  'refused-team-config',
+  /** A policy the gate read but cannot apply (an unsupported glob, say). */
+  'refused-policy-invalid',
+  /** `project.yml` at the base commit says `tracker: console`: only the console tracker judges such a project. */
+  'refused-tracker-console',
+  /** `project.yml` at the base commit, or a key the judgement needs, cannot be read. */
+  'refused-config-unreadable',
+  /** `team.reviewer_logins` lists the team's own bot, which could then approve its own work. */
+  'refused-reviewers-invalid',
+  /** No listed login can count: none is another GitHub App's bot. */
+  'refused-no-reviewers',
+  /** The reviews could not be read in full (more than the pages read, or a failed read). */
+  'refused-reviews-unread',
+  /** A GitHub read the judgement cannot go without failed, or the request's budget ran out. */
+  'refused-github-unreadable',
+] as const;
+export type GateMissingCode = (typeof GATE_MISSING_CODES)[number];
+
+export const isGateMissingCode = (value: unknown): value is GateMissingCode =>
+  (GATE_MISSING_CODES as readonly unknown[]).includes(value);
+
+/** One code per `security_reasons` entry, in its order (#1556): why SECURITY is required. */
+export const GATE_SECURITY_CODES = [
+  'security-label',
+  'agent-tooling',
+  'sensitive-path',
+  'dependencies-or-ci',
+  'project-security-path',
+  'security-paths-unreadable',
+  /** The changed files were not all read: the rest is taken for code. */
+  'files-unlisted',
+  'no-linked-item',
+  /** The links have no trusted source, or a record may have been edited or deleted. */
+  'links-untrusted',
+  /** The branch, title or body names an issue no link record covers. */
+  'link-unrecorded',
+  /** A linked issue once had the `security` label and no longer has it. */
+  'security-label-removed',
+  /** More linked items than the gate reads. */
+  'links-too-many',
+] as const;
+export type GateSecurityCode = (typeof GATE_SECURITY_CODES)[number];
+
+export const isGateSecurityCode = (value: unknown): value is GateSecurityCode =>
+  (GATE_SECURITY_CODES as readonly unknown[]).includes(value);
+
+/**
+ * Why the console itself would not merge a pull request, apart from its readiness (#1556). Until the console's merge
+ * ships every answer carries exactly `['off']`.
+ */
+export const GATE_MERGE_BLOCKERS = [
+  'off',
+  'no-permission',
+  'hold',
+  'in-flight',
+  'paused',
+  'on-github',
+] as const;
+export type GateMergeBlocker = (typeof GATE_MERGE_BLOCKERS)[number];
+
+export const isGateMergeBlocker = (value: unknown): value is GateMergeBlocker =>
+  (GATE_MERGE_BLOCKERS as readonly unknown[]).includes(value);
 
 /**
  * `GET /api/v1/projects/:slug/prs/:number/gate` (#1103): the console's merge gate, with the same keys as the
@@ -79,9 +187,22 @@ export interface GateDto {
   readonly base: string;
   readonly head_sha: string;
   readonly security_reasons: readonly string[];
-  readonly source: 'console';
+  /** Which tracker's judgement answered. */
+  readonly source: GateJudge;
   /** Which gate is authoritative for this project; with `github` this answer is the shadow. */
   readonly gate_source: GateSource;
+  /** #1556, additive from here on. GitHub's mergeability of the head (`unknown` on the console tracker). */
+  readonly mergeable: GateMergeable;
+  readonly draft: boolean;
+  /** When this judgement was made (ISO 8601); a page read may be up to 60 s old. */
+  readonly judged_at: string;
+  /** The base branch's commit `project.yml` was read at; `null` on the console tracker, which reads no policy there. */
+  readonly base_sha: string | null;
+  /** One code per `missing` entry, same order and length. */
+  readonly missing_codes: readonly GateMissingCode[];
+  /** One code per `security_reasons` entry, same order and length. */
+  readonly security_codes: readonly GateSecurityCode[];
+  readonly merge_blockers: readonly GateMergeBlocker[];
 }
 
 /** Owner decision D1 (a) on #446: the shadow window before a project's gate may become the console's. */

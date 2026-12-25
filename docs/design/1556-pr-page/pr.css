@@ -1,0 +1,679 @@
+/*
+ * The PR page (#1556 with #1322): layout and the few page-owned pieces. Every value is a token from tokens.css; the
+ * shell is the #1326 mock's copy of app-shell.css. No new colour, radius, font, size or duration.
+ */
+
+/* ---------- shell (app-shell.css) ---------- */
+.shell {
+  display: flex;
+  min-height: 100dvh;
+  background: var(--bg);
+}
+
+.shell__sidebar {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: var(--sidebar-w);
+  min-height: 100dvh;
+  padding: var(--space-3) var(--space-2) var(--space-2);
+  border-right: var(--border-w) solid var(--border);
+  background: var(--bg-sunken);
+}
+
+.shell__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-2) var(--space-3);
+  font-family: var(--font-display);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-display);
+}
+
+.shell__brand .tc-icon {
+  color: var(--accent);
+}
+
+.nav {
+  display: grid;
+  gap: var(--space-px);
+}
+
+.nav__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control-h);
+  padding: 0 var(--space-2);
+  border-radius: var(--r-md);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  text-decoration: none;
+}
+
+.nav__row .tc-icon {
+  color: var(--text-2);
+}
+
+.nav__row:hover {
+  background: var(--hover);
+}
+
+.nav__row[aria-current='page'] {
+  background: var(--selected-bg);
+  box-shadow:
+    inset 0 0 0 var(--border-w) var(--selected-border),
+    var(--selected-shadow);
+  font-weight: var(--fw-semibold);
+}
+
+.nav__row[aria-current='page'] .tc-icon {
+  color: var(--accent-text);
+}
+
+.nav__group {
+  padding: var(--space-4) var(--space-2) var(--space-1);
+}
+
+.nav__sub {
+  padding-left: calc(var(--space-2) + var(--icon-size) + var(--space-3));
+}
+
+.shell__main {
+  flex: 1;
+  min-width: 0;
+}
+
+.topbar,
+.tabbar {
+  display: none;
+}
+
+/* ---------- page frame (.tc-page) ---------- */
+.tc-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  width: 100%;
+  max-width: var(--page-w-full);
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-4) calc(var(--space-8) + var(--safe-bottom));
+}
+
+@media (min-width: 900px) {
+  .tc-page {
+    margin-inline: var(--page-inset) auto;
+    padding-inline: var(--pad-x);
+  }
+}
+
+/* ---------- header ---------- */
+.pr__crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.pr__head {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.pr__title {
+  font: var(--type-section-title);
+  overflow-wrap: anywhere;
+}
+
+.pr__title:focus {
+  outline: none;
+}
+
+.pr__number,
+.mono {
+  font-family: var(--font-mono);
+}
+
+.pr__number {
+  margin-right: var(--space-2);
+  color: var(--text-2);
+}
+
+.pr__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+/* ---------- the two columns: the decision pinned beside the evidence from --cq-split-min ---------- */
+.pr {
+  container: pr / inline-size;
+}
+
+.pr__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.pr__aside,
+.pr__main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* --cq-split-min (960px): custom properties cannot drive @container */
+@container pr (min-width: 960px) {
+  .pr__layout {
+    grid-template-columns: minmax(0, 1fr) var(--pane-w);
+    column-gap: var(--space-8);
+    align-items: start;
+  }
+
+  .pr__aside {
+    grid-column: 2;
+    grid-row: 1;
+    position: sticky;
+    top: var(--space-4);
+    max-height: var(--tc-pinned-max-h, 100dvh);
+    overflow-y: auto;
+    gap: var(--space-2);
+  }
+
+  .pr__main {
+    grid-column: 1;
+    grid-row: 1;
+  }
+}
+
+/* ---------- surfaces ---------- */
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--pad-card);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-surface);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.panel__title {
+  font: var(--type-card-title);
+}
+
+.panel__title:focus {
+  outline: none;
+}
+
+.panel__sub {
+  font: var(--type-row-title);
+}
+
+.panel__note {
+  max-width: var(--measure);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+/* ---------- readiness card ---------- */
+.ready {
+  gap: var(--space-4);
+}
+
+/* The card's edge takes the tone only where the owner must act on it: ready (go) and failed (look). */
+.ready--success {
+  border-color: var(--success-text);
+}
+
+.ready--danger {
+  border-color: var(--danger-text);
+}
+
+.ready__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.ready__status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ready__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.ready__reasons {
+  display: grid;
+  gap: var(--space-2);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-body);
+  color: var(--text);
+}
+
+.ready__reasons li {
+  display: grid;
+  grid-template-columns: var(--dot-size) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.ready__reasons li::before {
+  content: '';
+  width: var(--dot-size);
+  height: var(--dot-size);
+  border-radius: var(--r-round);
+  background: var(--warning-text);
+  translate: 0 calc(var(--dot-size) * -0.5);
+}
+
+.ready__action {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.ready__hint,
+.ready__only {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--text-2);
+  font: var(--type-meta);
+}
+
+.ready__only {
+  font-size: var(--fs-sm);
+}
+
+.ready__only .tc-icon {
+  margin-top: var(--space-px);
+  color: var(--text-3);
+}
+
+.ready__seen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+
+.ready__seen .tc-link {
+  min-height: var(--control-h-sm);
+}
+
+.ready__skel {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* ---------- summary ---------- */
+.quote {
+  white-space: pre-wrap;
+  color: var(--text);
+}
+
+.tc-callout .quote {
+  font-size: var(--fs-md);
+  color: var(--text);
+}
+
+/* ---------- before and after ---------- */
+.pairs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.pair__two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.shot {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.shot__frame {
+  display: block;
+  width: 100%;
+  aspect-ratio: var(--thumb-ratio);
+  padding: 0;
+  overflow: hidden;
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+  cursor: zoom-in;
+  transition: box-shadow var(--dur-fast) var(--ease-standard);
+}
+
+.shot__frame:hover {
+  box-shadow: var(--shadow-2);
+}
+
+/* Cropped from the top, as an artifact card's preview (#766): the viewer shows the whole screen. */
+.shot__frame svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.shot__cap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font: var(--type-kicker);
+  letter-spacing: var(--ls-kicker);
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+/* The previous version: only the pictures fade, so their words keep full contrast. */
+.pair--old .shot__frame {
+  opacity: var(--disabled-opacity);
+}
+
+.pairs__old {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.pair__seg {
+  max-width: var(--menu-w);
+}
+
+.pair__skel {
+  aspect-ratio: var(--thumb-ratio);
+  border-radius: var(--r-md);
+}
+
+.rec {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.rec__poster {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: calc(var(--thumb-size) * 2);
+  aspect-ratio: var(--thumb-ratio);
+  padding: 0;
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--night-bg);
+  color: var(--night-text);
+  cursor: pointer;
+}
+
+.rec__poster .tc-chip {
+  position: absolute;
+  inset-inline-end: var(--space-1);
+  inset-block-end: var(--space-1);
+  background: var(--night-surface);
+  color: var(--night-text);
+}
+
+.rec__text {
+  display: grid;
+  gap: var(--space-px);
+  min-width: 0;
+  font-size: var(--fs-sm);
+}
+
+.rec__text span {
+  color: var(--text-2);
+  font: var(--type-meta);
+}
+
+/* ---------- files ---------- */
+.file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control-h);
+  border-top: var(--border-w) solid var(--border);
+  padding-top: var(--space-2);
+  font-size: var(--fs-sm);
+}
+
+.file .tc-icon {
+  color: var(--text-2);
+}
+
+.file__name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.file__size {
+  color: var(--text-2);
+  font: var(--type-meta);
+}
+
+/* ---------- developer details ---------- */
+/* A closed <details> still lays out its content slot as a grid item, so the panel is a block here. */
+.dev {
+  display: block;
+}
+
+.dev > * + * {
+  margin-top: var(--space-2);
+}
+
+.dev summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--control-h);
+  font: var(--type-row-title);
+  cursor: pointer;
+  list-style: none;
+}
+
+.dev summary::-webkit-details-marker {
+  display: none;
+}
+
+.dev summary .tc-icon {
+  color: var(--text-2);
+  transition: transform var(--dur-fast) var(--ease-standard);
+}
+
+.dev[open] summary .tc-icon {
+  transform: rotate(180deg);
+}
+
+.dev__line {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- mock chrome ---------- */
+.mock-toolbar {
+  position: fixed;
+  z-index: var(--z-toast);
+  inset-block-start: var(--space-2);
+  inset-inline-end: var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+  font-size: var(--fs-xs);
+}
+
+.mock-toolbar select {
+  min-height: var(--control-h-sm);
+  font: inherit;
+}
+
+.mock-frame {
+  display: grid;
+  place-items: start center;
+  min-height: 100dvh;
+  padding: var(--space-12) var(--space-4) var(--space-4);
+  background: var(--bg-sunken);
+}
+
+.mock-frame iframe {
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--bg);
+  box-shadow: var(--shadow-2);
+}
+
+/* A sheet is open: the page under it stops scrolling (page-scroll-lock.ts). */
+.is-locked,
+.is-locked body {
+  overflow: hidden;
+}
+
+/* ---------- narrower than 900: the top bar replaces the sidebar ---------- */
+@media (max-width: 899.98px) {
+  .shell {
+    flex-direction: column;
+  }
+
+  .shell__sidebar {
+    display: none;
+  }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: var(--z-chrome);
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: var(--top-bar-h);
+    padding: calc(var(--safe-top) + var(--space-1)) var(--space-2) var(--space-1);
+    border-bottom: var(--border-w) solid var(--border);
+    background: var(--bg);
+  }
+
+  .topbar__title {
+    flex: 1;
+    min-width: 0;
+    padding: 0 var(--space-1);
+    font-family: var(--font-display);
+    font-size: var(--fs-lg);
+    font-weight: var(--fw-display);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .topbar__btn {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: var(--control-h-touch);
+    height: var(--control-h-touch);
+    border: 0;
+    border-radius: var(--r-md);
+    background: none;
+    color: var(--text-2);
+  }
+}
+
+/* --bp-phone-max: the bottom tab bar */
+@media (max-width: 519.98px) {
+  .tc-page {
+    padding-bottom: calc(var(--tab-bar-h) + var(--space-8) + var(--safe-bottom));
+  }
+
+  .tabbar {
+    position: fixed;
+    inset-inline: 0;
+    inset-block-end: 0;
+    z-index: var(--z-chrome);
+    display: grid;
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+    min-height: var(--tab-bar-h);
+    padding: var(--space-1) var(--space-2) calc(var(--space-1) + var(--safe-bottom));
+    border-top: var(--border-w) solid var(--border);
+    background: var(--bg);
+  }
+
+  .tabbar a {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: var(--space-1);
+    min-height: var(--tab-bar-tab-h);
+    color: var(--text-2);
+    font-size: var(--fs-2xs);
+    line-height: var(--lh-tight);
+    text-decoration: none;
+  }
+
+  .tabbar a .tc-icon {
+    width: var(--icon-size-lg);
+    height: var(--icon-size-lg);
+  }
+
+  .tabbar a[aria-current='page'] {
+    color: var(--accent-text);
+    font-weight: var(--fw-semibold);
+  }
+
+  .panel {
+    padding: var(--space-4);
+  }
+
+  .mock-toolbar {
+    inset-block: auto calc(var(--tab-bar-h) + var(--space-2));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) .shot__frame,
+  :root:not([data-motion='full']) .dev summary .tc-icon {
+    transition: none;
+  }
+}

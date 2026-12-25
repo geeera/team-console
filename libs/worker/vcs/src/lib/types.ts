@@ -90,6 +90,90 @@ export interface PullRequest {
   readonly mergedAt: string | null;
 }
 
+/**
+ * A pull request as the merge judgement reads it live (#1556): what `PullRequest` holds, plus the parts the D1 mirror
+ * never stores. `body` and `labels` are untrusted text, used only to demand more checks, never to skip one.
+ */
+export interface PullRequestDetail extends PullRequest {
+  readonly body: string;
+  readonly labels: readonly string[];
+  /** The provider's mergeability: `false` is a conflict, `null` while it is not computed yet. */
+  readonly mergeable: boolean | null;
+  /** The provider's id of the head's repository; `null` when it names none (a deleted fork). */
+  readonly headRepositoryId: string | null;
+}
+
+/** A submitted (or pending) review of a pull request, as the provider lists it. */
+export interface PullRequestReview {
+  readonly id: number;
+  /** `null` for a deleted account. */
+  readonly login: string | null;
+  /** The provider's account type (`Bot`, `User`); `null` when it names none. */
+  readonly userType: string | null;
+  /** `APPROVED`, `CHANGES_REQUESTED`, `COMMENTED`, `DISMISSED` or `PENDING`. */
+  readonly state: string;
+  readonly body: string;
+  readonly commitId: string | null;
+  /** As the provider sent it; `null` for a pending review. */
+  readonly submittedAt: string | null;
+}
+
+/** A comment on an issue or a pull request's conversation. */
+export interface IssueComment {
+  readonly id: number;
+  readonly login: string | null;
+  readonly userType: string | null;
+  readonly body: string;
+  /** Exactly as the provider sent them: an edit is told by comparing the two strings. */
+  readonly createdAt: string | null;
+  readonly updatedAt: string | null;
+}
+
+/** One event of an issue or a pull request (a label added or removed, a comment deleted, …). */
+export interface IssueEvent {
+  readonly event: string;
+  /** The label's name at the time, for `labeled` and `unlabeled`. */
+  readonly labelName: string | null;
+}
+
+/** An issue as the merge judgement reads a linked one; a pull request answers on the same path. */
+export interface IssueSummary {
+  readonly number: number;
+  readonly isPullRequest: boolean;
+  readonly labels: readonly string[];
+}
+
+export interface CiCheckRun {
+  readonly name: string;
+  readonly status: string;
+  readonly conclusion: string | null;
+}
+
+export interface CiCommitStatus {
+  readonly context: string;
+  readonly state: string;
+}
+
+export interface CiCheckSuite {
+  readonly id: number;
+  /** The app that runs the suite (`github-actions`); `null` when the provider names none. */
+  readonly appSlug: string | null;
+  readonly status: string;
+}
+
+/** A list read up to a page limit; `complete` is false when the provider had more. */
+export interface BoundedList<T> {
+  readonly items: readonly T[];
+  readonly complete: boolean;
+}
+
+/** Everything that decides a commit's CI for the merge judgement (#1556): check runs, legacy statuses, check suites. */
+export interface CiChecks {
+  readonly runs: BoundedList<CiCheckRun>;
+  readonly statuses: BoundedList<CiCommitStatus>;
+  readonly suites: BoundedList<CiCheckSuite>;
+}
+
 export type ChangedFileStatus =
   'added' | 'removed' | 'modified' | 'renamed' | 'copied' | 'changed' | 'unchanged';
 
