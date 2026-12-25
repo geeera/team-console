@@ -60,10 +60,11 @@ export interface LinkLimits {
 }
 
 /**
- * Why the edit history and the deleted comments' authors cannot be read here: the plugin reads both through GraphQL,
- * which the console does not use, so its REST-only rules apply (an edited record is untrusted, any deletion counts).
+ * Why a link record's edit history and the deleted comments' authors are not read here: the plugin reads both through
+ * GraphQL, the console reads the link records through REST only, so the plugin's REST-only rules apply (an edited
+ * record is untrusted, any deletion counts). The reviews' edit history is read through GraphQL (`review-history.ts`).
  */
-export const NO_GRAPHQL = 'the console reads GitHub through REST only';
+export const NO_GRAPHQL = 'the console reads the link records through REST only';
 
 export interface LinkedItems {
   /** The linked issues' labels (the PR's own come first, from the caller). */

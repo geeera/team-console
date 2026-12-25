@@ -13,10 +13,19 @@ import {
 } from './github-links';
 import type { GitHubReviewFact } from './github-reviews';
 import { coded, type SecurityReason } from './reasons';
+import {
+  NOTHING_TO_SCREEN,
+  needsReviewHistory,
+  screenReviews,
+  type ReviewEditFact,
+  type ReviewHistory,
+  type ReviewScreen,
+} from './review-history';
 
 // #1556: the GitHub-tracker judgement against the plugin's own `pr gate` outside a console job, written by
 // fixtures/generate_github.py. Each case is fed to the port as the api route reads it: the first page of 100 changed
-// files, up to three pages of 100 reviews and of each CI list. A failure means the port and the plugin disagree: fix
+// files, up to three pages of 100 reviews and of each CI list, then (only when a counted login submitted a review) up
+// to three pages of the reviews' edit history. A failure means the port and the plugin disagree: fix
 // the port, never the fixture by hand.
 
 /** Where the console is deliberately stricter than the plugin; nothing else may differ. */
@@ -83,6 +92,45 @@ function ciOf(input: Case['input']): GateCi {
   return summariseChecks(runs, statuses, suites);
 }
 
+interface HistoryNode {
+  readonly fullDatabaseId: string | null;
+  readonly state: string | null;
+  readonly submittedAt: string | null;
+  readonly author: { readonly __typename: string; readonly login: string } | null;
+  readonly lastEditedAt: string | null;
+  readonly includesCreatedEdit: boolean | null;
+  readonly userContentEdits: { readonly totalCount: number } | null;
+}
+
+/** A GraphQL node as `reviewEditOf` of `@worker/vcs-github` narrows it (its own spec pins that mapping). */
+function editOf(node: HistoryNode): ReviewEditFact {
+  const login = node.author?.login ?? null;
+  return {
+    id: node.fullDatabaseId === null ? null : Number(node.fullDatabaseId),
+    login:
+      login !== null && node.author?.__typename === 'Bot' && !login.endsWith('[bot]')
+        ? `${login}[bot]`
+        : login,
+    state: node.state,
+    submittedAt: node.submittedAt,
+    edited:
+      Boolean(node.lastEditedAt) ||
+      node.includesCreatedEdit === true ||
+      node.userContentEdits?.totalCount !== 0,
+  };
+}
+
+function historyOf(input: Case['input']): ReviewHistory {
+  const answer = input.review_history as { readonly error: string } | { readonly nodes: Runs<HistoryNode> };
+  if ('error' in answer) {
+    return { ok: false, why: answer.error };
+  }
+  const nodes = unrun(answer.nodes);
+  return nodes.length > PAGES * PAGE
+    ? { ok: false, why: `more than ${String(PAGES * PAGE)} reviews` }
+    : { ok: true, value: nodes.map(editOf) };
+}
+
 async function judged(input: Case['input']): Promise<JudgedGate> {
   const recorder: LinkRecorder =
     input.recorder === null
@@ -118,6 +166,10 @@ async function judged(input: Case['input']): Promise<JudgedGate> {
     reviewList.length > PAGES * PAGE
       ? { ok: false, why: `more than ${String(PAGES * PAGE)} reviews` }
       : { ok: true, value: reviewList };
+  const reviewScreen: ReviewScreen =
+    reviews.ok && needsReviewHistory(reviewList, policy.policy.logins)
+      ? screenReviews(reviewList, historyOf(input), policy.policy.logins)
+      : NOTHING_TO_SCREEN;
   return judgeGitHubGate(policy.policy, {
     number: input.number,
     base: input.base,
@@ -128,6 +180,7 @@ async function judged(input: Case['input']): Promise<JudgedGate> {
     labels: [...input.labels, ...linked.labels],
     unknownReasons: [...linked.reasons, ...fileReasons],
     reviews,
+    reviewScreen,
     ci: ciOf(input),
   });
 }
