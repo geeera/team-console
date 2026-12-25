@@ -78,9 +78,16 @@
         (retry)="retryReadiness()"
       />
     </aside>
-    @if (view(); as view) {
     <div class="pr-section__main">
-      <details class="pr-section__dev" data-testid="pr-dev-details">
+      @if (summary(); as summary) {
+      <tc-owner-summary
+        class="pr-section__panel"
+        [state]="summary"
+        [retrying]="summaryRetrying()"
+        (retry)="retrySummary()"
+      />
+      } @if (view(); as view) {
+      <details class="pr-section__dev pr-section__panel" data-testid="pr-dev-details">
         <summary>
           {{ 'gate.pr.devDetails' | transloco }}
           <tc-icon class="pr-section__chevron" name="chevron-down" size="sm" />
@@ -120,8 +127,8 @@
           } }
         </div>
       </details>
+      }
     </div>
-    }
   </div>
   } }
 </div>

@@ -15,6 +15,10 @@ export type LaunchRefusalReason =
   | 'plugin-missing'
   | 'role-unknown'
   | 'kind-unknown'
+  | 'kind-not-run'
+  | 'claude-version-refused'
+  | 'managed-settings-refused'
+  | 'plugin-too-old'
   | 'team-config-invalid'
   | 'credential-source-mismatch';
 

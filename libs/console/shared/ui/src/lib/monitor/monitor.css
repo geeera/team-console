@@ -1,9 +1,7 @@
-/* `tc-night` on the host remaps the neutrals, states, role hues and the derived mixes (tokens.css § 11, 11c); the grid
-   (`::after`) is the shared instrument-grid rule in base.css. Here: the Monitor's own focus and grid, the frame and the
-   colour field (`::before`, under the grid). */
+/* `tc-night` on the host remaps the neutrals, states, role hues and the derived mixes (tokens.css § 11, 11c). Here: the
+   Monitor's own focus, the frame and the colour field (`::before`). */
 :host {
   --focus: var(--night-intake);
-  --pult-grid: var(--night-border);
 
   position: relative;
   display: block;
@@ -15,7 +13,7 @@
   box-shadow: var(--shadow-2);
 }
 
-/* The slow colour field: the team's hues drifting under the grid. Decorative; it never carries meaning. */
+/* The slow colour field: the team's hues drifting under the content. Decorative; it never carries meaning. */
 :host::before {
   content: '';
   position: absolute;

@@ -1760,8 +1760,11 @@
       "loading": "Status wird geladen …",
       "errT": "Status konnte nicht geladen werden",
       "errB": "GitHub hat nicht geantwortet. Solange der Status unbekannt ist, sind die Befehle gesperrt – sonst könnten Sie etwa ein bereits pausiertes Projekt erneut pausieren.",
+      "logAmbiguous": "Das Projekt hat mehrere Lauf-Protokolle, daher weiß die Konsole nicht, welches gilt. Tragen Sie das richtige als team.run_log_issue in .product-team/project.yml ein. Bis dahin sind Pause und „Jetzt starten“ deaktiviert.",
+      "logUntrusted": "Das eingetragene Lauf-Protokoll wurde weder vom Team noch vom Repository-Inhaber angelegt, daher verwendet die Konsole es nicht. Tragen Sie das Protokoll des Teams als team.run_log_issue in .product-team/project.yml ein. Bis dahin sind Pause und „Jetzt starten“ deaktiviert.",
       "noLog": "Das Team hat noch kein Lauf-Protokoll angelegt, daher gibt es nichts zu pausieren oder zu starten. Es erscheint nach dem ersten geplanten Lauf.",
       "offline": "Keine Verbindung. Status von {{time}}. Befehle funktionieren nur online.",
+      "nopermResume": "GitHub ist nicht verbunden: Sprint-Befehle, Sammelfreigabe und Anfragen an den PM sind deaktiviert. Fortsetzen funktioniert.",
       "noperm": "GitHub ist nicht verbunden: Pause, Fortsetzen, Sprint-Befehle, Sammelfreigabe und Anfragen an den PM sind deaktiviert. „Jetzt starten“ funktioniert weiterhin.",
       "sprint": "Sprint",
       "sprintVal": "{{sprint}} · Demo {{date}}",
@@ -1822,6 +1825,7 @@
     "why": {
       "offline": "Offline",
       "noperm": "Zuerst GitHub verbinden",
+      "runLog": "Das Lauf-Protokoll kann nicht verwendet werden",
       "paused": "Zuerst Entwicklung fortsetzen",
       "notoken": "Nicht eingerichtet: Diese Routine hat kein Trigger-Token",
       "status": "Status nicht geladen",
@@ -2628,7 +2632,7 @@
       "lineMeta": "Der Entwickler schreibt Tests für #412",
       "open": "Öffnen",
       "pageTitle": "Alle Projekte",
-      "pageNote": "In der Ansicht „Pult“ liegt die Seite auf einem Raster, in „Klassisch“ nicht. Der Monitor ist in beiden Ansichten der dunkle Bildschirm.",
+      "pageNote": "Die Seite ist in beiden Ansichten eine ruhige Fläche. Der Monitor ist in beiden Ansichten der dunkle Bildschirm.",
       "plainNote": "Ein schlichter Monitor: in „Klassisch“ nur der Text, in „Pult“ eine dunkle Zeile."
     },
     "numberInput": {
@@ -4659,6 +4663,14 @@
         }
       },
       "reasonsChanged": "Die Liste dessen, was fehlt, hat sich geändert."
+    },
+    "summary": {
+      "title": "Was sich für Sie ändert",
+      "source": "Laut Autor des PR",
+      "missing": "Der Autor hat nicht beschrieben, was sich für Sie ändert.",
+      "cut": "Der Text ist länger als 1.000 Zeichen; hier steht der Anfang.",
+      "failed": "Der Text des Autors konnte nicht gelesen werden. Auf das Mergen hat das keinen Einfluss.",
+      "loading": "Text des Autors wird geladen"
     }
   },
   "schedule": {

@@ -72,6 +72,8 @@ interface Harness {
    * so only the sprint's freeze-days read fails); unset, every read is answered.
    */
   projectYmlReadsBeforeFailure?: number;
+  /** project.yml instead of `PROJECT_YML`, which pins the run log. */
+  projectYml?: string;
 }
 
 function toRequest(call: GitHubCall): Request {
@@ -108,11 +110,12 @@ function harness(labels: string[] = ['team:run-log'], author: string = OWNER.log
         }
         h.projectYmlReadsBeforeFailure -= 1;
       }
+      const yml = h.projectYml ?? PROJECT_YML;
       return json(200, {
         type: 'file',
         encoding: 'base64',
-        size: PROJECT_YML.length,
-        content: base64(PROJECT_YML),
+        size: yml.length,
+        content: base64(yml),
       });
     }
     const response = h.replyTo?.(call) ?? (await fake.handle(toRequest(call)));
@@ -1005,6 +1008,79 @@ describe('a GitHub-tracker project paused in team_state (#1614)', () => {
     const response = await call(h, 'POST', '/team/resume', {});
     expect(response.status).toBe(403);
     await expect(slugOf(response)).resolves.toMatchObject({ slug: 'github-owner-not-connected' });
+    expect(await teamRow()).toMatchObject({ paused_by: STREAK, failed_streak: 3 });
+    expect(await audited()).toEqual([]);
+  });
+
+  // #1627: a log that cannot be used must not hide or lock the pause the console itself holds.
+  describe.each([
+    [
+      'ambiguous',
+      (): Harness => {
+        const h = harness(['team:run-log', 'team:paused']);
+        h.projectYml = 'name: Team Console\n';
+        const log = (number: number) => ({
+          number,
+          html_url: `https://github.com/${REPO}/issues/${String(number)}`,
+          labels: [{ name: 'team:run-log' }],
+          user: { login: OWNER.login },
+          comments: 0,
+        });
+        h.replyTo = (c) =>
+          c.url.pathname === `/repos/${REPO}/issues` ? json(200, [log(LOG), log(LOG + 1)]) : undefined;
+        return h;
+      },
+    ],
+    [
+      'untrusted',
+      (): Harness => {
+        return harness(['team:run-log'], 'outsider');
+      },
+    ],
+  ] as const)('a run log that is %s', (reason, build) => {
+    it('with a team_state pause: shown with the reason, resume lifts it, nothing written to GitHub', async () => {
+      const h = build();
+      await pausedBy(STREAK);
+      await expect(status(h)).resolves.toMatchObject({
+        state: 'paused-by-team',
+        pauses: [{ source: 'console', state: 'paused-by-team', pausedAt: PAUSED_AT }],
+        runLogProblem: reason,
+        runLogUrl: null,
+        pauseHolds: false,
+      });
+      expect((await slugOf(await run(h, 'dev'))).slug).toBe('run-paused');
+
+      expect((await call(h, 'POST', '/team/resume', {})).status).toBe(201);
+      expect(await teamRow()).toEqual({ paused_at: null, paused_by: null, failed_streak: 0 });
+      expect(await audited()).toEqual([STREAK_RESUMED]);
+      expect(h.calls.filter((c) => c.method !== 'GET' && c.url.pathname.startsWith('/repos/'))).toEqual([]);
+    });
+
+    it('without one: status, pause, resume and Run now answer 409 run-log-missing with the reason', async () => {
+      const h = build();
+      for (const response of [
+        await call(h, 'GET', '/team/status'),
+        await call(h, 'POST', '/team/pause', {}),
+        await call(h, 'POST', '/team/resume', {}),
+        await run(h, 'dev'),
+      ]) {
+        expect(response.status).toBe(409);
+        await expect(slugOf(response)).resolves.toMatchObject({ slug: 'run-log-missing', body: { reason } });
+      }
+      expect(h.routines.fires).toEqual([]);
+      expect(await audited()).toEqual([]);
+    });
+  });
+
+  it('a run log GitHub did not give stays a try-again, and the team_state pause stays on (#1627)', async () => {
+    const h = harness();
+    await pausedBy(STREAK);
+    h.replyTo = (c) =>
+      c.url.pathname.endsWith(`/issues/${String(LOG)}/comments`) || c.url.pathname.endsWith('/issues')
+        ? json(502, { message: 'Bad gateway' })
+        : undefined;
+    expect((await call(h, 'GET', '/team/status')).status).toBeGreaterThanOrEqual(500);
+    expect((await call(h, 'POST', '/team/resume', {})).status).toBeGreaterThanOrEqual(500);
     expect(await teamRow()).toMatchObject({ paused_by: STREAK, failed_streak: 3 });
     expect(await audited()).toEqual([]);
   });

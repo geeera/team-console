@@ -18,7 +18,7 @@ import { RUNNER_GIT_ENV_ALLOWED } from '../git/git';
 import type { Exec } from '../host/exec';
 import { LaunchRefusal } from '../jobs/refusal';
 import { RoleKeyring } from '../jobs/role-keyring';
-import { runJob, type JobReport, type JobRunConfig } from '../jobs/run-job';
+import { runJob, type JobReport, type JobRunConfig, type JobRunDeps } from '../jobs/run-job';
 import { JobRegistry } from '../proxy/job-registry';
 import { RUNNER_VERSION } from '../version';
 import { hostFieldOf } from './enrol';
@@ -217,6 +217,8 @@ export interface OidcRunDeps {
   readonly timing?: { readonly heartbeatMs?: number; readonly flushMs?: number; readonly minuteMs?: number };
   /** The request token `--request-token -` read from stdin; absent when it comes from the env. */
   readonly stdinRequestToken?: string;
+  /** What the job's launch is judged against (#1567); the runner's own when absent. */
+  readonly launchControls?: JobRunDeps['launchControls'];
 }
 
 export type OidcRunEnd = { readonly kind: 'ran'; readonly report: JobReport } | { readonly kind: 'shutdown' };
@@ -317,6 +319,7 @@ export async function runOnceOidc(deps: OidcRunDeps): Promise<OidcRunEnd> {
       limitStreak: 0,
       // The exchange created this identity for exactly this project (#775: `selected`, server-set); the scope is that.
       scope: { source: 'exchange', projectScope: 'selected', projects: [job.projectSlug] },
+      ...(deps.launchControls === undefined ? {} : { launchControls: deps.launchControls }),
       ...deps.timing,
     },
     exchanged.teamConfig,

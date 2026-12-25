@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
+import { lineGridsOn } from './support/skin';
 import { seed } from './support/stack';
 import { switchToConsoleTracker } from './support/tracker-seed';
 
@@ -122,21 +123,32 @@ test('a sheet portalled under <body> follows the skin', async ({ page }, testInf
   await expect(sheet).toHaveCSS('background-color', 'rgb(1, 2, 3)');
 });
 
-test('the page sits on the instrument grid under «Пульт» only (#1180)', async ({ page }) => {
-  // The grid is a layer behind the content (`::before`), never the background of an element that holds text (#146).
-  const grid = () =>
-    page.locator('#tc-main').evaluate((main) => getComputedStyle(main, '::before').backgroundImage);
-  await page.goto('/settings');
-  await choice(page, 'classic').check();
-  await expect(html(page)).not.toHaveAttribute('data-skin', /.*/);
-  expect(await grid()).toBe('none');
-  await expect(page.locator('#tc-main')).toHaveCSS('background-image', 'none');
+test('no screen draws a line grid behind its text, in either look (#1641)', async ({ page }) => {
+  const screens = [
+    '/settings',
+    '/overview',
+    '/limits',
+    '/analytics',
+    ...['chat', 'board', 'goal', 'artifacts', 'run'].map((section) => `/p/${SLUG}/${section}`),
+  ];
+  for (const skin of ['classic', 'pult'] as const) {
+    await page.goto('/settings');
+    await choice(page, skin).check();
+    for (const screen of screens) {
+      await page.goto(screen);
+      await expect(page.locator('#tc-main').getByRole('heading').first()).toBeVisible();
+      expect(await lineGridsOn(page), `${screen}, ${skin}`).toEqual([]);
+    }
+  }
+});
 
-  await choice(page, 'pult').check();
-  await expect(html(page)).toHaveAttribute('data-skin', 'pult');
-  await expect.poll(grid).toContain('linear-gradient');
-  await expect(page.locator('#tc-main')).toHaveCSS('background-image', 'none');
-  await expectAccessible(page, 'Settings on the «Пульт» grid');
+test('the grid check sees a line grid when there is one', async ({ page }) => {
+  await page.goto('/settings');
+  await expect(choice(page, 'pult')).toBeVisible();
+  await page.locator('#tc-main').evaluate((main: HTMLElement) => {
+    main.style.backgroundImage = 'linear-gradient(90deg, rgb(223, 229, 236) 1px, transparent 1px)';
+  });
+  expect(await lineGridsOn(page)).toEqual(['main']);
 });
 
 test('the browser chrome and the iOS status bar take the skin’s page colour per scheme (#1184)', async ({

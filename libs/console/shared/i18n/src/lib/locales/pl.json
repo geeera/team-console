@@ -1760,8 +1760,11 @@
       "loading": "Wczytywanie statusu…",
       "errT": "Nie udało się wczytać statusu",
       "errB": "GitHub nie odpowiedział. Polecenia są wyłączone, dopóki status jest nieznany — inaczej można by np. wstrzymać projekt, który już jest wstrzymany.",
+      "logAmbiguous": "Projekt ma kilka dzienników przebiegów i konsola nie wie, który jest właściwy. Należy wskazać jeden jako team.run_log_issue w .product-team/project.yml. Do tego czasu wstrzymywanie i „Uruchom teraz” są wyłączone.",
+      "logUntrusted": "Wskazanego dziennika przebiegów nie założył ani zespół, ani właściciel repozytorium, więc konsola go nie używa. Należy wskazać dziennik zespołu jako team.run_log_issue w .product-team/project.yml. Do tego czasu wstrzymywanie i „Uruchom teraz” są wyłączone.",
       "noLog": "Zespół nie założył jeszcze dziennika przebiegów, więc nie ma czego wstrzymywać ani uruchamiać. Pojawi się po pierwszym zaplanowanym przebiegu.",
       "offline": "Brak sieci. Status z {{time}}. Polecenia działają tylko online.",
+      "nopermResume": "GitHub nie jest połączony: polecenia sprintu, zatwierdzanie zbiorcze i prośby do PM są wyłączone. Wznawianie działa.",
       "noperm": "GitHub nie jest połączony: wstrzymywanie, wznawianie, polecenia sprintu, zatwierdzanie zbiorcze i prośby do PM są wyłączone. „Uruchom teraz” działa.",
       "sprint": "Sprint",
       "sprintVal": "{{sprint}} · demo {{date}}",
@@ -1822,6 +1825,7 @@
     "why": {
       "offline": "Brak sieci",
       "noperm": "Najpierw należy połączyć GitHub",
+      "runLog": "Nie można użyć dziennika przebiegów",
       "paused": "Najpierw należy wznowić rozwój",
       "notoken": "Nie skonfigurowano: ta rutyna nie ma tokenu uruchomienia",
       "status": "Nie wczytano statusu",
@@ -2628,7 +2632,7 @@
       "lineMeta": "Programista pisze testy do #412",
       "open": "Otwórz",
       "pageTitle": "Wszystkie projekty",
-      "pageNote": "W widoku Pult strona leży na siatce, w Klasycznym siatki nie ma. Monitor to ciemny ekran w obu widokach.",
+      "pageNote": "Strona w obu widokach jest gładka. Monitor to ciemny ekran w obu widokach.",
       "plainNote": "Prosty monitor: w widoku Klasycznym sam tekst, w widoku Pult ciemny wiersz."
     },
     "numberInput": {
@@ -4659,6 +4663,14 @@
         }
       },
       "reasonsChanged": "Lista tego, czego brakuje, się zmieniła."
+    },
+    "summary": {
+      "title": "Co się zmieni dla Ciebie",
+      "source": "Według autora PR",
+      "missing": "Autor nie opisał, co się zmieni dla Ciebie.",
+      "cut": "Tekst ma ponad 1000 znaków; pokazano początek.",
+      "failed": "Nie udało się odczytać tekstu autora. Nie wpływa to na scalenie.",
+      "loading": "Wczytujemy tekst autora"
     }
   },
   "schedule": {

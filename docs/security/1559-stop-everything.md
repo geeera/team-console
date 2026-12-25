@@ -56,6 +56,7 @@ Never from a heartbeat, a later claim or time. The report is the runner's word: 
 switched off or disconnected, and the page offers that.
 
 The report has its own audit row, `job.stop-reported`. Of its body only the time and the cost are kept.
+It is taken only from a runner that is still connected and still serves the project, judged in the write itself.
 
 If the runner reports a cost with that `finish`, it is added to the month's spend once. Otherwise the cost is unknown,
 shown as such, and the month's spend reads "at least".

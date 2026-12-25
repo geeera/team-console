@@ -168,12 +168,12 @@ test.describe('#1423 S8: the phone pass', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth), 'the page').toBeLessThanOrEqual(
       width,
     );
-    // Every box of the section outside the canvas's panned layers (its world and grid, clipped by the canvas) and
+    // Every box of the section outside the canvas's panned layer (its world, clipped by the canvas) and
     // the feature chips' own scroller ends inside the screen.
     const past = await page.evaluate((limit) => {
       const root = document.querySelector('tc-artifacts-section-page');
       return [...(root?.querySelectorAll<HTMLElement>('*') ?? [])]
-        .filter((element) => element.closest('.dc__world, .dc__grid, .dc__bar-chips') === null)
+        .filter((element) => element.closest('.dc__world, .dc__bar-chips') === null)
         .filter((element) => element.getBoundingClientRect().right > limit + 0.5)
         .map((element) => element.className || element.tagName);
     }, width);

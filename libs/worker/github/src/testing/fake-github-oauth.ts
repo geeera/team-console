@@ -171,6 +171,7 @@ const LABELS_PATH = /^\/repos\/([^/]+)\/([^/]+)\/issues\/([0-9]+)\/labels(?:\/([
 const REPO_PATH = /^\/repos\/([^/]+)\/([^/]+)$/;
 const MILESTONES_PATH = /^\/repos\/([^/]+)\/([^/]+)\/milestones(?:\/([0-9]+))?$/;
 const PULLS_PATH = /^\/repos\/([^/]+)\/([^/]+)\/pulls$/;
+const PULL_PATH = /^\/repos\/([^/]+)\/([^/]+)\/pulls\/([0-9]+)$/;
 const TREE_PATH = /^\/repos\/([^/]+)\/([^/]+)\/git\/trees\/([0-9a-f]{40})$/;
 const BLOB_PATH = /^\/repos\/([^/]+)\/([^/]+)\/git\/blobs\/([0-9a-f]{40})$/;
 
@@ -512,6 +513,14 @@ export class FakeGitHubOAuth {
         200,
         seeded.filter((pull) => state === 'all' || (pull['state'] ?? 'open') === state),
       );
+    }
+    const pull = PULL_PATH.exec(url.pathname);
+    if (url.origin === 'https://api.github.com' && request.method === 'GET' && pull !== null) {
+      // #1556 slice 2: one of the seeded pull requests, body and all, by its number.
+      const found = this.pulls
+        .get(`${pull[1] ?? ''}/${pull[2] ?? ''}`.toLowerCase())
+        ?.find((item) => String(item['number']) === pull[3]);
+      return found === undefined ? json(404, { message: 'Not Found' }) : json(200, found);
     }
     if (url.origin === 'https://api.github.com') {
       const thread = await this.threadEndpoint(request, url);

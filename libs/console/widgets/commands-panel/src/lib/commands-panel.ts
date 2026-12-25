@@ -59,9 +59,11 @@ import {
 } from '@console/shared/ui';
 import {
   isInFreeze,
+  isRunLogProblem,
   isSnoozeActive,
   TEAM_SLOTS,
   teamShownStateOf,
+  type RunLogProblem,
   type SlotStatusDto,
   type TeamPauseDto,
   type TeamShownState,
@@ -151,6 +153,11 @@ const RUNNING_STATE_KEYS: Readonly<Record<TeamShownState, string>> = {
   'runner-limited': 'commands.status.runnerLimited',
   'runner-offline': 'commands.status.runnerOffline',
   'no-runner': 'commands.status.noRunner',
+};
+
+const RUN_LOG_PROBLEM_KEYS: Readonly<Record<RunLogProblem, string>> = {
+  untrusted: 'commands.status.logUntrusted',
+  ambiguous: 'commands.status.logAmbiguous',
 };
 
 const RUNNING_DOT_TONES: Readonly<Record<TeamShownState, StateDotTone>> = {
@@ -246,6 +253,18 @@ export class CommandsPanel {
   /** The status could not be read and nothing is shown: every command is off. */
   protected readonly loadProblem = computed(() => (this.status() === null ? this.store.problem() : null));
   protected readonly hasNoRunLog = computed(() => this.loadProblem()?.slug === 'run-log-missing');
+  /** What is wrong with a run log that exists (#1627), whether or not a status is shown beside it. */
+  protected readonly runLogProblemKey = computed<string | null>(() => {
+    const reason = this.status()?.runLogProblem ?? this.loadProblem()?.extensions['reason'];
+    return isRunLogProblem(reason) ? RUN_LOG_PROBLEM_KEYS[reason] : null;
+  });
+  /** What a missing GitHub connection keeps off: never Resume while only the console's own pause holds (#1627). */
+  protected readonly notConnectedKey = computed(() => {
+    const status = this.status();
+    return status !== null && isPaused(status) && !isResumeBlockedByGitHub(status)
+      ? 'commands.status.nopermResume'
+      : 'commands.status.noperm';
+  });
 
   protected readonly stateText = computed(() => {
     const status = this.status();
@@ -416,6 +435,8 @@ export class CommandsPanel {
       } else if (this.isOffline()) {
         why = this.t('commands.why.offline');
         whyIcon = 'offline';
+      } else if (status.runLogProblem !== undefined) {
+        why = this.t('commands.why.runLog');
       } else if (isPaused(status)) {
         why = this.t('commands.why.paused');
       }

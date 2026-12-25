@@ -1556,7 +1556,8 @@ export class JobsRepo {
 
   /**
    * Records, once, that the runner of a job a stop cancelled reported its end (#1559). The job stays cancelled and its
-   * finish stays refused: only the time and the cost are kept, never the job's own words. A reported cost is added to
+   * finish stays refused: only the time and the cost are kept, never the job's own words. As in `finish`, the write
+   * judges the runner again: one revoked, or no longer serving the project, reports nothing. A reported cost is added to
    * the month's spend as `finish` adds it, budget stop included; an unknown one (`null`) adds nothing.
    */
   async reportStopped(
@@ -1580,7 +1581,7 @@ export class JobsRepo {
                result = CASE WHEN ?4 IS NULL THEN result
                  ELSE json_set(result, '$.metrics', json_object('total_cost_usd', ?4)) END
              WHERE id = ?1 AND runner_id = ?2 AND state = 'cancelled' AND stop_id IS NOT NULL
-               AND stop_confirmed_at IS NULL`,
+               AND stop_confirmed_at IS NULL AND ${RUNNER_STILL_ALLOWS_SQL}`,
           )
           .bind(id, runnerId, now, costUsd),
         audit,

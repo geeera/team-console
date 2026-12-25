@@ -782,34 +782,8 @@ textarea {
 }
 
 /*
- * The instrument grid (#1160 M3, ADR 0012): the shell's <main> sits on it under the «Пульт» skin (`tc-page-grid`), and
- * every Monitor draws it in ink. `--pult-grid` is the line colour where the grid is drawn: the skin sets it, the
- * Monitor remaps it. Paper Desk has no page grid. One rule, so the page and the monitor never drift apart.
- * It is a layer behind the content, never the background of an element that holds text: text stays on a solid token
- * colour that axe can measure (#146), and every text token is pinned at 4.5:1 on the line colour too
- * (pult-contrast.spec.ts).
- */
-[data-skin='pult'] .tc-page-grid {
-  position: relative;
-  isolation: isolate;
-}
-
-[data-skin='pult'] .tc-page-grid::before,
-.tc-monitor::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: calc(var(--z-raised) * -1);
-  pointer-events: none;
-  background-image:
-    linear-gradient(var(--pult-grid) var(--border-w), transparent var(--border-w)),
-    linear-gradient(90deg, var(--pult-grid) var(--border-w), transparent var(--border-w));
-  background-size: var(--grid-cell) var(--grid-cell);
-}
-
-/*
  * A plain monitor (`<… tc-monitor paper="plain">`, #1182) is a monitor under «Пульт» only: in Paper Desk it draws
- * nothing of its own (no ink, frame, colour field or grid), so wrapping an existing line leaves that screen unchanged.
+ * nothing of its own (no ink, frame or colour field), so wrapping an existing line leaves that screen unchanged.
  * Specificity beats the component's :host rules on purpose.
  */
 .tc-monitor.tc-monitor--plain:not([data-skin='pult'] *) {
@@ -819,13 +793,11 @@ textarea {
   box-shadow: none;
   overflow: visible;
   isolation: auto;
-  /* The monitor's own focus and grid (monitor.css :host) stay inside the skin: a focus ring keeps Paper's. */
+  /* The monitor's own focus (monitor.css :host) stays inside the skin: a focus ring keeps Paper's. */
   --focus: inherit;
-  --pult-grid: inherit;
 }
 
-.tc-monitor.tc-monitor--plain:not([data-skin='pult'] *)::before,
-.tc-monitor.tc-monitor--plain:not([data-skin='pult'] *)::after {
+.tc-monitor.tc-monitor--plain:not([data-skin='pult'] *)::before {
   content: none;
 }
 

@@ -8,6 +8,11 @@ import { BackendError, type JobContext, type Sandbox } from './backend';
 
 export const jobsRootOf = (home: string): string => join(home, 'jobs');
 
+/** The job's console socket, `sock/tc.sock`: the plugin's scripts reach it through `TC_RUNNER_SOCKET`. */
+export const JOB_SOCKET_FILE = 'tc.sock';
+export const jobSocketPathOf = (sandbox: Pick<Sandbox, 'socketDir'>): string =>
+  join(sandbox.socketDir, JOB_SOCKET_FILE);
+
 /**
  * Creates the job's root (never reusing one) with `mode` and returns its paths; the backend creates what is inside.
  * `dirMode` is the mode of `jobs/` itself: 0750 when a job user must traverse it.

@@ -28,6 +28,7 @@ import { removeTree } from '../git/workspace';
 import { SCENARIO } from '../testing/job-fixture';
 import { EXIT_FAILED, EXIT_OK, EXIT_USAGE, runCli } from './cli';
 import { actionsRunSettingsOf } from './run-once-oidc';
+import { specLaunchControls } from '../testing/launch-controls';
 
 /**
  * `run-once --oidc` end to end against a fake console and GitHub's token endpoint, with a real git HTTP server for the
@@ -147,6 +148,7 @@ describe('run-once --oidc', () => {
       stdout: (line) => out.push(line),
       stderr: (line) => err.push(line),
       nodeDir: NODE_DIR,
+      launchControls: specLaunchControls(temp),
       ...(options.readRequestTokenLine === undefined
         ? {}
         : { readRequestTokenLine: options.readRequestTokenLine }),

@@ -25,6 +25,11 @@ export interface D1DatabaseConfig {
   readonly migrations_dir?: string;
 }
 
+export interface R2BucketConfig {
+  readonly binding: string;
+  readonly bucket_name: string;
+}
+
 /** The part of wrangler's resolved config the checks read; wrangler returns more. */
 export interface WranglerEnvConfig {
   readonly name: string;
@@ -32,6 +37,7 @@ export interface WranglerEnvConfig {
   readonly compatibility_date: string;
   readonly vars: Readonly<Record<string, unknown>>;
   readonly d1_databases: readonly D1DatabaseConfig[];
+  readonly r2_buckets: readonly R2BucketConfig[];
   readonly workers_dev?: boolean;
   readonly preview_urls?: boolean;
   readonly assets?: {
@@ -71,18 +77,29 @@ function isD1DatabaseConfig(value: unknown): value is D1DatabaseConfig {
   );
 }
 
+function isR2BucketConfig(value: unknown): value is R2BucketConfig {
+  return (
+    isRecord(value) &&
+    typeof field(value, 'binding') === 'string' &&
+    typeof field(value, 'bucket_name') === 'string'
+  );
+}
+
 export function isWranglerEnvConfig(value: unknown): value is WranglerEnvConfig {
   if (!isRecord(value)) {
     return false;
   }
   const databases = field(value, 'd1_databases');
+  const buckets = field(value, 'r2_buckets');
   return (
     typeof field(value, 'name') === 'string' &&
     typeof field(value, 'main') === 'string' &&
     typeof field(value, 'compatibility_date') === 'string' &&
     isRecord(field(value, 'vars')) &&
     Array.isArray(databases) &&
-    databases.every(isD1DatabaseConfig)
+    databases.every(isD1DatabaseConfig) &&
+    Array.isArray(buckets) &&
+    buckets.every(isR2BucketConfig)
   );
 }
 

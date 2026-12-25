@@ -13,7 +13,7 @@ export interface ServeWorkerOptions {
   readonly persistTo: string;
   /** `--var NAME:value` of `wrangler dev`: plain-text bindings over the config's `vars`. */
   readonly vars: Readonly<Record<string, string>>;
-  /** Bindings to a local R2 bucket each; the deployed Worker has none until the owner switches files on (#1555). */
+  /** Bindings to a local R2 bucket each, in place of the config's own: absent keeps those, `[]` binds none (#1555). */
   readonly r2Buckets?: readonly string[];
 }
 

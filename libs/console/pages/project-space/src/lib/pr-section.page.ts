@@ -16,7 +16,9 @@ import {
   GateCard,
   GateVerdicts,
   githubPullRequestUrlOf,
+  OwnerSummary,
   PrGateStore,
+  PrSummaryStore,
   ReadinessCard,
   shortShaOf,
   VerdictList,
@@ -31,7 +33,8 @@ import { map } from 'rxjs';
  * `/p/:slug/prs/:number` (#1106, #1556 slice 1): one pull request, read-only for everyone with project access. The
  * readiness card says in the owner's words whether it can go in and what is missing; the gate's own card and the
  * verdict rows stay unchanged under «Подробности для разработчиков». The reads, the CI poll and the owner's refresh
- * are `PrGateStore`'s, so only the newest read started is ever shown.
+ * are `PrGateStore`'s, so only the newest read started is ever shown. «Что изменится для вас» (slice 2) is
+ * `PrSummaryStore`'s, read live from GitHub on load and «Обновить» only, apart from the card's reads.
  */
 @Component({
   selector: 'tc-pr-section-page',
@@ -41,6 +44,7 @@ import { map } from 'rxjs';
     GateVerdicts,
     Icon,
     LocalTimePipe,
+    OwnerSummary,
     ReadinessCard,
     RouterLink,
     SrOnlyOnPhone,
@@ -48,7 +52,7 @@ import { map } from 'rxjs';
     TranslocoPipe,
     VerdictList,
   ],
-  providers: [PrGateStore],
+  providers: [PrGateStore, PrSummaryStore],
   templateUrl: './pr-section.page.html',
   styleUrl: './pr-section.page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -57,6 +61,7 @@ export class PrSectionPage {
   private readonly route = inject(ActivatedRoute);
   private readonly projects = inject(ProjectsStore);
   private readonly store = inject(PrGateStore);
+  private readonly summaryStore = inject(PrSummaryStore);
   private readonly injector = inject(Injector);
 
   private readonly slug = toSignal(
@@ -75,6 +80,8 @@ export class PrSectionPage {
   protected readonly readiness = this.store.readiness;
   protected readonly refreshing = this.store.refreshing;
   protected readonly autoRefreshOver = this.store.autoRefreshOver;
+  protected readonly summary = this.summaryStore.state;
+  protected readonly summaryRetrying = this.summaryStore.retrying;
   protected readonly githubUrl = computed(() => {
     const number = this.number();
     return number === null ? null : githubPullRequestUrlOf(this.project()?.repo ?? null, number);
@@ -120,22 +127,23 @@ export class PrSectionPage {
   private readonly card = viewChild<ReadinessCard, ElementRef<HTMLElement>>(ReadinessCard, {
     read: ElementRef,
   });
+  private readonly summaryBlock = viewChild<OwnerSummary, ElementRef<HTMLElement>>(OwnerSummary, {
+    read: ElementRef,
+  });
   private stopWatching: (() => void) | null = null;
 
   constructor() {
     effect(() => {
       const slug = this.slug();
       const number = this.number();
-      untracked(() => {
-        this.stopWatching?.();
-        this.stopWatching = slug !== null && number !== null ? this.store.watch(slug, number) : null;
-      });
+      untracked(() => this.watch(slug, number));
     });
     inject(DestroyRef).onDestroy(() => this.stopWatching?.());
   }
 
   /** The header's «Обновить»: a fresh read past the Worker's cache, then focus on the PR's title (UX spec). */
   protected async refresh(): Promise<void> {
+    void this.summaryStore.refresh();
     if (await this.store.refresh('refresh')) {
       focusAfterRender(() => this.title(), { injector: this.injector });
     }
@@ -148,18 +156,42 @@ export class PrSectionPage {
     }
   }
 
-  /** The whole page could not load: start over. */
-  protected retry(): void {
-    const slug = this.slug();
-    const number = this.number();
-    if (slug !== null && number !== null) {
-      this.stopWatching?.();
-      this.stopWatching = this.store.watch(slug, number);
+  /** The summary's «Повторить» after a failed read: that read alone, the card untouched. */
+  protected async retrySummary(): Promise<void> {
+    if (await this.summaryStore.retry()) {
+      focusAfterRender(() => this.titleOfSummary(), { injector: this.injector, onlyIfFocusLost: true });
     }
   }
 
-  private statusOfCard(): ElementRef<HTMLElement> | null {
-    const status = this.card()?.nativeElement.querySelector<HTMLElement>('#tc-readiness-status');
-    return status === null || status === undefined ? null : new ElementRef(status);
+  /** The whole page could not load: start over. */
+  protected retry(): void {
+    this.watch(this.slug(), this.number());
   }
+
+  private watch(slug: string | null, number: number | null): void {
+    this.stopWatching?.();
+    if (slug === null || number === null) {
+      this.stopWatching = null;
+      return;
+    }
+    const stopGate = this.store.watch(slug, number);
+    const stopSummary = this.summaryStore.watch(slug, number);
+    this.stopWatching = () => {
+      stopGate();
+      stopSummary();
+    };
+  }
+
+  private statusOfCard(): ElementRef<HTMLElement> | null {
+    return within(this.card(), '#tc-readiness-status');
+  }
+
+  private titleOfSummary(): ElementRef<HTMLElement> | null {
+    return within(this.summaryBlock(), '#tc-owner-summary-title');
+  }
+}
+
+function within(host: ElementRef<HTMLElement> | undefined, selector: string): ElementRef<HTMLElement> | null {
+  const element = host?.nativeElement.querySelector<HTMLElement>(selector);
+  return element === null || element === undefined ? null : new ElementRef(element);
 }

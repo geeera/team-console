@@ -1,4 +1,4 @@
-import type { TeamState } from '@shared/contracts';
+import type { RunLogProblem, TeamState } from '@shared/contracts';
 import { githubPath, type RepoName } from '@worker/github';
 import { TRUSTED_BOT_LOGINS } from '@worker/read-models';
 import {
@@ -69,6 +69,19 @@ export interface RunLogView {
   readonly liftedAtNextRun: boolean;
 }
 
+/** What a project without a run log reads as. */
+export const NO_RUN_LOG: RunLogView = {
+  issue: null,
+  runs: [],
+  ownerPause: null,
+  paused: false,
+  state: 'running',
+  pausedSince: '',
+  ownerResumeAt: '',
+  consolePauseHolds: true,
+  liftedAtNextRun: false,
+};
+
 export interface ReadRunLogOptions {
   /**
    * Read only the latest pages of comments (the overview, #27), found from the issue's comment count. Enough for the
@@ -81,7 +94,7 @@ export interface ReadRunLogOptions {
 
 /** Why there is no usable run log; answered as 409 `run-log-missing` with this `reason`. */
 export class RunLogUnavailableError extends Error {
-  constructor(readonly reason: 'untrusted' | 'ambiguous') {
+  constructor(readonly reason: RunLogProblem) {
     super(`the run log is ${reason}`);
     this.name = 'RunLogUnavailableError';
   }
@@ -209,17 +222,7 @@ export async function readRunLog(
 ): Promise<RunLogView> {
   const issue = await findRunLogIssue(installation, repo, options.projectYml);
   if (issue === null) {
-    return {
-      issue: null,
-      runs: [],
-      ownerPause: null,
-      paused: false,
-      state: 'running',
-      pausedSince: '',
-      ownerResumeAt: '',
-      consolePauseHolds: true,
-      liftedAtNextRun: false,
-    };
+    return NO_RUN_LOG;
   }
   const pages = Math.min(options.latestCommentPages ?? MAX_COMMENT_PAGES, MAX_COMMENT_PAGES);
   const firstPage = Math.max(1, Math.ceil(issue.comments / COMMENTS_PER_PAGE) - pages + 1);

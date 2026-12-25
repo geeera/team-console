@@ -6,11 +6,12 @@ import {
   SYSTEM_MANAGED_SETTINGS_PATH,
   managedSettingsText,
 } from '../backends/user';
+import { CLAUDE_CLI_FLOOR, meetsCliFloor } from '../claude/cli-floor';
 import { CREDENTIAL_BACKENDS, SOURCE_CREDENTIAL_KINDS, type CredentialKind } from '../env/credential';
 import { InstallError, assertRootOwnedPrefix, type InstallHost } from '../install/install';
 import { LAUNCH_LABEL, jobExecOf } from '../install/templates';
 import { RUNNER_VERSION } from '../version';
-import { judgeCandidate, ownerWarningOf, type Tool } from './toolchain';
+import { claudeVersionAsJobUser, judgeCandidate, ownerWarningOf, type Tool } from './toolchain';
 
 /**
  * `team-console-runner self-check` (#634 PR 2, architect note section 5): what `setup` ends with, runnable alone as
@@ -285,9 +286,29 @@ async function toolchainLines(host: SetupHost, report: RunnerHalfReport | null):
       lines.push(
         ownerWarning === null ? ok(tool, `${verdict.path}, runs as ${JOB_USER}`) : warn(tool, ownerWarning),
       );
+      if (tool === 'claude') {
+        lines.push(await cliFloorLine(host, verdict.path));
+      }
     }
   }
   return lines;
+}
+
+/** The CLI floor of the kinds with a command list (#1567), as the job user finds the CLI. */
+async function cliFloorLine(host: SetupHost, path: string): Promise<CheckLine> {
+  const found = await claudeVersionAsJobUser(host, path);
+  if (found === null) {
+    return fail(
+      'claude version',
+      `${path} --version printed no version as ${JOB_USER}: setup --only toolchain`,
+    );
+  }
+  return meetsCliFloor(found, CLAUDE_CLI_FLOOR)
+    ? ok('claude version', `${found}, at least the ${CLAUDE_CLI_FLOOR} the command lists were checked on`)
+    : fail(
+        'claude version',
+        `${found} is below ${CLAUDE_CLI_FLOOR}, the version the command lists were checked on: chat jobs are refused until Claude Code is updated`,
+      );
 }
 
 async function readAttribute(host: SetupHost, user: string, attribute: string): Promise<string | null> {
