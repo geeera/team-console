@@ -218,7 +218,8 @@
         "runner-offline": "Runner projektu jest teraz offline lub wstrzymany. Uruchom go i spróbuj ponownie.",
         "access-source-hosted": "Ten projekt działa na GitHub Actions w ramach subskrypcji i nie można go tak uruchomić. Sprawdź Ustawienia › Zespół.",
         "job-exists": "Zespół został już uruchomiony przyciskiem „Uruchom teraz”. Poczekaj, aż skończy.",
-        "budget-stop": "Miesięczny budżet zatrzymał zespół. Taką pauzę może zdjąć tylko konsola — na Tablicy lub w Twojej decyzji."
+        "budget-stop": "Miesięczny budżet zatrzymał zespół. Taką pauzę może zdjąć tylko konsola — na Tablicy lub w Twojej decyzji.",
+        "account-stopped": "Cała praca konta jest zatrzymana. Wznowić ją może tylko konsola; potem uruchom zespół."
       }
     },
     "pluginUpdate": "PM może teraz tylko odpowiadać: wtyczka zespołu w tym projekcie jest nieaktualna, więc konsola nie pozwala PM niczego zmieniać z czatu. Zaktualizuj wtyczkę zespołu, aby przywrócić działania z czatu."

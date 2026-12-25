@@ -72,7 +72,7 @@ export async function sendChatCommand(
     c.get('logger').info('chat command refused', { slug: row.slug, kind: command.kind, reason });
     return { kind: 'refused', message: stored.message, reason };
   };
-  const state: ChatRunState = await chatRunStateOf(c.env.DB, row.slug, now);
+  const state: ChatRunState = await chatRunStateOf(c.env.DB, row, now);
   const refusal = chatRunRefusalOf(command.kind, row, state);
   if (refusal !== null) {
     return refusedWith(refusal);
@@ -114,7 +114,7 @@ export async function sendChatCommand(
       if ((await messages.findByClientKey(row.slug, message.clientKey)) !== null) {
         return { kind: 'replay' };
       }
-      const now2 = await chatRunStateOf(c.env.DB, row.slug, new Date());
+      const now2 = await chatRunStateOf(c.env.DB, row, new Date());
       return refusedWith(chatRunRefusalOf(command.kind, row, now2) ?? FALLBACK_REASON[command.kind]);
     }
     case 'done':

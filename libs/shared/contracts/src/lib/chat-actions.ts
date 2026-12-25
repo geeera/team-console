@@ -461,6 +461,8 @@ export const CHAT_COMMAND_REFUSALS = [
   'access-source-hosted',
   'job-exists',
   'budget-stop',
+  // The account's work is stopped (#1559); only the console resumes it.
+  'account-stopped',
 ] as const;
 export type ChatCommandRefusal = (typeof CHAT_COMMAND_REFUSALS)[number];
 export const isChatCommandRefusal = (value: unknown): value is ChatCommandRefusal =>

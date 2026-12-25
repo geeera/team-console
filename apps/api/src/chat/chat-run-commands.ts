@@ -6,6 +6,7 @@ import {
 } from '@shared/contracts';
 import { problem, type WorkerContext } from '@worker/core';
 import {
+  AccountStopsRepo,
   RunnersRepo,
   TeamStateRepo,
   chatActionRefusalOf,
@@ -43,16 +44,24 @@ export interface ChatRunState {
   /** The month's budget holds the team, or a budget pause from an earlier month is still on. */
   readonly isBudgetStopped: boolean;
   readonly availability: RunnerAvailability;
+  /** The account's work is stopped (#1559): no start; a resume lifts only the project's own pause. */
+  readonly isAccountStopped: boolean;
 }
 
-export async function chatRunStateOf(db: D1Database, slug: string, now: Date): Promise<ChatRunState> {
+export async function chatRunStateOf(
+  db: D1Database,
+  project: Pick<ProjectRow, 'slug' | 'account_id'>,
+  now: Date,
+): Promise<ChatRunState> {
   const teamState = new TeamStateRepo(db);
   const at = now.toISOString();
-  const [state, run, budgetStops, availability] = await Promise.all([
+  const slug = project.slug;
+  const [state, run, budgetStops, availability, accountStop] = await Promise.all([
     teamState.get(slug),
     teamState.orchestrationOf(slug),
     teamState.budgetStopsOf([slug], at),
     new RunnersRepo(db).availabilityOf(slug, at),
+    new AccountStopsRepo(db).openOf(project.account_id),
   ]);
   return {
     runId: run.runId,
@@ -61,6 +70,7 @@ export async function chatRunStateOf(db: D1Database, slug: string, now: Date): P
     pausedAt: state.pausedAt,
     isBudgetStopped: budgetStops.length > 0,
     availability,
+    isAccountStopped: accountStop !== null,
   };
 }
 
@@ -82,6 +92,8 @@ export function chatRunRefusalOf(
   }
   switch (kind) {
     case 'run.start':
+      // As the button answers (#1559); the switch's own refusal above comes first.
+      if (state.isAccountStopped) return 'account-stopped';
       if (state.pausedAt !== null) return 'team-paused';
       if (state.stoppingAt !== null) return 'run-stopping';
       if (state.runId !== null) return 'run-active';
@@ -168,6 +180,11 @@ export async function runChatRunKind(
             return { kind: 'refused', reason: 'job-exists' };
           case 'access-source-hosted':
             return { kind: 'refused', reason: 'access-source-hosted' };
+          // A pause or a stop that committed after the read: the lock's own terms refused it.
+          case 'team-paused':
+            return { kind: 'refused', reason: 'team-paused' };
+          case 'account-stopped':
+            return { kind: 'refused', reason: 'account-stopped' };
         }
         break;
       }

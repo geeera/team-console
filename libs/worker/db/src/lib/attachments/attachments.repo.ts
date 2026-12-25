@@ -17,6 +17,7 @@ import {
   auditedWrite,
   type NewAuditEvent,
 } from '../accounts/audit.repo';
+import { JOB_TOKEN_HOLDS_PLAIN_SQL, jobTokenHoldParams, type JobTokenHold } from '../jobs/jobs.repo';
 import { isConstraintError } from '../tracker/constraint-error';
 
 /**
@@ -872,8 +873,16 @@ export class AttachmentsRepo {
     target: AttachmentLinkTarget,
     linker: AttachmentLinker,
     at: string,
+    hold?: JobTokenHold,
   ): D1PreparedStatement[] {
-    const rule = linkRule('a', linker);
+    const link = linkRule('a', linker);
+    const rule =
+      hold === undefined
+        ? link
+        : {
+            sql: `${link.sql} AND EXISTS (${JOB_TOKEN_HOLDS_PLAIN_SQL})`,
+            params: [...link.params, ...jobTokenHoldParams(hold)],
+          };
     return ids.map((id) =>
       this.db
         .prepare(
@@ -887,7 +896,10 @@ export class AttachmentsRepo {
     );
   }
 
-  /** `POST …/items/:key/attachments`: the links and their audit row in one batch. */
+  /**
+   * `POST …/items/:key/attachments`: the links and their audit row in one batch. Under a job token both land only while
+   * the job still holds (#580); a write that finds it does not throws, for `withJobTokenHold` to answer.
+   */
   async linkToItem(
     projectSlug: string,
     itemId: number,
@@ -895,11 +907,23 @@ export class AttachmentsRepo {
     linker: AttachmentLinker,
     at: string,
     audit: NewAuditEvent,
+    hold?: JobTokenHold,
   ): Promise<void> {
-    await this.db.batch([
-      ...this.linkStatements(projectSlug, ids, { column: 'item_id', sql: '?', params: [itemId] }, linker, at),
-      auditEventStatement(this.db, audit),
+    const target: AttachmentLinkTarget = { column: 'item_id', sql: '?', params: [itemId] };
+    const results = await this.db.batch([
+      ...this.linkStatements(projectSlug, ids, target, linker, at, hold),
+      auditEventStatement(
+        this.db,
+        audit,
+        hold === undefined
+          ? undefined
+          : { exists: JOB_TOKEN_HOLDS_PLAIN_SQL, params: jobTokenHoldParams(hold) },
+      ),
     ]);
+    // A repeat links nothing new, so only the missing audit row tells that the job was gone.
+    if (hold !== undefined && results.at(-1)?.meta.changes !== 1) {
+      throw new Error('the job no longer holds');
+    }
   }
 
   /** An item's files and its comments' files `viewer` reads, in the order they were linked, frames by video, and where each shows. */

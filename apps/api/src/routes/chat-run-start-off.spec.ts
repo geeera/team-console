@@ -3,6 +3,7 @@ import { OWNER_ACCOUNT_ID, isChatSendDto, type ChatSendDto } from '@shared/contr
 import { ChatActionsRepo, ChatMessagesRepo } from '@worker/db';
 import { newUlid } from '@worker/core';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { resumeAccounts, stopAccount } from '../testing/account-stop-kit';
 import { CHAT_RUN_START_ENABLED, isChatRunStartEnabled } from '../chat/chat-run-switch';
 import { actionBody, seedChatTurn, sendAction, type ChatTurn } from '../testing/chat-action-kit';
 import { orchestrationOf, runnerOf } from '../testing/orchestration-kit';
@@ -123,6 +124,17 @@ describe('the chat’s start as it ships', () => {
     expect(await confirm.json()).toMatchObject({ reason: 'start-off' });
     expect(await new ChatActionsRepo(env.DB).find(project.slug, id)).toMatchObject({ state: 'proposed' });
     expect(await jobsOf(project.slug)).toBe(0);
+  });
+
+  it('answers `start-off` before a stopped account (#1559)', async () => {
+    const project = await readyProject();
+    await stopAccount(OWNER_ACCOUNT_ID)();
+    try {
+      const body = (await (await say(project, 'запускай')).json()) as ChatSendDto;
+      expect(body.commandRefused?.reason).toBe('start-off');
+    } finally {
+      await resumeAccounts();
+    }
   });
 
   it('leaves pause, resume and stop working', async () => {

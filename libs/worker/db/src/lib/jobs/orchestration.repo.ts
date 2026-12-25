@@ -19,6 +19,7 @@ import {
   auditedWriteAll,
   type NewAuditEvent,
 } from '../accounts/audit.repo';
+import { accountNotStoppedSql } from '../team-config/claim-admission';
 import {
   JOB_COLUMNS,
   JOB_INSERT_EXTRA_FIRST,
@@ -52,16 +53,17 @@ const LIVE = `('queued', 'claimed', 'running')`;
 const OF_RUN = `project_slug = ?1 AND (json_extract(payload, '$.run') = ?2
   OR parent_job_id IN (SELECT id FROM jobs WHERE project_slug = ?1 AND json_extract(payload, '$.run') = ?2))`;
 
-/** The live run's row is still `runId` (placeholders numbered from the insert's first extra one). */
-const RUN_HOLDS = `EXISTS (SELECT 1 FROM team_state WHERE project_slug = ?3 AND orchestrate_run_id = ?${String(JOB_INSERT_EXTRA_FIRST)})`;
+/** The live run's row is still `runId` (placeholders numbered from the insert's first extra one), its account not stopped. */
+const RUN_HOLDS = `EXISTS (SELECT 1 FROM team_state WHERE project_slug = ?3 AND orchestrate_run_id = ?${String(JOB_INSERT_EXTRA_FIRST)})
+  AND ${accountNotStoppedSql('?2')}`;
 
 /**
  * Under the step cap too (`orchestrate_steps` counts the steps already enqueued), and not stopping (#1035): a graceful
- * stop that commits between a wake's read and its insert still takes no step.
+ * stop that commits between a wake's read and its insert still takes no step. Nor does a stopped account's run (#1559).
  */
 const RUN_HOLDS_UNDER_CAP = `EXISTS (SELECT 1 FROM team_state WHERE project_slug = ?3
   AND orchestrate_run_id = ?${String(JOB_INSERT_EXTRA_FIRST)} AND orchestrate_steps < ?${String(JOB_INSERT_EXTRA_FIRST + 1)}
-  AND orchestrate_stopping_at IS NULL)`;
+  AND orchestrate_stopping_at IS NULL) AND ${accountNotStoppedSql('?2')}`;
 
 /**
  * The run's `task` children so far, every state counted, plus the `adding` of this batch stay within `max` (#1127):
@@ -184,17 +186,19 @@ const childItemsFit = (check: ChildItemsCheck): JobInsertCondition => ({
 
 /** Why a job ended without its runner's finish, as `result.reason` records it. */
 export type JobCancelReason =
-  'orchestration-stopped' | 'owner-cancelled' | 'parent-cancelled' | 'revision-withdrawn';
+  'orchestration-stopped' | 'owner-cancelled' | 'parent-cancelled' | 'revision-withdrawn' | 'account-stopped';
 
-const cancelledResult = (reason: JobCancelReason): string => JSON.stringify({ reason });
+export const cancelledResult = (reason: JobCancelReason): string => JSON.stringify({ reason });
 
 /**
  * A cancel as every cancel of the queue writes it (`cancelForRunnerStatements`): the job leaves the live states, so
  * 0022's CHECK no longer asks for a runner, a lease and a token, and the token dies in the same statement.
  */
-const CANCEL_SET = `state = 'cancelled', finished_at = ?3, result = ?4, token_hash = NULL, lease_until = NULL`;
+export const CANCEL_SET = `state = 'cancelled', finished_at = ?3, result = ?4, token_hash = NULL, lease_until = NULL`;
 
-export type StartOutcome = 'started' | 'orchestration-active' | Exclude<EnqueueOutcome, 'ok'>;
+/** Why the lock was not taken: a run holds it, the team is paused, or the account's work is stopped (#1559). */
+export type StartRefusal = 'orchestration-active' | 'team-paused' | 'account-stopped';
+export type StartOutcome = 'started' | StartRefusal | Exclude<EnqueueOutcome, 'ok'>;
 export type WakeOutcome = 'enqueued' | 'run-moved' | Exclude<EnqueueOutcome, 'ok'>;
 
 /** A run's `task` children by outcome, for the last run's card (#1036). */
@@ -222,7 +226,8 @@ export class OrchestrationRepo {
   constructor(private readonly db: D1Database) {}
 
   /**
-   * Takes the lock where it is free and enqueues the run's first step, all or nothing: the lock and its
+   * Takes the lock where it is free, the team is not paused and the account's work is not stopped (judged here, so a
+   * pause or a stop that commits after the caller's read still wins), and enqueues the run's first step, all or nothing: the lock and its
    * `orchestration.started` row, then the step only while the lock is this run's, then the step's own audit row. A taken
    * lock writes nothing; a live orchestrator job holding `<slug>:orchestrator` fails the batch as a whole.
    */
@@ -239,12 +244,12 @@ export class OrchestrationRepo {
         this.db
           .prepare(
             `INSERT INTO team_state (project_slug, failed_streak, updated_at, orchestrate_run_id, orchestrate_steps)
-             VALUES (?1, 0, ?2, ?3, 1)
+             SELECT ?1, 0, ?2, ?3, 1 WHERE ${accountNotStoppedSql('?4')}
              ON CONFLICT (project_slug) DO UPDATE SET orchestrate_run_id = excluded.orchestrate_run_id,
                orchestrate_steps = 1, updated_at = excluded.updated_at
-             WHERE team_state.orchestrate_run_id IS NULL`,
+             WHERE team_state.orchestrate_run_id IS NULL AND team_state.paused_at IS NULL`,
           )
-          .bind(projectSlug, firstStep.at, runId),
+          .bind(projectSlug, firstStep.at, runId, firstStep.accountId),
         startAudit,
       ),
       jobInsertStatement(this.db, firstStep, { where: RUN_HOLDS, extra: [runId] }),
@@ -275,7 +280,22 @@ export class OrchestrationRepo {
     if (outcome !== 'ok') {
       return outcome;
     }
-    return locked ? 'started' : 'orchestration-active';
+    return locked ? 'started' : this.startRefusalOf(projectSlug, firstStep.accountId);
+  }
+
+  /** Read only after a refused start, to say why. */
+  private async startRefusalOf(projectSlug: string, accountId: string): Promise<StartRefusal> {
+    const row = await this.db
+      .prepare(
+        `SELECT ${accountNotStoppedSql('?2')} AS account_running,
+           EXISTS (SELECT 1 FROM team_state WHERE project_slug = ?1 AND paused_at IS NOT NULL) AS paused`,
+      )
+      .bind(projectSlug, accountId)
+      .first<{ account_running: number; paused: number }>();
+    if (row?.account_running === 0) {
+      return 'account-stopped';
+    }
+    return row?.paused === 1 ? 'team-paused' : 'orchestration-active';
   }
 
   /**
@@ -558,14 +578,14 @@ export class OrchestrationRepo {
 
   /**
    * The recovery sweep's candidates (#1035): projects whose run holds the lock with no job of it live, while the team
-   * is not paused (a pause holds the run and its resume wakes it). In random order, so runs that wait for the owner
+   * is not paused (a pause holds the run and its resume wakes it) and the account not stopped (#1559). In random order, so runs that wait for the owner
    * (which a wake leaves untouched) cannot keep a stalled run out of a bounded sweep tick after tick.
    */
   async stalledRunsOf(limit: number): Promise<{ readonly projectSlug: string; readonly runId: string }[]> {
     const { results } = await this.db
       .prepare(
-        `SELECT t.project_slug, t.orchestrate_run_id FROM team_state t
-         WHERE t.orchestrate_run_id IS NOT NULL AND t.paused_at IS NULL
+        `SELECT t.project_slug, t.orchestrate_run_id FROM team_state t JOIN projects pr ON pr.slug = t.project_slug
+         WHERE t.orchestrate_run_id IS NOT NULL AND t.paused_at IS NULL AND ${accountNotStoppedSql('pr.account_id')}
            AND NOT EXISTS (
              SELECT 1 FROM jobs j WHERE j.project_slug = t.project_slug AND j.state IN ${LIVE}
                AND (json_extract(j.payload, '$.run') = t.orchestrate_run_id

@@ -218,7 +218,8 @@
         "runner-offline": "Der Runner des Projekts ist gerade offline oder pausiert. Starten Sie ihn und versuchen Sie es erneut.",
         "access-source-hosted": "Dieses Projekt läuft über GitHub Actions mit einem Abo und kann so nicht gestartet werden. Prüfen Sie Einstellungen › Team.",
         "job-exists": "Das Team wurde bereits mit „Jetzt ausführen“ gestartet. Warten Sie, bis es fertig ist.",
-        "budget-stop": "Das Monatsbudget hat das Team gestoppt. Nur die Konsole kann diese Pause aufheben – auf dem Board oder unter „Ihre Entscheidung“."
+        "budget-stop": "Das Monatsbudget hat das Team gestoppt. Nur die Konsole kann diese Pause aufheben – auf dem Board oder unter „Ihre Entscheidung“.",
+        "account-stopped": "Die gesamte Arbeit des Kontos ist gestoppt. Nur die Konsole kann sie fortsetzen; starten Sie das Team danach."
       }
     },
     "pluginUpdate": "Der PM kann gerade nur antworten: Das Team-Plugin in diesem Projekt ist veraltet, daher lässt die Konsole den PM aus dem Chat nichts ändern. Aktualisieren Sie das Team-Plugin, dann gibt es die Chat-Aktionen wieder."

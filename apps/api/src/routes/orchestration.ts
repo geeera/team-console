@@ -52,6 +52,7 @@ import { trackerProjectOf } from '../projects/lookup';
 import { readsRows } from '../read-models/tracker-reads';
 import { trackerWriteRefusal } from '../tracker/context';
 import { PAGE_MAX, SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
+import { accountStopped } from './accounts';
 import { actionsOnSubscription } from './dispatch-problems';
 import { jobAuditOf, jobDtoOf, jobDtoViewOf } from './jobs';
 import {
@@ -329,6 +330,10 @@ async function startRun(c: Context, github: ApiGitHub): Promise<Response> {
         status: 409,
         detail: 'A team run is already on for this project; stop it first',
       });
+    case 'team-paused':
+      return runPaused(c);
+    case 'account-stopped':
+      return accountStopped(c);
     case 'job-exists':
       return jobExists(c, 'An orchestrator job is already queued or running for the project');
     case 'access-source-hosted':

@@ -218,7 +218,8 @@
         "runner-offline": "O runner do projeto está offline ou pausado agora. Inicie-o e tente de novo.",
         "access-source-hosted": "Este projeto roda no GitHub Actions por assinatura e não pode ser iniciado assim. Verifique Configurações › Equipe.",
         "job-exists": "A equipe já foi iniciada com “Executar agora”. Aguarde até que termine.",
-        "budget-stop": "O orçamento mensal parou a equipe. Só o console pode tirar essa pausa — no Quadro ou em Precisa de você."
+        "budget-stop": "O orçamento mensal parou a equipe. Só o console pode tirar essa pausa — no Quadro ou em Precisa de você.",
+        "account-stopped": "Todo o trabalho da conta está parado. Só o console pode retomá-lo; depois inicie a equipe."
       }
     },
     "pluginUpdate": "Por enquanto o PM só pode responder: o plugin da equipe neste projeto está desatualizado, então o console não deixa o PM mudar nada pelo chat. Atualize o plugin da equipe para recuperar as ações do chat."

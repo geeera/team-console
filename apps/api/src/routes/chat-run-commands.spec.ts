@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:test';
 import {
+  CHAT_ACTION_KINDS,
   OWNER_ACCOUNT_ID,
   isChatActionDto,
   isChatSendDto,
@@ -8,10 +9,11 @@ import {
   type ChatSendDto,
 } from '@shared/contracts';
 import { ChatActionsRepo } from '@worker/db';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { resumeAccounts, stopAccount } from '../testing/account-stop-kit';
 import { setChatRunStartForSpecs } from '../chat/chat-run-switch';
 import { actionBody, seedChatTurn, sendAction, type ChatTurn } from '../testing/chat-action-kit';
-import { claim, orchestrationOf, runnerOf, startRun } from '../testing/orchestration-kit';
+import { claim, orchestrationOf, runnerOf, startRun, stepsOf } from '../testing/orchestration-kit';
 import {
   cancelJobsInFlight,
   enqueueJob,
@@ -503,5 +505,40 @@ describe('a PM card runs by the owner’s tap or confirming send', () => {
       expect(response.status).toBe(422);
     }
     expect(await resume(project.slug).then((r) => r.status)).toBe(409);
+  });
+});
+
+// #1559: a stopped account. The chat's start answers as the button does; a resume lifts the project's own pause only,
+// and while the account stays stopped no job is handed out and no step is taken. The chat has no account kind.
+describe('on a stopped account', () => {
+  afterEach(async () => {
+    await resumeAccounts();
+  });
+
+  it('refuses «запускай» with `account-stopped`, starting nothing', async () => {
+    const { project } = await readyProject();
+    await stopAccount(OWNER_ACCOUNT_ID)();
+    const body = await sent(await say(project, 'запускай'));
+    expect(body.commandRefused).toEqual({ kind: 'run.start', reason: 'account-stopped' });
+    expect((await orchestrationOf(project.slug)).runId).toBeNull();
+  });
+
+  it('lets «продолжай» lift the project’s pause, but hands out no job and takes no step', async () => {
+    const { project, runner } = await readyProject();
+    expect((await startRun(project.slug)).status).toBe(201);
+    expect((await pause(project.slug)).status).toBe(201);
+    const steps = (await stepsOf(project.slug)).length;
+    await stopAccount(OWNER_ACCOUNT_ID)();
+
+    const body = await sent(await say(project, 'продолжай'));
+    expect(body.action).toMatchObject({ kind: 'team.resume', state: 'executed' });
+    expect((await teamOf(project.slug)).paused_at).toBeNull();
+
+    expect((await sendAsRunner(runner, 'POST', '/api/v1/runner/jobs/claim', {})).status).toBe(204);
+    expect((await stepsOf(project.slug)).length).toBe(steps);
+  });
+
+  it('offers no chat kind for the account’s stop or resume', () => {
+    expect(CHAT_ACTION_KINDS.filter((kind) => kind.startsWith('account.'))).toEqual([]);
   });
 });

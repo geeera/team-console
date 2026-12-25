@@ -218,7 +218,8 @@
         "runner-offline": "El runner del proyecto está desconectado o en pausa ahora mismo. Inícielo y vuelva a intentarlo.",
         "access-source-hosted": "Este proyecto funciona con GitHub Actions bajo suscripción y no puede iniciarse así. Revise Ajustes › Equipo.",
         "job-exists": "El equipo ya se inició con «Ejecutar ahora». Espere a que termine.",
-        "budget-stop": "El presupuesto mensual detuvo al equipo. Solo la consola puede levantar esa pausa: en el Tablero o en Necesita su decisión."
+        "budget-stop": "El presupuesto mensual detuvo al equipo. Solo la consola puede levantar esa pausa: en el Tablero o en Necesita su decisión.",
+        "account-stopped": "Todo el trabajo de la cuenta está detenido. Solo la consola puede reanudarlo; después inicie el equipo."
       }
     },
     "pluginUpdate": "Por ahora el PM solo puede responder: el plugin del equipo en este proyecto está desactualizado, así que la consola no deja que el PM cambie nada desde el chat. Actualice el plugin del equipo para recuperar las acciones del chat."
