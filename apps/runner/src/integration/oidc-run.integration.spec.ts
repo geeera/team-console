@@ -31,6 +31,7 @@ import { basicAuthorizationOf, startGitHttpServer, type GitHttpServer } from '..
 import { CLAUDE_FAKE, SCENARIO } from '../testing/job-fixture';
 import { bundleOptions } from '../../build.mjs';
 import { startLocalStack, type LocalStack } from '../testing/local-stack';
+import { specLaunchControls } from '../testing/launch-controls';
 
 /**
  * #669's integration (acceptance criterion 8; the harness of #668's PR #693): the api Worker on a fresh local D1 with
@@ -134,6 +135,7 @@ describe('integration: run-once --oidc against the local stack', () => {
         audience: AUDIENCE,
       }),
       homeDir: runnerTemp,
+      launchControls: specLaunchControls(runnerTemp),
       host: { os: 'linux', arch: 'x64', hostname: 'fv-az123-456' },
       fetch: (url, init) => fetch(url, init),
       stdout: (line) => runOut.push(line),

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { JOB_KINDS } from '@shared/contracts';
 import { LaunchRefusal } from '../jobs/refusal';
+import { listedLaunchOf } from './listed-launch';
 import { kindLaunchOf, promptOf, toolControlsOf } from './prompts';
 
 /**
@@ -76,7 +77,7 @@ describe('promptOf', () => {
 
 describe('toolControlsOf', () => {
   it('leaves a chat turn its own commands, no subagent and no web tool (#1553)', () => {
-    const { disallowedTools, allowedCommands = [] } = toolControlsOf(kindLaunchOf('chat'));
+    const { disallowedTools, allowedCommands } = toolControlsOf(listedLaunchOf('chat'));
     expect(disallowedTools).toEqual(['Agent', 'Task', 'WebFetch', 'WebSearch']);
     expect(
       allowedCommands.map(({ command, anyArguments }) => `${command}${anyArguments === true ? ' …' : ''}`),
@@ -91,18 +92,16 @@ describe('toolControlsOf', () => {
   });
 
   it.each(JOB_KINDS.filter((kind) => kind !== 'chat'))(
-    'leaves the launch of a %s job as it was (#1567)',
+    'gives a %s job no command list, so it is refused at launch (#1567)',
     (kind) => {
-      const launch = kindLaunchOf(kind);
-      expect(launch.commands).toBe('undecided');
-      expect(toolControlsOf(launch)).toEqual({ disallowedTools: launch.subagents ? [] : ['Agent', 'Task'] });
+      expect(['not-enabled', 'not-supported']).toContain(kindLaunchOf(kind).commands);
     },
   );
 });
 
 describe('the vendored pm-chat skill against the chat allow-list (#1553)', () => {
   const skill = readFileSync(new URL('../../../../.claude/skills/pm-chat/SKILL.md', import.meta.url), 'utf8');
-  const allowed = toolControlsOf(kindLaunchOf('chat')).allowedCommands ?? [];
+  const allowed = toolControlsOf(listedLaunchOf('chat')).allowedCommands;
   /** `CH` and `B` as the skill defines them; a definition the runner does not allow fails below. */
   const aliases = new Map(
     [...skill.matchAll(/`(CH|B)` = `([^`]+)`/g)].map(([, name = '', path = '']) => [name, path]),
@@ -151,7 +150,7 @@ describe('kindLaunchOf', () => {
   it.each(['orchestrate', 'task', 'review'])(
     '%s launches without subagents (ADR 0010 decision 4)',
     (kind) => {
-      expect(kindLaunchOf(kind)).toEqual({ skill: kind, subagents: false, commands: 'undecided' });
+      expect(kindLaunchOf(kind)).toEqual({ skill: kind, subagents: false, commands: 'not-enabled' });
     },
   );
 

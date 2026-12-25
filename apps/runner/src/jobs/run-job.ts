@@ -1,4 +1,3 @@
-import { join } from 'node:path';
 import {
   JOB_SUMMARY_MAX_LENGTH,
   isRepoFullName,
@@ -13,13 +12,15 @@ import {
 } from '@shared/contracts';
 import { redactSecrets } from '@shared/redaction';
 import type { ExitStatus, IsolationBackend, RunningJob, Sandbox } from '../backends/backend';
+import { jobSocketPathOf } from '../backends/sandbox';
 import { detectOutcome, type LimitReason } from '../budget/detect';
 import type { RunnerPause } from '../budget/state';
 import { launchPlanOf, teamConfigNoticeOf } from '../claude/job-team-config';
 import { claudeLaunchArgv } from '../claude/launch-argv';
 import { writeManagedSettings } from '../claude/managed-settings';
 import { refuseProjectSettingsCommands } from '../claude/project-settings';
-import { kindLaunchOf, promptOf, toolControlsOf } from '../claude/prompts';
+import { assertHostManagedSettings } from '../claude/host-managed-settings';
+import { promptOf, toolControlsOf } from '../claude/prompts';
 import type { StreamResult } from '../claude/stream-json';
 import { stepNextMetricOf } from '../claude/step-next';
 import { RunnerApiError, type ClaimedJob } from '../client/runner-client';
@@ -28,12 +29,15 @@ import { jobCredentialOf, type CredentialConfig } from '../env/credential';
 import { scopeOfConfig, type RunnerScope } from './runner-scope';
 import { DEFAULT_TOOLCHAIN_PATH, buildJobEnv } from '../env/env-builder';
 import { runnerGitEnv, withReadToken } from '../git/git';
+import { assertPluginAtLeast } from '../git/plugin-version';
 import { cloneForJob, syncMirror, vendorPlugin } from '../git/workspace';
 import { JobLimits, limitResetOf, shapeLoggerOnce, signInOf } from '../limits/limits-state';
 import type { StreamRateLimit } from '../limits/rate-limit-event';
 import type { JobRegistry } from '../proxy/job-registry';
 import { startJobSocket, type JobSocket, type ProxyForwarder } from '../proxy/socket-server';
+import { assertCliFloor } from './claude-version';
 import { EventQueue } from './event-queue';
+import { runnerLaunchControls, type LaunchControls } from './launch-controls';
 import { LaunchRefusal } from './refusal';
 import { RoleKeyError, type RoleKeyring } from './role-keyring';
 import { contextLimitOf } from '../watch/context-watch';
@@ -99,6 +103,8 @@ export interface JobRunDeps {
    * Without it `/ops/sign-verdict` refuses every request (503 `role-key-unavailable`).
    */
   readonly reviewSigning?: { readonly keyring: RoleKeyring; readonly audience: string };
+  /** What the launch is judged against (#1567); the runner's own when absent. */
+  readonly launchControls?: LaunchControls;
   readonly heartbeatMs?: number;
   readonly flushMs?: number;
   /** One minute of `maxMinutes`; shorter in specs. */
@@ -282,7 +288,14 @@ export async function runJob(
     }
 
     // Everything a launch may be refused on is judged before the CLI starts.
-    const kind = kindLaunchOf(job.kind);
+    const controls = deps.launchControls ?? runnerLaunchControls();
+    const kind = controls.launchOf(job.kind);
+    // The container backend's CLI reads the image's managed folder, which the Dockerfile pins, not the host's.
+    const assertManagedSettings = async (): Promise<void> => {
+      if (backend.kind !== 'container') {
+        await assertHostManagedSettings(controls.managedSettings);
+      }
+    };
     if (!isValidSlug(job.projectSlug)) {
       throw new LaunchRefusal('repository-not-configured', 'the job names no valid project slug');
     }
@@ -308,8 +321,11 @@ export async function runJob(
     }
     await readySigning(job, upstream, deps, events);
     const credential = await jobCredentialOf(deps.home, config.credential, config.backend, deps.sourceEnv);
+    await assertManagedSettings();
     sandbox = await backend.prepare({ jobId: job.id, projectSlug: job.projectSlug });
-    const socketPath = join(sandbox.socketDir, 'tc.sock');
+    const socketPath = jobSocketPathOf(sandbox);
+    const toolchainPath = config.toolchain?.path ?? DEFAULT_TOOLCHAIN_PATH;
+    const claudeCommand = config.toolchain?.claude ?? 'claude';
     const handoffFile = handoffFileOf(sandbox.socketDir);
     const { env, passedThrough } = buildJobEnv({
       jobId: job.id,
@@ -320,7 +336,7 @@ export async function runJob(
       handoffFile,
       home: sandbox.home,
       tmp: sandbox.tmp,
-      toolchainPath: config.toolchain?.path ?? DEFAULT_TOOLCHAIN_PATH,
+      toolchainPath,
       dispatch: job.dispatch,
       credential,
       accessSource: plan.accessSource,
@@ -343,6 +359,9 @@ export async function runJob(
     const mirror = await syncMirror(deps.home, job.projectSlug, upstream, gitEnvs);
     await cloneForJob(mirror, sandbox.clone, upstream, gitEnvs, plan.clone);
     await refuseProjectSettingsCommands(sandbox.clone);
+    if (kind.minPlugin !== undefined) {
+      await assertPluginAtLeast(sandbox.clone, kind.minPlugin);
+    }
     const pluginRoot = await vendorPlugin(deps.home, mirror, gitEnvs.job, backend.sharedDirMode);
     const settingsPath = await writeManagedSettings(deps.home, plan.settings);
     if (passedThrough.length > 0) {
@@ -376,7 +395,7 @@ export async function runJob(
       jobWatch = startedWatch;
       const outcome = await runSessions(
         {
-          prompt: promptOf({ job, pluginRoot }),
+          prompt: promptOf({ job, pluginRoot, launch: kind }),
           maxTurns: plan.maxTurns ?? undefined,
           limit: startedWatch.limit,
           maxRestarts: watchSettings.maxRestarts,
@@ -393,8 +412,14 @@ export async function runJob(
         {
           // Every session, resumed or fresh, is built by the one argv builder from the same controls (#639, #1320).
           launch: async (session) => {
+            // Judged again before every session: the host or its CLI can change between two of one job.
+            await assertManagedSettings();
+            await assertCliFloor(
+              { backend, sandbox: prepared, command: claudeCommand, path: toolchainPath, reportError },
+              controls.cliFloor,
+            );
             const launched = await backend.launch(prepared, {
-              command: config.toolchain?.claude ?? 'claude',
+              command: claudeCommand,
               argv: claudeLaunchArgv({
                 prompt: session.prompt,
                 model: plan.model,

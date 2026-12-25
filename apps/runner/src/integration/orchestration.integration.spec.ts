@@ -21,6 +21,7 @@ import { removeTree } from '../git/workspace';
 import { runLoop } from '../jobs/loop';
 import { SCENARIO, makeFixtureRepo, runnerConfigFor } from '../testing/job-fixture';
 import { startLocalStack, type LocalStack } from '../testing/local-stack';
+import { specLaunchControls } from '../testing/launch-controls';
 
 /**
  * A console run against the real api Worker (ADR 0010; #1039 runner PR): the owner's Start queues an `orchestrate`
@@ -43,6 +44,7 @@ describe('integration: Start → orchestrate step → cancel stops a running job
     runCli(args, {
       env: { TC_RUNNER_HOME: home, PATH: process.env['PATH'], ...env },
       homeDir: home,
+      launchControls: specLaunchControls(home),
       host: { os: process.platform, arch: process.arch, hostname: 'integration.local' },
       fetch: (url, init) => fetch(url, init),
       stdout: (line) => out.push(line),

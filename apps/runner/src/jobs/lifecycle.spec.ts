@@ -19,6 +19,7 @@ import {
 import { SCENARIO, makeRunnerHome, recordingConsole, runnerConfigFor } from '../testing/job-fixture';
 import { runLoop } from './loop';
 import { runJob, type JobConsole, type JobRunDeps } from './run-job';
+import { specLaunchControls } from '../testing/launch-controls';
 
 /**
  * The job loop against the `none` backend and the fake CLI (architect note on #468, PR 2): threat model C4 "job
@@ -68,6 +69,7 @@ describe('job lifecycle', () => {
       shutdown: new AbortController().signal,
       limitStreak: 0,
       flushMs: 20,
+      launchControls: specLaunchControls(fixture.root),
       ...overrides,
     };
   }

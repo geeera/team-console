@@ -1,5 +1,6 @@
 import { hostExec, type Exec } from '../host/exec';
 import type {
+  CheckLaunchSpec,
   IsolationBackend,
   JobContext,
   LaunchSpec,
@@ -35,6 +36,11 @@ export class ActionsEphemeralBackend implements IsolationBackend {
 
   async launch(sandbox: Sandbox, spec: LaunchSpec): Promise<RunningJob> {
     return await this.none.launch(sandbox, spec);
+  }
+
+  /** `none`'s: the CLI-floor probe of a listed kind (#1567) runs as the job would, on this VM. */
+  async launchCheck(sandbox: Sandbox, spec: CheckLaunchSpec): Promise<RunningProcess> {
+    return await this.none.launchCheck(sandbox, spec);
   }
 
   async kill(running: RunningProcess): Promise<void> {

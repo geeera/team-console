@@ -18,6 +18,7 @@ import { removeTree } from '../git/workspace';
 import { sentinels } from '../testing/fake-console';
 import { SCENARIO, makeFixtureRepo, runnerConfigFor } from '../testing/job-fixture';
 import { startLocalStack, type LocalStack } from '../testing/local-stack';
+import { specLaunchControls } from '../testing/launch-controls';
 
 /**
  * 2-B-2's integration (architect note on #468, decision 13; #569): the api Worker on a fresh local D1, a project on
@@ -41,6 +42,7 @@ describe('integration: Run now → runner → fake CLI → events and finish', (
     runCli(args, {
       env: { TC_RUNNER_HOME: home, PATH: process.env['PATH'], ...env },
       homeDir: home,
+      launchControls: specLaunchControls(home),
       host: { os: process.platform, arch: process.arch, hostname: 'integration.local' },
       fetch: (url, init) => fetch(url, init),
       stdout: (line) => out.push(line),

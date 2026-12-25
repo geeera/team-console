@@ -17,6 +17,7 @@ import { generateRunnerKey, loadRunnerKey } from '../config/runner-key';
 import { removeTree } from '../git/workspace';
 import { makeFixtureRepo, runnerConfigFor } from '../testing/job-fixture';
 import { startLocalStack, type LocalStack } from '../testing/local-stack';
+import { specLaunchControls } from '../testing/launch-controls';
 
 /**
  * #1104's integration (Phase 2-C S3) against the real api Worker on a fresh local D1: a `review` job under a
@@ -46,6 +47,7 @@ describe('integration: review job → sign-verdict → verdict row (#1104)', () 
     runCli(args, {
       env: { TC_RUNNER_HOME: home, PATH: process.env['PATH'] },
       homeDir: home,
+      launchControls: specLaunchControls(home),
       host: { os: process.platform, arch: process.arch, hostname: 'integration.local' },
       fetch: (url, init) => fetch(url, init),
       stdout: (line) => out.push(line),
@@ -128,6 +130,7 @@ describe('integration: review job → sign-verdict → verdict row (#1104)', () 
     const enrolled = await runCli(['enrol', '--url', enrolment.apiUrl, '--backend', 'none'], {
       env: { TC_RUNNER_HOME: home, PATH: process.env['PATH'], TC_ENROL_CODE: enrolment.code },
       homeDir: home,
+      launchControls: specLaunchControls(home),
       host: { os: process.platform, arch: process.arch, hostname: 'integration.local' },
       fetch: (url, init) => fetch(url, init),
       stdout: (line) => out.push(line),

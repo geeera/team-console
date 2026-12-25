@@ -18,6 +18,7 @@ import { FakeClock, until } from '../testing/fake-clock';
 import { SCENARIO, makeRunnerHome, recordingConsole, runnerConfigFor } from '../testing/job-fixture';
 import { HANDOFF_PROMPT, RESTART_LINE, SILENT_PROMPT, STALL_PROMPT } from '../watch/prompts';
 import { runJob, type JobRunDeps } from './run-job';
+import { specLaunchControls } from '../testing/launch-controls';
 
 /**
  * The launch from the claim's resolved team configuration (ADR 0009 d.5, d.6, d.10; #685; threat model T5, T7, T11):
@@ -107,6 +108,7 @@ describe('runJob with the claim’s team configuration (#685)', () => {
       shutdown: new AbortController().signal,
       limitStreak: 0,
       flushMs: 20,
+      launchControls: specLaunchControls(fixture.root),
     };
   }
 
@@ -359,10 +361,20 @@ const replayOf = (name: 'orchestrate' | 'task'): ClaimReplay =>
 
 class RecordingBackend extends NoneBackend {
   readonly launches: LaunchSpec[] = [];
+  /** `version` for each CLI-floor probe, `launch` for each session, in order (#1567). */
+  readonly order: ('version' | 'launch')[] = [];
 
   override async launch(...args: Parameters<NoneBackend['launch']>): ReturnType<NoneBackend['launch']> {
     this.launches.push(args[1]);
+    this.order.push('launch');
     return super.launch(...args);
+  }
+
+  override async launchCheck(
+    ...args: Parameters<NoneBackend['launchCheck']>
+  ): ReturnType<NoneBackend['launchCheck']> {
+    this.order.push('version');
+    return super.launchCheck(...args);
   }
 }
 
@@ -373,6 +385,7 @@ function reportingAs(kind: 'container', inner: RecordingBackend): IsolationBacke
     preflight: () => inner.preflight(),
     prepare: (job) => inner.prepare(job),
     launch: (sandbox, spec) => inner.launch(sandbox, spec),
+    launchCheck: (sandbox, spec) => inner.launchCheck(sandbox, spec),
     kill: (running) => inner.kill(running),
     cleanup: (sandbox) => inner.cleanup(sandbox),
   };
@@ -506,6 +519,7 @@ describe('runJob for a console run’s step and child (#1039)', () => {
           shutdown: shutdown.signal,
           limitStreak: 0,
           flushMs: 20,
+          launchControls: specLaunchControls(fixture.root),
           ...(options.heartbeatMs === undefined ? {} : { heartbeatMs: options.heartbeatMs }),
         },
         claimed.teamConfig,
@@ -795,6 +809,8 @@ describe('runJob for a console run’s step and child (#1039)', () => {
 
       expect(report).toEqual({ result: 'finished', reason: null, limit: null });
       expect(backend.launches).toHaveLength(3);
+      // The CLI floor is read again before the resume and before the fresh session (#1567).
+      expect(backend.order).toEqual(['version', 'launch', 'version', 'launch', 'version', 'launch']);
       const [first, handoff, fresh] = backend.launches.map((launch) => launch.argv);
       // The second invocation resumes the first session with the constant handoff prompt and its own turn limit.
       const resumed = argvValue(handoff ?? [], '--resume');

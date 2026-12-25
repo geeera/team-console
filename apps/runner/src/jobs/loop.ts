@@ -53,6 +53,8 @@ export interface LoopDeps {
   readonly reviewSigning?: JobRunDeps['reviewSigning'];
   /** A runner check's clock and time limit; specs only. */
   readonly checkTiming?: Pick<CheckRunDeps, 'clock' | 'armTimeout'>;
+  /** What a job's launch is judged against (#1567); the runner's own when absent. */
+  readonly launchControls?: JobRunDeps['launchControls'];
 }
 
 export type LoopEnd = 'ran' | 'idle' | 'paused' | 'shutdown' | 'updated';
@@ -232,6 +234,7 @@ export async function runLoop(mode: 'once' | 'loop', deps: LoopDeps): Promise<Lo
         limitStreak: state.limitStreak,
         scope,
         ...(deps.reviewSigning === undefined ? {} : { reviewSigning: deps.reviewSigning }),
+        ...(deps.launchControls === undefined ? {} : { launchControls: deps.launchControls }),
         announcePause: async (limitPause) => {
           mirrored = await mirrorPause(deps, limitPause, mirrored);
         },
