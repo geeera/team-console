@@ -9,6 +9,7 @@ import { accessEnv, fetchApi } from '../testing/access-kit';
 import { localEnv } from '../testing/github-kit';
 import {
   cancelJob,
+  cancelJobsInFlight,
   commitDuringAuthentication,
   enrolRunner,
   inOneRateWindow,
@@ -68,6 +69,7 @@ describe('the job project door', () => {
   let jobToken: string;
 
   beforeEach(async () => {
+    await cancelJobsInFlight();
     project = await seedTrackerProject();
     slug = project.slug;
     ({ jobId, runner, jobToken } = await seedClaimedJob(slug, 'slot-pm'));
