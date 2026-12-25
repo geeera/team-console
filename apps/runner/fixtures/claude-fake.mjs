@@ -23,6 +23,7 @@ const REVIEW = 11;
 // A `chat` job names no items either (#1616): it reads the owner's messages and replies, both on the job's socket.
 const CHAT = 25;
 const CHAT_TWO_READS = 26;
+const CHAT_FILE_READ = 27;
 // The context watcher's scenarios (#1320): a session that grows past the spec's 50k limit, then its handoff turn
 // (`--resume`, which names no item: the scenario is kept in the job's HOME) and the fresh session after it.
 // `noToolResult` grows the same way on a stream that carries no main-loop tool-result line (S1 follow-up).
@@ -228,6 +229,14 @@ switch (scenario) {
     await viaSocket('GET', `/api/v1/projects/${process.env.TC_PROJECT}/chat/unanswered`);
     await viaSocket('GET', `/api/v1/projects/${process.env.TC_PROJECT}/chat/unanswered`);
     result('Read twice.');
+    break;
+  case CHAT_FILE_READ:
+    await viaSocket('GET', `/api/v1/projects/${process.env.TC_PROJECT}/chat/unanswered`);
+    await viaSocket(
+      'GET',
+      `/api/v1/projects/${process.env.TC_PROJECT}/attachments/${process.env.TC_JOB_ID}/content`,
+    );
+    result('Read a message and a file.');
     break;
   case CHAT:
     await chat();

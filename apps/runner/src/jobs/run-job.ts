@@ -553,19 +553,21 @@ function watchProjectCalls(client: ProxyForwarder): {
   readonly blocked: () => boolean;
 } {
   let blocked = false;
+  const watched = async <T>(call: Promise<T>): Promise<T> => {
+    try {
+      const answer = await call;
+      blocked = false;
+      return answer;
+    } catch (error: unknown) {
+      blocked = error instanceof ConsoleRedirectedError;
+      throw error;
+    }
+  };
   return {
     blocked: () => blocked,
     forwarder: {
-      forwardForProject: async (job, request) => {
-        try {
-          const answer = await client.forwardForProject(job, request);
-          blocked = false;
-          return answer;
-        } catch (error: unknown) {
-          blocked = error instanceof ConsoleRedirectedError;
-          throw error;
-        }
-      },
+      forwardForProject: (job, request) => watched(client.forwardForProject(job, request)),
+      forwardFile: (job, request) => watched(client.forwardFile(job, request)),
       forwardForRunnerJob: (request) => client.forwardForRunnerJob(request),
     },
   };

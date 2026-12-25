@@ -39,6 +39,9 @@ describe('job socket: /ops/sign-verdict (#1104)', () => {
           forwarded += 1;
           return { status: 200, headers: {}, body: Buffer.from('{}') };
         },
+        forwardFile: async () => {
+          throw new Error('no file is read here');
+        },
         forwardForRunnerJob: async () => {
           forwarded += 1;
           return { status: 201, headers: {}, body: Buffer.from('{}') };

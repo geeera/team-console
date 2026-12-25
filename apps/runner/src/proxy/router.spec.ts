@@ -3,6 +3,7 @@ import { pathClassOf, routeOf, type ProxyRoute } from './router';
 
 const job = { id: JOB_ID, projectSlug: 'team-console' };
 const own = `/api/v1/runner/jobs/${JOB_ID}`;
+const file = `/api/v1/projects/team-console/attachments/${OTHER_JOB_ID}`;
 
 describe('proxy router (architect note on #468, decision 6): one row per rule', () => {
   it.each<[string, string, ProxyRoute]>([
@@ -41,6 +42,12 @@ describe('proxy router (architect note on #468, decision 6): one row per rule', 
       '/api/v1/projects/team-console/x',
       { kind: 'project', pathAndQuery: '/api/v1/projects/team-console/x' },
     ],
+    ['GET', `${file}/content`, { kind: 'file', pathAndQuery: `${file}/content` }],
+    // Only that spelling and method is streamed; the rest is an ordinary call, which the console holds to 8 MiB.
+    ['HEAD', `${file}/content`, { kind: 'project', pathAndQuery: `${file}/content` }],
+    ['GET', `${file}/%63ontent`, { kind: 'project', pathAndQuery: `${file}/%63ontent` }],
+    ['GET', `${file}/content/x`, { kind: 'project', pathAndQuery: `${file}/content/x` }],
+    ['GET', file, { kind: 'project', pathAndQuery: file }],
     ['POST', `${own}/events`, { kind: 'runner-job', pathAndQuery: `${own}/events` }],
     ['POST', `${own}/heartbeat`, { kind: 'runner-job', pathAndQuery: `${own}/heartbeat` }],
     ['POST', '/ops/sign-verdict', { kind: 'op', op: 'sign-verdict' }],
@@ -55,6 +62,13 @@ describe('proxy router (architect note on #468, decision 6): one row per rule', 
     ['GET', '/api/v1/projects/team-console-2/items', 403, 'other-project', 'project'],
     ['GET', '/api/v1/projects/Team-Console/items', 403, 'path-not-allowed', 'project'],
     ['GET', '/api/v1/projects', 403, 'path-not-allowed', 'project'],
+    [
+      'GET',
+      `/api/v1/projects/other-product/attachments/${OTHER_JOB_ID}/content`,
+      403,
+      'other-project',
+      'project',
+    ],
     ['GET', '/api/v1/projects?all=1', 403, 'path-not-allowed', 'project'],
     ['GET', '/api/v1/projects/team-console/../other/items', 403, 'path-malformed', 'other'],
     ['GET', '/api/v1/projects/team-console/..?x=1', 403, 'path-malformed', 'other'],
