@@ -39,6 +39,8 @@ import {
   commitDuringAuthentication,
   enqueueJob,
   enrolRunner,
+  narrowRunner,
+  revokeRunner,
   seedClaimedJob,
   sendAsJob,
   sendAsRunner,
@@ -488,6 +490,21 @@ describe('the end of a job the stop cancelled', () => {
     expect((await report(cancelled.runner, cancelled.stepId, { total_cost_usd: 9 })).status).toBe(409);
     expect((await rowOf(cancelled.stepId))?.stop_confirmed_at).toBeNull();
     expect(await spendOf(second)).toBeNull();
+  });
+
+  it.each([
+    ['no longer serves the project', (id: string) => narrowRunner(id, [])],
+    ['is disconnected while it reports', revokeRunner],
+  ])('is not taken from a runner that %s', async (_why, change) => {
+    const { slug } = await seedTrackerProject();
+    const { runner, stepId } = await runningStep(slug);
+    await stopOwnAccount();
+    commitDuringAuthentication(change(runner.id));
+    const answer = await report(runner, stepId, { total_cost_usd: 9 });
+    expect([401, 404]).toContain(answer.status);
+    expect((await rowOf(stepId))?.stop_confirmed_at).toBeNull();
+    expect(await spendOf(slug)).toBeNull();
+    expect(await reportsOf(stepId)).toEqual([]);
   });
 
   it('stops the team on its budget when the reported cost reaches it, as any finish does', async () => {
