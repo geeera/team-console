@@ -4,5 +4,11 @@
  {"family":"Source Sans 3","weight":"600","file":"docs/design/fonts/source-sans-3-latin-600-normal.woff2","range":"latin"},
  {"family":"Source Sans 3","weight":"600","file":"docs/design/fonts/source-sans-3-cyrillic-600-normal.woff2","range":"cyrillic"},
  {"family":"Source Sans 3","weight":"700","file":"docs/design/fonts/source-sans-3-latin-700-normal.woff2","range":"latin"},
- {"family":"Source Sans 3","weight":"700","file":"docs/design/fonts/source-sans-3-cyrillic-700-normal.woff2","range":"cyrillic"}
+ {"family":"Source Sans 3","weight":"700","file":"docs/design/fonts/source-sans-3-cyrillic-700-normal.woff2","range":"cyrillic"},
+ {"family":"IBM Plex Sans","weight":"400","file":"docs/design/fonts/ibm-plex-sans-latin-400-normal.woff2","range":"latin"},
+ {"family":"IBM Plex Sans","weight":"400","file":"docs/design/fonts/ibm-plex-sans-cyrillic-400-normal.woff2","range":"cyrillic"},
+ {"family":"IBM Plex Sans","weight":"500","file":"docs/design/fonts/ibm-plex-sans-latin-500-normal.woff2","range":"latin"},
+ {"family":"IBM Plex Sans","weight":"500","file":"docs/design/fonts/ibm-plex-sans-cyrillic-500-normal.woff2","range":"cyrillic"},
+ {"family":"IBM Plex Sans","weight":"600","file":"docs/design/fonts/ibm-plex-sans-latin-600-normal.woff2","range":"latin"},
+ {"family":"IBM Plex Sans","weight":"600","file":"docs/design/fonts/ibm-plex-sans-cyrillic-600-normal.woff2","range":"cyrillic"}
 ]
