@@ -64,18 +64,23 @@ describe.each(developerDirs)('the system git with $name', { timeout: 60_000 }, (
     expect(refusedGitConfig(withoutHostFile, expected)).toEqual([]);
   });
 
-  it.runIf(isDarwin)('makes and fetches the mirror, clones the job’s copy and vendors the plugin', async () => {
-    await syncMirror(fixture.home, 'team-console', fixture.repo, envs);
-    // The second sync takes the fetch path of an existing mirror.
-    const mirror = await syncMirror(fixture.home, 'team-console', fixture.repo, envs);
-    expect(mirror).toBe(mirrorPathOf(fixture.home, 'team-console'));
-    const clone = join(fixture.root, 'clone');
-    await cloneForJob(mirror, clone, fixture.repo, envs);
-    expect(systemGit(['-C', clone, 'log', '-1', '--format=%s']).trim()).toBe('init');
-    const diffClone = join(fixture.root, 'diff-clone');
-    await cloneForJob(mirror, diffClone, fixture.repo, envs, 'diff');
-    await expect(vendorPlugin(fixture.home, mirror, envs.job)).resolves.toContain(join(fixture.home, 'plugin'));
-  });
+  it.runIf(isDarwin)(
+    'makes and fetches the mirror, clones the job’s copy and vendors the plugin',
+    async () => {
+      await syncMirror(fixture.home, 'team-console', fixture.repo, envs);
+      // The second sync takes the fetch path of an existing mirror.
+      const mirror = await syncMirror(fixture.home, 'team-console', fixture.repo, envs);
+      expect(mirror).toBe(mirrorPathOf(fixture.home, 'team-console'));
+      const clone = join(fixture.root, 'clone');
+      await cloneForJob(mirror, clone, fixture.repo, envs);
+      expect(systemGit(['-C', clone, 'log', '-1', '--format=%s']).trim()).toBe('init');
+      const diffClone = join(fixture.root, 'diff-clone');
+      await cloneForJob(mirror, diffClone, fixture.repo, envs, 'diff');
+      await expect(vendorPlugin(fixture.home, mirror, envs.job)).resolves.toContain(
+        join(fixture.home, 'plugin'),
+      );
+    },
+  );
 
   it.runIf(isDarwin)('passes the runner check’s git part', async () => {
     const root = join(fixture.root, 'check');

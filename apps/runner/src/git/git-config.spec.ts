@@ -306,7 +306,9 @@ describe('git config allow-list', () => {
     expect(entries).toEqual([
       { scope: 'system', origin: 'file:/etc/gitconfig', key: 'credential.helper', value: 'osxkeychain' },
     ]);
-    expect(refusedGitConfig(entries, asClone)).toEqual(['credential.helper (foreign credential helper, system)']);
+    expect(refusedGitConfig(entries, asClone)).toEqual([
+      'credential.helper (foreign credential helper, system)',
+    ]);
   });
 
   // #1613: Apple Git 2.50.1 (Apple Git-155) lists the file it ships with the scope `unknown`, as `--null` prints it.
@@ -346,11 +348,19 @@ describe('git config allow-list', () => {
 
   it('lists the config without the host’s own file, keeping the job env it was given', async () => {
     const seen: Record<string, string>[] = [];
-    const git = async (_args: readonly string[], given: Readonly<Record<string, string>>): Promise<string> => {
+    const git = async (
+      _args: readonly string[],
+      given: Readonly<Record<string, string>>,
+    ): Promise<string> => {
       seen.push({ ...given });
-      return APPLE_GIT_LISTING.split('local\0').slice(1).map((entry) => `local\0${entry}`).join('');
+      return APPLE_GIT_LISTING.split('local\0')
+        .slice(1)
+        .map((entry) => `local\0${entry}`)
+        .join('');
     };
-    await expect(assertCleanGitConfig(join(dir, 'absent.git'), env, asMirror(), git)).resolves.toBeUndefined();
+    await expect(
+      assertCleanGitConfig(join(dir, 'absent.git'), env, asMirror(), git),
+    ).resolves.toBeUndefined();
     expect(seen).toEqual([{ ...env, GIT_CONFIG_NOSYSTEM: '1' }]);
     expect(env).not.toHaveProperty('GIT_CONFIG_NOSYSTEM');
   });

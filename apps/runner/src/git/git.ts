@@ -62,7 +62,10 @@ export function runnerGitEnv(source: Readonly<Record<string, string | undefined>
 }
 
 /** The env a job's git would see: the runner's PATH and the job's fresh HOME, nothing else of the runner's. */
-export function jobGitEnvOf(runnerEnv: Readonly<Record<string, string>>, home: string): Record<string, string> {
+export function jobGitEnvOf(
+  runnerEnv: Readonly<Record<string, string>>,
+  home: string,
+): Record<string, string> {
   return { PATH: runnerEnv['PATH'] ?? '/usr/bin:/bin', HOME: home, GIT_TERMINAL_PROMPT: '0', LC_ALL: 'C' };
 }
 

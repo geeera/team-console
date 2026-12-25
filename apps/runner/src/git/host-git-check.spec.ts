@@ -37,7 +37,9 @@ describe('hostGitProblem', () => {
     await rm(dir, { recursive: true, force: true });
   });
 
-  const recording = (listing: string): { git: GitRunner; calls: { args: string[]; env: Record<string, string> }[] } => {
+  const recording = (
+    listing: string,
+  ): { git: GitRunner; calls: { args: string[]; env: Record<string, string> }[] } => {
     const calls: { args: string[]; env: Record<string, string> }[] = [];
     return {
       calls,
@@ -50,7 +52,11 @@ describe('hostGitProblem', () => {
 
   it('makes a bare repository without a template in the sandbox and lists it as a job would, without the host file', async () => {
     const { git, calls } = recording(BARE_LISTING);
-    const source = { PATH: '/opt/git/bin:/usr/bin', HOME: '/Users/runner', ANTHROPIC_API_KEY: 'sk-ant-secret' };
+    const source = {
+      PATH: '/opt/git/bin:/usr/bin',
+      HOME: '/Users/runner',
+      ANTHROPIC_API_KEY: 'sk-ant-secret',
+    };
     await expect(hostGitProblem(sandbox, source, git)).resolves.toBeNull();
     const repository = scratchRepositoryOf(sandbox);
     expect(repository.startsWith(`${sandbox.root}/`)).toBe(true);
@@ -89,6 +95,8 @@ describe('hostGitProblem', () => {
   });
 
   it('passes with the git on this host’s PATH', async () => {
-    await expect(hostGitProblem(sandbox, { PATH: process.env['PATH'] ?? '/usr/bin:/bin' })).resolves.toBeNull();
+    await expect(
+      hostGitProblem(sandbox, { PATH: process.env['PATH'] ?? '/usr/bin:/bin' }),
+    ).resolves.toBeNull();
   });
 });

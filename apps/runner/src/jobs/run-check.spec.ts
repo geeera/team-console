@@ -477,7 +477,7 @@ describe('runCheck', () => {
           '#!/bin/sh',
           'case " $* " in',
           '  *" init "*) exit 0 ;;',
-          "  *\" --list \"*) printf 'unknown\\000file:/dev/gitconfig\\000credential.helper\\nosxkeychain\\000'; exit 0 ;;",
+          '  *" --list "*) printf \'unknown\\000file:/dev/gitconfig\\000credential.helper\\nosxkeychain\\000\'; exit 0 ;;',
           'esac',
           'exit 1',
           '',
@@ -485,7 +485,10 @@ describe('runCheck', () => {
         { mode: 0o755 },
       );
       const backend = fakeBackend('none', home, { stdout: '2.1.3 (Claude Code)\n' });
-      const report = await runCheck(CHECK, depsFor(backend, {}, { sourceEnv: { PATH: `${bin}:/usr/bin:/bin` } }));
+      const report = await runCheck(
+        CHECK,
+        depsFor(backend, {}, { sourceEnv: { PATH: `${bin}:/usr/bin:/bin` } }),
+      );
       expect(report?.reason).toBe('host-not-ready');
       expect(backend.calls).toEqual(['preflight', 'prepare', 'cleanup']);
       expect(client.checksFinished).toEqual([
