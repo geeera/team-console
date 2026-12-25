@@ -14,6 +14,7 @@ import { JOB_ID, jobFixture, sentinels } from '../testing/fake-console';
 import { makeRunnerHome, recordingConsole, runnerConfigFor } from '../testing/job-fixture';
 import { RoleKeyring } from './role-keyring';
 import { runJob, type JobRunDeps } from './run-job';
+import { specLaunchControls } from '../testing/launch-controls';
 
 /**
  * A `review` job end to end on the runner side (#1104): the role key is made and registered before the launch, the
@@ -107,6 +108,7 @@ describe('review job (#1104)', () => {
       shutdown: new AbortController().signal,
       limitStreak: 0,
       flushMs: 20,
+      launchControls: specLaunchControls(fixture.root),
       reviewSigning: { keyring: new RoleKeyring(store, keys), audience: 'team-console:dev' },
     };
   }

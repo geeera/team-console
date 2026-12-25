@@ -80,6 +80,7 @@ import { trackerSprintReadOf, trackerSprintStatusOf } from '../team/tracker-spri
 import { readsRows } from '../read-models/tracker-reads';
 import { sprintToday } from '@worker/read-models';
 import { wakeAfter } from '@worker/orchestration';
+import { accountStopRefusal } from './accounts';
 
 type Context = WorkerContext<ApiEnv>;
 
@@ -737,6 +738,11 @@ export function createTeamCommandsRoutes(
       // #731, #1614: nothing starts while `team_state` holds a pause (owner, failure streak, budget), on either tracker.
       if ((await consoleTeamStateOf(c.env.DB, project.slug)).state !== 'running') {
         return runPaused(c);
+      }
+      // #1559: a routine runs outside the console, so a stop can hold it only here, before it is fired.
+      const stopped = await accountStopRefusal(c, project.account_id);
+      if (stopped !== null) {
+        return stopped;
       }
       const trigger = slotTriggerOf(c.env, project.slug, slot);
       if (trigger === null) {

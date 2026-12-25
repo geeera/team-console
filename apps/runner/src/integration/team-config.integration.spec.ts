@@ -16,6 +16,7 @@ import { removeTree } from '../git/workspace';
 import { sentinels } from '../testing/fake-console';
 import { SCENARIO, makeFixtureRepo, runnerConfigFor } from '../testing/job-fixture';
 import { startLocalStack, type LocalStack } from '../testing/local-stack';
+import { specLaunchControls } from '../testing/launch-controls';
 
 /**
  * #685 end to end: the owner saves a team configuration through the console's own route, Run now queues jobs, and
@@ -48,6 +49,7 @@ describe('integration: team configuration → claim → runner launch (#685)', (
     runCli(args, {
       env: { TC_RUNNER_HOME: home, PATH: process.env['PATH'] },
       homeDir: home,
+      launchControls: specLaunchControls(home),
       host: { os: process.platform, arch: process.arch, hostname: 'integration.local' },
       fetch: (url, init) => fetch(url, init),
       stdout: (line) => out.push(line),
@@ -130,6 +132,7 @@ describe('integration: team configuration → claim → runner launch (#685)', (
     const enrolled = await runCli(['enrol', '--url', enrolment.apiUrl, '--backend', 'none'], {
       env: { TC_RUNNER_HOME: home, PATH: process.env['PATH'], TC_ENROL_CODE: enrolment.code },
       homeDir: home,
+      launchControls: specLaunchControls(home),
       host: { os: process.platform, arch: process.arch, hostname: 'integration.local' },
       fetch: (url, init) => fetch(url, init),
       stdout: (line) => out.push(line),

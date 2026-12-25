@@ -4,6 +4,8 @@ import {
   checkSettleJobPushTokenInput,
   isUlid,
   type JobPushSettlementDto,
+  type JobPushSettleProblemType,
+  type JobPushTokenProblemType,
 } from '@shared/contracts';
 import { problem, type ProblemExtensionValue, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
 import { JobPushTokensRepo, type JobPushTokenRecord } from '@worker/db';
@@ -32,7 +34,7 @@ const TITLES: { readonly [S in 403 | 404 | 409 | 429 | 502 | 503]: string } = {
 
 function refused(
   c: Context,
-  type: string,
+  type: JobPushTokenProblemType | JobPushSettleProblemType,
   status: 403 | 404 | 409 | 429 | 502 | 503,
   detail: string,
   extensions?: Record<string, ProblemExtensionValue>,

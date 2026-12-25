@@ -114,7 +114,12 @@ export type {
 } from './lib/tracker/item-events.repo';
 export { AccountsRepo } from './lib/accounts/accounts.repo';
 export { AccountStopsRepo } from './lib/accounts/account-stops.repo';
-export type { AccountStopOutcome, AccountStopRecord } from './lib/accounts/account-stops.repo';
+export type {
+  AccountResumeOutcome,
+  AccountStopActor,
+  AccountStopOutcome,
+  AccountStopRecord,
+} from './lib/accounts/account-stops.repo';
 export type {
   AccountLimitPolicy,
   AccountRecord,

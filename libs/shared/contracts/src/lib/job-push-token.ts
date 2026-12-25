@@ -235,6 +235,7 @@ export const JOB_PUSH_TOKEN_PROBLEM_TYPES = [
   'vcs-token-invalid',
   'vcs-token-kind',
   'vcs-token-isolation',
+  'vcs-token-account-stopped',
   'vcs-token-run-stopped',
   'vcs-token-repository',
   'vcs-token-item',

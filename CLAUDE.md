@@ -146,8 +146,10 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   the write. The Team settings save switches off an unconsented schedule when the project moves to `subscription`
   (`SchedulesRepo.accessSourceStatements` in its batch). `GET …/schedule` is the account's; `PUT` is the owner's.
 - Stop everything (#1559, migration 0075, `docs/security/1559-stop-everything.md`; `AccountStopsRepo` the only writer
-  of `account_stops`): `POST /api/v1/accounts/:id/stop` (account owner; 404 until the resume route exists, option
-  `accountStop` of `createApiApp`) cancels the account's work under way in one batch and holds the rest. Every statement
+  of `account_stops`): `POST /api/v1/accounts/:id/stop` and `…/resume {stopId}` (account owner; 404 until slice 2 is
+  complete, option `accountStop` of `createApiApp`). The stop cancels the account's work under way in one batch and holds
+  the rest; the resume closes exactly the stop named, lifts nothing else and wakes the held runs (`account-resume`). Run
+  now, Continue, a routine and a runner check answer 409 `account-stopped` (`accountStopRefusal`). Every statement
   that hands out a job, starts a run, takes a step or looks for stalled runs carries `accountNotStoppedSql`
   (`claim-admission.ts`); `account-stop-term.spec.ts` fails without it. A new job write takes the job's hold
   (`withJobTokenHold`) and gets a case in `account-stop.spec.ts`.
@@ -181,8 +183,8 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
 - Files (#1555 slice 1, ADR 0016, threat model `docs/security/1555-file-attachments.md`, migration 0071;
   `AttachmentsRepo` the only reader and writer of `attachments`, `attachment_links`, `attachment_purges`,
   `attachment_usage`, `attachment_job_usage`, `attachment_sweeps`; `attachment_account_bytes` written by 0071's triggers alone): bytes in a private R2 bucket (`FILES?: R2Bucket`, absent → limits
-  `enabled: false`, every other route 503 `attachments-off`; the `wrangler.jsonc` binding is its own PR after the owner's
-  setup, runbook «Switching on files»), key `a/<account>/<id>` built by `attachmentObjectKeyOf`, never sent. Routes
+  `enabled: false`, every other route 503 `attachments-off`; bound on dev alone until the owner
+  picks where stage and production files are stored, runbook «Switching on files»), key `a/<account>/<id>` built by `attachmentObjectKeyOf`, never sent. Routes
   (`routes/attachments.ts`, matrix rows): upload is create (the size reserved in one INSERT against the file, account,
   environment and hourly caps) → `PUT parts/:n` (`application/octet-stream`, exact `Content-Length`, streamed through
   `FixedLengthStream`, never buffered; the one CSRF exception, F10) → complete (R2 complete, 4 KiB `get`, `sniffFile` of
@@ -256,7 +258,7 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   no setting source (a user-settings rule would add to the list) and `--tools Bash,Read` as the whole tool set (`dontAsk`
   never refuses a tool that asks for no permission, such as `SendMessage`), and names the skill's file
   in the prompt, since the session loads no project skill. `KindLaunch.commands` is required, so a new kind decides it;
-  `'undecided'` is today's launch of every other kind (#1567).
+  a kind without a command list is refused at launch (`kind-not-run`, #1567).
   Chat actions (#1553 slice 2a, ADR 0011 d.8–11 and "As built", migration `chat_actions`, `ChatActionsRepo` the only
   reader and writer of `chat_actions`): the `chat` job's one write beside replies is `POST …/chat/actions {kind, target,
   binding, text?, change?, authorisedBy, clientKey, reply}` (`routes/chat-actions.ts`; kinds `item.create|item.edit|

@@ -11,6 +11,7 @@ import { newUlid } from '@worker/core';
 import type { FetchLike } from '@worker/github';
 import { ApiGitHub } from '../github';
 import { fetchApi } from '../testing/access-kit';
+import { resumeAccounts, stopAccount } from '../testing/account-stop-kit';
 import { INSTALLATION_ID, TOKEN_SENTINEL, json, localEnv, stubGitHub } from '../testing/github-kit';
 import { claim, finish, runningStep } from '../testing/orchestration-kit';
 import { enrolRunner, runnerJwt, seedClaimedJob, type TestRunner } from '../testing/runner-kit';
@@ -36,11 +37,9 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   // Each case starts with no stop and no live job of an earlier case holding the account's concurrency.
+  await resumeAccounts();
   await env.DB.batch([
     env.DB.prepare(`DELETE FROM operator_stops`),
-    env.DB.prepare(
-      `UPDATE account_stops SET resumed_at = ?1, resumed_by = 'owner-1' WHERE resumed_at IS NULL`,
-    ).bind(new Date().toISOString()),
     env.DB.prepare(
       `UPDATE jobs SET state = 'cancelled', finished_at = ?1, token_hash = NULL, lease_until = NULL
        WHERE state IN ('queued', 'claimed', 'running')`,
@@ -95,8 +94,8 @@ function scriptedGitHub(
   return { github: new ApiGitHub({ fetch }), mints, revoked, calls: () => calls };
 }
 
-/** An open stop of the owner's account (#1559), as `AccountStopsRepo` writes it. */
-async function stopAccount(): Promise<void> {
+/** An open stop of the owner's account (#1559) that left the job live: a real stop also cancels the account's jobs. */
+async function openStop(): Promise<void> {
   await env.DB.prepare(
     `INSERT INTO account_stops (id, account_id, stopped_at, stopped_by) VALUES (?1, ?2, ?3, 'owner-1')`,
   )
@@ -342,7 +341,7 @@ describe('POST /runner/jobs/:id/vcs-token: refusals', () => {
 
   it('answers 409 vcs-token-account-stopped while the account is stopped, and asks GitHub nothing', async () => {
     const world = await seedTask();
-    await stopAccount();
+    await openStop();
     const github = scriptedGitHub();
     const response = await askToken(world.runner, world.jobId, github);
     expect(response.status).toBe(409);
@@ -585,14 +584,7 @@ describe('POST /runner/jobs/:id/vcs-token: refusals', () => {
     const world = await seedTask();
     const github = scriptedGitHub({
       beforeMint: async () => {
-        await stopAccount();
-        if (cancels) {
-          await env.DB.prepare(
-            `UPDATE jobs SET state = 'cancelled', finished_at = ?2, token_hash = NULL, lease_until = NULL WHERE id = ?1`,
-          )
-            .bind(world.jobId, new Date().toISOString())
-            .run();
-        }
+        await (cancels ? stopAccount(OWNER_ACCOUNT_ID)() : openStop());
       },
     });
     const response = await askToken(world.runner, world.jobId, github);
@@ -608,7 +600,7 @@ describe('POST /runner/jobs/:id/vcs-token: refusals', () => {
   it('takes the report of a token handed out before the account was stopped', async () => {
     const world = await seedTask();
     const issued = await tokenOf(await askToken(world.runner, world.jobId, scriptedGitHub()));
-    await stopAccount();
+    await openStop();
     const response = await settle(world.runner, world.jobId, issued.tokenId, {
       outcome: 'unused',
       revoked: true,

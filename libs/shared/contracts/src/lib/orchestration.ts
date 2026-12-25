@@ -203,7 +203,8 @@ export interface OrchestrationChildCounts {
  * Why a run waits for the owner (#1035): `owner` its newest step asked (`next: owner`); `next-missing` its newest step
  * finished without a valid `next`; `step-lost` its two newest steps were both lost (a lost step is retried once);
  * `step-cancelled` the owner cancelled its newest step; `item-not-workable` its newest step found an item it cannot work
- * on (`next: blocked`, #1126). An answer releases `owner` and `item-not-workable`; resume and Continue release all.
+ * on (`next: blocked`, #1126). An answer releases `owner` and `item-not-workable`, Continue releases all, and a
+ * resume none (#1559).
  */
 export const ORCHESTRATION_WAIT_REASONS = [
   'owner',

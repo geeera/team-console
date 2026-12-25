@@ -128,7 +128,7 @@ interface Watched {
 }
 
 /** Reads at most `CHECK_STDOUT_MAX_BYTES` of stdout, then destroys the stream so the child cannot fill a pipe. */
-function readCapped(stream: RunningProcess['stdout']): { text: () => string; done: Promise<void> } {
+export function readCapped(stream: RunningProcess['stdout']): { text: () => string; done: Promise<void> } {
   const chunks: Buffer[] = [];
   let size = 0;
   const done = new Promise<void>((resolve) => {

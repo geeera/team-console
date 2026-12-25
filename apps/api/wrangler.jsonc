@@ -81,6 +81,9 @@
           "migrations_dir": "migrations",
         },
       ],
+      // #1555: files (ADR 0016) are on where this binding is, so on dev only. Stage and production get theirs once the
+      // owner has chosen where their files are stored: a bucket's location is fixed when it is created.
+      "r2_buckets": [{ "binding": "FILES", "bucket_name": "team-console-files-dev" }],
     },
     "stage": {
       "name": "team-console-stage",

@@ -71,8 +71,8 @@ export interface IsolationBackend {
   prepare(job: JobContext): Promise<Sandbox>;
   launch(sandbox: Sandbox, spec: LaunchSpec): Promise<RunningJob>;
   /**
-   * A runner check's fixed command (#1059) in the same isolation as a job; absent where checks never run
-   * (`actions-ephemeral`). Throws `CommandNotExecutableError` when the command cannot be started at all.
+   * A runner check's fixed command (#1059) in the same isolation as a job, and the CLI-floor probe before a listed
+   * kind's launch (#1567). Throws `CommandNotExecutableError` when the command cannot be started at all.
    */
   launchCheck?(sandbox: Sandbox, spec: CheckLaunchSpec): Promise<RunningProcess>;
   /** The whole process tree; used at `maxMinutes`, on a lost lease, on shutdown and at a check's time limit. */

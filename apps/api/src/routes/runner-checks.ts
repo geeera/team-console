@@ -29,7 +29,7 @@ import { auditActorOf } from '../auth/scope';
 import type { ApiEnv } from '../env';
 import { jsonBody } from '../json-body';
 import { SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
-import { ownedAccountOf } from './accounts';
+import { accountStopRefusal, ownedAccountOf } from './accounts';
 import { runnerPauseOf } from './runner-pause';
 import { runnerOf } from './runner-jobs';
 
@@ -139,6 +139,10 @@ export function createAccountRunnerCheckRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
       const refusal = refusalOf(c, runner, input.value.kind, now);
       if (refusal !== null) {
         return refusal;
+      }
+      const stopped = await accountStopRefusal(c, account.id);
+      if (stopped !== null) {
+        return stopped;
       }
       const actor = auditActorOf(c.get('identity'));
       const outcome = await checks.create(

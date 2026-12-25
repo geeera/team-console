@@ -20,6 +20,7 @@ import { InstallError, runInstall, systemInstallHost, type InstallHost } from '.
 import { DOCUMENTED_DEFAULTS, jobExecOf, nodeOf } from '../install/templates';
 import { RunnerFileError } from '../config/private-files';
 import { loadRunnerKey, runnerKeyLocationOf, type RunnerKeyDeps } from '../config/runner-key';
+import type { LaunchControls } from '../jobs/launch-controls';
 import { runLoop } from '../jobs/loop';
 import { RoleKeyError, RoleKeyring } from '../jobs/role-keyring';
 import { openRoleKeyStore } from '../config/role-key';
@@ -85,6 +86,8 @@ export interface CliDeps {
   readonly execPath?: string;
   /** `lsof` for the `actions-ephemeral` sandbox sweep; the host's when absent. */
   readonly exec?: Exec;
+  /** What a job's launch is judged against (#1567); the runner's own when absent. */
+  readonly launchControls?: LaunchControls;
   /** One line of stdin for `run-once --oidc --request-token -`; absent when the process has no stdin to read. */
   readonly readRequestTokenLine?: () => Promise<string>;
   /** Waits between enrolment polls; real time when absent. */
@@ -534,6 +537,7 @@ async function runJobs(mode: 'once' | 'loop', deps: CliDeps): Promise<number> {
       log: deps.stdout,
       now,
       shutdown: deps.shutdown ?? new AbortController().signal,
+      ...(deps.launchControls === undefined ? {} : { launchControls: deps.launchControls }),
       beforeClaim: autoUpdater({
         policy: updatePolicyOf(config),
         check: { currentVersion: RUNNER_VERSION, release: () => client.release() },
@@ -571,6 +575,7 @@ async function runOidc(deps: CliDeps, requestTokenOnStdin: boolean): Promise<num
       shutdown: deps.shutdown ?? new AbortController().signal,
       ...(deps.exec === undefined ? {} : { exec: deps.exec }),
       ...(stdinRequestToken === undefined ? {} : { stdinRequestToken }),
+      ...(deps.launchControls === undefined ? {} : { launchControls: deps.launchControls }),
     });
     if (end.kind === 'shutdown') {
       deps.stderr('Stopped before the exchange; the job stays queued for the console to settle.');

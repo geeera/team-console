@@ -591,6 +591,19 @@ export class OrchestrationRepo {
     return results.map((row) => ({ projectSlug: row.project_slug, runId: row.orchestrate_run_id }));
   }
 
+  /** The account's active projects whose run holds the lock, by slug (#1559: what a resume of the account wakes). */
+  async runProjectsOfAccount(accountId: string, limit: number): Promise<string[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT t.project_slug FROM team_state t JOIN projects pr ON pr.slug = t.project_slug
+         WHERE pr.account_id = ?1 AND pr.archived_at IS NULL AND t.orchestrate_run_id IS NOT NULL
+         ORDER BY t.project_slug LIMIT ?2`,
+      )
+      .bind(accountId, limit)
+      .all<{ project_slug: string }>();
+    return results.map((row) => row.project_slug);
+  }
+
   /**
    * Each project's newest job on its orchestrator dedupe key (#1320 S2, the Needs-you `stalledJob` row): `keys` pairs a
    * slug with that key. One query; each lookup walks `jobs_project` back from the newest row of the project. A job of

@@ -91,7 +91,7 @@ export interface CreateApiAppOptions {
   readonly pushFetch?: FetchLike;
   /** Milliseconds since the epoch for the push routes; a seam for the test-push interval. */
   readonly pushNow?: () => number;
-  /** #1559: switches `POST …/accounts/:id/stop` on; only a test does until an account can be resumed. */
+  /** #1559: switches the stop and the resume of an account on; only a test does until slice 2 is complete. */
   readonly accountStop?: boolean;
 }
 
