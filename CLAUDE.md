@@ -76,7 +76,8 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   migration 0061, so keep the expression `json_extract(payload, '$.run')` exactly). On a console-tracker project a child
   is accepted only for an open `approved` item, or an open `in-progress` one with the request's `pr` linked to it, judged
   in the same batch (409 `child-item-not-approved`/`child-pr-not-linked`, 422 `child-item-unknown`; ADR 0010 amendment
-  #1567); `base: main` takes `hotfix` only and `stage` `fix` only (422 `child-base-prefix`). A run is woken only through `wakeAfter` (`@worker/orchestration`; #1035: a finish, an owner answer, resume,
+  #1567); a `pr` must also be open with its head in the project's repository as the console's `pull_requests` row holds
+  it (409 `child-pr-not-open`, no provider read) and its head branch must name the item (409 `child-pr-not-item`); `base: main` takes `hotfix` only and `stage` `fix` only (422 `child-base-prefix`). A run is woken only through `wakeAfter` (`@worker/orchestration`; #1035: a finish, an owner answer, resume,
   the owner's Continue or cancel, the Cron's recovery sweep, a graceful stop; #1128: the hooks Worker on a new
   GitHub comment whose author id is the connected owner's, on an owner-account project; #1131: that comment is also
   kept as `team_state.owner_commented_at`, migration 0061, so one written while a step ran counts at its finish),
@@ -218,7 +219,8 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   `CHAT_REPLIES_PER_JOB` (5) replies per job, judged inside the INSERT; a send's `clientKey` is the replay guard.
   Rows are append-only but for the `[scrubbed]` marker, and audit rows carry ids only.
   Routes (`routes/chat.ts`, matrix rows): `GET …/chat[?before|after&limit]` (account + `pm` job), `GET …/chat/status`
-  (account; `ChatStatusDto.wake` derived by the pure `chatStatusOf`, never stored), `GET …/chat/unanswered` (owner +
+  (account; `ChatStatusDto.wake` derived by the pure `chatStatusOf`, never stored; `failure` names a cause from the
+  closed `CHAT_FAILURES`, matched against the job's `metrics.reason`, whose text is never shown, #1616), `GET …/chat/unanswered` (owner +
   `pm` job), `POST …/chat {body, clientKey}` (owner; stores the row, then `enqueueChatJob`; 20/min and 100/hour per
   project), `POST …/chat/wake` (owner; Retry and a `stale` status; a `stalled` job — queued over `CHAT_QUEUE_STALL_MINUTES` with a runner ready — is cancelled and replaced), `POST …/chat/replies` (the `pm` job whose row is
   `kind = 'chat'`; `body-secret` judged; the push to the account's owners in `waitUntil`, 30/account/hour, tap
@@ -670,7 +672,11 @@ refuses the bare path (403 `owner-only`) through `isJobRoute(method, path, hasQu
 after the body/URL checks and before any write (`findPullRequest` in `read-models/pull-request-sync.ts`: the registered
 repository by id, then the adapter's `pullRequests.get`, budget 5, never the read cache; `repoIdOf` in
 `read-models/repo-id.ts`, 409 `repo-id-unknown`): no such PR is 422 `pr-link-invalid` `field: number`, another head
-branch `field: headRef`; a GitHub rate limit (429 `Retry-After`) or outage (502) throws, so nothing is written and the
+branch `field: headRef`; #1567: a new link is accepted only for an open PR (`reason: not-open`) whose head is in the
+project's own repository (`reason: fork`, `isForkHead`), and whose head branch names the item in the plugin's form
+(`branchNamesItem` in `@shared/contracts`: `<type>/<key or number>` then a separator or the end, the key with this
+project's prefix; `reason: branch-item`) and is not a self-update `chore/product-team-*` branch (`reason:
+automation-branch`), the branch judged before GitHub is asked; a GitHub rate limit (429 `Retry-After`) or outage (502) throws, so nothing is written and the
 idempotency key is released for the retry. Migration 0025's partial UNIQUE index `item_events_pr_link` (`item_id`,
 `after.number`, `kind = 'pr-linked'`) keeps two concurrent links to one event: `ItemEventsRepo.linkPr` answers `false`
 on it and the loser answers like a repeat. `JOB_READ_MODEL_ROUTES` (`auth/tracker-matrix.ts`: `GET inbox|questions|sprint`)
