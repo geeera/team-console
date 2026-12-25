@@ -301,12 +301,76 @@ describe('git config allow-list', () => {
     ]);
   });
 
-  it('ignores the system scope (the host administrator’s file, e.g. osxkeychain)', () => {
+  it('judges the system scope like any other: the listing is read without it, so none may appear', () => {
     const entries = parseGitConfigList('system\0file:/etc/gitconfig\0credential.helper\nosxkeychain\0');
     expect(entries).toEqual([
       { scope: 'system', origin: 'file:/etc/gitconfig', key: 'credential.helper', value: 'osxkeychain' },
     ]);
-    expect(refusedGitConfig(entries, asClone)).toEqual([]);
+    expect(refusedGitConfig(entries, asClone)).toEqual([
+      'credential.helper (foreign credential helper, system)',
+    ]);
+  });
+
+  // #1613: Apple Git 2.50.1 (Apple Git-155) lists the file it ships with the scope `unknown`, as `--null` prints it.
+  const APPLE_GIT_LISTING = [
+    'unknown\0file:/Applications/Xcode.app/Contents/Developer/usr/share/git-core/gitconfig\0credential.helper\nosxkeychain\0',
+    'unknown\0file:/Applications/Xcode.app/Contents/Developer/usr/share/git-core/gitconfig\0init.defaultbranch\nmain\0',
+    'local\0file:r.git/config\0core.repositoryformatversion\n0\0',
+    'local\0file:r.git/config\0core.filemode\ntrue\0',
+    'local\0file:r.git/config\0core.bare\ntrue\0',
+    'local\0file:r.git/config\0core.ignorecase\ntrue\0',
+    'local\0file:r.git/config\0core.precomposeunicode\ntrue\0',
+  ].join('');
+
+  it('refuses entries of the unknown scope, as Apple’s git lists its own file', () => {
+    const entries = parseGitConfigList(APPLE_GIT_LISTING);
+    expect(entries.slice(0, 2)).toEqual([
+      {
+        scope: 'unknown',
+        origin: 'file:/Applications/Xcode.app/Contents/Developer/usr/share/git-core/gitconfig',
+        key: 'credential.helper',
+        value: 'osxkeychain',
+      },
+      {
+        scope: 'unknown',
+        origin: 'file:/Applications/Xcode.app/Contents/Developer/usr/share/git-core/gitconfig',
+        key: 'init.defaultbranch',
+        value: 'main',
+      },
+    ]);
+    expect(refusedGitConfig(entries, asMirror())).toEqual([
+      'credential.helper (foreign credential helper, unknown)',
+      'init.defaultbranch (not allow-listed, unknown)',
+    ]);
+    // The repository's own entries are what the runner's git writes.
+    expect(refusedGitConfig(entries.slice(2), asMirror())).toEqual([]);
+  });
+
+  it('lists the config without the host’s own file, keeping the job env it was given', async () => {
+    const seen: Record<string, string>[] = [];
+    const git = async (
+      _args: readonly string[],
+      given: Readonly<Record<string, string>>,
+    ): Promise<string> => {
+      seen.push({ ...given });
+      return APPLE_GIT_LISTING.split('local\0')
+        .slice(1)
+        .map((entry) => `local\0${entry}`)
+        .join('');
+    };
+    await expect(
+      assertCleanGitConfig(join(dir, 'absent.git'), env, asMirror(), git),
+    ).resolves.toBeUndefined();
+    expect(seen).toEqual([{ ...env, GIT_CONFIG_NOSYSTEM: '1' }]);
+    expect(env).not.toHaveProperty('GIT_CONFIG_NOSYSTEM');
+  });
+
+  it('still refuses the unknown scope when a git lists it despite the switch', async () => {
+    const git = async (): Promise<string> => APPLE_GIT_LISTING;
+    await expect(assertCleanGitConfig(join(dir, 'absent.git'), env, asMirror(), git)).rejects.toMatchObject({
+      reason: 'git-config-refused',
+      message: expect.stringContaining('credential.helper (foreign credential helper, unknown)') as unknown,
+    });
   });
 
   it('judges the command scope like any other', () => {

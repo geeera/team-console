@@ -9,8 +9,9 @@ import { runGit, type GitRunner } from './git';
  * mirror's or the clone's effective config holds any key, or any value, outside what the runner's own git commands
  * write (#694, #721): a deny-list kept missing keys of the same class (`http.sslVerify`, `http.curloptResolve`,
  * `sequence.editor`, ...), and an unpinned value such as `remote.origin.fetch=+refs/heads/evil:refs/heads/main` moves
- * the default branch the plugin is vendored from. The `system` scope is the host administrator's file (Apple's git
- * ships `credential.helper=osxkeychain` there) and no job can write it, so it is not judged; every other scope is.
+ * the default branch the plugin is vendored from. The listing is read with `GIT_CONFIG_NOSYSTEM=1`: the host's own
+ * file (the administrator's, or the one a git ships, which Apple's git reports with the scope `unknown`) is left out
+ * of it, and every entry listed, whatever its scope, is judged (#1613).
  */
 
 export interface GitConfigEntry {
@@ -233,9 +234,6 @@ export function parseGitConfigList(output: string): GitConfigEntry[] {
 export function refusedGitConfig(entries: readonly GitConfigEntry[], expected: ExpectedRepository): string[] {
   const refused = new Set<string>();
   for (const entry of entries) {
-    if (entry.scope === 'system') {
-      continue;
-    }
     const reason = refusalOf(entry, expected);
     if (reason !== null) {
       refused.add(`${entry.key} (${reason}, ${entry.scope})`);
@@ -244,9 +242,13 @@ export function refusedGitConfig(entries: readonly GitConfigEntry[], expected: E
   return [...refused];
 }
 
+/** Leaves the host's own config file out of a listing; nothing a job can write is read from there. */
+export const NO_SYSTEM_CONFIG = { GIT_CONFIG_NOSYSTEM: '1' } as const;
+
 /**
  * Reads the effective config of `gitDir` as the job will see it (`env` carries the job's HOME, so the job's global
- * file is judged too) and refuses the launch on any key or value outside the allow-list.
+ * file is judged too), without the host's own file, and refuses the launch on any key or value outside the
+ * allow-list.
  */
 export async function assertCleanGitConfig(
   gitDir: string,
@@ -256,7 +258,7 @@ export async function assertCleanGitConfig(
 ): Promise<void> {
   const output = await git(
     ['--git-dir', gitDir, 'config', '--list', '--show-scope', '--show-origin', '--null'],
-    env,
+    { ...env, ...NO_SYSTEM_CONFIG },
   );
   const refused = refusedGitConfig(parseGitConfigList(output), expected);
   if (await hasAlternates(gitDir)) {
