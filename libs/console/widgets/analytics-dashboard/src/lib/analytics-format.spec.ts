@@ -58,9 +58,9 @@ describe('AnalyticsFormat', () => {
   });
 
   it('counts a tile up from zero and shows a dash for nothing measured', () => {
-    expect(en.kpiValue('merged', 38, 0.5)).toBe('19');
-    expect(en.kpiValue('rework', 0.2)).toBe('20%');
-    expect(en.kpiValue('lead', null)).toBe('—');
+    expect(en.kpiValue({ id: 'merged', value: 38, isFloor: false }, 0.5)).toBe('19');
+    expect(en.kpiValue({ id: 'rework', value: 0.2, isFloor: false })).toBe('20%');
+    expect(en.kpiValue({ id: 'lead', value: null, isFloor: false })).toBe('—');
   });
 
   it('words a delta with an arrow and a word, never by tone alone', () => {

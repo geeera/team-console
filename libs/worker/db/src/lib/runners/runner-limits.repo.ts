@@ -92,6 +92,73 @@ export function trendDaysOf(
   return byRunner;
 }
 
+export interface WeeklyReading {
+  readonly utilization: number;
+  readonly resets_at: string | null;
+  readonly observed_at: string;
+}
+
+export interface RunnerJobSpan {
+  readonly claimed_at: string;
+  readonly finished_at: string | null;
+}
+
+/** Two resets closer than this name one week: the CLI's instant may move by seconds between events. */
+const SAME_RESET_MS = 60 * 60 * 1000;
+/** Past this, a reading before the claim says little of the job: the subscription is also used outside the console. */
+const START_READING_MAX_AGE_MS = 60 * 60 * 1000;
+/** `jobs.limit_share`'s CHECK, which a sum of fractions may pass by a rounding error. */
+const MAX_LIMIT_SHARE = 10;
+
+function isSameWeek(before: WeeklyReading, after: WeeklyReading): boolean {
+  // A fall can only be a reset, whatever the instants say.
+  return (
+    after.utilization >= before.utilization &&
+    (before.resets_at === null ||
+      after.resets_at === null ||
+      Math.abs(Date.parse(after.resets_at) - Date.parse(before.resets_at)) < SAME_RESET_MS)
+  );
+}
+
+/**
+ * The part of the weekly rise that is one job's (#1562): each rise between two of `readings` (oldest first) is split
+ * evenly among the runner's jobs live at the later one, which showed it. So overlapping jobs never count a rise twice.
+ * A running neighbour has no cost yet, so the split cannot weigh by cost. `null` is unknown: no reading to start from
+ * at the claim, none since a start too old to stand for the job's own, or a reset.
+ */
+export function weeklyShareOf(
+  claimedAt: string,
+  readings: readonly WeeklyReading[],
+  spans: readonly RunnerJobSpan[],
+): number | null {
+  const [start] = readings;
+  if (start === undefined || start.observed_at > claimedAt) {
+    return null;
+  }
+  // The job's own first reading writes no row when it repeats a start this fresh, so silence is a known zero.
+  const isFresh =
+    Date.parse(claimedAt) - Date.parse(start.observed_at) <= LIMIT_READING_DEDUPE_SECONDS * 1000;
+  if (readings.length === 1 && !isFresh) {
+    return null;
+  }
+  let share = 0;
+  for (const [index, after] of readings.entries()) {
+    const before = readings[index - 1];
+    if (before === undefined) {
+      continue;
+    }
+    if (!isSameWeek(before, after)) {
+      return null;
+    }
+    const at = after.observed_at;
+    const live = spans.filter(
+      (span) => span.claimed_at <= at && (span.finished_at === null || span.finished_at >= at),
+    ).length;
+    share += (after.utilization - before.utilization) / Math.max(1, live);
+  }
+  return Math.min(share, MAX_LIMIT_SHARE);
+}
+
 export class RunnerLimitsRepo {
   constructor(private readonly db: D1Database) {}
 
@@ -216,6 +283,40 @@ export class RunnerLimitsRepo {
       .bind(accountId, first)
       .all<LimitTrendRow>();
     return trendDaysOf(results, dayStarts);
+  }
+
+  /**
+   * The share of the runner's weekly limit a job claimed at `claimedAt` and ending `now` took (`weeklyShareOf`). It
+   * starts from the last reading before the claim, up to an hour old.
+   */
+  async weeklyShareOf(runnerId: string, claimedAt: string, now: string): Promise<number | null> {
+    const from = new Date(Date.parse(claimedAt) - START_READING_MAX_AGE_MS).toISOString();
+    const [readings, spans] = await this.db.batch([
+      this.db
+        .prepare(
+          `SELECT utilization, resets_at, observed_at FROM (
+             SELECT id, utilization, resets_at, observed_at,
+                    MAX(CASE WHEN observed_at <= ?2 THEN observed_at END) OVER () AS start
+               FROM runner_limit_readings
+              WHERE runner_id = ?1 AND limit_window = 'seven_day' AND utilization IS NOT NULL
+                AND observed_at >= ?3 AND observed_at <= ?4)
+            WHERE start IS NULL OR observed_at >= start
+            ORDER BY observed_at, id`,
+        )
+        .bind(runnerId, claimedAt, from, now),
+      this.db
+        .prepare(
+          `SELECT claimed_at, finished_at FROM jobs
+            WHERE runner_id = ?1 AND claimed_at IS NOT NULL AND claimed_at <= ?3
+              AND (finished_at >= ?2 OR (finished_at IS NULL AND state IN ('claimed', 'running')))`,
+        )
+        .bind(runnerId, claimedAt, now),
+    ]);
+    return weeklyShareOf(
+      claimedAt,
+      (readings?.results ?? []) as unknown as WeeklyReading[],
+      (spans?.results ?? []) as unknown as RunnerJobSpan[],
+    );
   }
 
   /** The account's claimed and running jobs by runner, and its queued pull jobs (#1326 S2, the hero). */

@@ -8,6 +8,8 @@ export interface RankedBarRow {
   /** The bar's length, 0–1 of the track. */
   readonly share: number;
   readonly valueText: string;
+  /** The words for a value that is only a sign («—»); by default the value is read as written. */
+  readonly valueSpoken?: string;
   /** What the hover and focus tooltip adds to the row (jobs behind it, its share); none for a bare row. */
   readonly tip?: readonly TipRow[];
 }
@@ -79,7 +81,14 @@ export function rankedTipTextOf(row: RankedBarRow): string {
           [style.--chart-i]="i"
         ></span>
       </span>
-      <span class="rank__value">{{ row.valueText }}</span>
+      <span class="rank__value">
+        @if (row.valueSpoken; as spoken) {
+          <span aria-hidden="true">{{ row.valueText }}</span
+          ><span class="tc-sr-only">{{ spoken }}</span>
+        } @else {
+          {{ row.valueText }}
+        }
+      </span>
       @if (tipTextOf(row); as more) {
         <span class="tc-sr-only">, {{ more }}</span>
       }

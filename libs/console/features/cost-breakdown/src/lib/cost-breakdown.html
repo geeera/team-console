@@ -1,0 +1,153 @@
+<!-- Runner names, model ids and task titles are other people's text: interpolated only, never bound as HTML. -->
+@switch (loader.state()?.kind) { @case ('loading') {
+<span class="cost__skeleton" aria-hidden="true" data-testid="cost-loading"></span>
+} @case ('error') {
+<p class="cost__failed" data-testid="cost-error">
+  {{ 'cost.error' | transloco }}
+  <button
+    tc-button
+    variant="quiet"
+    size="sm"
+    type="button"
+    data-testid="cost-retry"
+    [loading]="loader.isRetrying()"
+    (click)="retry()"
+  >
+    {{ 'ui.error.retry' | transloco }}
+  </button>
+</p>
+} } @if (view(); as view) {
+<p class="cost__value" #value tabindex="-1" data-testid="cost-value">
+  <tc-estimate-text [text]="view.headline" />
+</p>
+@if (view.second; as second) {
+<p class="cost__small" data-testid="cost-second"><tc-estimate-text [text]="second" /></p>
+} @if (view.summary; as summary) {
+<p class="cost__small" data-testid="cost-summary">{{ summary }}</p>
+} @if (view.breakdown; as parts) {
+<details class="cost__details" data-testid="cost-details">
+  <summary>
+    <tc-icon class="cost__closed" name="chevron-right" size="sm" />
+    <tc-icon class="cost__open" name="chevron-down" size="sm" />
+    {{ 'cost.details' | transloco }}
+  </summary>
+  <div class="cost__body">
+    @if (parts.notes.length > 0) {
+    <div class="cost__wide">
+      @for (note of parts.notes; track note) {
+      <p class="cost__small" data-testid="cost-note">{{ note }}</p>
+      }
+    </div>
+    }
+    <section data-testid="cost-stages">
+      <p class="cost__title tc-kicker" role="heading" [attr.aria-level]="headingLevel()">
+        {{ 'cost.stage.title' | transloco }}
+      </p>
+      <dl class="cost__rows">
+        @for (row of parts.stages; track row.key) {
+        <div class="cost__row" [attr.data-stage]="row.key">
+          <dt class="cost__name">{{ row.name }}</dt>
+          <dd class="cost__amount">{{ row.value }}</dd>
+          <dd class="cost__note">{{ row.note }}</dd>
+          @if (row.share !== null) {
+          <dd class="cost__bar" aria-hidden="true"><tc-meter [value]="row.share" [max]="1" /></dd>
+          }
+        </div>
+        }
+      </dl>
+      <p class="cost__small">{{ 'cost.stage.reworkHint' | transloco }}</p>
+      @if (parts.hasOther) {
+      <p class="cost__small">{{ 'cost.stage.otherHint' | transloco }}</p>
+      }
+    </section>
+    @if (parts.models.length > 0) {
+    <section data-testid="cost-models">
+      <p class="cost__title tc-kicker" role="heading" [attr.aria-level]="headingLevel()">
+        {{ 'cost.model.title' | transloco }}
+      </p>
+      <dl class="cost__rows">
+        @for (row of parts.models; track row.key) {
+        <div class="cost__row">
+          <dt class="cost__name" dir="auto">{{ row.name }}</dt>
+          <dd class="cost__amount">{{ row.value }}</dd>
+          <dd class="cost__note">{{ row.note }}</dd>
+          @if (row.share !== null) {
+          <dd class="cost__bar" aria-hidden="true"><tc-meter [value]="row.share" [max]="1" /></dd>
+          }
+        </div>
+        }
+      </dl>
+      @if (parts.modelNote; as note) {
+      <p class="cost__small">{{ note }}</p>
+      }
+    </section>
+    }
+    <section data-testid="cost-tokens">
+      <p class="cost__title tc-kicker" role="heading" [attr.aria-level]="headingLevel()">
+        {{ 'cost.tokens.title' | transloco }}
+      </p>
+      @if (parts.tokens.length > 0) {
+      <dl class="cost__rows">
+        @for (row of parts.tokens; track row.key) {
+        <div class="cost__row">
+          <dt class="cost__name">{{ row.name }}</dt>
+          <dd class="cost__amount">{{ row.value }}</dd>
+        </div>
+        }
+      </dl>
+      } @else {
+      <p class="cost__small">{{ 'cost.tokens.none' | transloco }}</p>
+      } @if (parts.tokenNote; as note) {
+      <p class="cost__small">{{ note }}</p>
+      }
+    </section>
+    @if (parts.limit; as limit) {
+    <section data-testid="cost-limit">
+      <p class="cost__title tc-kicker" role="heading" [attr.aria-level]="headingLevel()">
+        {{ 'cost.limit.title' | transloco }}
+      </p>
+      @if (limit.rows.length > 0) {
+      <dl class="cost__rows">
+        @for (row of limit.rows; track row.key) {
+        <div class="cost__row">
+          <dt class="cost__name" dir="auto">{{ row.name }}</dt>
+          <dd class="cost__amount"><tc-estimate-text [text]="row.value" /></dd>
+        </div>
+        }
+      </dl>
+      <p class="cost__small">{{ 'cost.limit.hint' | transloco }}</p>
+      } @if (limit.isPartial) {
+      <p class="cost__small">{{ 'cost.limit.unknownWhy' | transloco }}</p>
+      }
+    </section>
+    } @if (isSprint()) {
+    <section class="cost__wide" data-testid="cost-top">
+      @if (parts.topTasks.length > 0) {
+      <p class="cost__title tc-kicker" role="heading" [attr.aria-level]="headingLevel()">
+        {{ 'cost.sprint.top' | transloco }}
+      </p>
+      <ol class="cost__top">
+        @for (task of parts.topTasks; track task.number) {
+        <li>
+          <a class="cost__task" [routerLink]="taskLink(task)">
+            <span class="cost__key">{{ task.key }}</span>
+            <span class="cost__name" dir="auto">{{ task.title }}</span>
+            <span class="cost__amount">{{ task.value }}</span>
+          </a>
+        </li>
+        }
+      </ol>
+      }
+      <p class="cost__small">{{ 'cost.sprint.scope' | transloco }}</p>
+      <a
+        class="cost__analytics"
+        data-testid="cost-analytics"
+        [routerLink]="analyticsPath"
+        [queryParams]="{ range: 'sprint', project: slug() }"
+        >{{ 'cost.sprint.analytics' | transloco }}</a
+      >
+    </section>
+    }
+  </div>
+</details>
+} }

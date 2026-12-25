@@ -233,6 +233,8 @@ describe('SprintBoard', () => {
           /\/orchestration$/.test(request.url) ||
           request.url.startsWith('/api/v1/accounts')),
     );
+    // An owner's console board also reads the sprint's cost (#1562); the tests about it answer it themselves.
+    http.match((request) => request.url.endsWith('/cost'));
     http.verify();
     document.body.innerHTML = '';
   });
@@ -1509,6 +1511,55 @@ describe('SprintBoard', () => {
       http.expectOne((request) => request.url === itemsUrl(TC.slug)).flush({ items: [], next: null });
       return rendered;
     }
+
+    const COST = {
+      usd: 12.4,
+      jobs: 7,
+      missing: 0,
+      running: 0,
+      byFamily: { build: 12.4, check: 0 },
+      pricing: 'api',
+      detail: null,
+    };
+    /** The sprint's cost (#1562), read for the owner alone once the board is on screen. */
+    const answerCost = (cost: object): void =>
+      http.expectOne((request) => request.url === `/api/v1/projects/${TC.slug}/cost`).flush(cost);
+    const answerNoJobs = (): void =>
+      http
+        .expectOne(JOBS)
+        .flush({ jobs: [], nextCursor: null, runnerAvailability: 'ready', canRunNow: true });
+
+    it('shows the owner what the sprint cost, and nothing before its first run (#1562)', async () => {
+      const { root, settle } = await renderConsole();
+      answerNoJobs();
+      await answerRunners('owner');
+      await settle();
+      const request = http.expectOne((r) => r.url === `/api/v1/projects/${TC.slug}/cost`);
+      expect(request.request.params.get('sprint')).toBe('1');
+      expect(root.querySelector('[data-testid="sprint-cost"]')).toBeNull();
+      request.flush(COST);
+      await settle();
+      expect(root.querySelector('[data-testid="sprint-cost"]')?.textContent).toContain('7 запусков');
+    });
+
+    it('shows no cost line for a sprint without a run', async () => {
+      const { root, settle } = await renderConsole();
+      answerNoJobs();
+      await answerRunners('owner');
+      await settle();
+      answerCost({ ...COST, usd: 0, jobs: 0 });
+      await settle();
+      expect(root.querySelector('[data-testid="sprint-cost"]')).toBeNull();
+    });
+
+    it('never reads the sprint’s cost for a member', async () => {
+      const { root, settle } = await renderConsole();
+      answerNoJobs();
+      await answerRunners('member');
+      await settle();
+      http.expectNone((request) => request.url === `/api/v1/projects/${TC.slug}/cost`);
+      expect(root.querySelector('[data-testid="sprint-cost"]')).toBeNull();
+    });
 
     it('shows the job a runner holds with the runner by name and its events; the tile says it runs', async () => {
       const { root, settle } = await renderConsole();

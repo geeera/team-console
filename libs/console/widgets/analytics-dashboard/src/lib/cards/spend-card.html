@@ -21,6 +21,10 @@
   </button>
   } @if (cost(); as cost) { @if (moneyNote(); as note) {
   <p class="money-note" data-testid="analytics-money-note">{{ note }}</p>
+  } @if (cost.missingJobs > 0) {
+  <p class="money-note" data-testid="analytics-spend-missing">
+    {{ format().plural('analytics.spend.missing', cost.missingJobs) }}
+  </p>
   } @if (budgetLink(); as budget) {
   <a
     tc-button
@@ -39,6 +43,11 @@
       [caption]="format().translate('analytics.spend.chartTitle')"
       [columns]="tableColumns().spend"
       [rows]="spendTable()"
+    />
+    <tc-analytics-table
+      [caption]="format().translate('analytics.spend.byStage')"
+      [columns]="tableColumns().stage"
+      [rows]="stageTable()"
     />
     <tc-analytics-table
       [caption]="format().translate('analytics.spend.byModel')"
@@ -62,7 +71,7 @@
   <figure class="block">
     <figcaption>
       <h3 class="block__title">{{ format().translate('analytics.spend.byProject') }}</h3>
-      <p class="block__sub">{{ format().translate('analytics.spend.chartSub', { total: total() }) }}</p>
+      <p class="block__sub">{{ chartSub() }}</p>
       @if (srProjects(); as sr) {
       <p class="tc-sr-only">{{ sr }}</p>
       }
@@ -80,7 +89,7 @@
   <figure class="block">
     <figcaption>
       <h3 class="block__title">{{ format().translate('analytics.spend.chartTitle') }}</h3>
-      <p class="block__sub">{{ format().translate('analytics.spend.chartSub', { total: total() }) }}</p>
+      <p class="block__sub">{{ chartSub() }}</p>
       <p class="tc-sr-only">{{ srSpend() }}</p>
     </figcaption>
     <ul class="legend" aria-hidden="true">
@@ -103,6 +112,27 @@
   </figure>
   }
   <div class="split split--two">
+    <figure class="block block--wide" data-testid="analytics-spend-stages">
+      <figcaption>
+        <h3 class="block__title">{{ format().translate('analytics.spend.byStage') }}</h3>
+        @if (reworkSub(); as sub) {
+        <p class="block__sub">{{ sub }}</p>
+        } @if (srStages(); as sr) {
+        <p class="tc-sr-only">{{ sr }}</p>
+        }
+      </figcaption>
+      @if (stageRows().length > 0) {
+      <tc-ranked-bars
+        tone="plan"
+        [label]="format().translate('analytics.spend.byStage')"
+        [rows]="stageRows()"
+      />
+      } @else {
+      <p class="block__sub">{{ format().translate('analytics.spend.noStages') }}</p>
+      } @if (sharedNote(); as note) {
+      <p class="block__sub" data-testid="analytics-spend-shared">{{ note }}</p>
+      }
+    </figure>
     <figure class="block">
       <figcaption>
         <h3 class="block__title">{{ format().translate('analytics.spend.byModel') }}</h3>
@@ -120,6 +150,11 @@
       <figcaption>
         <h3 class="block__title">{{ format().translate('analytics.spend.costPerItem') }}</h3>
         <p class="block__sub">{{ format().translate('analytics.spend.costPerItemSub') }}</p>
+        @if (cost.partialPrs > 0) {
+        <p class="block__sub" data-testid="analytics-cost-partial">
+          {{ format().plural('analytics.spend.costPerItemMissing', cost.partialPrs) }}
+        </p>
+        }
       </figcaption>
       <p class="figure" data-testid="analytics-cost-per-item">{{ costPerItem() }}</p>
       @if (topItems().length > 0) {
@@ -131,13 +166,19 @@
           <a class="top__row" [routerLink]="link">
             <span class="top__key">{{ row.key }}</span>
             <span class="top__title" dir="auto">{{ row.title }}</span>
-            <span class="top__value">{{ row.value }}</span>
+            <span class="top__value"
+              >@if (row.value.spoken; as spoken) { <span aria-hidden="true">{{ row.value.text }}</span
+              ><span class="tc-sr-only">{{ spoken }}</span> } @else { {{ row.value.text }} }</span
+            >
           </a>
           } @else {
           <span class="top__row">
             <span class="top__key">{{ row.key }}</span>
             <span class="top__title" dir="auto">{{ row.title }}</span>
-            <span class="top__value">{{ row.value }}</span>
+            <span class="top__value"
+              >@if (row.value.spoken; as spoken) { <span aria-hidden="true">{{ row.value.text }}</span
+              ><span class="tc-sr-only">{{ spoken }}</span> } @else { {{ row.value.text }} }</span
+            >
           </span>
           }
         </li>

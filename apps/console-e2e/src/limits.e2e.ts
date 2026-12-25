@@ -163,8 +163,11 @@ test('Settings › Runners names the window and opens the runner’s card; the t
 
   await page.goto(`/p/${SLUG}/t/1`);
   const cost = page.getByTestId('task-cost');
-  await expect(cost.getByTestId('task-cost-value')).toHaveText(/^3,40\s\$$/);
-  await expect(cost.getByTestId('task-cost-pricing')).toHaveText(ru('cost.apiPrices'));
+  await expect(cost.getByTestId('cost-value')).toContainText(/3,40\s\$ по ценам API/);
+  // Jobs that ended before any weekly reading: their share is unknown, not zero (#1562).
+  await expect(cost.getByTestId('cost-second')).toHaveText(ru('cost.limit.unknown'));
+  await cost.getByText(ru('cost.details')).click();
+  await expect(cost.getByTestId('cost-stages')).toBeVisible();
   await expectAccessible(page, 'task cost');
 });
 

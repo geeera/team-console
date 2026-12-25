@@ -289,10 +289,50 @@ describe('AnalyticsDashboard', () => {
       expect(link?.getAttribute('href')).toBe('/settings/projects/team-console/team?focus=budget');
     });
 
+    it('shows the spend by stage with the rework share, and the shared spend apart (#1562)', async () => {
+      const { root } = await render();
+      const stages = text(root, '[data-testid="analytics-spend-stages"]');
+      expect(stages).toMatch(/На доработки — 21\s% расходов по задачам/);
+      expect(stages).toMatch(/Ещё 31,40\s\$ — общие расходы/);
+      expect(root.querySelector('[data-testid="analytics-spend-missing"]')).toBeNull();
+    });
+
+    it('reads a sum with unreported costs as a floor and an unreported cost as unknown, never as zero', async () => {
+      const { root } = await render('partial-cost');
+      expect(text(root, '[data-testid="analytics-spend-missing"]')).toContain('У 6 запусков нет данных');
+      expect(root.querySelector('[data-kpi="spend"] button')?.getAttribute('aria-label')).toMatch(
+        /не меньше 412\s\$/,
+      );
+      expect(text(root, '[data-testid="analytics-kpi-spend"]')).toMatch(/^≥ \d+\s\$$/);
+      expect(text(root, 'tc-spend-card .block__sub')).toMatch(/^не меньше 412\s\$/);
+      expect(text(root, '[data-testid="analytics-cost-partial"]')).toContain('У 2 PR');
+      const values = [...root.querySelectorAll('.top__value')];
+      expect(values[1]?.querySelector('[aria-hidden]')?.textContent).toMatch(/^≥ 21,02\s\$$/);
+      expect(values[1]?.querySelector('.tc-sr-only')?.textContent).toMatch(/^не меньше 21,02\s\$$/);
+      expect(values[4]?.querySelector('[aria-hidden]')?.textContent).toBe('—');
+      expect(values[4]?.querySelector('.tc-sr-only')?.textContent).toBe('стоимость неизвестна');
+    });
+
+    it('says the cost is unknown, never «0 $», when no job of the period reported one', async () => {
+      const { root } = await render('unknown-cost');
+      expect(text(root, 'tc-spend-card .block__sub')).toBe('стоимость неизвестна');
+      expect(text(root, '[data-kpi="spend"] .mon__value')).toContain('—');
+      expect(text(root, '[data-testid="analytics-spend-stages"]')).toContain('стоимость неизвестна');
+      expect(root.querySelector('tc-spend-card')?.textContent).not.toMatch(/не меньше 0/);
+    });
+
+    it('says a period had no task spend beside the shared one', async () => {
+      const { root } = await render('shared-only');
+      const stages = text(root, '[data-testid="analytics-spend-stages"]');
+      expect(stages).toContain('За период нет расходов по задачам');
+      expect(stages).not.toContain('На доработки');
+      expect(stages).toContain('общие расходы');
+    });
+
     it('tabulates spend by bucket, model and project', async () => {
       const { root } = await render('owner', (host) => host.tables.set(new Set(['spend'])));
       const tables = root.querySelectorAll('tc-spend-card table');
-      expect(tables).toHaveLength(4);
+      expect(tables).toHaveLength(5);
       expect(tables[0]?.querySelectorAll('tbody tr')).toHaveLength(5);
       expect(tables[0]?.querySelector('thead')?.textContent).toContain('Проверки');
     });

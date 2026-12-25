@@ -146,6 +146,13 @@
   </dl>
   @if (teamHintText(); as hint) {
   <p class="board__stat-hint" data-testid="team-hint">{{ hint }}</p>
+  } @if (showsCost()) {
+  <div class="board__cost" data-testid="sprint-cost">
+    <p class="board__cost-label tc-kicker" role="heading" aria-level="3">
+      {{ 'cost.sprintLabel' | transloco }}
+    </p>
+    <tc-cost-breakdown [slug]="project().slug" [headingLevel]="4" />
+  </div>
   }
 </section>
 } @if (!board.milestone && compact()) {

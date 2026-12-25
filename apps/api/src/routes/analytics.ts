@@ -66,14 +66,19 @@ async function scopeOf(c: Context, query: AnalyticsQuery): Promise<ProjectRow[] 
   return row === null ? projectNotFound(c) : [row];
 }
 
-/** The cache key of a read: every slug with its epoch, the `project` asked for, the range, the zone, the period's start. */
+/** Raised when `AnalyticsDto` gains a field: a console never gets an older shape out of the cache after a deploy. */
+const DTO_SHAPE = 2;
+
+/** The cache key of a read: the DTO's shape, every slug with its epoch, the `project` asked for, the range, the zone, the period's start. */
 async function cacheTypeOf(
   rows: readonly ProjectRow[],
   query: AnalyticsQuery,
   from: number,
 ): Promise<string> {
   const scope = rows.map((row) => `${row.slug}@${String(row.cache_epoch)}`).sort();
-  const digest = await sha256Hex(JSON.stringify([scope, query.project, query.range, query.timezone, from]));
+  const digest = await sha256Hex(
+    JSON.stringify([DTO_SHAPE, scope, query.project, query.range, query.timezone, from]),
+  );
   return `analytics-${digest.slice(0, 32)}`;
 }
 
