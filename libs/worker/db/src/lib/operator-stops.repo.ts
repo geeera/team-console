@@ -3,7 +3,7 @@
  * without a deploy. Read-only here on purpose: the operator writes a row with `wrangler d1 execute`, and no Worker
  * code inserts, updates or deletes one (`tools/workspace-checks/src/actions-setup-kill-switch.spec.ts`), so nothing a request can reach lifts a stop.
  */
-export const OPERATOR_STOPS = ['actions-setup-write'] as const;
+export const OPERATOR_STOPS = ['actions-setup-write', 'job-push-token'] as const;
 export type OperatorStop = (typeof OPERATOR_STOPS)[number];
 
 export class OperatorStopsRepo {

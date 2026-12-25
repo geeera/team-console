@@ -14,10 +14,12 @@ import type { RepoName } from './repo-name';
 import {
   SCOPED_MINT_PERMISSIONS,
   SCOPED_REVOKE_FAILURE,
+  JOB_PUSH_SCOPED_KINDS,
   SWITCHED_SCOPED_KINDS,
   ScopedInstallationToken,
   assertScopedTarget,
   scopedMintFailureOf,
+  jobPushDisabledError,
   setupWriteDisabledError,
   type ScopedMintAudit,
   type ScopedMintFacts,
@@ -92,6 +94,11 @@ export interface GitHubAppAuthOptions {
    * it from `ALLOW_ACTIONS_SETUP_WRITE`); off, that mint is refused with 503 `github-write-disabled` before any request.
    */
   readonly setupWrite?: 'enabled' | 'disabled';
+  /**
+   * #1371 switch: whether the `job-push` mint may run at all. Off unless set to `enabled` (the api Worker sets it from
+   * `ALLOW_JOB_PUSH_TOKENS`); off, that mint is refused with 503 `github-job-push-disabled` before any request.
+   */
+  readonly jobPush?: 'enabled' | 'disabled';
 }
 
 interface CachedToken {
@@ -389,6 +396,7 @@ export class GitHubAppAuth {
   private readonly transportOptions: GitHubTransportOptions;
   private readonly logger: Logger;
   private readonly setupWrite: 'enabled' | 'disabled';
+  private readonly jobPush: 'enabled' | 'disabled';
   private signingKey: CryptoKey | undefined;
   private readonly tokens = new Map<string, CachedToken>();
   /** Concurrent requests for one token share a mint instead of each spending two subrequests. */
@@ -404,6 +412,7 @@ export class GitHubAppAuth {
       options.deadlineSignal === undefined ? {} : { deadlineSignal: options.deadlineSignal };
     this.logger = options.logger ?? createLogger({ component: 'github-app-auth' });
     this.setupWrite = options.setupWrite ?? 'disabled';
+    this.jobPush = options.jobPush ?? 'disabled';
   }
 
   /** Every GitHub call this instance makes, with its (possibly test-shortened) deadline signal. */
@@ -664,7 +673,8 @@ export class GitHubAppAuth {
    * - `target` is the project row's installation and repository ids, never request input.
    * - GitHub's answer is judged like `mintForRepo`'s; a wider or other scope is revoked and refused (502, GitHub's
    *   2xx status).
-   * - Errors: 503 `github-write-disabled` for `workflow-pr` while the kill switch is off; a `GitHubError` with
+   * - Errors: 503 `github-write-disabled` for `workflow-pr` while the kill switch is off, 503
+   *   `github-job-push-disabled` for `job-push` while its switch is off (#1371); a `GitHubError` with
    *   `githubStatus` 422 when the installer has not accepted the permission (the readiness check reads that as
    *   `unknown`, never ok); GitHub's other failures as `mapGitHubResponse` maps them.
    * - `audit` hears `attempted` before the request, then `minted` or `failed`.
@@ -685,13 +695,16 @@ export class GitHubAppAuth {
       repositoryId: target.repositoryId,
     };
     await audit({ ...facts, outcome: 'attempted' });
-    let bearer: string;
+    let minted: CachedToken;
     try {
       if (SWITCHED_SCOPED_KINDS.has(kind) && this.setupWrite !== 'enabled') {
         throw setupWriteDisabledError();
       }
+      if (JOB_PUSH_SCOPED_KINDS.has(kind) && this.jobPush !== 'enabled') {
+        throw jobPushDisabledError();
+      }
       const permissions = SCOPED_MINT_PERMISSIONS[kind];
-      const minted = await this.mint(
+      minted = await this.mint(
         target.installationId,
         { repository_ids: [target.repositoryId], permissions },
         {
@@ -702,12 +715,17 @@ export class GitHubAppAuth {
           toleratesMetadata: true,
         },
       );
-      bearer = minted.token;
     } catch (error: unknown) {
       await this.auditFailure(audit, facts, error);
       throw error;
     }
-    const token = new ScopedInstallationToken(kind, target.installationId, target.repositoryId, bearer);
+    const token = new ScopedInstallationToken(
+      kind,
+      target.installationId,
+      target.repositoryId,
+      minted.token,
+      minted.expiresAt,
+    );
     try {
       await audit({ ...facts, outcome: 'minted' });
     } catch (error: unknown) {

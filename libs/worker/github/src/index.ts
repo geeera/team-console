@@ -41,8 +41,10 @@ export type {
 export {
   ACTIONS_DISPATCH_PERMISSIONS,
   ENVIRONMENT_READ_PERMISSIONS,
+  JOB_PUSH_PERMISSIONS,
   SCOPED_MINT_KINDS,
   WORKFLOW_PR_PERMISSIONS,
+  scopedMintFailureOf,
 } from './lib/scoped-mint';
 export type {
   ScopedInstallationToken,
