@@ -98,6 +98,8 @@ export function mount(root, state) {
   const narrow = () => app.clientWidth < 900;
   const wide = () => app.clientWidth >= 1500;
   const roomy = () => app.clientWidth >= 1000;
+  /** Room for the list of changes beside the picture without shrinking it below reading size. */
+  const beside = () => app.clientWidth >= 1200;
   const scale = () => app.getBoundingClientRect().width / app.offsetWidth || 1;
   const say = (text) => { sayEl.textContent = ''; later(() => { sayEl.textContent = text; }, 30); };
 
@@ -645,7 +647,7 @@ export function mount(root, state) {
     return `<div class="dv-tools">${was ? seg('mode', [['was', 'Было'], ['now', 'Стало'], ...(narrow() ? [] : [['side', 'Рядом']])], mode === 'side' && narrow() ? 'now' : mode, 'Сравнение') : `<p class="newscreen">${s === 'working' ? 'Новый экран в работе' : 'Новый экран'}: сравнивать не с чем</p>`}${diff}
       <span class="push"></span>${devsOf(d).length > 1 ? seg('dev', [['mac', 'Mac', 'mac'], ['phone', 'iPhone', 'phone'], ...(wide() && !side ? [['both', 'Оба']] : [])], side && dev === 'both' ? 'mac' : dev, 'Устройство') : `<p class="newscreen">Только ${DEV[dev]}</p>`}
       ${narrow() ? '' : `<button type="button" class="btn icon" data-act="keys" aria-expanded="${ui.keys}" aria-label="Клавиши" title="Клавиши (?)">${icon('help')}</button>${ui.keys ? keysHelp(d) : ''}<button type="button" class="btn icon" data-act="zoom" aria-pressed="${ui.zoom}" aria-label="${ui.zoom ? 'Вернуть список' : 'Крупно, без списка'}" title="${ui.zoom ? 'Вернуть список (Z)' : 'Крупно (Z)'}">${icon(ui.zoom ? 'close' : 'zoom')}</button>`}</div>
-      <div class="dv-stage ${shape}${!narrow() && d.changes.length ? ' listed' : ''}" data-mode="${mode === 'was' ? 'was' : 'now'}"${narrow() && dev === 'mac' ? ' data-scroll-x' : ''}>${figs}${!narrow() && d.changes.length ? changesList(d) : ''}</div>`;
+      <div class="dv-stage ${shape}${beside() && d.changes.length ? ' listed' : ''}" data-mode="${mode === 'was' ? 'was' : 'now'}"${narrow() && dev === 'mac' ? ' data-scroll-x' : ''}>${figs}${beside() && d.changes.length ? changesList(d) : ''}</div>`;
   }
   function designBar(d) {
     const s = dState(d); const q = questions.find((x) => x.design === d.key);
@@ -676,7 +678,7 @@ export function mount(root, state) {
       <header class="dv-h"><p class="kicker">${(narrow() ? kick.slice(0, 2) : kick).map(esc).join(' · ')}</p><h1 tabindex="-1">${esc(d.title)}</h1></header>
       ${stage(d)}
       <div class="dv-info">${narrow() && s === 'waits' && !ui.answered.has(d.issue) ? `<p class="advice">${icon('advice')}<span><strong>Команда советует.</strong> ${esc(advised.advice ?? 'Утвердить.')}${advised.cost ? ` Если утвердите: ${esc(lower(advised.cost))}.` : ''}</span></p>` : ''}<section><h2>Зачем</h2><p>${esc(d.why)}</p></section>
-        ${d.changes.length && (narrow() || !devsOf(d).length) ? changesList(d) : ''}
+        ${d.changes.length && (!beside() || !devsOf(d).length) ? changesList(d) : ''}
         ${notes.length ? `<section><h2>Заметки</h2><ul class="notes">${notes.map((n) => `<li><strong>${esc(n.who)}.</strong> ${esc(n.text)}</li>`).join('')}</ul></section>` : ''}</div>
     </article></div><footer class="act" data-bar>${designBar(d)}</footer>`;
   }
@@ -1280,7 +1282,7 @@ export function mount(root, state) {
   app.addEventListener('scroll', onScroll, true);
 
   // Repaint when the width crosses a layout step, because the markup differs there; otherwise only refit what is measured.
-  const step = () => (narrow() ? 0 : wide() ? 3 : roomy() ? 2 : 1);
+  const step = () => (narrow() ? 0 : wide() ? 4 : beside() ? 3 : roomy() ? 2 : 1);
   let lastStep = step(); let lastWidth = app.clientWidth;
   const watch = new ResizeObserver(() => {
     const s = step(); const w = app.clientWidth;

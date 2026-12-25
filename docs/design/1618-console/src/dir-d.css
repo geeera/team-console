@@ -667,7 +667,8 @@ h2 + .sub { margin-top: 10px; }
 .changes li.hot { background: var(--accent-soft); color: var(--ink); }
 .notes strong { color: var(--ink); }
 .app[data-zoom] .dv-h, .app[data-zoom] .dv-info { display: none; }
-.dv-tools { position: relative; display: flex; align-items: center; gap: 8px; margin-top: 10px; min-height: 44px; }
+@container pane (max-width: 700px) { .dv-tools .seg .ic { display: none; } .dv-tools .seg button { padding: 0 10px; } .dv-tools { gap: 6px; } .dv-tools [data-act='keys'] { display: none; } }
+.dv-tools { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; min-height: 44px; }
 .app[data-zoom] .dv-tools { margin-top: 0; }
 .newscreen { color: var(--ink-2); }
 .dv > .dv-stage { container-type: size; display: flex; align-items: flex-start; gap: 28px; margin-top: 8px; min-height: 400px; flex: 0 1 calc((100cqi - 2 * var(--pad) - var(--side)) * 2 + 30px); }
@@ -722,7 +723,7 @@ h2 + .sub { margin-top: 10px; }
 .note-act { display: flex; justify-content: flex-end; gap: 8px; }
 
 /* A narrow page stacks the bar: the advice above, the buttons on one line at the right. */
-@container pane (max-width: 760px) {
+@container pane (max-width: 900px) {
   .act { flex-wrap: wrap; justify-content: flex-end; }
   .act .advice { flex: 1 1 100%; }
   .act .push { display: none; }
@@ -772,6 +773,11 @@ h2 + .sub { margin-top: 10px; }
   .digest-cols { gap: 32px; }
   .state { margin-top: 32px; }
   .page-h { flex-wrap: wrap; }
+  .page-h > div { flex-basis: 100%; }
+  .board .page-h > div { flex-basis: 0; }
+  .wake.bad { flex-wrap: wrap; }
+  .wake.bad p { flex: 1 1 calc(100% - 40px); }
+  .wake.bad .btn { margin: 0 0 0 20px; }
   .act { flex-wrap: wrap; min-height: 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); gap: 6px; }
   .act .btn.main { flex: 1; }
   .act .btn { padding: 0 12px; }
