@@ -69,6 +69,8 @@ export interface ChatJobRef {
   readonly id: string;
   readonly state: JobState;
   readonly createdAt: string;
+  /** `metrics.reason` as the runner sent it: data to match against a closed list, never to show. */
+  readonly reason: string | null;
 }
 
 export interface ChatPageQuery {
@@ -329,11 +331,16 @@ export class ChatMessagesRepo {
   async lastChatJobOf(projectSlug: string): Promise<ChatJobRef | null> {
     const row = await this.db
       .prepare(
-        `SELECT id, state, created_at FROM jobs WHERE project_slug = ?1 AND kind = 'chat' ORDER BY id DESC LIMIT 1`,
+        `SELECT id, state, created_at,
+           CASE WHEN json_valid(result) AND json_type(result, '$.metrics.reason') = 'text'
+             THEN json_extract(result, '$.metrics.reason') END AS reason
+         FROM jobs WHERE project_slug = ?1 AND kind = 'chat' ORDER BY id DESC LIMIT 1`,
       )
       .bind(projectSlug)
-      .first<{ id: string; state: JobState; created_at: string }>();
-    return row === null ? null : { id: row.id, state: row.state, createdAt: row.created_at };
+      .first<{ id: string; state: JobState; created_at: string; reason: string | null }>();
+    return row === null
+      ? null
+      : { id: row.id, state: row.state, createdAt: row.created_at, reason: row.reason };
   }
 
   /** The oldest owner message waiting for a reply, or `null` when nothing waits. */

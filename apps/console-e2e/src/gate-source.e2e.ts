@@ -3,7 +3,7 @@ import { OWNER_ACCOUNT_ID } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { seedConsoleProjects } from './support/console-project';
-import { expectAccessibleInPult, startOnPaperDesk } from './support/skin';
+import { startOnPaperDesk, turnOnPult } from './support/skin';
 import type { Stack } from './support/stack';
 import { seedSessionMember, signIn } from './support/session-owners';
 import { localD1, sqlText } from './support/tracker-seed';
@@ -268,6 +268,9 @@ test('a pull request’s page shows the gate, the shadow compare and the verdict
     'href',
     `https://github.com/geeera/${SLUG}/pull/${String(PR)}`,
   );
+  // #1556: the readiness card says it in words first; the gate's own card sits in the developer details.
+  await expect(page.getByTestId('readiness-status')).toHaveText(ru('gate.readiness.not-ready.status'));
+  await page.getByTestId('pr-dev-details').locator('summary').click();
   const gate = page.getByTestId('gate-card');
   await expect(gate.getByTestId('gate-source')).toHaveText(ru('gate.source.github'));
   await expect(gate.getByTestId('gate-shadow')).toContainText('verdicts');
@@ -284,9 +287,15 @@ test('a pull request’s page shows the gate, the shadow compare and the verdict
 
   // #1183: «Пульт» stamps the approval in ink and leads every role row with its glyph; Paper Desk keeps the chip.
   await expect(verdicts.getByTestId('verdict-seal')).toBeHidden();
-  await expectAccessibleInPult(page, 'Pull request gate and verdicts', () =>
-    verdicts.getByTestId('verdict-seal'),
-  );
+  // The reload closes the developer details again: open them before axe looks at the verdicts in each scheme.
+  await turnOnPult(page);
+  await page.getByTestId('pr-dev-details').locator('summary').click();
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme);
+    await expect(verdicts.getByTestId('verdict-seal')).toBeVisible();
+    await expectAccessible(page, `Pull request gate and verdicts, «Пульт» ${colorScheme}`);
+  }
   await expect(verdicts.getByTestId('verdict-seal')).toHaveText(ru('gate.verdicts.approved'));
   await expect(verdicts.getByTestId('verdict-value')).toBeHidden();
   await expect(gate.getByTestId('gate-requirements').locator('tc-team-glyph')).toHaveCount(3);

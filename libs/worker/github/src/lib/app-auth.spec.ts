@@ -897,6 +897,35 @@ describe('readInstallationPermissions', () => {
   });
 });
 
+describe('appBotLogin (#1556)', () => {
+  it('reads GET /app with the app JWT once and answers <slug>[bot] after that without a request', async () => {
+    const github = scriptedGitHub(() => json(200, { id: 1, slug: 'team-console-dev' }));
+    const auth = new GitHubAppAuth({ appId: APP_ID, privateKeyPem: key.pem }, { fetch: github.fetch });
+    expect(auth.hasAppBotLogin()).toBe(false);
+    await expect(auth.appBotLogin()).resolves.toBe('team-console-dev[bot]');
+    await expect(auth.appBotLogin()).resolves.toBe('team-console-dev[bot]');
+    expect(auth.hasAppBotLogin()).toBe(true);
+    expect(github.calls.map((call) => new URL(call.url).pathname)).toEqual(['/app']);
+    const decoded = await decodeJwt(
+      github.calls[0]?.headers.get('authorization')?.replace(/^Bearer /, '') ?? '',
+      key.publicKey,
+    );
+    expect(decoded.claims['iss']).toBe(APP_ID);
+  });
+
+  it.each([
+    [200, { id: 1, slug: 'Bad Slug' }, 'github-unexpected'],
+    [200, { id: 1 }, 'github-unexpected'],
+    [404, { message: 'Integration not found' }, 'github-auth'],
+    [503, { message: 'unavailable' }, 'github-unavailable'],
+  ] as const)('refuses an answer it cannot use (%s %j) and remembers nothing', async (status, body, type) => {
+    const github = scriptedGitHub(() => json(status, body));
+    const auth = new GitHubAppAuth({ appId: APP_ID, privateKeyPem: key.pem }, { fetch: github.fetch });
+    expect((await rejection(auth.appBotLogin())).problem.type).toBe(type);
+    expect(auth.hasAppBotLogin()).toBe(false);
+  });
+});
+
 describe('a read mint the installation refuses for a permission it has not accepted (#792)', () => {
   const SETTINGS = `https://github.com/settings/installations/${String(INSTALLATION_ID)}`;
   const WITHOUT_CHECKS = Object.fromEntries(

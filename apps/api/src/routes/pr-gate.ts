@@ -30,18 +30,28 @@ import {
   type VerdictRecord,
 } from '@worker/db';
 import {
-  composeGate,
+  coded,
   itemRefs,
+  judgeGate,
   linkedItemReasons,
   namesItem,
   type GateRole,
+  type MissingReason,
+  type SecurityReason,
   type VerdictMap,
   type VerdictState,
 } from '@worker/gate';
 import type { RepoName } from '@worker/github';
 import { VcsError, type RepoRef, type VcsAdapter } from '@worker/vcs';
 import { GitHubVcsAdapter } from '@worker/vcs-github';
-import { trackerAccess, trackerProjectOfContext } from '../auth/tracker-access.middleware';
+import {
+  policyActorOfContext,
+  trackerAccess,
+  trackerProjectOfContext,
+} from '../auth/tracker-access.middleware';
+import { changedPathsOf } from '../gate/changed-files';
+import { gateDtoOf } from '../gate/gate-dto';
+import { judgeGitHubPullRequest } from '../gate/github-judgement';
 import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
 import { jsonBody } from '../json-body';
@@ -54,20 +64,19 @@ import { keyPrefixOf, trackerWriteRefusal } from '../tracker/context';
 import { labelsOf } from '../tracker/dto';
 import { SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
 import { jobAuditOf } from './jobs';
-import { pullRequestNumberOf } from './pull-requests';
+import { freshOf, pullRequestNumberOf } from './pull-requests';
 
 type Context = WorkerContext<ApiEnv>;
 
 const P = '/api/v1/projects/:slug';
 
 /**
- * Subrequests of one gate read, cold isolate: token 2 + the repository by id 1 + `project.yml` on the base branch 1 +
- * one page of changed files 1 + the head's CI 1 only when the mirror's is stale or unknown. D1: the pull request with
- * the project's gate source, the current team config, the linked items, the newest verdict per role — 4 queries.
+ * Subrequests of one console-tracker gate read, cold isolate: token 2 + the repository by id 1 + `project.yml` on the
+ * base branch 1 + one page of changed files 1 + the head's CI 1 only when the mirror's is stale or unknown. D1: the
+ * pull request with the project's gate source, the current team config, the linked items, the newest verdict per
+ * role — 4 queries. The GitHub-tracker judgement has its own, `GITHUB_GATE_BUDGET`.
  */
 export const GATE_READ_BUDGET = 6;
-/** One page of changed files; a longer list is judged fail-closed (the rest taken for code, SECURITY required). */
-const CHANGED_FILES_PAGE = 100;
 /** Linked items read in one page; more than this is judged fail-closed. */
 const LINKED_ITEMS_PAGE = 100;
 
@@ -128,7 +137,7 @@ interface ProviderReads {
   readonly baseProjectYml: string;
   readonly paths: readonly string[];
   readonly unlistedFiles?: string;
-  readonly unknownReasons: readonly string[];
+  readonly unknownReasons: readonly SecurityReason[];
   readonly ci: GateCiDto['state'];
 }
 
@@ -137,7 +146,7 @@ async function providerReads(
   ref: RepoRef,
   target: PullRequestGateTarget,
 ): Promise<ProviderReads> {
-  const unknownReasons: string[] = [];
+  const unknownReasons: SecurityReason[] = [];
   let baseProjectYml = '';
   try {
     // The base branch, never the head: a PR cannot drop its own `security_paths` by editing them.
@@ -149,7 +158,10 @@ async function providerReads(
     );
     if (file === 'too-large' || (file !== 'not-found' && file.text === null)) {
       unknownReasons.push(
-        `project.yml on the base branch ${target.baseRef} cannot be read (${file === 'too-large' ? 'too large' : 'not UTF-8'}): review required`,
+        coded(
+          'security-paths-unreadable',
+          `project.yml on the base branch ${target.baseRef} cannot be read (${file === 'too-large' ? 'too large' : 'not UTF-8'}): review required`,
+        ),
       );
     } else if (file !== 'not-found') {
       baseProjectYml = file.text ?? '';
@@ -159,29 +171,15 @@ async function providerReads(
       throw error;
     }
     unknownReasons.push(
-      `security_paths could not be read from project.yml on the base branch ${target.baseRef} (${error.kind}): review required`,
+      coded(
+        'security-paths-unreadable',
+        `security_paths could not be read from project.yml on the base branch ${target.baseRef} (${error.kind}): review required`,
+      ),
     );
   }
 
-  const paths: string[] = [];
-  let unlistedFiles: string | undefined;
-  try {
-    const page = await vcs.pullRequests.files(ref, target.number, { page: 1, perPage: CHANGED_FILES_PAGE });
-    for (const file of page.items) {
-      // A renamed file's old path too: moving code out of auth/ is still auth work.
-      paths.push(file.path, ...(file.previousPath === null ? [] : [file.previousPath]));
-    }
-    if (page.nextPage !== null) {
-      unlistedFiles = `the console reads only the first ${String(CHANGED_FILES_PAGE)} changed files`;
-      unknownReasons.push(`${unlistedFiles}: review required`);
-    }
-  } catch (error: unknown) {
-    if (!(error instanceof VcsError)) {
-      throw error;
-    }
-    unlistedFiles = `the changed files could not be read (${error.kind})`;
-    unknownReasons.push(`${unlistedFiles}: review required`);
-  }
+  const files = await changedPathsOf(vcs, ref, target.number);
+  unknownReasons.push(...files.reasons);
 
   let ci = GATE_CI_OF[target.ciState];
   if (target.ciStale || target.ciState === 'unknown') {
@@ -196,31 +194,39 @@ async function providerReads(
   }
   return {
     baseProjectYml,
-    paths,
-    ...(unlistedFiles === undefined ? {} : { unlistedFiles }),
+    paths: files.paths,
+    ...(files.unlistedFiles === undefined ? {} : { unlistedFiles: files.unlistedFiles }),
     unknownReasons,
     ci,
   };
 }
 
 /** What blocks the merge besides CI and the verdicts. */
-function blockersOf(target: PullRequestGateTarget, linkedKeys: readonly string[]): string[] {
-  const blockers: string[] = [];
+function blockersOf(target: PullRequestGateTarget, linkedKeys: readonly string[]): MissingReason[] {
+  const blockers: MissingReason[] = [];
   if (target.state !== 'open') {
-    blockers.push(`pull request: ${target.state}`);
+    blockers.push(
+      coded(target.state === 'merged' ? 'pr-merged' : 'pr-closed', `pull request: ${target.state}`),
+    );
   }
   if (target.headFork === true) {
-    blockers.push('fork head');
+    blockers.push(coded('fork-head', 'fork head'));
   } else if (target.headFork === null) {
     blockers.push(
-      `head repository unknown: read the pull request again (prs/${String(target.number)}?fresh=1)`,
+      coded(
+        'head-repository-unknown',
+        `head repository unknown: read the pull request again (prs/${String(target.number)}?fresh=1)`,
+      ),
     );
   }
   // #537 item 2: a head branch renamed away from its item no longer says which item it is for.
   const refs = itemRefs(target.headRef, '', '', true);
   if (linkedKeys.length > 0 && !linkedKeys.some((key) => namesItem(refs, key))) {
     blockers.push(
-      `head branch ${target.headRef} names no linked item (${linkedKeys.slice(0, 3).join(', ')})`,
+      coded(
+        'branch-names-no-item',
+        `head branch ${target.headRef} names no linked item (${linkedKeys.slice(0, 3).join(', ')})`,
+      ),
     );
   }
   return blockers;
@@ -231,6 +237,12 @@ async function adapterOf(github: ApiGitHub, env: ApiEnv, repo: RepoName): Promis
   return new GitHubVcsAdapter(await budget.connectionFor(await github.connect(env), repo));
 }
 
+/**
+ * One judgement for both trackers (#1556 S1.1), `judgeGate` underneath: a console-tracker project from D1 and the
+ * console's policy, a project still on GitHub Issues live from GitHub. A job reading a GitHub-tracker project keeps
+ * the 409 `tracker-not-cut-over` the plugin's `pr gate` reads as "judge it yourself" (its contract fixture): the
+ * plugin must not take this judgement for its shadow before it knows the new answer.
+ */
 async function readGate(c: Context, github: ApiGitHub, owners: OwnerConnectionSource): Promise<Response> {
   const number = pullRequestNumberOf(c);
   if (number instanceof Response) {
@@ -240,9 +252,63 @@ async function readGate(c: Context, github: ApiGitHub, owners: OwnerConnectionSo
   const notCutOver = trackerWriteRefusal(c, trackerProjectOf(project), {
     detail: 'The console judges merges once the project has moved to the console',
   });
-  if (notCutOver !== null) {
+  if (notCutOver === null) {
+    return readConsoleGate(c, github, owners, number);
+  }
+  if (policyActorOfContext(c).kind === 'job') {
     return notCutOver;
   }
+  return readGitHubGate(c, github, owners, number);
+}
+
+async function readGitHubGate(
+  c: Context,
+  github: ApiGitHub,
+  owners: OwnerConnectionSource,
+  number: number,
+): Promise<Response> {
+  const fresh = freshOf(c);
+  if (fresh instanceof Response) {
+    return fresh;
+  }
+  const project = trackerProjectOfContext(c);
+  const repo = repoOf(c, project);
+  if (repo instanceof Response) {
+    return repo;
+  }
+  const repoId = await repoIdOf(c, github, owners, project, repo);
+  if (repoId instanceof Response) {
+    return repoId;
+  }
+  const outcome = await judgeGitHubPullRequest({
+    github,
+    env: c.env,
+    project,
+    repo,
+    repoId,
+    number,
+    fresh,
+    now: () => github.now(),
+  });
+  if (outcome.kind === 'not-found') {
+    return problem(c, {
+      type: 'pull-request-not-found',
+      title: 'Not found',
+      status: 404,
+      detail: 'GitHub has no such pull request in this repository',
+    });
+  }
+  c.header('Cache-Control', 'no-store');
+  return c.json(outcome.dto);
+}
+
+async function readConsoleGate(
+  c: Context,
+  github: ApiGitHub,
+  owners: OwnerConnectionSource,
+  number: number,
+): Promise<Response> {
+  const project = trackerProjectOfContext(c);
   const target = await new PullRequestsRepo(c.env.DB).gateTargetOf(project.slug, number);
   if (target === null) {
     return problem(c, {
@@ -282,14 +348,19 @@ async function readGate(c: Context, github: ApiGitHub, owners: OwnerConnectionSo
 
   const prefix = keyPrefixOf(trackerProjectOf(project));
   const linkedKeys = linked.items.map((item) => `${prefix}-${String(item.number)}`);
-  const unknownReasons = [
+  const unknownReasons: SecurityReason[] = [
     ...linkedItemReasons(number, linked.items.length),
     ...(linked.next === null
       ? []
-      : [`PR #${String(number)} is linked to more than ${String(LINKED_ITEMS_PAGE)} items: review required`]),
+      : [
+          coded(
+            'links-too-many',
+            `PR #${String(number)} is linked to more than ${String(LINKED_ITEMS_PAGE)} items: review required`,
+          ),
+        ]),
     ...reads.unknownReasons,
   ];
-  const report = composeGate(
+  const judged = judgeGate(
     {
       number,
       base: target.baseRef,
@@ -307,20 +378,18 @@ async function readGate(c: Context, github: ApiGitHub, owners: OwnerConnectionSo
     },
     'the console gate',
   );
-  const body: GateDto = {
-    passed: report.passed,
-    required: report.required,
-    verdicts: report.verdicts,
-    missing: report.missing,
-    why: report.why ?? null,
-    policy: report.policy ?? null,
-    ci: { state: reads.ci },
+  const body: GateDto = gateDtoOf(judged, {
+    ci: reads.ci,
     base: target.baseRef,
-    head_sha: target.headSha,
-    security_reasons: report.security_reasons,
+    headSha: target.headSha,
     source: 'console',
-    gate_source: target.gateSource,
-  };
+    gateSource: target.gateSource,
+    // The mirror keeps no mergeability, and this gate has never judged it: the console tracker's answer is unchanged.
+    mergeable: 'unknown',
+    draft: target.draft,
+    baseSha: null,
+    judgedAt: new Date(github.now()).toISOString(),
+  });
   c.header('Cache-Control', 'no-store');
   return c.json(body);
 }

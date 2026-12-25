@@ -70,6 +70,7 @@
     "typing": "O PM está digitando",
     "paused": "{{name}} está em pausa. A equipe não está trabalhando; suas mensagens ficam na espera.",
     "noAnswer": "O PM não respondeu. A mensagem foi salva — tente novamente.",
+    "consoleBlocked": "O PM não conseguiu responder: suas solicitações chegaram a uma página de login em vez do console. Libere /api/v1/runner/* sem login na proteção do console (por exemplo, Cloudflare Access) e tente novamente. A mensagem foi salva.",
     "sent": "Enviada",
     "notSent": "Não enviada. Tentar de novo",
     "emptyTitle": "Nada aqui ainda",
@@ -4509,7 +4510,11 @@
         "open": "Aberto",
         "merged": "Mesclado",
         "closed": "Fechado"
-      }
+      },
+      "into": "para {{base}}",
+      "checkedAt": "verificado às {{time}}",
+      "refresh": "Atualizar",
+      "devDetails": "Detalhes para desenvolvedores"
     },
     "switch": {
       "title": "Fonte do gate",
@@ -4562,6 +4567,98 @@
         "error": "Não foi possível mudar a fonte do gate. Tente de novo.",
         "offline": "Sem conexão. A fonte do gate não mudou."
       }
+    },
+    "readiness": {
+      "title": "Pronto para mesclar?",
+      "loading": "Verificando se está pronto",
+      "chip": {
+        "ready": "Pronto",
+        "not-ready": "Não pronto",
+        "ci-running": "Verificações",
+        "unchecked": "Desconhecido",
+        "conflict": "Não pronto",
+        "draft": "Rascunho",
+        "fork": "Fork",
+        "merged": "Mesclado",
+        "closed": "Fechado"
+      },
+      "ready": {
+        "status": "Pode ser mesclado.",
+        "body": "As verificações passaram e a revisão aprovou a versão mais recente."
+      },
+      "not-ready": {
+        "status": "Ainda não pode ser mesclado.",
+        "body": "O que falta:"
+      },
+      "ci-running": {
+        "status": "As verificações automáticas estão em andamento.",
+        "body": "Normalmente 5–10 minutos. Vamos atualizar sozinhos.",
+        "over": "Toque em “Atualizar” para verificar de novo."
+      },
+      "unchecked": {
+        "status": "Não foi possível verificar se está pronto.",
+        "body": "O GitHub não respondeu ou as configurações do projeto não puderam ser lidas. Não é possível mesclar até a verificação funcionar."
+      },
+      "conflict": {
+        "status": "Este PR tem conflitos com {{base}}.",
+        "body": "O desenvolvedor precisa atualizar a branch; o console não consegue corrigir isso."
+      },
+      "draft": {
+        "status": "Este é um rascunho.",
+        "body": "Pode ser mesclado quando o autor marcar o PR como pronto."
+      },
+      "fork": {
+        "status": "Este PR vem de um fork.",
+        "body": "PRs de fork só são mesclados no GitHub."
+      },
+      "merged": {
+        "status": "Este PR já foi mesclado."
+      },
+      "closed": {
+        "status": "Este PR foi fechado sem mesclar."
+      },
+      "reason": {
+        "qa-none": "Os testes ainda não foram feitos. A equipe vai iniciá-los.",
+        "qa-changes": "Os testes encontraram problemas. O desenvolvedor vai corrigi-los e o PR será testado de novo.",
+        "qa-older": "Uma versão anterior passou nos testes. A nova será verificada de novo automaticamente.",
+        "review-none": "A revisão de código ainda não foi feita. A equipe vai iniciá-la.",
+        "review-changes": "A revisão pediu mudanças. O desenvolvedor vai fazê-las e haverá nova revisão.",
+        "review-older": "A revisão aprovou uma versão anterior. A nova será verificada de novo automaticamente.",
+        "security-none": "É preciso uma verificação de segurança: o PR muda acessos ou dependências. A equipe vai iniciá-la.",
+        "security-changes": "A verificação de segurança pediu mudanças. O desenvolvedor vai fazê-las e ela será repetida.",
+        "security-older": "Uma versão anterior passou na verificação de segurança. A nova será verificada de novo automaticamente.",
+        "ci-fail": "As verificações automáticas falharam. O desenvolvedor vai corrigir; detalhes no GitHub.",
+        "ci-pending": "As verificações automáticas ainda estão em andamento.",
+        "ci-unknown": "Não foi possível ler o resultado das verificações automáticas. Toque em “Atualizar” um pouco mais tarde.",
+        "no-item": "Este PR não está vinculado a nenhuma tarefa. A equipe precisa indicar uma.",
+        "head-unknown": "O GitHub ainda não informou de onde vem a branch do PR. Toque em “Atualizar” um pouco mais tarde.",
+        "qa-unchecked": "Não é possível confirmar o resultado dos testes. A equipe vai publicá-lo de novo.",
+        "review-unchecked": "Não é possível confirmar o resultado da revisão de código. A equipe vai publicá-lo de novo.",
+        "security-unchecked": "Não é possível confirmar o resultado da verificação de segurança. A equipe vai publicá-lo de novo.",
+        "other": "Há outro motivo. Veja os detalhes para desenvolvedores.",
+        "other-alone": "Ainda há algo impedindo. Veja os detalhes para desenvolvedores."
+      },
+      "checks": {
+        "title": "Verificações",
+        "name": {
+          "QA": "Testes",
+          "REVIEW": "Revisão de código",
+          "SECURITY": "Segurança",
+          "CI": "Verificações automáticas"
+        },
+        "status": {
+          "passed": "Aprovado",
+          "changes": "Mudanças necessárias",
+          "older": "Versão anterior avaliada",
+          "waiting": "Ainda não",
+          "not-needed": "Não necessário",
+          "failed": "Falharam",
+          "running": "Em andamento",
+          "unknown": "Desconhecido",
+          "unconfirmed": "Não é possível confirmar"
+        }
+      },
+      "reasonsChanged": "A lista do que falta mudou."
     }
   },
   "schedule": {

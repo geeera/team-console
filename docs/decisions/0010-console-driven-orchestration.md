@@ -296,14 +296,29 @@ picker dispatch it:
 | `proposed`, `qa`, `blocked`, `done`, or without a recorded approval | any | 409 `child-item-not-approved`, `reason: status` (`closed` for a closed item) |
 | labelled `needs:owner` | any | 409 `child-item-not-approved`, `reason: needs-owner` |
 | open, `approved` or `in-progress`, `pr` not linked to it | given | 409 `child-pr-not-linked` |
+| open, `approved` or `in-progress`, `pr` linked but not open, or its head not in the project's repository, or no row of it | given | 409 `child-pr-not-open` |
+| open, `approved` or `in-progress`, `pr` linked and open, its head branch not naming the item | given | 409 `child-pr-not-item` |
 | not an item of the project | any | 422 `child-item-unknown` |
 
 - One refused item refuses the whole request; nothing is enqueued. The problem names the first refused item in
   request order by its number (`item`) and the item's status (`itemStatus`), never its text. With `pr` every item of
-  the request must be linked to it.
+  the request must be linked to it, and its head branch must name every item, so a request with `pr` takes one item
+  (the plugin's `B dispatch N --pr <pr>` sends one).
 - The items are judged by the batch's first insert, with the run and its cap (`childItemsFit` in
   `OrchestrationRepo`), so a status change that commits before the batch refuses it. The refusal is read back with
   the same SQL expression.
+- `pr` is judged by the console's `pull_requests` row, which the hooks Worker writes on each `pull_request` webhook
+  and a sync refreshes; the children route asks the provider nothing. The row's head branch is read before the batch
+  and judged with `branchNamesItem` (`@shared/contracts`, the plugin's branch form: `<type>/<key or number>` then a
+  separator or the end; a self-update `chore/product-team-*` branch names no item). A pull request's head branch never
+  changes, so that read cannot go stale; its state (`open`) and head repository (`head_fork = 0`) are judged inside the
+  insert guard. They are as fresh as the last delivery or sync: a PR merged or closed seconds earlier whose webhook has
+  not arrived still counts as open, and a row without a judged head repository (`head_fork` NULL) or no row at all
+  refuses until the next delivery.
+- `POST …/items/:key/pr-links` from a job accepts a new link only for the same kind of pull request, asked of the
+  provider: open, its head in the project's repository, its head branch naming the item and not a self-update branch
+  (422 `pr-link-invalid` with `reason` `not-open`, `fork`, `branch-item` or `automation-branch`). A repeat of an
+  existing link keeps its answer.
 - This applies where items are console rows (`tracker` not `github`, a key prefix set). A project still on GitHub
   Issues has no item rows in D1; its step keeps `backlog next`'s selection until #437.
 - `base` and `branchPrefix` fit on every project: `main` takes `hotfix` only, `stage` takes `fix` only (the plugin's
