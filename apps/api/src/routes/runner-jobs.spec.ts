@@ -498,6 +498,46 @@ describe('the job token (R4) and the job’s life', () => {
             .all<Record<string, unknown>>()
         ).results;
 
+      const shareOf = (jobPath: string) =>
+        env.DB.prepare('SELECT limit_share FROM jobs WHERE id = ?1')
+          .bind(jobPath.split('/').at(-1) ?? '')
+          .first<number | null>('limit_share');
+      const seven = (utilization: number, agoMs: number) =>
+        fiveHour({
+          window: 'seven_day',
+          utilization,
+          limiting: false,
+          observedAt: new Date(Date.now() - agoMs).toISOString(),
+        });
+
+      it('keeps the finished job’s part of the weekly rise, and sends it to nobody with the job (#1562)', async () => {
+        const { runner, base, jobPath } = await heldJob();
+        for (const reading of [seven(0.3, 1_000), seven(0.33, 0)]) {
+          const beat = await sendAsRunner(runner, 'POST', `${base}/heartbeat`, { limits: limits(reading) });
+          expect(beat.status).toBe(200);
+        }
+        const finish = await sendAsRunner(runner, 'POST', `${base}/finish`, {
+          result: 'finished',
+          summary: 'done',
+          acted: true,
+        });
+        expect(finish.status).toBe(200);
+        expect(await shareOf(jobPath)).toBeCloseTo(0.03);
+        expect(await finish.text()).not.toMatch(/limit_?share/i);
+        expect(JSON.stringify(await jobOf(jobPath))).not.toMatch(/limit_?share/i);
+      });
+
+      it('leaves the share unknown when the runner reported no reading (#1562)', async () => {
+        const { runner, base, jobPath } = await heldJob();
+        await sendAsRunner(runner, 'POST', `${base}/finish`, {
+          result: 'finished',
+          summary: '',
+          acted: false,
+        });
+        expect((await jobOf(jobPath)).state).toBe('finished');
+        expect(await shareOf(jobPath)).toBeNull();
+      });
+
       it('stores readings under the beating runner, nothing for the same values, and a changed one', async () => {
         const { runner, base } = await heldJob();
         const seven = { ...fiveHour({ window: 'seven_day', utilization: 0.3, limiting: false }) };

@@ -165,6 +165,7 @@ describe('checkProjectCostQuery', () => {
       unsplit: 1,
       tokens: { input: 1, output: 2, cacheRead: null, cacheWrite: 0 },
       tokensMissing: 0,
+      limit: [{ runner: 'mac', share: 0.024, unknown: 0 }],
       sprint: { tasks: 1, top: [{ number: 7, key: 'TC-7', title: 'Pay', usd: 12.4, missing: 0 }] },
     };
     const costWith = (over: Record<string, unknown>) => ({
@@ -179,7 +180,7 @@ describe('checkProjectCostQuery', () => {
 
     it('takes a task’s and a sprint’s', () => {
       expect(isProjectCostDto(costWith({}))).toBe(true);
-      expect(isProjectCostDto(costWith({ sprint: null }))).toBe(true);
+      expect(isProjectCostDto(costWith({ sprint: null, limit: null }))).toBe(true);
     });
 
     it.each([
@@ -189,6 +190,8 @@ describe('checkProjectCostQuery', () => {
       { tokens: { input: 1 } },
       { sprint: { tasks: 1, top: [{ number: 7 }] } },
       { sprint: undefined },
+      { limit: undefined },
+      { limit: [{ runner: 'mac', share: -1, unknown: 0 }] },
     ])('refuses %j', (over) => {
       expect(isProjectCostDto(costWith(over))).toBe(false);
     });

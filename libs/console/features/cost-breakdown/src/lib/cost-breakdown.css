@@ -1,0 +1,172 @@
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  flex: 1 1 100%;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+p,
+dl,
+dd,
+ol {
+  margin: 0;
+}
+
+.cost__skeleton {
+  inline-size: 40%;
+  block-size: var(--fs-sm);
+  border-radius: var(--r-xs);
+  background: var(--skeleton);
+}
+
+.cost__failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-sm);
+}
+
+.cost__value {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.cost__small,
+.cost__note {
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+}
+
+.cost__details > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-h-sm);
+  color: var(--accent-text);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  list-style: none;
+  cursor: pointer;
+}
+
+.cost__details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.cost__details > summary:focus-visible,
+.cost__value:focus-visible,
+.cost__task:focus-visible,
+.cost__analytics:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: var(--focus-offset);
+  border-radius: var(--r-xs);
+}
+
+/* Two glyphs swapped, never one rotated: reduced motion needs nothing more. */
+.cost__details > summary .cost__open,
+.cost__details[open] > summary .cost__closed {
+  display: none;
+}
+
+.cost__details[open] > summary .cost__open {
+  display: inline-flex;
+}
+
+.cost__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  padding-block: var(--space-2);
+}
+
+.cost__body section,
+.cost__wide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.cost__rows,
+.cost__top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.cost__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-3);
+  align-items: baseline;
+  font-size: var(--fs-sm);
+}
+
+.cost__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cost__amount {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.cost__note,
+.cost__bar {
+  grid-column: 1 / -1;
+}
+
+.cost__task {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-h-sm);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  text-decoration: none;
+}
+
+.cost__task:hover .cost__name {
+  text-decoration: underline;
+}
+
+.cost__key {
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+}
+
+.cost__analytics {
+  justify-self: start;
+  color: var(--accent-text);
+  font-size: var(--fs-sm);
+}
+
+@container (min-width: 640px) {
+  .cost__body {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-6);
+  }
+
+  .cost__wide {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .cost__details > summary,
+  .cost__task {
+    min-height: var(--control-h);
+  }
+}

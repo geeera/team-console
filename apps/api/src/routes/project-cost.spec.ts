@@ -67,6 +67,7 @@ describe('GET /projects/:slug/cost', () => {
         unsplit: 2,
         tokens: { input: null, output: null, cacheRead: null, cacheWrite: null },
         tokensMissing: 3,
+        limit: [{ runner: null, share: null, unknown: 3 }],
         sprint: null,
       },
     });

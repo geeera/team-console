@@ -5,6 +5,7 @@ import {
   ANALYTICS_ROUNDS_BUCKETS,
   ANALYTICS_SHORT_HISTORY_DAYS,
   ANALYTICS_TOP_ITEMS,
+  COST_STAGES,
   type AnalyticsCapacityDto,
   type AnalyticsCostDto,
   type AnalyticsDeliveryDto,
@@ -23,11 +24,13 @@ import {
   type AnalyticsRunRefDto,
   type AnalyticsSprintDto,
   type AnalyticsStageHoursDto,
+  type AnalyticsStageSpendDto,
   type ItemKind,
   type ItemTier,
 } from '@shared/contracts';
 import type { AnalyticsFacts, AnalyticsJobRecord } from '@worker/db';
 import { bucketIndexOf, type AnalyticsPeriod } from './period';
+import { costStagesOf } from './cost-stages';
 import { median, quantile, round, roundOrNull, sum } from './stats';
 import { DAY_MS, HOUR_MS, MINUTE_MS, QUARTER_MS, ZoneClock } from './zone';
 
@@ -83,6 +86,7 @@ interface PrFact {
   readonly changesBy: ReadonlySet<AnalyticsGateRole>;
   readonly firstQaApproved: boolean | null;
   readonly cost: number;
+  readonly costMissing: number;
   readonly model: string | null;
   /** The run of the item's developer job, else of the PR's latest review. */
   readonly runId: string | null;
@@ -99,6 +103,7 @@ interface ItemFact {
   readonly stages: AnalyticsStageHoursDto;
   readonly pr: PrFact | null;
   readonly cost: number;
+  readonly costMissing: number;
   readonly model: string | null;
   readonly runId: string | null;
   readonly sprint: number | null;
@@ -109,7 +114,9 @@ export interface AnalyticsDerived {
   readonly inputs: AnalyticsInputs;
   readonly prs: readonly PrFact[];
   readonly items: readonly ItemFact[];
-  readonly jobCostOf: (job: AnalyticsJobRecord) => { readonly cost: number; readonly tied: boolean };
+  readonly isTied: (job: AnalyticsJobRecord) => boolean;
+  /** An item's cost over all its merged PRs. */
+  readonly itemCostOf: (project: string, number: number) => { cost: number; costMissing: number };
   /** `TC-12` with the project's key prefix and an item, else `#<pr>`; empty with neither. */
   readonly keyOf: (project: string, item: number | null, pr: number | null) => string;
   readonly itemOf: (project: string, number: number) => ItemFact | undefined;
@@ -143,6 +150,10 @@ function startedJobsOf(facts: AnalyticsFacts): JobFact[] {
   const loadedAt = Date.parse(facts.loadedAt);
   return facts.jobs.flatMap((job) => (job.startedAt === null ? [] : [jobFactOf(job, loadedAt)]));
 }
+
+/** A job that ran and ended without a cost (lost, cancelled, an old runner): counted, never read as free (#1562). */
+const isCostMissing = (job: AnalyticsJobRecord): boolean =>
+  job.startedAt !== null && job.finishedAt !== null && job.cost === null;
 
 /** When a job counts among the outcomes: its end, or its queueing when it has none. */
 const outcomeAtOf = (job: AnalyticsJobRecord): number => Date.parse(job.finishedAt ?? job.createdAt);
@@ -180,17 +191,22 @@ export function deriveAnalytics(inputs: AnalyticsInputs): AnalyticsDerived {
 
   const reviewCost = new Map<string, number>();
   const taskCost = new Map<string, number>();
+  const reviewMissing = new Map<string, number>();
+  const taskMissing = new Map<string, number>();
   const devModel = new Map<string, { readonly at: string; readonly model: string }>();
   const reviewRun = new Map<string, { readonly at: string; readonly run: string }>();
   const devRun = new Map<string, { readonly at: string; readonly run: string }>();
   for (const job of facts.jobs) {
     const cost = job.cost ?? 0;
+    const missing = isCostMissing(job) ? 1 : 0;
     if (job.kind === 'review' && job.prNumber !== null) {
       add(reviewCost, prKey(job.project, job.prNumber), cost);
+      add(reviewMissing, prKey(job.project, job.prNumber), missing);
       keepNewestRun(reviewRun, prKey(job.project, job.prNumber), job);
-    } else if (job.kind === 'task' && job.itemNumber !== null) {
+    } else if (job.itemNumber !== null) {
       const key = itemKey(job.project, job.itemNumber);
       add(taskCost, key, cost);
+      add(taskMissing, key, missing);
       if (DEV_ROLES.has(job.role)) {
         keepNewestRun(devRun, key, job);
       }
@@ -200,11 +216,8 @@ export function deriveAnalytics(inputs: AnalyticsInputs): AnalyticsDerived {
       }
     }
   }
-  const jobCostOf = (job: AnalyticsJobRecord): { cost: number; tied: boolean } => ({
-    cost: job.cost ?? 0,
-    tied:
-      (job.kind === 'review' && job.prNumber !== null) || (job.kind === 'task' && job.itemNumber !== null),
-  });
+  const isTied = (job: AnalyticsJobRecord): boolean =>
+    (job.kind === 'review' && job.prNumber !== null) || job.itemNumber !== null;
 
   const verdictsOf = new Map<string, AnalyticsFacts['verdicts'][number][]>();
   for (const verdict of facts.verdicts) {
@@ -234,6 +247,9 @@ export function deriveAnalytics(inputs: AnalyticsInputs): AnalyticsDerived {
       cost:
         (reviewCost.get(prKey(pull.project, pull.number)) ?? 0) +
         (item === null ? 0 : (taskCost.get(item) ?? 0)),
+      costMissing:
+        (reviewMissing.get(prKey(pull.project, pull.number)) ?? 0) +
+        (item === null ? 0 : (taskMissing.get(item) ?? 0)),
       model: item === null ? null : (devModel.get(item)?.model ?? null),
       runId:
         (item === null ? undefined : devRun.get(item)?.run) ??
@@ -243,6 +259,23 @@ export function deriveAnalytics(inputs: AnalyticsInputs): AnalyticsDerived {
   });
   const prByKey = new Map(prs.map((pr) => [prKey(pr.project, pr.number), pr]));
   const pullByKey = new Map(facts.pulls.map((pull) => [prKey(pull.project, pull.number), pull]));
+  // An item may take several PRs; each one's checks are part of its price.
+  const pullsOf = new Map<string, Set<string>>();
+  for (const { project, itemNumber, prNumber } of [
+    ...facts.pulls.map((pull) => ({ ...pull, prNumber: pull.number })),
+    ...facts.items.map((item) => ({ ...item, itemNumber: item.number })),
+  ]) {
+    if (itemNumber !== null && prNumber !== null) {
+      const key = itemKey(project, itemNumber);
+      pullsOf.set(key, (pullsOf.get(key) ?? new Set()).add(prKey(project, prNumber)));
+    }
+  }
+  const overPulls = (key: string, task: Map<string, number>, review: Map<string, number>): number =>
+    (task.get(key) ?? 0) + sum([...(pullsOf.get(key) ?? [])].map((pull) => review.get(pull) ?? 0));
+  const itemCostOf = (key: string): { cost: number; costMissing: number } => ({
+    cost: overPulls(key, taskCost, reviewCost),
+    costMissing: overPulls(key, taskMissing, reviewMissing),
+  });
 
   const items = facts.items.map((item): ItemFact => {
     const pull = item.prNumber === null ? undefined : pullByKey.get(prKey(item.project, item.prNumber));
@@ -267,9 +300,7 @@ export function deriveAnalytics(inputs: AnalyticsInputs): AnalyticsDerived {
         review: round((done - opened) / HOUR_MS, 1),
       },
       pr,
-      cost:
-        (taskCost.get(key) ?? 0) +
-        (item.prNumber === null ? 0 : (reviewCost.get(prKey(item.project, item.prNumber)) ?? 0)),
+      ...itemCostOf(key),
       model: devModel.get(key)?.model ?? null,
       runId: devRun.get(key)?.run ?? pr?.runId ?? null,
       sprint: item.sprint,
@@ -280,7 +311,8 @@ export function deriveAnalytics(inputs: AnalyticsInputs): AnalyticsDerived {
     inputs,
     prs,
     items,
-    jobCostOf,
+    isTied,
+    itemCostOf: (project, number) => itemCostOf(itemKey(project, number)),
     keyOf,
     itemOf: (project, number) => itemByKey.get(itemKey(project, number)),
     prOf: (project, number) => prByKey.get(prKey(project, number)),
@@ -368,7 +400,6 @@ export function analyticsOf(derived: AnalyticsDerived): AnalyticsDto {
   const spendAt = (job: AnalyticsJobRecord): number => Date.parse(job.finishedAt ?? job.createdAt);
   const spendOf = (match: (at: number) => boolean): number =>
     sum(spendJobs.filter((job) => match(spendAt(job))).map((job) => job.cost ?? 0));
-  const curSpendJobs = spendJobs.filter((job) => isCurrent(spendAt(job)));
 
   const sources = new Set(projects.map((project) => project.accessSource));
   const [onlySource] = [...sources];
@@ -430,7 +461,7 @@ export function analyticsOf(derived: AnalyticsDerived): AnalyticsDto {
       ),
     },
     delivery: hasConsole ? deliveryOf(derived, curItems, consoleSlugs, perBucket, inBucket) : null,
-    cost: costOf(derived, curPrs, prevPrs, curSpendJobs, kpi, perBucket, inBucket, spendAt),
+    cost: costOf(derived, curPrs, prevPrs, isCurrent, kpi, perBucket, inBucket, spendAt),
     quality: qualityOf(facts, curPrs, prevPrs, prs, kpi, perBucket, inBucket),
     capacity: capacityOf(facts, period, kpi, perBucket, inBucket, isCurrent, isPrevious),
   };
@@ -501,7 +532,7 @@ function costOf(
   derived: AnalyticsDerived,
   curPrs: readonly PrFact[],
   prevPrs: readonly PrFact[],
-  curSpendJobs: readonly AnalyticsJobRecord[],
+  isCurrent: (at: number) => boolean,
   kpi: Kpi,
   perBucket: PerBucket,
   inBucket: InBucket,
@@ -521,12 +552,12 @@ function costOf(
   const models = new Map<string, { value: number; count: number }>();
   const projects = new Map<string, { value: number; count: number }>();
   let shared = 0;
-  for (const job of curSpendJobs) {
-    const { cost, tied } = derived.jobCostOf(job);
+  for (const job of spendJobs.filter((candidate) => isCurrent(spendAt(candidate)))) {
+    const cost = job.cost ?? 0;
     tally(families, familyOfRole(job.role), cost);
     tally(models, job.model ?? 'unknown', cost);
     tally(projects, job.project, cost);
-    if (!tied) {
+    if (!derived.isTied(job)) {
       shared += cost;
     }
   }
@@ -537,6 +568,13 @@ function costOf(
     families: rankOf(families, 2),
     byModel: rankOf(models, 2),
     byProject: rankOf(projects, 2),
+    byStage: stagesOf(
+      derived,
+      derived.inputs.facts.jobs.filter((job) => isCurrent(spendAt(job))),
+    ),
+    missingJobs: derived.inputs.facts.jobs.filter((job) => isCostMissing(job) && isCurrent(spendAt(job)))
+      .length,
+    partialPrs: curPrs.filter((pr) => pr.costMissing > 0).length,
     sharedUsd: round(shared, 2),
     costPerItem: kpi(
       median(costs(curPrs)),
@@ -544,12 +582,57 @@ function costOf(
       perBucket((index) => median(costs(derived.prs.filter((pr) => inBucket(pr.mergedAt, index))))),
       2,
     ),
-    topItems: [...curPrs]
-      .filter((pr) => pr.cost > 0)
+    topItems: onePerItem(derived, curPrs)
+      .filter(hasCostSide)
       .sort((a, b) => b.cost - a.cost || b.mergedAt - a.mergedAt)
       .slice(0, ANALYTICS_TOP_ITEMS)
       .map((pr) => rowOfPr(pr, runRefOf(derived.inputs.facts))),
   };
+}
+
+/** What the reported costs say of the tasks' stages; a check's stage needs its PR's earlier heads, so all jobs count. */
+function stagesOf(derived: AnalyticsDerived, jobs: readonly AnalyticsJobRecord[]): AnalyticsStageSpendDto[] {
+  // A PR's number is only its project's own.
+  const stageOf = new Map(
+    derived.inputs.projects.flatMap(({ slug }) => [
+      ...costStagesOf(derived.inputs.facts.jobs.filter((job) => job.project === slug)),
+    ]),
+  );
+  const tied = jobs.filter((job) => derived.isTied(job) && ((job.cost ?? 0) > 0 || isCostMissing(job)));
+  const total = sum(tied.map((job) => job.cost ?? 0));
+  return COST_STAGES.map((stage): AnalyticsStageSpendDto => {
+    const own = tied.filter((job) => stageOf.get(job.id) === stage);
+    const value = sum(own.map((job) => job.cost ?? 0));
+    return {
+      key: stage,
+      value: round(value, 2),
+      share: total === 0 ? 0 : round(value / total, 3),
+      count: own.length,
+      missing: own.filter(isCostMissing).length,
+    };
+  })
+    .filter((row) => row.count > 0)
+    .sort((a, b) => b.value - a.value);
+}
+
+/** A PR no console job touched says nothing of a price; one whose jobs reported none has an unknown price. */
+const hasCostSide = (pr: PrFact): boolean => pr.cost > 0 || pr.costMissing > 0;
+
+/** «Самые дорогие задачи» names a task once, at its cost over all its PRs, through the PR merged last. */
+function onePerItem(derived: AnalyticsDerived, prs: readonly PrFact[]): PrFact[] {
+  const newestFirst = [...prs].sort((a, b) => b.mergedAt - a.mergedAt);
+  const seen = new Set<string>();
+  return newestFirst.flatMap((pr) => {
+    if (pr.itemNumber === null) {
+      return [pr];
+    }
+    const key = itemKey(pr.project, pr.itemNumber);
+    if (seen.has(key)) {
+      return [];
+    }
+    seen.add(key);
+    return [{ ...pr, ...derived.itemCostOf(pr.project, pr.itemNumber) }];
+  });
 }
 
 function qualityOf(
@@ -827,6 +910,10 @@ function runRefOf(facts: AnalyticsFacts): RunRefOf {
     runId === null ? null : { id: runId, isLatest: facts.latestRuns[project] === runId };
 }
 
+/** Nothing reported is unknown, not free. */
+const rowCostOf = (fact: { readonly cost: number; readonly costMissing: number }): number | null =>
+  fact.cost === 0 && fact.costMissing > 0 ? null : round(fact.cost, 2);
+
 function rowOfPr(pr: PrFact, runOf: RunRefOf): AnalyticsRowDto {
   return {
     project: pr.project,
@@ -840,7 +927,8 @@ function rowOfPr(pr: PrFact, runOf: RunRefOf): AnalyticsRowDto {
     model: pr.model,
     rounds: pr.rounds,
     firstQaApproved: pr.firstQaApproved,
-    cost: round(pr.cost, 2),
+    cost: rowCostOf(pr),
+    costMissing: pr.costMissing,
     stageHours: null,
     mergedAt: new Date(pr.mergedAt).toISOString(),
     run: runOf(pr.project, pr.runId),
@@ -861,7 +949,8 @@ function rowOfItem(item: ItemFact, runOf: RunRefOf): AnalyticsRowDto {
     model: item.model,
     rounds: item.pr?.rounds ?? null,
     firstQaApproved: item.pr?.firstQaApproved ?? null,
-    cost: round(item.cost, 2),
+    cost: rowCostOf(item),
+    costMissing: item.costMissing,
     stageHours: item.stages,
     mergedAt: new Date(item.doneAt).toISOString(),
     run: runOf(item.project, item.runId),
@@ -887,6 +976,7 @@ function rowOfJob(job: JobFact, derived: AnalyticsDerived, runOf: RunRefOf): Ana
     rounds: null,
     firstQaApproved: null,
     cost: job.cost === null ? null : round(job.cost, 2),
+    costMissing: isCostMissing(job) ? 1 : 0,
     stageHours: null,
     mergedAt: job.createdAt,
     run: runOf(job.project, job.runId),
@@ -956,7 +1046,7 @@ export function analyticsRowsOf(
           .map(toPrRow);
       case 'cost':
         return prs
-          .filter((pr) => pr.cost > 0)
+          .filter(hasCostSide)
           .sort((a, b) => b.cost - a.cost || byKey(a, b))
           .map(toPrRow);
       case 'jobs':
@@ -1019,5 +1109,9 @@ export function memberViewOf(dto: AnalyticsDto): AnalyticsDto {
 
 /** A member's rows: no money. The model stays on PR and job rows alike (#1242): it says who built, not what it cost. */
 export function memberRowsOf(dto: AnalyticsItemsDto): AnalyticsItemsDto {
-  return { ...dto, costVisible: false, rows: dto.rows.map((row) => ({ ...row, cost: null })) };
+  return {
+    ...dto,
+    costVisible: false,
+    rows: dto.rows.map((row) => ({ ...row, cost: null, costMissing: 0 })),
+  };
 }

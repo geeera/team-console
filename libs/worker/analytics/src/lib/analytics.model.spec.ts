@@ -52,6 +52,8 @@ function job(
     model: OPUS,
     prNumber: null,
     itemNumber: null,
+    pr: partial.prNumber ?? null,
+    headSha: null,
     runId: null,
     ...partial,
   };
@@ -301,6 +303,73 @@ describe('analyticsOf', () => {
     expect(dto.accessSources).toBe('mixed');
   });
 
+  it('sums the tied spend by stage, a later head of a PR as rework, and counts what reported no cost (#1562)', () => {
+    const base = seededFacts();
+    const review = (cost: number | null, headSha: string, hour: number): AnalyticsJobRecord =>
+      job({
+        project: 'tc',
+        kind: 'review',
+        role: 'qa',
+        prNumber: 31,
+        headSha,
+        cost,
+        createdAt: `2026-12-01T${String(hour)}:00:00.000Z`,
+      });
+    const jobs = [
+      job({ project: 'tc', kind: 'task', role: 'dev', itemNumber: 12, cost: 4 }),
+      review(1, 'a', 10),
+      review(2, 'b', 11),
+      review(null, 'b', 12),
+      job({ project: 'tc', kind: 'chat', role: 'pm', cost: 3 }),
+      // Never started: nothing was spent.
+      job({ project: 'tc', kind: 'task', role: 'dev', itemNumber: 12, startedAt: null, state: 'cancelled' }),
+    ];
+    const { dto } = dtoOf({ ...base, jobs });
+    expect(dto.cost?.byStage).toEqual([
+      { key: 'dev', value: 4, share: 0.571, count: 1, missing: 0 },
+      { key: 'rework', value: 2, share: 0.286, count: 2, missing: 1 },
+      { key: 'qa', value: 1, share: 0.143, count: 1, missing: 0 },
+    ]);
+    expect(dto.cost).toMatchObject({ sharedUsd: 3, missingJobs: 1, partialPrs: 1 });
+    expect(dto.cost?.topItems.map((row) => [row.key, row.cost, row.costMissing])).toEqual([['TC-12', 7, 1]]);
+  });
+
+  it('charges a design revision to its task, not to the shared spend', () => {
+    const jobs = [
+      job({ project: 'tc', kind: 'task', role: 'dev', itemNumber: 12, cost: 4 }),
+      job({ project: 'tc', kind: 'design-revision', role: 'ui-designer', itemNumber: 12, cost: 2 }),
+    ];
+    const { dto } = dtoOf({ ...seededFacts(), jobs });
+    expect(dto.cost?.sharedUsd).toBe(0);
+    expect(dto.cost?.topItems.map((row) => [row.key, row.cost])).toEqual([['TC-12', 6]]);
+  });
+
+  it('names a task once at its cost over all its PRs, and an unreported cost as unknown', () => {
+    const base = seededFacts();
+    const [pull] = base.pulls.filter((candidate) => candidate.number === 31);
+    if (pull === undefined) {
+      throw new Error('The seed has PR 31');
+    }
+    const pulls = [
+      pull,
+      { ...pull, number: 32, mergedAt: '2026-12-01T18:00:00.000Z' },
+      { ...pull, number: 33, itemNumber: null },
+    ];
+    const check = (prNumber: number, cost: number | null): AnalyticsJobRecord =>
+      job({ project: 'tc', kind: 'review', role: 'qa', prNumber, cost });
+    const jobs = [
+      job({ project: 'tc', kind: 'task', role: 'dev', itemNumber: 12, cost: 4 }),
+      check(31, 1),
+      check(32, 2),
+      check(33, null),
+    ];
+    const rows = dtoOf({ ...base, pulls, jobs }).dto.cost?.topItems;
+    expect(rows?.map((row) => [row.key, row.cost, row.costMissing])).toEqual([
+      ['TC-12', 7, 0],
+      ['#33', null, 1],
+    ]);
+  });
+
   it('M2: cost per merged PR ties the task and its reviews, top items by cost', () => {
     const { dto } = dtoOf();
     // #31: its review 1 + its item's task 4; #7: its review 0.5.
@@ -541,13 +610,17 @@ describe('analyticsRowsOf', () => {
     expect(dto.kpis.leadTimeHours?.value).toBe(51);
   });
 
-  it("a member's rows carry no cost", () => {
-    const { derived } = dtoOf();
+  it("a member's rows carry no cost, nor how many jobs reported none", () => {
+    const base = seededFacts();
+    const review = job({ project: 'tc', kind: 'review', role: 'qa', prNumber: 31, cost: null });
+    const { derived } = dtoOf({ ...base, jobs: [...base.jobs, review] });
+    const owners = analyticsRowsOf(derived, { metric: 'merged', bucket: null, offset: 0, limit: 50 });
+    expect(owners.rows.some((row) => row.costMissing > 0)).toBe(true);
     const rows = memberRowsOf(
       analyticsRowsOf(derived, { metric: 'merged', bucket: null, offset: 0, limit: 50 }),
     );
     expect(rows.costVisible).toBe(false);
-    expect(rows.rows.every((row) => row.cost === null)).toBe(true);
+    expect(rows.rows.every((row) => row.cost === null && row.costMissing === 0)).toBe(true);
   });
 
   it("a member's job rows carry no cost and no runner", () => {
@@ -666,6 +739,11 @@ describe('familyOfRole', () => {
 // The console's specs (#783 S3/S4) read these: the seeded week as the owner, a member and the drill-down see it.
 // A failure prints the actual body; `UPDATE_FIXTURES=1` rewrites them after a deliberate contract change.
 describe('fixtures', () => {
+  // The ids must not move when a spec is added above.
+  beforeEach(() => {
+    jobSeq = 0;
+  });
+
   const fixtures = {
     'analytics.owner.json': () => dtoOf().dto,
     'analytics.member.json': () => memberViewOf(dtoOf().dto),

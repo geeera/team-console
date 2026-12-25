@@ -33,6 +33,8 @@ const config: StorybookConfig = {
     '../../../features/team-config/src/**/*.stories.ts',
     // The Needs-you budget row (#684).
     '../../../features/budget-stop/src/**/*.stories.ts',
+    // A task's and a sprint's cost with its breakdown (#1562).
+    '../../../features/cost-breakdown/src/**/*.stories.ts',
     // The runner card's states (#464, Settings › Runners).
     '../../../entities/runner/src/**/*.stories.ts',
     // The add-runner wizard's steps (#634 PR 4, Settings › Runners).

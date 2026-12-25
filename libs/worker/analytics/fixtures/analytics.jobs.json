@@ -20,11 +20,12 @@
       "rounds": null,
       "firstQaApproved": null,
       "cost": 1,
+      "costMissing": 0,
       "stageHours": null,
       "mergedAt": "2026-12-01T11:00:00.000Z",
       "run": null,
       "job": {
-        "id": "01JB0000000000000000000209",
+        "id": "01JB0000000000000000000002",
         "role": "qa",
         "state": "finished",
         "queueMinutes": 30,
@@ -44,6 +45,7 @@
       "rounds": null,
       "firstQaApproved": null,
       "cost": 4,
+      "costMissing": 0,
       "stageHours": null,
       "mergedAt": "2026-11-30T09:00:00.000Z",
       "run": {
@@ -51,7 +53,7 @@
         "isLatest": true
       },
       "job": {
-        "id": "01JB0000000000000000000208",
+        "id": "01JB0000000000000000000001",
         "role": "dev",
         "state": "finished",
         "queueMinutes": 10,
@@ -71,6 +73,7 @@
       "rounds": null,
       "firstQaApproved": null,
       "cost": 0.5,
+      "costMissing": 0,
       "stageHours": null,
       "mergedAt": "2026-12-01T09:00:00.000Z",
       "run": {
@@ -78,7 +81,7 @@
         "isLatest": false
       },
       "job": {
-        "id": "01JB0000000000000000000211",
+        "id": "01JB0000000000000000000004",
         "role": "reviewer",
         "state": "failed",
         "queueMinutes": 5,
@@ -98,11 +101,12 @@
       "rounds": null,
       "firstQaApproved": null,
       "cost": 2,
+      "costMissing": 0,
       "stageHours": null,
       "mergedAt": "2026-12-02T09:00:00.000Z",
       "run": null,
       "job": {
-        "id": "01JB0000000000000000000210",
+        "id": "01JB0000000000000000000003",
         "role": "orchestrator",
         "state": "finished",
         "queueMinutes": 0,

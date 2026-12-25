@@ -189,7 +189,9 @@ describe('GET /api/v1/analytics', () => {
     expect(dto.capacity.runners).toHaveLength(1);
     expect(dto.capacity.runners.every((runner) => runner.name === null)).toBe(true);
     expect(text).not.toContain(runnerName);
-    expect(text).not.toMatch(/"(byModel|byProject|costPerItem|topItems|sharedUsd)"/);
+    expect(text).not.toMatch(
+      /"(byModel|byProject|costPerItem|topItems|sharedUsd|byStage|missingJobs|partialPrs)"/,
+    );
     // The same numbers otherwise: what was merged is not money, nor how many jobs the plan runs at once.
     expect(dto.kpis.merged.value).toBe(1);
     expect(dto.capacity.limit).toBe(1);
