@@ -68,9 +68,7 @@ export function isPushableRefName(name: string): boolean {
   if (name.includes('..') || name.includes('//') || name === '@') {
     return false;
   }
-  return name
-    .split('/')
-    .every((part) => part.length > 0 && !part.startsWith('.') && !part.endsWith('.lock'));
+  return name.split('/').every((part) => part.length > 0 && !part.startsWith('.') && !part.endsWith('.lock'));
 }
 
 /**
@@ -89,7 +87,10 @@ export function pushBranchRefusalOf(
   if (lowered.startsWith(JOB_PUSH_RESERVED_PREFIX)) {
     return 'reserved';
   }
-  const protectedNames = [...JOB_PUSH_PROTECTED_BRANCHES, ...(context.defaultBranch === null ? [] : [context.defaultBranch])];
+  const protectedNames = [
+    ...JOB_PUSH_PROTECTED_BRANCHES,
+    ...(context.defaultBranch === null ? [] : [context.defaultBranch]),
+  ];
   if (protectedNames.some((protectedName) => protectedName.toLowerCase() === lowered)) {
     return 'protected';
   }
@@ -117,7 +118,8 @@ export const isPushCommitSha = (value: unknown): value is string =>
 /** What the remote branch must be before the push: `absent` for new work, else the commit it must point at. */
 export type JobPushExpectedHead = 'absent' | string;
 
-const isExpectedHead = (value: unknown): value is JobPushExpectedHead => value === 'absent' || isPushCommitSha(value);
+const isExpectedHead = (value: unknown): value is JobPushExpectedHead =>
+  value === 'absent' || isPushCommitSha(value);
 
 /**
  * The answer of `POST …/vcs-token` (`Cache-Control: no-store`). `token` is the GitHub token: it is in this answer and
@@ -254,7 +256,14 @@ export const JOB_PUSH_SETTLE_PROBLEM_TYPES = [
 export type JobPushSettleProblemType = (typeof JOB_PUSH_SETTLE_PROBLEM_TYPES)[number];
 
 /** `vcs-token-item`'s `reason`: what about the job's item stops a push. */
-export const JOB_PUSH_ITEM_REFUSALS = ['items', 'tracker', 'missing', 'closed', 'not-approved', 'status'] as const;
+export const JOB_PUSH_ITEM_REFUSALS = [
+  'items',
+  'tracker',
+  'missing',
+  'closed',
+  'not-approved',
+  'status',
+] as const;
 export type JobPushItemRefusal = (typeof JOB_PUSH_ITEM_REFUSALS)[number];
 
 /** `vcs-token-run-stopped`'s `reason`: the job's console run ended, is stopping, or the job carries no run. */

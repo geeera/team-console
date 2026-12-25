@@ -61,6 +61,8 @@ describe('migrations on a fresh D1', () => {
       'items',
       'job_events',
       'job_kinds',
+      'job_push_branches',
+      'job_push_tokens',
       'jobs',
       'labels',
       'operator_stops',
@@ -171,6 +173,7 @@ describe('migrations on a fresh D1', () => {
       '0072_chat_actions.sql',
       '0073_attachment_expiry.sql',
       '0074_job_limit_share.sql',
+      '0075_job_push_tokens.sql',
     ]);
   });
 

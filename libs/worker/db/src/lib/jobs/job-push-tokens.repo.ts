@@ -377,7 +377,12 @@ export class JobPushTokensRepo {
   }
 
   /** No token reached the runner: the row is settled at once as `withheld`, so the job is not blocked by it. */
-  async withhold(tokenId: string, failure: JobPushFailure, now: string, audit: NewAuditEvent): Promise<boolean> {
+  async withhold(
+    tokenId: string,
+    failure: JobPushFailure,
+    now: string,
+    audit: NewAuditEvent,
+  ): Promise<boolean> {
     const [update] = await this.db.batch([
       ...auditedWrite(
         this.db,
@@ -444,7 +449,9 @@ export class JobPushTokensRepo {
       return { kind: 'late' };
     }
     const same =
-      stored.outcome === settle.outcome && stored.pushedSha === settle.sha && stored.revoked === settle.revoked;
+      stored.outcome === settle.outcome &&
+      stored.pushedSha === settle.sha &&
+      stored.revoked === settle.revoked;
     return same ? { kind: 'replayed', record: stored } : { kind: 'conflict', record: stored };
   }
 }

@@ -218,7 +218,13 @@ describe('POST /runner/jobs/:id/vcs-token: the token', () => {
       },
     ]);
 
-    const settled = await settle(world.runner, world.jobId, token.tokenId, { outcome: 'pushed', sha: SHA, revoked: true }, logs);
+    const settled = await settle(
+      world.runner,
+      world.jobId,
+      token.tokenId,
+      { outcome: 'pushed', sha: SHA, revoked: true },
+      logs,
+    );
     expect([settled.status, settled.status === 201 ? null : await settled.text()]).toEqual([201, null]);
 
     // The token is in the answer and nowhere the console writes: rows, audit, job events, logs.
@@ -249,14 +255,20 @@ describe('POST /runner/jobs/:id/vcs-token: the token', () => {
     )
       .bind(world.jobId)
       .first<{ details: string }>();
-    expect(JSON.parse(settledAudit?.details ?? '{}')).toMatchObject({ outcome: 'pushed', sha: SHA, revoked: true });
+    expect(JSON.parse(settledAudit?.details ?? '{}')).toMatchObject({
+      outcome: 'pushed',
+      sha: SHA,
+      revoked: true,
+    });
   });
 
   it('answers the same branch on every later request of the job', async () => {
     const world = await seedTask();
     const github = scriptedGitHub();
     const first = await tokenOf(await askToken(world.runner, world.jobId, github));
-    expect((await settle(world.runner, world.jobId, first.tokenId, { outcome: 'unused', revoked: true })).status).toBe(201);
+    expect(
+      (await settle(world.runner, world.jobId, first.tokenId, { outcome: 'unused', revoked: true })).status,
+    ).toBe(201);
     const second = await tokenOf(await askToken(world.runner, world.jobId, github, { body: '{}' }));
     expect(second.branch).toBe(first.branch);
     expect(second.tokenId).not.toBe(first.tokenId);
@@ -264,7 +276,9 @@ describe('POST /runner/jobs/:id/vcs-token: the token', () => {
 
   it('takes the hotfix prefix for a base of main, and the fix prefix for stage', async () => {
     const hotfix = await seedTask({ base: 'main', branchPrefix: 'hotfix' });
-    expect((await tokenOf(await askToken(hotfix.runner, hotfix.jobId, scriptedGitHub()))).branch).toMatch(/^hotfix\//);
+    expect((await tokenOf(await askToken(hotfix.runner, hotfix.jobId, scriptedGitHub()))).branch).toMatch(
+      /^hotfix\//,
+    );
     const fix = await seedTask({ base: 'stage', branchPrefix: 'fix' });
     expect((await tokenOf(await askToken(fix.runner, fix.jobId, scriptedGitHub()))).branch).toMatch(/^fix\//);
   });
@@ -339,7 +353,9 @@ describe('POST /runner/jobs/:id/vcs-token: refusals', () => {
     expect(await slugOfProblem(afterCancel)).toBe('job-finished');
 
     const stopping = await seedTask();
-    expect((await send('POST', `${P}/${stopping.slug}/orchestration/stop`, { mode: 'graceful' })).status).toBe(200);
+    expect(
+      (await send('POST', `${P}/${stopping.slug}/orchestration/stop`, { mode: 'graceful' })).status,
+    ).toBe(200);
     const afterStop = await askToken(stopping.runner, stopping.jobId, scriptedGitHub());
     expect(afterStop.status).toBe(409);
     expect(await afterStop.json()).toMatchObject({ reason: 'stopping' });
@@ -354,7 +370,10 @@ describe('POST /runner/jobs/:id/vcs-token: refusals', () => {
 
   it.each([
     ['no installation', `UPDATE projects SET installation_id = NULL WHERE slug = ?1`],
-    ['an installation not linked to its account', `UPDATE projects SET installation_id = 999 WHERE slug = ?1`],
+    [
+      'an installation not linked to its account',
+      `UPDATE projects SET installation_id = 999 WHERE slug = ?1`,
+    ],
   ])('refuses a project with %s with 409 vcs-token-repository', async (_case, change) => {
     const world = await seedTask();
     await env.DB.prepare(change).bind(world.slug).run();
@@ -364,7 +383,10 @@ describe('POST /runner/jobs/:id/vcs-token: refusals', () => {
   });
 
   it.each([
-    ['closed', `UPDATE items SET status = 'done', closed_at = '2026-12-25T00:00:00.000Z', closed_reason = 'done' WHERE project_slug = ?1`],
+    [
+      'closed',
+      `UPDATE items SET status = 'done', closed_at = '2026-12-25T00:00:00.000Z', closed_reason = 'done' WHERE project_slug = ?1`,
+    ],
     ['status', `UPDATE items SET status = 'blocked' WHERE project_slug = ?1`],
   ])('refuses an item that is no longer workable (%s) with 409 vcs-token-item', async (reason, change) => {
     const world = await seedTask();
@@ -419,7 +441,9 @@ describe('POST /runner/jobs/:id/vcs-token: refusals', () => {
     const github = scriptedGitHub();
     for (let n = 0; n < JOB_PUSH_TOKENS_PER_HOUR; n += 1) {
       const token = await tokenOf(await askToken(world.runner, world.jobId, github));
-      expect((await settle(world.runner, world.jobId, token.tokenId, { outcome: 'unused', revoked: true })).status).toBe(201);
+      expect(
+        (await settle(world.runner, world.jobId, token.tokenId, { outcome: 'unused', revoked: true })).status,
+      ).toBe(201);
     }
     const capped = await askToken(world.runner, world.jobId, github);
     expect(capped.status).toBe(429);
@@ -450,7 +474,13 @@ describe('POST /runner/jobs/:id/vcs-token: refusals', () => {
 describe('POST /runner/jobs/:id/vcs-token: GitHub refuses', () => {
   it.each([
     ['403', () => json(403, { message: 'Forbidden' }), 502, 'vcs-token-github', 'github-auth'],
-    ['404', () => json(404, { message: 'Not Found' }), 409, 'vcs-token-installation-missing', 'installation-missing'],
+    [
+      '404',
+      () => json(404, { message: 'Not Found' }),
+      409,
+      'vcs-token-installation-missing',
+      'installation-missing',
+    ],
     [
       '422 (the app was not granted Contents write)',
       () => json(422, { message: 'The permissions requested are not granted to this installation.' }),
@@ -482,17 +512,20 @@ describe('POST /runner/jobs/:id/vcs-token: GitHub refuses', () => {
       'vcs-token-github',
       'scope-mismatch',
     ],
-  ] as const)('maps %s to a typed problem and settles the row withheld', async (_case, mint, status, type, failure) => {
-    const world = await seedTask();
-    const logs: string[] = [];
-    const response = await askToken(world.runner, world.jobId, scriptedGitHub({ mint }), { logs });
-    expect(response.status).toBe(status);
-    expect(await slugOfProblem(response)).toBe(type);
-    expect(await tokenRows(world.jobId)).toEqual([{ status: 'withheld', failure }]);
-    expect(logs.join('\n')).not.toContain(TOKEN_SENTINEL);
-    // The job is not blocked by the refused row: the next request asks GitHub again.
-    expect((await askToken(world.runner, world.jobId, scriptedGitHub())).status).toBe(201);
-  });
+  ] as const)(
+    'maps %s to a typed problem and settles the row withheld',
+    async (_case, mint, status, type, failure) => {
+      const world = await seedTask();
+      const logs: string[] = [];
+      const response = await askToken(world.runner, world.jobId, scriptedGitHub({ mint }), { logs });
+      expect(response.status).toBe(status);
+      expect(await slugOfProblem(response)).toBe(type);
+      expect(await tokenRows(world.jobId)).toEqual([{ status: 'withheld', failure }]);
+      expect(logs.join('\n')).not.toContain(TOKEN_SENTINEL);
+      // The job is not blocked by the refused row: the next request asks GitHub again.
+      expect((await askToken(world.runner, world.jobId, scriptedGitHub())).status).toBe(201);
+    },
+  );
 });
 
 describe('POST /runner/jobs/:id/vcs-token/:tokenId/settle', () => {
@@ -517,7 +550,10 @@ describe('POST /runner/jobs/:id/vcs-token/:tokenId/settle', () => {
     const again = await settle(world.runner, world.jobId, token.tokenId, body);
     expect(again.status).toBe(200);
     expect(await again.json()).toEqual(dto);
-    const other = await settle(world.runner, world.jobId, token.tokenId, { outcome: 'unused', revoked: true });
+    const other = await settle(world.runner, world.jobId, token.tokenId, {
+      outcome: 'unused',
+      revoked: true,
+    });
     expect(other.status).toBe(409);
     expect(await slugOfProblem(other)).toBe('vcs-token-settled');
   });
@@ -526,7 +562,10 @@ describe('POST /runner/jobs/:id/vcs-token/:tokenId/settle', () => {
     const world = await seedTask();
     const token = await tokenOf(await askToken(world.runner, world.jobId, scriptedGitHub()));
     expect((await finish(world.runner, world.jobId)).status).toBe(200);
-    expect((await settle(world.runner, world.jobId, token.tokenId, { outcome: 'pushed', sha: SHA, revoked: true })).status).toBe(201);
+    expect(
+      (await settle(world.runner, world.jobId, token.tokenId, { outcome: 'pushed', sha: SHA, revoked: true }))
+        .status,
+    ).toBe(201);
   });
 
   it('answers another runner, another job and an unknown id as one 404', async () => {
@@ -551,7 +590,10 @@ describe('POST /runner/jobs/:id/vcs-token/:tokenId/settle', () => {
     const row = await env.DB.prepare(`SELECT id FROM job_push_tokens WHERE job_id = ?1`)
       .bind(world.jobId)
       .first<{ id: string }>();
-    const response = await settle(world.runner, world.jobId, row?.id ?? '', { outcome: 'unused', revoked: false });
+    const response = await settle(world.runner, world.jobId, row?.id ?? '', {
+      outcome: 'unused',
+      revoked: false,
+    });
     expect(response.status).toBe(409);
     expect(await slugOfProblem(response)).toBe('vcs-token-not-issued');
   });

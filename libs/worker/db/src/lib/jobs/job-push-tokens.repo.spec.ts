@@ -1,5 +1,9 @@
 import { env } from 'cloudflare:test';
-import { JOB_PUSH_PENDING_SECONDS, JOB_PUSH_SETTLE_GRACE_SECONDS, JOB_PUSH_TOKENS_PER_HOUR } from '@shared/contracts';
+import {
+  JOB_PUSH_PENDING_SECONDS,
+  JOB_PUSH_SETTLE_GRACE_SECONDS,
+  JOB_PUSH_TOKENS_PER_HOUR,
+} from '@shared/contracts';
 import type { NewAuditEvent } from '../accounts/audit.repo';
 import { JobPushTokensRepo, type JobPushRequest } from './job-push-tokens.repo';
 import { JobsRepo, type NewJob } from './jobs.repo';
@@ -27,7 +31,8 @@ const audit = (kind: NewAuditEvent['kind'], target: string): NewAuditEvent => ({
   kind,
   target,
 });
-const plus = (iso: string, seconds: number): string => new Date(Date.parse(iso) + seconds * 1000).toISOString();
+const plus = (iso: string, seconds: number): string =>
+  new Date(Date.parse(iso) + seconds * 1000).toISOString();
 
 const repo = new JobPushTokensRepo(env.DB);
 const jobs = new JobsRepo(env.DB);
@@ -60,24 +65,35 @@ async function world(): Promise<World> {
       `INSERT INTO projects (slug, repo, display_name, cache_epoch, added_at, account_id, repo_id, tracker, key_prefix,
          next_item_number)
        VALUES (?1, ?2, ?1, 0, ?3, ?4, ?5, 'console', ?6, 2)`,
-    ).bind(slug, `acme/${slug}`, T0, ACCOUNT, repoId, `P${String.fromCharCode(65 + (counter % 26))}${String.fromCharCode(65 + (Math.floor(counter / 26) % 26))}`),
+    ).bind(
+      slug,
+      `acme/${slug}`,
+      T0,
+      ACCOUNT,
+      repoId,
+      `P${String.fromCharCode(65 + (counter % 26))}${String.fromCharCode(65 + (Math.floor(counter / 26) % 26))}`,
+    ),
     env.DB.prepare(
       `INSERT INTO items (project_slug, number, kind, status, title, created_by_kind, created_by, created_at, updated_at,
          approved_at)
        VALUES (?1, 1, 'feature', 'in-progress', 'Item', 'owner', 'owner', ?2, ?2, ?2)`,
     ).bind(slug, T0),
-    env.DB.prepare(`INSERT INTO team_state (project_slug, updated_at, orchestrate_run_id) VALUES (?1, ?2, ?3)`).bind(
-      slug,
-      T0,
-      run,
-    ),
+    env.DB.prepare(
+      `INSERT INTO team_state (project_slug, updated_at, orchestrate_run_id) VALUES (?1, ?2, ?3)`,
+    ).bind(slug, T0, run),
   ]);
   const runnerId = ulid('RN');
   await env.DB.prepare(
     `INSERT INTO runners (id, account_id, name, public_key_jwk, capabilities, isolation, allowed_projects, version, enrolled_at, project_scope)
      VALUES (?1, ?2, 'r', ?3, '{"local":true,"maxConcurrency":8}', 'user', ?4, '0.1.0', ?5, 'selected')`,
   )
-    .bind(runnerId, ACCOUNT, JSON.stringify({ kty: 'OKP', crv: 'Ed25519', x: 'x'.repeat(43) }), JSON.stringify([slug]), T0)
+    .bind(
+      runnerId,
+      ACCOUNT,
+      JSON.stringify({ kty: 'OKP', crv: 'Ed25519', x: 'x'.repeat(43) }),
+      JSON.stringify([slug]),
+      T0,
+    )
     .run();
   const job: NewJob = {
     id: ulid('JB'),
@@ -124,7 +140,9 @@ function requestOf(w: World, overrides: Partial<JobPushRequest> = {}): JobPushRe
 async function issued(w: World, at = NOW): Promise<string> {
   const request = requestOf(w, { now: at });
   expect((await repo.request(request)).kind).toBe('pending');
-  expect(await repo.markIssued(request.tokenId, plus(at, 3600), at, audit('job.push-token-minted', w.jobId))).toBe(true);
+  expect(
+    await repo.markIssued(request.tokenId, plus(at, 3600), at, audit('job.push-token-minted', w.jobId)),
+  ).toBe(true);
   return request.tokenId;
 }
 
@@ -180,9 +198,14 @@ describe('request', () => {
     const w = await world();
     const first = requestOf(w);
     await repo.request(first);
-    expect(await repo.withhold(first.tokenId, 'permission-missing', NOW, audit('job.push-token-withheld', w.jobId))).toBe(
-      true,
-    );
+    expect(
+      await repo.withhold(
+        first.tokenId,
+        'permission-missing',
+        NOW,
+        audit('job.push-token-withheld', w.jobId),
+      ),
+    ).toBe(true);
     expect((await repo.request(requestOf(w))).kind).toBe('pending');
   });
 
@@ -194,23 +217,48 @@ describe('request', () => {
       times.push(at);
       const request = requestOf(w, { now: at });
       expect((await repo.request(request)).kind).toBe('pending');
-      await repo.withhold(request.tokenId, 'github-unavailable', at, audit('job.push-token-withheld', w.jobId));
+      await repo.withhold(
+        request.tokenId,
+        'github-unavailable',
+        at,
+        audit('job.push-token-withheld', w.jobId),
+      );
     }
     const at = plus(NOW, JOB_PUSH_TOKENS_PER_HOUR * 60);
-    expect(await repo.request(requestOf(w, { now: at }))).toEqual({ kind: 'rate', retryAt: plus(times[0] ?? NOW, 3600) });
+    expect(await repo.request(requestOf(w, { now: at }))).toEqual({
+      kind: 'rate',
+      retryAt: plus(times[0] ?? NOW, 3600),
+    });
     expect((await repo.request(requestOf(w, { now: plus(times[0] ?? NOW, 3601) }))).kind).toBe('pending');
   });
 
   it.each([
-    ['the job was cancelled', `UPDATE jobs SET state = 'cancelled', finished_at = ?2, token_hash = NULL, lease_until = NULL WHERE id = ?1`],
+    [
+      'the job was cancelled',
+      `UPDATE jobs SET state = 'cancelled', finished_at = ?2, token_hash = NULL, lease_until = NULL WHERE id = ?1`,
+    ],
     ['the lease lapsed', `UPDATE jobs SET lease_until = '2026-12-25T10:01:00.000Z' WHERE id = ?1`],
-    ['the run ended', `UPDATE team_state SET orchestrate_run_id = NULL WHERE project_slug = (SELECT project_slug FROM jobs WHERE id = ?1)`],
-    ['the run is stopping', `UPDATE team_state SET orchestrate_stopping_at = ?2 WHERE project_slug = (SELECT project_slug FROM jobs WHERE id = ?1)`],
-    ['the item was closed', `UPDATE items SET status = 'done', closed_at = ?2, closed_reason = 'done' WHERE project_slug = (SELECT project_slug FROM jobs WHERE id = ?1)`],
-    ['the item is blocked', `UPDATE items SET status = 'blocked' WHERE project_slug = (SELECT project_slug FROM jobs WHERE id = ?1)`],
+    [
+      'the run ended',
+      `UPDATE team_state SET orchestrate_run_id = NULL WHERE project_slug = (SELECT project_slug FROM jobs WHERE id = ?1)`,
+    ],
+    [
+      'the run is stopping',
+      `UPDATE team_state SET orchestrate_stopping_at = ?2 WHERE project_slug = (SELECT project_slug FROM jobs WHERE id = ?1)`,
+    ],
+    [
+      'the item was closed',
+      `UPDATE items SET status = 'done', closed_at = ?2, closed_reason = 'done' WHERE project_slug = (SELECT project_slug FROM jobs WHERE id = ?1)`,
+    ],
+    [
+      'the item is blocked',
+      `UPDATE items SET status = 'blocked' WHERE project_slug = (SELECT project_slug FROM jobs WHERE id = ?1)`,
+    ],
   ])('writes nothing when %s between the reads and the insert', async (_case, change) => {
     const w = await world();
-    await env.DB.prepare(change.replace('?2', `'${NOW}'`)).bind(w.jobId).run();
+    await env.DB.prepare(change.replace('?2', `'${NOW}'`))
+      .bind(w.jobId)
+      .run();
     expect(await repo.request(requestOf(w))).toEqual({ kind: 'not-admitted' });
     expect(await count(`SELECT COUNT(*) AS n FROM job_push_tokens WHERE job_id = ?1`, w.jobId)).toBe(0);
   });
@@ -242,7 +290,12 @@ describe('markIssued', () => {
     const w = await world();
     const tokenId = await issued(w);
     expect(await repo.findToken(tokenId)).toMatchObject({ status: 'issued', expiresAt: plus(NOW, 3600) });
-    expect(await count(`SELECT COUNT(*) AS n FROM audit_events WHERE kind = 'job.push-token-minted' AND target = ?1`, w.jobId)).toBe(1);
+    expect(
+      await count(
+        `SELECT COUNT(*) AS n FROM audit_events WHERE kind = 'job.push-token-minted' AND target = ?1`,
+        w.jobId,
+      ),
+    ).toBe(1);
   });
 
   it('refuses when the job was cancelled while GitHub minted, and writes no audit row', async () => {
@@ -254,11 +307,18 @@ describe('markIssued', () => {
     )
       .bind(w.jobId, NOW)
       .run();
-    expect(await repo.markIssued(request.tokenId, plus(NOW, 3600), NOW, audit('job.push-token-minted', w.jobId))).toBe(
-      false,
-    );
-    expect(await count(`SELECT COUNT(*) AS n FROM audit_events WHERE kind = 'job.push-token-minted' AND target = ?1`, w.jobId)).toBe(0);
-    expect(await repo.withhold(request.tokenId, 'job-ended', NOW, audit('job.push-token-withheld', w.jobId))).toBe(true);
+    expect(
+      await repo.markIssued(request.tokenId, plus(NOW, 3600), NOW, audit('job.push-token-minted', w.jobId)),
+    ).toBe(false);
+    expect(
+      await count(
+        `SELECT COUNT(*) AS n FROM audit_events WHERE kind = 'job.push-token-minted' AND target = ?1`,
+        w.jobId,
+      ),
+    ).toBe(0);
+    expect(
+      await repo.withhold(request.tokenId, 'job-ended', NOW, audit('job.push-token-withheld', w.jobId)),
+    ).toBe(true);
     expect(await repo.findToken(request.tokenId)).toMatchObject({ status: 'withheld', failure: 'job-ended' });
   });
 
@@ -267,14 +327,18 @@ describe('markIssued', () => {
     const request = requestOf(w);
     await repo.request(request);
     const late = plus(NOW, JOB_PUSH_PENDING_SECONDS + 1);
-    expect(await repo.markIssued(request.tokenId, plus(NOW, 3600), late, audit('job.push-token-minted', w.jobId))).toBe(
-      false,
-    );
+    expect(
+      await repo.markIssued(request.tokenId, plus(NOW, 3600), late, audit('job.push-token-minted', w.jobId)),
+    ).toBe(false);
   });
 });
 
 describe('settle', () => {
-  const settleOf = (w: World, tokenId: string, overrides: Partial<Parameters<JobPushTokensRepo['settle']>[0]> = {}) =>
+  const settleOf = (
+    w: World,
+    tokenId: string,
+    overrides: Partial<Parameters<JobPushTokensRepo['settle']>[0]> = {},
+  ) =>
     repo.settle({
       tokenId,
       jobId: w.jobId,
@@ -291,11 +355,19 @@ describe('settle', () => {
     const w = await world();
     const tokenId = await issued(w);
     const first = await settleOf(w, tokenId);
-    expect(first).toMatchObject({ kind: 'settled', record: { outcome: 'pushed', pushedSha: SHA, revoked: true } });
+    expect(first).toMatchObject({
+      kind: 'settled',
+      record: { outcome: 'pushed', pushedSha: SHA, revoked: true },
+    });
     expect(await settleOf(w, tokenId)).toMatchObject({ kind: 'replayed' });
     expect(await settleOf(w, tokenId, { outcome: 'unused', sha: null })).toMatchObject({ kind: 'conflict' });
     expect(await settleOf(w, tokenId, { revoked: false })).toMatchObject({ kind: 'conflict' });
-    expect(await count(`SELECT COUNT(*) AS n FROM audit_events WHERE kind = 'job.push-token-settled' AND target = ?1`, w.jobId)).toBe(1);
+    expect(
+      await count(
+        `SELECT COUNT(*) AS n FROM audit_events WHERE kind = 'job.push-token-settled' AND target = ?1`,
+        w.jobId,
+      ),
+    ).toBe(1);
   });
 
   it('frees the job for its next token once settled', async () => {
@@ -314,7 +386,9 @@ describe('settle', () => {
     )
       .bind(w.jobId, plus(NOW, 30))
       .run();
-    expect(await settleOf(w, tokenId, { now: plus(NOW, 3600 + JOB_PUSH_SETTLE_GRACE_SECONDS) })).toMatchObject({
+    expect(
+      await settleOf(w, tokenId, { now: plus(NOW, 3600 + JOB_PUSH_SETTLE_GRACE_SECONDS) }),
+    ).toMatchObject({
       kind: 'settled',
     });
   });
@@ -371,14 +445,16 @@ describe('migration 0075 guards', () => {
     const w = await world();
     const tokenId = await issued(w);
     await expect(
-      env.DB.prepare(`UPDATE job_push_branches SET branch = 'feature/1-x' WHERE job_id = ?1`).bind(w.jobId).run(),
+      env.DB.prepare(`UPDATE job_push_branches SET branch = 'feature/1-x' WHERE job_id = ?1`)
+        .bind(w.jobId)
+        .run(),
     ).rejects.toThrow(/never changes/);
-    await expect(env.DB.prepare(`DELETE FROM job_push_tokens WHERE id = ?1`).bind(tokenId).run()).rejects.toThrow(
-      /never deleted/,
-    );
-    await expect(env.DB.prepare(`DELETE FROM job_push_branches WHERE job_id = ?1`).bind(w.jobId).run()).rejects.toThrow(
-      /never deleted/,
-    );
+    await expect(
+      env.DB.prepare(`DELETE FROM job_push_tokens WHERE id = ?1`).bind(tokenId).run(),
+    ).rejects.toThrow(/never deleted/);
+    await expect(
+      env.DB.prepare(`DELETE FROM job_push_branches WHERE job_id = ?1`).bind(w.jobId).run(),
+    ).rejects.toThrow(/never deleted/);
   });
 
   it('moves a row forward only: a settled report never changes, the request columns never change', async () => {
@@ -386,16 +462,22 @@ describe('migration 0075 guards', () => {
     const tokenId = await issued(w);
     await settleOf0(w, tokenId);
     await expect(
-      env.DB.prepare(`UPDATE job_push_tokens SET pushed_sha = ?2 WHERE id = ?1`).bind(tokenId, 'd'.repeat(40)).run(),
+      env.DB.prepare(`UPDATE job_push_tokens SET pushed_sha = ?2 WHERE id = ?1`)
+        .bind(tokenId, 'd'.repeat(40))
+        .run(),
     ).rejects.toThrow(/only moves forward/);
     const other = await world();
     const pending = requestOf(other);
     await repo.request(pending);
     await expect(
-      env.DB.prepare(`UPDATE job_push_tokens SET branch = 'feature/9-x' WHERE id = ?1`).bind(pending.tokenId).run(),
+      env.DB.prepare(`UPDATE job_push_tokens SET branch = 'feature/9-x' WHERE id = ?1`)
+        .bind(pending.tokenId)
+        .run(),
     ).rejects.toThrow(/only moves forward/);
     await expect(
-      env.DB.prepare(`UPDATE job_push_tokens SET outcome = 'unused', revoked = 1, settled_at = ?2 WHERE id = ?1`)
+      env.DB.prepare(
+        `UPDATE job_push_tokens SET outcome = 'unused', revoked = 1, settled_at = ?2 WHERE id = ?1`,
+      )
         .bind(pending.tokenId, NOW)
         .run(),
     ).rejects.toThrow();
@@ -417,7 +499,9 @@ describe('migration 0075 guards', () => {
   });
 
   it('admits the job-push-token stop beside the setup write, and nothing else', async () => {
-    await env.DB.prepare(`INSERT INTO operator_stops (name, stopped_at, reason) VALUES ('job-push-token', ?1, 'drill')`)
+    await env.DB.prepare(
+      `INSERT INTO operator_stops (name, stopped_at, reason) VALUES ('job-push-token', ?1, 'drill')`,
+    )
       .bind('2026-12-25T10:00:00Z')
       .run();
     await expect(

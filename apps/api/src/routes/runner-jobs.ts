@@ -142,7 +142,11 @@ function judgeHeld(
 }
 
 /** The job behind `:id` as this runner's live job, judged on the stored runner row in the same read (#794). */
-export async function heldJobOf(c: Context, runner: RunnerIdentity, now: string): Promise<JobRecord | Response> {
+export async function heldJobOf(
+  c: Context,
+  runner: RunnerIdentity,
+  now: string,
+): Promise<JobRecord | Response> {
   const id = c.req.param('id') ?? '';
   const job = isUlid(id) ? await new JobsRepo(c.env.DB).findHeldById(id) : null;
   if (job !== null && job.runnerId === runner.runnerId && !job.runnerServes) {

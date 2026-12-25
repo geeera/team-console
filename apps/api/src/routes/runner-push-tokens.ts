@@ -68,9 +68,15 @@ async function refusalOf(
         'Push tokens are given only to a runner that runs jobs as a separate system user',
       );
     case 'run-stopped':
-      return refused(c, 'vcs-token-run-stopped', 409, 'The console run of this job has ended or is stopping', {
-        reason: outcome.reason,
-      });
+      return refused(
+        c,
+        'vcs-token-run-stopped',
+        409,
+        'The console run of this job has ended or is stopping',
+        {
+          reason: outcome.reason,
+        },
+      );
     case 'repository':
       return refused(
         c,
@@ -79,7 +85,9 @@ async function refusalOf(
         'The project has no connected repository with the console app linked to its account',
       );
     case 'item':
-      return refused(c, 'vcs-token-item', 409, 'The job’s item does not admit a push', { reason: outcome.reason });
+      return refused(c, 'vcs-token-item', 409, 'The job’s item does not admit a push', {
+        reason: outcome.reason,
+      });
     case 'rework':
       return refused(
         c,
@@ -134,7 +142,12 @@ async function refusalOf(
 }
 
 /** The job ended under the request (a cancel, a lapse, a narrowing, a revoke): answered as the job's own routes do. */
-async function lostOrChanged(c: Context, runner: RunnerIdentity, jobId: string, now: string): Promise<Response> {
+async function lostOrChanged(
+  c: Context,
+  runner: RunnerIdentity,
+  jobId: string,
+  now: string,
+): Promise<Response> {
   const held = await heldJobOf(c, runner, now);
   return held instanceof Response ? held : lostWriteRefusal(c, runner, jobId, now);
 }
