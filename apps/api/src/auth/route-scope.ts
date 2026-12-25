@@ -141,6 +141,8 @@ export const ROUTE_SCOPES = {
   // #1103 (2-C): the merge gate and its source, read and written within the project.
   [`GET ${P}/prs/:number/gate`]: PROJECT,
   [`GET ${P}/prs/:number/verdicts`]: PROJECT,
+  // #1556 slice 2: the author's text for the owner, read live by repository id.
+  [`GET ${P}/prs/:number/summary`]: PROJECT,
   [`GET ${P}/gate-source`]: PROJECT,
   [`PUT ${P}/gate-source`]: PROJECT,
   // #1037: the project's scheduled start.

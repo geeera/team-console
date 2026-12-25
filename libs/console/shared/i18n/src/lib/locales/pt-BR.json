@@ -1792,8 +1792,11 @@
       "loading": "Carregando status…",
       "errT": "Não foi possível carregar o status",
       "errB": "O GitHub não respondeu. Os comandos ficam desativados até o status ser conhecido; senão você poderia, por exemplo, pausar um projeto que já está em pausa.",
+      "logAmbiguous": "O projeto tem vários registros de execuções e o console não sabe qual deles vale. Indique um como team.run_log_issue em .product-team/project.yml. Até lá, pausar e “Executar agora” ficam desativados.",
+      "logUntrusted": "O registro de execuções indicado não foi criado pela equipe nem pelo dono do repositório, por isso o console não o usa. Indique o registro da equipe como team.run_log_issue em .product-team/project.yml. Até lá, pausar e “Executar agora” ficam desativados.",
       "noLog": "A equipe ainda não criou o registro de execuções, então não há nada para pausar ou iniciar. Ele aparece após a primeira execução agendada.",
       "offline": "Sem conexão. Status de {{time}}. Os comandos só funcionam online.",
+      "nopermResume": "O GitHub não está conectado: comandos de sprint, aprovação em lote e pedidos ao PM estão desativados. Retomar funciona.",
       "noperm": "O GitHub não está conectado: pausar, retomar, comandos de sprint, aprovação em lote e pedidos ao PM estão desativados. “Executar agora” funciona.",
       "sprint": "Sprint",
       "sprintVal": "{{sprint}} · demo {{date}}",
@@ -1854,6 +1857,7 @@
     "why": {
       "offline": "Sem conexão",
       "noperm": "Conecte o GitHub primeiro",
+      "runLog": "Não é possível usar o registro de execuções",
       "paused": "Retome o desenvolvimento primeiro",
       "notoken": "Não configurado: esta rotina não tem token do gatilho",
       "status": "Status não carregado",
@@ -4691,6 +4695,14 @@
         }
       },
       "reasonsChanged": "A lista do que falta mudou."
+    },
+    "summary": {
+      "title": "O que muda para você",
+      "source": "Nas palavras do autor do PR",
+      "missing": "O autor não descreveu o que muda para você.",
+      "cut": "O texto tem mais de 1.000 caracteres; este é o começo.",
+      "failed": "Não foi possível ler o texto do autor. Isso não afeta a mesclagem.",
+      "loading": "Carregando o texto do autor"
     }
   },
   "schedule": {

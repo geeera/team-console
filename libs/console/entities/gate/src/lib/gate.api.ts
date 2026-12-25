@@ -6,6 +6,7 @@ import {
   type GateSourceDto,
   type GateSourceStatusDto,
   type PullRequestDto,
+  type PullRequestSummaryDto,
   type VerdictListDto,
 } from '@shared/contracts';
 import { firstValueFrom, timeout, type Observable } from 'rxjs';
@@ -15,6 +16,7 @@ import {
   isGateDto,
   isGateSourceStatusDto,
   isPullRequestDto,
+  isPullRequestSummaryDto,
   isVerdictListDto,
 } from './gate.guards';
 import type { GateAnswer } from './gate.model';
@@ -60,6 +62,17 @@ export class GateApi {
       isGateDto,
     );
     return result.ok ? { ok: true, value: gateAnswerOf(result.value) } : result;
+  }
+
+  /**
+   * The PR author's words for the owner (#1556 slice 2), read live from GitHub on every call: the page asks on load
+   * and on «Обновить», never on the CI poll.
+   */
+  pullRequestSummary(slug: string, number: number): Promise<GateResult<PullRequestSummaryDto>> {
+    return this.call(
+      this.http.get<unknown>(`${pullRequestUrl(slug, number)}/summary`),
+      isPullRequestSummaryDto,
+    );
   }
 
   verdicts(slug: string, number: number): Promise<GateResult<VerdictListDto>> {
