@@ -16,7 +16,13 @@ import {
   json,
   sentinels,
 } from '../testing/fake-console';
-import { SCENARIO, makeRunnerHome, recordingConsole, runnerConfigFor } from '../testing/job-fixture';
+import {
+  SCENARIO,
+  fixtureGit,
+  makeRunnerHome,
+  recordingConsole,
+  runnerConfigFor,
+} from '../testing/job-fixture';
 import { runLoop } from './loop';
 import { runJob, type JobConsole, type JobRunDeps } from './run-job';
 
@@ -156,6 +162,66 @@ describe('job lifecycle', () => {
       );
       expect(calls).toBe(2);
       expect(report).toEqual({ result: 'finished', reason: null, limit: null });
+    });
+  });
+
+  describe('chat act only with a plugin that makes its own end marker (#1553)', () => {
+    const CHAT_ACT = 'Bash(.claude/product-team/scripts/chat act --body-file -)';
+    const CHAT_REPLY = 'Bash(.claude/product-team/scripts/chat reply --body-file -)';
+
+    async function runChat(
+      manifest: string | null,
+    ): Promise<{ argv: string[]; client: ReturnType<typeof recordingConsole> }> {
+      if (manifest !== null) {
+        await mkdir(join(fixture.repo, '.claude', 'skills', 'pm-chat'), { recursive: true });
+        await writeFile(join(fixture.repo, '.claude', 'product-team', 'MANIFEST.json'), manifest);
+        await writeFile(join(fixture.repo, '.claude', 'skills', 'pm-chat', 'SKILL.md'), 'skill\n');
+        fixtureGit(['add', '-A', '.'], fixture.repo);
+        fixtureGit(['commit', '-q', '-m', 'plugin'], fixture.repo);
+      }
+      const argvs: string[][] = [];
+      class Recording extends NoneBackend {
+        override async launch(...args: Parameters<NoneBackend['launch']>): ReturnType<NoneBackend['launch']> {
+          argvs.push([...args[1].argv]);
+          return await super.launch(...args);
+        }
+      }
+      const client = recordingConsole();
+      // The fake CLI's default scenario; only the launch is judged here, never refused for the plugin.
+      const report = await runJob(
+        jobFixture({ kind: 'chat', role: 'pm', items: [SCENARIO.ok] }),
+        sentinels.jobToken,
+        depsFor(client, { backend: new Recording(fixture.home) }),
+      );
+      expect(report.reason).not.toBe('launch-refused');
+      expect(argvs).toHaveLength(1);
+      return { argv: argvs[0] ?? [], client };
+    }
+
+    it('allows it with plugin 0.16.0 and says so once', async () => {
+      const { argv, client } = await runChat(JSON.stringify({ version: '0.16.0' }));
+      expect(argv).toContain(CHAT_ACT);
+      expect(client.sent.filter((event) => 'chatAct' in event.payload).map((event) => event.payload)).toEqual(
+        [{ chatAct: 'allowed' }],
+      );
+    });
+
+    it.each([
+      ['0.15.0', JSON.stringify({ version: '0.15.0' }), 'version-below'],
+      ['no manifest', null, 'manifest-missing'],
+    ])('withholds it with %s and still answers', async (_what, manifest, reason) => {
+      const { argv, client } = await runChat(manifest);
+      expect(argv).not.toContain(CHAT_ACT);
+      expect(argv).toContain(CHAT_REPLY);
+      expect(client.sent.filter((event) => 'chatAct' in event.payload).map((event) => event.payload)).toEqual(
+        [{ chatAct: 'withheld', reason }],
+      );
+    });
+
+    it('judges no other kind', async () => {
+      const client = recordingConsole();
+      await runJob(job(SCENARIO.ok), sentinels.jobToken, depsFor(client));
+      expect(client.sent.some((event) => 'chatAct' in event.payload)).toBe(false);
     });
   });
 
