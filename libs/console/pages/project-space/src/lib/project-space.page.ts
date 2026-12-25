@@ -17,6 +17,7 @@ import { projectAnalyticsLinkOf } from '@console/entities/analytics';
 import {
   isOnConsoleTracker,
   isSpaceSection,
+  projectSetupRouteOf,
   ProjectsStore,
   spaceLocationOf,
   SpaceSection,
@@ -137,6 +138,9 @@ export class ProjectSpacePage {
   protected readonly project = computed(() => this.projects.bySlug(this.slug()));
   /** «Аналитика проекта» (#783): the analytics page scoped to this project. */
   protected readonly analyticsLink = computed(() => projectAnalyticsLinkOf(this.slug()));
+  /** «Настройки проекта» (#1547 P1-4): the project's setup/budget/roles hub. Unpinned and first, so it folds into
+      «Ещё» before Commands and New task on any width that cannot hold every action. */
+  protected readonly settingsLink = computed(() => projectSetupRouteOf(this.slug()));
 
   protected readonly commandsProject = computed<CommandsProject>(() => {
     const project = this.project();

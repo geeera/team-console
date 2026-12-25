@@ -82,10 +82,73 @@
     </section>
   </ng-template>
 
-  <!-- #1544 rework: `@for` tracks the group key itself, so crossing the phone breakpoint moves the two existing
-       views instead of destroying and recreating them (ngTemplateOutlet otherwise would, under `@if`/`@else`). -->
+  <!-- #1547 P1-4: every project's settings (budget, roles, archive) from one place. First on desktop since it
+       leads off this screen rather than holding a setting of its own; last on the phone; see `groupOrder()` — the
+       #1544 push switch still needs no scroll there. -->
+  <ng-template #projectsGroup>
+    <section class="settings__group" aria-labelledby="settings-projects" data-testid="projects-group">
+      <tc-split-section>
+        <div tcSplitLabel>
+          <h2 id="settings-projects" class="settings__group-title">
+            {{ 'settings.projects.title' | transloco }}
+          </h2>
+          <p class="settings__lead">{{ 'settings.projects.lead' | transloco }}</p>
+        </div>
+        <div class="settings__items">
+          @if (projects.status() === 'loading' || projects.status() === 'idle') {
+          <tc-state-block kind="loading" compact [title]="'settings.projects.loading' | transloco" />
+          } @else if (projects.status() === 'error') {
+          <tc-state-block kind="error" compact [title]="'settings.projects.error.title' | transloco">
+            <button
+              tc-button
+              tc-state-action
+              size="sm"
+              type="button"
+              data-testid="projects-retry"
+              (click)="retryProjects()"
+            >
+              {{ 'ui.error.retry' | transloco }}
+            </button>
+          </tc-state-block>
+          } @else if (projects.active().length === 0) {
+          <tc-state-block
+            kind="empty"
+            compact
+            [title]="'settings.projects.empty.title' | transloco"
+            [description]="'settings.projects.empty.body' | transloco"
+          />
+          } @else {
+          <tc-list [attr.aria-labelledby]="'settings-projects'" data-testid="projects-list">
+            @for (project of projects.active(); track project.slug) {
+            <tc-list-row [link]="settingsRouteOf(project.slug)" data-testid="project-entry">
+              <span tc-row-title dir="auto">{{ project.displayName }}</span>
+              <span tc-row-subtitle>{{ project.repo }}</span>
+            </tc-list-row>
+            }
+          </tc-list>
+          }
+          <button
+            tc-button
+            variant="secondary"
+            type="button"
+            data-testid="settings-add-project"
+            (click)="goToAddProject()"
+          >
+            {{ 'settings.projects.add' | transloco }}
+          </button>
+        </div>
+      </tc-split-section>
+    </section>
+  </ng-template>
+
+  <!-- #1544 rework: `@for` tracks the group key itself, so crossing the phone breakpoint moves the existing views
+       instead of destroying and recreating them (ngTemplateOutlet otherwise would, under `@if`/`@else`). -->
   @for (group of groupOrder(); track group) {
-  <ng-container *ngTemplateOutlet="group === 'device' ? deviceGroup : connectionsGroup" />
+  <ng-container
+    *ngTemplateOutlet="
+      group === 'device' ? deviceGroup : group === 'connections' ? connectionsGroup : projectsGroup
+    "
+  />
   }
 
   <!-- Last, above the version line (#750): it appears only once the status answered 200, so nothing above it shifts. -->

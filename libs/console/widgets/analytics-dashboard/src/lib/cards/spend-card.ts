@@ -1,8 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { analyticsRowLinkOf, kpiDeltaOf, type AnalyticsSlice } from '@console/entities/analytics';
+import { teamLimitsLinkOf } from '@console/entities/team-config';
 import { Button, Icon } from '@console/shared/ui';
-import { ANALYTICS_FAMILIES, type AnalyticsDto, type AnalyticsRankDto } from '@shared/contracts';
+import {
+  ANALYTICS_FAMILIES,
+  type AnalyticsDto,
+  type AnalyticsRankDto,
+  type AnalyticsStageSpendDto,
+} from '@shared/contracts';
 import type { AnalyticsFormat } from '../analytics-format';
 import type { TipRow } from '../charts/chart-tip';
 import { RankedBars, type RankedBarRow } from '../charts/ranked-bars';
@@ -75,6 +81,17 @@ export class SpendCard {
     return format.translate('analytics.spend.mixed', { projects: names });
   });
 
+  /** «Бюджет проекта» (#1547 P1-4), only on a single project's own scope — «По проектам» has no one budget to open. */
+  protected readonly budgetLink = computed(() => {
+    const slug = this.data().scope.project;
+    return slug === null ? null : teamLimitsLinkOf(slug);
+  });
+
+  /** Jobs ran and none reported a cost: the sum is unknown, not zero (#1562). */
+  private readonly isSpendUnknown = computed(
+    () => (this.cost()?.missingJobs ?? 0) > 0 && (this.data().kpis.spend?.value ?? 0) === 0,
+  );
+
   protected readonly total = computed(() => this.format().usd(this.data().kpis.spend?.value ?? 0));
 
   protected readonly legend = computed(() => {
@@ -118,6 +135,9 @@ export class SpendCard {
   });
 
   protected readonly srSpend = computed(() => {
+    if (this.isSpendUnknown()) {
+      return this.chartSub();
+    }
     const data = this.data();
     const format = this.format();
     const spend = data.kpis.spend;
@@ -153,6 +173,71 @@ export class SpendCard {
     return rows.map((row) => this.rankRowOf(row, this.format().model(row.key), max));
   });
 
+  private stageName(key: string): string {
+    return this.format().translate(`cost.stage.${key}`);
+  }
+
+  /** A stage's money: a floor, or «—» when its jobs reported none (#1562). */
+  private stageValue(row: AnalyticsStageSpendDto): string {
+    const format = this.format();
+    if (row.value === 0 && row.missing > 0) {
+      return '—';
+    }
+    const value = format.usd(row.value);
+    return row.missing > 0 ? format.translate('analytics.spend.atLeastAria', { usd: value }) : value;
+  }
+
+  protected readonly stageRows = computed((): readonly RankedBarRow[] => {
+    const rows = this.cost()?.byStage ?? [];
+    const max = Math.max(...rows.map((row) => row.value), 0);
+    return rows.map((row) => {
+      const bar = this.rankRowOf(row, this.stageName(row.key), max);
+      const value = this.stageValue(row);
+      if (row.missing === 0) {
+        return bar;
+      }
+      return row.value === 0
+        ? {
+            ...bar,
+            valueText: value,
+            valueSpoken: this.format().translate('analytics.spend.unknownAria'),
+            // Its share would read «0 %».
+            tip: [],
+          }
+        : { ...bar, valueText: `${value} · ${this.format().percent(row.share)}` };
+    });
+  });
+  protected readonly srStages = computed(() => this.format().rankedSummary(this.stageRows()));
+
+  /** «На доработки — 21 % расходов по задачам»; nothing while rework ran and none of it reported a cost. */
+  protected readonly reworkSub = computed(() => {
+    const rows = this.cost()?.byStage ?? [];
+    const rework = rows.find((row) => row.key === 'rework');
+    const isKnown = rework === undefined || rework.missing === 0 || rework.value > 0;
+    return rows.some((row) => row.value > 0) && isKnown
+      ? this.format().translate('analytics.spend.byStageSub', {
+          share: this.format().percent(rework?.share ?? 0),
+        })
+      : null;
+  });
+
+  protected readonly sharedNote = computed(() => {
+    const shared = this.cost()?.sharedUsd ?? 0;
+    return shared > 0
+      ? this.format().translate('analytics.spend.shared', { usd: this.format().usdCents(shared) })
+      : null;
+  });
+
+  protected readonly chartSub = computed(() => {
+    if (this.isSpendUnknown()) {
+      return this.format().translate('analytics.spend.unknownAria');
+    }
+    return this.format().translate(
+      (this.cost()?.missingJobs ?? 0) > 0 ? 'analytics.spend.chartSubAtLeast' : 'analytics.spend.chartSub',
+      { total: this.total() },
+    );
+  });
+
   private projectName(slug: string): string {
     return this.data().projects.find((project) => project.slug === slug)?.name ?? slug;
   }
@@ -175,7 +260,7 @@ export class SpendCard {
     (this.cost()?.topItems ?? []).map((row) => ({
       key: row.key,
       title: row.title,
-      value: row.cost === null ? '—' : this.format().usdCents(row.cost),
+      value: this.format().cost(row.cost, row.costMissing),
       link: analyticsRowLinkOf(row),
     })),
   );
@@ -196,6 +281,7 @@ export class SpendCard {
     const rank = [t('analytics.table.value'), t('analytics.table.share'), t('analytics.table.jobs')];
     return {
       spend: [t('analytics.table.bucket'), ...this.familyNames(), t('analytics.table.total')],
+      stage: [t('analytics.spend.byStage'), ...rank],
       model: [t('analytics.spend.byModel'), ...rank],
       project: [t('analytics.spend.byProject'), ...rank],
       top: [t('analytics.spend.topItems'), t('analytics.table.value')],
@@ -225,6 +311,16 @@ export class SpendCard {
     }));
   }
 
+  protected readonly stageTable = computed((): readonly AnalyticsTableRow[] =>
+    (this.cost()?.byStage ?? []).map((row) => ({
+      head: this.stageName(row.key),
+      cells: [
+        this.stageValue(row),
+        row.value === 0 && row.missing > 0 ? '—' : this.format().percent(row.share),
+        this.format().number(row.count),
+      ],
+    })),
+  );
   protected readonly modelTable = computed(() =>
     this.rankTable(this.cost()?.byModel ?? [], (key) => this.format().model(key)),
   );
@@ -232,6 +328,9 @@ export class SpendCard {
     this.rankTable(this.cost()?.byProject ?? [], (key) => this.projectName(key)),
   );
   protected readonly topTable = computed((): readonly AnalyticsTableRow[] =>
-    this.topItems().map((row) => ({ head: `${row.key} ${row.title}`, cells: [row.value] })),
+    this.topItems().map((row) => ({
+      head: `${row.key} ${row.title}`,
+      cells: [row.value.spoken ?? row.value.text],
+    })),
   );
 }

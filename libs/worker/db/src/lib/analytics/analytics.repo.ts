@@ -43,8 +43,11 @@ export interface AnalyticsJobRecord {
   readonly model: string | null;
   /** A `review` job's PR number. */
   readonly prNumber: number | null;
-  /** A `task` job's item number. */
+  /** A `task` or `design-revision` job's item number. */
   readonly itemNumber: number | null;
+  /** The pull request any job works on, a `task` job's own included: with `headSha`, what tells rework (#1562). */
+  readonly pr: number | null;
+  readonly headSha: string | null;
   /** The console run it belongs to: its own `payload.run`, else its parent step's; `null` outside a run. */
   readonly runId: string | null;
 }
@@ -157,7 +160,7 @@ export const JOB_COST_SQL = `CASE WHEN NOT json_valid(result) THEN NULL
   END`;
 
 // The newest unmarked `pr-linked` event per (project, PR): the item a PR delivers.
-const LINKS_CTE = `links AS (
+export const LINKS_CTE = `links AS (
   SELECT i.project_slug, i.number AS item_number, i.kind AS item_kind, i.tier AS item_tier, i.closed_at AS item_closed_at,
          json_extract(e.after, '$.number') AS pr_number, e.at AS linked_at,
          ROW_NUMBER() OVER (PARTITION BY i.project_slug, json_extract(e.after, '$.number') ORDER BY e.id DESC) AS place
@@ -203,6 +206,8 @@ interface JobRow {
   cost: unknown;
   pr: unknown;
   item: unknown;
+  any_pr: unknown;
+  head_sha: unknown;
   run: unknown;
 }
 
@@ -275,7 +280,7 @@ function kindsOf(json: string): ItemKind[] {
 const isoMinus = (iso: string, days: number): string =>
   new Date(Date.parse(iso) - days * 86_400_000).toISOString();
 
-/** One role's share of a task's or a run's cost (#1326 S2): the route folds roles into families. */
+/** One role's share of a run's cost (#1326 S2): the route folds roles into families. */
 export interface CostRoleRecord {
   readonly role: string;
   /** Dollars over the jobs with a cost. */
@@ -287,8 +292,6 @@ export interface CostRoleRecord {
   /** Claimed or running jobs. */
   readonly running: number;
 }
-
-export type CostSelector = { readonly item: number } | { readonly run: string };
 
 export interface ProjectCostFacts {
   /** `projects.access_source`: whose money the figure is. */
@@ -304,15 +307,7 @@ export interface RunnerCostRecord {
 }
 
 // A job that ran or runs: a queued or never-started one is not a run of the task.
-const RAN_SQL = `(started_at IS NOT NULL OR state IN ('claimed', 'running'))`;
-
-// An item's `task` jobs and the `review` jobs of the pull request its newest `pr-linked` event names (analytics' own
-// attribution of cost to a task).
-const ITEM_JOBS_SQL = `(kind = 'task' AND json_extract(payload, '$.items[0]') = ?2)
-  OR (kind = 'review' AND json_extract(payload, '$.pr') = (
-    SELECT json_extract(e.after, '$.number') FROM items i
-      JOIN item_events e ON e.item_id = i.id AND e.kind = 'pr-linked' AND e.duplicate_of IS NULL
-     WHERE i.project_slug = ?1 AND i.number = ?2 ORDER BY e.id DESC LIMIT 1))`;
+export const RAN_SQL = `(started_at IS NOT NULL OR state IN ('claimed', 'running'))`;
 
 // A run's jobs: its own `payload.run`, or its parent step's. `json_extract(payload, '$.run')` exactly: the expression
 // `jobs_project_payload_run` (0061) indexes.
@@ -323,11 +318,10 @@ export class AnalyticsRepo {
   constructor(private readonly db: D1Database) {}
 
   /**
-   * What a task or a run cost (#1326 S2), per role, through `JOB_COST_SQL` — the figure analytics and `project_spend`
+   * What a run cost (#1326 S2; a task or a sprint: `TaskCostRepo`), per role, through `JOB_COST_SQL` — the figure analytics and `project_spend`
    * use. `slug` is the route's, reached through the request's scope.
    */
-  async costOf(slug: string, selector: CostSelector): Promise<ProjectCostFacts> {
-    const isItem = 'item' in selector;
+  async runCostOf(slug: string, run: string): Promise<ProjectCostFacts> {
     const [roles, project] = await this.db.batch<Record<string, unknown>>([
       this.db
         .prepare(
@@ -335,10 +329,10 @@ export class AnalyticsRepo {
                   SUM(CASE WHEN cost IS NULL AND state NOT IN ('claimed', 'running') THEN 1 ELSE 0 END) AS missing,
                   SUM(CASE WHEN state IN ('claimed', 'running') THEN 1 ELSE 0 END) AS running
              FROM (SELECT role, state, ${JOB_COST_SQL} AS cost FROM jobs
-                    WHERE project_slug = ?1 AND ${RAN_SQL} AND (${isItem ? ITEM_JOBS_SQL : RUN_JOBS_SQL}))
+                    WHERE project_slug = ?1 AND ${RAN_SQL} AND (${RUN_JOBS_SQL}))
             GROUP BY role ORDER BY role`,
         )
-        .bind(slug, isItem ? selector.item : selector.run),
+        .bind(slug, run),
       this.db.prepare(`SELECT access_source FROM projects WHERE slug = ?1`).bind(slug),
     ]);
     const rows = (roles?.results ?? []) as unknown as {
@@ -444,7 +438,8 @@ export class AnalyticsRepo {
           `SELECT id, project_slug, kind, role, state, created_at, started_at, finished_at, runner_id, team_config_revision,
                   ${JOB_COST_SQL} AS cost,
                   CASE WHEN kind = 'review' THEN json_extract(payload, '$.pr') END AS pr,
-                  CASE WHEN kind = 'task' THEN json_extract(payload, '$.items[0]') END AS item,
+                  CASE WHEN kind IN ('task', 'design-revision') THEN json_extract(payload, '$.items[0]') END AS item,
+                  json_extract(payload, '$.pr') AS any_pr, json_extract(payload, '$.head_sha') AS head_sha,
                   COALESCE(json_extract(payload, '$.run'),
                     (SELECT json_extract(parent.payload, '$.run') FROM jobs parent WHERE parent.id = jobs.parent_job_id)) AS run
              FROM jobs WHERE ${jobsWindow}`,
@@ -596,7 +591,7 @@ type ModelResolver = (project: string, role: string, revision: number | null) =>
  * claim's revision, or `recommended` with the project's access source without one, through `jobModelOf`. One view
  * per (project, revision), from the batch's own revision rows.
  */
-function modelResolver(
+export function modelResolver(
   revisions: readonly { project_slug: string; revision: number; config: string }[],
   accessSources: Readonly<Record<string, AccessSource>>,
 ): ModelResolver {
@@ -645,6 +640,8 @@ function jobOf(row: JobRow, state: JobState, models: ModelResolver): AnalyticsJo
     model: models(row.project_slug, row.role, row.team_config_revision),
     prNumber: positiveInteger(row.pr),
     itemNumber: positiveInteger(row.item),
+    pr: positiveInteger(row.any_pr),
+    headSha: typeof row.head_sha === 'string' ? row.head_sha : null,
     runId: isUlid(row.run) ? row.run : null,
   };
 }

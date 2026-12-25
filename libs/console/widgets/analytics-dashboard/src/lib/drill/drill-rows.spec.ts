@@ -20,7 +20,7 @@ describe('drillRowOf', () => {
     }
     const row = drillRowOf({ ...SECOND, rounds: 2 }, format, null);
     expect(row.key).toBe('TC-1077');
-    expect(row.value).toBe('$21.02');
+    expect(row.value.text).toBe('$21.02');
     expect(row.meta).toBe(
       'analytics.drill.pr(n=1377) · board.kind.feature · teamConfig.model.sonnet · analytics.drill.rounds.other(n=2)',
     );
@@ -43,8 +43,8 @@ describe('drillRowOf', () => {
     if (ITEM === undefined || PR === undefined) {
       throw new Error('fixture');
     }
-    expect(drillRowOf({ ...ITEM, cost: null }, format, null).value).toBe('analytics.unit.days(n=1.2)');
-    expect(drillRowOf({ ...PR, cost: null }, format, null).value).toBe('');
+    expect(drillRowOf({ ...ITEM, cost: null }, format, null).value.text).toBe('analytics.unit.days(n=1.2)');
+    expect(drillRowOf({ ...PR, cost: null }, format, null).value.text).toBe('');
   });
 });
 
@@ -67,7 +67,7 @@ describe('drillRowOf: runs and jobs (#1228)', () => {
     const row = drillRowOf(analyticsJobRow(), format, null);
     expect(row.id).toBe('team-console/job/01JB0000000000000000000001');
     expect(row.title).toBe('Перенести копи в каталог');
-    expect(row.value).toBe('$1.84');
+    expect(row.value.text).toBe('$1.84');
     expect(row.meta).toBe(
       [
         'teamConfig.role.name.qa',
@@ -90,7 +90,7 @@ describe('drillRowOf: runs and jobs (#1228)', () => {
     );
     expect(row.title).toBe('teamConfig.role.name.qa');
     expect(row.meta.startsWith('teamConfig.model.sonnet')).toBe(true);
-    expect(row.value).toBe('analytics.unit.minutes(n=12)');
+    expect(row.value.text).toBe('analytics.unit.minutes(n=12)');
     expect(row.link).toBeNull();
     expect(row.runLabel).toBe('analytics.drill.openRun(name=teamConfig.role.name.qa)');
   });

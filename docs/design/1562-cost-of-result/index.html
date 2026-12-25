@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#1562 Стоимость результата — wireframe (low fidelity)</title>
+<style>
+  /* Low fidelity on purpose: greys only, no visual direction. The ui-designer styles on top of the UX spec. */
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 16px; color: #222; background: #fafafa; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 12px 0 20px; padding: 8px; border: 1px dashed #999; }
+  .frames { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .frame { border: 2px solid #777; background: #fff; padding: 12px; }
+  .frame > .cap { font-size: 12px; color: #666; margin-bottom: 8px; }
+  .phone { width: 390px; box-sizing: border-box; }
+  .mac { width: 960px; max-width: 100%; box-sizing: border-box; }
+  .box { background: #e6e6e6; border: 1px solid #bbb; padding: 6px 8px; margin: 4px 0; }
+  .ledger { display: grid; grid-template-columns: 120px 1fr; gap: 6px 12px; }
+  .phone .ledger { grid-template-columns: 1fr; }
+  .lbl { color: #555; }
+  small { display: block; color: #555; }
+  details { margin-top: 6px; }
+  summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; border: 1px solid #999; padding: 0 8px; background: #f1f1f1; }
+  .grp { margin: 10px 0; }
+  .grp h3, .grp h4 { font-size: 13px; margin: 0 0 4px; border-bottom: 1px solid #ccc; }
+  dl.rows { margin: 0; }
+  dl.rows > div { display: grid; grid-template-columns: 1fr auto; padding: 3px 0; border-bottom: 1px dotted #ddd; }
+  dl.rows dt { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  dl.rows dd { margin: 0; text-align: right; font-family: ui-monospace, monospace; }
+  dl.rows .sub { grid-column: 1 / -1; font-size: 12px; color: #666; }
+  .bar { display: inline-block; height: 6px; background: #999; vertical-align: middle; margin-left: 6px; }
+  .note { font-size: 12px; color: #444; background: #f3f3f3; border-left: 3px solid #999; padding: 4px 6px; margin: 4px 0; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .phone .two { grid-template-columns: 1fr; }
+  .tiles { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tiles .box { flex: 1 1 120px; text-align: center; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  button { min-height: 32px; }
+  a { color: #222; }
+  @media (prefers-reduced-motion: no-preference) { details[open] > :not(summary) { animation: fade .12s ease-out; } }
+  @keyframes fade { from { opacity: .3; } to { opacity: 1; } }
+</style>
+</head>
+<body>
+<h1>#1562 Стоимость результата — низкая детализация</h1>
+<p>Серые блоки, реальный текст, придуманные суммы. Стиль — дело ui-designer поверх UX-спеки.</p>
+
+<div class="controls" role="group" aria-label="Состояние и экран">
+  <label>Экран
+    <select id="screen">
+      <option value="task">Задача</option>
+      <option value="sprint">Доска спринта</option>
+      <option value="analytics">Аналитика · Расходы</option>
+    </select>
+  </label>
+  <label>Состояние
+    <select id="state">
+      <option value="T3">T3 — всё известно, ключ API</option>
+      <option value="T4">T4 — работа идёт</option>
+      <option value="T5">T5 — у части запусков нет стоимости</option>
+      <option value="T6">T6 — стоимость неизвестна совсем</option>
+      <option value="T7">T7 — у части нет токенов</option>
+      <option value="T9">T9 — без разбивки по моделям</option>
+      <option value="T10">T10 — подписка, доля известна</option>
+      <option value="T11">T11 — подписка, доля частично</option>
+      <option value="T12">T12 — подписка, доля неизвестна</option>
+      <option value="T13">T13 — подписка, два раннера</option>
+      <option value="T2">T2 — запусков не было</option>
+      <option value="T15">T15 — не загрузилось</option>
+      <option value="T0">T0 — не владелец</option>
+    </select>
+  </label>
+  <label><input type="checkbox" id="open"> «Из чего сложилась» открыто</label>
+</div>
+
+<div class="frames">
+  <section class="frame phone" aria-label="Телефон 390 px"><div class="cap">Телефон · 390 px</div><div id="phone"></div></section>
+  <section class="frame mac" aria-label="Mac"><div class="cap">Mac</div><div id="mac"></div></section>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const approx = '<span aria-hidden="true">≈</span><span class="sr">примерно</span>';
+const atLeast = (v) => `не меньше ${v}`;
+
+function stageRows(state, sprint) {
+  const rows = sprint
+    ? [['Разработка','38,40 $','4 запуска · 46 %',46],['QA','9,10 $','3 запуска · 11 %',11],['Ревью','11,30 $','3 запуска · 13 %',13],['Безопасность','6,80 $','3 запуска · 8 %',8],['Доработки','15,20 $','5 запусков · 18 %',18],['Прочее','3,40 $','1 запуск · 4 %',4]]
+    : [['Разработка','5,10 $','2 запуска · 41 %',41],['QA','1,20 $','1 запуск · 10 %',10],['Ревью','1,60 $','1 запуск · 13 %',13],['Безопасность','0,90 $','1 запуск · 7 %',7],['Доработки','3,60 $','2 запуска · 29 %',29]];
+  return rows.map(([n,v,s,p], i) => {
+    let val = v;
+    if (state === 'T6') val = '—';
+    else if (state === 'T5' && i === 0) val = atLeast(v);
+    else if (state === 'T11' && i === 0) val = atLeast(v);
+    return `<div><dt>${n}</dt><dd>${val}</dd><div class="sub">${s}<span class="bar" aria-hidden="true" style="width:${p}px"></span></div></div>`;
+  }).join('');
+}
+
+function breakdown(state, sprint, h) {
+  const sub = state === 'T10' || state === 'T11' || state === 'T12' || state === 'T13';
+  let notes = '';
+  if (state === 'T4') notes += '<p class="note">Идёт 1 запуск — суммы ещё растут</p>';
+  let html = notes;
+  html += `<div class="two"><div class="grp"><${h}>По этапам</${h}><dl class="rows">${stageRows(state, sprint)}</dl>
+    <p class="note">Доработки — исправления PR после возврата и повторные проверки</p>
+    ${sprint ? '<p class="note">Прочее — другие роли, которые работали над задачей</p>' : ''}</div>`;
+  html += `<div><div class="grp"><${h}>По моделям</${h}><dl class="rows">
+      <div><dt>Opus 5.5</dt><dd>${sprint ? '61,00 $ · 72 %' : '8,30 $ · 67 %'}</dd></div>
+      <div><dt>Sonnet 5</dt><dd>${sprint ? '23,20 $ · 28 %' : '4,10 $ · 33 %'}</dd></div></dl>
+      ${state === 'T9' ? '<p class="note">3 запуска без разбивки по моделям: их стоимость отнесена к модели из настроек роли</p>' : ''}</div>`;
+  const t = (v) => state === 'T7' ? atLeast(v) : v;
+  html += `<div class="grp"><${h}>Токены</${h}>${state === 'T6' ? '<p class="note">Данных о токенах нет</p>' : `<dl class="rows">
+      <div><dt>Ввод</dt><dd>${t(sprint ? '2,9 млн' : '412 тыс.')}</dd></div>
+      <div><dt>Вывод</dt><dd>${t(sprint ? '610 тыс.' : '96 тыс.')}</dd></div>
+      <div><dt>Чтение из кэша</dt><dd>${t(sprint ? '41 млн' : '6,8 млн')}</dd></div>
+      <div><dt>Запись в кэш</dt><dd>${t(sprint ? '3,2 млн' : '540 тыс.')}</dd></div></dl>`}
+      ${state === 'T7' ? '<p class="note">У 2 запусков нет данных о токенах — показано не меньше</p>' : ''}</div>`;
+  if (sub) {
+    let rows = `<div><dt>Мак-студия</dt><dd>${approx} 2,4 %</dd></div>`;
+    if (state === 'T11') rows = `<div><dt>Мак-студия</dt><dd>не меньше ${approx} 1,8 %</dd></div>`;
+    if (state === 'T13') rows = `<div><dt>Мак-студия</dt><dd>${approx} 1,9 %</dd></div><div><dt>Ноутбук</dt><dd>${approx} 0,6 %</dd></div>`;
+    html += `<div class="grp"><${h}>Доля недельного лимита</${h}>${state === 'T12' ? '' : `<dl class="rows">${rows}</dl>`}
+      <p class="note">Оценка: на сколько вырос недельный лимит раннера, пока шли запуски задачи, с учётом других запусков в то же время. Если подписка тогда работала и вне консоли, доля завышена.</p>
+      ${state === 'T11' || state === 'T12' ? '<p class="note">Доли нет у запусков до этой функции, у потерянных запусков, у раннеров, которые не сообщают лимиты, и если недельный лимит сбросился во время запуска.</p>' : ''}</div>`;
+  }
+  html += '</div></div>';
+  if (state === 'T5' || state === 'T6' || state === 'T11') html += `<p class="note">У ${state === 'T6' ? '3 запусков' : '2 запусков'} нет данных о стоимости: они потеряны, отменены или шли на старом раннере. Суммы не меньше показанных.</p>`;
+  if (sprint) {
+    html += `<div class="grp"><${h}>Самые дорогие задачи спринта</${h}><dl class="rows">
+      <div><dt><a href="#">TC-41 Оплата по счёту</a></dt><dd>12,40 $</dd></div>
+      <div><dt><a href="#">TC-38 Импорт из CSV</a></dt><dd>11,90 $</dd></div>
+      <div><dt><a href="#">TC-44 Уведомления о возврате</a></dt><dd>9,70 $</dd></div></dl></div>
+      <p class="note">Все запуски задач, которые сейчас в спринте. Общие расходы — слоты, чат, аудиты — в аналитике.</p>
+      <a href="#">Расходы за спринт в аналитике ›</a>`;
+  }
+  return html;
+}
+
+function headline(state, sprint) {
+  const usd = sprint ? '84,20 $' : '12,40 $';
+  const subLine = sprint ? '9 задач · на доработки 18 %' : '7 запусков, из них на доработки 3,60 $';
+  switch (state) {
+    case 'T2': return { value: '—', sub: '', canOpen: false };
+    case 'T4': return { value: '8,20 $ пока · работа идёт', sub: '5 запусков' };
+    case 'T5': return { value: 'не меньше 9,80 $ — у 2 запусков нет данных о стоимости', sub: subLine };
+    case 'T6': return { value: 'неизвестна — у 3 запусков нет данных о стоимости', sub: '3 запуска' };
+    case 'T10': return { value: `${approx} 2,4 % недельного лимита`, sub: `<small>${approx} ${usd} по ценам API</small>${subLine}` };
+    case 'T11': return { value: `не меньше ${approx} 1,8 % недельного лимита — у 2 запусков доля неизвестна`, sub: `<small>не меньше ${approx} 9,80 $ по ценам API</small>${subLine}` };
+    case 'T12': return { value: `${approx} ${usd} по ценам API`, sub: `<small>доля недельного лимита неизвестна</small>${subLine}` };
+    case 'T13': return { value: `${approx} ${usd} по ценам API`, sub: `<small>доля лимита — по раннерам в разбивке</small>${subLine}` };
+    case 'T15': return { value: 'Стоимость не загрузилась', sub: '', canOpen: false, retry: true };
+    default: return { value: usd, sub: subLine };
+  }
+}
+
+function costBlock(state, sprint, h) {
+  if (state === 'T0') return '';
+  if (sprint && state === 'T2') return '';
+  const hd = headline(state, sprint);
+  const open = $('open').checked ? ' open' : '';
+  const retry = hd.retry ? ' <button type="button">Повторить</button>' : '';
+  const disc = hd.canOpen === false ? '' : `<details${open}><summary>Из чего сложилась</summary>${breakdown(state, sprint, h)}</details>`;
+  return `<div class="lbl">${sprint ? 'Стоимость спринта' : 'Стоимость'}</div>
+    <div><span tabindex="-1">${hd.value}</span>${retry}${hd.sub ? `<small>${hd.sub}</small>` : ''}${disc}</div>`;
+}
+
+function task(state) {
+  return `<div class="box">‹ Назад</div><div class="lbl">TC-41 · Фича</div><h2 style="font-size:16px;margin:4px 0">Оплата по счёту</h2>
+    <dl class="ledger">
+      <div class="lbl">Статус</div><div class="box">Готово</div>
+      <div class="lbl">Спринт</div><div class="box">Спринт 14</div>
+      <div class="lbl">Исполнитель</div><div class="box">Разработчик · последним</div>
+      ${costBlock(state, false, 'h3')}
+      <div class="lbl">Откуда</div><div class="box">Создана владельцем …</div>
+    </dl>
+    ${state === 'T0' ? '<p class="note">Участник: строки «Стоимость» нет вовсе.</p>' : ''}
+    <div class="box" style="height:60px">Описание · История</div>`;
+}
+
+function sprint(state) {
+  const line = costBlock(state, true, 'h4');
+  return `<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px"><h2 style="font-size:16px;margin:0">Спринт 14</h2>
+      <span class="box">Запустить сейчас · Перенести демо · Спросить PM</span></div>
+    <div class="tiles"><div class="box">Сделано 6 из 9</div><div class="box">Ещё открыто 3</div><div class="box">CI</div><div class="box">Команда</div><div class="box">Ждут вас 0</div></div>
+    ${line ? `<div class="ledger" style="margin-top:8px">${line}</div>` : '<p class="note">Строки нет (не владелец или в спринте не было запусков).</p>'}
+    <div class="box">Задачи · PR · Запуски</div><div class="box" style="height:80px">Дорожки доски</div>`;
+}
+
+function analytics(state) {
+  if (state === 'T0') return '<div class="box">Расходы</div><p>[замок] Расходы видны владельцу аккаунта</p>';
+  const miss = state === 'T5' || state === 'T6' || state === 'T11';
+  return `<div class="box">Расходы · [По проектам] [Таблицей] [Бюджет проекта]</div>
+    ${miss ? '<p class="note">У 6 запусков нет данных о стоимости — суммы здесь не меньше показанных</p>' : ''}
+    <div class="box" style="height:90px">Расходы по работе команды · ${miss ? 'не меньше 412 $' : '412 $'} за период (существующий график)</div>
+    <div class="two">
+      <div class="grp"><h3>По этапам задач</h3><small>На доработки — 21 % расходов по задачам</small>
+        <dl class="rows">
+          <div><dt>Разработка</dt><dd>175 $ · 46 %</dd></div>
+          <div><dt>Доработки</dt><dd>80 $ · 21 %</dd></div>
+          <div><dt>Ревью</dt><dd>49 $ · 13 %</dd></div>
+          <div><dt>QA</dt><dd>42 $ · 11 %</dd></div>
+          <div><dt>Безопасность</dt><dd>27 $ · 7 %</dd></div>
+          <div><dt>Прочее</dt><dd>8 $ · 2 %</dd></div>
+        </dl>
+        <p class="note">Ещё 31,40 $ — общие расходы, не привязанные к задачам: слоты, чат, аудиты</p></div>
+      <div class="grp"><h3>По моделям</h3><dl class="rows">
+          <div><dt>Opus 5.5</dt><dd>268 $ · 65 %</dd></div><div><dt>Sonnet 5</dt><dd>144 $ · 35 %</dd></div></dl></div>
+    </div>
+    <div class="grp"><h3>Цена задачи</h3><p style="margin:2px 0"><b>6,90 $</b> <small>Медиана за влитый PR: разработка, проверки и доработки</small></p>
+      ${miss ? '<p class="note">У 2 PR есть запуски без данных — медиана может быть выше</p>' : ''}
+      <h4 style="font-size:12px;margin:6px 0 2px">Самые дорогие задачи</h4>
+      <dl class="rows">
+        <div><dt><a href="#">TC-41 Оплата по счёту</a></dt><dd>12,40 $</dd></div>
+        <div><dt><a href="#">TC-38 Импорт из CSV</a></dt><dd>${miss ? '<span aria-hidden="true">≥ 11,90 $</span><span class="sr">не меньше 11,90 $</span>' : '11,90 $'}</dd></div>
+      </dl><a href="#">Все PR по цене ›</a></div>`;
+}
+
+function render() {
+  const screen = $('screen').value;
+  const state = $('state').value;
+  const fn = { task, sprint, analytics }[screen];
+  $('phone').innerHTML = fn(state);
+  $('mac').innerHTML = fn(state);
+}
+['screen', 'state', 'open'].forEach((id) => $(id).addEventListener('change', render));
+render();
+</script>
+</body>
+</html>

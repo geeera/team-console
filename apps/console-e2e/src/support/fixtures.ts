@@ -162,8 +162,12 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
   },
 
   // Every test: the app talks to its own origin only (no CDN, font, analytics or GitHub request from the page).
+  // #1589: it depends on `lateRoutes` only to be torn down before it. Chromium announces the target of a redirect the
+  // page never follows, and Playwright holds that event while interception is on: switched off under this listener,
+  // it would be reported as a request that left.
   outsideRequests: [
-    async ({ context, stack }, use) => {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the dependency is the teardown order
+    async ({ context, stack, lateRoutes }, use) => {
       const allowed = new Set([new URL(stack.baseURL).origin]);
       const outside: string[] = [];
       context.on('request', (request) => {

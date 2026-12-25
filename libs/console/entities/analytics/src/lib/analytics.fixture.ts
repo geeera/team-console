@@ -12,7 +12,16 @@ import type {
  * UX spec. `analytics.fixture.spec.ts` keeps every one of them inside the contract's guard.
  */
 export type AnalyticsFixtureVariant =
-  'owner' | 'member' | 'project' | 'github-project' | 'short-history' | 'empty' | 'ninety-days';
+  | 'owner'
+  | 'member'
+  | 'project'
+  | 'github-project'
+  | 'short-history'
+  | 'empty'
+  | 'ninety-days'
+  | 'partial-cost'
+  | 'unknown-cost'
+  | 'shared-only';
 
 const DAY_MS = 86_400_000;
 const END = Date.parse('2026-12-03T00:00:00.000Z');
@@ -66,6 +75,7 @@ function row(
     rounds: 1,
     firstQaApproved: true,
     cost,
+    costMissing: 0,
     stageHours: itemNumber === null ? null : { wait: 6, build: 14, review: 9 },
     mergedAt: '2026-12-02T15:00:00.000Z',
     run: { id: ANALYTICS_LATEST_RUN, isLatest: true },
@@ -205,6 +215,16 @@ function base(count: number, days: number): AnalyticsDto {
         { key: 'team-console', value: 318.2, share: 0.77, count: 160 },
         { key: 'ledger', value: 94.2, share: 0.23, count: 47 },
       ],
+      byStage: [
+        { key: 'dev', value: 175.3, share: 0.46, count: 58, missing: 0 },
+        { key: 'rework', value: 80, share: 0.21, count: 31, missing: 0 },
+        { key: 'review', value: 49.5, share: 0.13, count: 40, missing: 0 },
+        { key: 'qa', value: 41.9, share: 0.11, count: 44, missing: 0 },
+        { key: 'security', value: 26.7, share: 0.07, count: 19, missing: 0 },
+        { key: 'other', value: 7.6, share: 0.02, count: 5, missing: 0 },
+      ],
+      missingJobs: 0,
+      partialPrs: 0,
       sharedUsd: 31.4,
       costPerItem: kpi(9.4, 10.1, walk(count, 10, 9)),
       topItems: ANALYTICS_TOP_ROWS,
@@ -256,19 +276,26 @@ function sprint(
   };
 }
 
+function zeroKpi(count: number): AnalyticsKpiDto {
+  return kpi(
+    0,
+    null,
+    Array.from({ length: count }, () => null),
+  );
+}
+
 function empty(dto: AnalyticsDto): AnalyticsDto {
-  const zero = (count: number): AnalyticsKpiDto =>
-    kpi(
-      0,
-      null,
-      Array.from({ length: count }, () => null),
-    );
   const count = dto.buckets.length;
   return {
     ...dto,
     historyFrom: null,
     shortHistory: true,
-    kpis: { spend: zero(count), merged: zero(count), leadTimeHours: zero(count), rework: zero(count) },
+    kpis: {
+      spend: zeroKpi(count),
+      merged: zeroKpi(count),
+      leadTimeHours: zeroKpi(count),
+      rework: zeroKpi(count),
+    },
   };
 }
 
@@ -324,6 +351,55 @@ export function analyticsFixture(variant: AnalyticsFixtureVariant = 'owner'): An
           merged: kpi(7, null, [null, null, null, 3, 4]),
         },
       };
+    }
+    case 'partial-cost': {
+      const dto = base(5, 6);
+      const [first, second, third, ...rest] = ANALYTICS_TOP_ROWS;
+      return {
+        ...dto,
+        cost: dto.cost && {
+          ...dto.cost,
+          byStage: dto.cost.byStage.map((stage) =>
+            stage.key === 'security' ? { ...stage, value: 0, share: 0, count: 3, missing: 3 } : stage,
+          ),
+          missingJobs: 6,
+          partialPrs: 2,
+          topItems: [first, second, third, ...rest].flatMap((top, index) =>
+            top === undefined
+              ? []
+              : [
+                  {
+                    ...top,
+                    ...(index === 1 ? { costMissing: 2 } : index === 4 ? { cost: null, costMissing: 1 } : {}),
+                  },
+                ],
+          ),
+        },
+      };
+    }
+    case 'unknown-cost': {
+      const dto = base(5, 6);
+      return {
+        ...dto,
+        kpis: { ...dto.kpis, spend: zeroKpi(dto.buckets.length) },
+        cost: dto.cost && {
+          ...dto.cost,
+          families: [],
+          byFamily: dto.cost.byFamily.map(() => ({ build: 0, check: 0, plan: 0, other: 0 })),
+          byStage: [{ key: 'dev', value: 0, share: 0, count: 4, missing: 4 }],
+          byModel: [],
+          byProject: [],
+          costPerItem: { ...zeroKpi(dto.buckets.length), value: null },
+          missingJobs: 4,
+          partialPrs: 0,
+          sharedUsd: 0,
+          topItems: [],
+        },
+      };
+    }
+    case 'shared-only': {
+      const dto = base(5, 6);
+      return { ...dto, cost: dto.cost && { ...dto.cost, byStage: [], topItems: [] } };
     }
     case 'empty':
       return empty(base(5, 6));

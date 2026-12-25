@@ -25,8 +25,10 @@ function shellControl(page: Page, copy: Copy): Locator {
 async function expectSettingsIn(page: Page, lang: Language): Promise<void> {
   const copy = copyIn(lang);
   await expect(page.getByRole('heading', { level: 1, name: copy('settings.title') })).toBeVisible();
-  // Settings holds settings only (#194): GitHub, notifications, language — projects live on All projects. #1531: two
-  // groups of rows, each row under a kicker or its own field label.
+  // Settings holds settings and the account's own project list (#194, #1547 P1-4): GitHub, notifications,
+  // language, and a lean «Проекты» group whose entries open each project's own settings — the full browsing list
+  // (add, archive, per-project cards) stays on All projects. #1531: two groups of rows, each row under a kicker
+  // or its own field label.
   await expect(
     page.getByRole('heading', { level: 2, name: copy('settings.groups.connections') }),
   ).toBeVisible();
@@ -36,7 +38,7 @@ async function expectSettingsIn(page: Page, lang: Language): Promise<void> {
   ).toBeVisible();
   await expect(page.getByRole('heading', { level: 3, name: copy('push.title'), exact: true })).toBeVisible();
   await expect(page.getByRole('combobox', { name: copy('settings.languageChoose') })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2, name: copy('settings.projects.title') })).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 2, name: copy('settings.projects.title') })).toBeVisible();
   await expect(shellControl(page, copy)).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', lang);
 }

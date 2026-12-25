@@ -17,6 +17,7 @@ const project = (dueOn: string | null): Extract<OverviewProject, { kind: 'read' 
   sprint: dueOn === null ? null : { number: 3, title: 'Sprint 03', dueOn, planned: 8, shipped: 3 },
   needsYou: [],
   setup: false,
+  setupUrl: null,
   snooze: { snoozed: false },
   goal: null,
 });
@@ -120,6 +121,86 @@ describe('OverviewTile «До цели» line (#1324 §2.2)', () => {
   it('has no line for a project that could not be read', async () => {
     const root = await render({ kind: 'failed', slug: 'b', name: 'B', problem: 'github-rate-limit' });
     expect(root.querySelector('[data-testid="overview-goal"]')).toBeNull();
+  });
+});
+
+describe('OverviewTile «Нужна настройка» opens the owner checklist, outside the board link (#1547 P1-4, amended #1591/#1592)', () => {
+  async function render(row: OverviewProject): Promise<HTMLElement> {
+    TestBed.configureTestingModule({ providers: [provideConsoleI18n(), provideRouter([])] });
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+    const fixture = TestBed.createComponent(OverviewTile);
+    fixture.componentRef.setInput('project', row);
+    fixture.componentRef.setInput('now', NOW);
+    await fixture.whenStable();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('links straight to the checklist setupUrl names, external-link treatment included, never the board', async () => {
+    const root = await render({
+      ...project('2026-10-16'),
+      setup: true,
+      setupUrl: 'https://github.com/geeera/team-console/blob/HEAD/.product-team/owner-checklist.md',
+      goal: { inTheWay: 3, complete: true },
+    });
+    const link = root.querySelector<HTMLAnchorElement>('[data-testid="overview-setup"]');
+    expect(link?.getAttribute('href')).toBe(
+      'https://github.com/geeera/team-console/blob/HEAD/.product-team/owner-checklist.md',
+    );
+    expect(link?.getAttribute('target')).toBe('_blank');
+    expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
+    // The visible text and the sr-only "opens on GitHub" suffix need a real space between them, or a screen
+    // reader runs the words together (REVIEW on #1591): «Открыть настройку проекта (откроется на GitHub)».
+    expect(link?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Открыть настройку проекта (откроется на GitHub)',
+    );
+    expect(link?.closest('[data-testid="overview-row"]')).toBeNull();
+    // An empty `team.reviewer_logins` still runs the team: the goal line is unchanged and independent of setup.
+    expect(root.querySelector('[data-testid="overview-goal"]')).not.toBeNull();
+    expect(root.querySelector('[data-testid="overview-row"]')?.getAttribute('href')).toBe('/p/alpha/board');
+  });
+
+  it('is plain text with no link once setupUrl is missing or is not a page on github.com', async () => {
+    const root = await render({
+      ...project('2026-10-16'),
+      setup: true,
+      setupUrl: null,
+    });
+    const row = root.querySelector('[data-testid="overview-setup"]');
+    expect(row?.tagName).toBe('SPAN');
+    expect(row?.textContent?.trim()).toBe('Открыть настройку проекта');
+
+    TestBed.resetTestingModule();
+    const spoofed = await render({
+      ...project('2026-10-16'),
+      setup: true,
+      setupUrl: 'https://evil.example/.product-team/owner-checklist.md',
+    });
+    expect(spoofed.querySelector('[data-testid="overview-setup"]')?.tagName).toBe('SPAN');
+  });
+
+  it('shares one row with the goal line when both apply, so every card keeps at most one trailing row (#1591/#1596 visual-consistency)', async () => {
+    const root = await render({
+      ...project('2026-10-16'),
+      setup: true,
+      setupUrl: 'https://github.com/geeera/team-console/blob/HEAD/.product-team/owner-checklist.md',
+      goal: { inTheWay: 3, complete: true },
+    });
+    const rows = root.querySelectorAll('.ov-goal');
+    expect(rows.length, 'one shared row, never two stacked ones').toBe(1);
+    expect(rows[0]?.classList.contains('ov-goal--split')).toBe(true);
+    expect(rows[0]?.querySelector('[data-testid="overview-setup"]')).not.toBeNull();
+    expect(rows[0]?.querySelector('[data-testid="overview-goal"]')).not.toBeNull();
+  });
+
+  it('shows no setup row once setup is done', async () => {
+    const root = await render({
+      ...project('2026-10-16'),
+      setup: false,
+      goal: { inTheWay: 0, complete: true },
+    });
+    expect(root.querySelector('[data-testid="overview-setup"]')).toBeNull();
+    expect(root.querySelector('[data-testid="overview-goal"]')).not.toBeNull();
+    expect(root.querySelector('.ov-goal')?.classList.contains('ov-goal--split')).toBe(false);
   });
 });
 

@@ -16,13 +16,14 @@ import {
   hasLoadRunner,
   memberRowsOf,
   memberViewOf,
-  projectCostOf,
+  runCostOf,
+  taskCostOf,
   type AnalyticsDerived,
   type AnalyticsPeriod,
   type AnalyticsScopeProject,
 } from '@worker/analytics';
 import { problem, sha256Hex, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
-import { AnalyticsRepo, type ProjectRow } from '@worker/db';
+import { AnalyticsRepo, TaskCostRepo, type ProjectRow } from '@worker/db';
 import { readCacheKey, type ReadCacheKey } from '@worker/github';
 import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
@@ -65,14 +66,19 @@ async function scopeOf(c: Context, query: AnalyticsQuery): Promise<ProjectRow[] 
   return row === null ? projectNotFound(c) : [row];
 }
 
-/** The cache key of a read: every slug with its epoch, the `project` asked for, the range, the zone, the period's start. */
+/** Raised when `AnalyticsDto` gains a field: a console never gets an older shape out of the cache after a deploy. */
+const DTO_SHAPE = 2;
+
+/** The cache key of a read: the DTO's shape, every slug with its epoch, the `project` asked for, the range, the zone, the period's start. */
 async function cacheTypeOf(
   rows: readonly ProjectRow[],
   query: AnalyticsQuery,
   from: number,
 ): Promise<string> {
   const scope = rows.map((row) => `${row.slug}@${String(row.cache_epoch)}`).sort();
-  const digest = await sha256Hex(JSON.stringify([scope, query.project, query.range, query.timezone, from]));
+  const digest = await sha256Hex(
+    JSON.stringify([DTO_SHAPE, scope, query.project, query.range, query.timezone, from]),
+  );
   return `analytics-${digest.slice(0, 32)}`;
 }
 
@@ -207,10 +213,11 @@ export function createAnalyticsRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
 }
 
 /**
- * `GET /api/v1/projects/:slug/cost?item=N | run=<ulid>` (#1326 S2): what a task or a run cost, through the one
- * per-job figure (`JOB_COST_SQL`). The project is reached through the request's scope (another account's slug is the
- * same 404 as a missing one); the figure is the account owner's (`canManageProject`, 403 `account-owner-only`, as
- * `metric=cost` is); a job identity never reaches it (`jobScopeMiddleware`).
+ * `GET /api/v1/projects/:slug/cost?item=N | sprint=N | run=<ulid>` (#1326 S2, #1562): what a task, the tasks now in a
+ * sprint, or a run cost, and for the first two why (`detail`), through the one per-job figure (`JOB_COST_SQL`). The
+ * project is reached through the request's scope (another account's slug is the same 404 as a missing one); the figure
+ * is the account owner's (`canManageProject`, 403 `account-owner-only`, as `metric=cost` is); a job identity never
+ * reaches it (`jobScopeMiddleware`).
  */
 export function createProjectCostRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
   return new Hono<WorkerHonoEnv<ApiEnv>>().get('/:slug/cost', async (c) => {
@@ -234,11 +241,15 @@ export function createProjectCostRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
     if (query instanceof Response) {
       return query;
     }
-    const facts = await new AnalyticsRepo(c.env.DB).costOf(
-      row.slug,
-      query.kind === 'item' ? { item: query.item } : { run: query.run },
-    );
     c.header('Cache-Control', 'no-store');
-    return c.json(projectCostOf(facts.roles, facts.accessSource));
+    if (query.kind === 'run') {
+      const facts = await new AnalyticsRepo(c.env.DB).runCostOf(row.slug, query.run);
+      return c.json(runCostOf(facts.roles, facts.accessSource));
+    }
+    const facts = await new TaskCostRepo(c.env.DB).factsOf(
+      row.slug,
+      query.kind === 'item' ? { item: query.item } : { sprint: query.sprint },
+    );
+    return c.json(taskCostOf(facts, query.kind));
   });
 }

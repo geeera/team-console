@@ -1,9 +1,9 @@
 import { env } from 'cloudflare:test';
 import { OWNER_ACCOUNT_ID } from '@shared/contracts';
-import { seedTrackerItem, seedTrackerProject } from '../../testing/tracker-kit';
+import { seedTrackerProject } from '../../testing/tracker-kit';
 import { AnalyticsRepo } from './analytics.repo';
 
-// #1326 S2: a task's and a run's cost through `JOB_COST_SQL`, and an API-key runner's spend.
+// #1326 S2: a run's cost through `JOB_COST_SQL`, and an API-key runner's spend.
 
 let seeded = 0;
 
@@ -71,37 +71,7 @@ async function seedRunner(): Promise<string> {
   return id;
 }
 
-describe('AnalyticsRepo.costOf', () => {
-  it('sums an item’s task jobs and its linked pull request’s reviews, counting missing and running jobs', async () => {
-    const { slug } = await seedTrackerProject();
-    const itemId = await seedTrackerItem(slug, 7, { kind: 'feature' });
-    await env.DB.prepare(
-      `INSERT INTO item_events (item_id, at, actor_kind, actor, kind, before, after)
-       VALUES (?1, '2026-12-01T10:30:00.000Z', 'job', 'dev', 'pr-linked', NULL, '{"number":41,"url":"u","headRef":"h"}')`,
-    )
-      .bind(itemId)
-      .run();
-    await seedJob(slug, { kind: 'task', role: 'dev', payload: { items: [7] }, cost: 4 });
-    await seedJob(slug, { kind: 'task', role: 'dev', payload: { items: [7] }, cost: null });
-    await seedJob(slug, {
-      kind: 'task',
-      role: 'dev',
-      payload: { items: [7] },
-      state: 'queued',
-      startedAt: null,
-    });
-    await seedJob(slug, { kind: 'review', role: 'qa', payload: { pr: 41 }, cost: 1.5 });
-    await seedJob(slug, { kind: 'review', role: 'qa', payload: { pr: 99 }, cost: 50 });
-    await seedJob(slug, { kind: 'task', role: 'dev', payload: { items: [8] }, cost: 50 });
-
-    const facts = await new AnalyticsRepo(env.DB).costOf(slug, { item: 7 });
-    expect(facts.accessSource).toBe('subscription');
-    expect(facts.roles).toEqual([
-      { role: 'dev', usd: 4, jobs: 2, missing: 1, running: 0 },
-      { role: 'qa', usd: 1.5, jobs: 1, missing: 0, running: 0 },
-    ]);
-  });
-
+describe('AnalyticsRepo.runCostOf', () => {
   it('sums a run’s step and its children, the running ones as so far', async () => {
     const { slug } = await seedTrackerProject();
     const run = '01M6YSNJ00000000000000RRN1';
@@ -116,16 +86,17 @@ describe('AnalyticsRepo.costOf', () => {
       cost: 9,
     });
 
-    const facts = await new AnalyticsRepo(env.DB).costOf(slug, { run });
+    const facts = await new AnalyticsRepo(env.DB).runCostOf(slug, run);
     expect(facts.roles).toEqual([
       { role: 'dev', usd: 2, jobs: 2, missing: 0, running: 1 },
       { role: 'orchestrator', usd: 0.5, jobs: 1, missing: 0, running: 0 },
     ]);
   });
 
-  it('answers nothing for an item with no jobs', async () => {
+  it('answers nothing for a run with no jobs', async () => {
     const { slug } = await seedTrackerProject();
-    expect((await new AnalyticsRepo(env.DB).costOf(slug, { item: 1 })).roles).toEqual([]);
+    const facts = await new AnalyticsRepo(env.DB).runCostOf(slug, '01M6YSNJ00000000000000RRN9');
+    expect(facts.roles).toEqual([]);
   });
 });
 

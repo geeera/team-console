@@ -150,6 +150,17 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   `sweepLimitReadings` keeps 8 days, a revoke deletes the runner's readings (0066 trigger). `accounts.limit_policy`
   is written only by `AccountsRepo.setLimitPolicy` (compare-and-set on `limit_policy_revision`, audited
   `limit-policy.changed`); the policy only ever lowers a cap and never touches a running job.
+- Cost of a result (#1562): `GET …/projects/:slug/cost?item=|sprint=|run=` is the account owner's alone; `TaskCostRepo`
+  reads a task's jobs (its own and the checks of every linked pull request), `taskCostOf` of `@worker/analytics` puts
+  each into exactly one `COST_STAGES` stage. Stages and models each add up to `usd` to the cent (`centsAddingUp`). An
+  unreported cost, split or token count is counted (`missing`, `unsplit`, `tokensMissing`), never read as zero. A job's
+  split by model is `metrics.modelUsage`, read only through `jobModelUsageOf` and stripped with the other cost metrics.
+  `jobs.limit_share` (migration 0074) is the job's estimated part of its runner's weekly limit, written once by `finish`
+  from `RunnerLimitsRepo.weeklyShareOf`; NULL is unknown (no start reading within the hour, a reset), and only the cost route sends it.
+  The console words it in one place, `@console/features/cost-breakdown` (`CostLoader` provided by the widget, `costViewOf`
+  the pure copy rules); two runners' shares are never added, and a share under 1 % is only «меньше 1 %».
+  Analytics sums the same stages over the period (`byStage`, `costStagesOf`), counts unreported jobs (`missingJobs`,
+  `partialPrs`, a row's `costMissing`), and names a task once in `topItems`, at its cost over all its merged PRs.
 - Files (#1555 slice 1, ADR 0016, threat model `docs/security/1555-file-attachments.md`, migration 0071;
   `AttachmentsRepo` the only reader and writer of `attachments`, `attachment_links`, `attachment_purges`,
   `attachment_usage`, `attachment_job_usage`, `attachment_sweeps`; `attachment_account_bytes` written by 0071's triggers alone): bytes in a private R2 bucket (`FILES?: R2Bucket`, absent → limits
@@ -167,7 +178,10 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   body), the `pm` job only via `POST items/:key/attachments`, any other job 403 `attachment-link-role`. Every R2 call
   first takes one from the account's UTC-day counter (`attachments-budget` 503); `DELETE` never does and only moves the
   row to `deleted`; triggers fill `attachment_purges` and `sweepAttachments` (Cron) aborts/deletes in R2, then the purge
-  row, and retires abandoned (24 h, hourly) and expired (daily) files from cursors in `attachment_sweeps`. No statement may
+  row, and retires abandoned (24 h, hourly) and expired (daily) files from cursors in `attachment_sweeps` (migration 0073, #1584: six
+  expiry passes, each from its place inside a task, at most 200 links a pass and 300 files a run; one that ends full is
+  `behind` and goes on hourly; triggers move a cursor back for a reused link id and a task closed with an earlier time, and
+  a pass stores its place only while `moved` is unchanged). No statement may
   read rows that grow with the files ever written (#1577): stored bytes are the per-account counter row (added at the
   reservation, taken off when the purge row goes), the budget is judged first, lists start from links. A job without
   `X-Runner-Proxy: stream` gets at most 8 MiB per file (409 `runner-too-old`). `rows-written.spec.ts` holds the D1 cost

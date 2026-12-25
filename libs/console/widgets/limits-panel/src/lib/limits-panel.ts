@@ -12,11 +12,13 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink, type UrlTree } from '@angular/router';
+import { ProjectsStore } from '@console/entities/project';
 import { heroOf, LimitsFormat, RunnerLimitsStore } from '@console/entities/runner-limits';
+import { teamLimitsLinkOf } from '@console/entities/team-config';
 import { LimitPolicyEditor } from '@console/features/limit-policy';
 import { NetworkStatus } from '@console/shared/api';
-import { Banner, Button, Icon, Monitor, StateBlock, StatusCard } from '@console/shared/ui';
+import { Banner, Button, Icon, List, ListRow, Monitor, StateBlock, StatusCard } from '@console/shared/ui';
 import { LimitsTop } from './limits-top';
 import { RunnerLimitsCard } from './runner-limits-card';
 
@@ -35,6 +37,8 @@ const MINUTE_MS = 60_000;
     Icon,
     LimitPolicyEditor,
     LimitsTop,
+    List,
+    ListRow,
     Monitor,
     RouterLink,
     RunnerLimitsCard,
@@ -49,7 +53,10 @@ export class LimitsPanel {
   protected readonly store = inject(RunnerLimitsStore);
   private readonly network = inject(NetworkStatus);
   private readonly injector = inject(Injector);
+  private readonly router = inject(Router);
   protected readonly words = inject(LimitsFormat).words;
+  /** «Бюджет проектов» (#1547 P1-4): the account's own run limits above, then each project's monthly money budget. */
+  protected readonly projects = inject(ProjectsStore);
 
   /** `?runner=<id>`: that card's heading takes focus once the numbers are in. */
   readonly focusRunner = input<string | null>(null);
@@ -65,9 +72,24 @@ export class LimitsPanel {
   protected readonly isOffline = computed(
     () => !this.network.online() || this.store.refreshFailure() === 'offline',
   );
+  /**
+   * «Бюджет проектов»'s `[link]`s, one `UrlTree` per project (each keeps `?focus=budget`, which a command-array
+   * `link` would otherwise encode into the path): built once per `projects.active()` change rather than on every
+   * change-detection pass over the list.
+   */
+  private readonly budgetLinks = computed(
+    (): ReadonlyMap<string, UrlTree> =>
+      new Map(
+        this.projects.active().map((project) => {
+          const { path, queryParams } = teamLimitsLinkOf(project.slug);
+          return [project.slug, this.router.createUrlTree([path], { queryParams })] as const;
+        }),
+      ),
+  );
   private hasFocusedRunner = false;
 
   constructor() {
+    void this.projects.ready();
     const tick = setInterval(() => this.now.set(new Date()), MINUTE_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(tick));
     effect(() => {
@@ -114,5 +136,9 @@ export class LimitsPanel {
     return reset === null
       ? this.words().t('limits.hero.resetUnknown')
       : this.words().reset(reset.at, this.now());
+  }
+
+  protected budgetLinkOf(slug: string): UrlTree | null {
+    return this.budgetLinks().get(slug) ?? null;
   }
 }

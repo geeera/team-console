@@ -142,7 +142,18 @@ describe('integration: Run now → runner → fake CLI → events and finish', (
       state: 'finished',
       result: {
         summary: 'Done: nothing to do',
-        metrics: { exitCode: 0, costUsd: 0.0123, turns: 3 },
+        metrics: {
+          exitCode: 0,
+          costUsd: 0.0123,
+          turns: 3,
+          modelUsage: [
+            {
+              model: 'claude-opus-5-5',
+              usd: 0.0123,
+              tokens: { input: 12, output: 340, cacheRead: 5600, cacheWrite: 78 },
+            },
+          ],
+        },
         acted: false,
       },
     });

@@ -704,7 +704,8 @@ What the console sees: each heartbeat carries `watch` (state, context tokens, th
 compactions; numbers and enums only), the job's events carry `notice` rows with a `watch` key (`context` every 50000
 tokens, `compaction`, `handoff` with `session` or `fallback` and its size in bytes, `restart`, `restart-cap`,
 `restart-unavailable`), and the finish's metrics sum the sessions: `total_cost_usd` is each session's last result
-added up (a resumed session's total already holds its earlier spend), plus `sessions`, `restarts`, `compactions`
+added up (a resumed session's total already holds its earlier spend), `modelUsage` the cost and tokens per model
+counted the same way (subagents included; left out when a session gave no split), plus `sessions`, `restarts`, `compactions`
 and `contextTokensMax` when the watcher acted.
 
 Only the `user` backend (and `none` in local development) restarts. On `container` the session's transcript does not

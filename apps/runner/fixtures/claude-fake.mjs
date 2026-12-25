@@ -57,6 +57,16 @@ const result = (text, extra = {}) =>
     is_error: false,
     result: text,
     total_cost_usd: 0.0123,
+    modelUsage: {
+      'claude-opus-5-5': {
+        inputTokens: 12,
+        outputTokens: 340,
+        cacheReadInputTokens: 5600,
+        cacheCreationInputTokens: 78,
+        webSearchRequests: 0,
+        costUSD: 0.0123,
+      },
+    },
     num_turns: 3,
     duration_ms: 1500,
     ...extra,

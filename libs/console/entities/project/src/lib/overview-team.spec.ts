@@ -11,6 +11,7 @@ const project: ReadProject = {
   sprint: null,
   needsYou: [],
   setup: false,
+  setupUrl: null,
   snooze: { snoozed: false },
   goal: null,
 };
