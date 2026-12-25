@@ -138,6 +138,12 @@ describe('ChatWakeLine', () => {
       'Storify: команда остановилась сама.',
     ],
     [{ wake: 'failed', pending: 1 }, 'no-answer', 'PM не ответил. Сообщение сохранено — повторите.'],
+    [
+      { wake: 'failed', failure: 'console-blocked', pending: 1 },
+      'console-blocked',
+      'вместо консоли его запросы попали на страницу входа',
+    ],
+    [{ wake: 'failed', failure: null, pending: 1 }, 'no-answer', 'PM не ответил.'],
     [{ wake: 'role-disabled', pending: 1 }, 'role-disabled', 'Выключена: задачи для неё не создаются.'],
   ])('renders %j as %s', (status, view, copy) => {
     const { root } = render((host) => host.status.set(chatStatusFixture(status)));
@@ -153,18 +159,21 @@ describe('ChatWakeLine', () => {
     expect(line(root).textContent?.trim()).toBe('');
   });
 
-  it('offers Retry on a turn that gave no answer, and names a refused wake', () => {
-    const { root, host, detect } = render((h) =>
-      h.status.set(chatStatusFixture({ wake: 'failed', pending: 1 })),
-    );
-    (root.querySelector('[data-testid="chat-wake-retry"]') as HTMLButtonElement).click();
-    expect(host.retried).toBe(1);
+  it.each([null, 'console-blocked' as const])(
+    'offers Retry on a failed turn (%s), and names a refused wake',
+    (reason) => {
+      const { root, host, detect } = render((h) =>
+        h.status.set(chatStatusFixture({ wake: 'failed', failure: reason, pending: 1 })),
+      );
+      (root.querySelector('[data-testid="chat-wake-retry"]') as HTMLButtonElement).click();
+      expect(host.retried).toBe(1);
 
-    host.failure.set(failure('rate-limited'));
-    detect();
-    expect(line(root).getAttribute('data-wake')).toBe('wake-failed');
-    expect(line(root).textContent).toContain('Слишком много запросов');
-  });
+      host.failure.set(failure('rate-limited'));
+      detect();
+      expect(line(root).getAttribute('data-wake')).toBe('wake-failed');
+      expect(line(root).textContent).toContain('Слишком много запросов');
+    },
+  );
 
   it('points the owner to Settings › Runners when none serves the project', () => {
     const { root } = render((host) =>

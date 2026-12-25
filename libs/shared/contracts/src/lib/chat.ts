@@ -2,6 +2,7 @@ import { withoutInvisibles } from '@shared/plain-text';
 import { isUlid } from './account';
 import { isNullable, isString, isTimestamp } from './guards';
 import { isJobState, isRunnerAvailability, type JobState, type RunnerAvailability } from './job';
+import { CONSOLE_BLOCKED_REASON } from './job-door';
 import { InputError, checked, isRecord, record, text, type InputCheck } from './tracker/inputs';
 import { isChatActionDto, type ChatActionDto, type ChatSendInput } from './chat-actions';
 
@@ -181,8 +182,19 @@ export type ChatTeamPauser = (typeof CHAT_TEAM_PAUSERS)[number];
 const isChatTeamPauser = (value: unknown): value is ChatTeamPauser =>
   (CHAT_TEAM_PAUSERS as readonly unknown[]).includes(value);
 
+/**
+ * Why the PM's turn failed, where the console can say it (#1616). A closed list: the runner's own words never reach the
+ * chat. `console-blocked`: the job's calls got a sign-in page instead of the console.
+ */
+export const CHAT_FAILURES = [CONSOLE_BLOCKED_REASON] as const;
+export type ChatTurnFailure = (typeof CHAT_FAILURES)[number];
+export const isChatTurnFailure = (value: unknown): value is ChatTurnFailure =>
+  (CHAT_FAILURES as readonly unknown[]).includes(value);
+
 export interface ChatStatusDto {
   readonly wake: ChatWakeState;
+  /** Beside `wake: 'failed'` only; `null` when the cause has no words of its own, absent from an older API. */
+  readonly failure?: ChatTurnFailure | null;
   /** Owner messages after the PM's last reply. */
   readonly pending: number;
   /** The live `chat` job, else the newest one; `null` when the project never had one. */
@@ -204,6 +216,7 @@ export function isChatStatusDto(value: unknown): value is ChatStatusDto {
   const job = value['job'];
   return (
     isChatWakeState(value['wake']) &&
+    (value['failure'] === undefined || isNullable(value['failure'], isChatTurnFailure)) &&
     typeof value['pending'] === 'number' &&
     Number.isSafeInteger(value['pending']) &&
     value['pending'] >= 0 &&

@@ -6,8 +6,10 @@ import {
   isChatClientKey,
   isChatMessageDto,
   isChatPageDto,
+  isChatStatusDto,
   isChatUnansweredDto,
   type ChatMessageDto,
+  type ChatStatusDto,
 } from './chat';
 
 const OWNER_ROW: ChatMessageDto = {
@@ -116,5 +118,24 @@ describe('chat DTO guards', () => {
     );
     expect(isChatUnansweredDto({ messages: [OWNER_ROW], lastReplyId: PM_ROW.id })).toBe(true);
     expect(isChatUnansweredDto({ messages: [OWNER_ROW] })).toBe(false);
+  });
+});
+
+describe('isChatStatusDto', () => {
+  const STATUS: ChatStatusDto = {
+    wake: 'failed',
+    pending: 1,
+    job: null,
+    runnerAvailability: 'ready',
+    pausedBy: null,
+    latestMessageId: null,
+  };
+
+  it.each([undefined, null, 'console-blocked'])('admits the failure %s (#1616)', (failure) => {
+    expect(isChatStatusDto(failure === undefined ? STATUS : { ...STATUS, failure })).toBe(true);
+  });
+
+  it.each(['exit', '', 7])('refuses the failure %j: only the closed list', (failure) => {
+    expect(isChatStatusDto({ ...STATUS, failure })).toBe(false);
   });
 });

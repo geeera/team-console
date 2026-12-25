@@ -10,6 +10,12 @@ import { isUlid } from './account';
 export const JOB_PROJECT_DOOR_HEADER = 'X-Console-Door';
 export const JOB_PROJECT_DOOR_MARK = 'job-project';
 
+/**
+ * `metrics.reason` of a job whose project calls were redirected before they reached the console: the perimeter's sign-in
+ * page answered them.
+ */
+export const CONSOLE_BLOCKED_REASON = 'console-blocked';
+
 const PROJECT_PATH = /^\/api\/v1\/projects\/[a-z0-9][a-z0-9-]*\/(.+)$/s;
 
 /** The door's path for a job's project call, or `null` when `pathAndQuery` is not one the door serves. */

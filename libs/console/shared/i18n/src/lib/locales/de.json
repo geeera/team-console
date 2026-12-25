@@ -70,6 +70,7 @@
     "typing": "PM schreibt",
     "paused": "{{name}} ist pausiert. Das Team arbeitet nicht, Ihre Nachrichten warten.",
     "noAnswer": "Der PM hat nicht geantwortet. Ihre Nachricht ist gespeichert — versuchen Sie es erneut.",
+    "consoleBlocked": "Der PM konnte nicht antworten: Seine Anfragen landeten auf einer Anmeldeseite statt in der Konsole. Geben Sie /api/v1/runner/* im Schutz vor der Konsole (z. B. Cloudflare Access) ohne Anmeldung frei und versuchen Sie es erneut. Ihre Nachricht ist gespeichert.",
     "sent": "Gesendet",
     "notSent": "Nicht gesendet. Wiederholen",
     "emptyTitle": "Hier ist noch nichts",
