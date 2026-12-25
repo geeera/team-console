@@ -120,7 +120,7 @@ describe('POST /accounts/:id/stop', () => {
     expect((await sendAsRunner(runner, 'POST', '/api/v1/runner/jobs/claim', {})).status).toBe(200);
 
     // Queued before the stop: held by it, not cancelled.
-    await enqueueJob(slug, { kind: 'slot-qa' }, owner);
+    await enqueueJob(slug, { kind: 'slot-dev' }, owner);
 
     const response = await press(owner);
     expect(response.status).toBe(201);
