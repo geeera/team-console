@@ -351,7 +351,7 @@ items:
     origin: generated
     environments: [dev, stage, production]
     locations: [{ place: wrangler-var, app: api }]
-    neededBy: ['apps/api (чьим записям о связях PR и задач верит проверка готовности к слиянию на трекере GitHub, #1556)']
+    neededBy: ['apps/api (чьим записям о связях PR верит проверка готовности на трекере GitHub, #1556)']
     purpose: >-
       JSON-объект: числовой id репозитория на GitHub → логин бота командного приложения, например
       `{"123": "acme-team[bot]"}`. Не секрет, фиксировано в wrangler.jsonc. Без значения, с ошибкой в формате или без
