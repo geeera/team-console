@@ -82,6 +82,7 @@ import linksAdded from '../../../fixtures/tracker/links.added.json';
 import linksCycle from '../../../fixtures/tracker/links.cycle.json';
 import linksGet from '../../../fixtures/tracker/links.get.json';
 import linksRemoved from '../../../fixtures/tracker/links.removed.json';
+import prLinksBranchItem from '../../../fixtures/tracker/pr-links.branch-item.json';
 import prLinksCreated from '../../../fixtures/tracker/pr-links.created.json';
 import prLinksInvalid from '../../../fixtures/tracker/pr-links.invalid.json';
 import prLinksNotHeld from '../../../fixtures/tracker/pr-links.not-held.json';
@@ -291,7 +292,7 @@ const seedLinked: Setup = async (project) => {
     labels: ['security'],
   });
   await seedItem(project, { title: 'Logout', kind: 'feature', status: 'in-progress' });
-  await seedPrLink(project, key, 57, 'feature/tc-1-login');
+  await seedPrLink(project, key, 57, `feature/${key.toLowerCase()}-login`);
 };
 
 const seedSprint: Setup = async (project) => {
@@ -591,6 +592,12 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
     async (project) =>
       void (await seedItem(project, { title: 'Login', kind: 'feature', status: 'in-progress' })),
   ],
+  // #1567: a job links a pull request only to the item its head branch names.
+  'pr-links.branch-item': [
+    prLinksBranchItem,
+    async (project) =>
+      void (await seedItem(project, { title: 'Login', kind: 'feature', status: 'in-progress' })),
+  ],
   'inbox.job': [
     inboxJob,
     async (project) => {
@@ -811,11 +818,20 @@ function stabilised(value: unknown, ids: SeenIds, key = ''): unknown {
 
 /** The fixture's text for `project`: the slug `tc` and the prefix `TC` swapped for the seeded ones. */
 function toProject(text: string, project: SeededProject): string {
-  return text.replaceAll('/tc/', `/${project.slug}/`).replaceAll('TC-', `${project.keyPrefix}-`);
+  return (
+    text
+      .replaceAll('/tc/', `/${project.slug}/`)
+      .replaceAll('TC-', `${project.keyPrefix}-`)
+      // #1567: a head branch names its item in lower case (`feature/tc-1-login`).
+      .replaceAll('/tc-', `/${project.keyPrefix.toLowerCase()}-`)
+  );
 }
 
 function fromProject(text: string, project: SeededProject): string {
-  return text.replaceAll(project.slug, 'tc').replaceAll(`${project.keyPrefix}-`, 'TC-');
+  return text
+    .replaceAll(project.slug, 'tc')
+    .replaceAll(`${project.keyPrefix}-`, 'TC-')
+    .replaceAll(`/${project.keyPrefix.toLowerCase()}-`, '/tc-');
 }
 
 describe('the tracker contract fixtures (#445, #611)', () => {

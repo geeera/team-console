@@ -69,8 +69,16 @@ export async function seedTrackerProject(nextItemNumber = 1): Promise<SeededProj
 
 const REPO_ID_BASE = 900_000;
 
-/** The head branch GitHub has for pull request `number`, or `null` when it has no such pull request. */
-export type PullRequestHeads = (number: number) => string | null;
+/** A scripted pull request: its head branch, and (#1567) its state and head repository when not open and own. */
+export interface ScriptedPull {
+  readonly headRef: string;
+  readonly state?: 'open' | 'closed' | 'merged';
+  /** `owner/name` of the head's repository; the project's own by default. */
+  readonly headRepository?: string;
+}
+
+/** The head branch GitHub has for pull request `number` (or the whole pull), `null` when it has no such pull request. */
+export type PullRequestHeads = (number: number) => string | ScriptedPull | null;
 
 /** A response that answers a GitHub call before the scripted world does, or `null` to fall through to it. */
 export type ScriptedRead = (call: GitHubCall) => Response | null | Promise<Response | null>;
@@ -103,20 +111,26 @@ export function pullRequestsGitHub(
     }
     const pull = PULL_PATH.exec(call.url.pathname);
     const number = Number(pull?.[3]);
-    const head = pull === null ? null : heads(number);
-    if (pull === null || head === null) {
+    const answer = pull === null ? null : heads(number);
+    if (pull === null || answer === null) {
       return json(404, { message: 'Not Found' });
     }
+    const head: ScriptedPull = typeof answer === 'string' ? { headRef: answer } : answer;
+    const state = head.state ?? 'open';
     return json(200, {
       id: 50_000 + number,
       number,
       title: `PR ${String(number)}`,
-      state: 'open',
+      state: state === 'open' ? 'open' : 'closed',
       draft: false,
-      head: { ref: head, sha: 'a'.repeat(40), repo: { full_name: `${pull[1] ?? ''}/${pull[2] ?? ''}` } },
+      head: {
+        ref: head.headRef,
+        sha: 'a'.repeat(40),
+        repo: { full_name: head.headRepository ?? `${pull[1] ?? ''}/${pull[2] ?? ''}` },
+      },
       base: { ref: 'dev' },
       user: { login: 'team-console-team' },
-      merged_at: null,
+      merged_at: state === 'merged' ? '2026-11-12T09:00:00Z' : null,
       updated_at: '2026-11-12T10:00:00Z',
       html_url: `https://github.com/${pull[1] ?? ''}/${pull[2] ?? ''}/pull/${String(number)}`,
     });
@@ -273,7 +287,7 @@ export async function seedPrLink(
   project: SeededProject,
   key: string,
   number: number,
-  headRef = 'feature/x',
+  headRef = `feature/${key.toLowerCase()}-work`,
 ): Promise<void> {
   const { github } = pullRequestsGitHub((pr) => (pr === number ? headRef : null));
   const response = await send(

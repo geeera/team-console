@@ -25,3 +25,11 @@ export function branchNamesItem(headRef: string, keyPrefix: string, number: numb
   const [, prefix, digits] = match;
   return (prefix === undefined || prefix.toUpperCase() === keyPrefix) && digits === String(number);
 }
+
+/**
+ * Why a job's new pull request link is refused (422 `pr-link-invalid`, `reason`): `branch-item` its head branch does
+ * not name the item, `automation-branch` it is a self-update branch, `fork` its head is not in the project's own
+ * repository, `not-open` it is merged or closed.
+ */
+export const PR_LINK_INVALID_REASONS = ['branch-item', 'automation-branch', 'fork', 'not-open'] as const;
+export type PrLinkInvalidReason = (typeof PR_LINK_INVALID_REASONS)[number];
