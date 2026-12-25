@@ -20,6 +20,13 @@ export function gateFixture(over: Partial<GateDto> = {}): GateDto {
     security_reasons: ['auth/login.ts'],
     source: 'console',
     gate_source: 'github',
+    mergeable: 'unknown',
+    draft: false,
+    judged_at: '2026-12-02T10:00:00.000Z',
+    base_sha: null,
+    missing_codes: ['review-none', 'security-none'],
+    security_codes: ['sensitive-path'],
+    merge_blockers: ['off'],
     ...over,
   };
 }

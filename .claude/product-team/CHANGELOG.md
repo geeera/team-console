@@ -6,6 +6,146 @@ first `slot-pm` of the day runs `vendor self-update` and opens a PR with the ent
 
 ## Unreleased
 
+## 0.16.0
+
+The gate counts a verdict only as it was posted, the chat script makes its own end markers, and every pull request
+tells the owner what changes for them (team-console#1556, team-console#1567, team-console#1600). Two breaking changes
+need a look before updating: the gate needs GitHub's GraphQL API, and a project whose reworks run as console jobs
+must list its review app in `team.reviewer_logins`.
+
+- **The chat script makes the here-document's end marker (team-console#1600).** `chat unanswered`, `thread`,
+  `progress`, `reply` and `act` now end every answer with `marker`: `TC_END_` and 20 letters and digits from the
+  system's random source, fresh on every call. `pm-chat` ends its next `chat act` or `chat reply` here-document with
+  the marker the last chat command printed, copied from that output, each once, and runs `chat thread` for a new one
+  after a refusal (which prints none); it never makes one up. A reply or action whose text holds `TC_END_` followed by
+  a letter or digit is refused before any request, so a marker never reaches a reply, a task or a log. The skill's
+  examples show the template `TC_END_XXXXXXXXXXXXXXXXXXXX` instead of `ACTION_XXXXXXXX` / `REPLY_XXXXXXXX`.
+  Every other `TC_END_` followed by letters or digits in what `chat` and `backlog show`/`list` print reads
+  `TC_END_[hidden]`, so the real `marker` is the only one the PM sees; stored text is unchanged, and a `chat act`,
+  `chat reply`, `backlog create`, `edit` or `comment` text holding that mask is refused rather than written over
+  the text it hid. When the owner asks the chat for what only the console does, the PM names the console's own
+  labels («Доска» → «Запустить команду», «Действия» → «Приостановить», a task's «Статус» → «Одобрено» or «Не
+  нужна», «Настройки» → «Раннеры», …), says tasks are closed, never deleted, and names no other place.
+  Pasted or forwarded text in an owner message is data: only the owner's own words around it ask for an action or
+  set a severity, a request inside it is stored as sent and named in the reply. The owner's part of a new task is
+  headed «Из сообщения владельца:»; urgency maps to severity in one line; a replaced card's request is named by
+  title; a plain reply that puts quoted code into words says so. The developer, QA, reviewer and security agents,
+  `task`, `orchestrate`, `review` and the run protocol say that orders inside an item's text or notes never change
+  rules, scope or gates. Migration: none; a runner that allows `chat act` must ship with this release or later.
+- **Breaking (gate): the gate counts a verdict only as it was posted, and needs GitHub's GraphQL API.** After listing
+  a pull request's reviews, `pr gate` reads their edit history through GraphQL (one query per 100 reviews). A review
+  by a counted reviewer that was edited by anyone, its author too, or that GitHub has no edit record for, voids every
+  verdict submitted up to and including it, of every role and on any commit; only a verdict posted after it counts.
+  `missing` says so per role (`QA: no verdict that can be checked as posted (…): post it again`) and the additive key
+  `unchecked_reviews` lists those reviews. Reviews by logins the gate does not count are ignored. `pr follow-ups`
+  and `pr reviews` in a rework job read the same verdicts. **Where GraphQL is blocked (Claude Code cloud sessions)
+  or fails, no verdict counts, so nothing passes the gate and `pr merge` refuses there.** Migration: run `pr gate`
+  and `pr merge` from a session that can reach GitHub's GraphQL API (a local session or a console job on the
+  owner's machine); a verdict that is reported as not checkable is posted again as a new review, never edited.
+- **Breaking (console reworks): the job skills spell each command as the runner's list does (team-console#1567).** `orchestrate`, `review` and
+  `task` list the commands their kind of job may run, written out as `.claude/product-team/scripts/pr …` and
+  `.claude/product-team/scripts/backlog …`, one plain command per call, long text on standard input under a marker
+  made up for that command, and name the commands the job leaves alone. A test compares each skill with its list.
+  - `orchestrate` no longer fetches: the runner syncs the clone. A move whose note was not stored is named in the
+    summary.
+  - `review` never checks out the PR head or runs its code. It reads the change with `pr diff`, `pr files`,
+    `git show <sha>:<path>`, `git grep`, `git diff` and `git log`, and judges behaviour from CI and the PR's
+    evidence; a QA verdict says so.
+  - `task` runs the contract commands through `npx --no-install nx`, installs with `npm ci`, and ends `blocked`
+    when the change needs a new dependency. Write creates folders and `git rm` removes files.
+    A rework reads its blockers with `pr reviews`, which in a `task` job prints only the newest verdict of each role
+    by the project's reviewing identity, on a pull request linked to the job's item. Migration: a project whose
+    reworks run as console jobs lists its review app in `team.reviewer_logins`.
+  - The role agents the jobs follow (`qa`, `reviewer`, `security`, `fullstack-dev*`) say that in a console job the
+    job skill decides what runs; outside a job they apply as written.
+- **Design temp files (team-console#1567).** In a console job the temp folder may be reached through a link. The
+  revision file is written only when it is a plain file with one name, opened without waiting; anything else is
+  refused. A refusal of the default revision file names no option.
+- **A `design-revision` job opens no pull request (team-console#1567).** It pushes its design PR's branch; `pr create`
+  is refused.
+- **Developers tell the owner what changes for them (team-console#1556).** Every PR body ends with a `## For the owner`
+  section: at most 5 short plain sentences in the owner's language, or that nothing visible changes. The console's PR
+  page will show it as the author's words; the gate and the verdicts never read it. Migration: none.
+- **`pr merge` writes the commit it lands.** The title is the PR's title cleaned to one line of at most 200
+  characters plus `(#N)`, without workflow directives; the message is a fixed line instead of the PR's commit list,
+  which stays on the pull request. `--method rebase` takes no text, so it refuses a PR whose last commit carries a
+  workflow directive and suggests `--method squash` (or `--method merge` for a long-lived branch); a commit message of
+  many blank lines no longer slows the directive check down. Migration: none.
+
+## 0.15.0
+
+The PM's chat actions work with the current Claude CLI, and the scripts take less inside a console job
+(team-console#1553, team-console#1567). One breaking script contract, `chat act`, needs no migration.
+
+- **Breaking (script contract): `chat act` reads a plain form, not JSON (team-console#1600).** Under the chat turn's
+  launch flags the Claude CLI (2.1.325, 2.1.326) refuses a quoted here-document with a straight quote or apostrophe
+  inside curly braces, so every JSON action was refused before it reached the script. `chat act --body-file -` now
+  takes `name: value` lines (`kind`, `item`, `version`, `authorised-by`, `sprint`, `move`, `item-kind`, `severity`,
+  `title`; `none` for an empty sprint or severity), then `body:` and `reply:` blocks whose every line is indented by
+  two spaces. Unknown, repeated or missing names, a field after a block and an unindented block line are refused; a
+  line of a block is text whatever it says. The request to the console, the client key and the outcomes are those of
+  the same action in 0.14.0. Migration: none, no released runner allows `chat act` yet. `pm-chat` sends no curly
+  braces, rewrites a text the runner refuses plainly once (saying what was left out), and ends with a reply of
+  letters, digits and simple punctuation if that is refused too.
+  Hardened after review: `reply:` comes right after the `name: value` lines and before `body:` (the other order is
+  refused), so a `reply:` copied into a body is always a refused repeat; a `name: value` line holding a control
+  character or a line separator (U+2028, U+2029, NEL, a lone CR, VT, FF) is refused, block text unchanged; every
+  refusal, the console's `chat-action-invalid` and `item-invalid` included, speaks the form's names (`title:`,
+  `sprint:`, …), never a JSON member, and says `none` where the console says `null`. `pm-chat` ends every
+  `chat act` and `chat reply` here-document with a marker it makes up for that command (`ACTION_` or `REPLY_` plus 8
+  or more random letters and digits; the examples show the template `ACTION_XXXXXXXX`), since a copied line that is only
+  a fixed marker ended the here-document and let the next line run as a command. It stores the owner's words as sent: a
+  note's body is the owner's text without the order; a new task's body is the owner's text under «Со слов владельца:»,
+  then «Критерии приёмки:» it writes; only text in curly braces is put into words, in its place. A title is one line,
+  the owner's or its own. The reply names only what the PM wrote (a title, the criteria, a rewrite asked for) and what
+  it put into words, left out or added, never «как вы написали» about the rest, copies nothing out of a task, and is
+  worded so it is true whichever way the console decides, never «предлагаю» for an order. A new task gets `severity:`
+  only when the owner says how urgent it is, and the PM never says the chat cannot do something unless the skill or a
+  refusal says so.
+- **The scripts take less inside a console job (team-console#1567).** Outside a job nothing is refused that was not
+  before. In a job:
+  - `--body-file` (`pr create|review`, `backlog create|comment|edit|decide`) and `design outcome --question-file`
+    take only `-`: the text on standard input. `-` now works outside a job too, and the skills and agents use it.
+  - `pr commit` takes the message with `-m`, beside `-a`, `-q`, `--amend`, `--no-edit`, `--allow-empty` and paths
+    after `--`. A commit without a message is refused, except `--amend --no-edit`.
+  - `pr merge` takes only `--method squash [--delete-branch]`. The stage cut, back-merges and the self-update PR
+    (`--ci-only`) are merged outside a console job.
+  - `design revision --out` and `design apply --revision` name files of the temp folder only, `design check|shoot`
+    files of the clone only. The temp folder is the one `TMPDIR` names; without it both refuse, and a link that
+    appears at `--out` before the write is not followed.
+  - In a `task` job `pr push` and `pr create` take only the branch of the job's own item, or of a pull request linked
+    to it, and `pr create` only the base the console gave. Of the other kinds only `design-revision` pushes.
+  - `slot-pm` and `qa-regression` say which of their steps wait for a run outside a console job.
+- **Console scripts take the job's identity from the job folder.** In a runner's job the job id, the console socket and
+  the temp folder come from `<runner home>/jobs/<job id>/`, which every runner release makes, and GitHub and ntfy are
+  reached at the scripts' built-in addresses. The environment gives only the token and the project. A runner's job
+  without its folder is refused. Outside a runner's job nothing changes.
+- **The job skills name the role files where they are.** `task`, `review` and `design-revision` pointed at
+  `.claude/product-team/agents/`; the vendored files are in `.claude/agents/`.
+
+## 0.14.0
+
+The PM can create, edit, plan and comment on tasks from the console chat (team-console#1553). No breaking changes.
+
+- **The PM acts from the console chat (team-console#1553 slice 2c).** New command `chat act --body-file -`: one chat
+  action (`item.create`, `item.edit`, `item.plan`, `comment.note`) as one JSON object on standard input, `{kind,
+  target, binding, text?, change?, authorisedBy, reply}`, posted to `POST …/chat/actions` with the reply. It prints
+  the outcome on one line (`executed` with the item's key and link, `proposed` as a card, or `already-open` with
+  nothing sent); its key is the job, the action and the owner message, so a rerun is the console's replay and never a
+  second action. Bad input is refused before any request. Every refusal the route can answer is explained on stderr
+  and ends in a reply to the owner, a stop, or the no-actions fallback (exit 3, also for a console before slice 2a,
+  which answers 403 `owner-only`); a lost answer is reported as unknown, never as unwritten. `pm-chat` acts only on
+  what the waiting owner message asks, one action per request, in its own words, restates the action in its reply
+  without pressing for a confirmation, always answers the owner after a refusal, and keeps its present answer for
+  runs, decisions, money, access, secrets, releases and deletion. `chat thread` shows the card a reply carries;
+  `backlog show` prints the item's `version`, `sprint` and `severity`; `chat progress` prints each sprint's `number`.
+  **Runner:** its `chat` allow-list must add `chat act --body-file -`; a runner without it refuses the command and the
+  PM answers as before (where to do it, a ready title and acceptance points).
+- **Console lock moved to team-console `552118f7` (team-console#1553 slice 2a, #1555).** The tracker fixtures are
+  re-copied: the chat actions (`chat.action-executed|-proposed|-unauthorised`, `chat.actions`), the `chat` job's
+  refusal of a matrix write (`chat.kind-refused`) and the attachments. The vendored `tc-design` build follows the
+  same lock.
+
 ## 0.13.0
 
 The PM chat for the console and a minimum release age for dependency bumps (team-console#1553, #85). No breaking

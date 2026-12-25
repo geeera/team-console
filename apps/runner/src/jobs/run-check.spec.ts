@@ -15,7 +15,7 @@ import {
 } from '../backends/backend';
 import { NoneBackend } from '../backends/none';
 import { createPrivateSandbox } from '../backends/sandbox';
-import { RunnerApiError } from '../client/runner-client';
+import { RunnerApiError, type ProjectPathProbe } from '../client/runner-client';
 import type { RunnerToolchain } from '../config/config';
 import type { CredentialConfig } from '../env/credential';
 import { buildCheckEnv } from '../env/env-builder';
@@ -467,6 +467,37 @@ describe('runCheck', () => {
       expect(unprepared.calls).toEqual(['preflight', 'prepare']);
     });
 
+    it('a host git whose config a job’s launch would refuse is host-not-ready, before claude runs (#1613)', async () => {
+      const bin = join(home, 'fake-bin');
+      await mkdir(bin);
+      // A git that lists a shipped file whatever its env says: the keys reach the local log, the value nowhere.
+      await writeFile(
+        join(bin, 'git'),
+        [
+          '#!/bin/sh',
+          'case " $* " in',
+          '  *" init "*) exit 0 ;;',
+          '  *" --list "*) printf \'unknown\\000file:/dev/gitconfig\\000credential.helper\\nosxkeychain\\000\'; exit 0 ;;',
+          'esac',
+          'exit 1',
+          '',
+        ].join('\n'),
+        { mode: 0o755 },
+      );
+      const backend = fakeBackend('none', home, { stdout: '2.1.3 (Claude Code)\n' });
+      const report = await runCheck(
+        CHECK,
+        depsFor(backend, {}, { sourceEnv: { PATH: `${bin}:/usr/bin:/bin` } }),
+      );
+      expect(report?.reason).toBe('host-not-ready');
+      expect(backend.calls).toEqual(['preflight', 'prepare', 'cleanup']);
+      expect(client.checksFinished).toEqual([
+        { checkId: CHECK_ID, input: { result: 'failed', reason: 'host-not-ready', durationMs: 840 } },
+      ]);
+      expect(logs.join('\n')).toContain('credential.helper (foreign credential helper, unknown)');
+      expect(logs.join('\n')).not.toContain('osxkeychain');
+    });
+
     it('ENOENT at spawn is claude-not-executable, and cleanup still runs', async () => {
       const backend = fakeBackend('none', home, {
         launchError: new CommandNotExecutableError('/opt/tc/bin/claude cannot be executed (ENOENT)'),
@@ -569,6 +600,52 @@ describe('runCheck', () => {
       });
     });
 
+    it.each<[string, () => Promise<ProjectPathProbe>, string]>([
+      [
+        'a redirect',
+        async () => ({ kind: 'redirected', status: 302, olderConsole: false }),
+        'a redirect (302): something in front of it, such as Cloudflare Access, asks for a sign-in',
+      ],
+      [
+        'a redirect in front of an older console',
+        async () => ({ kind: 'redirected', status: 302, olderConsole: true }),
+        'the console is too old to take them on the runner path, update it',
+      ],
+      [
+        'an unexpected answer',
+        async () => ({ kind: 'unexpected', status: 403, olderConsole: false }),
+        'an unexpected 403',
+      ],
+      [
+        'no answer',
+        async () => {
+          throw new TypeError('fetch failed');
+        },
+        'fetch failed',
+      ],
+    ])(
+      '%s to a job’s calls is host-not-ready, the cause in the local log (#1616)',
+      async (_case, probe, said) => {
+        const probeProjectPath = vi.fn(probe);
+        const backend = fakeBackend('none', home, { stdout: '2.1.3' });
+        const report = await runCheck(CHECK, {
+          ...depsFor(backend),
+          client: { ...client, probeProjectPath },
+        });
+        expect(report).toMatchObject({ result: 'failed', reason: 'host-not-ready', claudeVersion: null });
+        expect(probeProjectPath.mock.calls).toEqual([[CHECK_ID]]);
+        expect(logs.filter((line) => line.includes(said))).toHaveLength(1);
+      },
+    );
+
+    it('says what is wrong with claude first, and asks the console nothing then (#1616)', async () => {
+      const probeProjectPath = vi.fn(client.probeProjectPath);
+      const backend = fakeBackend('none', home, { exit: { exitCode: 1, signal: null } });
+      const report = await runCheck(CHECK, { ...depsFor(backend), client: { ...client, probeProjectPath } });
+      expect(report?.reason).toBe('claude-failed');
+      expect(probeProjectPath).not.toHaveBeenCalled();
+    });
+
     it('clamps durationMs to 0–60000', async () => {
       const late = await runCheck(
         CHECK,
@@ -605,7 +682,7 @@ describe('runCheck', () => {
         throw new RunnerApiError(404, 'runner-check-not-found', 'check finish: the console answered 404');
       });
       const backend = fakeBackend('none', home, { stdout: '2.1.3' });
-      const report = await runCheck(CHECK, { ...depsFor(backend), client: { finishCheck } });
+      const report = await runCheck(CHECK, { ...depsFor(backend), client: { ...client, finishCheck } });
       expect(report?.result).toBe('passed');
       expect(finishCheck).toHaveBeenCalledTimes(1);
       expect(logs.filter((line) => line.includes('did not take the report'))).toHaveLength(1);

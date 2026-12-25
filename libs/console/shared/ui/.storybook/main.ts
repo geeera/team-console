@@ -39,6 +39,8 @@ const config: StorybookConfig = {
     '../../../entities/runner/src/**/*.stories.ts',
     // The add-runner wizard's steps (#634 PR 4, Settings › Runners).
     '../../../features/add-runner/src/**/*.stories.ts',
+    // The PR page's readiness card (#1556 slice 1).
+    '../../../entities/gate/src/**/*.stories.ts',
     // The owner notice card's states (#793, /notices).
     '../../../entities/notice/src/**/*.stories.ts',
     // The decision log's entry states (#1327, /decisions).

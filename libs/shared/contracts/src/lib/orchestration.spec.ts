@@ -1,10 +1,13 @@
 import { JOB_ITEMS_MAX, REVIEW_JOB_ROLES, roleOfJobKind } from './job';
 import {
+  CHILD_BASES,
+  CHILD_BRANCH_PREFIXES,
   ORCHESTRATE_MAX_STEPS,
   ORCHESTRATION_WAIT_REASONS,
   TASK_ROLES,
   checkCreateChildJobInput,
   checkOrchestrationCommandInput,
+  childBaseFits,
   checkOrchestrationStopInput,
   isChildJobListDto,
   isOrchestrationDto,
@@ -102,6 +105,22 @@ describe('checkCreateChildJobInput', () => {
   ])('refuses %s on its field', (_, body, field) => {
     expect(checkCreateChildJobInput(body)).toMatchObject({ ok: false, field });
   });
+});
+
+// #1567: `main` is the hotfix path and `stage` the freeze's fix path; `dev` takes every prefix.
+describe('childBaseFits', () => {
+  const FITS: Readonly<Record<string, readonly string[]>> = {
+    dev: ['feature', 'fix', 'hotfix', 'chore'],
+    stage: ['fix'],
+    main: ['hotfix'],
+  };
+
+  it.each(CHILD_BASES.flatMap((base) => CHILD_BRANCH_PREFIXES.map((prefix) => [base, prefix] as const)))(
+    'decides base %s with prefix %s',
+    (base, prefix) => {
+      expect(childBaseFits(base, prefix)).toBe(FITS[base]?.includes(prefix));
+    },
+  );
 });
 
 const RUN = '01M6YSNJ00000000000000RN01';

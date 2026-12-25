@@ -899,6 +899,7 @@ describe('ci.yml scope decisions', () => {
       '.github/workflows/ci.yml',
       'apps/runner/a"b.ts',
       'apps/runner/a\nb.ts',
+      'apps/runner/src/git/git-config.ts',
       'libs/shared/plain-text/src/index.ts',
     ]) {
       expect(paths.test(path), JSON.stringify(path)).toBe(true);
@@ -913,11 +914,18 @@ describe('ci.yml scope decisions', () => {
   });
 
   // contracts imports @shared/plain-text, which the pattern did not name (PR #963 review): the pattern has to
-  // follow the imports, so this walks them from the one spec file the sweep runs.
-  it('covers every workspace file the sweep spec imports, directly or through a library', () => {
-    const entry = /vitest run --config (\S+)\/vitest\.config\.mts (\S+)/.exec(sweep);
+  // follow the imports, so this walks them from every spec file the sweep runs (#1613 added the second).
+  it('covers every workspace file the sweep specs import, directly or through a library', () => {
+    const entry = /vitest run --config (\S+)\/vitest\.config\.mts((?: \S+\.spec\.ts)+)$/m.exec(sweep);
     expect(entry).not.toBeNull();
-    const reached = reachableFrom(`${entry?.[1] ?? ''}/${entry?.[2] ?? ''}`);
+    const specs = (entry?.[2] ?? '').trim().split(' ');
+    expect(specs).toEqual(['src/install/templates.spec.ts', 'src/git/system-git.spec.ts']);
+    const reached = new Map<string, string>();
+    for (const spec of specs) {
+      for (const [file, importer] of reachableFrom(`${entry?.[1] ?? ''}/${spec}`)) {
+        reached.set(file, importer);
+      }
+    }
     const paths = patternOf(darwinScope, 'paths');
 
     const missed = [...reached.keys()].filter((file) => !paths.test(file));

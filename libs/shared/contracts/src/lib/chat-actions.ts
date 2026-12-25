@@ -136,7 +136,7 @@ const BARE_REWRITE_WORDS: readonly string[] = ['перепиши', 'rewrite'];
 /** Verbs that rename: the new name follows the key with «в» or `to` («переименуй TC-12 в Экспорт»). */
 const RENAME_WORDS: readonly string[] = ['переименуй', 'rename'];
 
-/** What follows the verb of an order, on its first line: ` новую задачу`, ` описание задачи`, ` в спринт 2`. */
+/** What follows the verb of an order: ` новую задачу`, ` описание задачи`, ` в спринт 2`. */
 const NEW_ITEM =
   /^ (?:(?:новую|новые|новый|a|an|new|a new) )?(?:задачу|задачи|баг|фичу|task|tasks|bug|feature)(?=$|[ :.,])/u;
 const ITEM_FIELD =
@@ -145,46 +145,58 @@ const ITEM_NOUN = /^ (?:the )?(?:задачу|задачи|задаче|зада
 
 /**
  * What may follow the object of an order, so a longer phrase is not read as one: «задачу в Jira», "a task list" and
- * "TC-12 in Rust" order something else. The end of the line or a `:`/`,`/`.` always may; then, per kind, a few words
- * that start the order's own detail. Anything else is a card: a missed order costs a tap, a misread one runs.
+ * "TC-12 in Rust" order something else. The end of the message, a final `.` or a `:` always may (a comma or a dash
+ * never reaches here, `CLAUSE_BREAK`); then, per kind, a few words that start the order's own detail. Anything else is
+ * a card: a missed order costs a tap, a misread one runs.
  */
-const ORDER_END = /^(?:$|[:.,]| [—–-] )/u;
+const ORDER_END = /^(?:\.?$|:)/u;
 /** A new item's order ends at the noun, or names the item after a colon: «заведи задачу: экспорт», never «— в Jira». */
 const NEW_ITEM_END = /^(?:\.?$|:)/u;
 /**
- * Words that take the order back or put it off («нет, не надо», «не сейчас», "never mind"), anywhere on the first
- * line: the owner did not order it after all, or not now.
+ * Words that take the order back or put it off («не сейчас», «потом», "never mind"), anywhere in the order: the owner
+ * did not order it after all, or not now. Most come after a comma and leave a card by `CLAUSE_BREAK` already.
  */
 const RETRACTION =
   /(?:^|[^\p{L}])(?:нет|не надо|не нужно|не сейчас|потом|отмена|отбой|забудь|not now|never mind|nevermind|forget it|scratch that|cancel that)(?=$|[^\p{L}])/u;
-/** What starts a second order in a later clause («…, потом закрой», "…, then close it"): more than one order is a card. */
-const SECOND_ORDER_WORDS: ReadonlySet<string> = new Set([
-  'then',
-  'and',
-  'also',
-  'plus',
-  'after',
-  'и',
-  'а',
-  'затем',
-  'потом',
-  'после',
-  'ещё',
-  'еще',
-  'close',
-  'delete',
-  'remove',
-  'cancel',
-  'merge',
-  'add',
-  'закрой',
-  'удали',
-  'убери',
-  'отмени',
-  'добавь',
-  'смёрджи',
-  'смерджи',
+/** What may end an order that runs at once: a full stop, an exclamation mark or an ellipsis, nothing after them. */
+const CLOSING_PUNCTUATION = /[.!…]+$/u;
+/**
+ * What splits a message into more than one clause or sentence, once its closing punctuation is off: a line break, a
+ * comma, a semicolon, an inner `.`/`!`/`…` or a spaced dash. An order that runs at once is one clause (SECURITY Low
+ * residual 1 on PR #1590): a self-correction or an alternative after the order ("…, no, 3", "…, or not", "! Wait,
+ * sprint 3", «…, точнее в 3») is a later clause, so it leaves a card whatever its words. Closed, unlike a word list.
+ */
+const CLAUSE_BREAK = /[\n\r\u2028\u2029,;.!…&]|\s[—–-]\s/u;
+
+/**
+ * A second order joined by «и»/«а»/"and"/"plus" inside the one clause («переименуй TC-12 в Экспорт и закрой», QA on
+ * PR #1590). A joined word starts an order when it is a verb the chat knows to order with, or, in Russian, has an
+ * imperative's ending (`-й`, `-ь`, `-йте`, `-ьте`, `-ите`, not an adjective's `-ый`/`-ий`), so «импорт и экспорт»
+ * stays a title while «и сделай» does not. A noun with such an ending («и роль») is a card too: in doubt, a card.
+ * «Затем», «также», "then" and "also" start a second order anywhere.
+ */
+const JOINED_WORD = /(?:^|\s)(?:и|а|and|plus)\s+(\p{L}+)/gu;
+const SEQUENCE_WORD = /(?:^|[^\p{L}])(?:затем|также|then|also)(?=$|[^\p{L}])/u;
+const RUSSIAN_IMPERATIVE = /^\p{Script=Cyrillic}{2,}(?:[^ыи]й|ь|йте|ьте|ите)$/u;
+const ORDER_VERBS: ReadonlySet<string> = new Set([
+  ...Object.values(CHAT_WORK_WORDS).flat(),
+  ...['удали', 'перенеси', 'запусти', 'отмени', 'напиши', 'сохрани', 'опусти', 'подними', 'заведи', 'убери'],
+  ...['верни', 'выкати', 'смёрджи', 'смерджи', 'слей', 'обнови', 'назначь', 'пометь', 'одобри', 'отклони'],
+  ...['close', 'delete', 'remove', 'cancel', 'merge', 'add', 'move', 'create', 'rename', 'edit', 'rewrite'],
+  ...['schedule', 'start', 'stop', 'pause', 'resume', 'approve', 'reject', 'assign', 'mark', 'set', 'put'],
+  ...['make', 'open', 'reopen', 'ship', 'deploy', 'release', 'update', 'change', 'fix', 'label', 'drop'],
 ]);
+
+/** Whether the order goes on to another one: a joined verb (`JOINED_WORD`) or a sequence word. */
+function hasSecondOrder(rest: string): boolean {
+  if (SEQUENCE_WORD.test(rest)) {
+    return true;
+  }
+  return [...rest.matchAll(JOINED_WORD)].some(
+    ([, word = '']) => ORDER_VERBS.has(word) || RUSSIAN_IMPERATIVE.test(word),
+  );
+}
+
 const AFTER_NEW_ITEM = /^ (?:про|о|об|на тему|чтобы|about|for|to)(?: |$)/u;
 const AFTER_EDITED_FIELD = /^ (?:на|to)(?: |$)/u;
 const AFTER_RENAMED_ITEM = /^ (?:в|to)(?: |$)/u;
@@ -211,9 +223,13 @@ const EXACT_PLAN_PLACES: readonly (readonly [RegExp, (match: RegExpExecArray) =>
   [/^ (?:вниз|ниже|down|lower)$/u, () => ({ move: 'down' })],
 ];
 
-/** The place a plan order names, from the tail after the key up to the end of its clause; `null` when not exact. */
+/**
+ * The place a plan order names, which must be the whole tail after the key but for closing punctuation; `null` when it
+ * is not exact. Nothing may follow the place (SECURITY Low residual 1 on PR #1590): a self-correction («в спринт 2,
+ * точнее в 3», "to sprint 2, no, 3", «в спринт 2.5») would otherwise run the first value.
+ */
 function exactPlanPlaceOf(tail: string): ChatActionChange | null {
-  const place = /^[^.,;:!]*/u.exec(tail)?.[0] ?? '';
+  const place = tail.replace(CLOSING_PUNCTUATION, '');
   for (const [pattern, changeOf] of EXACT_PLAN_PLACES) {
     const match = pattern.exec(place);
     if (match !== null) {
@@ -267,20 +283,6 @@ export interface ChatActionOrdered {
   readonly text: ChatActionText | null;
 }
 
-/** The place of a plan, right after the key and ending its clause: «в спринт 2», «в начало очереди», "to the top". */
-const PLAN_PLACE = new RegExp(
-  [
-    '^ (?:',
-    'в (?:(?:следующий|текущий|этот|новый) )?спринт(?: \\d+)?|из спринта|в бэклог|',
-    'в (?:начало|конец)(?: очереди)?|наверх|вверх|вниз|выше|ниже|',
-    '(?:to|into|for) (?:the )?(?:(?:next|current|this|new) )?sprint(?: \\d+)?|out of (?:the )?sprint|',
-    '(?:to|into) (?:the )?backlog|to the (?:top|bottom|front|end)(?: of the (?:queue|backlog))?|',
-    'up|down|higher|lower|first',
-    ')(?=$|[.,;:!])',
-  ].join(''),
-  'u',
-);
-
 /** The whole normalised body of a confirming send must be one of these (d.9); a decision needs its own word later. */
 export const CHAT_CONFIRM_WORDS = ['да', 'ок', 'ok', 'yes', 'давай', 'подтверждаю', 'confirm'] as const;
 
@@ -303,22 +305,25 @@ function afterItemKey(rest: string, key: string): string | null {
 
 /**
  * The verb of `body` when the message orders exactly `kind`, or `null`, which means a card the owner confirms. The
- * order is the start of the first line, in one of these shapes, and a message with a question mark never is one:
+ * whole message is the order: one line and one clause (`CLAUSE_BREAK`: no comma, semicolon, spaced dash or sentence
+ * before a closing `.`/`!`/`…`), in one of these shapes, and a message with a question mark never is one:
  *
  * - `item.create`: verb + «задачу»|`task`…, then the end, a colon and the item, or «про»|`about`… (never «— в Jira»,
  *   «, но …», "list");
  * - `item.edit`: verb + the item's key, for a verb that is about text, or any edit verb + a field + the key; then the
- *   end, `:`/`,`/`.`/a dash, how the text should change («короче»), «на»|`to` after a field («заголовок TC-12 на …»)
+ *   end, a `:`, how the text should change («короче»), «на»|`to` after a field («заголовок TC-12 на …»)
  *   and «в»|`to` after a rename; a bare «перепиши»|`rewrite` only with how the text should change;
- * - `item.plan`: verb + the key + its place right after it («в спринт 2», «выше», "to the top"), ending the clause.
+ * - `item.plan`: verb + the key + its place right after it («в спринт 2», «выше», "to the top"), and nothing after the
+ *   place but closing punctuation.
  *
  * The order must also name exactly what `action` does (PR #1590), or it is a card, never a refusal: a plan's place
  * equals `action.change` (`exactPlanPlaceOf`: a sprint number, out of the sprint, one queue move; a relative sprint or
  * «в конец» is never exact), and an edit changes only the text the order named (`editableMembersOf`) and no `change`
  * member at all.
  *
- * Never with a retraction or a delay on the first line («нет, не надо», «не сейчас», "never mind"), nor with a
- * second order in a later clause («…, потом закрой TC-3», "…, then close it").
+ * A later clause is never an order's detail: a self-correction («в спринт 2, точнее в 3», "Create a task about export,
+ * no"), a retraction («нет, не надо»), a second order («…, потом закрой TC-3») and a later line all leave a card, and so
+ * does a retraction or a delay inside the clause («не сейчас», "never mind").
  *
  * The key is therefore the order's own object, never one in quoted or pasted text. `comment.note` always gets a card.
  */
@@ -336,8 +341,10 @@ export function workWordOf(
   if (text.includes('?')) {
     return null;
   }
-  const firstLine = text.split(/[\n\r\u2028\u2029]/u, 1)[0] ?? '';
-  const rest = firstLine.slice(word.length).replace(/\s+/gu, ' ');
+  if (CLAUSE_BREAK.test(text.replace(CLOSING_PUNCTUATION, ''))) {
+    return null;
+  }
+  const rest = text.slice(word.length).replace(/\s+/gu, ' ');
   if (RETRACTION.test(rest) || hasSecondOrder(rest)) {
     return null;
   }
@@ -356,7 +363,7 @@ export function workWordOf(
     return null;
   }
   if (kind === 'item.plan') {
-    const place = PLAN_PLACE.test(tail) ? exactPlanPlaceOf(tail) : null;
+    const place = exactPlanPlaceOf(tail);
     return place !== null && isExactChange(action.change, place) ? word : null;
   }
   if (field === '' && !TEXT_EDIT_WORDS.includes(word)) {
@@ -370,17 +377,6 @@ export function workWordOf(
         (field !== '' && AFTER_EDITED_FIELD.test(tail)) ||
         (RENAME_WORDS.includes(word) && AFTER_RENAMED_ITEM.test(tail));
   return isOrderEnd && isNamedEdit(action, editableMembersOf(field, word)) ? word : null;
-}
-
-/** Whether a clause after a comma, a semicolon or a spaced dash starts with a word that begins another order. */
-function hasSecondOrder(rest: string): boolean {
-  return rest
-    .split(/[,;]| [—–-] /u)
-    .slice(1)
-    .some((clause) => {
-      const first = /^\s*(\p{L}+)/u.exec(clause)?.[1];
-      return first !== undefined && SECOND_ORDER_WORDS.has(first);
-    });
 }
 
 /** Whether the whole body, trailing punctuation off, is a confirmation word: «да», never «да, но потом». */

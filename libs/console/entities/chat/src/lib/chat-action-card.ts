@@ -48,14 +48,15 @@ const MARK_OF_STATE: Readonly<Record<ChatActionViewState, StateMark | null>> = {
   expired: { icon: 'minus', tone: 'neutral' },
 };
 
-/** A failure a second tap may get past: no answer, a raced write or a server error; a closed card never. */
 /**
- * How long «Да» and «Нет» ignore a tap after the card first appears or the thread scrolls by itself (PR #1590): a card
- * that slides under a finger already on its way down must not take that tap. Long enough for one reflex tap, short
- * enough that a deliberate one never meets it. The buttons stay focusable and look the same meanwhile.
+ * How long «Да» and «Нет» ignore a pointer tap after the card first appears or the thread scrolls by itself (PR #1590):
+ * a card that slides under a finger already on its way down must not take that tap. Long enough for one reflex tap,
+ * short enough that a deliberate one never meets it. The buttons stay focusable and look the same meanwhile, and
+ * keyboard and assistive-technology activation is never held back (`isGuardedTap`).
  */
 export const CHAT_CARD_TAP_GUARD_MS = 600;
 
+/** A failure a second tap may get past: no answer, a raced write or a server error; a closed card never. */
 const RETRYABLE = new Set<ChatFailure['kind']>(['offline', 'timeout', 'action-conflict', 'error']);
 
 /** One field as the template draws it: the PM's text folded when long, or the console's own value. */
@@ -178,13 +179,18 @@ export class ChatActionCard {
   protected readonly unfolded = signal<ReadonlySet<string>>(new Set());
   /** The answer last given here, so a retry repeats it and focus lands on the state line once it is through. */
   private lastAnswer: ChatActionTap | null = null;
-  /** «Да» and «Нет» take a tap only once the card has held still for `CHAT_CARD_TAP_GUARD_MS`. */
+  /** «Да» and «Нет» take a pointer tap only once the card has held still for `CHAT_CARD_TAP_GUARD_MS`. */
   protected readonly isArmed = signal(false);
+  /** The button a pointer last went down on while the card was unsettled; its click is held back. */
+  private guardedTarget: EventTarget | null = null;
+  /** What had focus when the card last appeared or moved: only that focus shows the owner aimed before it moved. */
+  private focusedAtRearm: Element | null = null;
 
   constructor() {
     effect((onCleanup) => {
       this.rearm();
       this.isArmed.set(false);
+      this.focusedAtRearm = untracked(() => document.activeElement);
       const timer = setTimeout(() => this.isArmed.set(true), CHAT_CARD_TAP_GUARD_MS);
       onCleanup(() => clearTimeout(timer));
     });
@@ -207,8 +213,36 @@ export class ChatActionCard {
     });
   }
 
-  protected give(answer: ChatActionTap): void {
-    if (this.isBusy() || !this.isArmed()) {
+  /**
+   * Notes a pointer landing on a button of a card that has not held still (SECURITY on PR #1600: every such tap, not
+   * the first alone). A button that had focus already when the card last appeared or moved is exempt: a keyboard or
+   * screen-reader user aimed at it before the card moved. Focus gained since proves nothing, a tap gives it too.
+   */
+  protected notePointer(event: PointerEvent): void {
+    const isPointer =
+      event.pointerType === 'mouse' || event.pointerType === 'touch' || event.pointerType === 'pen';
+    const wasAimedAt =
+      event.currentTarget === this.focusedAtRearm && document.activeElement === event.currentTarget;
+    this.guardedTarget = !this.isArmed() && isPointer && !wasAimedAt ? event.currentTarget : null;
+  }
+
+  /**
+   * Whether this click is a pointer tap `notePointer` held back, judged by where its pointer went down, so a press that
+   * outlasts the guard is held back too. A click with `detail` 0 always passes: Enter, Space and the clicks screen
+   * readers send without a pointer report no click count in Chrome, Firefox and Safari.
+   */
+  private isGuardedTap(event: MouseEvent): boolean {
+    const isGuarded =
+      event.detail !== 0 && this.guardedTarget !== null && this.guardedTarget === event.currentTarget;
+    this.guardedTarget = null;
+    return isGuarded;
+  }
+
+  protected give(answer: ChatActionTap, event?: MouseEvent): void {
+    if (event !== undefined && this.isGuardedTap(event)) {
+      return;
+    }
+    if (this.isBusy()) {
       return;
     }
     this.lastAnswer = answer;

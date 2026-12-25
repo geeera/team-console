@@ -8,7 +8,12 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { TeamStatusStore } from '@console/entities/team-run';
+import {
+  isLiftedAtNextRun,
+  isResumeBlockedByGitHub,
+  shownPausesOf,
+  TeamStatusStore,
+} from '@console/entities/team-run';
 import { TeamCommands } from '@console/features/team-commands';
 import { NetworkStatus } from '@console/shared/api';
 import { ConsoleLanguage, LocalTimePipe, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
@@ -38,23 +43,28 @@ let nextBannerId = 0;
         >
           <tc-icon tc-banner-icon [name]="status.state === 'paused-by-team' ? 'alert' : 'pause'" />
           <p tc-banner-text>
-            @if (status.state === 'paused-by-team') {
-              <b>{{ 'commands.banner.teamLead' | transloco: { name: project().name } }}</b>
-              {{ 'commands.banner.teamRest' | transloco }}
-            } @else if (status.state === 'paused-by-budget') {
-              <b>{{ 'commands.banner.budgetLead' | transloco: { name: project().name } }}</b>
-              {{ 'commands.banner.budgetRest' | transloco }}
-            } @else {
-              <b>{{
-                status.pausedAt
-                  ? ('commands.banner.ownerLead'
-                    | transloco: { name: project().name, time: (status.pausedAt | localTime) })
-                  : ('commands.status.ownerNoTime' | transloco)
-              }}</b>
-              {{
-                (status.pauseLiftsAtNextRun ? 'commands.banner.liftsRest' : 'commands.banner.ownerRest')
-                  | transloco
-              }}
+            @for (pause of shownPausesOf(status); track pause.state) {
+              @if (pause.state === 'paused-by-team') {
+                <b>{{ 'commands.banner.teamLead' | transloco: { name: project().name } }}</b>
+                {{ 'commands.banner.teamRest' | transloco }}
+              } @else if (pause.state === 'paused-by-budget') {
+                <b>{{ 'commands.banner.budgetLead' | transloco: { name: project().name } }}</b>
+                {{ 'commands.banner.budgetRest' | transloco }}
+              } @else {
+                <b>{{
+                  pause.pausedAt
+                    ? ('commands.banner.ownerLead'
+                      | transloco: { name: project().name, time: (pause.pausedAt | localTime) })
+                    : ('commands.status.ownerNoTime' | transloco)
+                }}</b>
+                {{
+                  (isLiftedAtNextRun(status, pause)
+                    ? 'commands.banner.liftsRest'
+                    : 'commands.banner.ownerRest'
+                  ) | transloco
+                }}
+              }
+              &ngsp;
             }
           </p>
           <div tc-banner-actions>
@@ -112,8 +122,13 @@ export class PausedBanner {
     if (!this.network.online()) {
       return this.transloco.translate('commands.why.offline');
     }
-    return this.status()?.ownerConnected === false ? this.transloco.translate('commands.why.noperm') : null;
+    const status = this.status();
+    return status !== null && isResumeBlockedByGitHub(status)
+      ? this.transloco.translate('commands.why.noperm')
+      : null;
   });
+  protected readonly shownPausesOf = shownPausesOf;
+  protected readonly isLiftedAtNextRun = isLiftedAtNextRun;
 
   protected async resume(): Promise<void> {
     const why = this.why();

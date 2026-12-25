@@ -42,6 +42,13 @@ describe('GateCard', () => {
     expect(root.querySelector('[data-testid="gate-unjudged"]')).not.toBeNull();
   });
 
+  it('shows a GitHub-tracker judgement without the shadow lines (#1556)', async () => {
+    const root = await render({ gate: gateFixture({ source: 'github' }) });
+    expect(text(root, 'gate-outcome')).toBe('Не пройден');
+    expect(root.querySelector('[data-testid="gate-source"]')).toBeNull();
+    expect(root.querySelector('[data-testid="gate-shadow"]')).toBeNull();
+  });
+
   it('leads each requirement row with its role’s stage glyph, drawn only under «Пульт»', async () => {
     const root = await render({ gate: gateFixture() });
     const glyphs = [...root.querySelectorAll('[data-testid="gate-requirements"] tc-team-glyph')];

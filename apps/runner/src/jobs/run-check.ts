@@ -16,9 +16,11 @@ import {
   type Sandbox,
 } from '../backends/backend';
 import { EXIT_NOT_EXECUTABLE, EXIT_NOT_FOUND } from '../backends/job-exec';
+import type { ProjectPathProbe } from '../client/runner-client';
 import type { RunnerConfig, RunnerToolchain } from '../config/config';
 import { credentialPresenceOf } from '../env/credential';
 import { buildCheckEnv } from '../env/env-builder';
+import { hostGitProblem } from '../git/host-git-check';
 import { LaunchRefusal } from './refusal';
 
 /**
@@ -26,10 +28,13 @@ import { LaunchRefusal } from './refusal';
  * T4, T6, T7, T14). A check is not a job: no job token, project, clone, mirror, plugin, socket or team config. The
  * credential is checked for presence only and never reaches the child; the command, argv, env and time limit come
  * from `CHECK_COMMANDS`, compiled into this release, never from the console's answer. Only a version string or a
- * reason code leaves the host.
+ * reason code leaves the host. The host's git is judged as a job's mirror would be (#1613): a refusal is
+ * `host-not-ready`, the code every console knows, with the refused keys in the local log only.
  */
 
 export interface CheckConsole {
+  /** Whether a job's project calls would reach the console (#1616); no credential is sent. */
+  probeProjectPath(checkId: string): Promise<ProjectPathProbe>;
   finishCheck(checkId: string, input: FinishRunnerCheckInput): Promise<void>;
 }
 
@@ -43,6 +48,8 @@ export interface CheckRunDeps {
   readonly shutdown: AbortSignal;
   /** Milliseconds on a monotonic clock; `performance.now` outside specs. */
   readonly clock?: () => number;
+  /** The runner's env, for the host's git (#1613); the process's own when absent. */
+  readonly sourceEnv?: Readonly<Record<string, string | undefined>>;
   /** Arms the check's time limit; real timers by default, a spec fires it on an event of its own. */
   readonly armTimeout?: (fire: () => void, ms: number) => () => void;
 }
@@ -230,6 +237,38 @@ function outcomeOf(watched: Watched, log: (line: string) => void): Outcome {
     : { result: 'passed', reason: null, claudeVersion };
 }
 
+/**
+ * A host whose jobs cannot read their project is not ready (#1616): behind a perimeter the runner's own calls pass and
+ * a job's do not. The console learns `host-not-ready`; what answered stays in the local log.
+ */
+async function projectPathIsOpen(
+  checkId: string,
+  deps: CheckRunDeps,
+  log: (line: string) => void,
+): Promise<boolean> {
+  let probe: ProjectPathProbe;
+  try {
+    probe = await deps.client.probeProjectPath(checkId);
+  } catch (error: unknown) {
+    log(
+      `a job's calls do not reach the console: ${error instanceof Error ? error.message : 'unknown error'}`,
+    );
+    return false;
+  }
+  if (probe.kind === 'open') {
+    return true;
+  }
+  const answer =
+    probe.kind === 'redirected'
+      ? `a redirect (${String(probe.status)}): something in front of it, such as Cloudflare Access, asks for a sign-in`
+      : `an unexpected ${String(probe.status)}`;
+  log(
+    `a job's calls do not reach the console: its address answered with ${answer}` +
+      (probe.olderConsole ? '; the console is too old to take them on the runner path, update it' : ''),
+  );
+  return false;
+}
+
 /** Where the sandbox is kept between `attempt` and the cleanup that always follows it. */
 interface Held {
   sandbox: Sandbox | null;
@@ -271,6 +310,11 @@ async function attempt(
     return failedWith('host-not-ready');
   }
   held.sandbox = sandbox;
+  const gitProblem = await hostGitProblem(sandbox, deps.sourceEnv ?? process.env);
+  if (gitProblem !== null) {
+    log(gitProblem);
+    return failedWith('host-not-ready');
+  }
   const env = buildCheckEnv({ path: config.toolchain.path, home: sandbox.home, tmp: sandbox.tmp });
   let running: RunningProcess;
   try {
@@ -286,7 +330,13 @@ async function attempt(
       error instanceof CommandNotExecutableError ? 'claude-not-executable' : 'host-not-ready',
     );
   }
-  return outcomeOf(await watch(running, checkTimeoutMs(check.kind, check.deadlineSeconds), deps, log), log);
+  const outcome = outcomeOf(
+    await watch(running, checkTimeoutMs(check.kind, check.deadlineSeconds), deps, log),
+    log,
+  );
+  return outcome.result === 'passed' && !(await projectPathIsOpen(check.id, deps, log))
+    ? failedWith('host-not-ready')
+    : outcome;
 }
 
 function finishOf(report: CheckReport): FinishRunnerCheckInput {

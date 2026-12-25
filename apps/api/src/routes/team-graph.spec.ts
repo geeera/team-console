@@ -11,6 +11,7 @@ import {
   seedItem,
   seedPullRequest,
   seedTrackerProject,
+  seedWorkItems,
   send,
   slugOf,
 } from '../testing/tracker-kit';
@@ -42,8 +43,13 @@ async function setPullRequest(slug: string, number: number, set: string, value: 
 /** The fixture's world: a run with its step running, four dev tasks queued, an open question, an approved item. */
 async function fixtureWorld(): Promise<{ slug: string; graph: TeamGraphDto }> {
   const project = await seedTrackerProject(500);
+  await seedWorkItems(project.slug, [412, 418, 420, 421]);
   const step = await runningStep(project.slug);
   expect((await step.children({ role: 'dev', items: [412, 418, 420, 421] })).status).toBe(201);
+  // As the step does once each child exists, so only the one item below stays approved.
+  await env.DB.prepare(`UPDATE items SET status = 'in-progress' WHERE project_slug = ?1 AND number < 500`)
+    .bind(project.slug)
+    .run();
   await seedItem(project, { kind: 'question', title: 'Which plan?' });
   const approved = await seedItem(project, { kind: 'feature', title: 'Ready to build' });
   await env.DB.prepare(
@@ -101,6 +107,7 @@ describe('GET …/team/graph', () => {
 
   it('counts a run from its start: live jobs, running first, and a lost one', async () => {
     const { slug } = await seedTrackerProject();
+    await seedWorkItems(slug, [7, 8, 9, 10]);
     const step = await runningStep(slug);
     expect((await step.children({ role: 'dev', items: [7, 8, 9, 10] })).status).toBe(201);
     const runStart = (await graphOf(slug)).windowStart;

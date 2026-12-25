@@ -2,6 +2,7 @@ import { isUlid } from './account';
 import { isNullable, isTimestamp } from './guards';
 import { JOB_ITEMS_MAX, isJobDto, type JobDto } from './job';
 import { InputError, checked, isRecord, oneOf, record, type InputCheck } from './tracker/inputs';
+import type { ItemStatus } from './tracker/vocabulary';
 
 /**
  * Console-driven orchestration (#633 slice 1a, ADR 0010): a run is a chain of short `orchestrate` step jobs; a step
@@ -84,6 +85,52 @@ export function checkCreateChildJobInput(body: unknown): InputCheck<CreateChildJ
     };
   });
 }
+
+/**
+ * The prefixes each base takes: `main` the hotfix path only, `stage` the freeze's `fix/*` PRs only (the plugin's
+ * `reference/workflow.md` and picker), `dev` any. A body outside this table is refused with 422 `child-base-prefix`.
+ */
+const CHILD_BASE_PREFIXES: Readonly<Record<ChildBase, readonly ChildBranchPrefix[]>> = {
+  dev: CHILD_BRANCH_PREFIXES,
+  stage: ['fix'],
+  main: ['hotfix'],
+};
+
+export const childBaseFits = (base: ChildBase, branchPrefix: ChildBranchPrefix): boolean =>
+  CHILD_BASE_PREFIXES[base].includes(branchPrefix);
+
+/**
+ * A child is accepted only for an item approved for work (#1567), on a project whose items are console rows: new work
+ * for an open `approved` item, rework for an open `in-progress` one with `pr` linked to it (`pr-linked`). A step
+ * dispatches nothing else (the plugin's `orchestrate` skill and picker): `qa` waits for its gate, and the step moves
+ * an item back to `in-progress` before it dispatches the rework.
+ */
+export const CHILD_NEW_WORK_STATUS = 'approved' satisfies ItemStatus;
+export const CHILD_REWORK_STATUS = 'in-progress' satisfies ItemStatus;
+/** An item with this label waits for the owner, whatever its status; the picker skips it too. */
+export const CHILD_OWNER_WAIT_LABEL = 'needs:owner';
+
+/**
+ * Why an item takes no child: `unknown` the project has no such item (422 `child-item-unknown`); `closed`; `status`
+ * a status a step does not dispatch, or no recorded approval; `needs-owner` it waits for the owner; `rework-without-pr`
+ * an item in progress named without its pull request (these four 409 `child-item-not-approved`); `pr-not-linked` the
+ * request's `pr` is not linked to the item (409 `child-pr-not-linked`); `pr-not-open` the console's row of that pull
+ * request is missing, merged or closed, or its head is not in the project's own repository (409 `child-pr-not-open`);
+ * `pr-not-item` its head branch does not name the item (409 `child-pr-not-item`, `branchNamesItem`).
+ */
+export const CHILD_ITEM_REFUSALS = [
+  'unknown',
+  'closed',
+  'status',
+  'needs-owner',
+  'rework-without-pr',
+  'pr-not-linked',
+  'pr-not-open',
+  'pr-not-item',
+] as const;
+export type ChildItemRefusal = (typeof CHILD_ITEM_REFUSALS)[number];
+export const isChildItemRefusal = (value: unknown): value is ChildItemRefusal =>
+  (CHILD_ITEM_REFUSALS as readonly unknown[]).includes(value);
 
 /**
  * `POST …/orchestration/start|stop` take no members: no body, or `{}`. Anything else is refused, so a client that
@@ -227,7 +274,9 @@ export const isStepNext = (value: unknown): value is StepNext =>
  * not a claimed or running orchestrator job), `child-parent-kind` (the parent is an orchestrator job of another kind
  * than `orchestrate`, #1035), `child-not-own-job` (a step mints children of itself only), `orchestration-stopping` (a graceful stop is on: no
  * new child), `run-children-cap` (the request would take the run past `ORCHESTRATE_RUN_CHILDREN_MAX`, #1127),
- * `job-not-cancellable` (the job already ended).
+ * `child-base-prefix` (a base the branch prefix does not take), `child-item-unknown`, `child-item-not-approved` and
+ * `child-pr-not-linked`, `child-pr-not-open` and `child-pr-not-item` (an item that takes no child,
+ * `CHILD_ITEM_REFUSALS`, #1567), `job-not-cancellable` (the job already ended).
  */
 export const ORCHESTRATION_PROBLEMS = [
   'orchestration-active',
@@ -238,6 +287,12 @@ export const ORCHESTRATION_PROBLEMS = [
   'child-not-own-job',
   'orchestration-stopping',
   'run-children-cap',
+  'child-base-prefix',
+  'child-item-unknown',
+  'child-item-not-approved',
+  'child-pr-not-linked',
+  'child-pr-not-open',
+  'child-pr-not-item',
   'job-not-cancellable',
 ] as const;
 export type OrchestrationProblemType = (typeof ORCHESTRATION_PROBLEMS)[number];

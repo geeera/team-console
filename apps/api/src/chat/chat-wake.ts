@@ -3,6 +3,7 @@ import {
   CHAT_JOB_MAX_MINUTES,
   CHAT_JOB_PRIORITY,
   CHAT_QUEUE_STALL_MINUTES,
+  isChatTurnFailure,
   type ChatStatusDto,
   type ChatTeamPauser,
   type ChatWakeState,
@@ -86,8 +87,11 @@ function wakeOf(input: ChatStatusInput): ChatWakeState {
 
 /** Pure: the status of the PM's turn from the rows the caller read (ADR 0011 decision 4). */
 export function chatStatusOf(input: ChatStatusInput): ChatStatusDto {
+  const wake = wakeOf(input);
+  const reason = input.lastJob?.reason;
   return {
-    wake: wakeOf(input),
+    wake,
+    failure: wake === 'failed' && isChatTurnFailure(reason) ? reason : null,
     pending: input.pending,
     job: input.lastJob === null ? null : { id: input.lastJob.id, state: input.lastJob.state },
     runnerAvailability: input.runnerAvailability,
