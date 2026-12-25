@@ -42,11 +42,12 @@ const ICON = {
   pen: '<path d="M4 16l.8-3.4L13.5 4a1.4 1.4 0 0 1 2 0l.5.5a1.4 1.4 0 0 1 0 2L7.4 15.2z"/>',
   retry: '<path d="M16 10a6 6 0 1 1-2-4.5"/><path d="M14.5 2.5V6H11"/>',
   advice: '<path d="M6 3.5h8v13l-4-3-4 3z"/>',
+  home: '<path d="M3.5 9.5 10 4l6.5 5.5V16h-13z"/><path d="M8 16v-4h4v4"/>',
   help: '<circle cx="10" cy="10" r="6.5"/><path d="M8.2 8.3a1.9 1.9 0 1 1 2.8 1.7c-.6.4-1 .8-1 1.5M10 13.7v.1"/>',
 };
 const icon = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 20 20" aria-hidden="true">${ICON[name]}</svg>`;
 
-const NAV = [['home', 'Ждут вас', 'inbox'], ['chat', 'Чат', 'chat'], ['board', 'Доска', 'board'], ['designs', 'Дизайн', 'designs']];
+const NAV = [['home', 'Сегодня', 'home'], ['questions', 'Ждут вас', 'inbox'], ['chat', 'Чат', 'chat'], ['board', 'Доска', 'board'], ['designs', 'Дизайн', 'designs']];
 const KIND = { decision: 'Решение', design: 'Дизайн', action: 'Действие', release: 'Выпуск' };
 const LANES = [['blocked', 'Блокеры'], ['doing', 'В работе'], ['review', 'Ревью'], ['next', 'Дальше'], ['done', 'Готово']];
 const GROUPS = [['waits', 'Ждут вас'], ['working', 'В работе'], ['approved', 'Утверждено'], ['merged', 'Влито']];
@@ -71,7 +72,7 @@ export function mount(root, state) {
 
   // ---------- state ----------
   const fresh = () => ({
-    answered: new Map(), gone: new Set(), pending: null, sel: null, picked: {}, reloading: false,
+    answered: new Map(), gone: new Set(), pending: null, sel: null, qOpen: false, picked: {}, reloading: false,
     msgs: chat.map((m) => ({ ...m })), wait: null, draft: '',
     openTask: null, openRun: null, doneOpen: false, adding: false, added: [],
     dSel: designs.find((d) => d.state === 'waits')?.key ?? null, dOpen: false, mode: 'now', dev: null, zoom: false, keys: false, fold: {}, query: '', form: null, notes: {}, dState: {}, asked: new Set(),
@@ -87,7 +88,7 @@ export function mount(root, state) {
   const dState = (d) => ui.dState[d.key] ?? d.state;
   const groupOf = (d) => { const s = dState(d); return s === 'nopics' || s === 'rejected' ? 'working' : s; };
   const waiting = () => designs.filter((d) => dState(d) === 'waits');
-  const deep = () => narrow() && (cur.screen === 'questions' || (cur.screen === 'designs' && ui.dOpen));
+  const deep = () => narrow() && ((cur.screen === 'questions' && ui.qOpen) || (cur.screen === 'designs' && ui.dOpen));
 
   // ---------- motion ----------
   const anim = (el, frames, ms, more = {}) => (el && moving() ? el.animate(frames, { duration: ms, easing: EASE, fill: 'backwards', ...more }) : null);
@@ -132,8 +133,8 @@ export function mount(root, state) {
   function navItems() {
     const n = left().length;
     return NAV.map(([id, label, ic]) => {
-      const on = id === cur.screen || (id === 'home' && cur.screen === 'questions');
-      return `<button type="button" data-act="nav" data-arg="${id}"${on ? ' aria-current="page"' : ''}>${icon(ic)}<span>${label}</span>${id === 'home' && n ? `<b class="count" aria-label="${n} ${plural(n, ['вопрос', 'вопроса', 'вопросов'])}">${n}</b>` : ''}</button>`;
+      const on = id === cur.screen;
+      return `<button type="button" data-act="nav" data-arg="${id}"${on ? ' aria-current="page"' : ''}>${icon(ic)}<span>${label}</span>${id === 'questions' && n ? `<b class="count" aria-label="${n} ${plural(n, ['вопрос', 'вопроса', 'вопросов'])}">${n}</b>` : ''}</button>`;
     }).join('');
   }
   function paintTop() {
@@ -145,7 +146,7 @@ export function mount(root, state) {
   function inboxRow(q, compact = false) {
     const done = ui.answered.has(q.id);
     const metaLine = [KIND[q.kind], ...q.tags.filter((t) => t !== 'Нужны вы'), waitsFor(q.age)].join(' · ');
-    return `<li data-key="q${q.id}"><button type="button" class="row${done ? ' done' : ''}" data-act="open-q" data-arg="${q.id}"${!compact && ui.sel === q.id && cur.screen === 'questions' ? ' aria-current="true"' : ''}>
+    return `<li data-key="q${q.id}"><button type="button" class="row${done ? ' done' : ''}" data-act="open-q" data-arg="${q.id}"${!compact && ui.sel === q.id && cur.screen === 'questions' && (!narrow() || ui.qOpen) ? ' aria-current="true"' : ''}>
       <span class="row-mark" aria-hidden="true">${done ? icon('check') : '<i></i>'}</span>
       <span class="row-t">${esc(q.title)}</span>
       <span class="row-m">${done ? esc(ui.answered.get(q.id)) : esc(metaLine)}${!done && q.blocks ? ` · держит ${q.blocks} ${plural(q.blocks, ['задачу', 'задачи', 'задач'])}` : ''}</span></button></li>`;
@@ -155,7 +156,7 @@ export function mount(root, state) {
     const all = rows();
     const n = left().length;
     return `<div class="list-h"><h2>Ждут вас</h2><p class="num">${n ? `${plural(n, ['остался', 'осталось', 'осталось'])} ${n}` : 'Очередь пуста'}</p></div>
-      ${narrow() && cur.screen === 'home' && n ? `<div class="list-lead"><p>${esc(project.sprint)}: ${project.done} из ${project.total}, демо ${esc(project.demo)} — ${esc(project.demoIn)}.</p>${btn('in-turn', `Ответить по очереди · ${n}`, { kind: 'main' })}</div>` : ''}
+      ${narrow() && n ? `<div class="list-lead">${btn('in-turn', `Ответить по очереди · ${n}`, { kind: 'main' })}</div>` : ''}
       <ul class="rows" aria-label="Вопросы команды">${all.map((q) => inboxRow(q)).join('')}</ul>`;
   }
 
@@ -172,8 +173,10 @@ export function mount(root, state) {
       : `${icon('check', 'mark draw')}<h1 tabindex="-1">Всё разобрано</h1>
          <p class="lead">${decided ? `Команда получила ${decided} ${plural(decided, ['ответ', 'ответа', 'ответов'])} и продолжает работу.` : 'Команда ни о чём не спрашивает.'} Новые вопросы появятся здесь.</p>
          <div class="hero-act">${btn('nav', 'К доске', { arg: 'board', kind: 'main', ic: 'right' })}${btn('nav', 'Написать PM', { arg: 'chat' })}</div>`;
+    const first = left()[0];
+    const up = first ? `<section class="upnext"><h2>Первым в очереди</h2><button type="button" class="card" data-act="open-q" data-arg="${first.id}"><span class="row-mark" aria-hidden="true"><i></i></span><span class="card-t"><span class="card-k">${esc(KIND[first.kind])} · ${waitsFor(first.age)}${first.blocks ? ` · держит ${first.blocks} ${plural(first.blocks, ['задачу', 'задачи', 'задач'])}` : ''}</span>${esc(first.title)}</span><span class="card-go">Открыть${icon('right')}</span></button></section>` : '';
     const log = decided ? `<section><h2>Что вы решили</h2><ul class="facts">${[...ui.answered].map(([id, text]) => `<li><span class="num">#${id}</span><span>${esc(text)}</span></li>`).join('')}</ul></section>` : '';
-    return `<div class="scroll"><div class="digest" data-enter><header class="hero">${head}</header><div class="digest-cols">${log}
+    return `<div class="scroll"><div class="digest" data-enter><header class="hero">${head}</header>${up}<div class="digest-cols">${log}
       <section><h2>${esc(project.sprint)}</h2><p class="big num">${project.done} из ${project.total}</p>${progress()}
         <ul class="facts"><li><span>Демо</span><span>${esc(project.demo)}, ${esc(project.demoIn)}</span></li>
         <li><span>Проверки</span><span><button type="button" class="link bad" data-act="nav" data-arg="board">${icon('fail')}${esc(project.ci)}</button></span></li>
@@ -185,7 +188,7 @@ export function mount(root, state) {
 
   // ---------- inbox: one question ----------
   function questionBar(q) {
-    if (ui.answered.has(q.id)) { const n = left().length; return receipt(q.id, n ? `Следующий · ${plural(n, ['остался', 'осталось', 'осталось'])} ${n}` : 'Готово', 'next-q'); }
+    if (ui.answered.has(q.id)) { const n = left().length; return receipt(q.id, n ? `${narrow() ? 'Дальше' : 'Следующий'} · ${plural(n, ['остался', 'осталось', 'осталось'])} ${n}` : 'Готово', 'next-q'); }
     const talk = btn('talk', 'Обсудить в чате', { arg: q.id, ic: 'chat' });
     if (q.kind === 'decision') return `${talk}<span class="push"></span>${btn('answer', 'Ответить', { arg: q.id, kind: 'main', ic: 'check' })}`;
     if (q.kind === 'design') return `${talk}<span class="push"></span>${btn('view-design', 'Смотреть дизайн', { arg: q.design, kind: 'main', ic: 'right' })}`;
@@ -249,7 +252,7 @@ export function mount(root, state) {
   }
   const railWaits = () => {
     const n = left().length;
-    return `<section><h2>Ждут вашего решения</h2>${loadingScene() ? sk(2, 'sk-rows') : n ? `<ul class="rows compact">${left().slice(0, 3).map((q) => inboxRow(q, true)).join('')}</ul><p class="more"><button type="button" class="link" data-act="nav" data-arg="home">Все вопросы: ${n}${icon('right')}</button></p>` : '<p class="none">Ничего не ждёт вашего решения.</p>'}</section>`;
+    return `<section><h2>Ждут вашего решения</h2>${loadingScene() ? sk(2, 'sk-rows') : n ? `<ul class="rows compact">${left().slice(0, 3).map((q) => inboxRow(q, true)).join('')}</ul><p class="more"><button type="button" class="link" data-act="nav" data-arg="questions">Все вопросы: ${n}${icon('right')}</button></p>` : '<p class="none">Ничего не ждёт вашего решения.</p>'}</section>`;
   };
   const railWork = () => {
     const doing = tasks.filter((t) => t.lane === 'doing');
@@ -359,8 +362,9 @@ export function mount(root, state) {
         <textarea id="b-note" rows="2" data-in="note" ${rej ? 'required' : ''} placeholder="${rej ? 'Например: итог перекрывает последний товар' : 'Заметка для команды, решение остаётся за вами'}">${esc(ui.form.text)}</textarea>
         <div class="note-act">${btn('form-cancel', 'Отмена')}<button type="submit" class="btn main"${ui.form.text.trim() ? '' : ' disabled'}><span>${rej ? 'Отклонить и отправить' : 'Добавить комментарий'}</span></button></div></form>`;
     }
-    if (ui.answered.has(d.issue) && (s === 'approved' || s === 'rejected')) { const n = waiting().length; return receipt(d.issue, n ? `Следующий дизайн · ${plural(n, ['остался', 'осталось', 'осталось'])} ${n}` : 'Готово', 'next-d'); }
-    const comment = btn('comment', 'Комментарий', { ic: 'pen' });
+    if (ui.answered.has(d.issue) && (s === 'approved' || s === 'rejected')) { const n = waiting().length; return receipt(d.issue, n ? `${narrow() ? 'Дальше' : 'Следующий дизайн'} · ${plural(n, ['остался', 'осталось', 'осталось'])} ${n}` : 'Готово', 'next-d'); }
+    const comment = narrow() ? `<button type="button" class="btn icon" data-act="comment" aria-label="Комментарий">${icon('pen')}</button>` : btn('comment', 'Комментарий', { ic: 'pen' });
+    if (s === 'waits' && narrow()) return `${comment}${btn('reject', 'Отклонить')}${btn('approve', 'Утвердить', { arg: d.key, kind: 'main', ic: 'check', attrs: 'data-approve' })}`;
     if (s === 'waits') return `<p class="advice">${icon('advice')}<span><strong>Команда советует.</strong> ${esc(q?.advice ?? 'Утвердить.')}${q?.cost ? ` Если утвердите: ${esc(lower(q.cost))}.` : ''}</span></p><span class="push"></span>${comment}${btn('reject', 'Отклонить')}${btn('approve', 'Утвердить', { arg: d.key, kind: 'main', ic: 'check', attrs: 'data-approve' })}`;
     const line = { working: 'Команда ещё работает над этим дизайном. Решение понадобится, когда экраны будут готовы.', nopics: 'Решение понадобится, когда появятся экраны.', merged: `Влито ${d.age} назад. Решение не требуется.`, approved: 'Вы утвердили этот дизайн. Команда взяла задачу в работу.', rejected: 'Вы отклонили этот дизайн. Команда переделывает.' }[s];
     return `<p class="advice plain"><span>${esc(line)}</span></p><span class="push"></span>${comment}`;
@@ -371,14 +375,14 @@ export function mount(root, state) {
       const any = Object.keys(ui.dState).length;
       return `<div class="scroll">${notice(any ? 'Все дизайны просмотрены' : 'Ничего не ждёт вашего решения', any ? 'Команда получила ваши ответы. Остальные дизайны — в списке: в работе, утверждённые и влитые.' : 'Дизайны в работе и уже влитые — в списке.', btn('nav', 'К доске', { arg: 'board', kind: 'main', ic: 'right' }), any ? icon('check', 'mark draw') : '')}</div>`;
     }
-    const s = dState(d); const notes = [...d.comments, ...(ui.notes[d.key] ?? [])];
+    const s = dState(d); const notes = [...d.comments, ...(ui.notes[d.key] ?? [])]; const advised = questions.find((x) => x.design === d.key) ?? {};
     const pos = waiting().findIndex((x) => x.key === d.key);
     const kick = [`#${d.issue}`, s === 'waits' ? waitsFor(d.age) : { working: 'в работе', nopics: 'без экранов', approved: 'утверждено', rejected: 'на доработке', merged: 'влито' }[s], d.screens.length ? `${d.screens.length > 1 ? 'экраны' : 'экран'}: ${d.screens.join(', ')}` : null].filter(Boolean);
     return `<div class="scroll dv-scroll"><article class="dv${devsOf(d).length ? '' : ' bare'}" data-enter>
       <button type="button" class="back" data-act="back">${icon('left')}<span>Дизайн</span>${pos >= 0 ? `<span class="num">${pos + 1} из ${waiting().length}</span>` : ''}</button>
-      <header class="dv-h"><p class="kicker">${kick.map(esc).join(' · ')}</p><h1 tabindex="-1">${esc(d.title)}</h1></header>
+      <header class="dv-h"><p class="kicker">${(narrow() ? kick.slice(0, 2) : kick).map(esc).join(' · ')}</p><h1 tabindex="-1">${esc(d.title)}</h1></header>
       ${stage(d)}
-      <div class="dv-info"><section><h2>Зачем</h2><p>${esc(d.why)}</p></section>
+      <div class="dv-info">${narrow() && s === 'waits' && !ui.answered.has(d.issue) ? `<p class="advice">${icon('advice')}<span><strong>Команда советует.</strong> ${esc(advised.advice ?? 'Утвердить.')}${advised.cost ? ` Если утвердите: ${esc(lower(advised.cost))}.` : ''}</span></p>` : ''}<section><h2>Зачем</h2><p>${esc(d.why)}</p></section>
         ${d.changes.length ? `<section><h2>Что изменилось</h2><ol>${d.changes.map((c) => `<li>${esc(c)}</li>`).join('')}</ol></section>` : ''}
         ${notes.length ? `<section><h2>Заметки</h2><ul class="notes">${notes.map((n) => `<li><strong>${esc(n.who)}.</strong> ${esc(n.text)}</li>`).join('')}</ul></section>` : ''}</div>
     </article></div><footer class="act" data-bar>${designBar(d)}</footer>`;
@@ -400,15 +404,16 @@ export function mount(root, state) {
       return cur.scene === 'empty' ? `<div class="scroll">${notice('Дизайнов пока нет', 'Они появятся, когда команда приложит экраны к задаче.', btn('nav', 'К доске', { arg: 'board', kind: 'main', ic: 'right' }))}</div>` : viewer();
     }
     if (loadingScene()) return `<div class="scroll"><div class="q">${sk(1, 'sk-title')}${sk(4, 'sk-text')}</div></div>`;
-    const q = cur.screen === 'questions' ? qOf(ui.sel) : null;
+    if (cur.screen === 'home') return digest();
+    const q = qOf(ui.sel);
     return q ? question(q) : digest();
   }
   /** Which layout the body takes: `solo` drops the list column when there is nothing to list. */
   function layout() {
     const inbox = cur.screen === 'home' || cur.screen === 'questions';
-    const noList = (cur.scene === 'error' && cur.screen !== 'chat') || (cur.scene === 'empty' && cur.screen !== 'chat') || (inbox && !loadingScene() && !rows().length) || (cur.screen === 'board' && narrow());
+    const noList = cur.screen === 'home' || (cur.scene === 'error' && cur.screen !== 'chat') || (cur.scene === 'empty' && cur.screen !== 'chat') || (inbox && !loadingScene() && !rows().length) || (cur.screen === 'board' && narrow());
     app.dataset.screen = cur.screen; app.dataset.theme = cur.theme; app.dataset.motion = cur.motion; app.dataset.scene = cur.scene;
-    app.dataset.view = cur.screen === 'home' || (cur.screen === 'designs' && !ui.dOpen) ? 'list' : 'pane';
+    app.dataset.view = (cur.screen === 'questions' && !ui.qOpen) || (cur.screen === 'designs' && !ui.dOpen) ? 'list' : 'pane';
     app.toggleAttribute('data-solo', noList); app.toggleAttribute('data-deep', deep() && !noList); app.toggleAttribute('data-zoom', ui.zoom && cur.screen === 'designs' && !narrow());
     list.setAttribute('aria-label', cur.screen === 'chat' ? 'Коротко о проекте' : cur.screen === 'board' ? 'Команда сейчас' : cur.screen === 'designs' ? 'Список дизайнов' : 'Ждут вас');
     body.setAttribute('aria-busy', String(loadingScene()));
@@ -442,6 +447,8 @@ export function mount(root, state) {
   // ---------- actions ----------
   function go(screen, how = 'swap', focusSel) {
     const changed = screen !== cur.screen;
+    if (changed && screen !== 'questions') ui.qOpen = false;
+    if (changed && screen !== 'designs') ui.dOpen = false;
     cur.screen = screen; ui.zoom = false; ui.keys = false; ui.form = null;
     paint(how, focusSel);
     if (changed) cur.onNavigate?.(screen);
@@ -458,7 +465,7 @@ export function mount(root, state) {
     const d = designs.find((x) => x.issue === p.id); if (d) delete ui.dState[d.key];
     say(`Ответ на #${p.id} отменён.`);
     if (cur.screen === 'designs' && d) { ui.dSel = d.key; paint('swap', '[data-approve]'); }
-    else if (cur.screen === 'questions' || cur.screen === 'home') { ui.sel = p.id; if (narrow() && cur.screen === 'home') paint(); else settle(list, () => go('questions', 'swap', '.pane h1')); }
+    else if (cur.screen === 'questions' || cur.screen === 'home') { ui.sel = p.id; ui.qOpen = true; settle(list, () => go('questions', 'swap', '.pane h1')); }
     else paint();
   }
   /** Leaves the answered item: its row goes, the list settles and the next one slides in. */
@@ -466,7 +473,7 @@ export function mount(root, state) {
     const from = ui.sel; const next = left()[0];
     const row = list.querySelector(`[data-key="q${from}"]`);
     const move = () => {
-      settle(list, () => { ui.gone.add(from); ui.sel = next?.id ?? null; if (next) paint('next', '.pane h1'); else go('home', 'next', '.pane h1'); });
+      settle(list, () => { ui.gone.add(from); ui.sel = next?.id ?? null; if (!next) ui.qOpen = false; if (next) paint('next', '.pane h1'); else go('home', 'next', '.pane h1'); });
     };
     const out = anim(row, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(-16px)' }], 160, { fill: 'forwards' });
     if (out) out.onfinish = move; else move();
@@ -527,10 +534,10 @@ export function mount(root, state) {
   }
 
   const acts = {
-    nav: (arg) => { if (arg === 'home') { ui.sel = null; ui.dOpen = false; } go(arg, 'swap'); },
-    'in-turn': () => { ui.sel = left()[0]?.id ?? null; go('questions', narrow() ? 'push' : 'next', '.pane h1'); },
-    'open-q': (arg) => { const was = cur.screen; ui.sel = Number(arg); if (ui.gone.has(ui.sel)) ui.gone.delete(ui.sel); go('questions', narrow() ? 'push' : 'swap', was === 'questions' && !narrow() ? undefined : '.pane h1'); },
-    back: () => { if (cur.screen === 'designs') { ui.dOpen = false; paint('pop', `[data-act="open-d"][data-arg="${ui.dSel}"]`); } else { const id = ui.sel; if (ui.answered.has(id)) ui.gone.add(id); ui.sel = null; go('home', 'pop', `[data-act="open-q"][data-arg="${id}"]`); } },
+    nav: (arg) => { ui.qOpen = false; ui.dOpen = false; go(arg, 'swap'); },
+    'in-turn': () => { ui.sel = left()[0]?.id ?? null; ui.qOpen = true; go('questions', narrow() ? 'push' : 'next', '.pane h1'); },
+    'open-q': (arg) => { const was = cur.screen; ui.sel = Number(arg); ui.qOpen = true; if (ui.gone.has(ui.sel)) ui.gone.delete(ui.sel); go('questions', narrow() ? 'push' : 'swap', was === 'questions' && !narrow() ? undefined : '.pane h1'); },
+    back: () => { if (cur.screen === 'designs') { ui.dOpen = false; paint('pop', `[data-act="open-d"][data-arg="${ui.dSel}"]`); } else { const id = ui.sel; if (ui.answered.has(id)) ui.gone.add(id); ui.qOpen = false; paint('pop', `[data-act="open-q"][data-arg="${id}"]`); } },
     answer: (arg) => {
       const [id, text] = String(arg).split(':'); const q = qOf(id);
       const picked = q.options?.find((o) => o.id === (ui.picked[q.id] ?? q.options.find((x) => x.advised)?.id));
@@ -648,7 +655,7 @@ export function mount(root, state) {
       cur = next;
       if (same) return;
       if (sceneChanged) { timers.forEach((t) => { clearTimeout(t); clearInterval(t); }); timers.clear(); scene(); }
-      if (screenChanged) { ui.zoom = false; ui.form = null; if (cur.screen === 'home') ui.sel = null; }
+      if (screenChanged) { ui.zoom = false; ui.form = null; ui.qOpen = false; ui.dOpen = false; }
       paint(screenChanged ? 'swap' : undefined);
     },
     destroy() { timers.forEach((t) => { clearTimeout(t); clearInterval(t); }); watch.disconnect(); app.remove(); },
