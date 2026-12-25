@@ -658,6 +658,132 @@ describe('OrchestrationRepo.enqueueChildren (#1127)', () => {
       repo.enqueueChildren(entriesOf(slug, runId, stepId, [2]), run, { ...hold, tokenHash: 'f'.repeat(64) }),
     ).rejects.toThrow();
   });
+  // #1567: a child is accepted only for an item approved for work, judged by the batch's first insert.
+  interface ItemSeed {
+    readonly status: string;
+    readonly closed?: boolean;
+    readonly ownerWait?: boolean;
+    readonly prs?: readonly number[];
+  }
+
+  async function item(slug: string, number: number, seed: ItemSeed): Promise<void> {
+    const closedReason = seed.status === 'done' ? 'done' : seed.closed === true ? 'not-planned' : null;
+    // The schema sets an approval only as an item enters a workable status.
+    const approvedAt = ['approved', 'in-progress', 'qa', 'blocked'].includes(seed.status) ? T0 : null;
+    const row = await env.DB.prepare(
+      `INSERT INTO items (project_slug, number, kind, status, title, closed_at, closed_reason, approved_at,
+         created_by_kind, created_by, created_at, updated_at)
+       VALUES (?1, ?2, 'feature', ?3, 'Item', ?4, ?5, ?6, 'owner', 'owner', ?7, ?7) RETURNING id`,
+    )
+      .bind(slug, number, seed.status, closedReason === null ? null : T0, closedReason, approvedAt, T0)
+      .first<{ id: number }>();
+    if (seed.ownerWait === true) {
+      await env.DB.batch([
+        env.DB.prepare(
+          `INSERT OR IGNORE INTO labels (project_slug, name, color, builtin) VALUES (?1, 'needs:owner', 'b60205', 1)`,
+        ).bind(slug),
+        env.DB.prepare(
+          `INSERT INTO item_labels (item_id, project_slug, name) VALUES (?1, ?2, 'needs:owner')`,
+        ).bind(row?.id, slug),
+      ]);
+    }
+    for (const pr of seed.prs ?? []) {
+      await env.DB.prepare(
+        `INSERT INTO item_events (item_id, at, actor_kind, actor, kind, after) VALUES (?1, ?2, 'job', 'dev', 'pr-linked', ?3)`,
+      )
+        .bind(row?.id, T0, JSON.stringify({ number: pr, url: 'https://x', headRef: 'f' }))
+        .run();
+    }
+  }
+
+  it.each<[string, ItemSeed, number | null, string | null]>([
+    ['new work for an approved item', { status: 'approved' }, null, null],
+    ['an approved item with its linked pull request', { status: 'approved', prs: [40] }, 40, null],
+    [
+      'rework of an item in progress with its linked pull request',
+      { status: 'in-progress', prs: [7, 40] },
+      40,
+      null,
+    ],
+    ['a proposed item', { status: 'proposed' }, null, 'status'],
+    ['an item in qa', { status: 'qa', prs: [40] }, 40, 'status'],
+    ['a blocked item', { status: 'blocked' }, null, 'status'],
+    ['a done item', { status: 'done' }, null, 'closed'],
+    ['an approved item closed as not planned', { status: 'approved', closed: true }, null, 'closed'],
+    [
+      'an approved item that waits for the owner',
+      { status: 'approved', ownerWait: true },
+      null,
+      'needs-owner',
+    ],
+    [
+      'an item in progress without its pull request',
+      { status: 'in-progress', prs: [40] },
+      null,
+      'rework-without-pr',
+    ],
+    ['an approved item with another pull request', { status: 'approved', prs: [41] }, 40, 'pr-not-linked'],
+    [
+      'an item in progress with another pull request',
+      { status: 'in-progress', prs: [41] },
+      40,
+      'pr-not-linked',
+    ],
+  ])('judges %s in the insert and in the diagnosis alike', async (_, seed, pr, reason) => {
+    const slug = await project();
+    const { runId, stepId } = await started(slug);
+    await item(slug, 5, seed);
+    const check = { items: [5], pr };
+    const outcome = await repo.enqueueChildren(
+      entriesOf(slug, runId, stepId, [5]),
+      { runId, max: 10 },
+      undefined,
+      check,
+    );
+    if (reason === null) {
+      expect(outcome).toBe('ok');
+      expect(await repo.childItemRefusalOf(slug, check)).toBeNull();
+      expect(await repo.taskChildrenOf(slug, runId)).toBe(1);
+      return;
+    }
+    const refused = { kind: 'child-item', item: 5, reason, status: seed.status };
+    expect(outcome).toEqual(refused);
+    expect(await repo.childItemRefusalOf(slug, check)).toEqual(refused);
+    expect(await repo.taskChildrenOf(slug, runId)).toBe(0);
+  });
+
+  it('refuses the whole batch for one refused item, naming the first in request order', async () => {
+    const slug = await project();
+    const other = await project();
+    const { runId, stepId } = await started(slug);
+    await item(slug, 1, { status: 'approved' });
+    await item(slug, 2, { status: 'blocked' });
+    // The same number in another project is not this project's item.
+    await item(other, 3, { status: 'approved' });
+    const run = { runId, max: 10 };
+    expect(
+      await repo.enqueueChildren(entriesOf(slug, runId, stepId, [1, 3, 2]), run, undefined, {
+        items: [1, 3, 2],
+        pr: null,
+      }),
+    ).toEqual({ kind: 'child-item', item: 3, reason: 'unknown', status: null });
+    expect(await repo.taskChildrenOf(slug, runId)).toBe(0);
+  });
+
+  it('takes a status change made before the batch: an item blocked since the step read it is refused', async () => {
+    const slug = await project();
+    const { runId, stepId } = await started(slug);
+    await item(slug, 1, { status: 'approved' });
+    const check = { items: [1], pr: null };
+    expect(await repo.childItemRefusalOf(slug, check)).toBeNull();
+    await env.DB.prepare(`UPDATE items SET status = 'blocked' WHERE project_slug = ?1 AND number = 1`)
+      .bind(slug)
+      .run();
+    expect(
+      await repo.enqueueChildren(entriesOf(slug, runId, stepId, [1]), { runId, max: 10 }, undefined, check),
+    ).toEqual({ kind: 'child-item', item: 1, reason: 'status', status: 'blocked' });
+    expect(await repo.taskChildrenOf(slug, runId)).toBe(0);
+  });
 });
 
 describe('the run reads', () => {
