@@ -214,7 +214,7 @@ async function lostWriteRefusal(
  * A finish refused because "Stop everything" (#1559) cancelled the job is still its runner's word that the job ended:
  * recorded once, with its cost, whatever the answer. Only that runner's own job; nothing else of the body is kept.
  */
-async function noteStoppedEnd(c: Context, runner: RunnerIdentity, at: Date): Promise<void> {
+async function recordStoppedEnd(c: Context, runner: RunnerIdentity, at: Date): Promise<void> {
   const id = c.req.param('id') ?? '';
   const jobs = new JobsRepo(c.env.DB);
   const job = isUlid(id) ? await jobs.findStoppedUnreported(id, runner.runnerId) : null;
@@ -245,6 +245,15 @@ async function noteStoppedEnd(c: Context, runner: RunnerIdentity, at: Date): Pro
   );
   if (recorded) {
     c.get('logger').info('stopped job reported ended', { jobId: job.id, stopId: job.stopId });
+  }
+}
+
+/** `recordStoppedEnd` beside a refusal: its own failure is logged and never replaces the answer the runner is due. */
+async function noteStoppedEnd(c: Context, runner: RunnerIdentity, at: Date): Promise<void> {
+  try {
+    await recordStoppedEnd(c, runner, at);
+  } catch (error: unknown) {
+    c.get('logger').error('end of a stopped job not recorded', { error: errorFieldsOf(error) });
   }
 }
 

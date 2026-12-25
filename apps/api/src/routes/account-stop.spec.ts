@@ -9,7 +9,7 @@ import {
   type ClaimResponse,
 } from '@shared/contracts';
 import { newUlid } from '@worker/core';
-import { AttachmentsRepo } from '@worker/db';
+import { AttachmentsRepo, JobsRepo } from '@worker/db';
 import { resumeAccounts, stopAccount } from '../testing/account-stop-kit';
 import {
   actionsToken,
@@ -505,6 +505,45 @@ describe('the end of a job the stop cancelled', () => {
     expect((await rowOf(stepId))?.stop_confirmed_at).toBeNull();
     expect(await spendOf(slug)).toBeNull();
     expect(await reportsOf(stepId)).toEqual([]);
+  });
+
+  it('is recorded when the stop lands between the finish’s check and its write', async () => {
+    const { slug } = await seedTrackerProject();
+    const { runner, stepId } = await runningStep(slug);
+    const original = JobsRepo.prototype.finish;
+    vi.spyOn(JobsRepo.prototype, 'finish').mockImplementationOnce(async function (this: JobsRepo, ...args) {
+      await stopAccount(OWNER_ACCOUNT_ID)();
+      return original.apply(this, args);
+    });
+    expect((await report(runner, stepId, { total_cost_usd: 2 })).status).toBe(409);
+    expect(await rowOf(stepId)).toMatchObject({ state: 'cancelled', stop_confirmed_at: expect.any(String) });
+    expect(await spendOf(slug)).toEqual({ spent_usd: 2, jobs: 1 });
+    expect(await reportsOf(stepId)).toHaveLength(1);
+  });
+
+  it('is recorded once when two reports pass the check together', async () => {
+    const { slug } = await seedTrackerProject();
+    const { runner, stepId } = await runningStep(slug);
+    await stopOwnAccount();
+    const pending = await new JobsRepo(env.DB).findStoppedUnreported(stepId, runner.id);
+    vi.spyOn(JobsRepo.prototype, 'findStoppedUnreported').mockResolvedValue(pending);
+    for (let sent = 0; sent < 2; sent += 1) {
+      expect((await report(runner, stepId, { total_cost_usd: 2 })).status).toBe(409);
+    }
+    expect(await spendOf(slug)).toEqual({ spent_usd: 2, jobs: 1 });
+    expect(await reportsOf(stepId)).toHaveLength(1);
+  });
+
+  it('that cannot be recorded leaves the refusal as it is', async () => {
+    const { slug } = await seedTrackerProject();
+    const { runner, stepId } = await runningStep(slug);
+    await stopOwnAccount();
+    vi.spyOn(JobsRepo.prototype, 'reportStopped').mockRejectedValue(new Error('D1 is down'));
+    const answer = await report(runner, stepId);
+    expect({ status: answer.status, slug: await slugOf(answer) }).toEqual({
+      status: 409,
+      slug: 'job-finished',
+    });
   });
 
   it('stops the team on its budget when the reported cost reaches it, as any finish does', async () => {
