@@ -10,7 +10,7 @@ import {
   type AuditEventListDto,
 } from '@shared/contracts';
 import { problem, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
-import { AccountsRepo, AuditRepo, type AccountRecord } from '@worker/db';
+import { AccountStopsRepo, AccountsRepo, AuditRepo, type AccountRecord } from '@worker/db';
 import { membershipsOf, roleIn } from '../auth/scope';
 import type { ApiEnv } from '../env';
 
@@ -31,6 +31,11 @@ export function accountStopped(c: Context): Response {
     status: 409,
     detail: 'An owner stopped all work of this account; resume it first',
   });
+}
+
+/** `accountStopped` while a stop is open: said at once, before work is queued that nothing would take. */
+export async function accountStopRefusal(c: Context, accountId: string): Promise<Response | null> {
+  return (await new AccountStopsRepo(c.env.DB).openOf(accountId)) === null ? null : accountStopped(c);
 }
 
 /**

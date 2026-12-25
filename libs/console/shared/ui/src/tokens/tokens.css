@@ -94,8 +94,6 @@
   --border-w-strong: 2px; /* rule lines on recommendations and receipts */
   --focus-w: 2px;
   --focus-offset: 2px;
-  /* #1160: the instrument grid's cell, on the «Пульт» page and in every Monitor */
-  --grid-cell: var(--space-10);
 
   /* #1145: one control height per input. Every control reads --control-h (36px with a fine pointer); on touch both
      become the 44px tap target (§4b below), so a row of controls on a Mac shares one height. */
@@ -554,7 +552,6 @@
   --pult-day-danger-text: #9c3620;
   --pult-day-focus: #2d5fa8;
   --pult-day-owner-bubble: #e4ebf3;
-  --pult-day-grid: #dfe5ec;
   --pult-day-shadow-1: 0 1px 2px rgba(17, 24, 33, 0.08), 0 0 0 0.5px rgba(17, 24, 33, 0.05);
   --pult-day-shadow-2: 0 10px 28px -10px rgba(17, 24, 33, 0.22);
   --pult-day-shadow-3: 0 -12px 40px -12px rgba(17, 24, 33, 0.26);
@@ -574,8 +571,6 @@
   --pult-night-shadow-2: 0 12px 32px -10px rgba(0, 0, 0, 0.7);
   --pult-night-shadow-3: 0 -12px 40px -12px rgba(0, 0, 0, 0.8);
   --pult-night-scrim: rgba(4, 6, 10, 0.62);
-  /* #1180: dimmer than --night-border so --text-3 still reads at 4.5:1 where it crosses a grid line */
-  --pult-night-grid: #262f3b;
 }
 
 [data-skin='pult'] {
@@ -607,7 +602,6 @@
   --shadow-1: var(--pult-day-shadow-1);
   --shadow-2: var(--pult-day-shadow-2);
   --shadow-3: var(--pult-day-shadow-3);
-  --pult-grid: var(--pult-day-grid);
   --role-intake: #3a5a8c;
   --role-plan: #8a5a12;
   --role-build: #3e6a48;
@@ -648,7 +642,6 @@
   --shadow-1: var(--pult-night-shadow-1);
   --shadow-2: var(--pult-night-shadow-2);
   --shadow-3: var(--pult-night-shadow-3);
-  --pult-grid: var(--pult-night-grid);
   --role-intake: var(--night-intake);
   --role-plan: var(--night-plan);
   --role-build: var(--night-build);
@@ -690,7 +683,6 @@
     --shadow-1: var(--pult-night-shadow-1);
     --shadow-2: var(--pult-night-shadow-2);
     --shadow-3: var(--pult-night-shadow-3);
-    --pult-grid: var(--pult-night-grid);
     --role-intake: var(--night-intake);
     --role-plan: var(--night-plan);
     --role-build: var(--night-build);

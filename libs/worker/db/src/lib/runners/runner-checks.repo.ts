@@ -10,6 +10,7 @@ import {
   type RunnerStoredCheckReason,
 } from '@shared/contracts';
 import { auditedWrite } from '../accounts/audit.repo';
+import { accountNotStoppedSql } from '../team-config/claim-admission';
 import { isConstraintError } from '../tracker/constraint-error';
 
 /**
@@ -355,7 +356,7 @@ export class RunnerChecksRepo {
 
   /**
    * Delivery (§1, S1, S10): the runner's queued check of a kind this poll declares, picked up by one statement. Runner
-   * and account come from the JWT; the runner must be unrevoked and unpaused; a check older than the pick-up window is
+   * and account come from the JWT; the runner must be unrevoked and unpaused, the account not stopped (#1559); a check older than the pick-up window is
    * never taken. `null` when there is none.
    */
   async pickUp(
@@ -378,7 +379,7 @@ export class RunnerChecksRepo {
            ORDER BY created_at, id
            LIMIT 1
          )
-         AND ${runnerTakesChecksSql('?1', '?2', '?3')}
+         AND ${runnerTakesChecksSql('?1', '?2', '?3')} AND ${accountNotStoppedSql('?2')}
          RETURNING id, kind`,
       )
       .bind(runnerId, accountId, now, JSON.stringify(declared))

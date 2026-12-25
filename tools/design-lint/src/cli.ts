@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { globSync } from 'node:fs';
 import { findGridsWithoutColumns, gridBaselineRaises, gridFilesOverBaseline } from './grid-columns.ts';
+import { findLineGrids } from './line-grids.ts';
 import { controlReplacementOf, findNativeControls, isKitPrimitive } from './native-controls.ts';
 import { findNativePickers, kitReplacementOf } from './native-pickers.ts';
 import { extractInlineStyles, findRawValues } from './raw-values.ts';
@@ -15,7 +16,7 @@ import { findTouchHeightUses, isTouchHeightAllowed } from './touch-height.ts';
  * date or time input (#307): the console's date field is the kit's `DatePicker`; on a native select (#1423), and on a
  * native checkbox, radio or number input the kit does not wrap (#1423 S7, `native-controls.ts`). And on a `display: grid` rule with
  * no `grid-template-columns` (#839), beyond the files in `grid-columns-baseline.json` that predate the rule: a file may
- * not get more such rules than its baseline count.
+ * not get more such rules than its baseline count. And on a line grid drawn behind content (#1641, `line-grids.ts`).
  *
  *   node tools/design-lint/src/cli.ts [workspace root]
  */
@@ -82,6 +83,16 @@ for (const file of [...styleFiles, ...inlineStyleFiles]) {
     touchHeights += 1;
     console.error(
       `${relative(root, resolve(root, file))}:${use.line}  --control-h-touch in a control  "${use.snippet}"; use --control-h (#1145)`,
+    );
+  }
+}
+
+let lineGrids = 0;
+for (const file of [...styleFiles, ...inlineStyleFiles.filter((name) => !name.endsWith('.spec.ts'))]) {
+  for (const grid of findLineGrids(readFileSync(resolve(root, file), 'utf8'))) {
+    lineGrids += 1;
+    console.error(
+      `${relative(root, resolve(root, file))}:${grid.line}  line grid behind content  "${grid.snippet}"`,
     );
   }
 }
@@ -205,8 +216,14 @@ if (touchHeights > 0) {
     `\ndesign-lint: ${touchHeights} control(s) read --control-h-touch; controls read --control-h, which is 44px on touch already.`,
   );
 }
+if (lineGrids > 0) {
+  console.error(
+    `\ndesign-lint: ${lineGrids} line grid(s) behind content; text reads on a plain surface (#1641).`,
+  );
+}
 if (
   failures > 0 ||
+  lineGrids > 0 ||
   nativePickers > 0 ||
   nativeControls > 0 ||
   touchHeights > 0 ||
@@ -216,5 +233,5 @@ if (
   process.exit(1);
 }
 console.log(
-  `design-lint: ${stylesheetsChecked} stylesheet(s) use tokens only; no native selects, date/time, checkbox, radio or number inputs; no new implicit grid columns.`,
+  `design-lint: ${stylesheetsChecked} stylesheet(s) use tokens only; no native selects, date/time, checkbox, radio or number inputs; no new implicit grid columns; no line grids.`,
 );

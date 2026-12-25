@@ -26,7 +26,8 @@ import {
 export type WakeDecision = 'enqueue-step' | 'wait-children' | 'wait-owner' | 'end-run' | 'cap' | 'paused';
 
 /** How the run's newest step ended, as the wake reads it; `none` before the first step. */
-export type StepOutcome = 'none' | 'live' | StepNext | 'next-missing' | 'failed' | 'lost' | 'cancelled';
+export type StepOutcome =
+  'none' | 'live' | StepNext | 'next-missing' | 'failed' | 'lost' | 'cancelled' | 'account-stopped';
 
 export function stepOutcomeOf(step: Pick<JobRecord, 'state' | 'result'> | null): StepOutcome {
   if (step === null) {
@@ -44,7 +45,15 @@ export function stepOutcomeOf(step: Pick<JobRecord, 'state' | 'result'> | null):
     case 'cancelled':
       // An owner's cancel of the step is the owner's hand; a cancel for any other reason (a parent's, a Stop that
       // raced) is a step that did not run, and the run goes on as after a failure.
-      return step.result?.['reason'] === 'owner-cancelled' ? 'cancelled' : 'failed';
+      switch (step.result?.['reason']) {
+        case 'owner-cancelled':
+          return 'cancelled';
+        // #1559: "Stop everything" ended it, not a failure of its own; after the resume its next step is due.
+        case 'account-stopped':
+          return 'account-stopped';
+        default:
+          return 'failed';
+      }
     case 'failed':
       return 'failed';
   }
@@ -100,10 +109,11 @@ export function waitReasonOf(tail: readonly StepOutcome[]): OrchestrationWaitRea
 }
 
 /**
- * What woke the run: a job's finish, the owner's answer, resume or Continue, a cancel, the recovery sweep, or a
- * graceful stop (which ends a run with nothing live at once).
+ * What woke the run: a job's finish, the owner's answer, the resume of the team or of the whole account (#1559),
+ * Continue, a cancel, the recovery sweep, or a graceful stop (which ends a run with nothing live at once).
  */
-export type WakeCause = 'finish' | 'answer' | 'resume' | 'continue' | 'cancel' | 'sweep' | 'stop';
+export type WakeCause =
+  'finish' | 'answer' | 'resume' | 'account-resume' | 'continue' | 'cancel' | 'sweep' | 'stop';
 
 /** The waits an owner's answer about an item can end. */
 const isItemWait = (reason: OrchestrationWaitReason): boolean =>
@@ -111,16 +121,18 @@ const isItemWait = (reason: OrchestrationWaitReason): boolean =>
 
 /**
  * Whether a wake of this cause ends a wait of this reason: an answer is about an item, so it ends `owner` and
- * `item-not-workable` only, never a broken step.
+ * `item-not-workable` only, never a broken step. A resume lifts a hold and answers nothing, so it ends no wait
+ * (#1559): the run goes on by itself when no wait is left, or when the owner answered meanwhile (`answeredSinceStep`).
  */
 export function releases(cause: WakeCause, reason: OrchestrationWaitReason): boolean {
   switch (cause) {
-    case 'resume':
     case 'continue':
       return true;
     case 'answer':
       return isItemWait(reason);
     case 'finish':
+    case 'resume':
+    case 'account-resume':
     case 'cancel':
     case 'sweep':
     case 'stop':
@@ -290,10 +302,9 @@ export async function wakeOrchestration(
   const lastStep = steps[0] ?? null;
   const tail = steps.map(stepOutcomeOf);
   const project = await new ProjectsRepo(db).findActiveBySlug(slug);
-  // Only a finish can follow an answer given while the step was live; every other cause judges the run as it stands.
-  // Live since it was queued, not claimed (#1211): an answer's own wake finds a queued step live too and does nothing.
+  // An answer's own wake does nothing while the step is live, the team paused or the account stopped (#1559), so every
+  // later wake asks for it. Since the step was queued, not claimed (#1211): that wake finds a queued step live too.
   const answeredSinceStep =
-    cause === 'finish' &&
     (tail[0] === 'owner' || tail[0] === 'blocked') &&
     project !== null &&
     lastStep !== null &&

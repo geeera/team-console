@@ -16,7 +16,16 @@ import {
 // and the sweep apply it (orchestration.spec.ts and orchestration-recovery.spec.ts prove those paths end to end).
 
 const RUN = '01M6YSNJ00000000000000RR01';
-const CAUSES: readonly WakeCause[] = ['finish', 'answer', 'resume', 'continue', 'cancel', 'sweep', 'stop'];
+const CAUSES: readonly WakeCause[] = [
+  'finish',
+  'answer',
+  'resume',
+  'account-resume',
+  'continue',
+  'cancel',
+  'sweep',
+  'stop',
+];
 const BASE: WakeInput = {
   runId: RUN,
   steps: 1,
@@ -64,6 +73,11 @@ describe('stepOutcomeOf', () => {
       'a step cancelled with its parent',
       { state: 'cancelled', result: { reason: 'parent-cancelled' } },
       'failed',
+    ],
+    [
+      'a step "Stop everything" ended (#1559)',
+      { state: 'cancelled', result: { reason: 'account-stopped' } },
+      'account-stopped',
     ],
     ['a cancelled step without a reason', { state: 'cancelled', result: null }, 'failed'],
   ])('%s → %s', (_, step, outcome) => {
@@ -119,6 +133,10 @@ describe('waitReasonOf (newest step first)', () => {
     [['lost', 'failed'], null],
     [['lost', 'lost'], 'step-lost'],
     [['children', 'lost'], null],
+    // #1559: a stop of the account is no failure and no wait, and breaks a row of lost steps.
+    [['account-stopped'], null],
+    [['account-stopped', 'owner'], null],
+    [['lost', 'account-stopped'], null],
   ])('%o → %s', (tail, reason) => {
     expect(waitReasonOf(tail)).toBe(reason);
   });
@@ -133,9 +151,7 @@ describe('releases', () => {
     'item-not-workable',
   ];
   const expected = (cause: WakeCause, reason: OrchestrationWaitReason): boolean =>
-    cause === 'resume' ||
-    cause === 'continue' ||
-    (cause === 'answer' && (reason === 'owner' || reason === 'item-not-workable'));
+    cause === 'continue' || (cause === 'answer' && (reason === 'owner' || reason === 'item-not-workable'));
 
   it.each(CAUSES.flatMap((cause) => REASONS.map((reason) => [cause, reason] as const)))(
     '%s releases %s only when the owner acted on that reason',
@@ -179,6 +195,30 @@ describe('wakeDecisionOf', () => {
     ['a first lost step is retried', { tail: ['lost', 'children'], cause: 'sweep' }, 'enqueue-step'],
     ['a second lost step in a row waits', { tail: ['lost', 'lost'], cause: 'sweep' }, 'wait-owner'],
     ['a step the owner cancelled waits', { tail: ['cancelled'], cause: 'cancel' }, 'wait-owner'],
+    ['a step the account stop ended', { tail: ['account-stopped'], cause: 'account-resume' }, 'enqueue-step'],
+    ['the same, had the resume’s wake failed', { tail: ['account-stopped'], cause: 'sweep' }, 'enqueue-step'],
+    [
+      'the same on a paused team',
+      { tail: ['account-stopped'], cause: 'account-resume', paused: true },
+      'paused',
+    ],
+    ['a resume of a run waiting for the owner', { tail: ['owner'], cause: 'resume' }, 'wait-owner'],
+    ['an account resume of such a run', { tail: ['owner'], cause: 'account-resume' }, 'wait-owner'],
+    [
+      'a resume after the owner answered meanwhile',
+      { tail: ['owner'], cause: 'resume', answeredSinceStep: true },
+      'enqueue-step',
+    ],
+    [
+      'an account resume after the owner answered meanwhile',
+      { tail: ['blocked'], cause: 'account-resume', answeredSinceStep: true },
+      'enqueue-step',
+    ],
+    [
+      'an answer meanwhile to a step that broke',
+      { tail: ['next-missing'], cause: 'resume', answeredSinceStep: true },
+      'wait-owner',
+    ],
     ['no step result yet', { tail: [] }, 'enqueue-step'],
     ['one step under the cap', { steps: ORCHESTRATE_MAX_STEPS - 1 }, 'enqueue-step'],
     ['the cap (20 steps, owner decision 2026-11-26)', { steps: ORCHESTRATE_MAX_STEPS }, 'cap'],

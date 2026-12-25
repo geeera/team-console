@@ -2684,7 +2684,7 @@
       "lineMeta": "Programista pisze testy do #412",
       "open": "Otwórz",
       "pageTitle": "Wszystkie projekty",
-      "pageNote": "W widoku Pult strona leży na siatce, w Klasycznym siatki nie ma. Monitor to ciemny ekran w obu widokach.",
+      "pageNote": "Strona w obu widokach jest gładka. Monitor to ciemny ekran w obu widokach.",
       "plainNote": "Prosty monitor: w widoku Klasycznym sam tekst, w widoku Pult ciemny wiersz."
     },
     "numberInput": {
