@@ -78,6 +78,67 @@ export interface ChatActionExecution {
   } | null;
   /** A confirming send's message: the transition happens only if this request's INSERT of it did. */
   readonly requireMessageId: string | null;
+  /** A run or team kind's effect, which must have taken in the same batch for the transition to happen. */
+  readonly proof?: ChatRunEffectProof;
+}
+
+/**
+ * What a run or team effect leaves behind when it took (#1553 slice 3), read in the same batch right after it: the
+ * run's first step, the stopping mark with this request's time, the pause with this request's time and actor, or the
+ * resume's `updated_at`. Each names this request's own values, so another request's effect never proves this one's.
+ */
+export type ChatRunEffectProof =
+  | { readonly kind: 'run-started'; readonly stepId: string }
+  | { readonly kind: 'run-stopping'; readonly runId: string; readonly at: string }
+  | { readonly kind: 'team-paused'; readonly at: string; readonly by: string }
+  | { readonly kind: 'team-resumed'; readonly at: string };
+
+/** The proof as a condition over `team_state` or `jobs`, its parameters numbered from `first`. */
+function proofSqlOf(
+  projectSlug: string,
+  proof: ChatRunEffectProof,
+  first: number,
+): { readonly sql: string; readonly params: readonly string[] } {
+  const p = (offset: number): string => `?${String(first + offset)}`;
+  switch (proof.kind) {
+    case 'run-started':
+      return {
+        sql: `EXISTS (SELECT 1 FROM jobs WHERE id = ${p(0)} AND project_slug = ${p(1)})`,
+        params: [proof.stepId, projectSlug],
+      };
+    case 'run-stopping':
+      return {
+        sql: `EXISTS (SELECT 1 FROM team_state WHERE project_slug = ${p(0)} AND orchestrate_run_id = ${p(1)}
+          AND orchestrate_stopping_at = ${p(2)})`,
+        params: [projectSlug, proof.runId, proof.at],
+      };
+    case 'team-paused':
+      return {
+        sql: `EXISTS (SELECT 1 FROM team_state WHERE project_slug = ${p(0)} AND paused_at = ${p(1)}
+          AND paused_by = ${p(2)})`,
+        params: [projectSlug, proof.at, proof.by],
+      };
+    case 'team-resumed':
+      return {
+        sql: `EXISTS (SELECT 1 FROM team_state WHERE project_slug = ${p(0)} AND paused_at IS NULL
+          AND updated_at = ${p(1)})`,
+        params: [projectSlug, proof.at],
+      };
+  }
+}
+
+/** The owner's own command word (d.9, slice 3): a row with no job, carried and confirmed by the message itself. */
+export interface NewChatCommand {
+  readonly id: string;
+  readonly accountId: string;
+  readonly projectSlug: string;
+  readonly messageId: string;
+  readonly kind: string;
+  readonly binding: ChatActionBinding;
+  readonly matchedWord: string;
+  readonly confirmedByUserId: string;
+  readonly at: string;
+  readonly proof: ChatRunEffectProof;
 }
 
 /** Which trigger refused a batch, for the route's answer; `null` when it was none of the chat action guards. */
@@ -165,6 +226,15 @@ export function chatActionRefusalOf(error: unknown): ChatActionRefusal | null {
   return REFUSALS.find(([marker]) => isConstraintError(error, marker))?.[1] ?? null;
 }
 
+/**
+ * Whether a run or team command's batch was refused by its own row (#1553 slice 3): the row's state is NULL when the
+ * message is not this request's or the effect did not take, which the insert guard refuses. Kept apart from
+ * `chatActionRefusalOf`, whose `state` is a proposal's own forward move.
+ */
+export function isChatCommandNotTaken(error: unknown): boolean {
+  return isConstraintError(error, 'a chat action starts as a proposal or a permitted run');
+}
+
 export class ChatActionsRepo {
   constructor(private readonly db: D1Database) {}
 
@@ -203,6 +273,46 @@ export class ChatActionsRepo {
   }
 
   /**
+   * The row of the owner's command word, for the batch of its effect, after the message and the effect. When the
+   * message is not this request's (a concurrent send of the same key) or the effect did not take, the state is NULL,
+   * which the schema refuses: the whole batch, the effect and the message included, then writes nothing, and the caller
+   * re-reads to answer. Its audit rows follow only when it was written.
+   */
+  commandStatements(command: NewChatCommand, audits: readonly NewAuditEvent[]): D1PreparedStatement[] {
+    const proof = proofSqlOf(command.projectSlug, command.proof, 10);
+    return [
+      this.db
+        .prepare(
+          `INSERT INTO chat_actions (id, account_id, project_slug, job_id, message_id, authorised_by_message_id, kind,
+             target, binding, change, text, matched_word, state, confirmed_by_message_id, confirmed_by_user_id,
+             result_item_number, client_key, created_at, confirmed_at, ended_at, changed_at)
+           SELECT ?1, ?2, ?3, NULL, ?4, ?4, ?5, '{}', ?6, '{}', NULL, ?7,
+             CASE WHEN EXISTS (SELECT 1 FROM chat_messages WHERE id = ?4 AND project_slug = ?3 AND author_kind = 'owner')
+               AND ${proof.sql} THEN 'executed' ELSE NULL END,
+             ?4, ?8, NULL, NULL, ?9, NULL, ?9, ?9`,
+        )
+        .bind(
+          command.id,
+          command.accountId,
+          command.projectSlug,
+          command.messageId,
+          command.kind,
+          JSON.stringify(command.binding),
+          command.matchedWord,
+          command.confirmedByUserId,
+          command.at,
+          ...proof.params,
+        ),
+      ...audits.map((audit) =>
+        auditEventStatement(this.db, audit, {
+          exists: 'SELECT 1 FROM chat_actions WHERE id = ?',
+          params: [command.id],
+        }),
+      ),
+    ];
+  }
+
+  /**
    * Ends the open proposal of `(kind, target)`, if any, as `stale`: a newer proposal replaces it (d.11). Its audit row
    * rides only when a row moved.
    */
@@ -233,12 +343,15 @@ export class ChatActionsRepo {
    * becomes NULL, which the guard refuses: the whole batch, effect included, then writes nothing.
    */
   executeStatement(execution: ChatActionExecution): D1PreparedStatement {
+    const proof =
+      execution.proof === undefined ? null : proofSqlOf(execution.projectSlug, execution.proof, 12);
     return this.db
       .prepare(
         `UPDATE chat_actions SET
            state = CASE WHEN state = 'proposed' AND created_at > ?3
              AND (?7 IS NULL OR (SELECT version FROM items WHERE project_slug = ?8 AND number = ?9) = ?7)
              AND (?10 IS NULL OR EXISTS (SELECT 1 FROM chat_messages WHERE id = ?10 AND project_slug = ?2))
+             ${proof === null ? '' : `AND ${proof.sql}`}
              THEN 'executed' ELSE NULL END,
            confirmed_by_message_id = ?4, confirmed_by_user_id = ?5, result_item_number = ?6,
            confirmed_at = ?11, ended_at = ?11, changed_at = ?11
@@ -256,6 +369,7 @@ export class ChatActionsRepo {
         execution.itemVersion?.number ?? null,
         execution.requireMessageId,
         execution.at,
+        ...(proof?.params ?? []),
       );
   }
 

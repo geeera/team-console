@@ -309,11 +309,15 @@ export type {
 } from './lib/team-config/team-config.repo';
 export { ProjectSpendRepo, utcMonthOf } from './lib/team-config/project-spend.repo';
 export type { ProjectSpendRecord } from './lib/team-config/project-spend.repo';
+export { NO_WRAP, batchWrapped, type BatchWrap } from './lib/batch-wrap';
 export {
   ChatActionsRepo,
   chatActionRefusalOf,
   chatActionTargetText,
+  isChatCommandNotTaken,
   type ChatActionExecution,
+  type ChatRunEffectProof,
+  type NewChatCommand,
   type ChatActionRecord,
   type ChatActionRefusal,
   type NewChatAction,

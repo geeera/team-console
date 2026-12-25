@@ -6,6 +6,7 @@ import {
   isRunnerLimitReason,
   type OrchestrationEndReason,
 } from '@shared/contracts';
+import { NO_WRAP, batchWrapped, type BatchWrap } from '../batch-wrap';
 import { AccountsRepo } from '../accounts/accounts.repo';
 import { auditEventStatement, auditedWrite, type NewAuditEvent } from '../accounts/audit.repo';
 
@@ -203,21 +204,31 @@ export class TeamStateRepo {
    * `false` when the project was already paused. The write is conditional on the state it changes (#492), so two
    * racing pauses cannot both pass a read-then-write check, and only the one that took effect writes its audit row.
    */
-  async pause(projectSlug: string, by: string, now: string, audit: NewAuditEvent): Promise<boolean> {
-    const [write] = await this.db.batch([
-      ...auditedWrite(
-        this.db,
-        this.db
-          .prepare(
-            `INSERT INTO team_state (project_slug, paused_at, paused_by, failed_streak, updated_at) VALUES (?1, ?2, ?3, 0, ?2)
+  async pause(
+    projectSlug: string,
+    by: string,
+    now: string,
+    audit: NewAuditEvent,
+    wrap: BatchWrap = NO_WRAP,
+  ): Promise<boolean> {
+    const [write] = await batchWrapped(
+      this.db,
+      [
+        ...auditedWrite(
+          this.db,
+          this.db
+            .prepare(
+              `INSERT INTO team_state (project_slug, paused_at, paused_by, failed_streak, updated_at) VALUES (?1, ?2, ?3, 0, ?2)
              ON CONFLICT (project_slug) DO UPDATE SET paused_at = excluded.paused_at, paused_by = excluded.paused_by,
                updated_at = excluded.updated_at
              WHERE team_state.paused_at IS NULL`,
-          )
-          .bind(projectSlug, now, by),
-        audit,
-      ),
-    ]);
+            )
+            .bind(projectSlug, now, by),
+          audit,
+        ),
+      ],
+      wrap,
+    );
     return (write?.meta.changes ?? 0) === 1;
   }
 
@@ -226,8 +237,13 @@ export class TeamStateRepo {
    * resume never waives the budget (#733): a `system:budget` pause is lifted, but while the month's spend is at the
    * budget the claim still refuses and Needs you keeps the budget row, whose "Resume this month" asks first.
    */
-  async resume(projectSlug: string, now: string, audit: NewAuditEvent): Promise<boolean> {
-    const [write] = await this.db.batch([...this.resumeStatements(projectSlug, now, audit)]);
+  async resume(
+    projectSlug: string,
+    now: string,
+    audit: NewAuditEvent,
+    wrap: BatchWrap = NO_WRAP,
+  ): Promise<boolean> {
+    const [write] = await batchWrapped(this.db, this.resumeStatements(projectSlug, now, audit), wrap);
     return (write?.meta.changes ?? 0) === 1;
   }
 

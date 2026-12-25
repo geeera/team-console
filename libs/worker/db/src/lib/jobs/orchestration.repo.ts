@@ -11,6 +11,7 @@ import {
   type OrchestrationChildCounts,
   type OrchestrationEndReason,
 } from '@shared/contracts';
+import { NO_WRAP, batchWrapped, type BatchWrap } from '../batch-wrap';
 import {
   AUDITED_WRITE_HAPPENED_SQL,
   auditEventStatement,
@@ -223,11 +224,14 @@ export class OrchestrationRepo {
     firstStep: NewJob,
     startAudit: NewAuditEvent,
     stepAudit: NewAuditEvent,
+    wrap: BatchWrap = NO_WRAP,
   ): Promise<StartOutcome> {
     let locked = false;
     const outcome = await enqueueOutcomeOf(async () => {
-      const [lock] = await this.db.batch(
+      const [lock] = await batchWrapped(
+        this.db,
         this.startStatements(projectSlug, runId, firstStep, startAudit, stepAudit),
+        wrap,
       );
       locked = (lock?.meta.changes ?? 0) === 1;
     });
@@ -289,9 +293,12 @@ export class OrchestrationRepo {
     runId: string,
     now: string,
     audit: NewAuditEvent,
+    wrap: BatchWrap = NO_WRAP,
   ): Promise<{ readonly stopping: boolean; readonly cancelled: number }> {
-    const [marked, , cancel] = await this.db.batch(
+    const [marked, , cancel] = await batchWrapped(
+      this.db,
       this.gracefulStopStatements(projectSlug, runId, now, audit),
+      wrap,
     );
     return { stopping: (marked?.meta.changes ?? 0) === 1, cancelled: cancel?.meta.changes ?? 0 };
   }

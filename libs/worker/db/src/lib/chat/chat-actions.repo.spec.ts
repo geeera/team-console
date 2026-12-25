@@ -1,8 +1,20 @@
 import { env } from 'cloudflare:test';
-import { OWNER_ACCOUNT_ID, OWNER_USER_ID, type AuditEventKind } from '@shared/contracts';
+import {
+  CHAT_ACTION_KINDS,
+  OWNER_ACCOUNT_ID,
+  OWNER_USER_ID,
+  chatActionTierOf,
+  type AuditEventKind,
+} from '@shared/contracts';
 import type { NewAuditEvent } from '../accounts/audit.repo';
 import { AT, seedTrackerItem, seedTrackerProject } from '../../testing/tracker-kit';
-import { ChatActionsRepo, chatActionRefusalOf, type NewChatAction } from './chat-actions.repo';
+import {
+  ChatActionsRepo,
+  chatActionRefusalOf,
+  isChatCommandNotTaken,
+  type NewChatAction,
+  type NewChatCommand,
+} from './chat-actions.repo';
 import { ChatMessagesRepo } from './chat-messages.repo';
 
 // #1553 (migration 0072): the schema half of the chat action rules. Every guard here is a trigger or an index, so a
@@ -524,15 +536,128 @@ describe('chat_actions (migration 0072)', () => {
     });
   });
 
+  // #1553 slice 3: the owner's command word writes a job-less row in the batch of its effect, proven by the effect.
+  describe('the owner’s command row', () => {
+    const pauseAt = after(2);
+    const command = (
+      slug: string,
+      messageId: string,
+      overrides: Partial<NewChatCommand> = {},
+    ): NewChatCommand => ({
+      id: ulid('CA'),
+      accountId: OWNER_ACCOUNT_ID,
+      projectSlug: slug,
+      messageId,
+      kind: 'team.pause',
+      binding: { pausedAt: null },
+      matchedWord: 'пауза',
+      confirmedByUserId: OWNER_USER_ID,
+      at: pauseAt,
+      proof: { kind: 'team-paused', at: pauseAt, by: 'owner' },
+      ...overrides,
+    });
+    const pause = (slug: string, by = 'owner'): D1PreparedStatement =>
+      env.DB.prepare(
+        `INSERT INTO team_state (project_slug, paused_at, paused_by, updated_at) VALUES (?1, ?2, ?3, ?2)
+         ON CONFLICT (project_slug) DO UPDATE SET paused_at = ?2, paused_by = ?3, updated_at = ?2`,
+      ).bind(slug, pauseAt, by);
+
+    it('is written executed, carried and confirmed by the message, once the effect took', async () => {
+      const { slug } = await seedTrackerProject();
+      const message = await ownerMessage(slug, pauseAt, 'пауза');
+      const row = command(slug, message);
+      await env.DB.batch([
+        pause(slug),
+        ...actions.commandStatements(row, [audit('chat.action-executed', row.id)]),
+      ]);
+      expect(await actions.find(slug, row.id)).toMatchObject({
+        state: 'executed',
+        jobId: null,
+        messageId: message,
+        authorisedByMessageId: message,
+        confirmedByMessageId: message,
+        matchedWord: 'пауза',
+      });
+      expect(await actions.findConfirmedBy(slug, message)).toMatchObject({ id: row.id });
+    });
+
+    it('refuses the whole batch, the effect included, when the effect is another request’s', async () => {
+      const { slug } = await seedTrackerProject();
+      const message = await ownerMessage(slug, pauseAt, 'пауза');
+      const row = command(slug, message);
+      const failure = await env.DB.batch([
+        pause(slug, 'someone-else'),
+        ...actions.commandStatements(row, []),
+      ]).catch((error: unknown) => error);
+      expect(isChatCommandNotTaken(failure)).toBe(true);
+      expect(await actions.find(slug, row.id)).toBeNull();
+      const state = await env.DB.prepare('SELECT paused_at FROM team_state WHERE project_slug = ?')
+        .bind(slug)
+        .first<{ paused_at: string | null }>();
+      expect(state?.paused_at ?? null).toBeNull();
+    });
+
+    it('refuses a message that is not the owner’s of this project', async () => {
+      const { slug } = await seedTrackerProject();
+      const other = await seedTrackerProject();
+      const message = await ownerMessage(other.slug, pauseAt, 'пауза');
+      const failure = await env.DB.batch([
+        pause(slug),
+        ...actions.commandStatements(command(slug, message), []),
+      ]).catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(Error);
+    });
+
+    it.each([
+      ['run-started', { kind: 'run-started', stepId: '01M6YSNJ000000000000NOJOB1' }],
+      ['run-stopping', { kind: 'run-stopping', runId: '01M6YSNJ000000000000NORUN1', at: AT }],
+      ['team-resumed', { kind: 'team-resumed', at: AT }],
+    ] as const)('needs its own %s effect', async (_name, proof) => {
+      const { slug } = await seedTrackerProject();
+      const message = await ownerMessage(slug, pauseAt, 'старт');
+      const failure = await env.DB.batch(
+        actions.commandStatements(command(slug, message, { proof }), []),
+      ).catch((error: unknown) => error);
+      expect(isChatCommandNotTaken(failure)).toBe(true);
+    });
+
+    it('confirms a proposed run card only with its effect', async () => {
+      const t = await turn();
+      const row = await action(t, {
+        kind: 'team.pause',
+        target: {},
+        binding: { pausedAt: null },
+        text: null,
+      });
+      await insert(row);
+      const execution = {
+        id: row.id,
+        projectSlug: t.slug,
+        at: after(2),
+        expiredAtOrBefore: '2000-01-01T00:00:00.000Z',
+        confirmedByMessageId: null,
+        confirmedByUserId: OWNER_USER_ID,
+        resultItemNumber: null,
+        itemVersion: null,
+        requireMessageId: null,
+        proof: { kind: 'team-paused', at: pauseAt, by: 'owner' },
+      } as const;
+      const failure = await env.DB.batch([actions.executeStatement(execution)]).catch(
+        (error: unknown) => error,
+      );
+      expect(chatActionRefusalOf(failure)).toBe('state');
+      await env.DB.batch([pause(t.slug), actions.executeStatement(execution)]);
+      expect(await actions.find(t.slug, row.id)).toMatchObject({ state: 'executed' });
+    });
+  });
+
   it('mirrors the kinds and tiers of @shared/contracts', async () => {
     const { results } = await env.DB.prepare(
       `SELECT kind, tier FROM chat_action_kinds WHERE kind NOT LIKE 'test.%' ORDER BY kind`,
     ).all<{ kind: string; tier: string }>();
-    expect(results).toEqual([
-      { kind: 'comment.note', tier: 'owner' },
-      { kind: 'item.create', tier: 'tier-a' },
-      { kind: 'item.edit', tier: 'tier-a' },
-      { kind: 'item.plan', tier: 'tier-a' },
-    ]);
+    expect(results).toEqual(
+      [...CHAT_ACTION_KINDS].sort().map((kind) => ({ kind, tier: chatActionTierOf(kind) })),
+    );
+    expect(results).toContainEqual({ kind: 'run.start', tier: 'owner' });
   });
 });
