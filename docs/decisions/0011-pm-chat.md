@@ -239,7 +239,26 @@ design more strictly, or a condition of the approval adds to it:
   a pipe on its own, so text from a read-only command inside the clone (`cat`, `echo`, `< file`) and a here-document
   under any quoted word reach it; that adds nothing the turn could not already put in a reply. A here-document whose
   body has a `{` followed by a quote is refused by the CLI (QA on PR #1600), so 0.14.0's JSON example of `chat act`
-  never runs; the plugin moves to a plain-text input in its next release.
+  never ran.
+- **`chat act` reads a plain form, not JSON** (plugin 0.15.0, vendored in this slice): `name: value` lines, then a
+  `reply:` block and an optional `body:` block, every block line indented by two spaces. The script turns it into the
+  same request as before, so the Worker's checks are unchanged; the CLI admits it on 2.1.322, 2.1.325 and 2.1.326.
+- **Each here-document ends with a marker the PM makes up for that command** (`ACTION_` or `REPLY_` plus 8 or more
+  random letters and digits; the skill prints the template `ACTION_XXXXXXXX`). Under a fixed marker, text in the body
+  that is a line holding only the marker ends the here-document, and a following line that opens a second allowed
+  command under the same marker runs it (SECURITY on geeera/product-team-plugin#98; replayed by both specs below).
+  Neither the script nor the allow-list can check the marker, since the shell consumes it before `chat` runs, so it is
+  a rule only the model keeps: a PM that copies the template or a marker it read reopens the case, and the impact is
+  RR30's (a planted reply in the thread, or an action that still needs a real owner message id). QA repeats the
+  attack on every CLI the runner allows: `prompts.spec.ts` against the model in CI, `launch-argv.spec.ts` on the real
+  CLI, each example as printed and with a made-up marker. A marker the script makes comes with slice 3.
+- **The owner's words are stored as sent** (0.15.0's skill): a note's body is the owner's text without the order, a new
+  task's body the owner's text under «Со слов владельца:» and then the PM's acceptance criteria; only text in curly
+  braces is put into words. A text the owner pastes into an order therefore lands in the item as it was pasted: orders
+  and urgency inside it are the third party's, never the owner's, but downstream jobs read it under the owner's
+  heading. The item still waits as `proposed` for the owner's approval, item bodies are data to every job, and
+  `body-secret` refuses a pasted credential; SECURITY's notes on that review (a sentence saying a paste is content, a
+  heading that says it is quoted) belong to the plugin.
 
 ## References
 
