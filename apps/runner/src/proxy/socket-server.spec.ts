@@ -3,7 +3,7 @@ import type { OutgoingHttpHeaders } from 'node:http';
 import { Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { ForwardRequest, ForwardResponse } from '../client/runner-client';
+import { ConsoleRedirectedError, type ForwardRequest, type ForwardResponse } from '../client/runner-client';
 import { JOB_ID, OTHER_JOB_ID } from '../testing/fake-console';
 import { sendOnSocket as send, type SocketAnswer } from '../testing/socket-request';
 import { JobRegistry } from './job-registry';
@@ -21,7 +21,12 @@ describe('job socket (threat model C3 / ADR 0006 R4)', () => {
   let registry: JobRegistry;
   let notices: { jobId: string; notice: ProxyNotice }[];
   let errors: unknown[];
-  let forwarded: { kind: 'project' | 'runner-job'; jobToken: string | null; request: ForwardRequest }[];
+  let forwarded: {
+    kind: 'project' | 'runner-job';
+    jobId?: string;
+    jobToken: string | null;
+    request: ForwardRequest;
+  }[];
   let upstream: () => Promise<ForwardResponse>;
 
   const socketPath = (): string => join(dir, 'jobs', JOB_ID.slice(-6), 'sock', 'tc.sock');
@@ -34,8 +39,13 @@ describe('job socket (threat model C3 / ADR 0006 R4)', () => {
       job,
       registry,
       forwarder: {
-        forwardForProject: async (jobToken, request) => {
-          forwarded.push({ kind: 'project', jobToken, request });
+        forwardForProject: async (credential, request) => {
+          forwarded.push({
+            kind: 'project',
+            jobId: credential.id,
+            jobToken: credential.token,
+            request,
+          });
           return upstream();
         },
         forwardForRunnerJob: async (request) => {
@@ -242,6 +252,7 @@ describe('job socket (threat model C3 / ADR 0006 R4)', () => {
       expect(forwarded).toEqual([
         {
           kind: 'project',
+          jobId: JOB_ID,
           jobToken: token,
           request: {
             method: 'POST',
@@ -252,6 +263,35 @@ describe('job socket (threat model C3 / ADR 0006 R4)', () => {
         },
       ]);
       expect(notices).toEqual([]);
+    });
+
+    it.each([
+      ['project', '/api/v1/projects/team-console/items'],
+      ['runner-job', `/api/v1/runner/jobs/${JOB_ID}/events`],
+    ])('answers a redirected %s call with a named 502 and no target (#1616)', async (pathClass, path) => {
+      upstream = async () => {
+        throw new ConsoleRedirectedError(302, false);
+      };
+      await open();
+      const answer = await send(socketPath(), {
+        method: 'POST',
+        path,
+        headers: { ...auth(token), 'Content-Type': 'application/json' },
+        body: '{}',
+      });
+
+      expect(answer.status).toBe(502);
+      expect(answer.headers['location']).toBeUndefined();
+      expect(JSON.parse(answer.body)).toMatchObject({
+        type: expect.stringMatching(/\/proxy-console-redirected$/),
+        title: expect.stringContaining('redirect to a sign-in page'),
+      });
+      expect(notices).toEqual([
+        {
+          jobId: JOB_ID,
+          notice: { proxy: 'refused', method: 'POST', pathClass, status: 502, reason: 'console-redirected' },
+        },
+      ]);
     });
 
     it('forwards its own run-log events with the runner’s credentials (no job token)', async () => {
