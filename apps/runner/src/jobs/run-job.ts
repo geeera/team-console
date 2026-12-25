@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import {
+  CONSOLE_BLOCKED_REASON,
   JOB_SUMMARY_MAX_LENGTH,
   isRepoFullName,
   isValidSlug,
@@ -22,7 +23,7 @@ import { refuseProjectSettingsCommands } from '../claude/project-settings';
 import { kindLaunchOf, promptOf, toolControlsOf } from '../claude/prompts';
 import type { StreamResult } from '../claude/stream-json';
 import { stepNextMetricOf } from '../claude/step-next';
-import { RunnerApiError, type ClaimedJob } from '../client/runner-client';
+import { ConsoleRedirectedError, RunnerApiError, type ClaimedJob } from '../client/runner-client';
 import { watchSettingsOf, type RunnerConfig } from '../config/config';
 import { jobCredentialOf, type CredentialConfig } from '../env/credential';
 import { scopeOfConfig, type RunnerScope } from './runner-scope';
@@ -343,11 +344,12 @@ export async function runJob(
     if (passedThrough.length > 0) {
       events.push({ level: 'warn', kind: 'notice', payload: { passthrough: passedThrough } });
     }
+    const projectCalls = watchProjectCalls(client);
     socket = await startJobSocket({
       socketPath,
       job: { id: job.id, projectSlug: job.projectSlug },
       registry,
-      forwarder: client,
+      forwarder: projectCalls.forwarder,
       socketMode: sandbox.socketMode,
       notice: async (_jobId, notice) => {
         events.push({ level: 'warn', kind: 'notice', payload: { ...notice } });
@@ -431,6 +433,9 @@ export async function runJob(
         stopReason,
         limitResetOf(limits.current()),
       ));
+      if (stopReason === null && limit === null && projectCalls.blocked()) {
+        finish = consoleBlocked(finish);
+      }
     }
   } catch (error: unknown) {
     if (error instanceof LaunchRefusal) {
@@ -487,6 +492,41 @@ export async function runJob(
   const reason = typeof finish.metrics['reason'] === 'string' ? finish.metrics['reason'] : null;
   log(`${finish.result}${reason === null ? '' : ` (${reason})`}`);
   return { result: finish.result, reason, limit };
+}
+
+/**
+ * The job's forwarder, and whether its last project call was turned away before the console (#1616). The last one, so a
+ * single redirect that later calls got past does not fail a job that did its work.
+ */
+function watchProjectCalls(client: ProxyForwarder): {
+  readonly forwarder: ProxyForwarder;
+  readonly blocked: () => boolean;
+} {
+  let blocked = false;
+  return {
+    blocked: () => blocked,
+    forwarder: {
+      forwardForProject: async (job, request) => {
+        try {
+          const answer = await client.forwardForProject(job, request);
+          blocked = false;
+          return answer;
+        } catch (error: unknown) {
+          blocked = error instanceof ConsoleRedirectedError;
+          throw error;
+        }
+      },
+      forwardForRunnerJob: (request) => client.forwardForRunnerJob(request),
+    },
+  };
+}
+
+/** The CLI can exit 0 after telling nobody it could not answer, so the finish says it instead. */
+function consoleBlocked(finish: FinishJobInput): FinishJobInput {
+  return failed('The console address answered the job with a redirect to a sign-in page.', {
+    ...finish.metrics,
+    reason: CONSOLE_BLOCKED_REASON,
+  });
 }
 
 /** `owner/name` when the upstream is a GitHub https URL, as the console's registry spells it; else null. */

@@ -70,6 +70,7 @@
     "typing": "O PM está digitando",
     "paused": "{{name}} está em pausa. A equipe não está trabalhando; suas mensagens ficam na espera.",
     "noAnswer": "O PM não respondeu. A mensagem foi salva — tente novamente.",
+    "consoleBlocked": "O PM não conseguiu responder: suas solicitações chegaram a uma página de login em vez do console. Libere /api/v1/runner/* sem login na proteção do console (por exemplo, Cloudflare Access) e tente novamente. A mensagem foi salva.",
     "sent": "Enviada",
     "notSent": "Não enviada. Tentar de novo",
     "emptyTitle": "Nada aqui ainda",

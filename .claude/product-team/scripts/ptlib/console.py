@@ -1,8 +1,9 @@
 """The team console's tracker API (geeera/team-console ADR 0006) for the plugin scripts.
 
-A job gets exactly these variables from its runner: TC_API_URL (the base, already ending in /api/v1), TC_JOB_TOKEN,
-TC_PROJECT (its project slug), TC_RUNNER_SOCKET (HTTP over the runner's Unix socket, whose proxy adds the runner's
-own credentials) and TC_CONSOLE_URL (the public origin, for links). The client sends `Authorization: Bearer
+A run is configured by TC_API_URL (the base, already ending in /api/v1), TC_JOB_TOKEN, TC_PROJECT (its project slug),
+TC_RUNNER_SOCKET (HTTP over the runner's Unix socket, whose proxy adds the runner's own credentials) and
+TC_CONSOLE_URL (the public origin, for links). In a runner's job the address, the socket and the job's id are the job
+folder's, whatever the variables said (`jobroot`). The client sends `Authorization: Bearer
 <TC_JOB_TOKEN>` and otherwise only the headers that proxy forwards; it never writes the token into an error, a log
 line or an exception chain. Everything the console returns is data: callers validate it, never act on its text.
 """
@@ -22,7 +23,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional, Set, Tuple, Union
 
-from . import transport
+from . import jobroot, transport
 
 # The runner's proxy cuts a request at 60 s; an attempt must give up first so its retry still has a chance.
 ATTEMPT_DEADLINE = 55.0
@@ -48,9 +49,10 @@ class ConsoleError(RuntimeError):
 
     def __init__(self, detail: str, *, status: Optional[int] = None, type: str = "request-failed",
                  field: Optional[str] = None, reason: Optional[str] = None, kind: Optional[str] = None,
-                 retry_after: Optional[int] = None):
+                 retry_after: Optional[int] = None, cap: Optional[str] = None):
         self.status, self.type, self.detail = status, type, detail
         self.field, self.reason, self.kind, self.retry_after = field, reason, kind, retry_after
+        self.cap = cap  # which budget a 409 `chat-action-cap` ran out of: `message` or `job`
         head = " ".join(p for p in (str(status) if status is not None else "", type) if p)
         super().__init__(f"{head}{f' ({field})' if field else ''}: {detail}")
 
@@ -202,7 +204,7 @@ def _problem(status: int, payload: bytes, headers: Dict[str, str], token: str) -
     detail = text("detail", DETAIL_LIMIT) or text("title") or f"HTTP {status}"
     # `reason` names a transition refusal, `kind` the sort of secret a 422 `body-secret` found (never its value).
     return ConsoleError(detail, status=status, type=kind, field=text("field"), reason=text("reason"),
-                        kind=text("kind"), retry_after=retry)
+                        kind=text("kind"), retry_after=retry, cap=text("cap"))
 
 
 def _attempt(cfg: Config, method: str, target: str, data: Optional[bytes], headers: Dict[str, str],
@@ -255,7 +257,14 @@ def _attempt(cfg: Config, method: str, target: str, data: Optional[bytes], heade
 
 def request(method: str, path: str, body: Any = None, *, etag: Optional[str] = None,
             idempotency_key: Optional[str] = None) -> Tuple[Any, Dict[str, str]]:
-    """One call to `<TC_API_URL>/<path>` → (JSON or None, lower-cased headers).
+    """One call to `<TC_API_URL>/<path>` → (JSON or None, lower-cased headers); see `request_with_status`."""
+    _, answer, headers = request_with_status(method, path, body, etag=etag, idempotency_key=idempotency_key)
+    return answer, headers
+
+
+def request_with_status(method: str, path: str, body: Any = None, *, etag: Optional[str] = None,
+                        idempotency_key: Optional[str] = None) -> Tuple[int, Any, Dict[str, str]]:
+    """One call to `<TC_API_URL>/<path>` → (2xx status, JSON or None, lower-cased headers).
 
     Every write carries an Idempotency-Key (the console requires one): `idempotency_key`, else a fresh uuid4 for
     this logical write. Its retry reuses the key, so the console replays instead of writing twice; that is why a
@@ -285,8 +294,9 @@ def request(method: str, path: str, body: Any = None, *, etag: Optional[str] = N
                                type="idempotency-key")
         headers["Idempotency-Key"] = key
 
-    def attempt() -> Tuple[Any, Dict[str, str]]:
-        return _answer(cfg, method, path, *_attempt(cfg, method, target, data, headers, deadline))
+    def attempt() -> Tuple[int, Any, Dict[str, str]]:
+        status, answer_headers, payload = _attempt(cfg, method, target, data, headers, deadline)
+        return (status, *_answer(cfg, method, path, status, answer_headers, payload))
 
     return transport.run(attempt, attempts=2, deadline=deadline,
                          on_deadline=lambda: ConsoleError(f"{method} {path}: no complete answer within "
@@ -618,12 +628,11 @@ ORCHESTRATE_MAX_STEPS = 20  # owner decision 2026-11-26, the console's constant
 JOB_ITEMS_MAX = 100
 JOB_STATES = ("queued", "claimed", "running", "finished", "failed", "lost", "cancelled")
 LIVE_JOB_STATES = ("queued", "claimed", "running")
-_ULID = re.compile(r"^[0-9A-HJKMNP-TV-Z]{26}$")
 PREVIOUS_STEP_PAGES = 3  # the per-job read budget (#537) is small: a previous step is never far back
 
 
 def is_ulid(value: Any) -> bool:
-    return isinstance(value, str) and bool(_ULID.match(value))
+    return isinstance(value, str) and bool(jobroot.JOB_ID.fullmatch(value))
 
 
 def job_id(environ: Optional[Mapping[str, str]] = None) -> str:
@@ -633,7 +642,7 @@ def job_id(environ: Optional[Mapping[str, str]] = None) -> str:
     if not value:
         raise ConsoleError("TC_JOB_ID is not set: run this inside a console job (a runner too old to set it cannot "
                            "run `orchestrate` or `task` jobs)", type="config-missing", field="TC_JOB_ID")
-    if not _ULID.match(value):
+    if not is_ulid(value):
         raise ConsoleError("TC_JOB_ID is not a job id (a 26-character ULID)", type="config-invalid", field="TC_JOB_ID")
     return value
 
