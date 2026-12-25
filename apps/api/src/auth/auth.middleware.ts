@@ -6,6 +6,7 @@ import { identityOf, verifyAccessJwt } from './access-jwt';
 import type { Identity } from './auth.types';
 import { isLocalBypass } from './local-bypass';
 import { jobIdentityOf } from './job-auth';
+import { admittedJobOf } from './job-project-door';
 import { bearerOf, parseLocalJobToken } from './local-job';
 import {
   defersSighting,
@@ -39,11 +40,19 @@ const ACCESS_HEADER = 'Cf-Access-Jwt-Assertion';
  */
 export const authMiddleware: MiddlewareHandler<WorkerHonoEnv<ApiEnv>> = async (c, next) => {
   const logger = c.get('logger');
-  const grant = async (identity: Identity): Promise<void> => {
+  const grant = async (identity: Identity, door?: 'runner-path'): Promise<void> => {
     c.set('identity', identity);
-    logger.info('access granted', { identity: identity.kind });
+    logger.info('access granted', { identity: identity.kind, ...(door === undefined ? {} : { door }) });
     await next();
   };
+
+  // #1616: the canonical request of a job's call under the runner's path, already authenticated by that door. Judged by
+  // the `Request` object itself, so nothing a client sends can claim it.
+  const admitted = admittedJobOf(c.req.raw);
+  if (admitted !== null) {
+    await grant(admitted, 'runner-path');
+    return;
+  }
 
   // The runner's door (#467): on `/api/v1/runner/*` the runner JWT is the only credential, whatever else the request
   // carries — the local bypass, a session cookie and the Access header are not read there. Enrolment and the OIDC

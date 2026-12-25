@@ -1,7 +1,15 @@
 import { Hono } from 'hono';
-import { checkCreatePrLinkInput, isRecord, type PrLinkDto } from '@shared/contracts';
+import {
+  branchNamesItem,
+  checkCreatePrLinkInput,
+  isAutomationBranch,
+  isRecord,
+  type PrLinkDto,
+  type PrLinkInvalidReason,
+} from '@shared/contracts';
 import { problem, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
 import { ItemEventsRepo, type ItemEventRecord, type ProjectRow } from '@worker/db';
+import { isForkHead } from '@worker/vcs';
 import { isBranchName, pullRequestUrlOf } from '@worker/vcs-github';
 import { DEVELOPER_ROLES } from '../../auth/job-roles';
 import { holdsItem } from '../../auth/policy';
@@ -58,9 +66,50 @@ function respond(c: Context, event: ItemEventRecord | null, status: 200 | 201): 
   return c.json(prLinkDtoOf(event), status);
 }
 
+/** 422 `pr-link-invalid` with a stable `reason` (#1567); the detail names the item and the PR by number only. */
+function linkRefused(
+  c: Context,
+  field: 'number' | 'headRef',
+  reason: PrLinkInvalidReason,
+  detail: string,
+): Response {
+  return problem(c, {
+    type: 'pr-link-invalid',
+    title: 'Invalid request',
+    status: 422,
+    detail,
+    extensions: { field, reason },
+  });
+}
+
 /**
- * `null` when the provider has pull request `number` with head branch `headRef` (#529); else the route's answer:
- * 422 `pr-link-invalid` on `number` (no such pull request) or `headRef` (another head), 409 `repo-id-unknown`. A
+ * A job links a pull request only to the item its head branch names, in the plugin's branch form, and never a
+ * self-update branch (#1567); `null` when `headRef` names item `number` of the project keyed `keyPrefix`.
+ */
+function branchRefusal(
+  c: Context,
+  headRef: string,
+  keyPrefix: string | null,
+  number: number,
+): Response | null {
+  if (isAutomationBranch(headRef)) {
+    return linkRefused(
+      c,
+      'headRef',
+      'automation-branch',
+      'headRef is a self-update branch, which names no item',
+    );
+  }
+  // A project on the console tracker always has a key prefix; without one only the bare number could match.
+  return branchNamesItem(headRef, keyPrefix ?? '', number)
+    ? null
+    : linkRefused(c, 'headRef', 'branch-item', `headRef does not name item ${String(number)}`);
+}
+
+/**
+ * `null` when the provider has pull request `number` with head branch `headRef` (#529), open, its head in the
+ * project's own repository (#1567); else the route's answer: 422 `pr-link-invalid` on `number` (no such pull request,
+ * a fork's head, merged or closed) or `headRef` (another head), 409 `repo-id-unknown`. A
  * provider outage or rate limit throws the adapter's `VcsError` (502 / 429 with `Retry-After`), which `idempotent`
  * turns into a released key, so the client retries under the same one.
  */
@@ -92,6 +141,12 @@ async function verifiedOnProvider(
   if (pull.headRef !== headRef) {
     return invalid(c, 'pr-link-invalid', 'headRef', 'headRef is not the pull request’s head branch');
   }
+  if (isForkHead(pull.headRepository, `${repo.owner}/${repo.name}`)) {
+    return linkRefused(c, 'number', 'fork', 'the pull request’s head is not in this project’s repository');
+  }
+  if (pull.state !== 'open') {
+    return linkRefused(c, 'number', 'not-open', `pull request ${String(number)} is ${pull.state}`);
+  }
   return null;
 }
 
@@ -102,7 +157,8 @@ async function verifiedOnProvider(
  * stores the URL the server built. Linking the same pull request again with the same branch answers the first link
  * (200, nothing written); with another branch it is 409 `pr-link-conflict`. A new link is first checked on the
  * provider (#529, `verifiedOnProvider`), and migration 0025's unique index keeps two concurrent links to one event:
- * the loser answers like a repeat.
+ * the loser answers like a repeat. A new link is accepted only for an open pull request of the project's own
+ * repository whose head branch names the item (#1567, `branchNamesItem`).
  */
 export function createTrackerPrLinkRoutes(
   github: ApiGitHub,
@@ -193,6 +249,10 @@ export function createTrackerPrLinkRoutes(
           const existing = await events.findPrLink(item.id, number);
           if (existing !== null) {
             return alreadyLinked(existing);
+          }
+          const misnamed = branchRefusal(c, headRef, project.keyPrefix, item.number);
+          if (misnamed !== null) {
+            return misnamed;
           }
           // Only a new link asks the provider; a refusal or a provider failure writes nothing and frees the key.
           const verified = await verifiedOnProvider(c, github, owners, registry, number, headRef);

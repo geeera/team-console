@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -32,6 +33,8 @@ const REPO = 'geeera/team-console';
 const PR = 17;
 const HEAD = 'f'.repeat(40);
 const PARENT_ID = '01M6YSNJ0000000000VP000001';
+/** Per run: the fake CLI's hold files in the shared `/tmp` carry the job id, and two suites may run at once. */
+const RUN_PART = randomBytes(6).toString('hex').toUpperCase();
 const OWNER_HEADERS = { 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin' };
 
 describe('integration: review job → sign-verdict → verdict row (#1104)', () => {
@@ -57,7 +60,7 @@ describe('integration: review job → sign-verdict → verdict row (#1104)', () 
   /** A review job as `POST …/prs/:n/reviews` writes it: the payload, the orchestrate parent, `job:<id>`. */
   async function queueReview(): Promise<string> {
     reviews += 1;
-    const id = `01M6YSNJ0000000000VR${String(reviews).padStart(6, '0')}`;
+    const id = `01M6YSNJ${RUN_PART}${String(reviews).padStart(6, '0')}`;
     await stack.d1(
       `INSERT INTO jobs (id, account_id, project_slug, kind, role, requested_by, parent_job_id, payload, created_at) VALUES ('${id}', '${OWNER_ACCOUNT_ID}', '${SLUG}', 'review', 'reviewer', 'job:${PARENT_ID}', '${PARENT_ID}', '{"pr":${String(PR)},"head_sha":"${HEAD}","role":"reviewer"}', '${new Date().toISOString()}')`,
     );

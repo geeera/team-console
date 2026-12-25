@@ -3,7 +3,12 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { dirname } from 'node:path';
 import { problemTypeOf } from '@shared/contracts';
 import { redactedJsonBody } from '../client/redact';
-import type { ForwardRequest, ForwardResponse } from '../client/runner-client';
+import {
+  ConsoleRedirectedError,
+  type ForwardRequest,
+  type ForwardResponse,
+  type JobCredential,
+} from '../client/runner-client';
 import { ensurePrivateDir, pathExists } from '../config/private-files';
 import type { JobRegistry } from './job-registry';
 import { isSignRefusal, signVerdict, type KeyAgentDeps, type SignRefusal } from './key-agent';
@@ -45,7 +50,8 @@ export type ProxyNoticeReason =
   | 'token-foreign'
   | 'body-too-large'
   | 'body-not-json'
-  | 'limits-runner-only';
+  | 'limits-runner-only'
+  | 'console-redirected';
 
 export interface ProxyNotice {
   readonly proxy: 'refused';
@@ -57,7 +63,7 @@ export interface ProxyNotice {
 
 /** What the socket needs from the runner client: forwarding with the runner's credentials added. */
 export interface ProxyForwarder {
-  forwardForProject(jobToken: string, request: ForwardRequest): Promise<ForwardResponse>;
+  forwardForProject(job: JobCredential, request: ForwardRequest): Promise<ForwardResponse>;
   forwardForRunnerJob(request: ForwardRequest): Promise<ForwardResponse>;
 }
 
@@ -97,6 +103,13 @@ function sendProblem(response: ServerResponse, status: number, slug: string, tit
     'Content-Length': Buffer.byteLength(body),
   });
   response.end(body);
+}
+
+function titleOf(status: number, reason: ProxyNoticeReason): string {
+  if (reason === 'console-redirected') {
+    return 'The console address answered with a redirect to a sign-in page, so the call did not reach the console';
+  }
+  return status === 401 ? 'Unauthorized' : 'Refused by the runner';
 }
 
 async function readBody(request: IncomingMessage, maxBytes: number): Promise<Buffer> {
@@ -216,7 +229,7 @@ export async function startJobSocket(options: JobSocketOptions): Promise<JobSock
       status,
       // The key agent's refusals carry their own slugs (`verdict-binding`, …), as the console's do.
       pathClass === 'op' && isSignRefusal(reason) ? reason : `proxy-${reason}`,
-      status === 401 ? 'Unauthorized' : 'Refused by the runner',
+      titleOf(status, reason),
     );
     try {
       await options.notice(job.id, { proxy: 'refused', method, pathClass, status, reason });
@@ -327,10 +340,13 @@ export async function startJobSocket(options: JobSocketOptions): Promise<JobSock
     try {
       answer =
         route.kind === 'project'
-          ? await forwarder.forwardForProject(bearer, forwarded)
+          ? await forwarder.forwardForProject({ id: job.id, token: bearer }, forwarded)
           : await forwarder.forwardForRunnerJob(forwarded);
     } catch (error: unknown) {
       options.onError(error);
+      if (error instanceof ConsoleRedirectedError) {
+        return refuse(response, method, route.kind, 502, 'console-redirected');
+      }
       sendProblem(response, 502, 'console-unreachable', 'Bad Gateway');
       return;
     }

@@ -585,8 +585,13 @@ repository's own `.claude/settings.json` `permissions` do not apply to a job. Th
 project settings stays as the first line.
 
 **A chat job's tools (#1553).** A `chat` job starts with `--permission-mode dontAsk`, may run only the plugin
-commands its skill uses (`chat unanswered|thread|progress`, `chat reply --body-file -`, `backlog show|list`) and the CLI's
-built-in read-only commands inside its clone, and has only the Bash
+commands its skill uses (`chat unanswered|thread|progress`, `chat reply --body-file -`, `chat act --body-file -`,
+`backlog show|list`) and the CLI's
+built-in read-only commands inside its clone (each part of a pipe is judged on its own, so `cat <file in the clone> | chat
+reply --body-file -` runs, and a here-document runs under any quoted word unless its body has a `{` followed by a quote;
+`chat act` reads the plugin's plain `name: value` form since 0.15.0, and the skill ends each here-document with a marker it
+makes up, which nothing on the machine can check: see ADR 0011 "As built (slice 2c)"),
+and has only the Bash
 and Read tools (`--tools Bash,Read`): no subagents, no web, no messages to other sessions, no schedules. It loads no user settings either
 (`--setting-sources ''`), because a permission rule there would add to that list. The job's `--settings` file (effort,
 prompt caching) and the managed settings still apply.
@@ -780,6 +785,20 @@ On `container` the watcher only reports: a silent session gets its `silent` noti
 notice at the stall, and is never killed; a turn without its line escalates at once, since it cannot be resumed
 (owner decision D6).
 
+## A console with Cloudflare Access in front (#1616)
+
+The runner and its jobs need one path open without a sign-in: `/api/v1/runner/*`. The runner's key and the job's token
+guard it; keep every other path behind Access. From 0.3.1 the runner sends a job's project calls there too, as
+`/api/v1/runner/jobs/<job>/project/…`. Runner 0.3.0 and earlier send them to `/api/v1/projects/…`, which Access answers
+with a redirect, so a chat job ends without a reply.
+
+- **A new runner with an older console** falls back to `/api/v1/projects/…` by itself. With Access in front the runner's
+  log then says `the console is too old`: update the console first.
+- **A redirected call** reaches the job as 502 `proxy-console-redirected`. If the job's last project call ended so, the
+  job fails with `metrics.reason` `console-blocked`, and the chat says what to open.
+- **The runner check** on Settings › Runners makes one such call without credentials. If it does not reach the console the
+  check fails with `host-not-ready`, and the runner's log names what answered.
+
 ## Update (decision 10, RR13)
 
 `config.json` → `update.policy` decides what the runner does about new releases. The default is `notify`.
@@ -911,6 +930,9 @@ the right step 3 for its version, each step one copyable block. The steps below 
   switching the project's access source to an API key in the console (Settings › Team), or by re-enrolling that
   runner with a subscription credential (`setup-token` or `claude-config-dir`) instead. The message never names the
   credential's value, only its kind and the project's source.
+
+- **0.3.1 checks the way to the console** (#1616). A runner check that passed on 0.3.0 can fail with `host-not-ready` when
+  the console's protection turns a job's calls away: see "A console with Cloudflare Access in front".
 
 - **`team-config-invalid`**: the job's claim carried a resolved team configuration (console `team-config/v1` view)
   that the runner's own guard rejects before launch — the view's shape does not match `team-config/v1`, or it names a

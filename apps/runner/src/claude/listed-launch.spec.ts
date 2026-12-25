@@ -98,6 +98,7 @@ describe('the chat launch (#1553), unchanged by #1567', () => {
       'Bash(.claude/product-team/scripts/chat thread:*)',
       'Bash(.claude/product-team/scripts/chat progress)',
       'Bash(.claude/product-team/scripts/chat reply --body-file -)',
+      'Bash(.claude/product-team/scripts/chat act --body-file -)',
       'Bash(.claude/product-team/scripts/backlog show:*)',
       'Bash(.claude/product-team/scripts/backlog list:*)',
       '--settings',

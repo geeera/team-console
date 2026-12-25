@@ -1,6 +1,8 @@
 import type { KeyObject } from 'node:crypto';
 import {
   JOB_EVENTS_MAX_PER_BATCH,
+  JOB_PROJECT_DOOR_HEADER,
+  JOB_PROJECT_DOOR_MARK,
   RETRY_AFTER_MAX_SECONDS,
   RETRY_AFTER_MIN_SECONDS,
   checkHeartbeatInput,
@@ -13,6 +15,7 @@ import {
   isRunnerScopeDto,
   isRunnerSelfDto,
   isUlid,
+  jobProjectDoorPathOf,
   problemSlugOf,
   type ClaimRunnerInput,
   type FinishJobInput,
@@ -45,6 +48,7 @@ export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 /** The header a job's proxied call carries the runner JWT in (`apps/api/src/auth/runner-auth.ts`). */
 export const RUNNER_JWT_HEADER = 'X-Runner-Jwt';
 const REQUEST_TIMEOUT_MS = 30_000;
+const PROBE_TIMEOUT_MS = 5_000;
 
 export class RunnerApiError extends Error {
   constructor(
@@ -57,6 +61,38 @@ export class RunnerApiError extends Error {
     this.name = 'RunnerApiError';
   }
 }
+
+/**
+ * A job's call was answered with a redirect (#1616): something in front of the console, such as Cloudflare Access, sent
+ * it to a sign-in page. The target is never kept, since it is the perimeter's and can carry a session hint.
+ */
+export class ConsoleRedirectedError extends Error {
+  constructor(
+    readonly status: number,
+    /** The console has no runner path for project calls yet, so the call went where the perimeter stands. */
+    readonly olderConsole: boolean,
+  ) {
+    super(
+      `the console's address answered a job's call with a redirect (${String(status)})${olderConsole ? '; the console is too old to take it on the runner path' : ''}`,
+    );
+    this.name = 'ConsoleRedirectedError';
+  }
+}
+
+/** A job as its project calls name it: the id the console's door is under, and the job token. */
+export interface JobCredential {
+  readonly id: string;
+  readonly token: string;
+}
+
+/** What a call without credentials learnt about the way a job's project calls take (#1616). */
+export type ProjectPathProbe =
+  | { readonly kind: 'open'; readonly door: boolean }
+  | {
+      readonly kind: 'redirected' | 'unexpected';
+      readonly status: number;
+      readonly olderConsole: boolean;
+    };
 
 export interface RunnerClientOptions {
   readonly apiUrl: string;
@@ -107,6 +143,12 @@ export interface ForwardRequest {
   readonly headers: Readonly<Record<string, string>>;
   readonly body: string | null;
 }
+
+/** 304 answers a conditional read; every other 3xx points somewhere the runner does not follow. */
+const isRedirect = (status: number): boolean => status >= 300 && status < 400 && status !== 304;
+
+const fromDoor = (response: Response): boolean =>
+  response.headers.get(JOB_PROJECT_DOOR_HEADER) === JOB_PROJECT_DOOR_MARK;
 
 export interface ForwardResponse {
   readonly status: number;
@@ -230,6 +272,18 @@ export async function apiErrorOf(response: Response, what: string): Promise<Runn
     slug,
     `${what}: the console answered ${String(response.status)}${slug === null ? '' : ` (${slug})`}`,
   );
+}
+
+/** The problem slug of a forwarded answer's body, or `null` when it is not a problem document. */
+function problemOf(body: Buffer): string | null {
+  let value: unknown;
+  try {
+    value = JSON.parse(body.toString('utf8')) as unknown;
+  } catch {
+    // Not JSON, so not the console's own refusal.
+    return null;
+  }
+  return isProblemDetails(value) ? problemSlugOf(value.type) : null;
 }
 
 export class RunnerClient {
@@ -411,30 +465,89 @@ export class RunnerClient {
     await response.body?.cancel();
   }
 
-  /** A job's call to its own project: its token as the Bearer, this runner's JWT beside it (R4). */
-  async forwardForProject(jobToken: string, request: ForwardRequest): Promise<ForwardResponse> {
-    return this.forward(request, {
+  /**
+   * A job's call to its own project: its token as the Bearer, this runner's JWT beside it (R4), under the runner's own
+   * path (#1616), the one a perimeter lets a runner through. A console without that path refuses the call at its runner
+   * seam before anything runs; only that refusal is sent again, once, on the project path.
+   */
+  async forwardForProject(job: JobCredential, request: ForwardRequest): Promise<ForwardResponse> {
+    const doorPath = jobProjectDoorPathOf(job.id, request.pathAndQuery);
+    if (doorPath === null) {
+      return this.forwarded(await this.sendForJob(job.token, request));
+    }
+    const response = await this.sendForJob(job.token, { ...request, pathAndQuery: doorPath });
+    const answer = await this.forwarded(response);
+    const olderConsole =
+      answer.status === 401 && !fromDoor(response) && problemOf(answer.body) === 'runner-jwt-invalid';
+    return olderConsole ? this.forwarded(await this.sendForJob(job.token, request), true) : answer;
+  }
+
+  /** A job's call to its own run log or heartbeat (the plugin's `runlog` port): the runner JWT is the credential. */
+  async forwardForRunnerJob(request: ForwardRequest): Promise<ForwardResponse> {
+    return this.forwarded(await this.sendAs(request, { Authorization: `Bearer ${this.runnerJwt()}` }));
+  }
+
+  /**
+   * Whether a job's project calls would reach the console (#1616): the door's own refusal of a call without
+   * credentials, or an older console's 401 on the project path. No credential is sent, so a perimeter learns nothing.
+   */
+  async probeProjectPath(id: string): Promise<ProjectPathProbe> {
+    const door = await this.probe(`/api/v1/runner/jobs/${id}/project/chat/status`);
+    if (door.status === 401 && fromDoor(door)) {
+      return { kind: 'open', door: true };
+    }
+    if (door.status !== 401) {
+      return {
+        kind: isRedirect(door.status) ? 'redirected' : 'unexpected',
+        status: door.status,
+        olderConsole: false,
+      };
+    }
+    // No project has a ULID for its slug, and the console refuses the call before it looks for one.
+    const older = await this.probe(`/api/v1/projects/${id.toLowerCase()}/chat/status`);
+    return older.status === 401
+      ? { kind: 'open', door: false }
+      : {
+          kind: isRedirect(older.status) ? 'redirected' : 'unexpected',
+          status: older.status,
+          olderConsole: true,
+        };
+  }
+
+  private async probe(path: string): Promise<Response> {
+    const response = await this.fetchImpl(`${this.options.apiUrl}${path}`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+    });
+    await response.body?.cancel();
+    return response;
+  }
+
+  /** A fresh runner JWT per call: the console takes each one once. */
+  private sendForJob(jobToken: string, request: ForwardRequest): Promise<Response> {
+    return this.sendAs(request, {
       Authorization: `Bearer ${jobToken}`,
       [RUNNER_JWT_HEADER]: this.runnerJwt(),
     });
   }
 
-  /** A job's call to its own run log or heartbeat (the plugin's `runlog` port): the runner JWT is the credential. */
-  async forwardForRunnerJob(request: ForwardRequest): Promise<ForwardResponse> {
-    return this.forward(request, { Authorization: `Bearer ${this.runnerJwt()}` });
-  }
-
-  private async forward(
-    request: ForwardRequest,
-    credentials: Record<string, string>,
-  ): Promise<ForwardResponse> {
-    const response = await this.fetchImpl(`${this.options.apiUrl}${request.pathAndQuery}`, {
+  private sendAs(request: ForwardRequest, credentials: Record<string, string>): Promise<Response> {
+    return this.fetchImpl(`${this.options.apiUrl}${request.pathAndQuery}`, {
       method: request.method,
       headers: { ...request.headers, ...credentials },
       ...(request.body === null ? {} : { body: request.body }),
       redirect: 'manual',
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
+  }
+
+  private async forwarded(response: Response, olderConsole = false): Promise<ForwardResponse> {
+    if (isRedirect(response.status)) {
+      await response.body?.cancel();
+      throw new ConsoleRedirectedError(response.status, olderConsole);
+    }
     const headers: Record<string, string> = {};
     for (const name of FORWARDED_RESPONSE_HEADERS) {
       const value = response.headers.get(name);

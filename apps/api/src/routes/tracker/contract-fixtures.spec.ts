@@ -27,6 +27,12 @@ import childrenParentNotLive from '../../../fixtures/tracker/children.parent-not
 import childrenRole from '../../../fixtures/tracker/children.role.json';
 import childrenRoleDisabled from '../../../fixtures/tracker/children.role-disabled.json';
 import childrenRunCap from '../../../fixtures/tracker/children.run-cap.json';
+import childrenBasePrefix from '../../../fixtures/tracker/children.base-prefix.json';
+import childrenItemNotApproved from '../../../fixtures/tracker/children.item-not-approved.json';
+import childrenItemUnknown from '../../../fixtures/tracker/children.item-unknown.json';
+import childrenPrNotItem from '../../../fixtures/tracker/children.pr-not-item.json';
+import childrenPrNotLinked from '../../../fixtures/tracker/children.pr-not-linked.json';
+import childrenPrNotOpen from '../../../fixtures/tracker/children.pr-not-open.json';
 import designRevisionsGet from '../../../fixtures/tracker/design-revisions.get.json';
 import designRevisionsGetRole from '../../../fixtures/tracker/design-revisions.get-role.json';
 import designRevisionsNotFound from '../../../fixtures/tracker/design-revisions.not-found.json';
@@ -78,6 +84,7 @@ import linksAdded from '../../../fixtures/tracker/links.added.json';
 import linksCycle from '../../../fixtures/tracker/links.cycle.json';
 import linksGet from '../../../fixtures/tracker/links.get.json';
 import linksRemoved from '../../../fixtures/tracker/links.removed.json';
+import prLinksBranchItem from '../../../fixtures/tracker/pr-links.branch-item.json';
 import prLinksCreated from '../../../fixtures/tracker/pr-links.created.json';
 import prLinksInvalid from '../../../fixtures/tracker/pr-links.invalid.json';
 import prLinksNotHeld from '../../../fixtures/tracker/pr-links.not-held.json';
@@ -117,6 +124,7 @@ import {
   seedPrLink,
   seedPullRequest,
   seedTrackerProject,
+  seedWorkItems,
   send,
   type SeededProject,
 } from '../../testing/tracker-kit';
@@ -190,8 +198,11 @@ const startRun = async (project: SeededProject): Promise<void> => {
   }
 };
 
-/** #1039: a claimed console run step (`orchestrate`, #1035) to mint children of itself. */
-const seedParent: Setup = async (project) => ({ jobId: (await seedClaimedRunStep(project.slug)).jobId });
+/** #1039: a claimed console run step (`orchestrate`, #1035) to mint children of itself; #1567: items 12 and 13 approved. */
+const seedParent: Setup = async (project) => {
+  await seedWorkItems(project.slug, [12, 13]);
+  return { jobId: (await seedClaimedRunStep(project.slug)).jobId };
+};
 
 const createChildren = async (project: SeededProject, jobId: string, items: readonly number[]) => {
   const response = await send(
@@ -283,7 +294,7 @@ const seedLinked: Setup = async (project) => {
     labels: ['security'],
   });
   await seedItem(project, { title: 'Logout', kind: 'feature', status: 'in-progress' });
-  await seedPrLink(project, key, 57, 'feature/tc-1-login');
+  await seedPrLink(project, key, 57, `feature/${key.toLowerCase()}-login`);
 };
 
 const seedSprint: Setup = async (project) => {
@@ -583,6 +594,12 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
     async (project) =>
       void (await seedItem(project, { title: 'Login', kind: 'feature', status: 'in-progress' })),
   ],
+  // #1567: a job links a pull request only to the item its head branch names.
+  'pr-links.branch-item': [
+    prLinksBranchItem,
+    async (project) =>
+      void (await seedItem(project, { title: 'Login', kind: 'feature', status: 'in-progress' })),
+  ],
   'inbox.job': [
     inboxJob,
     async (project) => {
@@ -660,6 +677,10 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
     childrenRunCap,
     async (project) => {
       const { jobId } = await seedClaimedRunStep(project.slug);
+      await seedWorkItems(
+        project.slug,
+        Array.from({ length: ORCHESTRATE_RUN_CHILDREN_MAX + 1 }, (_, i) => 1 + i),
+      );
       await createChildren(
         project,
         jobId,
@@ -672,6 +693,7 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
     childrenExists,
     async (project) => {
       const { jobId } = await seedClaimedRunStep(project.slug);
+      await seedWorkItems(project.slug, [12]);
       await createChildren(project, jobId, [12]);
       return { jobId };
     },
@@ -695,10 +717,49 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
     childrenList,
     async (project) => {
       const { jobId } = await seedClaimedRunStep(project.slug);
+      await seedWorkItems(project.slug, [12, 13]);
       await createChildren(project, jobId, [12, 13]);
       return { jobId };
     },
   ],
+  // #1567: a child is accepted only for an approved item, a `pr` linked to it, and a base its prefix takes.
+  'children.item-not-approved': [
+    childrenItemNotApproved,
+    async (project) => {
+      await seedWorkItems(project.slug, [12], { status: 'proposed' });
+      return { jobId: (await seedClaimedRunStep(project.slug)).jobId };
+    },
+  ],
+  'children.item-unknown': [childrenItemUnknown, seedParent],
+  'children.pr-not-linked': [
+    childrenPrNotLinked,
+    async (project) => {
+      await seedWorkItems(project.slug, [12], { status: 'in-progress', prs: [41] });
+      return { jobId: (await seedClaimedRunStep(project.slug)).jobId };
+    },
+  ],
+  // #1567: the linked pull request as the console's row holds it.
+  'children.pr-not-open': [
+    childrenPrNotOpen,
+    async (project) => {
+      await seedWorkItems(project.slug, [12], { status: 'in-progress', prs: [40] });
+      await seedPullRequest(project.slug, 40, {
+        state: 'merged',
+        headRef: 'feature/12-login',
+        headFork: false,
+      });
+      return { jobId: (await seedClaimedRunStep(project.slug)).jobId };
+    },
+  ],
+  'children.pr-not-item': [
+    childrenPrNotItem,
+    async (project) => {
+      await seedWorkItems(project.slug, [12], { status: 'in-progress', prs: [40] });
+      await seedPullRequest(project.slug, 40, { headRef: 'feature/13-login', headFork: false });
+      return { jobId: (await seedClaimedRunStep(project.slug)).jobId };
+    },
+  ],
+  'children.base-prefix': [childrenBasePrefix, seedParent],
   // #1172: the revision routes the plugin's design-revision skill calls.
   'design-revisions.get': [designRevisionsGet, seedOpenRevision],
   'design-revisions.get-role': [designRevisionsGetRole, seedOpenRevision],
@@ -780,11 +841,20 @@ function stabilised(value: unknown, ids: SeenIds, key = ''): unknown {
 
 /** The fixture's text for `project`: the slug `tc` and the prefix `TC` swapped for the seeded ones. */
 function toProject(text: string, project: SeededProject): string {
-  return text.replaceAll('/tc/', `/${project.slug}/`).replaceAll('TC-', `${project.keyPrefix}-`);
+  return (
+    text
+      .replaceAll('/tc/', `/${project.slug}/`)
+      .replaceAll('TC-', `${project.keyPrefix}-`)
+      // #1567: a head branch names its item in lower case (`feature/tc-1-login`).
+      .replaceAll('/tc-', `/${project.keyPrefix.toLowerCase()}-`)
+  );
 }
 
 function fromProject(text: string, project: SeededProject): string {
-  return text.replaceAll(project.slug, 'tc').replaceAll(`${project.keyPrefix}-`, 'TC-');
+  return text
+    .replaceAll(project.slug, 'tc')
+    .replaceAll(`${project.keyPrefix}-`, 'TC-')
+    .replaceAll(`/${project.keyPrefix.toLowerCase()}-`, '/tc-');
 }
 
 describe('the tracker contract fixtures (#445, #611)', () => {

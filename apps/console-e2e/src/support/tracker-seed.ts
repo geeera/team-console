@@ -62,6 +62,39 @@ export async function switchToConsoleTracker(
   );
 }
 
+/** An open feature item the owner approved, as a console run's step dispatches developers for (#1567). */
+export interface ApprovedItemSeed {
+  readonly number: number;
+  readonly title: string;
+  readonly tier?: 'light' | 'standard' | 'heavy';
+}
+
+/** The INSERT of `item` in project `slug`, created, updated and approved at `at`: one statement of a seed batch. */
+export function approvedItemSql(slug: string, item: ApprovedItemSeed, at: string): string {
+  if (!Number.isSafeInteger(item.number) || item.number < 1) {
+    throw new Error('an item number is a positive integer');
+  }
+  const values = [slug, String(item.number), 'feature', 'approved', item.tier ?? 'standard', item.title]
+    .map((value, index) => (index === 1 ? value : sqlText(value)))
+    .join(', ');
+  return `INSERT INTO items (project_slug, number, kind, status, tier, title, created_by_kind, created_by, created_at,
+     updated_at, approved_at)
+   VALUES (${values}, 'owner', 'owner', ${sqlText(at)}, ${sqlText(at)}, ${sqlText(at)});`;
+}
+
+/**
+ * Approved items straight into the worker's local D1: a child job is accepted only for an approved item, and the owner's
+ * approval is an answer flow these specs are not about.
+ */
+export async function seedApprovedItems(
+  workerIndex: number,
+  slug: string,
+  items: readonly ApprovedItemSeed[],
+  at: string = new Date().toISOString(),
+): Promise<void> {
+  await localD1(workerIndex, items.map((item) => approvedItemSql(slug, item, at)).join('\n'));
+}
+
 export interface SeedItem {
   readonly title: string;
   readonly body?: string;

@@ -4,7 +4,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import type { IsolationBackend } from '../backends/backend';
 import { NoneBackend } from '../backends/none';
 import { loadRunnerState, saveRunnerState } from '../budget/state';
-import { RunnerClient } from '../client/runner-client';
+import { ConsoleRedirectedError, RunnerClient } from '../client/runner-client';
 import type { RunnerConfig } from '../config/config';
 import { JobRegistry } from '../proxy/job-registry';
 import {
@@ -35,6 +35,9 @@ const isAlive = (pid: number): boolean => {
     return false;
   }
 };
+
+/** `claude-fake.mjs`'s `CHAT_TWO_READS` (#1616). */
+const TWO_READS = 26;
 
 describe('job lifecycle', () => {
   let fixture: Awaited<ReturnType<typeof makeRunnerHome>>;
@@ -110,6 +113,52 @@ describe('job lifecycle', () => {
       },
     ]);
     expect(await readdir(join(fixture.home, 'jobs'))).toEqual([]);
+  });
+
+  describe('a console that answers the job with a redirect (#1616)', () => {
+    const chatJob = () => jobFixture({ kind: 'chat', role: 'pm', items: [] });
+
+    it('finishes failed with console-blocked although the CLI exited 0', async () => {
+      const client = recordingConsole();
+      client.forwardForProject = async () => {
+        throw new ConsoleRedirectedError(302, false);
+      };
+      const report = await runJob(chatJob(), sentinels.jobToken, depsFor(client));
+
+      expect(report).toEqual({ result: 'failed', reason: 'console-blocked', limit: null });
+      expect(client.finished).toHaveLength(1);
+      expect(client.finished[0]).toMatchObject({
+        result: 'failed',
+        summary: 'The console address answered the job with a redirect to a sign-in page.',
+        metrics: { reason: 'console-blocked', exitCode: 0, total_cost_usd: 0.0123 },
+      });
+      expect(client.sent.map((event) => event.payload)).toContainEqual({
+        proxy: 'refused',
+        method: 'GET',
+        pathClass: 'project',
+        status: 502,
+        reason: 'console-redirected',
+      });
+    });
+
+    it('keeps the result of a job whose later calls got through', async () => {
+      const client = recordingConsole();
+      let calls = 0;
+      client.forwardForProject = async () => {
+        calls += 1;
+        if (calls === 1) {
+          throw new ConsoleRedirectedError(302, false);
+        }
+        return { status: 200, headers: {}, body: Buffer.from('{"messages":[]}') };
+      };
+      const report = await runJob(
+        jobFixture({ kind: 'chat', role: 'pm', items: [TWO_READS] }),
+        sentinels.jobToken,
+        depsFor(client),
+      );
+      expect(calls).toBe(2);
+      expect(report).toEqual({ result: 'finished', reason: null, limit: null });
+    });
   });
 
   it('drops the job token only after finish', async () => {

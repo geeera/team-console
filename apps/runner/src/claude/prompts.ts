@@ -52,6 +52,7 @@ const CHAT_COMMANDS: readonly AllowedCommand[] = [
   { command: `${SCRIPTS}/chat thread`, anyArguments: true },
   { command: `${SCRIPTS}/chat progress` },
   { command: `${SCRIPTS}/chat reply --body-file -` },
+  { command: `${SCRIPTS}/chat act --body-file -` },
   { command: `${SCRIPTS}/backlog show`, anyArguments: true },
   { command: `${SCRIPTS}/backlog list`, anyArguments: true },
 ];
