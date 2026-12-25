@@ -10,7 +10,7 @@ import { PLUGIN_PATH_IN_REPO, type PluginSource } from './workspace';
  * The version is read from git objects, never from a file on disk: `MANIFEST.json` of the commit the read-only copy
  * was taken from (`PluginSource.commit`), and only when the job's clone holds that same plugin tree and skill file,
  * unchanged on disk. The turn runs the clone's scripts and reads the clone's skill, so a clone that differs from the
- * copy counts as too old.
+ * copy counts as too old. Both hold regular files only, as every release of the plugin does.
  *
  * A version number proves nothing about who wrote the plugin: a repository can claim any version. This holds an old
  * plugin back; it is no defence against a hostile repository.
@@ -24,7 +24,9 @@ export const MANIFEST_MAX_BYTES = 256 * 1024;
 
 const MANIFEST_PATH = `${PLUGIN_PATH_IN_REPO}/MANIFEST.json`;
 const OBJECT_ID = /^[0-9a-f]{40,64}$/;
-// `<mode> <type> <id> <size>\t<path>` of `git ls-tree --long`: a regular file only, never a link or a submodule.
+/** An entry of `git ls-tree`: a regular file, never a link or a submodule. */
+const REGULAR_FILE = /^(?:100644|100755) blob /;
+// `<mode> <type> <id> <size>\t<path>` of `git ls-tree --long`, for a regular file.
 const LS_TREE_LONG = /^(?:100644|100755) blob ([0-9a-f]{40,64}) +(\d+)\t/;
 
 /** Why `chat act` is held back: enums only, for the job's notice. */
@@ -34,6 +36,7 @@ export type ChatActWithheld =
   | 'manifest-invalid'
   | 'version-not-semver'
   | 'version-below'
+  | 'not-regular-files'
   | 'clone-differs'
   | 'unreadable';
 
@@ -54,6 +57,8 @@ export interface ChatActInput {
   /** The job's git env, for the clone. */
   readonly jobEnv: Readonly<Record<string, string>>;
   readonly jobGit?: GitRunner | undefined;
+  /** Told the error's name, never its message, when the answer is `unreadable`. */
+  readonly log?: ((line: string) => void) | undefined;
 }
 
 /** The version of a `MANIFEST.json` text, or why there is none. */
@@ -87,6 +92,21 @@ async function objectIdOf(
 ): Promise<string | null> {
   const id = (await git(args, env)).trim();
   return OBJECT_ID.test(id) ? id : null;
+}
+
+/** Whether the copy's commit holds regular files only in the plugin tree and as the skill. */
+async function holdsRegularFilesOnly({
+  mirror,
+  source,
+  skillPath,
+  runnerEnv,
+}: ChatActInput): Promise<boolean> {
+  const listing = await runGit(
+    ['--git-dir', mirror, 'ls-tree', '-r', '-z', source.commit, '--', PLUGIN_PATH_IN_REPO, skillPath],
+    runnerEnv,
+  );
+  const entries = listing.split('\0').filter((entry) => entry !== '');
+  return entries.length > 0 && entries.every((entry) => REGULAR_FILE.test(entry));
 }
 
 /** Whether the clone holds, committed and unchanged on disk, the plugin tree and the skill file of the copy. */
@@ -159,8 +179,12 @@ export async function chatActDecisionOf(input: ChatActInput): Promise<ChatActDec
     if (!decision.allowed) {
       return decision;
     }
+    if (!(await holdsRegularFilesOnly(input))) {
+      return { allowed: false, reason: 'not-regular-files' };
+    }
     return (await cloneMatches(input)) ? decision : { allowed: false, reason: 'clone-differs' };
-  } catch {
+  } catch (error) {
+    input.log?.(`plugin version check failed: ${error instanceof Error ? error.name : 'unknown error'}`);
     return { allowed: false, reason: 'unreadable' };
   }
 }
