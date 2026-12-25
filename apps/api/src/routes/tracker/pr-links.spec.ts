@@ -15,6 +15,7 @@ import {
   sendAsService,
   sendWithoutIdentity,
   slugOf,
+  type ScriptedPull,
   type ScriptedRead,
   type SeededProject,
 } from '../../testing/tracker-kit';
@@ -36,12 +37,17 @@ interface Seeded {
   readonly stub: StubGitHub;
 }
 
-async function seed(read?: ScriptedRead): Promise<Seeded> {
+/** An item in progress and pull request 57 on GitHub; `branch` and `pull` shape its head (#1567). */
+async function seed(
+  read?: ScriptedRead,
+  branch: (key: string, number: number) => string = (key) => `feature/${key}-login`,
+  pull: Omit<ScriptedPull, 'headRef'> = {},
+): Promise<Seeded> {
   const project = await seedTrackerProject();
   const { path, key } = await seedItem(project, { kind: 'feature', status: 'in-progress' });
   const number = Number(key.split('-').at(-1));
-  const headRef = `feature/${key}-login`;
-  const { github, stub } = pullRequestsGitHub((pr) => (pr === 57 ? headRef : null), read);
+  const headRef = branch(key, number);
+  const { github, stub } = pullRequestsGitHub((pr) => (pr === 57 ? { ...pull, headRef } : null), read);
   return {
     project,
     path: `${path}/pr-links`,
@@ -156,7 +162,8 @@ describe('POST /projects/:slug/items/:key/pr-links', () => {
     const otherHead = await send(
       'POST',
       seeded.path,
-      { ...seeded.link, headRef: 'feature/someone-else' },
+      // Names the item, but GitHub has another head for the pull request.
+      { ...seeded.link, headRef: `${seeded.link.headRef}-2` },
       { ...options, key },
     );
     expect(otherHead.status).toBe(422);
@@ -216,6 +223,60 @@ describe('POST /projects/:slug/items/:key/pr-links', () => {
       expect(await prLinkedCount(seeded)).toBe(1);
     },
   );
+
+  // #1567: a job links a pull request only to the item its head branch names, open and of the project's repository.
+  it.each<[string, (key: string, number: number) => string]>([
+    ['the task skill’s key form', (key) => `feature/${key.toLowerCase()}-export-csv`],
+    ['an upper-case key', (key) => `fix/${key}`],
+    ['the bare number', (_, number) => `fix/${String(number)}-login`],
+    ['the number with #', (_, number) => `fix/#${String(number)}`],
+  ])('links a head branch in %s', async (_, branch) => {
+    const seeded = await seed(undefined, branch);
+    const response = await send('POST', seeded.path, seeded.link, { job: seeded.dev, github: seeded.github });
+    expect(response.status).toBe(201);
+    expect(await prLinkedCount(seeded)).toBe(1);
+  });
+
+  it.each<[string, (key: string, number: number) => string, string]>([
+    ['another item', (key, number) => `feature/${key.replace(/\d+$/, String(number + 1))}-x`, 'branch-item'],
+    ['another project’s key', (_, number) => `feature/zz-${String(number)}-x`, 'branch-item'],
+    ['no item at all', () => 'feature/login', 'branch-item'],
+    ['a self-update branch', () => 'chore/product-team-0.13.0', 'automation-branch'],
+  ])(
+    'refuses a head branch naming %s with 422 pr-link-invalid on headRef, asking GitHub nothing',
+    async (_, branch, reason) => {
+      const seeded = await seed(undefined, branch);
+      const response = await send('POST', seeded.path, seeded.link, {
+        job: seeded.dev,
+        github: seeded.github,
+      });
+      expect(response.status).toBe(422);
+      expect(await response.json()).toMatchObject({
+        type: expect.stringMatching(/\/pr-link-invalid$/) as unknown,
+        field: 'headRef',
+        reason,
+      });
+      expect(pullRequestReads(seeded.stub)).toHaveLength(0);
+      expect(await prLinkedCount(seeded)).toBe(0);
+    },
+  );
+
+  it.each<[string, Omit<ScriptedPull, 'headRef'>, string, string]>([
+    [
+      'a fork’s head',
+      { headRepository: 'stranger/fork' },
+      'fork',
+      'the pull request’s head is not in this project’s repository',
+    ],
+    ['a merged pull request', { state: 'merged' }, 'not-open', 'pull request 57 is merged'],
+    ['a closed pull request', { state: 'closed' }, 'not-open', 'pull request 57 is closed'],
+  ])('refuses %s with 422 pr-link-invalid on number, writing nothing', async (_, pull, reason, detail) => {
+    const seeded = await seed(undefined, undefined, pull);
+    const response = await send('POST', seeded.path, seeded.link, { job: seeded.dev, github: seeded.github });
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({ field: 'number', reason, detail });
+    expect(await prLinkedCount(seeded)).toBe(0);
+  });
 
   it('leaves exactly one event when two links of the same PR race under different keys', async () => {
     const seeded = await seed();

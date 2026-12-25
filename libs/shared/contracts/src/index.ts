@@ -61,6 +61,7 @@ export * from './lib/tracker/inputs.public';
 export * from './lib/tracker/dto';
 export * from './lib/tracker/sprints';
 export * from './lib/tracker/scrub';
+export * from './lib/tracker/pr-branch';
 export * from './lib/pull-requests';
 export * from './lib/team-config';
 export * from './lib/gate';
