@@ -21,7 +21,7 @@ import { Button, StateBlock } from '@console/shared/ui';
   selector: 'tc-session-expired',
   imports: [Button, StateBlock, TranslocoPipe],
   template: `
-    <main class="tc-session-expired tc-page-grid" data-testid="session-expired">
+    <main class="tc-session-expired" data-testid="session-expired">
       <h1 class="tc-sr-only">{{ 'app.session.expiredTitle' | transloco }}</h1>
       <div class="tc-session-expired__panel" data-testid="session-expired-panel">
         <tc-state-block

@@ -138,6 +138,14 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   catches up and never lifts a pause. Switching it on under `subscription` needs `acceptUnattendedRisk`, judged inside
   the write. The Team settings save switches off an unconsented schedule when the project moves to `subscription`
   (`SchedulesRepo.accessSourceStatements` in its batch). `GET …/schedule` is the account's; `PUT` is the owner's.
+- Stop everything (#1559, migration 0075, `docs/security/1559-stop-everything.md`; `AccountStopsRepo` the only writer
+  of `account_stops`): `POST /api/v1/accounts/:id/stop` and `…/resume {stopId}` (account owner; 404 until slice 2 is
+  complete, option `accountStop` of `createApiApp`). The stop cancels the account's work under way in one batch and holds
+  the rest; the resume closes exactly the stop named, lifts nothing else and wakes the held runs (`account-resume`). Run
+  now, Continue, a routine and a runner check answer 409 `account-stopped` (`accountStopRefusal`). Every statement
+  that hands out a job, starts a run, takes a step or looks for stalled runs carries `accountNotStoppedSql`
+  (`claim-admission.ts`); `account-stop-term.spec.ts` fails without it. A new job write takes the job's hold
+  (`withJobTokenHold`) and gets a case in `account-stop.spec.ts`.
 - Runner checks (#1059, migration 0049, `RunnerChecksRepo` the only reader and writer of `runner_checks`): a check is
   never a job. It is delivered in the claim handler before `jobs.claim`, only to a poll whose body declares the kind
   (`capabilities.checks` stored by `json_set` gates the enqueue alone), as exactly `{check: {id, kind,
@@ -168,8 +176,8 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
 - Files (#1555 slice 1, ADR 0016, threat model `docs/security/1555-file-attachments.md`, migration 0071;
   `AttachmentsRepo` the only reader and writer of `attachments`, `attachment_links`, `attachment_purges`,
   `attachment_usage`, `attachment_job_usage`, `attachment_sweeps`; `attachment_account_bytes` written by 0071's triggers alone): bytes in a private R2 bucket (`FILES?: R2Bucket`, absent → limits
-  `enabled: false`, every other route 503 `attachments-off`; the `wrangler.jsonc` binding is its own PR after the owner's
-  setup, runbook «Switching on files»), key `a/<account>/<id>` built by `attachmentObjectKeyOf`, never sent. Routes
+  `enabled: false`, every other route 503 `attachments-off`; bound on dev alone until the owner
+  picks where stage and production files are stored, runbook «Switching on files»), key `a/<account>/<id>` built by `attachmentObjectKeyOf`, never sent. Routes
   (`routes/attachments.ts`, matrix rows): upload is create (the size reserved in one INSERT against the file, account,
   environment and hourly caps) → `PUT parts/:n` (`application/octet-stream`, exact `Content-Length`, streamed through
   `FixedLengthStream`, never buffered; the one CSRF exception, F10) → complete (R2 complete, 4 KiB `get`, `sniffFile` of

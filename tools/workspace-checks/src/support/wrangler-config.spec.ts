@@ -6,6 +6,7 @@ const VALID = {
   compatibility_date: '2026-08-15',
   vars: { ENVIRONMENT: 'dev' },
   d1_databases: [{ binding: 'DB', database_name: 'team-console-dev', database_id: 'id' }],
+  r2_buckets: [{ binding: 'FILES', bucket_name: 'team-console-files-dev' }],
 };
 
 describe('readWorkerConfig', () => {
@@ -73,6 +74,8 @@ describe('isWranglerEnvConfig', () => {
     ['an array', [VALID]],
     ['no name', { ...VALID, name: undefined }],
     ['vars as an array', { ...VALID, vars: [] }],
+    ['no r2_buckets', { ...VALID, r2_buckets: undefined }],
+    ['a bucket without a name', { ...VALID, r2_buckets: [{ binding: 'FILES' }] }],
     ['no d1_databases', { ...VALID, d1_databases: undefined }],
     ['a database without an id', { ...VALID, d1_databases: [{ binding: 'DB', database_name: 'x' }] }],
     [

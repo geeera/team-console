@@ -84,6 +84,10 @@ async function fire(
     case 'orchestration-active':
     case 'job-exists':
       return { outcome: 'run-active', runId: null };
+    // A pause or a stop of the account's work committed after `skipReasonOf` read them.
+    case 'team-paused':
+    case 'account-stopped':
+      return { outcome: 'paused', runId: null };
     case 'access-source-hosted':
       return { outcome: 'access-source-hosted', runId: null };
   }

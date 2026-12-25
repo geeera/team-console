@@ -1760,8 +1760,11 @@
       "loading": "Loading status…",
       "errT": "Couldn’t load the status",
       "errB": "GitHub didn’t answer. Commands are off until the status is known — otherwise you might, say, pause a project that is already paused.",
+      "logAmbiguous": "The project has several run logs, so the console can’t tell which one counts. Pin one as team.run_log_issue in .product-team/project.yml. Until then Pause and Run now are off.",
+      "logUntrusted": "The pinned run log wasn’t opened by the team or by the repository owner, so the console doesn’t use it. Pin the team’s own log as team.run_log_issue in .product-team/project.yml. Until then Pause and Run now are off.",
       "noLog": "The team hasn’t opened its run log yet, so there is nothing to pause or start. It appears after the first scheduled run.",
       "offline": "You’re offline. Status as of {{time}}. Commands work only online.",
+      "nopermResume": "GitHub isn’t connected: the sprint commands, batch approval and requests to the PM are off. Resume works.",
       "noperm": "GitHub isn’t connected: Pause, Resume, the sprint commands, batch approval and requests to the PM are off. Run now still works.",
       "sprint": "Sprint",
       "sprintVal": "{{sprint}} · demo {{date}}",
@@ -1822,6 +1825,7 @@
     "why": {
       "offline": "Offline",
       "noperm": "Connect GitHub first",
+      "runLog": "The run log can’t be used",
       "paused": "Resume development first",
       "notoken": "Not set up: this routine has no trigger token",
       "status": "Status not loaded",
@@ -2628,7 +2632,7 @@
       "lineMeta": "The developer is writing tests for #412",
       "open": "Open",
       "pageTitle": "All projects",
-      "pageNote": "In the Pult look the page sits on a grid; the Classic look has none. The monitor is the dark screen in both.",
+      "pageNote": "The page is plain in both looks. The monitor is the dark screen in both.",
       "plainNote": "A plain monitor: only its words in the Classic look, a dark line in the Pult look."
     },
     "numberInput": {
@@ -4659,6 +4663,14 @@
         }
       },
       "reasonsChanged": "The list of what's missing changed."
+    },
+    "summary": {
+      "title": "What changes for you",
+      "source": "In the PR author’s words",
+      "missing": "The author didn’t describe what changes for you.",
+      "cut": "The text is longer than 1,000 characters; this is the beginning.",
+      "failed": "Couldn’t read the author’s text. This doesn’t affect merging.",
+      "loading": "Loading the author’s text"
     }
   },
   "schedule": {

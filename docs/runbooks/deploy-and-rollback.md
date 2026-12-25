@@ -364,19 +364,30 @@ same way, without the settings link (the client does not know the installation t
 
 Files stay off (`GET …/attachments/limits` answers `enabled: false`, every other file route 503 `attachments-off`) until the
 api Worker has a `FILES` binding. The binding comes last, in its own pull request, because a deploy that names a bucket
-that does not exist fails. Owner steps, in order, on the Cloudflare dashboard (an agent creates no cloud resource):
+that does not exist fails. Creating a bucket and widening the token are the owner's decisions: an agent does either only
+when the owner asks for it.
+
+**Where it stands (2026-12-25):** R2 is on, and the deploy token may read R2 (step 3). The three buckets were created by an
+agent at the owner's request, private and empty, without a chosen location; Cloudflare put them in eastern North America
+(ENAM). Only dev is bound. Stage and production stay off until the owner decides where their files are stored (step 2).
 
 1. **Enable R2** on the account (Storage & databases › R2). R2 asks for a payment method; usage inside the free allowance
    (10 GB stored, 1 million writes, 10 million reads a month) costs nothing, and the console's caps keep the three
    environments at 9 GB.
 2. **Create three private buckets**: `team-console-files-dev`, `team-console-files-stage`,
    `team-console-files-production`. No public access, no custom domain, no `r2.dev` URL, no CORS rule, no S3 API token:
-   only the Worker reads them, through the binding.
+   only the Worker reads them, through the binding. **Choose where the files are stored now: a bucket's location and
+   jurisdiction cannot be changed afterwards.** Without a choice Cloudflare takes the region nearest to whoever creates
+   the bucket. A location hint (`weur`, `eeur`) is a best effort and is honoured only the first time a bucket name is
+   used, so deleting a bucket and creating it again under the same name does not move it. A jurisdiction (`eu`)
+   guarantees that files are stored and processed there, and the binding must then name it too (step 4).
 3. **Let the deploy token bind R2**: the API token behind `deploy.yml` needs *Workers R2 Storage: Read* (Edit only if a
    deploy refuses with Read). The token stays a GitHub Environment secret; nothing else changes.
 4. **Ask for the binding pull request**: it adds an `r2_buckets` entry `{ binding: "FILES", bucket_name:
-   "team-console-files-<env>" }` to each `env.*` block of `apps/api/wrangler.jsonc`. It goes through the usual gate and
-   reaches dev, then stage, then production with the normal promotions.
+   "team-console-files-<env>" }` to that environment's `env.*` block of `apps/api/wrangler.jsonc`, with `jurisdiction:
+   "eu"` as well for a bucket created in that jurisdiction; without it the deploy does not find the bucket.
+   `tools/workspace-checks/src/worker-config.spec.ts` says which environments have one, so it changes in the same
+   pull request.
 
 Check after each deploy: `GET /api/v1/projects/<slug>/attachments/limits` as the owner answers `enabled: true` with the
 environment's limits. The daily R2 budgets (`attachments-budget`) and the Cron's purge alarm (an `error` log line,

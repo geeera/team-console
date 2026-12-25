@@ -56,6 +56,7 @@ import { jsonBody } from '../json-body';
 import { canManageProject, trackerProjectOf } from '../projects/lookup';
 import { trackerWriteRefusal } from '../tracker/context';
 import { PAGE_MAX, SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
+import { accountStopRefusal } from './accounts';
 
 type Context = WorkerContext<ApiEnv>;
 
@@ -267,6 +268,10 @@ export function createJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<ApiEnv>> 
           detail: 'The team configuration has this role switched off',
           extensions: { role },
         });
+      }
+      const stopped = await accountStopRefusal(c, row.account_id);
+      if (stopped !== null) {
+        return stopped;
       }
       const now = new Date();
       const at = now.toISOString();

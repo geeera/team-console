@@ -32,7 +32,7 @@ const styles = `
 `;
 
 const screen = `
-  <main class="page tc-page-grid">
+  <main class="page">
     <h1 class="page__title">{{ 'stories.monitor.pageTitle' | transloco }}</h1>
     <section tc-monitor class="hero" aria-labelledby="monitor-hero">
       <h2 class="hero__title" id="monitor-hero"><tc-live-dot />{{ 'stories.monitor.heroTitle' | transloco }}</h2>

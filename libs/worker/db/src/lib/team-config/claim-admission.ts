@@ -69,6 +69,15 @@ export interface RoleAdmissionOptions {
 export const ROLE_ADMITTED_SQL = roleAdmittedSql('?8', '?9', { countDispatched: true });
 
 /**
+ * The account `accountId` (an SQL expression) has no open stop (#1559, "Stop everything", migration 0075). The one term
+ * of every statement that hands out a job or starts a run's step, so a stop holds them all in their own write;
+ * `tools/workspace-checks` `account-stop-term.spec.ts` fails on such a statement without it.
+ */
+export function accountNotStoppedSql(accountId: string): string {
+  return `NOT EXISTS (SELECT 1 FROM account_stops st WHERE st.account_id = ${accountId} AND st.resumed_at IS NULL)`;
+}
+
+/**
  * The budget stop's term on the candidate `j` (#684, ADR 0009 d.6, threat model C12 row 5), with `tc` LEFT JOINed as
  * for `roleAdmittedSql`: a project whose spend in the UTC month of `now` (an ISO instant ending in `Z`) reached its
  * `budget.monthly_usd` is not admitted, unless the owner waived the budget for that month ("Resume this month"). Judged

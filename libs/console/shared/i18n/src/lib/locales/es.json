@@ -1760,8 +1760,11 @@
       "loading": "Cargando estado…",
       "errT": "No se pudo cargar el estado",
       "errB": "GitHub no respondió. Mientras se desconozca el estado, los comandos están desactivados: no se sabe, por ejemplo, si el proyecto está en pausa.",
+      "logAmbiguous": "El proyecto tiene varios registros de ejecuciones y la consola no sabe cuál es el válido. Indique uno como team.run_log_issue en .product-team/project.yml. Hasta entonces, la pausa y «Ejecutar ahora» están desactivadas.",
+      "logUntrusted": "El registro de ejecuciones indicado no lo creó el equipo ni el propietario del repositorio, así que la consola no lo usa. Indique el registro del equipo como team.run_log_issue en .product-team/project.yml. Hasta entonces, la pausa y «Ejecutar ahora» están desactivadas.",
       "noLog": "El equipo aún no ha creado el registro de ejecuciones, así que no hay nada que pausar ni ejecutar. Aparecerá tras la primera ejecución programada.",
       "offline": "Sin conexión. Estado a las {{time}}. Los comandos solo funcionan con conexión.",
+      "nopermResume": "GitHub no está conectado: los comandos del sprint, la aprobación por lotes y las peticiones al PM están desactivados. La reanudación funciona.",
       "noperm": "GitHub no está conectado: pausa, reanudación, comandos del sprint, aprobación por lotes y peticiones al PM están desactivados. «Ejecutar ahora» funciona.",
       "sprint": "Sprint",
       "sprintVal": "{{sprint}} · demo {{date}}",
@@ -1822,6 +1825,7 @@
     "why": {
       "offline": "Sin conexión",
       "noperm": "Conecte primero GitHub",
+      "runLog": "No se puede usar el registro de ejecuciones",
       "paused": "Reanude primero el desarrollo",
       "notoken": "Sin configurar: esta rutina no tiene token de ejecución",
       "status": "Estado sin cargar",
@@ -2628,7 +2632,7 @@
       "lineMeta": "El desarrollador está escribiendo pruebas para #412",
       "open": "Abrir",
       "pageTitle": "Todos los proyectos",
-      "pageNote": "En la vista Pult la página tiene una cuadrícula; en la Clásica no. El monitor es la pantalla oscura en ambas.",
+      "pageNote": "La página es lisa en ambas vistas. El monitor es la pantalla oscura en ambas.",
       "plainNote": "Un monitor sencillo: solo el texto en la vista Clásica, una línea oscura en la vista Pult."
     },
     "numberInput": {
@@ -4659,6 +4663,14 @@
         }
       },
       "reasonsChanged": "La lista de lo que falta ha cambiado."
+    },
+    "summary": {
+      "title": "Qué cambia para usted",
+      "source": "Según el autor del PR",
+      "missing": "El autor no describió qué cambia para usted.",
+      "cut": "El texto supera los 1.000 caracteres; se muestra el comienzo.",
+      "failed": "No se pudo leer el texto del autor. Esto no afecta a la fusión.",
+      "loading": "Cargando el texto del autor"
     }
   },
   "schedule": {

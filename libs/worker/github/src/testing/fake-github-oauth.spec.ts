@@ -20,6 +20,20 @@ describe('FakeGitHubOAuth pulls', () => {
     expect(await response.json()).toEqual([{ number: 177, state: 'open' }]);
   });
 
+  it('serves one seeded pull request by its number, and 404 for another (#1556)', async () => {
+    const server = fake();
+    server.seedPulls('geeera/team-console', [{ number: 177, state: 'open', body: '## For the owner\nx' }]);
+    const one = await server.fetch('https://api.github.com/repos/geeera/team-console/pulls/177', {
+      method: 'GET',
+    });
+    expect(one.status).toBe(200);
+    expect(await one.json()).toEqual({ number: 177, state: 'open', body: '## For the owner\nx' });
+    expect(
+      (await server.fetch('https://api.github.com/repos/geeera/team-console/pulls/178', { method: 'GET' }))
+        .status,
+    ).toBe(404);
+  });
+
   it('answers 404 again after clearPulls, whatever the repository case', async () => {
     const server = fake();
     server.seedPulls('geeera/team-console', [{ number: 177, state: 'open' }]);

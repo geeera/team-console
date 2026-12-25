@@ -169,7 +169,8 @@ $0 a month inside R2's free allowance (10 GB, 1 million writes, 10 million reads
 2027). No paid Workers plan is needed. Before the feature can be switched on, the owner:
 
 1. enables R2 on the Cloudflare account;
-2. creates three private buckets: `team-console-files-dev`, `team-console-files-stage`, `team-console-files-production`;
+2. creates three private buckets: `team-console-files-dev`, `team-console-files-stage`, `team-console-files-production`,
+   choosing each one's location or jurisdiction then, because neither can be changed later;
 3. makes sure the deploy token may bind R2 (Workers R2 Storage: Read, or Edit if the deploy refuses).
 
 The binding is added to `wrangler.jsonc` in its own small pull request after the bucket exists, because a deploy that names a
@@ -256,3 +257,12 @@ Nothing here loosens an access, budget or content rule; each point is a detail t
 - **A `chat` job links nothing yet.** #1553 refuses a `chat` job every write but its replies and chat actions (403 `chat-kind`), and no other job
   reads a file linked only to the chat, so the PM cannot carry a chat file to a task (decision 5) until the chat's later
   slices decide that write. The link rule stays as written for that day.
+
+## Amendment (2026-12-25, #1555): dev first, and where files are stored
+
+The owner enabled R2, let the deploy token read it, and asked for the three buckets; an agent created them, private and
+empty. No location was chosen, so Cloudflare placed them in eastern North America (ENAM), and a bucket's location or
+jurisdiction is fixed at creation. Therefore only dev is bound to its bucket, `team-console-files-dev`. Stage and production
+stay without the binding, with files off, until the owner decides where their files are stored. The recommendation is new
+buckets in the `eu` jurisdiction, which guarantees storage and processing in the EU; a location hint is only a best effort.
+Their binding then carries `jurisdiction: "eu"`. Steps: runbook «Switching on files».

@@ -108,14 +108,6 @@ describe.each(SCHEMES)('«Пульт» skin — contrast in %s', (_scheme, token
     },
   );
 
-  // #1180: the page grid is a layer behind text, so every text reads on its line colour as well as on the page.
-  it.each([...TEXTS, ...ROLES.map((role) => `role-${role}`)])(
-    '--%s reads at 4.5:1 on a grid line',
-    (text) => {
-      expect(contrast(hex(tokens, text), hex(tokens, 'pult-grid'))).toBeGreaterThanOrEqual(4.5);
-    },
-  );
-
   it.each(FILLS)('--%s reads at 4.5:1 on its soft fill --%s', (text, fill) => {
     expect(contrast(hex(tokens, text), hex(tokens, fill))).toBeGreaterThanOrEqual(4.5);
   });
@@ -136,16 +128,15 @@ describe.each(SCHEMES)('«Пульт» skin — contrast in %s', (_scheme, token
   });
 });
 
-// The Monitor (#1180) is ink in every skin: `tc-night` text over its grid line (`--night-border`) and its ground.
+// The Monitor (#1180) is ink in every skin: `tc-night` text over its ground and its surface.
 describe('Monitor — contrast on the ink screen', () => {
   const MONITOR_TEXTS = ['night-text', 'night-text-2', ...ROLES.map((role) => `night-${role}`)];
-  it.each(
-    MONITOR_TEXTS.flatMap((text) =>
-      ['night-bg', 'night-surface', 'night-border'].map((on) => [text, on] as const),
-    ),
-  )('--%s reads at 4.5:1 on --%s', (text, on) => {
-    expect(contrast(hex(root, text), hex(root, on))).toBeGreaterThanOrEqual(4.5);
-  });
+  it.each(MONITOR_TEXTS.flatMap((text) => ['night-bg', 'night-surface'].map((on) => [text, on] as const)))(
+    '--%s reads at 4.5:1 on --%s',
+    (text, on) => {
+      expect(contrast(hex(root, text), hex(root, on))).toBeGreaterThanOrEqual(4.5);
+    },
+  );
 });
 
 /** The Monitor's colour field (`monitor.css` `:host::before`): its hues and the opacity they are painted at. */
