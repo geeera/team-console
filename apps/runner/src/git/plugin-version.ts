@@ -1,4 +1,5 @@
 import { compareRunnerVersions } from '@shared/contracts';
+import { LaunchRefusal } from '../jobs/refusal';
 import { runGit, type GitRunner } from './git';
 import { PLUGIN_PATH_IN_REPO, type PluginSource } from './workspace';
 
@@ -11,6 +12,9 @@ import { PLUGIN_PATH_IN_REPO, type PluginSource } from './workspace';
  * was taken from (`PluginSource.commit`), and only when the job's clone holds that same plugin tree and skill file,
  * unchanged on disk. The turn runs the clone's scripts and reads the clone's skill, so a clone that differs from the
  * copy counts as too old. Both hold regular files only, as every release of the plugin does.
+ *
+ * A kind's `minPlugin` (#1567) is judged the same way, but refuses the job: its command list names the plugin's scripts
+ * as one release spells them.
  *
  * A version number proves nothing about who wrote the plugin: a repository can claim any version. This holds an old
  * plugin back; it is no defence against a hostile repository.
@@ -29,8 +33,8 @@ const REGULAR_FILE = /^(?:100644|100755) blob /;
 // `<mode> <type> <id> <size>\t<path>` of `git ls-tree --long`, for a regular file.
 const LS_TREE_LONG = /^(?:100644|100755) blob ([0-9a-f]{40,64}) +(\d+)\t/;
 
-/** Why `chat act` is held back: enums only, for the job's notice. */
-export type ChatActWithheld =
+/** Why the plugin does not pass: enums only, for the job's notice and its refusal. */
+export type PluginProblem =
   | 'manifest-missing'
   | 'manifest-too-large'
   | 'manifest-invalid'
@@ -40,10 +44,10 @@ export type ChatActWithheld =
   | 'clone-differs'
   | 'unreadable';
 
-export type ChatActDecision =
-  { readonly allowed: true } | { readonly allowed: false; readonly reason: ChatActWithheld };
+export type PluginDecision =
+  { readonly allowed: true } | { readonly allowed: false; readonly reason: PluginProblem };
 
-export interface ChatActInput {
+export interface PluginCheckInput {
   /** The project's bare mirror, read with the runner's git. */
   readonly mirror: string;
   /** What `vendorPluginSource` extracted: the commit and the plugin tree of the read-only copy. */
@@ -76,9 +80,9 @@ export function manifestVersionOf(text: string): string | 'manifest-invalid' {
   return typeof version === 'string' ? version : 'manifest-invalid';
 }
 
-/** Whether a plugin version allows `chat act`: SemVer at or after `CHAT_ACT_SINCE`; a pre-release of it does not. */
-export function versionDecisionOf(version: string): ChatActDecision {
-  const order = compareRunnerVersions(version, CHAT_ACT_SINCE);
+/** Whether a plugin version is enough: SemVer at or after `minimum`; a pre-release of it is not. */
+export function versionDecisionOf(version: string, minimum: string): PluginDecision {
+  const order = compareRunnerVersions(version, minimum);
   if (order === null) {
     return { allowed: false, reason: 'version-not-semver' };
   }
@@ -112,13 +116,13 @@ const isSkillEntry = (entry: string, skillPath: string): boolean => {
   return tab !== -1 && entry.slice(tab + 1) === skillPath;
 };
 
-/** Whether the copy's commit holds the plugin tree and the skill, as regular files only. */
+/** Whether the copy's commit holds both the plugin tree and the skill, as regular files only. */
 async function holdsRegularFilesOnly({
   mirror,
   source,
   skillPath,
   runnerEnv,
-}: ChatActInput): Promise<boolean> {
+}: PluginCheckInput): Promise<boolean> {
   const entries = await treeEntriesOf(
     runGit,
     ['--git-dir', mirror],
@@ -134,7 +138,7 @@ async function holdsRegularFilesOnly({
 }
 
 /** Whether the clone holds, committed and unchanged on disk, the plugin tree and the skill file of the copy. */
-async function cloneMatches(input: ChatActInput): Promise<boolean> {
+async function cloneMatches(input: PluginCheckInput): Promise<boolean> {
   const git = input.jobGit ?? runGit;
   const { mirror, clone, source, skillPath, runnerEnv, jobEnv } = input;
   const revParse = ['rev-parse', '--verify', '--end-of-options'];
@@ -172,7 +176,7 @@ async function cloneMatches(input: ChatActInput): Promise<boolean> {
 }
 
 /** The `MANIFEST.json` version of the copy's commit, read as a bounded git object, or why there is none. */
-async function copyVersionOf(input: ChatActInput): Promise<string> {
+async function copyVersionOf(input: PluginCheckInput): Promise<string> {
   const listing = await runGit(
     ['--git-dir', input.mirror, 'ls-tree', '--long', input.source.commit, '--', MANIFEST_PATH],
     input.runnerEnv,
@@ -197,14 +201,14 @@ const READ_PROBLEMS: ReadonlySet<string> = new Set([
   'manifest-too-large',
 ]);
 
-/** Whether this `chat` job may run `chat act`. Every failure to read or to match holds it back; none throws. */
-export async function chatActDecisionOf(input: ChatActInput): Promise<ChatActDecision> {
+/** Whether the plugin the job runs is `minimum` or later. Every failure to read or to match says no; none throws. */
+async function pluginDecisionOf(input: PluginCheckInput, minimum: string): Promise<PluginDecision> {
   try {
     const version = await copyVersionOf(input);
     if (READ_PROBLEMS.has(version)) {
-      return { allowed: false, reason: version as ChatActWithheld };
+      return { allowed: false, reason: version as PluginProblem };
     }
-    const decision = versionDecisionOf(version);
+    const decision = versionDecisionOf(version, minimum);
     if (!decision.allowed) {
       return decision;
     }
@@ -215,5 +219,21 @@ export async function chatActDecisionOf(input: ChatActInput): Promise<ChatActDec
   } catch (error) {
     input.log?.(`plugin version check failed: ${error instanceof Error ? error.name : 'unknown error'}`);
     return { allowed: false, reason: 'unreadable' };
+  }
+}
+
+/** Whether this `chat` job may run `chat act`. */
+export async function chatActDecisionOf(input: PluginCheckInput): Promise<PluginDecision> {
+  return await pluginDecisionOf(input, CHAT_ACT_SINCE);
+}
+
+/** Refuses a job whose kind needs a later plugin than the one it would run (`KindLaunch.minPlugin`). */
+export async function assertPluginAtLeast(input: PluginCheckInput, minimum: string): Promise<void> {
+  const decision = await pluginDecisionOf(input, minimum);
+  if (!decision.allowed) {
+    throw new LaunchRefusal(
+      'plugin-too-old',
+      `the project's plugin did not pass the version check (${decision.reason}); this kind needs the product-team plugin ${minimum} or later, the release its command list names`,
+    );
   }
 }

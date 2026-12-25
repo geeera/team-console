@@ -1,4 +1,5 @@
 import { JOB_USER } from '../backends/user';
+import { claudeVersionOf } from '../jobs/run-check';
 import type { RunnerToolchain } from '../config/config';
 import type { Exec } from '../host/exec';
 import type { PathFacts } from '../install/install';
@@ -83,9 +84,12 @@ async function walkUp(
   }
 }
 
-/** Whether `_tcjob` can run `path --version` with nothing of root's environment. */
-export async function runsAsJobUser(host: ToolchainHost, path: string): Promise<boolean> {
-  const { code } = await host.exec(SUDO, [
+/** `path --version` as `_tcjob`, with nothing of root's environment. */
+async function versionAsJobUser(
+  host: ToolchainHost,
+  path: string,
+): Promise<{ code: number | null; stdout: string }> {
+  return await host.exec(SUDO, [
     '-n',
     '-u',
     JOB_USER,
@@ -97,7 +101,17 @@ export async function runsAsJobUser(host: ToolchainHost, path: string): Promise<
     path,
     '--version',
   ]);
-  return code === 0;
+}
+
+/** Whether `_tcjob` can run `path --version` with nothing of root's environment. */
+export async function runsAsJobUser(host: ToolchainHost, path: string): Promise<boolean> {
+  return (await versionAsJobUser(host, path)).code === 0;
+}
+
+/** The Claude CLI's version as `_tcjob` finds it at `path`, or `null` when it does not run or prints none. */
+export async function claudeVersionAsJobUser(host: ToolchainHost, path: string): Promise<string | null> {
+  const { code, stdout } = await versionAsJobUser(host, path);
+  return code === 0 ? claudeVersionOf(stdout) : null;
 }
 
 /** Judges one candidate; `null` when it does not exist (not a refusal: most candidates are simply absent). */

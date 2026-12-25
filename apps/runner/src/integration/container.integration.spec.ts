@@ -8,6 +8,7 @@ import { CHECK_ID, JOB_ID, jobFixture, sentinels } from '../testing/fake-console
 import { SCENARIO, makeRunnerHome, recordingConsole, runnerConfigFor } from '../testing/job-fixture';
 import { runCheck } from '../jobs/run-check';
 import { runJob, type JobRunDeps } from '../jobs/run-job';
+import { specLaunchControls } from '../testing/launch-controls';
 
 /**
  * Plant-then-verify on the `container` backend against a real Docker daemon (architect note on #468, decision 13;
@@ -60,6 +61,7 @@ describe.skipIf(IMAGE === undefined || IMAGE === '')('integration: container bac
       shutdown: new AbortController().signal,
       limitStreak: 0,
       flushMs: 20,
+      launchControls: specLaunchControls(fixture.root),
     };
   }
 
@@ -184,11 +186,11 @@ describe.skipIf(IMAGE === undefined || IMAGE === '')('integration: container bac
         shutdown: new AbortController().signal,
       },
     );
-    expect(report).toMatchObject({ result: 'passed', claudeVersion: '2.1.3' });
+    expect(report).toMatchObject({ result: 'passed', claudeVersion: '2.1.325' });
     expect(client.checksFinished).toEqual([
       {
         checkId: CHECK_ID,
-        input: { result: 'passed', claudeVersion: '2.1.3', durationMs: expect.any(Number) },
+        input: { result: 'passed', claudeVersion: '2.1.325', durationMs: expect.any(Number) },
       },
     ]);
     expect(JSON.stringify({ logs, finished: client.checksFinished })).not.toContain(sentinels.anthropicKey);

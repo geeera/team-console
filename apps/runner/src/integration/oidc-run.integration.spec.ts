@@ -31,6 +31,7 @@ import { basicAuthorizationOf, startGitHttpServer, type GitHttpServer } from '..
 import { CLAUDE_FAKE, SCENARIO } from '../testing/job-fixture';
 import { bundleOptions } from '../../build.mjs';
 import { startLocalStack, type LocalStack } from '../testing/local-stack';
+import { specLaunchControls } from '../testing/launch-controls';
 
 /**
  * #669's integration (acceptance criterion 8; the harness of #668's PR #693): the api Worker on a fresh local D1 with
@@ -134,6 +135,7 @@ describe('integration: run-once --oidc against the local stack', () => {
         audience: AUDIENCE,
       }),
       homeDir: runnerTemp,
+      launchControls: specLaunchControls(runnerTemp),
       host: { os: 'linux', arch: 'x64', hostname: 'fv-az123-456' },
       fetch: (url, init) => fetch(url, init),
       stdout: (line) => runOut.push(line),
@@ -468,10 +470,13 @@ describe('integration: run-once --oidc against the local stack', () => {
     ]);
     const done = await readBack(jobId);
     show('template', done.job, done.events);
+    // The built bundle runs with the runner's own launch controls, which read the host's managed folder and launch no
+    // slot-dev job (#1567): the exchange, the supervision and the finish are what this test is about, so the refusal is
+    // the finish it reads back.
     expect(done.job).toMatchObject({
-      state: 'finished',
+      state: 'failed',
       dispatch: 'actions',
-      result: { summary: 'Done: nothing to do' },
+      result: { summary: 'Launch refused: the runner does not run slot-dev jobs: the kind is not supported' },
     });
     expect(tokens.audiences.at(-1)).toBe(AUDIENCE);
     if (process.platform === 'linux') {

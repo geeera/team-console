@@ -14,7 +14,8 @@ import {
 } from '../testing/chat-skill-commands';
 import { runScriptedBash, SETTINGS } from '../testing/cli-standin';
 import { claudeLaunchArgv, EMPTY_MCP_CONFIG, SUBAGENT_TOOLS } from './launch-argv';
-import { kindLaunchOf, toolControlsOf } from './prompts';
+import { listedLaunchOf } from './listed-launch';
+import { toolControlsOf } from './prompts';
 
 const argv = claudeLaunchArgv({ prompt: 'P', model: 'm', settingsPath: '/s.json' });
 
@@ -317,8 +318,8 @@ describe.skipIf(!hasClaude)('the subagent tool with the real CLI (#1039)', () =>
  */
 describe.skipIf(!hasClaude)('the chat allow-list with the real CLI (#1553)', () => {
   const SCRIPTS = '.claude/product-team/scripts';
-  const controls = toolControlsOf(kindLaunchOf('chat'));
-  const allowed = controls.allowedCommands ?? [];
+  const controls = toolControlsOf(listedLaunchOf('chat'));
+  const allowed = controls.allowedCommands;
   const argv = claudeLaunchArgv({
     prompt: 'go',
     model: 'claude-haiku-4-5',
