@@ -39,7 +39,6 @@
 }
 
 :host(.tc-time-field--invalid) .tc-time-field__input {
-  --field-focus-edge: var(--danger-text);
   border-color: var(--danger-text);
 }
 

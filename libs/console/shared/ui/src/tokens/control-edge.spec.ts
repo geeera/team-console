@@ -62,5 +62,7 @@ describe('the focus of text inputs', () => {
 
   it.each(CONTROL_BOXES)('%s draws no focus of its own for %s', (file) => {
     expect(read(file)).not.toMatch(/box-shadow:[^;]*var\(--focus\)/);
+    // The red edge of an invalid input is one rule in controls.css too, so no component can miss it.
+    expect(read(file)).not.toMatch(/--field-focus-edge:/);
   });
 });

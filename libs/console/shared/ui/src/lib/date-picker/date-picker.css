@@ -31,7 +31,6 @@
 }
 
 .tc-date-picker__input[aria-invalid='true'] {
-  --field-focus-edge: var(--danger-text);
   border-color: var(--danger-text);
 }
 

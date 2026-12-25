@@ -28,7 +28,6 @@
   padding: 0;
   border: 0;
   background: none;
-  outline: none;
   resize: vertical;
   font-family: var(--font-display);
   font-size: var(--fs-input);

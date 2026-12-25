@@ -51,7 +51,6 @@
 }
 
 .tc-select__trigger[aria-invalid='true'] {
-  --field-focus-edge: var(--danger-text);
   border-color: var(--danger-text);
 }
 

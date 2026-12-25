@@ -21,7 +21,6 @@
 }
 
 .composer__box--invalid {
-  --field-focus-edge: var(--danger);
   border-color: var(--danger);
 }
 
@@ -33,7 +32,6 @@
   padding: var(--space-2) 0;
   border: 0;
   background: none;
-  outline: none;
   resize: none;
   font-family: var(--font-body);
   font-size: var(--fs-input);

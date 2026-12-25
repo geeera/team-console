@@ -16,7 +16,6 @@
 }
 
 :host(.tc-number-input--invalid) .tc-number-input__group {
-  --field-focus-edge: var(--danger-text);
   border-color: var(--danger-text);
 }
 
@@ -32,7 +31,6 @@
   font-size: var(--fs-input);
   line-height: var(--lh-snug);
   font-variant-numeric: tabular-nums;
-  outline: none;
 }
 
 .tc-number-input__input::placeholder {

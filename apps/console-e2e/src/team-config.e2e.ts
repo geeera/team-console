@@ -4,7 +4,7 @@ import { expect, expectAccessible, requireLocalStack, test } from './support/fix
 import { ru } from './support/i18n';
 import { apiClient, seed, type Stack } from './support/stack';
 import { tabTo } from './support/keyboard';
-import { expectAccessibleInPult, startOnPaperDesk } from './support/skin';
+import { expectAccessibleInPult, startOnPaperDesk, tokenColorOf } from './support/skin';
 import { meetsMinTap } from './support/tap-target';
 import { switchToConsoleTracker } from './support/tracker-seed';
 import { rewriteJson } from './support/route-body';
@@ -504,6 +504,12 @@ test('a number left invalid keeps its text and error and blocks the review until
     await expect(budget).toHaveValue('abc');
     await expect(budget).toHaveAttribute('aria-invalid', 'true');
     await expect(errorOf('budget.monthly_usd')).toBeVisible();
+    // The box draws the edge, red for its invalid input (#1642).
+    await budget.focus();
+    await expect(page.locator('.tc-field-edge', { has: budget })).toHaveCSS(
+      'outline-color',
+      await tokenColorOf(page, 'var(--danger-text)'),
+    );
     await expectAccessible(page, 'Settings › Team, two numbers left invalid');
 
     // Fixed one by one: the review stays blocked until the last one is right, then goes.

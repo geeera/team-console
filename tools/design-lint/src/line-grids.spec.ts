@@ -52,6 +52,7 @@ b { background: linear-gradient(90deg, var(--border) 2px, transparent 3px); }`;
 
   it('passes a colour that fades out over a longer way', () => {
     expect(findLineGrids('a { background: linear-gradient(var(--bg) 2px, transparent 40px); }')).toEqual([]);
+    expect(findLineGrids('a { background: linear-gradient(transparent 0px, var(--bg) 8px); }')).toEqual([]);
   });
 
   it('passes a gradient in a comment', () => {

@@ -34,7 +34,6 @@
   font: inherit;
   font-size: var(--fs-input);
   line-height: var(--lh-snug);
-  outline: none;
 }
 
 .tc-search-field__input::placeholder {

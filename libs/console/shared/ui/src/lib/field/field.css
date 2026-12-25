@@ -41,7 +41,6 @@
 }
 
 :host(.tc-field--invalid) .tc-field__control ::ng-deep .tc-input {
-  --field-focus-edge: var(--danger-text);
   border-color: var(--danger-text);
 }
 

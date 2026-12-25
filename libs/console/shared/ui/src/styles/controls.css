@@ -169,12 +169,16 @@
 /*
  * The one focus of every text input (#1642): the edge turns ink and two hairlines thick. It is an outline pulled over
  * the box's own border, so nothing moves or glows, no child covers it, and forced colours keep it. The kit's inputs, the
- * composer and the comment box put `tc-field-edge` on the element that draws the box; an invalid one sets
- * `--field-focus-edge` to its danger colour.
+ * composer and the comment box put `tc-field-edge` on the element that draws the box.
  */
 :is(.tc-input, .tc-field-edge):focus-within {
   outline: var(--focus-w) solid var(--field-focus-edge);
   outline-offset: calc(var(--focus-w) * -1);
+}
+
+/* The focused edge covers the box's red border, so an invalid input takes a red one, whoever draws the box. */
+:is(.tc-input, .tc-field-edge):is([aria-invalid='true'], :has([aria-invalid='true'])) {
+  --field-focus-edge: var(--danger-text);
 }
 
 /* The input inside a box that carries the edge draws none of its own. */

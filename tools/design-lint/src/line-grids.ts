@@ -17,8 +17,8 @@ const STRAIGHT = String.raw`(?:(?:-?(?:0|90|180|270)deg|0|to\s+(?:top|right|bott
 const CLEAR = String.raw`(?:transparent|#0000(?:0000)?|rgba?\(\s*0[\s,]+0[\s,]+0\s*[,/]\s*0\s*\))`;
 const GRADIENT = String.raw`(?<![\w-])(?:repeating-)?linear-gradient\(\s*${STRAIGHT}`;
 
-/** The end of a line's edge: the same place, or a few pixels on for a soft edge. A longer way to nothing is a fade. */
-const EDGE = String.raw`(?:0|\1|\d(?:\.\d+)?px)(?![\w.])`;
+/** The end of a line's edge: the same place, or at most 3 px on for a soft edge. A longer way is a fade. */
+const EDGE = String.raw`(?:0|\1|[1-3](?:\.\d+)?px)(?![\w.])`;
 
 /** The line first, then nothing; and the same drawn the other way round. */
 const LINE_GRIDS = [
@@ -27,7 +27,7 @@ const LINE_GRIDS = [
     'gi',
   ),
   new RegExp(
-    String.raw`${GRADIENT}${CLEAR}\s+(?:0(?:px)?\s+)?(\d*\.?\d+(?:px|r?em)|var\([\w-]+\)|calc\((?:[^()]|\([^()]*\))*\))\s*,\s*(?!${CLEAR})${COLOUR}\s+${EDGE}`,
+    String.raw`${GRADIENT}${CLEAR}\s+(?:0(?:px)?\s+)?((?!0(?:px|r?em))\d*\.?\d+(?:px|r?em)|var\([\w-]+\)|calc\((?:[^()]|\([^()]*\))*\))\s*,\s*(?!${CLEAR})${COLOUR}\s+${EDGE}`,
     'gi',
   ),
 ];
