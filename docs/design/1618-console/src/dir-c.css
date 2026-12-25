@@ -414,3 +414,5 @@ button.tr:hover { background: var(--pane-2); } .tr[aria-current] { background: v
   .app { --col-l: 272px; --col-r: 292px; }
   .ax-x { display: none; } .tr { grid-template-columns: 20px 44px minmax(120px, 1fr) minmax(0, auto) 20px; } .tr-z { display: none; }
 }
+/* The marks point at the new picture, so «Было» goes without them. */
+.stage[data-mode='was'] .marks { display: none; }

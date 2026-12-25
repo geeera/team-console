@@ -36,3 +36,6 @@ main{flex:1;min-height:0;overflow:auto;position:relative}
 @media(max-width:899px){.doc button{min-height:44px;margin:6px 0 0}}
 .bar>*,.seg button,.cell header button{flex:none}.set select{min-width:max-content}
 .rows>div{grid-template-columns:200px minmax(0,1fr)}@media(max-width:899px){.rows>div{grid-template-columns:minmax(0,1fr)}}
+/* On a phone the table turns into one block per question, each answer named. */
+@media (max-width:640px){.table table,.table tbody,.table tr,.table th,.table td{display:block}.table tr:first-child{display:none}.table tr{border-top:1px solid var(--line);padding:10px 0}.table th,.table td{border:0;padding:3px 0}.table td::before{content:attr(data-l) ': ';font-weight:600}}
+

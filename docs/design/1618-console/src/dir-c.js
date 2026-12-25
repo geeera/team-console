@@ -2,7 +2,7 @@
 import { NOW, project, projects, team, questions, designs, tasks, runs, chat, chatPrompts, chatWait, chatReply, chatFail } from './content.js';
 import { shot, SIZE } from './shots.js';
 
-export const meta = { id: 'c', name: 'Табло', line: 'Весь проект виден сразу, как на табло: лента со шкалой спринта вверху, под ней точные рабочие панели и клавиши.' };
+export const meta = { id: 'c', name: 'Табло', line: 'Весь проект на одном экране: шкала спринта вверху, под ней рабочие панели. Почти всё можно сделать с клавиатуры.' };
 
 // ---------- helpers ----------
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -408,8 +408,15 @@ export function mount(root, state) {
     fxq = [];
     if (ui.toEnd) { const th = app.querySelector('.thread'); if (th) th.scrollTop = th.scrollHeight; ui.toEnd = false; }
     if (wantFocus) { const e = app.querySelector(wantFocus); wantFocus = null; if (e) e.focus({ preventScroll: true }); }
-    app.querySelector('.pane [aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
+    reveal(app.querySelector('.pane [aria-current="true"]'));
     const ta = app.querySelector('#c-msg'); if (ta) grow(ta);
+  }
+  /** Scrolls the row's own list only: scrollIntoView would also move the page around the prototype. */
+  function reveal(e) {
+    let box = e?.parentElement; while (box && box !== app && !(box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+    if (!box || box === app) return;
+    const r = e.getBoundingClientRect(), b = box.getBoundingClientRect(), k = b.height / box.offsetHeight || 1;
+    if (r.top < b.top) box.scrollTop -= (b.top - r.top) / k; else if (r.bottom > b.bottom) box.scrollTop += (r.bottom - b.bottom) / k;
   }
   const grow = (ta) => { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight + 2, 160)}px`; };
   const focus = (sel) => { wantFocus = sel; };
@@ -440,7 +447,7 @@ export function mount(root, state) {
   }
   function moveSel(step) {
     if (cur.screen === 'questions') { const list = ui.qView === 'done' ? decided() : shown(); if (!list.length) return; const i = Math.max(0, list.findIndex((q) => q.id === ui.qSel)); ui.qSel = list[Math.min(list.length - 1, Math.max(0, i + step))].id; fx('.q', 'fx-swap'); render(); }
-    else if (cur.screen === 'board') { const rows = [...app.querySelectorAll('.tr[data-arg]')]; if (!rows.length) return; const i = rows.findIndex((r) => r === root.activeElement); const e = rows[Math.min(rows.length - 1, Math.max(0, i + step))]; e.focus(); e.scrollIntoView({ block: 'nearest' }); ui.bSel = Number(e.dataset.arg); if (bp() === 'w') { ui.taskOpen = ui.bSel; render(); } }
+    else if (cur.screen === 'board') { const rows = [...app.querySelectorAll('.tr[data-arg]')]; if (!rows.length) return; const i = rows.findIndex((r) => r === root.activeElement); const e = rows[Math.min(rows.length - 1, Math.max(0, i + step))]; e.focus(); reveal(e); ui.bSel = Number(e.dataset.arg); if (bp() === 'w') { ui.taskOpen = ui.bSel; render(); } }
     else if (cur.screen === 'designs') { const list = D_GROUPS.flatMap(([g]) => dVisible().filter((d) => dGroup(d) === g)); const i = list.findIndex((d) => d.key === ui.dSel); const d = list[Math.min(list.length - 1, Math.max(0, i + step))]; if (d) acts.dsel(d.key); }
   }
   function send(text) {
@@ -544,7 +551,7 @@ export function mount(root, state) {
   function palKey(e) {
     const hits = palHits();
     if (e.key === 'Escape') { e.preventDefault(); acts.palclose(); }
-    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); ui.pal.i = (ui.pal.i + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % Math.max(1, hits.length); const l = app.querySelector('.pal-l'); l.innerHTML = palList(); cache.over = null; l.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' }); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); ui.pal.i = (ui.pal.i + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % Math.max(1, hits.length); const l = app.querySelector('.pal-l'); l.innerHTML = palList(); cache.over = null; reveal(l.querySelector('[aria-selected="true"]')); }
     else if (e.key === 'Enter') { e.preventDefault(); acts.palrun(ui.pal.i); }
     else if (e.key === 'Tab') e.preventDefault();
   }
