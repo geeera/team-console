@@ -274,8 +274,11 @@ describe('PrSectionPage reads (#1556)', () => {
       expect(status(root)).toBe('Можно слить.');
 
       api.summaryAnswer = 'Снова на месте.';
+      root.querySelector<HTMLElement>('[data-testid="owner-summary-retry"]')?.focus();
       await click(root, 'owner-summary-retry');
       expect(summaryOf(root)).toContain('Снова на месте.');
+      // The button is gone with the failure: the keyboard goes on from the block's heading.
+      expect(document.activeElement?.id).toBe('tc-owner-summary-title');
       expect(api.gateCalls.filter((call) => call.fresh)).toHaveLength(1);
 
       await click(root, 'pr-refresh');

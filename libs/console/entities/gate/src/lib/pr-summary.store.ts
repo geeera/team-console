@@ -43,13 +43,13 @@ export class PrSummaryStore {
     await this.read();
   }
 
-  /** The block's «Повторить»: that read alone. */
-  async retry(): Promise<void> {
+  /** The block's «Повторить»: that read alone. `true` once its answer is shown. */
+  async retry(): Promise<boolean> {
     if (this.retrying()) {
-      return;
+      return false;
     }
     this.retrying.set(true);
-    await this.read();
+    return this.read();
   }
 
   /** `true` once its answer is shown, `false` when a newer read or another PR took over. */

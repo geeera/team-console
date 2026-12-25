@@ -215,4 +215,26 @@ describe('forTheOwnerOf', () => {
     });
     expect(forTheOwnerOf('')).toEqual({ text: null, truncated: false });
   });
+
+  const FOOTER = '🤖 Generated with [Claude Code](https://claude.com/claude-code)';
+
+  it('leaves out the tool attribution that ends a pull request body, and what follows it', () => {
+    const own = 'Видимых изменений нет.\nКонсоль учитывает заключение, только если его не меняли.';
+    for (const ending of [
+      `\n\n${FOOTER}\n`,
+      `\r\n\r\n${FOOTER}`,
+      `\n${FOOTER}\n\nhttps://claude.ai/code/session_1`,
+    ]) {
+      expect(forTheOwnerOf(`## For the owner\n${own}${ending}`)).toEqual({ text: own, truncated: false });
+    }
+  });
+
+  it('is empty when the attribution is all the section holds', () => {
+    expect(forTheOwnerOf(`## For the owner\n\n${FOOTER}`)).toEqual({ text: null, truncated: false });
+  });
+
+  it('keeps the author’s own robot, and the words inside a sentence', () => {
+    const own = '🤖 теперь отвечает быстрее.\nВ тексте есть «🤖 Generated with» как цитата.';
+    expect(forTheOwnerOf(`## For the owner\n${own}`).text).toBe(own);
+  });
 });

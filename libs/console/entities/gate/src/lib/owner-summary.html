@@ -4,7 +4,9 @@
   data-testid="owner-summary"
   [attr.aria-busy]="state().kind === 'loading' ? 'true' : null"
 >
-  <h2 class="tc-owner-summary__title" id="tc-owner-summary-title">{{ 'gate.summary.title' | transloco }}</h2>
+  <h2 class="tc-owner-summary__title" id="tc-owner-summary-title" tabindex="-1">
+    {{ 'gate.summary.title' | transloco }}
+  </h2>
   @switch (state().kind) { @case ('loading') {
   <span class="tc-sr-only">{{ 'gate.summary.loading' | transloco }}</span>
   <div class="tc-owner-summary__skeleton" aria-hidden="true" data-testid="owner-summary-loading">

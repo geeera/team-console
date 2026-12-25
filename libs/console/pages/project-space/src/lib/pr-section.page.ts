@@ -127,6 +127,9 @@ export class PrSectionPage {
   private readonly card = viewChild<ReadinessCard, ElementRef<HTMLElement>>(ReadinessCard, {
     read: ElementRef,
   });
+  private readonly summaryBlock = viewChild<OwnerSummary, ElementRef<HTMLElement>>(OwnerSummary, {
+    read: ElementRef,
+  });
   private stopWatching: (() => void) | null = null;
 
   constructor() {
@@ -154,8 +157,10 @@ export class PrSectionPage {
   }
 
   /** The summary's «Повторить» after a failed read: that read alone, the card untouched. */
-  protected retrySummary(): void {
-    void this.summaryStore.retry();
+  protected async retrySummary(): Promise<void> {
+    if (await this.summaryStore.retry()) {
+      focusAfterRender(() => this.titleOfSummary(), { injector: this.injector, onlyIfFocusLost: true });
+    }
   }
 
   /** The whole page could not load: start over. */
@@ -178,7 +183,15 @@ export class PrSectionPage {
   }
 
   private statusOfCard(): ElementRef<HTMLElement> | null {
-    const status = this.card()?.nativeElement.querySelector<HTMLElement>('#tc-readiness-status');
-    return status === null || status === undefined ? null : new ElementRef(status);
+    return within(this.card(), '#tc-readiness-status');
   }
+
+  private titleOfSummary(): ElementRef<HTMLElement> | null {
+    return within(this.summaryBlock(), '#tc-owner-summary-title');
+  }
+}
+
+function within(host: ElementRef<HTMLElement> | undefined, selector: string): ElementRef<HTMLElement> | null {
+  const element = host?.nativeElement.querySelector<HTMLElement>(selector);
+  return element === null || element === undefined ? null : new ElementRef(element);
 }

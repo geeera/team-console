@@ -82,6 +82,17 @@ describe('boundedPlainText', () => {
     expect(result?.truncated).toBe(true);
   });
 
+  it('costs the same per character for long runs of selectors, skin tones and joiners', () => {
+    const run = 32_000;
+    for (const modifier of [0xfe0f, 0x1f3fb]) {
+      const text = `${point(0x1f600)}${point(modifier).repeat(run)}${point(0x200d).repeat(run)}`;
+      const startedAt = performance.now();
+      expect(boundedPlainText(text, 1000)?.truncated).toBe(true);
+      // Linear work takes a few milliseconds; the bound only has to tell it from work that grows with the square.
+      expect(performance.now() - startedAt).toBeLessThan(500);
+    }
+  });
+
   it('refuses a limit with no room for the cut mark', () => {
     expect(() => boundedPlainText('x', 1)).toThrow(RangeError);
   });

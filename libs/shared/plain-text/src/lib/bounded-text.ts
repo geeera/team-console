@@ -19,17 +19,6 @@ const isSkinTone = (code: number): boolean => code >= 0x1f3fb && code <= 0x1f3ff
 const isControl = (code: number): boolean => code <= 0x1f || (code >= 0x7f && code <= 0x9f);
 const isSurrogate = (code: number): boolean => code >= 0xd800 && code <= 0xdfff;
 
-/** The pictograph a ZWJ follows, past its presentation selector and skin tone. */
-function followsPictograph(kept: readonly string[]): boolean {
-  for (let index = kept.length - 1; index >= 0; index -= 1) {
-    const code = kept[index]?.codePointAt(0) ?? 0;
-    if (code !== VARIATION_SELECTOR_16 && !isSkinTone(code)) {
-      return PICTOGRAPH.test(kept[index] ?? '');
-    }
-  }
-  return false;
-}
-
 /**
  * Code points a reader would not see, and that could make the text read as something else, removed: C0/C1 controls
  * (a tab becomes a space, CR and the Unicode line and paragraph separators a newline), every format character
@@ -40,22 +29,30 @@ function followsPictograph(kept: readonly string[]): boolean {
 function visibleCodePointsOf(text: string): string {
   const points = Array.from(text);
   const kept: string[] = [];
+  // The last kept character past presentation selectors and skin tones, carried along so each ZWJ costs the same.
+  let base = '';
+  const keep = (point: string, code: number): void => {
+    kept.push(point);
+    if (code !== VARIATION_SELECTOR_16 && !isSkinTone(code)) {
+      base = point;
+    }
+  };
   for (let index = 0; index < points.length; index += 1) {
     const point = points[index] ?? '';
     const code = point.codePointAt(0) ?? 0;
     if (point === '\n' || point === '\r' || code === 0x2028 || code === 0x2029) {
       // CRLF is one break.
       if (!(point === '\n' && points[index - 1] === '\r')) {
-        kept.push('\n');
+        keep('\n', 0x0a);
       }
     } else if (point === '\t') {
-      kept.push(' ');
+      keep(' ', 0x20);
     } else if (code === ZWJ) {
-      if (followsPictograph(kept) && PICTOGRAPH.test(points[index + 1] ?? '')) {
-        kept.push(point);
+      if (PICTOGRAPH.test(base) && PICTOGRAPH.test(points[index + 1] ?? '')) {
+        keep(point, code);
       }
     } else if (!isControl(code) && !isSurrogate(code) && !FORMAT.test(point)) {
-      kept.push(point);
+      keep(point, code);
     }
   }
   return withoutInvisibles(kept.join(''));

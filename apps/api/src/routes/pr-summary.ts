@@ -24,10 +24,23 @@ export const FOR_THE_OWNER_HEADING = 'For the owner';
  */
 export const PR_SUMMARY_BUDGET = 4;
 
+/** How the agents' attribution line starts; it ends the body, right under the owner's section in the plugin's template. */
+const ATTRIBUTION_START = '🤖 Generated with';
+
+/** The section up to the attribution line: that line and what follows it are the tool's, not the author's words. */
+function withoutAttribution(section: string): string {
+  const lines = section.split('\n');
+  const end = lines.findIndex((line) => line.trimStart().startsWith(ATTRIBUTION_START));
+  return end === -1 ? section : lines.slice(0, end).join('\n');
+}
+
 /** The author's words for the owner in a pull request body, cleaned and capped for display as plain text. */
 export function forTheOwnerOf(body: string): Pick<PullRequestSummaryDto, 'text' | 'truncated'> {
   const section = markdownSectionOf(body, FOR_THE_OWNER_HEADING);
-  const bounded = section === null ? null : boundedPlainText(section, PULL_REQUEST_SUMMARY_MAX_CODE_POINTS);
+  const bounded =
+    section === null
+      ? null
+      : boundedPlainText(withoutAttribution(section), PULL_REQUEST_SUMMARY_MAX_CODE_POINTS);
   return bounded === null ? { text: null, truncated: false } : bounded;
 }
 
