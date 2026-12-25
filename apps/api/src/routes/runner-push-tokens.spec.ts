@@ -175,6 +175,13 @@ async function askToken(
   });
 }
 
+/** The route's own line for a request that got no token: what the runbook sends an operator to. */
+function refusalLogs(lines: readonly string[]): unknown[] {
+  return lines
+    .filter((line) => line.includes('job push token refused'))
+    .map((line) => JSON.parse(line) as unknown);
+}
+
 async function settle(
   runner: Pick<TestRunner, 'id' | 'privateKey'>,
   jobId: string,
@@ -352,11 +359,14 @@ describe('POST /runner/jobs/:id/vcs-token: refusals', () => {
 
   it('refuses a body that names anything with 422 vcs-token-invalid', async () => {
     const world = await seedTask();
+    const logs: string[] = [];
     const response = await askToken(world.runner, world.jobId, scriptedGitHub(), {
       body: JSON.stringify({ branch: 'main' }),
+      logs,
     });
     expect(response.status).toBe(422);
     expect(await slugOfProblem(response)).toBe('vcs-token-invalid');
+    expect(refusalLogs(logs)).toEqual([expect.objectContaining({ reason: 'invalid', jobId: world.jobId })]);
   });
 
   it('refuses a job of another kind with 403 vcs-token-kind', async () => {
@@ -370,9 +380,13 @@ describe('POST /runner/jobs/:id/vcs-token: refusals', () => {
   it('answers another runner as for a job that does not exist, and a lapsed lease as such', async () => {
     const world = await seedTask();
     const other = await enrolRunner(OWNER_ACCOUNT_ID, { allowedProjects: [world.slug] });
-    const foreign = await askToken(other, world.jobId, scriptedGitHub());
+    const logs: string[] = [];
+    const foreign = await askToken(other, world.jobId, scriptedGitHub(), { logs });
     expect(foreign.status).toBe(404);
     expect(await slugOfProblem(foreign)).toBe('job-not-found');
+    expect(refusalLogs(logs)).toEqual([
+      expect.objectContaining({ reason: 'job-not-held', status: 404, runnerId: other.id }),
+    ]);
     await env.DB.prepare(`UPDATE jobs SET lease_until = '2026-01-01T00:00:00.000Z' WHERE id = ?1`)
       .bind(world.jobId)
       .run();

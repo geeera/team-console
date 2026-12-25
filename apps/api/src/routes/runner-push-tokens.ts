@@ -204,11 +204,17 @@ export function createRunnerPushTokenRoutes(github: ApiGitHub): Hono<WorkerHonoE
       const nowIso = now.toISOString();
       const job = await heldJobOf(c, runner, nowIso);
       if (job instanceof Response) {
+        logger.info('job push token refused', {
+          reason: 'job-not-held',
+          status: job.status,
+          runnerId: runner.runnerId,
+        });
         return job;
       }
       const raw = await c.req.text();
       const input = checkJobPushTokenInput(raw.trim() === '' ? undefined : parsedOrInvalid(raw));
       if (!input.ok) {
+        logger.info('job push token refused', { reason: 'invalid', jobId: job.id });
         return problem(c, {
           type: 'vcs-token-invalid',
           title: 'Invalid request',
