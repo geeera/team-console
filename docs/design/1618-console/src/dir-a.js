@@ -9,6 +9,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const plural = (n, [one, few, many]) => (n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many);
 const waitsFor = (age) => (age === 'вчера' ? 'ждёт со вчера' : `ждёт ${age}`);
 const TIME = NOW.split(', ')[1];
+const cut = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 const bold = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
 /** Light markdown: paragraphs, «- » lists and **bold**. Escapes first. */
 const md = (text) => text.split('\n\n').map((block) => {
@@ -255,8 +256,8 @@ export function mount(root, state) {
   function receipt(q, a) {
     const next = waiting()[0];
     return `<div class="receipt" data-land><span class="tick">${icon('check')}</span><h2 tabindex="-1">Ответ: ${esc(a.label)}</h2><p class="rc-q">${esc(q.title)}</p>
-      <p class="rc-s">${a.sent ? `Отправлено команде в ${TIME}.` : `Отправим через <span data-left>${ui.pending?.left ?? 0}</span> с. ${btn('undo', 'Отменить', { ic: 'undo' })}`}</p>
-      ${next ? btn(cur.screen === 'chat' ? 'obj' : 'q-sel', `Дальше: ${esc(next.title.length > 46 ? `${next.title.slice(0, 44)}…` : next.title)}`, { arg: cur.screen === 'chat' ? `question:${next.id}` : next.id, cls: 'line', ic: 'right' }) : '<p class="rc-s">Больше вас ничего не ждёт.</p>'}</div>`;
+      <p class="rc-s">${a.sent ? `Отправлено команде в ${TIME}.` : `<span>Отправим через <span data-left>${ui.pending?.left ?? 0}</span> с.</span>${btn('undo', 'Отменить', { ic: 'undo' })}`}</p>
+      ${next ? btn(cur.screen === 'chat' ? 'obj' : 'q-sel', `Дальше: ${esc(cut(next.title, 46))}`, { arg: cur.screen === 'chat' ? `question:${next.id}` : next.id, cls: 'line', ic: 'right' }) : '<p class="rc-s">Больше вас ничего не ждёт.</p>'}</div>`;
   }
   function questionDetail(q) {
     const a = ui.answers[q.id]; if (a) return receipt(q, a);
@@ -278,13 +279,13 @@ export function mount(root, state) {
       actions = btn('q-answer', 'Выпускать', { arg: 'Выпускать', cls: 'main', ic: 'ship' }) + btn('q-answer', 'Пока нет', { arg: 'Пока не выпускать', cls: 'line' });
     }
     const facts = [q.blocks ? `${icon('flag')}Держит ${q.blocks} ${plural(q.blocks, ['задачу', 'задачи', 'задач'])}` : '', `${icon('clock')}${waitsFor(q.age).replace('ждёт', 'Ждёт')}`, q.cost ? `${icon('coin')}${esc(q.cost)}` : ''].filter(Boolean);
-    return `<article class="qd" data-land><p class="qd-k">${icon(ic)}${kind}${q.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}<span class="num">#${q.id}</span></p>
+    return `<article class="qd" data-land><div class="qd-main"><p class="qd-k">${icon(ic)}${kind}${q.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}<span class="num">#${q.id}</span></p>
       <h2 class="qd-t${q.title.length > 90 ? ' long' : ''}" tabindex="-1">${esc(q.title)}</h2><p class="qd-b">${esc(q.body)}</p>${body}
-      ${q.advice ? `<div class="advice">${ava('sm')}<p><b>Совет команды.</b> ${esc(q.advice)}</p></div>` : ''}
-      <ul class="qd-f">${facts.map((f) => `<li>${f}</li>`).join('')}</ul>
       ${ownOpen ? `<form class="own" data-form="q-own"><label for="a-own">${q.kind === 'design' ? 'Что поправить' : 'Ответ своими словами'}</label><textarea id="a-own" rows="2" data-in="own"></textarea>
         <div class="acts">${btn('', q.kind === 'design' ? 'Отправить правки' : 'Отправить ответ', { cls: 'main' })}${btn('q-own', 'Отмена', { arg: q.id })}</div></form>`
-        : `<div class="acts">${actions}${q.kind === 'design' ? '' : btn('q-own', 'Ответить иначе', { arg: q.id, ic: 'pen' })}</div>`}</article>`;
+        : `<div class="acts">${actions}${q.kind === 'design' ? '' : btn('q-own', 'Ответить иначе', { arg: q.id, ic: 'pen' })}</div>`}</div>
+      <div class="qd-side">${q.advice ? `<div class="advice">${ava('sm')}<p><b>Совет команды.</b> ${esc(q.advice)}</p></div>` : ''}
+      <ul class="qd-f">${facts.map((f) => `<li>${f}</li>`).join('')}</ul></div></article>`;
   }
   function questionsStage() {
     const list = shown(); const n = waiting().length;
@@ -302,13 +303,15 @@ export function mount(root, state) {
   // ---------- stage: designs ----------
   /** Before/after as a wipe: an invisible range input gives pointer, touch and keyboard at once. */
   const DEV = { mac: 'Mac', phone: 'iPhone' };
+  /** Which device the viewer opens on: the phone shows the phone, a wide stage shows both. */
+  const autoDev = () => (narrow() ? 'phone' : stage.clientWidth >= 1100 ? 'both' : 'mac');
   const wipe = (d, dev) => `<figure class="shot ${dev}"><figcaption><span>Было</span><b>${DEV[dev]}</b><span>Стало</span></figcaption>
     <div class="cmp" style="--p:50%"><div class="cmp-now">${shot(d.key, 'now', dev)}</div><div class="cmp-was">${shot(d.key, 'was', dev)}</div><span class="cmp-bar" aria-hidden="true"><i>${icon('wipe')}</i></span>
     <input type="range" min="0" max="100" value="50" step="2" data-in="wipe" aria-label="Шторка, ${DEV[dev]}: слева было, справа стало"></div></figure>`;
   const still = (d, when, dev, label) => `<figure class="shot ${dev}"><figcaption><span>${label}</span></figcaption><div class="pic">${shot(d.key, when, dev)}</div></figure>`;
   function canvas(d) {
     const hasWas = Boolean(shot(d.key, 'was', 'mac'));
-    const auto = stage.clientWidth < 700 ? 'phone' : stage.clientWidth >= 1150 ? 'both' : 'mac';
+    const auto = autoDev();
     const dev = ui.dDev ?? auto; const devs = dev === 'both' ? ['mac', 'phone'] : [dev];
     const name = DEV;
     if (!hasWas) return `<div class="desk ${dev}" data-land>${devs.map((v) => still(d, 'now', v, `Новый экран · ${name[v]}`)).join('')}</div><p class="hint">${icon('designs')}Это новый экран: сравнивать не с чем, показываем как есть.</p>`;
@@ -318,14 +321,14 @@ export function mount(root, state) {
   function designTools(d) {
     const hasWas = Boolean(shot(d.key, 'was', 'mac'));
     const seg = (act, items, on) => `<div class="seg" role="group">${items.map(([id, ic, label]) => `<button type="button" data-act="${act}" data-arg="${id}" aria-pressed="${on === id}">${icon(ic)}<span>${label}</span></button>`).join('')}</div>`;
-    const auto = stage.clientWidth < 700 ? 'phone' : stage.clientWidth >= 1150 ? 'both' : 'mac';
+    const auto = autoDev();
     return `<div class="tools">${hasWas ? seg('d-mode', [['wipe', 'wipe', 'Шторка'], ['side', 'side', 'Рядом']], ui.dMode) : ''}
       ${seg('d-dev', [['mac', 'mac', 'Mac'], ['phone', 'phone', 'iPhone'], ['both', 'designs', 'Оба']], ui.dDev ?? auto)}
       <button type="button" class="btn quiet big-t" data-act="d-big" aria-pressed="${ui.big}">${icon(ui.big ? 'shrink' : 'expand')}<span>${ui.big ? 'Вернуть разговор' : 'Во всю ширину'}</span></button></div>`;
   }
   function designBar(d) {
     const a = ui.answers[d.issue]; const next = dWaiting().find((x) => x.key !== d.key);
-    const onward = next ? btn('d-sel', `Дальше: ${esc(next.title.length > 30 ? `${next.title.slice(0, 28)}…` : next.title)}`, { arg: next.key, ic: 'right' }) : '';
+    const onward = next ? btn('d-sel', `Дальше<span class="more">: ${esc(cut(next.title, 30))}</span>`, { arg: next.key, ic: 'right', attrs: `aria-label="Дальше: ${esc(next.title)}"` }) : '';
     if (a) return `<div class="bar-a done"><p>${icon('check')}<b>${esc(a.label)}</b></p>${onward}</div>`;
     if (d.state === 'waits') return ui.dChanges
       ? `<form class="bar-a form" data-form="d-changes"><label for="a-chg">Что поправить</label><textarea id="a-chg" rows="2" data-in="own"></textarea><div class="acts">${btn('', 'Отправить правки', { cls: 'main' })}${btn('d-changes', 'Отмена')}</div></form>`
@@ -337,7 +340,7 @@ export function mount(root, state) {
     const notes = [...d.comments, ...(ui.dNotes[d.key] ?? [])];
     const a = ui.answers[d.issue];
     const state = a ? a.label : DSTATE[d.state];
-    const top = `<div class="dv-h"><p class="qd-k">${icon(d.state === 'waits' && !a ? 'flag' : a || d.state === 'merged' ? 'okc' : 'clock')}${esc(state)}${d.isNew ? '<span class="tag">Новый экран</span>' : ''}<span class="num">#${d.issue} · ${d.screens.length ? esc(d.screens.join(', ')) : 'без экранов'}</span></p>
+    const top = `<div class="dv-h"><p class="qd-k${d.state === 'waits' && !a ? '' : ' calm'}">${icon(d.state === 'waits' && !a ? 'flag' : a || d.state === 'merged' ? 'okc' : 'clock')}${esc(state)}${d.isNew ? '<span class="tag">Новый экран</span>' : ''}<span class="num">#${d.issue} · ${d.screens.length ? esc(d.screens.join(', ')) : 'без экранов'}</span></p>
       <h2 tabindex="-1">${esc(d.title)}</h2><p class="why"><b>Зачем.</b> ${esc(d.why)}</p>
       ${d.changes.length ? `<div class="dv-c"><h3 class="h">Что изменилось</h3><ul class="chg">${d.changes.map((c) => `<li>${icon('check')}<span>${esc(c)}</span></li>`).join('')}</ul></div>` : ''}</div>`;
     if (d.state === 'nopics') return `<article class="dv">${top}${hollow('designs', 'Экранов пока нет', `Дизайнер ещё не нарисовал это. Описание того, что будет, — в задаче #${d.issue}. Как только появятся экраны, PM покажет их в разговоре.`, btn('ask', 'Спросить PM, когда будут экраны', { arg: `Когда будут экраны для «${d.title}»?`, cls: 'line', ic: 'talk' }))}</article>`;
@@ -355,7 +358,7 @@ export function mount(root, state) {
     const side = btn('d-more', `Остальные: ${rest.length}`, { ic: 'down', attrs: `aria-expanded="${ui.dMore}"` });
     return `<div class="pad ds">${head('Дизайны', wait.length ? `${wait.length} ${plural(wait.length, ['ждёт', 'ждут', 'ждут'])} вашего слова` : 'Все дизайны просмотрены', side)}
       <div class="queue">${wait.length ? `<div class="q-wait" data-scroll-x>${wait.map((d) => chip(d)).join('')}</div>` : ''}
-        ${ui.dMore || !wait.length ? `<div class="q-rest">${rest.map((d) => chip(d, true)).join('')}</div>` : ''}</div>
+        ${ui.dMore || !wait.length ? `<div class="q-rest${ui.dMore ? '' : ' line'}" data-scroll-x>${rest.map((d) => chip(d, true)).join('')}</div>` : ''}</div>
       ${designView(sel)}</div>`;
   }
 
@@ -369,7 +372,7 @@ export function mount(root, state) {
     else if (t.lane === 'blocked') line = answered ? `<span class="t-s">${icon('check')}Вы ответили — команда продолжит</span>` : `<span class="t-s needs">${icon('flag')}${esc(t.note)}</span>`;
     const rows = [['Сложность', t.size], t.who && ['Кто', t.who], t.since && ['В работе', t.since], t.step && ['Шаг', t.step], t.pr && ['PR', `#${t.pr}${t.ci === 'ok' ? ', проверки прошли' : t.ci === 'fail' ? ', проверки не прошли' : ''}`]].filter(Boolean);
     return `<li class="tile-w"><button type="button" class="tile" data-act="task" data-arg="${t.id}" aria-expanded="${open}"><span class="t-n">#${t.id} · ${esc(t.size)}</span><span class="t-t">${esc(t.title)}</span>${line}</button>
-      ${open ? `<div class="tile-d"><dl>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><div class="acts">${t.lane === 'blocked' && !answered ? btn('q-open', 'Ответить', { arg: t.id, cls: 'main sm' }) : ''}${btn('ask', 'Спросить PM', { arg: `Что с задачей #${t.id} «${t.title.length > 40 ? `${t.title.slice(0, 38)}…` : t.title}»?`, ic: 'talk', cls: 'quiet sm' })}</div></div>` : ''}</li>`;
+      ${open ? `<div class="tile-d"><dl>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><div class="acts">${t.lane === 'blocked' && !answered ? btn('q-open', 'Ответить', { arg: t.id, cls: 'main sm' }) : ''}${btn('ask', 'Спросить PM', { arg: `Что с задачей #${t.id} «${cut(t.title, 40)}»?`, ic: 'talk', cls: 'quiet sm' })}</div></div>` : ''}</li>`;
   }
   function boardStage() {
     if (cur.scene === 'empty') return `<div class="pad">${head('Доска', 'Задачи спринта и то, чем команда занята прямо сейчас')}${hollow('board', 'Спринт ещё не начат', 'Попросите PM спланировать первый спринт: задачи появятся здесь, а вопросы к вам — в «Ждут вас».', btn('ask', 'Попросить PM спланировать спринт', { arg: chatPrompts[1], cls: 'line', ic: 'talk' }))}</div>`;
@@ -377,7 +380,7 @@ export function mount(root, state) {
     const side = `<button type="button" class="btn quiet" data-act="pause" aria-pressed="${ui.paused}">${icon(ui.paused ? 'play' : 'pause')}<span>${ui.paused ? 'Возобновить работу' : 'Поставить на паузу'}</span></button>`;
     return `<div class="pad bd">${head(esc(project.sprint), `${project.done} из ${project.total} задач к цели · демо ${esc(project.demo)}, ${esc(project.demoIn)}`, side)}
       <section class="now" aria-label="Кто что делает сейчас">${teamNow()}</section>
-      <div class="lanes">${LANES.map(([id, label, ic]) => {
+      <div class="work"><div class="lanes">${LANES.map(([id, label, ic]) => {
         const list = tasks.filter((t) => t.lane === id); const folded = id === 'done' && !ui.doneOpen;
         return `<section class="lane ${id}"><h2 class="lane-h">${icon(ic)}<span>${label}</span><b>${list.length}</b></h2>
           ${id === 'done' ? `<div class="lane-b"><button type="button" class="btn quiet sm" data-act="done-toggle" aria-expanded="${!folded}">${icon('down')}<span>${folded ? `Показать ${list.length} ${plural(list.length, ['задачу', 'задачи', 'задач'])}` : 'Свернуть'}</span></button>${folded ? '' : `<ul class="tiles settle">${list.map(taskTile).join('')}</ul>`}</div>`
@@ -388,7 +391,7 @@ export function mount(root, state) {
         return `<li><button type="button" class="run ${r.state}" data-act="run" data-arg="${i}" aria-expanded="${open}"><span class="r-s">${r.state === 'live' && !ui.paused ? '<span class="dot on beat" aria-hidden="true"></span>' : icon(stateIcon[r.state])}</span><span class="r-w">${esc(r.what)}</span><span class="r-st">${stateWord[r.state]}</span>
           <span class="r-n">${esc(r.at)}</span><span class="r-n">${esc(r.took)}</span><span class="r-n">${esc(r.cost)}</span>${icon('down', 'r-c')}</button>
           ${open ? `<p class="run-d">${esc(r.error ?? (r.state === 'live' ? `Идёт ${r.took}. Потрачено ${r.cost}.` : `Завершён без замечаний за ${r.took}. Стоил ${r.cost}.`))}</p>` : ''}</li>`;
-      }).join('')}</ul><p class="sub">${esc(project.cost)} · лимит ${esc(project.limit)}</p></section></div>`;
+      }).join('')}</ul><p class="sub">${esc(project.cost)} · лимит ${esc(project.limit)}</p></section></div></div>`;
   }
 
   // ---------- stage: what the talk is about (chat screen) ----------
@@ -411,7 +414,7 @@ export function mount(root, state) {
     const { screen, scene } = cur;
     const what = { home: 'сводку', questions: 'вопросы', board: 'доску', designs: 'дизайны', chat: 'сводку' }[screen];
     const html = scene === 'loading' || ui.retrying ? skeleton(screen)
-      : scene === 'error' && screen !== 'chat' ? `<div class="pad">${failed(what)}</div>`
+      : scene === 'error' && screen !== 'chat' ? `<div class="pad">${head({ home: 'Сегодня', questions: 'Ждут вас', board: 'Доска', designs: 'Дизайны' }[screen])}${failed(what)}</div>`
       : screen === 'home' ? homeStage() : screen === 'questions' ? questionsStage() : screen === 'designs' ? designsStage() : screen === 'board' ? boardStage() : focusStage();
     stage.innerHTML = `<div class="stage-in${enter ? ` enter-${enter}` : ''}">${html}</div>`;
     const inner = stage.firstElementChild;
@@ -421,7 +424,7 @@ export function mount(root, state) {
   const fidOf = (el) => { const b = el.closest('[data-act],[data-chg]'); return b ? [b.dataset.act ?? '', b.dataset.arg ?? '', b.value ?? ''] : ['', '', '']; };
   function renderToast() {
     const p = ui.pending;
-    toastSlot.innerHTML = p ? `<div class="toast"><p><b>Ответ на #${p.qid}:</b> ${esc(ui.answers[p.qid].label)} <span aria-hidden="true">· отправим через <span data-left>${p.left}</span> с</span></p>${btn('undo', 'Отменить', { ic: 'undo', cls: 'inv' })}<i class="toast-bar" aria-hidden="true"></i></div>` : '';
+    toastSlot.innerHTML = p ? `<div class="toast"><p><b>Ответ на #${p.qid}:</b> ${esc(cut(ui.answers[p.qid].label, 34))} <span aria-hidden="true">· отправим через <span data-left>${p.left}</span> с</span></p>${btn('undo', 'Отменить', { ic: 'undo', cls: 'inv' })}<i class="toast-bar" aria-hidden="true"></i></div>` : '';
   }
   function renderAll(enter = '') { app.dataset.screen = cur.screen; app.dataset.theme = cur.theme; app.dataset.motion = cur.motion; app.dataset.big = String(ui.big && cur.screen === 'designs'); renderRail(); renderTalk(); renderStage(enter); renderToast(); }
 
@@ -459,11 +462,12 @@ export function mount(root, state) {
     if (!moving() || !from || narrow()) return;
     const land = stage.querySelector('[data-land]'); if (!land) return;
     const base = app.getBoundingClientRect(); const to = land.getBoundingClientRect();
-    const ghost = document.createElement('div'); ghost.className = 'ghost';
+    const ghost = document.createElement('div'); ghost.className = 'ghost'; ghost.innerHTML = from.html;
     ghost.style.cssText = `left:${from.left - base.left}px;top:${from.top - base.top}px;width:${from.width}px;height:${from.height}px`;
     app.append(ghost);
-    const sx = Math.min(to.width, 900) / from.width; const sy = Math.min(to.height, 520) / from.height;
-    ghost.animate([{ transform: 'none', opacity: 0.9 }, { transform: `translate(${to.left - from.left}px,${to.top - from.top}px) scale(${sx},${sy})`, opacity: 0 }], { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' }).finished.then(() => ghost.remove(), () => ghost.remove());
+    const k = Math.min(1.6, to.width / from.width);
+    const done = () => ghost.remove();
+    ghost.animate([{ transform: 'none', opacity: 1 }, { opacity: 0.85, offset: 0.5 }, { transform: `translate(${to.left - from.left}px,${to.top - from.top}px) scale(${k})`, opacity: 0 }], { duration: 400, easing: 'cubic-bezier(.3,.7,.2,1)' }).finished.then(done, done);
   }
   /** The shutter slides to the middle once, to show that the picture can be wiped. */
   function introWipe() {
@@ -479,7 +483,7 @@ export function mount(root, state) {
   const actions = {
     nav: (arg) => go(arg),
     obj: (arg, el) => {
-      const [type, id] = arg.split(':'); flyFrom = el.closest('.talk') ? el.getBoundingClientRect() : null;
+      const [type, id] = arg.split(':'); flyFrom = el.closest('.talk') ? Object.assign(el.getBoundingClientRect().toJSON(), { html: el.innerHTML }) : null;
       if (type === 'question') { ui.qSel = Number(id); ui.qOpen = true; } else ui.dSel = id;
       if (cur.screen === 'chat' && !narrow()) { ui.focus = { type, id }; renderStage('stage'); renderThread(); fly(flyFrom); flyFrom = null; introWipe(); } else go(type === 'question' ? 'questions' : 'designs');
     },
@@ -529,8 +533,11 @@ export function mount(root, state) {
   app.addEventListener('click', onClick); app.addEventListener('submit', onSubmit); app.addEventListener('input', onInput); app.addEventListener('change', onChange); app.addEventListener('keydown', onKey);
   // The viewer picks Mac, iPhone or both from the stage width, so it follows a resize.
   let band = null;
-  const watch = new ResizeObserver(() => { const b = stage.clientWidth < 700 ? 0 : stage.clientWidth < 1150 ? 1 : 2; if (band !== null && b !== band && (cur.screen === 'designs' || cur.screen === 'chat')) renderStage(); band = b; });
+  const watch = new ResizeObserver(() => { const b = narrow() ? 0 : stage.clientWidth < 1100 ? 1 : 2; if (band !== null && b !== band && (cur.screen === 'designs' || cur.screen === 'chat')) renderStage(); band = b; });
   watch.observe(stage);
+  // A short thread sits on the composer; keep it there when the pane changes size.
+  const pin = new ResizeObserver(() => { const sc = talk.querySelector('.scroll'); if (sc) sc.scrollTop = sc.scrollHeight; });
+  pin.observe(talk);
 
   const api = {
     set(patch) {
@@ -546,7 +553,7 @@ export function mount(root, state) {
         if (narrow()) (cur.screen === 'chat' ? talk.querySelector('.scroll') : stage.querySelector('h1[tabindex]'))?.focus({ preventScroll: true });
       }
     },
-    destroy() { timers.forEach((t) => { clearTimeout(t); clearInterval(t); }); watch.disconnect(); app.remove(); },
+    destroy() { timers.forEach((t) => { clearTimeout(t); clearInterval(t); }); watch.disconnect(); pin.disconnect(); app.remove(); },
   };
   reset(); renderAll();
   return api;
