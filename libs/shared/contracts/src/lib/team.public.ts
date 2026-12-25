@@ -23,6 +23,7 @@ export type {
   SlotSetup,
   SlotStatusDto,
   TeamBudgetMonthDto,
+  TeamPauseDto,
   TeamCommandResponse,
   TeamProblemType,
   TeamRunDto,
