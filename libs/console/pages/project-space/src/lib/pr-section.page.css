@@ -75,7 +75,7 @@
 .pr-section__bone {
   display: block;
   border-radius: var(--r-sm);
-  background: var(--bg-sunken);
+  background: var(--skeleton);
 }
 
 .pr-section__bone--title {

@@ -137,7 +137,7 @@
   display: block;
   height: var(--fs-sm);
   border-radius: var(--r-sm);
-  background: var(--bg-sunken);
+  background: var(--skeleton);
 }
 
 .tc-readiness__bone--title {
