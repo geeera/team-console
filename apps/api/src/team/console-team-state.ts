@@ -3,6 +3,8 @@ import {
   budgetOf,
   type ConsoleTeamDto,
   type TeamBudgetMonthDto,
+  type TeamPauseDto,
+  type TeamRunDto,
   type TeamRunState,
   type TeamState,
 } from '@shared/contracts';
@@ -80,6 +82,21 @@ export function teamRunStateOf(state: TeamState): TeamRunState {
     return 'running';
   }
   return state === 'paused-by-team' ? 'failing' : 'paused';
+}
+
+/**
+ * A GitHub-tracker project's run state with its `team_state` pause (#1614): that pause holds the project's jobs even
+ * while the run log says running, or could not be read.
+ */
+export function withConsolePause(run: TeamRunDto, team: ConsoleTeamState): TeamRunDto {
+  return team.state === 'running' || run.state === 'paused' || run.state === 'failing'
+    ? run
+    : { ...run, state: teamRunStateOf(team.state), hint: null };
+}
+
+/** The pause as one of the status's `pauses`; none while running. */
+export function pausesOf(source: TeamPauseDto['source'], team: ConsoleTeamState): readonly TeamPauseDto[] {
+  return team.state === 'running' ? [] : [{ source, state: team.state, pausedAt: team.pausedAt }];
 }
 
 /**

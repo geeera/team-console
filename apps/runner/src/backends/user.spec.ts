@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { GitError } from '../git/git';
+import { assertCleanGitConfig } from '../git/git-config';
 import { SYSTEM_PATH, type Exec, type ExecOptions, type ExecResult, type Spawn } from '../host/exec';
 import { JobRegistry } from '../proxy/job-registry';
 import { startJobSocket } from '../proxy/socket-server';
@@ -402,6 +403,21 @@ describe('user backend', () => {
       cwd: '/',
     });
     await expect(user.jobGit(['clone', '/m', '/c'], { PATH: '/usr/bin' })).rejects.toBeInstanceOf(GitError);
+  });
+
+  it('hands the clone’s config listing to _tcjob’s git without the host’s own file (#1613)', async () => {
+    const user = backend();
+    answer(SUDO('run'), { code: 0, stdout: 'local\0file:config\0core.bare\nfalse\0' });
+    const env = { PATH: '/usr/bin:/bin', HOME: '/jobs/x/home', LC_ALL: 'C' };
+    await assertCleanGitConfig(
+      join(home, 'absent', '.git'),
+      env,
+      { kind: 'clone', originUrl: 'https://example.invalid/r.git', allowedHelper: null },
+      user.jobGit,
+    );
+    const spec = JSON.parse(calls.at(-1)?.stdin ?? '') as { command: string; env: Record<string, string> };
+    expect(spec.command).toBe('git');
+    expect(spec.env).toEqual({ ...env, GIT_CONFIG_NOSYSTEM: '1' });
   });
 
   it('wipes a sandbox a crash left behind before the next job, as _tcjob first', async () => {

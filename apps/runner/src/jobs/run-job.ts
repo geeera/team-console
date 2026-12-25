@@ -28,7 +28,7 @@ import { watchSettingsOf, type RunnerConfig } from '../config/config';
 import { jobCredentialOf, type CredentialConfig } from '../env/credential';
 import { scopeOfConfig, type RunnerScope } from './runner-scope';
 import { DEFAULT_TOOLCHAIN_PATH, buildJobEnv } from '../env/env-builder';
-import { runnerGitEnv, withReadToken } from '../git/git';
+import { jobGitEnvOf, runnerGitEnv, withReadToken } from '../git/git';
 import { cloneForJob, syncMirror, vendorPlugin } from '../git/workspace';
 import { JobLimits, limitResetOf, shapeLoggerOnce, signInOf } from '../limits/limits-state';
 import type { StreamRateLimit } from '../limits/rate-limit-event';
@@ -334,12 +334,7 @@ export async function runJob(
       dirMode: backend.sharedDirMode,
       // Only the mirror fetch carries the token; the clone is made from the mirror with the job's env.
       runner: config.vcs === undefined ? runnerGit : withReadToken(runnerGit, upstream, config.vcs.readToken),
-      job: {
-        PATH: runnerGit['PATH'] ?? '/usr/bin:/bin',
-        HOME: sandbox.home,
-        GIT_TERMINAL_PROMPT: '0',
-        LC_ALL: 'C',
-      },
+      job: jobGitEnvOf(runnerGit, sandbox.home),
     };
     const mirror = await syncMirror(deps.home, job.projectSlug, upstream, gitEnvs);
     await cloneForJob(mirror, sandbox.clone, upstream, gitEnvs, plan.clone);

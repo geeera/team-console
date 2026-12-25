@@ -89,14 +89,30 @@ export interface SlotStatusDto {
   readonly lock: SlotLock | null;
 }
 
+/**
+ * One pause in force (#1614). `run-log`: `team:paused` on the GitHub run log, which scheduled runs check; lifting it
+ * writes to GitHub as the owner. `console`: `team_state`, which holds the project's jobs whatever its tracker.
+ */
+export interface TeamPauseDto {
+  readonly source: 'run-log' | 'console';
+  readonly state: Exclude<TeamState, 'running'>;
+  /** ISO 8601; `null` when the run log does not say. */
+  readonly pausedAt: string | null;
+}
+
 /** `GET /api/v1/projects/:slug/team/status`: read fresh from the run log on every call. */
 export interface TeamStatusDto {
   readonly state: TeamState;
   /**
-   * When the owner paused (the record's comment time); `null` unless `paused-by-owner`. On the console's tracker the
-   * time `team_state` paused, for `paused-by-budget` as well.
+   * When the owner paused (the record's comment time); `null` unless `paused-by-owner`. For a `team_state` pause the
+   * time it began, whoever paused.
    */
   readonly pausedAt: string | null;
+  /**
+   * Every pause in force (#1614), `state` being the first; one resume lifts them all. On GitHub's tracker both the
+   * run log and `team_state` can hold one. Absent from a Worker before #1614.
+   */
+  readonly pauses?: readonly TeamPauseDto[];
   /** The run-log issue on GitHub; `null` while the project has none. */
   readonly runLogUrl: string | null;
   /** Pause and resume write as the owner; Run now does not need this. */
@@ -123,8 +139,8 @@ export interface TeamStatusDto {
    */
   readonly pauseHolds: boolean;
   /**
-   * `state` is a pause, but an owner `/resume` is newer than the last pause the team counts: the next scheduled run
-   * takes `team:paused` off and works (#141). The panel says so instead of "paused by you".
+   * The run log holds a pause, but an owner `/resume` is newer than the last pause the team counts: the next scheduled
+   * run takes `team:paused` off and works (#141). The panel says so instead of "paused by you".
    */
   readonly pauseLiftsAtNextRun: boolean;
   /** The month's spend against the budget (#737) on a console-tracker project; `null` on GitHub's tracker. */

@@ -1,5 +1,10 @@
 import type { APIRequestContext } from '@playwright/test';
-import { TEAM_CONFIG_SCHEMA, type ClaimResponse, type TeamStatusDto } from '@shared/contracts';
+import {
+  TEAM_CONFIG_SCHEMA,
+  TEAM_FAILURE_STREAK_PAUSE,
+  type ClaimResponse,
+  type TeamStatusDto,
+} from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { asRunner, claimStatus, enrolRunner, type E2eRunner } from './support/runner';
@@ -13,7 +18,8 @@ import { fetchRoute, forwarded } from './support/route-body';
  * monthly budget, the panel says the budget stopped the team, the banner says what starts it again, the primary
  * command is Resume, and Run now is refused (#731). The panel's plain Resume lifts the pause, warning first that the
  * month stays at its budget (#733): the state reads running, and the claim still refuses until the month is waived
- * or the budget raised.
+ * or the budget raised. A GitHub-tracker project's jobs are held by the same `team_state` (#1614), so its panel shows
+ * and lifts that pause too.
  */
 
 const SLUG = 'team-console';
@@ -28,12 +34,17 @@ async function setBudget(api: APIRequestContext, monthlyUsd: number): Promise<vo
   expect(saved.status(), await saved.text()).toBe(200);
 }
 
-async function runJob(api: APIRequestContext, runner: E2eRunner, costUsd: number): Promise<void> {
+async function runJob(
+  api: APIRequestContext,
+  runner: E2eRunner,
+  costUsd: number,
+  result: 'finished' | 'failed' = 'finished',
+): Promise<void> {
   const queued = await api.post(`/api/v1/projects/${SLUG}/jobs`, { data: { kind: 'review', role: 'qa' } });
   expect(queued.status(), await queued.text()).toBe(201);
   const claim = (await asRunner(api, runner, '/jobs/claim', {})) as ClaimResponse;
   await asRunner(api, runner, `/jobs/${claim.job.id}/finish`, {
-    result: 'finished',
+    result,
     summary: 'Reviewed',
     metrics: { total_cost_usd: costUsd },
   });
@@ -90,6 +101,39 @@ test('after a budget stop the panel shows the budget pause, the banner and Resum
     // A plain resume waives nothing: the month is still at its budget, so the claim hands out no job.
     await api.post(`/api/v1/projects/${SLUG}/jobs`, { data: { kind: 'review', role: 'qa' } });
     expect(await claimStatus(api, runner)).toBe(204);
+  } finally {
+    await api.dispose();
+  }
+});
+
+test('a GitHub-tracker project paused by three failed jobs is resumed from the panel (#1614)', async ({
+  page,
+  stack,
+}) => {
+  await seed(stack, ['geeera/team-console']);
+  const api = await apiClient(stack);
+  try {
+    const runner = await enrolRunner(api, SLUG);
+    for (let failed = 0; failed < TEAM_FAILURE_STREAK_PAUSE; failed += 1) {
+      await runJob(api, runner, 0, 'failed');
+    }
+    await api.post(`/api/v1/projects/${SLUG}/jobs`, { data: { kind: 'review', role: 'qa' } });
+    expect(await claimStatus(api, runner)).toBe(204);
+
+    await page.goto(`/p/${SLUG}/questions`);
+    await expect(page.getByTestId('paused-banner')).toContainText(ru('commands.banner.teamRest'));
+    await page.getByTestId('commands-open').click();
+    await expect(page.getByTestId('team-state')).toHaveText(ru('commands.status.team'));
+    await page.getByTestId('team-command').click();
+    const confirm = page.getByRole('alertdialog');
+    await expect(confirm).toContainText(ru('commands.dialog.resumeTeam'));
+    await confirm.locator('.tc-confirm__ok').click();
+    await expect(confirm).toHaveCount(0);
+    await expect(page.getByTestId('team-state')).toHaveText(ru('commands.status.running'));
+    await expect(page.getByTestId('paused-banner')).toHaveCount(0);
+
+    // The waiting job is handed out again.
+    expect(await claimStatus(api, runner)).toBe(200);
   } finally {
     await api.dispose();
   }
