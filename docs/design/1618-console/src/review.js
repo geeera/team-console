@@ -2,6 +2,9 @@
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const ids = Object.keys(DIRS); const app = document.getElementById('app'); const small = matchMedia('(max-width: 899px)');
 const SCREENS = [['home', 'Главная'], ['questions', 'Вопросы'], ['chat', 'Чат'], ['board', 'Доска'], ['designs', 'Дизайны']];
+// The chosen direction has more screens than the three it was picked from.
+const MORE = [['team', 'Команда'], ['analytics', 'Аналитика'], ['settings', 'Настройки']];
+const screens = () => (s.view === 'd' ? [...SCREENS, ...MORE] : SCREENS);
 const SCENES = [['normal', 'Обычное'], ['empty', 'Пусто'], ['error', 'Ошибка'], ['loading', 'Загрузка']];
 const s = { view: 'overview', screen: 'designs', theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light', scene: 'normal', device: 'mac', motion: 'on' };
 let live = [];
@@ -11,9 +14,9 @@ function host(d) { const e = h('div', { class: 'host' }); const root = e.attachS
 const seg = (cls, label, list, key) => h('div', { class: 'seg ' + cls, role: 'group', 'aria-label': label }, ...list.map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(s[key] === v), 'data-key': key, 'data-v': v, onclick: () => set({ [key]: v }) }, t)));
 const pick = (label, list, key) => { const el = h('select', { id: 'pick-' + key, onchange: (e) => set({ [key]: e.target.value }) }, ...list.map(([v, t]) => h('option', { value: v }, t))); el.value = s[key]; return h('label', { class: 'set' }, h('span', { class: 'wide' }, label), el); };
 function bar() {
-  const views = [['overview', 'Обзор'], ['compare', 'Рядом'], ...ids.map((d) => [d, DIRS[d].meta.name])];
+  const views = [['overview', 'Обзор'], ...(ids.length > 1 ? [['compare', 'Рядом']] : []), ...ids.map((d) => [d, DIRS[d].meta.name])];
   const el = h('nav', { class: 'bar', 'aria-label': 'Просмотр' }, seg('views', 'Вид', views, 'view'));
-  if (s.view !== 'overview') el.append(seg('', 'Экран', SCREENS, 'screen'), h('div', { class: 'seg push' }), pick('Состояние', SCENES, 'scene'), small.matches ? '' : pick('Устройство', [['mac', 'Mac'], ['phone', 'iPhone']], 'device'));
+  if (s.view !== 'overview') el.append(seg('', 'Экран', screens(), 'screen'), h('div', { class: 'seg push' }), pick('Состояние', SCENES, 'scene'), small.matches ? '' : pick('Устройство', [['mac', 'Mac'], ['phone', 'iPhone']], 'device'));
   else el.append(h('div', { class: 'push' }));
   el.append(pick('Тема', [['light', 'Светлая'], ['dark', 'Тёмная']], 'theme')); return el;
 }
@@ -33,7 +36,7 @@ function draw() {
   app.replaceChildren(bar(), main); refit(); live.forEach((l) => { l[2] = DIRS[l[0]].mount(l[1], eff()); });
   if (focus) app.querySelector(`[data-key="${focus[0]}"][data-v="${focus[1]}"]`)?.focus();
 }
-function set(p) { const redraw = 'view' in p || 'device' in p; Object.assign(s, p); document.documentElement.dataset.theme = s.theme; if (redraw) draw(); else { app.querySelector('nav').replaceWith(bar()); live.forEach((l) => l[2].set(eff())); } }
+function set(p) { const redraw = 'view' in p || 'device' in p; Object.assign(s, p); if (!screens().some(([v]) => v === s.screen)) s.screen = 'home'; document.documentElement.dataset.theme = s.theme; if (redraw) draw(); else { app.querySelector('nav').replaceWith(bar()); live.forEach((l) => l[2].set(eff())); } }
 document.documentElement.dataset.theme = s.theme; app.style.cssText = 'display:flex;flex-direction:column;height:100%';
 new ResizeObserver(refit).observe(app); small.addEventListener('change', draw);
 window.demo = { set, get: () => ({ ...s }) }; draw();
