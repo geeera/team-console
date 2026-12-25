@@ -123,6 +123,16 @@ describe('the chat act version check', () => {
     expect(await decide(await prepare())).toEqual({ allowed: false, reason: 'manifest-invalid' });
   });
 
+  it.each([
+    ['a file of the plugin', '.claude/product-team/scripts/pr'],
+    ['the skill', SKILL],
+  ])('holds it back when %s is not a regular file', async (_what, path) => {
+    await unlink(join(fixture.repo, path));
+    await symlink('README.md', join(fixture.repo, path));
+    await commitPlugin({});
+    expect(await decide(await prepare())).toEqual({ allowed: false, reason: 'not-regular-files' });
+  });
+
   describe('when the clone and the read-only copy differ', () => {
     it('holds it back when the default branch moved between the clone and the copy', async () => {
       // Another fetch of the mirror (a second job on the same project) after this job's clone was made.
@@ -171,15 +181,18 @@ describe('the chat act version check', () => {
 
     it('holds it back when the clone is gone or unreadable, without throwing', async () => {
       const prepared = await prepare();
+      const lines: string[] = [];
       expect(
         await chatActDecisionOf({
           ...prepared,
+          log: (line) => lines.push(line),
           clone: join(fixture.root, 'none'),
           skillPath: SKILL,
           runnerEnv: envs.job,
           jobEnv: envs.job,
         }),
       ).toEqual({ allowed: false, reason: 'unreadable' });
+      expect(lines).toEqual(['plugin version check failed: GitError']);
     });
 
     it('reads the same commit whatever the mirror does after the copy (a review’s blob-less clone included)', async () => {
