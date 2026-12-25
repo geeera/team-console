@@ -190,6 +190,19 @@ describe('apps/api/wrangler.jsonc', () => {
     },
   );
 
+  // #1555: a bucket's location cannot be changed, and where stage and production files are stored is the owner's
+  // decision. Until it is made, a binding there would put files in the wrong place.
+  it('binds the files bucket on dev only, and never for the hooks Worker', () => {
+    expect(readWorkerConfig('api', 'dev').r2_buckets).toEqual([
+      { binding: 'FILES', bucket_name: 'team-console-files-dev' },
+    ]);
+    expect(readWorkerConfig('api', 'stage').r2_buckets).toEqual([]);
+    expect(readWorkerConfig('api', 'production').r2_buckets).toEqual([]);
+    for (const env of ENVIRONMENTS) {
+      expect(readWorkerConfig('hooks', env).r2_buckets, env).toEqual([]);
+    }
+  });
+
   it.each(ENVIRONMENTS)('is the only Worker that applies migrations (env %s)', (env) => {
     expect(readWorkerConfig('api', env).d1_databases[0]?.migrations_dir).toBe('migrations');
     expect(readWorkerConfig('hooks', env).d1_databases[0]?.migrations_dir).toBeUndefined();
