@@ -93,6 +93,14 @@ export interface JobCredential {
   readonly token: string;
 }
 
+/** The job went away or stopped reading a file: how a read may end, not a failure of the console or the runner. */
+export class FileReadStopped extends Error {
+  constructor() {
+    super('the job stopped reading the file');
+    this.name = 'FileReadStopped';
+  }
+}
+
 /** What a call without credentials learnt about the way a job's project calls take (#1616). */
 export type ProjectPathProbe =
   | { readonly kind: 'open'; readonly door: boolean }
@@ -596,7 +604,14 @@ export class RunnerClient {
       return streamOf(file, false);
     }
     // A refusal, not a file: read whole to tell an older console's from any other.
-    const refusal = await bytesOf(fileBytesOf(file.response.body, file.idle, REFUSAL_MAX_BYTES));
+    let refusal: Buffer;
+    try {
+      refusal = await bytesOf(fileBytesOf(file.response.body, file.idle, REFUSAL_MAX_BYTES));
+    } catch (error: unknown) {
+      // Unread bytes would keep the connection to the console open.
+      file.cancel();
+      throw error;
+    }
     return isOlderConsole(file.response, refusal)
       ? streamOf(await this.openFile(job.token, request), true)
       : { ...(await streamOf(file, false)), body: Readable.from([refusal]) };
@@ -622,7 +637,7 @@ export class RunnerClient {
         redirect: 'manual',
         signal: abort.signal,
       });
-      return { response, idle, cancel: () => abort.abort(new Error('the job stopped reading the file')) };
+      return { response, idle, cancel: () => abort.abort(new FileReadStopped()) };
     } finally {
       clearTimeout(waiting);
     }

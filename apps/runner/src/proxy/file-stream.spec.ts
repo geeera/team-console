@@ -2,6 +2,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import {
+  Agent,
   createServer,
   request as httpRequest,
   type IncomingMessage,
@@ -19,7 +20,7 @@ import { RunnerClient } from '../client/runner-client';
 import { JOB_ID, OTHER_JOB_ID, RUNNER_ID } from '../testing/fake-console';
 import { sendOnSocket } from '../testing/socket-request';
 import { JobRegistry } from './job-registry';
-import { startJobSocket, type JobSocket, type ProxyNotice } from './socket-server';
+import { JOB_FILE_STREAMS_MAX, startJobSocket, type JobSocket, type ProxyNotice } from './socket-server';
 
 /** The real socket and the real client in front of an HTTP server standing in for the console (#1555 slice 3). */
 describe('an attached file through the job socket', () => {
@@ -171,6 +172,22 @@ describe('an attached file through the job socket', () => {
       expect(seen).toHaveLength(1);
     });
 
+    it.each<[string, string]>([
+      ['never ends', '<html>'],
+      ['is larger than a refusal', 'x'.repeat(65 * 1024)],
+    ])('ends the call to the console when a 401 %s', async (_case, sent) => {
+      const ended = new Promise<void>((resolve) => {
+        answer = (_request, response) => {
+          response.on('close', resolve);
+          response.writeHead(401);
+          response.write(sent);
+        };
+      });
+      expect((await open()).statusCode).toBe(502);
+      await ended;
+      expect(seen).toHaveLength(1);
+    });
+
     it('does not ask again once a file has begun', async () => {
       answer = (_request, response) => {
         response.writeHead(200, { 'Content-Length': 6 });
@@ -253,6 +270,74 @@ describe('an attached file through the job socket', () => {
     };
     await expect(sizeOf(await open())).rejects.toThrow(/aborted/);
     expect(String(errors[0])).toContain('stopped sending');
+  });
+
+  it('reports nothing when the job goes away midway', async () => {
+    const ended = new Promise<void>((resolve) => {
+      answer = (_request, response) => {
+        response.on('close', resolve);
+        response.write('abc');
+      };
+    });
+    const response = await open();
+    response.on('error', () => undefined);
+    response.destroy();
+    await ended;
+    // The console sees the end first; a report would follow in the same turn of the socket's own streams.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(errors).toEqual([]);
+  });
+
+  it("leaves the file's time limit behind on a connection the job uses again", async () => {
+    const agent = new Agent({ keepAlive: true, maxSockets: 1 });
+    const get = async (path: string): Promise<{ status: number | undefined; reused: boolean }> => {
+      const request = httpRequest({
+        agent,
+        socketPath: socket.path,
+        path,
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      request.end();
+      const [response] = (await once(request, 'response')) as [IncomingMessage];
+      await sizeOf(response);
+      return { status: response.statusCode, reused: request.reusedSocket };
+    };
+    answer = (request, response) => {
+      // Twice the file's limit: any other call may take that long.
+      setTimeout(() => response.end('{}'), request.url?.endsWith('/content') ? 0 : 300);
+    };
+    try {
+      expect(await get(content)).toEqual({ status: 200, reused: false });
+      expect(await get('/api/v1/projects/team-console/items')).toEqual({ status: 200, reused: true });
+    } finally {
+      agent.destroy();
+    }
+  });
+
+  it('opens a few files at a time, refuses the next one, and takes it once one has ended', async () => {
+    const pending: ServerResponse[] = [];
+    answer = (_request, response) => {
+      response.write('abc');
+      pending.push(response);
+    };
+    const opened = await Promise.all(Array.from({ length: JOB_FILE_STREAMS_MAX }, () => open()));
+    const refused = await sendOnSocket(socket.path, {
+      path: content,
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(refused.status).toBe(429);
+    expect(refused.body).toContain('proxy-file-streams-limit');
+    expect(refused.headers['retry-after']).toBe('1');
+    expect(seen).toHaveLength(JOB_FILE_STREAMS_MAX);
+
+    pending.shift()?.end();
+    await sizeOf(opened[0] as IncomingMessage);
+    const next = await open();
+    expect(next.statusCode).toBe(200);
+    for (const response of pending) {
+      response.end();
+    }
+    await Promise.all([...opened.slice(1), next].map(sizeOf));
   });
 
   it('answers 502 when the console never answers', async () => {

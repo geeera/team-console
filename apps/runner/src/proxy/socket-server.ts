@@ -7,6 +7,7 @@ import { redactedJsonBody } from '../client/redact';
 import {
   ConsoleRedirectedError,
   FILE_IDLE_TIMEOUT_MS,
+  FileReadStopped,
   type ForwardRequest,
   type ForwardResponse,
   type ForwardStream,
@@ -34,6 +35,8 @@ export const PROXY_BODY_MAX_BYTES = 256 * 1024;
 export const SIGN_VERDICT_BODY_MAX_BYTES = 4096;
 /** `sun_path` holds 104 bytes on macOS (108 on Linux), the terminating NUL included. */
 export const SOCKET_PATH_MAX_BYTES = 103;
+/** Files a job may have open at once: each holds a connection to the console, and a job reads them one by one. */
+export const JOB_FILE_STREAMS_MAX = 4;
 const REQUEST_TIMEOUT_MS = 60_000;
 const BEARER = /^Bearer[ ]+(\S+)$/;
 /** Request headers a job may send on; the credentials are the runner's to add. */
@@ -56,7 +59,8 @@ export type ProxyNoticeReason =
   | 'body-too-large'
   | 'body-not-json'
   | 'limits-runner-only'
-  | 'console-redirected';
+  | 'console-redirected'
+  | 'file-streams-limit';
 
 export interface ProxyNotice {
   readonly proxy: 'refused';
@@ -112,6 +116,12 @@ function sendProblem(response: ServerResponse, status: number, slug: string, tit
   });
   response.end(body);
 }
+
+/** The job's end closed before the file did; the pipeline reports either end's error, or both as one. */
+const isJobGone = (error: unknown): boolean =>
+  (error instanceof AggregateError && error.errors.every(isJobGone)) ||
+  error instanceof FileReadStopped ||
+  (error instanceof Error && 'code' in error && error.code === 'ERR_STREAM_PREMATURE_CLOSE');
 
 function titleOf(status: number, reason: ProxyNoticeReason): string {
   if (reason === 'console-redirected') {
@@ -224,6 +234,7 @@ export async function startJobSocket(options: JobSocketOptions): Promise<JobSock
     throw new Error(`${socketPath} already exists`);
   }
   const maxBodyBytes = options.maxBodyBytes ?? PROXY_BODY_MAX_BYTES;
+  let openFiles = 0;
 
   const refuse = async (
     response: ServerResponse,
@@ -330,6 +341,10 @@ export async function startJobSocket(options: JobSocketOptions): Promise<JobSock
     response.writeHead(answer.status, answer.headers);
     try {
       await pipeline(answer.body, response);
+    } catch (error: unknown) {
+      if (!isJobGone(error)) {
+        throw error;
+      }
     } finally {
       answer.cancel();
     }
@@ -364,7 +379,16 @@ export async function startJobSocket(options: JobSocketOptions): Promise<JobSock
     }
 
     if (route.kind === 'file') {
-      return streamFile(request, response, route.pathAndQuery, bearer);
+      if (openFiles >= JOB_FILE_STREAMS_MAX) {
+        response.setHeader('Retry-After', '1');
+        return refuse(response, method, 'project', 429, 'file-streams-limit');
+      }
+      openFiles += 1;
+      try {
+        return await streamFile(request, response, route.pathAndQuery, bearer);
+      } finally {
+        openFiles -= 1;
+      }
     }
 
     let raw: Buffer;
