@@ -1,7 +1,8 @@
-/** Builds the self-contained page: node build.mjs [out.html]. Skips directions that are not written yet. */
+/** Builds a self-contained page: node build.mjs [out.html] (one direction, for checks) or node build.mjs --review [out.html]. Skips directions that are not written yet. */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+const review = process.argv[2] === '--review'; if (review) process.argv.splice(2, 1);
 const here = dirname(fileURLToPath(import.meta.url)); const repo = join(here, '../../..');
 const src = (f) => readFileSync(join(here, 'src', f), 'utf8');
 const RANGE = { latin: 'U+0000-02FF,U+2000-20CF,U+2100-218F,U+2190-22FF', cyrillic: 'U+0400-052F,U+2116,U+20B4' };
@@ -12,7 +13,7 @@ const mod = (id, file) => { const { body, names } = strip(src(file)); return `co
 const dirs = ['a', 'b', 'c'].filter((d) => existsSync(join(here, `src/dir-${d}.js`)));
 const uses = (d) => src(`dir-${d}.js`).match(/^import\s+\{([^}]+)\}\s+from\s+'\.\/(content|shots)\.js';/gm) ?? [];
 const dirCode = dirs.map((d) => { const heads = uses(d).map((l) => { const [, n, m] = l.match(/\{([^}]+)\}\s+from\s+'\.\/(content|shots)/); return `const {${n.replace(/\sas\s/g, ': ')}} = ${m === 'content' ? 'CONTENT' : 'SHOTS'};`; }).join('\n'); const { body, names } = strip(src(`dir-${d}.js`)); return `const DIR_${d} = (() => {\n${heads}\n${body}\nreturn { ${names.join(', ')} };\n})();`; }).join('\n');
-const script = [mod('CONTENT', 'content.js'), mod('SHOTS', 'shots.js'), dirCode, `const DIRS = { ${dirs.map((d) => `${d}: DIR_${d}`).join(', ')} };`, `const CSS_OF = { ${dirs.map((d) => `${d}: ${JSON.stringify(src(`dir-${d}.css`))}`).join(', ')} };`, src('shell.js')].join('\n').replaceAll('</script', '<\\/script');
+const script = [mod('CONTENT', 'content.js'), mod('SHOTS', 'shots.js'), dirCode, `const DIRS = { ${dirs.map((d) => `${d}: DIR_${d}`).join(', ')} };`, `const CSS_OF = { ${dirs.map((d) => `${d}: ${JSON.stringify(src(`dir-${d}.css`))}`).join(', ')} };`, review ? `const OVERVIEW = ${JSON.stringify(src('overview.html'))};\n${src('review.js')}` : src('shell.js')].join('\n').replaceAll('</script', '<\\/script');
 const out = process.argv[2] ?? join(here, 'index.html');
-writeFileSync(out, src('shell.html').replace('/*FONTS*/', () => fonts).replace('/*SHELL_CSS*/', () => src('shell.css')).replace('/*SCRIPT*/', () => script));
+writeFileSync(out, src('shell.html').replace('/*FONTS*/', () => fonts).replace('/*SHELL_CSS*/', () => src(review ? 'review.css' : 'shell.css')).replace('/*SCRIPT*/', () => script));
 console.log(out, 'directions:', dirs.join(',') || 'none');
