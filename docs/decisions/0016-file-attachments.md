@@ -257,6 +257,12 @@ Nothing here loosens an access, budget or content rule; each point is a detail t
 - **A `chat` job links nothing yet.** #1553 refuses a `chat` job every write but its replies and chat actions (403 `chat-kind`), and no other job
   reads a file linked only to the chat, so the PM cannot carry a chat file to a task (decision 5) until the chat's later
   slices decide that write. The link rule stays as written for that day.
+- **Chat messages (slice 4a).** `POST chat {attachments}` links the files in the message's own batch, and a message DTO
+  carries its files (`attachments`, frames under their video) in `GET chat`, `GET chat/unanswered` and the send's answer,
+  each under "Who reads a file": a `pm` job that is not the chat sees the words alone. A confirmation (`confirms`) with
+  files is 422 before anything is stored, and a command word with files is a message for the PM, not a command, so a file
+  never makes, confirms or widens a chat action. A repeat of a `clientKey` must carry the same files, else it is 422
+  `chat-key-reused`: two messages of files alone share the body `[files]`, and the second would otherwise be lost.
 
 ## Amendment (2026-12-25, #1555): dev first, and where files are stored
 

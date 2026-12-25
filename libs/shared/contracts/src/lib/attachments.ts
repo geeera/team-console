@@ -281,19 +281,22 @@ export function isAttachmentLimitsDto(value: unknown): value is AttachmentLimits
   );
 }
 
+export function isAttachmentWithFramesDto(value: unknown): value is AttachmentWithFramesDto {
+  return (
+    isRecord(value) &&
+    Array.isArray(value['frames']) &&
+    value['frames'].every(isAttachmentDto) &&
+    isAttachmentDto(value)
+  );
+}
+
 export function isAttachmentListDto(value: unknown): value is AttachmentListDto {
   if (!isRecord(value)) return false;
   const attachments = value['attachments'];
   const placements = value['placements'];
   return (
     Array.isArray(attachments) &&
-    attachments.every(
-      (entry) =>
-        isAttachmentDto(entry) &&
-        isRecord(entry) &&
-        Array.isArray(entry['frames']) &&
-        entry['frames'].every(isAttachmentDto),
-    ) &&
+    attachments.every(isAttachmentWithFramesDto) &&
     Array.isArray(placements) &&
     placements.every(
       (entry) =>

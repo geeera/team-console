@@ -1,5 +1,10 @@
 import { env } from 'cloudflare:test';
-import { RUNNER_PROXY_HEADER, RUNNER_PROXY_STREAM, type AttachmentPartDto } from '@shared/contracts';
+import {
+  RUNNER_PROXY_HEADER,
+  RUNNER_PROXY_STREAM,
+  type AttachmentPartDto,
+  type ChatSendDto,
+} from '@shared/contracts';
 import { AttachmentsRepo, ulidFloorOf } from '@worker/db';
 import type { ApiEnv } from '../env';
 import {
@@ -13,7 +18,7 @@ import {
   setUsage,
   uploadFile,
 } from '../testing/attachment-kit';
-import { cancelJobsInFlight, sendAsJob } from '../testing/runner-kit';
+import { cancelJob, cancelJobsInFlight, sendAsJob } from '../testing/runner-kit';
 
 // #1555 (ADR 0016 "Limits", threat model F20): the daily budgets are sized by D1's 100,000 rows written a day, on the
 // estimate of about 5 written rows per counted write over a small file's upload (its row and indexes, the counter,
@@ -243,6 +248,15 @@ describe('D1 rows read per request (#1577)', () => {
         )
       ).status,
     ).toBe(200);
+    const message = await call(
+      'POST',
+      `${P}/${slug}/chat`,
+      { clientKey: 'chat-0001', attachments: [sent.id] },
+      { as: owner },
+    );
+    expect(message.status).toBe(201);
+    // The message queued its own job, which the claim below would take first.
+    await cancelJob(((await message.json()) as ChatSendDto).status.job?.id ?? '')();
     const full = await seedFileOwner();
     // The account is full by its counter: ten 200 MB files of last year.
     const fullPrefix = ulidFloorOf(new Date('2025-07-01T00:00:00.000Z')).slice(0, 10);
@@ -355,6 +369,10 @@ describe('D1 rows read per request (#1577)', () => {
         });
         expect(response.status).toBe(200);
       });
+      const chat = await measured(async (bindings) => {
+        const response = await call('GET', `${P}/${slug}/chat`, undefined, { as: owner, bindings });
+        expect(response.status).toBe(200);
+      });
       const abandoned = await measured(async (bindings) => {
         // The file this round sent is the only one new since the last pass: judged, and kept.
         expect(await new AttachmentsRepo(bindings.DB).sweepAbandoned(AT, 200)).toEqual({
@@ -380,6 +398,7 @@ describe('D1 rows read per request (#1577)', () => {
         personRead,
         jobRead,
         itemList,
+        chat,
         abandoned,
         expired,
       };

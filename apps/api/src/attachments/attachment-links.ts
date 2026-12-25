@@ -3,7 +3,7 @@ import { AttachmentsRepo, type AttachmentLinker } from '@worker/db';
 import type { ApiEnv } from '../env';
 import { filesOf, linkerOf } from './attachment-http';
 
-/** "Who links a file" (ADR 0016) for the three write batches: the link route, a new item and a new comment. */
+/** "Who links a file" (ADR 0016) for the write batches: the link route, a new item, a new comment, a chat message. */
 
 type Context = WorkerContext<ApiEnv>;
 
@@ -31,7 +31,7 @@ export async function linkProblemOf(
 }
 
 /**
- * The files a new item or comment carries (`attachments`), judged before its batch: a job never sends the member
+ * The files a new item, comment or chat message carries (`attachments`), judged before its batch: a job never sends the member
  * (403 `attachment-link-role`, threat model F3: it links only through `POST items/:key/attachments`, as `pm`); files
  * must be on here; every id must link for the owner. An empty list when the member is absent, so a request without it
  * answers exactly as before.

@@ -19,6 +19,7 @@ import chatCommandReceipt from '../../../fixtures/tracker/chat.command-receipt.j
 import chatRunProposed from '../../../fixtures/tracker/chat.run-proposed.json';
 import chatRunStartOff from '../../../fixtures/tracker/chat.run-start-off.json';
 import chatUnanswered from '../../../fixtures/tracker/chat.unanswered.json';
+import chatUnansweredFiles from '../../../fixtures/tracker/chat.unanswered-files.json';
 import childrenCreated from '../../../fixtures/tracker/children.created.json';
 import childrenExists from '../../../fixtures/tracker/children.exists.json';
 import childrenInvalid from '../../../fixtures/tracker/children.invalid.json';
@@ -232,11 +233,12 @@ const finishedJob = async (project: SeededProject): Promise<string> => {
  * alone: what the plugin's `pm-chat` skill starts from.
  */
 const seedChatTurnSaying =
-  (message: string): Setup =>
+  (message: string, attachments?: readonly string[]): Setup =>
   async (project) => {
     const sent = await send('POST', `/api/v1/projects/${project.slug}/chat`, {
       body: message,
       clientKey: 'owner-0001',
+      ...(attachments === undefined ? {} : { attachments }),
     });
     if (sent.status !== 201) {
       throw new Error(`sending a chat message answered ${String(sent.status)}`);
@@ -472,6 +474,14 @@ const seedFiles =
     };
   };
 
+/** #1555: a chat turn whose owner message is one screenshot without words. */
+const seedChatFile: Setup = async (project) => {
+  await resetFileCounters();
+  const file = await uploadFile(project.slug, pngOf(), { name: 'Снимок экрана.png' });
+  const seeded = await seedChatTurnSaying('', [file.id])(project);
+  return { ...seeded, attachment: file.id };
+};
+
 const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
   // #1555: the job-facing reads of files and the PM's carry-over of a chat file to a task.
   'attachments.list': [attachmentsList, seedFiles()],
@@ -656,6 +666,8 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
   'orchestration.continued': [orchestrationContinued, startRun],
   'orchestration.get': [orchestrationGet, startRun],
   'chat.unanswered': [chatUnanswered, seedChatTurn],
+  // #1555: a message of files alone, as the PM's skill reads it.
+  'chat.unanswered-files': [chatUnansweredFiles, seedChatFile],
   'chat.reply-created': [chatReplyCreated, seedChatTurn],
   'chat.reply-role': [chatReplyRole, seedChatTurn],
   // #1553: a chat action (receipt, proposal, refusal), the cards' read, and a chat job refused a write of its role.

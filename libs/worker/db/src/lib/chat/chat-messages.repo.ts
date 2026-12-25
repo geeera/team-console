@@ -151,10 +151,18 @@ export class ChatMessagesRepo {
       );
   }
 
-  /** An owner's message and its audit row; the author is the identity's, passed in by the route. */
-  async insertOwner(message: NewOwnerMessage, audit: NewAuditEvent): Promise<ChatWriteOutcome> {
+  /**
+   * An owner's message and its audit row; the author is the identity's, passed in by the route. `links` are the
+   * message's files (#1555, `AttachmentsRepo.linkStatements`): in the same batch, so a file that cannot be linked, or
+   * a client key used meanwhile, writes nothing and throws (`isAttachmentLinkRefusal`).
+   */
+  async insertOwner(
+    message: NewOwnerMessage,
+    audit: NewAuditEvent,
+    links: readonly D1PreparedStatement[] = [],
+  ): Promise<ChatWriteOutcome> {
     const write = this.ownerStatement(message);
-    const [result] = await this.db.batch([...auditedWrite(this.db, write, audit)]);
+    const [result] = await this.db.batch([...auditedWrite(this.db, write, audit), ...links]);
     if (result !== undefined && result.meta.changes === 1) {
       return { kind: 'inserted', message: await this.mustFind(message.projectSlug, message.id) };
     }

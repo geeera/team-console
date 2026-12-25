@@ -193,8 +193,8 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   `GET items/:key/attachments`) pass the comments' read row and then the one reader rule in SQL (a refusal is always 404
   `attachment-not-found`): the account's people, an unsent file only its uploader, a live job only on a runner of the
   project's own account and never `actions-ephemeral`, chat-only files only to a live `chat` job. Links: the owner via
-  `attachments: [ids]` on `POST items`/`POST items/:key/comments` (in the write's batch; `[files]` is an attachment-only
-  body), the `pm` job only via `POST items/:key/attachments`, any other job 403 `attachment-link-role`. Every R2 call
+  `attachments: [ids]` on `POST items`/`POST items/:key/comments`/`POST chat` (in the write's batch; `[files]` is an attachment-only
+  body; in the chat never beside `confirms`, a word with files is no command, and a file never authorises an action), the `pm` job only via `POST items/:key/attachments`, any other job 403 `attachment-link-role`. Every R2 call
   first takes one from the account's UTC-day counter (`attachments-budget` 503); `DELETE` never does and only moves the
   row to `deleted`; triggers fill `attachment_purges` and `sweepAttachments` (Cron) aborts/deletes in R2, then the purge
   row, and retires abandoned (24 h, hourly) and expired (daily) files from cursors in `attachment_sweeps` (migration 0073, #1584: six
