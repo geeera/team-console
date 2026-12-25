@@ -60,8 +60,10 @@ export class ReadinessCard {
     return readiness === null ? 'neutral' : READINESS_TONE[readiness.kind];
   });
   protected readonly checkIcon = CHECK_ICON;
-  protected readonly announced = signal<ReadinessKind | null>(null);
+  /** What the live region says: a new state's status line, or that only the list of reasons changed. */
+  protected readonly announced = signal<ReadinessKind | 'reasons' | null>(null);
   private lastKey: string | null = null;
+  private lastKind: ReadinessKind | null = null;
 
   constructor() {
     effect(() => {
@@ -72,9 +74,10 @@ export class ReadinessCard {
       const key = readinessKeyOf(readiness);
       untracked(() => {
         if (this.lastKey !== null && this.lastKey !== key) {
-          this.announced.set(readiness.kind);
+          this.announced.set(readiness.kind === this.lastKind ? 'reasons' : readiness.kind);
         }
         this.lastKey = key;
+        this.lastKind = readiness.kind;
       });
     });
   }

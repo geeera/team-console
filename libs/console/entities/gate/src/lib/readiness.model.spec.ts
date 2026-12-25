@@ -44,11 +44,11 @@ describe('readinessOf (#1556)', () => {
   it('never says ready for a passed answer that lists anything, has CI not green, is a draft or conflicts', () => {
     expect(readinessOf(passing({ missing: ['x'], missing_codes: ['unknown'] }), 'open')).toMatchObject({
       kind: 'not-ready',
-      reasons: ['other'],
+      reasons: ['other-alone'],
     });
     expect(readinessOf(passing({ ci: { state: 'fail' } }), 'open')).toMatchObject({
       kind: 'not-ready',
-      reasons: ['other'],
+      reasons: ['ci-fail'],
     });
     expect(readinessOf(passing({ draft: true }), 'open').kind).toBe('draft');
     expect(readinessOf(passing({ mergeable: 'conflict' }), 'open').kind).toBe('conflict');
@@ -146,6 +146,70 @@ describe('readinessOf (#1556)', () => {
       ).toBe('unchecked');
       expect(readinessOf(blocked(['pr-draft', code]), 'open').kind).toBe('unchecked');
     }
+  });
+
+  describe('an answer that says passed but contradicts itself is never ready', () => {
+    it('a required role asked for changes', () => {
+      const answer = passing({
+        verdicts: { ...passing().verdicts, REVIEW: { ...APPROVED, verdict: 'CHANGES REQUESTED' } },
+      });
+      expect(readinessOf(answer, 'open')).toMatchObject({ kind: 'not-ready', reasons: ['review-changes'] });
+    });
+
+    it('a required role has no verdict', () => {
+      const { SECURITY: _security, ...verdicts } = passing().verdicts;
+      expect(readinessOf(passing({ verdicts }), 'open')).toMatchObject({
+        kind: 'not-ready',
+        reasons: ['security-none'],
+      });
+    });
+
+    it('a required role approved an earlier version', () => {
+      const answer = passing({ verdicts: { ...passing().verdicts, QA: { ...APPROVED, current: false } } });
+      expect(readinessOf(answer, 'open')).toMatchObject({ kind: 'not-ready', reasons: ['qa-older'] });
+    });
+
+    it('`required` names a role `why` does not', () => {
+      const answer = passing({
+        required: ['QA', 'REVIEW', 'SECURITY'],
+        verdicts: { QA: APPROVED, REVIEW: APPROVED },
+        why: {
+          QA: { required: true, why: 'always' },
+          REVIEW: { required: true, why: 'code' },
+          SECURITY: { required: false, why: 'no path' },
+        },
+      });
+      expect(readinessOf(answer, 'open')).toMatchObject({ kind: 'not-ready', reasons: ['security-none'] });
+    });
+
+    it('`why` requires a role `required` leaves out, even with all verdicts approved', () => {
+      const answer = passing({ required: ['QA', 'REVIEW'] });
+      expect(readinessOf(answer, 'open')).toMatchObject({ kind: 'not-ready', reasons: ['other-alone'] });
+    });
+  });
+
+  it('with no codes and CI unknown, says the CI sentence rather than the general one', () => {
+    expect(readinessOf(passing({ ci: { state: 'unknown' } }), 'open')).toMatchObject({
+      kind: 'not-ready',
+      reasons: ['ci-unknown'],
+    });
+    expect(readinessOf(blocked(['unknown']), 'open').reasons).toEqual(['other-alone']);
+    expect(readinessOf(blocked(['review-none', 'unknown']), 'open').reasons).toEqual([
+      'review-none',
+      'other',
+    ]);
+  });
+
+  it('an answer from a newer API, with an unknown judge or mergeability, is read but never ready', () => {
+    expect(readinessOf(passing({ source: 'unknown' }), 'open')).toMatchObject({
+      kind: 'not-ready',
+      reasons: ['other-alone'],
+    });
+    expect(readinessOf(passing({ mergeable: 'unrecognized' }), 'open')).toMatchObject({
+      kind: 'not-ready',
+      reasons: ['other-alone'],
+    });
+    expect(readinessOf(passing({ mergeable: 'unknown' }), 'open').kind).toBe('ready');
   });
 
   it('keys an announcement on the state and its list only', () => {

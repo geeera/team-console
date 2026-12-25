@@ -4635,7 +4635,8 @@
         "qa-unchecked": "Não é possível confirmar o resultado dos testes. A equipe vai publicá-lo de novo.",
         "review-unchecked": "Não é possível confirmar o resultado da revisão de código. A equipe vai publicá-lo de novo.",
         "security-unchecked": "Não é possível confirmar o resultado da verificação de segurança. A equipe vai publicá-lo de novo.",
-        "other": "Há outro motivo. Veja os detalhes para desenvolvedores."
+        "other": "Há outro motivo. Veja os detalhes para desenvolvedores.",
+        "other-alone": "Ainda há algo impedindo. Veja os detalhes para desenvolvedores."
       },
       "checks": {
         "title": "Verificações",
@@ -4656,7 +4657,8 @@
           "unknown": "Desconhecido",
           "unconfirmed": "Não é possível confirmar"
         }
-      }
+      },
+      "reasonsChanged": "A lista do que falta mudou."
     }
   },
   "schedule": {

@@ -4635,7 +4635,8 @@
         "qa-unchecked": "The testing result can't be confirmed. The team will post it again.",
         "review-unchecked": "The code review result can't be confirmed. The team will post it again.",
         "security-unchecked": "The security check result can't be confirmed. The team will post it again.",
-        "other": "There's another reason. See the developer details."
+        "other": "There's another reason. See the developer details.",
+        "other-alone": "Something still stands in the way. See the developer details."
       },
       "checks": {
         "title": "Checks",
@@ -4656,7 +4657,8 @@
           "unknown": "Unknown",
           "unconfirmed": "Can't be confirmed"
         }
-      }
+      },
+      "reasonsChanged": "The list of what's missing changed."
     }
   },
   "schedule": {

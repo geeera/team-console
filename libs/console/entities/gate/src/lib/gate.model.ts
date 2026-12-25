@@ -1,6 +1,8 @@
 import type { TeamGlyphName } from '@console/shared/ui';
 import type {
   GateDto,
+  GateJudge,
+  GateMergeable,
   GateMergeBlocker,
   GateMissingCode,
   GateSecurityCode,
@@ -13,7 +15,14 @@ import type {
 export type KnownCode<T extends string> = T | 'unknown';
 
 /** The gate as the console holds it after its guard (#1556): `GateDto` with unknown codes read as `unknown`. */
-export type GateAnswer = Omit<GateDto, 'missing_codes' | 'security_codes' | 'merge_blockers'> & {
+export type GateAnswer = Omit<
+  GateDto,
+  'missing_codes' | 'security_codes' | 'merge_blockers' | 'source' | 'mergeable'
+> & {
+  /** `unknown`: a judge a newer API added; such an answer is read but never ready. */
+  readonly source: KnownCode<GateJudge>;
+  /** `unrecognized`: a value a newer API added (GitHub's own `unknown` stays `unknown`); never ready. */
+  readonly mergeable: GateMergeable | 'unrecognized';
   readonly missing_codes: readonly KnownCode<GateMissingCode>[];
   readonly security_codes: readonly KnownCode<GateSecurityCode>[];
   readonly merge_blockers: readonly KnownCode<GateMergeBlocker>[];

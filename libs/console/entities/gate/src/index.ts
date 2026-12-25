@@ -4,6 +4,7 @@ export * from './lib/gate.model';
 export * from './lib/gate.guards';
 export * from './lib/gate-card';
 export * from './lib/verdict-list';
+export * from './lib/gate-verdicts';
 export * from './lib/readiness.model';
 export * from './lib/readiness-card';
 export * from './lib/pr-gate.store';

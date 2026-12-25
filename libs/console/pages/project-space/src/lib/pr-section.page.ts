@@ -14,6 +14,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   GateCard,
+  GateVerdicts,
   githubPullRequestUrlOf,
   PrGateStore,
   ReadinessCard,
@@ -23,7 +24,7 @@ import {
 import { itemNumberOfSegment } from '@console/entities/item';
 import { ProjectsStore } from '@console/entities/project';
 import { LocalTimePipe, TranslocoPipe } from '@console/shared/i18n';
-import { Button, focusAfterRender, Icon, PinnedColumn, SrOnlyOnPhone, StateBlock } from '@console/shared/ui';
+import { Button, focusAfterRender, Icon, SrOnlyOnPhone, StateBlock } from '@console/shared/ui';
 import { map } from 'rxjs';
 
 /**
@@ -37,9 +38,9 @@ import { map } from 'rxjs';
   imports: [
     Button,
     GateCard,
+    GateVerdicts,
     Icon,
     LocalTimePipe,
-    PinnedColumn,
     ReadinessCard,
     RouterLink,
     SrOnlyOnPhone,
@@ -90,6 +91,24 @@ export class PrSectionPage {
       return { sha: view.gate.value.head_sha, base: view.gate.value.base };
     }
     return view?.pr.state === 'ok' ? { sha: view.pr.value.headSha, base: view.pr.value.baseRef } : null;
+  });
+  /**
+   * Which verdicts the details show. Only the console tracker keeps its verdicts as the console's own rows, so only
+   * there may an empty list say there are none; otherwise the gate's read of them is shown, and when the gate could not
+   * be read, whatever rows exist and nothing when there are none.
+   */
+  protected readonly verdictsShown = computed((): 'gate' | 'rows' | 'error' | 'nothing' => {
+    const view = this.view();
+    if (view === null) {
+      return 'nothing';
+    }
+    if (view.gate.state === 'ok' && view.gate.value.source !== 'console') {
+      return 'gate';
+    }
+    if (view.verdicts.state === 'failed') {
+      return 'error';
+    }
+    return view.gate.state === 'ok' || view.verdicts.value.verdicts.length > 0 ? 'rows' : 'nothing';
   });
   protected readonly base = computed(() => this.judged()?.base ?? '');
   protected readonly judgedAt = computed(() => {

@@ -27,7 +27,9 @@ export type ReadinessReason =
   | 'qa-unchecked'
   | 'review-unchecked'
   | 'security-unchecked'
-  | 'other';
+  | 'other'
+  /** The general sentence when it is the only reason: it must not say "one more". */
+  | 'other-alone';
 
 export type ReadinessCheckKey = GateVerdictRole | 'CI';
 
@@ -100,7 +102,8 @@ const NOTHING: Pick<Readiness, 'reasons' | 'checks'> = { reasons: [], checks: []
 /**
  * The card's state from the gate's answer (`null`: the read failed or was malformed) and the mirror's PR state
  * (`null`: unknown). Ready only when every signal agrees: an answer that says `passed` while listing anything missing,
- * a red CI, a draft or a conflict is taken as not ready, never the other way round.
+ * a CI that is not green, a draft, a conflict, a required role without an approval of the current head, or `required`
+ * and `why` naming different roles is taken as not ready, never the other way round.
  */
 export function readinessOf(gate: GateAnswer | null, prState: PullRequestStateDto | null): Readiness {
   const codes = gate?.missing_codes ?? [];
@@ -119,7 +122,17 @@ export function readinessOf(gate: GateAnswer | null, prState: PullRequestStateDt
   const checks = checksOf(gate);
   const isConflict = gate.mergeable === 'conflict' || codes.includes('pr-conflict');
   const isDraft = gate.draft || codes.includes('pr-draft');
-  if (gate.passed && codes.length === 0 && gate.ci.state === 'pass' && !isDraft && !isConflict) {
+  if (
+    gate.passed &&
+    codes.length === 0 &&
+    gate.ci.state === 'pass' &&
+    !isDraft &&
+    !isConflict &&
+    gate.source !== 'unknown' &&
+    gate.mergeable !== 'unrecognized' &&
+    rolesAgree(gate) &&
+    gate.required.every((role) => checks.some((check) => check.key === role && check.status === 'passed'))
+  ) {
     return { kind: 'ready', reasons: [], checks };
   }
   if (isDraft) {
@@ -131,11 +144,82 @@ export function readinessOf(gate: GateAnswer | null, prState: PullRequestStateDt
   if (codes.includes('fork-head')) {
     return { kind: 'fork', reasons: [], checks };
   }
-  const reasons = reasonsOf(codes);
-  if (gate.ci.state === 'pending' && reasons.every((reason) => reason === 'ci-pending')) {
+  // An answer with no codes that still is not ready contradicts itself: word what its own verdicts and CI say.
+  const reasons = codes.length > 0 ? reasonsOf(codes) : impliedReasonsOf(gate);
+  // A judge or mergeability this console does not know: never ready, said with the general sentence.
+  if ((gate.source === 'unknown' || gate.mergeable === 'unrecognized') && !reasons.includes('other')) {
+    reasons.push('other');
+  }
+  if (
+    gate.ci.state === 'pending' &&
+    reasons.length > 0 &&
+    reasons.every((reason) => reason === 'ci-pending')
+  ) {
     return { kind: 'ci-running', reasons: [], checks };
   }
-  return { kind: 'not-ready', reasons: reasons.length > 0 ? reasons : ['other'], checks };
+  if (reasons.length === 0 || (reasons.length === 1 && reasons[0] === 'other')) {
+    return { kind: 'not-ready', reasons: ['other-alone'], checks };
+  }
+  return { kind: 'not-ready', reasons, checks };
+}
+
+/** `required` and `why` name the same roles. */
+function rolesAgree(gate: GateAnswer): boolean {
+  const why = gate.why;
+  return why !== null && GATE_ROLE_ORDER.every((role) => gate.required.includes(role) === why[role].required);
+}
+
+const ROLE_REASON: Readonly<
+  Record<GateVerdictRole, Readonly<Partial<Record<ReadinessCheckStatus, ReadinessReason>>>>
+> = {
+  QA: { changes: 'qa-changes', older: 'qa-older', waiting: 'qa-none', unconfirmed: 'qa-unchecked' },
+  REVIEW: {
+    changes: 'review-changes',
+    older: 'review-older',
+    waiting: 'review-none',
+    unconfirmed: 'review-unchecked',
+  },
+  SECURITY: {
+    changes: 'security-changes',
+    older: 'security-older',
+    waiting: 'security-none',
+    unconfirmed: 'security-unchecked',
+  },
+};
+
+const CI_REASON: Readonly<Partial<Record<GateAnswer['ci']['state'], ReadinessReason>>> = {
+  fail: 'ci-fail',
+  pending: 'ci-pending',
+  unknown: 'ci-unknown',
+};
+
+/** The reasons an answer without codes implies: each role either list requires, by its verdict, then CI. */
+function impliedReasonsOf(gate: GateAnswer): ReadinessReason[] {
+  const why = gate.why;
+  const reasons: ReadinessReason[] = [];
+  for (const role of GATE_ROLE_ORDER) {
+    if (!gate.required.includes(role) && why?.[role].required !== true) {
+      continue;
+    }
+    const verdict = gate.verdicts[role];
+    const status: ReadinessCheckStatus =
+      verdict === undefined
+        ? 'waiting'
+        : !verdict.current
+          ? 'older'
+          : verdict.verdict === 'APPROVED'
+            ? 'passed'
+            : 'changes';
+    const reason = ROLE_REASON[role][status];
+    if (reason !== undefined) {
+      reasons.push(reason);
+    }
+  }
+  const ci = CI_REASON[gate.ci.state];
+  if (ci !== undefined) {
+    reasons.push(ci);
+  }
+  return reasons;
 }
 
 function reasonsOf(codes: readonly KnownCode<GateMissingCode>[]): ReadinessReason[] {

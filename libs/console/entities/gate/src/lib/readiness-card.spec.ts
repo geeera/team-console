@@ -146,4 +146,23 @@ describe('ReadinessCard (#1556)', () => {
     await fixture.whenStable();
     expect(text(root, 'readiness-announcement')).toBe('Можно слить.');
   });
+
+  it('announces a change of the reasons alone, briefly, and nothing for an unchanged re-read', async () => {
+    const { fixture, root } = await render({ kind: 'not-ready', reasons: ['review-none'], checks: CHECKS });
+    fixture.componentRef.setInput('readiness', {
+      kind: 'not-ready',
+      reasons: ['review-none'],
+      checks: CHECKS,
+    });
+    await fixture.whenStable();
+    expect(text(root, 'readiness-announcement')).toBe('');
+    fixture.componentRef.setInput('readiness', { kind: 'not-ready', reasons: ['ci-fail'], checks: CHECKS });
+    await fixture.whenStable();
+    expect(text(root, 'readiness-announcement')).toBe('Список того, чего не хватает, изменился.');
+  });
+
+  it('the general sentence alone never says «ещё одна»', async () => {
+    const { root } = await render({ kind: 'not-ready', reasons: ['other-alone'], checks: CHECKS });
+    expect(text(root, 'readiness-reasons')).not.toContain('ещё одна');
+  });
 });

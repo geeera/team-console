@@ -99,7 +99,8 @@ describe('isGateDto', () => {
       false,
     );
     expect(isGateDto({ ...gate, ci: { state: 'green' } })).toBe(false);
-    expect(isGateDto({ ...gate, source: 'gitlab' })).toBe(false);
+    expect(isGateDto({ ...gate, source: '<b>x</b>' })).toBe(false);
+    expect(isGateDto({ ...gate, source: 7 })).toBe(false);
   });
 
   it('refuses an older answer without the #1556 fields, or with them malformed', () => {
@@ -107,7 +108,7 @@ describe('isGateDto', () => {
     expect(isGateDto(noMergeable)).toBe(false);
     const { judged_at: _judgedAt, missing_codes: _codes, ...older } = gate;
     expect(isGateDto(older)).toBe(false);
-    expect(isGateDto({ ...gate, mergeable: 'dirty' })).toBe(false);
+    expect(isGateDto({ ...gate, mergeable: 1 })).toBe(false);
     expect(isGateDto({ ...gate, draft: 'no' })).toBe(false);
     expect(isGateDto({ ...gate, judged_at: 'yesterday' })).toBe(false);
     expect(isGateDto({ ...gate, base_sha: 'abc' })).toBe(false);
@@ -120,6 +121,27 @@ describe('isGateDto', () => {
     expect(isGateDto({ ...gate, missing_codes: ['review-none', 'qa-none'] })).toBe(false);
     expect(isGateDto({ ...gate, missing_codes: [7] })).toBe(false);
     expect(isGateDto({ ...gate, security_codes: ['sensitive-path'] })).toBe(false);
+  });
+
+  it('reads an answer from a newer API where that is safe: extra keys, an unknown judge or mergeability', () => {
+    const newer = {
+      ...gate,
+      source: 'gitlab',
+      mergeable: 'blocked',
+      reviewers_seen: 3,
+      merge_queue: { on: true },
+    };
+    expect(isGateDto(newer)).toBe(true);
+    if (!isGateDto(newer)) {
+      return;
+    }
+    const answer = gateAnswerOf(newer);
+    expect(answer.source).toBe('unknown');
+    expect(answer.mergeable).toBe('unrecognized');
+    expect(gateAnswerOf({ ...newer, source: 'github', mergeable: 'unknown' })).toMatchObject({
+      source: 'github',
+      mergeable: 'unknown',
+    });
   });
 
   it('lets a code a newer API added through, read as unknown', () => {

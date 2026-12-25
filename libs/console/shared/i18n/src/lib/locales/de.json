@@ -4635,7 +4635,8 @@
         "qa-unchecked": "Das Testergebnis lässt sich nicht bestätigen. Das Team veröffentlicht es erneut.",
         "review-unchecked": "Das Ergebnis des Code-Reviews lässt sich nicht bestätigen. Das Team veröffentlicht es erneut.",
         "security-unchecked": "Das Ergebnis der Sicherheitsprüfung lässt sich nicht bestätigen. Das Team veröffentlicht es erneut.",
-        "other": "Es gibt noch einen Grund. Siehe Details für Entwickler."
+        "other": "Es gibt noch einen Grund. Siehe Details für Entwickler.",
+        "other-alone": "Etwas steht dem Merge noch im Weg. Siehe Details für Entwickler."
       },
       "checks": {
         "title": "Prüfungen",
@@ -4656,7 +4657,8 @@
           "unknown": "Unbekannt",
           "unconfirmed": "Nicht bestätigt"
         }
-      }
+      },
+      "reasonsChanged": "Die Liste dessen, was fehlt, hat sich geändert."
     }
   },
   "schedule": {

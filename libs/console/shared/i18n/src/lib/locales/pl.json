@@ -4635,7 +4635,8 @@
         "qa-unchecked": "Nie można potwierdzić wyniku testów. Zespół opublikuje go ponownie.",
         "review-unchecked": "Nie można potwierdzić wyniku recenzji kodu. Zespół opublikuje go ponownie.",
         "security-unchecked": "Nie można potwierdzić wyniku kontroli bezpieczeństwa. Zespół opublikuje go ponownie.",
-        "other": "Jest jeszcze jeden powód. Szczegóły w sekcji dla programistów."
+        "other": "Jest jeszcze jeden powód. Szczegóły w sekcji dla programistów.",
+        "other-alone": "Coś jeszcze stoi na przeszkodzie. Szczegóły w sekcji dla programistów."
       },
       "checks": {
         "title": "Sprawdzenia",
@@ -4656,7 +4657,8 @@
           "unknown": "Nieznane",
           "unconfirmed": "Nie można potwierdzić"
         }
-      }
+      },
+      "reasonsChanged": "Lista tego, czego brakuje, się zmieniła."
     }
   },
   "schedule": {

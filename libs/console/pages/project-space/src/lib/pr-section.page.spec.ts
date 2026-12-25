@@ -78,6 +78,7 @@ interface GateCall {
 class FakeGateApi {
   readonly gateCalls: GateCall[] = [];
   prOver: Partial<PullRequestDto> = {};
+  verdictRows: VerdictListDto['verdicts'] | null = [];
 
   pullRequest(_slug: string, number: number): Promise<GateResult<PullRequestDto>> {
     return Promise.resolve({ ok: true, value: prOf(number, this.prOver) });
@@ -90,7 +91,11 @@ class FakeGateApi {
   }
 
   verdicts(_slug: string, number: number): Promise<GateResult<VerdictListDto>> {
-    return Promise.resolve({ ok: true, value: verdictListFixture({ number }) });
+    return Promise.resolve(
+      this.verdictRows === null
+        ? { ok: false, failure: { kind: 'error', slug: null } }
+        : { ok: true, value: verdictListFixture({ number, verdicts: this.verdictRows }) },
+    );
   }
 
   answer(index: number, value: GateAnswer | 'failed'): void {
@@ -233,5 +238,36 @@ describe('PrSectionPage reads (#1556)', () => {
     await settle();
     expect(root.querySelector('[data-testid="pr-meta"]')?.textContent).toContain('main');
     expect(root.querySelector('[data-testid="pr-meta"]')?.textContent).not.toContain('в dev');
+  });
+
+  describe('the verdicts in the developer details', () => {
+    const details = (root: HTMLElement): string =>
+      root.querySelector('[data-testid="pr-dev-details"]')?.textContent?.replace(/\s+/g, ' ') ?? '';
+
+    it('on the GitHub tracker shows the gate’s verdicts, never «Вердиктов пока нет»', async () => {
+      const root = await render();
+      await answerAt(0, { ...READY, source: 'github' });
+      expect(root.querySelector('[data-testid="gate-verdicts"]')).not.toBeNull();
+      expect(root.querySelectorAll('[data-testid="gate-verdict-value"]')).toHaveLength(3);
+      expect(root.querySelector('[data-testid="verdict-list"]')).toBeNull();
+      expect(details(root)).not.toContain('Вердиктов пока нет');
+    });
+
+    it('on the console tracker with no rows says there are none', async () => {
+      const root = await render();
+      await answerAt(0, { ...READY, source: 'console' });
+      expect(root.querySelector('[data-testid="gate-verdicts"]')).toBeNull();
+      expect(root.querySelector('[data-testid="verdicts-empty"]')?.textContent).toContain(
+        'Вердиктов пока нет',
+      );
+    });
+
+    it('with the gate unread and no rows says nothing about verdicts', async () => {
+      const root = await render();
+      await answerAt(0, 'failed');
+      expect(root.querySelector('[data-testid="verdict-list"]')).toBeNull();
+      expect(root.querySelector('[data-testid="gate-verdicts"]')).toBeNull();
+      expect(details(root)).not.toContain('Вердиктов пока нет');
+    });
   });
 });

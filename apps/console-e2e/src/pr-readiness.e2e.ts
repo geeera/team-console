@@ -365,3 +365,45 @@ test('a history that could not be read is «Не удалось проверит
   await expect(status(page)).toHaveText(ru('gate.readiness.ready.status'));
   expect(urls.at(-1)).toContain('fresh=1');
 });
+
+test('a long list of reasons on a short Mac screen leaves no scroll region without keyboard access', async ({
+  page,
+  stack,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'the pinned column is the Mac layout');
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await prepared(stack, testInfo.workerIndex);
+  const codes = [
+    'qa-none',
+    'review-changes',
+    'security-none',
+    'ci-fail',
+    'branch-names-no-item',
+    'qa-unchecked',
+    'security-older',
+    'head-repository-unknown',
+  ] as const;
+  await answerGate(page, [
+    gate({ passed: false, ci: { state: 'fail' }, missing: [...codes], missing_codes: [...codes] }),
+  ]);
+  await openPr(page);
+  await expect(card(page).getByTestId('readiness-reasons').locator('li')).toHaveCount(codes.length);
+  await expectAccessibleBothThemes(page, 'PR page, eight reasons at 1280x700');
+  // The whole card is reachable by scrolling the page itself.
+  await page.keyboard.press('End');
+  await expect(card(page).getByTestId('readiness-checks')).toBeInViewport();
+});
+
+test('on the GitHub tracker the details show the gate’s verdicts and the header the gate’s base', async ({
+  page,
+  stack,
+}, testInfo) => {
+  await prepared(stack, testInfo.workerIndex);
+  await answerGate(page, [gate({ base: 'main' })]);
+  await openPr(page);
+  await expect(page.getByTestId('pr-meta')).toContainText(ru('gate.pr.into', { base: 'main' }));
+  await expect(page.getByTestId('pr-meta')).not.toContainText(ru('gate.pr.into', { base: 'dev' }));
+  await page.getByTestId('pr-dev-details').locator('summary').click();
+  await expect(page.getByTestId('gate-verdicts').getByTestId('gate-verdict-value')).toHaveCount(2);
+  await expect(page.getByText(ru('gate.verdicts.empty'))).toHaveCount(0);
+});
