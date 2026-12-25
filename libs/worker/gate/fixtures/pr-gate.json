@@ -49,19 +49,19 @@
             "body": "QA: APPROVED",
             "commit_id": "abc",
             "submitted_at": "2026-09-27T10:00:00Z",
+            "id": 1,
             "user": {
               "login": "acme-review[bot]"
-            },
-            "id": 1000
+            }
           },
           {
             "body": "REVIEW: APPROVED",
             "commit_id": "abc",
             "submitted_at": "2026-09-27T10:00:00Z",
+            "id": 2,
             "user": {
               "login": "acme-review[bot]"
-            },
-            "id": 1001
+            }
           }
         ],
         "ci": {
@@ -146,19 +146,19 @@
             "body": "QA: APPROVED",
             "commit_id": "abc",
             "submitted_at": "2026-09-27T10:00:00Z",
+            "id": 1,
             "user": {
               "login": "acme-review[bot]"
-            },
-            "id": 1000
+            }
           },
           {
             "body": "REVIEW: APPROVED",
             "commit_id": "abc",
             "submitted_at": "2026-09-27T10:00:00Z",
+            "id": 2,
             "user": {
               "login": "acme-review[bot]"
-            },
-            "id": 1001
+            }
           }
         ],
         "ci": {
@@ -243,10 +243,10 @@
             "body": "QA: APPROVED",
             "commit_id": "abc",
             "submitted_at": "2026-09-27T10:00:00Z",
+            "id": 1,
             "user": {
               "login": "acme-review[bot]"
-            },
-            "id": 1000
+            }
           }
         ],
         "ci": {
@@ -326,10 +326,10 @@
             "body": "QA: APPROVED",
             "commit_id": "abc",
             "submitted_at": "2026-09-27T10:00:00Z",
+            "id": 1,
             "user": {
               "login": "acme-review[bot]"
-            },
-            "id": 1000
+            }
           }
         ],
         "ci": {
@@ -412,19 +412,19 @@
             "body": "QA: APPROVED",
             "commit_id": "abc",
             "submitted_at": "2026-09-27T10:00:00Z",
+            "id": 1,
             "user": {
               "login": "acme-review[bot]"
-            },
-            "id": 1000
+            }
           },
           {
             "body": "REVIEW: APPROVED",
             "commit_id": "abc",
             "submitted_at": "2026-09-27T10:00:00Z",
+            "id": 2,
             "user": {
               "login": "acme-review[bot]"
-            },
-            "id": 1001
+            }
           }
         ],
         "ci": {
@@ -505,28 +505,28 @@
             "body": "QA: APPROVED",
             "commit_id": "abc",
             "submitted_at": "2026-09-27T10:00:00Z",
+            "id": 1,
             "user": {
               "login": "acme-review[bot]"
-            },
-            "id": 1000
+            }
           },
           {
             "body": "REVIEW: APPROVED",
             "commit_id": "abc",
             "submitted_at": "2026-09-27T10:00:00Z",
+            "id": 2,
             "user": {
               "login": "acme-review[bot]"
-            },
-            "id": 1001
+            }
           },
           {
             "body": "SECURITY: APPROVED",
             "commit_id": "abc",
             "submitted_at": "2026-09-27T10:00:00Z",
+            "id": 3,
             "user": {
               "login": "acme-review[bot]"
-            },
-            "id": 1002
+            }
           }
         ],
         "ci": {
@@ -616,28 +616,28 @@
             "body": "QA: APPROVED",
             "commit_id": "abc",
             "submitted_at": "2026-09-27T10:00:00Z",
+            "id": 1,
             "user": {
               "login": "acme-review[bot]"
-            },
-            "id": 1000
+            }
           },
           {
             "body": "REVIEW: APPROVED",
             "commit_id": "abc",
             "submitted_at": "2026-09-27T10:00:00Z",
+            "id": 2,
             "user": {
               "login": "acme-review[bot]"
-            },
-            "id": 1001
+            }
           },
           {
             "body": "SECURITY: APPROVED",
             "commit_id": "old",
             "submitted_at": "2026-09-27T10:00:00Z",
+            "id": 3,
             "user": {
               "login": "acme-review[bot]"
-            },
-            "id": 1002
+            }
           }
         ],
         "ci": {
@@ -727,19 +727,19 @@
             "body": "QA: APPROVED",
             "commit_id": "abc",
             "submitted_at": "2026-09-27T10:00:00Z",
+            "id": 1,
             "user": {
               "login": "acme-review[bot]"
-            },
-            "id": 1000
+            }
           },
           {
             "body": "REVIEW: APPROVED",
             "commit_id": "abc",
             "submitted_at": "2026-09-27T10:00:00Z",
+            "id": 2,
             "user": {
               "login": "acme-review[bot]"
-            },
-            "id": 1001
+            }
           }
         ],
         "ci": {
@@ -826,10 +826,10 @@
             "body": "QA: APPROVED",
             "commit_id": "abc",
             "submitted_at": "2026-09-27T10:00:00Z",
+            "id": 1,
             "user": {
               "login": "acme-review[bot]"
-            },
-            "id": 1000
+            }
           }
         ],
         "ci": {
@@ -1002,28 +1002,28 @@
             "body": "REVIEW: APPROVED",
             "commit_id": "abc",
             "submitted_at": "2026-09-27T09:00:00Z",
+            "id": 1,
             "user": {
               "login": "acme-review[bot]"
-            },
-            "id": 1000
+            }
           },
           {
             "body": "QA: APPROVED",
             "commit_id": "abc",
             "submitted_at": "2026-09-27T10:00:00Z",
+            "id": 2,
             "user": {
               "login": "acme-review[bot]"
-            },
-            "id": 1001
+            }
           },
           {
             "body": "REVIEW: CHANGES REQUESTED\n1. x",
             "commit_id": "abc",
             "submitted_at": "2026-09-27T11:00:00Z",
+            "id": 3,
             "user": {
               "login": "acme-review[bot]"
-            },
-            "id": 1002
+            }
           }
         ],
         "ci": {
@@ -1108,10 +1108,10 @@
             "body": "REVIEW: APPROVED",
             "commit_id": "abc",
             "submitted_at": "2026-09-27T10:00:00Z",
+            "id": 1,
             "user": {
               "login": "acme-review[bot]"
-            },
-            "id": 1000
+            }
           }
         ],
         "ci": {
@@ -1193,10 +1193,10 @@
             "body": "QA: APPROVED",
             "commit_id": "abc",
             "submitted_at": "2026-09-27T10:00:00Z",
+            "id": 1,
             "user": {
               "login": "acme-review[bot]"
-            },
-            "id": 1000
+            }
           }
         ],
         "ci": {
@@ -1276,19 +1276,19 @@
             "body": "QA: APPROVED",
             "commit_id": "abc",
             "submitted_at": "2026-09-27T10:00:00Z",
+            "id": 1,
             "user": {
               "login": "acme-review[bot]"
-            },
-            "id": 1000
+            }
           },
           {
             "body": "REVIEW: APPROVED",
             "commit_id": "abc",
             "submitted_at": "2026-09-27T10:00:00Z",
+            "id": 2,
             "user": {
               "login": "acme-review[bot]"
-            },
-            "id": 1001
+            }
           }
         ],
         "ci": {

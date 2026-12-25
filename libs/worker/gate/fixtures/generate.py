@@ -296,6 +296,16 @@ def review_cases(review, project, teamconfig) -> dict:
             "item_refs": item_refs, "names_item": names_item, "item_ref": item_ref}
 
 
+def unedited(reviews):
+    """GitHub's GraphQL answer to `pr gate`'s review edit-history read: every review as it was posted."""
+    nodes = [{"fullDatabaseId": str(r["id"]), "url": None, "state": r.get("state", "COMMENTED"),
+              "submittedAt": r.get("submitted_at"), "author": {"__typename": "Bot", "login": BOT[:-len("[bot]")]},
+              "lastEditedAt": None, "includesCreatedEdit": False, "userContentEdits": {"totalCount": 0}}
+             for r in reviews]
+    return {"repository": {"pullRequest": {"reviews": {"pageInfo": {"hasNextPage": False, "endCursor": None},
+                                                       "nodes": nodes}}}}
+
+
 def load_pr(scripts: Path):
     loader = importlib.machinery.SourceFileLoader("pt_pr", str(scripts / "pr"))
     spec = importlib.util.spec_from_loader("pt_pr", loader)
@@ -377,16 +387,10 @@ def pr_gate_cases(pr, gh, console, teamconfig) -> list:
         teamconfig.load = lambda view=view: view
         teamconfig.drift = lambda _view, _settings: []
         teamconfig.summary = lambda _view, _drift: {}
-        # Ids let the edit history (0.16.0: a verdict counts only as it was posted) find each review; every one
-        # here is unedited, so the gate judges them as before.
-        reviews = [dict(r, user={"login": BOT}, id=1000 + i) for i, r in enumerate(s["reviews"])]
+        # Ids let the edit history name each review; every one is as it was posted, so the verdicts count as before.
+        reviews = [dict(r, id=i + 1, user={"login": BOT}) for i, r in enumerate(s["reviews"])]
         gh.api_list = lambda _path, reviews=reviews: list(reviews)
-        gh.graphql = lambda _query, _variables, reviews=reviews: {"repository": {"pullRequest": {"reviews": {
-            "pageInfo": {"hasNextPage": False, "endCursor": None},
-            "nodes": [{"fullDatabaseId": str(r["id"]), "url": None, "state": "COMMENTED",
-                       "submittedAt": r["submitted_at"], "author": {"__typename": "Bot", "login": BOT[:-5]},
-                       "lastEditedAt": None, "includesCreatedEdit": False, "userContentEdits": {"totalCount": 0}}
-                      for r in reviews]}}}}
+        gh.graphql = lambda _query, _variables, reviews=reviews: unedited(reviews)
         result = pr.gate(repo, 57)
         cases.append({
             "name": s["name"], "input": {"number": 57, "base": "dev", "head_sha": HEAD, "gates": gates,

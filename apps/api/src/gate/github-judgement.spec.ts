@@ -51,6 +51,48 @@ interface World {
   checkRunTotal?: number;
   /** A path whose read answers 503. */
   failing?: RegExp;
+  /** Review bodies whose edit history says they were edited. */
+  editedBodies?: readonly string[];
+  /** Edit-history pages: every page says another follows, up to this many. */
+  historyPages?: number;
+}
+
+/** GitHub's GraphQL answer to the reviews' edit-history query, from the world's reviews. */
+function historyAnswer(world: World, call: GitHubCall): Response {
+  const request = JSON.parse(call.body ?? '{}') as { query?: string; variables?: { after?: string | null } };
+  expect(request.query).toContain('reviews(first: 100, after: $after)');
+  const after = request.variables?.after ?? null;
+  const page = after === null ? 1 : Number(after.slice(1)) + 1;
+  const pages = world.historyPages ?? 1;
+  const nodes =
+    page === 1
+      ? (world.reviews ?? []).map((review) => {
+          const user = review['user'] as { login: string; type: string };
+          const edited = world.editedBodies?.includes(String(review['body'])) === true;
+          return {
+            fullDatabaseId: String(review['id']),
+            state: review['state'],
+            submittedAt: review['submitted_at'],
+            author: {
+              __typename: user.type,
+              login: user.type === 'Bot' ? user.login.replace(/\[bot\]$/, '') : user.login,
+            },
+            lastEditedAt: edited ? '2026-12-20T12:00:00Z' : null,
+            includesCreatedEdit: false,
+            userContentEdits: { totalCount: edited ? 1 : 0 },
+          };
+        })
+      : [];
+  return json(200, {
+    data: {
+      repository: {
+        databaseId: world.repoId,
+        pullRequest: {
+          reviews: { pageInfo: { hasNextPage: page < pages, endCursor: `c${String(page)}` }, nodes },
+        },
+      },
+    },
+  });
 }
 
 function review(body: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
@@ -110,6 +152,9 @@ function scriptedGitHub(world: World, repo: string): StubGitHub {
     }
     if (path === R) {
       return json(200, { id: world.repoId, full_name: repo, default_branch: 'dev', private: true });
+    }
+    if (path === '/graphql') {
+      return historyAnswer(world, call);
     }
     if (path === `${R}/pulls/${String(NUMBER)}`) {
       return json(200, {
@@ -467,12 +512,91 @@ describe('GET …/prs/:number/gate for a project on GitHub Issues (#1556)', () =
     expect(((await next.response.json()) as GateDto).passed).toBe(true);
   });
 
+  it('reads the edit history after the reviews, one query, and passes on verdicts as they were posted', async () => {
+    const project = await githubProject();
+    const { response, stub } = await readGate(project, passingWorld(project.repoId));
+    expect(((await response.json()) as GateDto).passed).toBe(true);
+    const paths = stub.reads().map((call) => call.url.pathname);
+    const history = paths.indexOf('/graphql');
+    expect(paths.filter((path) => path === '/graphql')).toHaveLength(1);
+    expect(history).toBeGreaterThan(
+      paths.lastIndexOf(`/repos/${project.repo}/pulls/${String(NUMBER)}/reviews`),
+    );
+    expect(stub.reads()[history]?.method).toBe('POST');
+  });
+
+  it('counts no verdict up to an edited review, with per-role codes, and a verdict posted again counts', async () => {
+    const project = await githubProject();
+    const edited = await gateOf(
+      project,
+      passingWorld(project.repoId, { editedBodies: ['REVIEW: APPROVED'] }),
+    );
+    expect(edited).toMatchObject({ passed: false, missing_codes: ['qa-unchecked', 'review-unchecked'] });
+    expect(edited.missing[0]).toMatch(
+      /^QA: no verdict that can be checked as posted \(review \d+ by acme-review\[bot\] at 2026-12-20T10:00:00Z: it was edited after it was posted, so no verdict submitted up to it counts\): post it again$/,
+    );
+    const later = '2026-12-20T11:00:00Z';
+    const reposted = await gateOf(
+      project,
+      passingWorld(project.repoId, {
+        editedBodies: ['REVIEW: APPROVED'],
+        reviews: [
+          review('QA: APPROVED'),
+          review('REVIEW: APPROVED'),
+          review('QA: APPROVED\n', { submitted_at: later }),
+          review('REVIEW: APPROVED\n', { submitted_at: later }),
+        ],
+      }),
+    );
+    expect(reposted).toMatchObject({ passed: true, missing_codes: [] });
+  });
+
+  it('sends no GraphQL query when no counted login submitted a review', async () => {
+    const project = await githubProject();
+    const { response, stub } = await readGate(
+      project,
+      passingWorld(project.repoId, {
+        reviews: [review('QA: APPROVED', { user: { login: 'dev-lead', type: 'User' } })],
+      }),
+    );
+    expect(((await response.json()) as GateDto).missing_codes).toEqual(['qa-none', 'review-none']);
+    expect(stub.reads().some((call) => call.url.pathname === '/graphql')).toBe(false);
+  });
+
+  it('counts no verdict when the edit history cannot be read, and never caches that judgement', async () => {
+    const project = await githubProject();
+    const github = sharedGitHub();
+    const failed = await readGate(project, passingWorld(project.repoId, { failing: /^\/graphql$/ }), {
+      github,
+    });
+    const body = (await failed.response.json()) as GateDto;
+    expect(body).toMatchObject({
+      passed: false,
+      verdicts: {},
+      missing_codes: ['qa-history-unread', 'review-history-unread'],
+    });
+    expect(body.missing[0]).toBe(
+      "QA: no verdict that can be checked as posted (the reviews' edit history could not be read: unavailable): " +
+        "run the gate where GitHub's GraphQL API is reachable",
+    );
+    const next = await readGate(project, passingWorld(project.repoId), { github });
+    expect(((await next.response.json()) as GateDto).passed).toBe(true);
+  });
+
+  it('counts no verdict when the edit history runs past three pages', async () => {
+    const project = await githubProject();
+    const body = await gateOf(project, passingWorld(project.repoId, { historyPages: 4 }));
+    expect(body.missing_codes).toEqual(['qa-history-unread', 'review-history-unread']);
+    expect(body.missing[0]).toContain('could not be read: more than 300 reviews');
+  });
+
   it('stays within its subrequest budget on the longest read it allows', async () => {
     const project = await githubProject();
     const { response, stub } = await readGate(
       project,
       passingWorld(project.repoId, {
         reviewPages: 3,
+        historyPages: 3,
         body: 'Closes #1, closes #2, closes #3',
         comments: [record(412), record(413), record(414)],
         issues: {
@@ -491,6 +615,7 @@ describe('GET …/prs/:number/gate for a project on GitHub Issues (#1556)', () =
     expect(body.ci.state).toBe('pass');
     expect(body.missing_codes).toEqual(['security-none']);
     expect(body.security_codes).toEqual(['link-unrecorded', 'link-unrecorded', 'link-unrecorded']);
+    expect(stub.reads().filter((call) => call.url.pathname === '/graphql')).toHaveLength(3);
     expect(stub.calls.length).toBeLessThanOrEqual(GITHUB_GATE_BUDGET);
   });
 

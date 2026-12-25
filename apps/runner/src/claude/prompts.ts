@@ -29,13 +29,13 @@ export interface KindLaunch {
 
 const SCRIPTS = '.claude/product-team/scripts';
 
+/** The one chat command that changes items: allowed only with a plugin that makes its own end marker (`plugin-version.ts`). */
+export const CHAT_ACT_COMMAND = `${SCRIPTS}/chat act --body-file -`;
+
 /**
  * What a chat turn runs: the skill's own commands, spelled as the vendored skill spells them, relative to the clone. A
  * reply comes on standard input only, so the turn cannot send a file it could not read.
  */
-/** The one chat command that changes items: allowed only with a plugin that makes its own end marker (`plugin-version.ts`). */
-export const CHAT_ACT_COMMAND = `${SCRIPTS}/chat act --body-file -`;
-
 const CHAT_COMMANDS: readonly AllowedCommand[] = [
   { command: `${SCRIPTS}/chat unanswered` },
   { command: `${SCRIPTS}/chat thread`, anyArguments: true },

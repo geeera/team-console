@@ -9,7 +9,7 @@ export {
   refusedGate,
   refusedJudgement,
 } from './lib/compose';
-export type { GateCi, GateInput, GateReport, JudgedGate } from './lib/compose';
+export type { GateCi, GateInput, GateReport, JudgedGate, VerdictCheck } from './lib/compose';
 export { GateConfigError, GatePolicyInvalid } from './lib/errors';
 export { githubGatePolicy, judgeGitHubGate } from './lib/github-gate';
 export type { GitHubGateFacts, GitHubGatePolicy, GitHubGatePolicyRead } from './lib/github-gate';
@@ -56,6 +56,14 @@ export {
 } from './lib/project-yml';
 export type { ProjectReviewPolicy, ProjectTracker } from './lib/project-yml';
 export { coded } from './lib/reasons';
+export {
+  NOTHING_TO_SCREEN,
+  needsReviewHistory,
+  screenReviews,
+  uncheckedWhy,
+  voidCutoff,
+} from './lib/review-history';
+export type { ReviewEditFact, ReviewHistory, ReviewScreen, UncheckedReview } from './lib/review-history';
 export type { CodedReason, MissingReason, SecurityReason } from './lib/reasons';
 export {
   gate,

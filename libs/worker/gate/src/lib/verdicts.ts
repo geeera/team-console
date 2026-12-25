@@ -14,6 +14,7 @@ export type VerdictMap = Readonly<Partial<Record<GateRole, VerdictState>>>;
 
 /** A GitHub pull request review, as `GET /pulls/N/reviews` lists it: the plugin's GitHub-era verdict channel. */
 export interface GitHubReview {
+  readonly id?: number | null;
   readonly body?: string | null;
   readonly commit_id?: string | null;
   readonly submitted_at?: string | null;
@@ -45,29 +46,54 @@ export function verdictOf(line: string): readonly [GateRole, VerdictValue] | nul
   return [match[1].toUpperCase() as GateRole, match[2].toUpperCase() as VerdictValue];
 }
 
-function bySubmittedAt(a: GitHubReview, b: GitHubReview): number {
+/** The plugin's `_review_id`: an integer id, else 0. */
+function reviewIdOf(review: GitHubReview): number {
+  return typeof review.id === 'number' && Number.isInteger(review.id) ? review.id : 0;
+}
+
+function bySubmittedThenId(a: GitHubReview, b: GitHubReview): number {
   const left = a.submitted_at || '';
   const right = b.submitted_at || '';
-  return left < right ? -1 : left > right ? 1 : 0;
+  if (left !== right) {
+    return left < right ? -1 : 1;
+  }
+  return reviewIdOf(a) - reviewIdOf(b);
 }
 
 /**
- * Newest verdict per role among GitHub reviews. Only submitted reviews count (a pending draft does not). With
- * `reviewers` set, verdicts from any other login are ignored, so a developer cannot approve itself.
+ * Whether a review was submitted strictly after `cutoff` (`null`: there is none). A review of the same second is not
+ * after it, whatever the ids say: an id is taken when a review is started, not when it is submitted.
+ */
+function postedAfter(review: GitHubReview, cutoff: string | null): boolean {
+  if (cutoff === null) {
+    return true;
+  }
+  const at = review.submitted_at;
+  return Boolean(at) && (at as string) > cutoff;
+}
+
+/**
+ * Newest verdict per role among GitHub reviews, in order of submission time, then id. Only submitted reviews count (a
+ * pending draft does not). With `reviewers` set, verdicts from any other login are ignored, so a developer cannot
+ * approve itself. `cutoff` (`voidCutoff`): verdicts submitted up to it do not count.
  */
 export function latestVerdicts(
   reviews: readonly GitHubReview[],
   headSha: string,
   reviewers: readonly string[] = [],
+  cutoff: string | null = null,
 ): VerdictMap {
   const allowed = new Set(reviewers.map((login) => login.toLowerCase()));
   const found: Partial<Record<GateRole, VerdictState>> = {};
-  for (const review of [...reviews].sort(bySubmittedAt)) {
+  for (const review of [...reviews].sort(bySubmittedThenId)) {
     const state = 'state' in review ? review.state : 'COMMENTED';
     if (!COUNTED_STATES.includes(state)) {
       continue;
     }
     if (allowed.size > 0 && !allowed.has((review.user?.login || '').toLowerCase())) {
+      continue;
+    }
+    if (!postedAfter(review, cutoff)) {
       continue;
     }
     const verdict = verdictOf(review.body ? (pySplitLines(review.body)[0] ?? '') : '');

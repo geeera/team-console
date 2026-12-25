@@ -6,7 +6,10 @@ import {
   githubGatePolicy,
   githubLinkedItems,
   judgeGitHubGate,
+  needsReviewHistory,
+  NOTHING_TO_SCREEN,
   refusedJudgement,
+  screenReviews,
   summariseChecks,
   type GateCi,
   type GitHubLinkReads,
@@ -15,6 +18,8 @@ import {
   type JudgedGate,
   type LinkRecorder,
   type MissingReason,
+  type ReviewHistory,
+  type ReviewScreen,
 } from '@worker/gate';
 import { GitHubError, readCacheKey, type RepoName } from '@worker/github';
 import { VcsError, type Page, type PageOpts, type PullRequestDetail, type RepoRef } from '@worker/vcs';
@@ -27,7 +32,10 @@ import { changedPathsOf } from './changed-files';
 import { gateDtoOf, mergeableOf } from './gate-dto';
 import { linkRecorderOf, linkRecordersOf } from './link-recorders';
 
-/** Pages of 100 read of the reviews and of each CI list; more refuses (reviews) or is not passed (CI). */
+/**
+ * Pages of 100 read of the reviews, of their edit history and of each CI list; more refuses (reviews), counts no
+ * verdict (edit history) or is not passed (CI).
+ */
 export const GITHUB_GATE_PAGES = 3;
 /** Pages of the PR's comments (the link records) and of its events (deleted comments); more fails closed. */
 const LINK_THREAD_PAGES = 2;
@@ -39,12 +47,13 @@ export const GATE_PAGE_TTL_SECONDS = 60;
 /**
  * Subrequests of one GitHub-tracker judgement at most, cold isolate: token 2 + the repository by id 1 + the pull
  * request 1 + the console app's login 1 (once per isolate) + the base branch 1 + `project.yml` at its commit 1 + one
- * page of changed files 1 + reviews ≤ 3 + CI ≤ 3 × 3 (check runs, statuses, suites) + the PR's comments ≤ 2 and events
- * ≤ 2 + per linked issue ≤ 3 its issue and events (6) + issues the text names ≤ 3 = 33. Within the Workers free
- * plan's 50 with room for the request's D1 queries and the uncounted retries `SubrequestBudget` names; a repository
- * id backfill spends its own budget before this one. Whatever the budget cannot read is a failed read: never a pass.
+ * page of changed files 1 + reviews ≤ 3 + their edit history through GraphQL ≤ 3 (only when a counted login submitted
+ * a review) + CI ≤ 3 × 3 (check runs, statuses, suites) + the PR's comments ≤ 2 and events ≤ 2 + per linked issue ≤ 3
+ * its issue and events (6) + issues the text names ≤ 3 = 36. Within the Workers free plan's 50 with room for the
+ * request's D1 queries and the uncounted retries `SubrequestBudget` names; a repository id backfill spends its own
+ * budget before this one. Whatever the budget cannot read is a failed read: never a pass.
  */
-export const GITHUB_GATE_BUDGET = 33;
+export const GITHUB_GATE_BUDGET = 36;
 
 export type GitHubGateOutcome =
   { readonly kind: 'judged'; readonly dto: GateDto } | { readonly kind: 'not-found' };
@@ -249,7 +258,7 @@ class LiveJudgement {
     }
     const [files, reviews, ci, linked] = await Promise.all([
       changedPathsOf(vcs, ref, pull.number),
-      this.reviews(),
+      this.screenedReviews(policy.policy.logins),
       this.ci(),
       githubLinkedItems(
         {
@@ -276,7 +285,8 @@ class LiveJudgement {
       ...(files.unlistedFiles === undefined ? {} : { unlistedFiles: files.unlistedFiles }),
       labels: [...pull.labels, ...linked.labels],
       unknownReasons: [...linked.reasons, ...files.reasons],
-      reviews,
+      reviews: reviews.reviews,
+      reviewScreen: reviews.screen,
       ci,
       blockers: this.blockers(),
     });
@@ -303,6 +313,33 @@ class LiveJudgement {
       blockers.push(coded('fork-head', 'fork head'));
     }
     return blockers;
+  }
+
+  /**
+   * The reviews, then (only when a counted login submitted one) their edit history, read second so an edit made in
+   * between shows. A history that could not be read in full counts no verdict and makes the judgement uncached.
+   */
+  private async screenedReviews(
+    logins: readonly string[],
+  ): Promise<{ readonly reviews: GitHubRead<GitHubReviewFact[]>; readonly screen: ReviewScreen }> {
+    const reviews = await this.reviews();
+    if (!reviews.ok || !needsReviewHistory(reviews.value, logins)) {
+      return { reviews, screen: NOTHING_TO_SCREEN };
+    }
+    return { reviews, screen: screenReviews(reviews.value, await this.reviewHistory(), logins) };
+  }
+
+  private async reviewHistory(): Promise<ReviewHistory> {
+    try {
+      const read = await this.vcs.pullRequests.reviewEdits(this.ref, this.pull.number, GITHUB_GATE_PAGES);
+      if (!read.complete) {
+        this.failed = true;
+        return { ok: false, why: `more than ${String(GITHUB_GATE_PAGES * 100)} reviews` };
+      }
+      return { ok: true, value: read.items };
+    } catch (error: unknown) {
+      return { ok: false, why: this.failure(error) };
+    }
   }
 
   private async reviews(): Promise<GitHubRead<GitHubReviewFact[]>> {

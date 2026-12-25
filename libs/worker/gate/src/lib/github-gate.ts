@@ -1,5 +1,12 @@
 import { GateConfigError } from './errors';
-import { clip, judgeGate, refusedJudgement, type GateCi, type JudgedGate } from './compose';
+import {
+  clip,
+  judgeGate,
+  refusedJudgement,
+  type GateCi,
+  type JudgedGate,
+  type VerdictCheck,
+} from './compose';
 import {
   countedReviewers,
   githubVerdicts,
@@ -15,6 +22,7 @@ import {
   type ProjectReviewPolicy,
 } from './project-yml';
 import type { MissingReason, SecurityReason } from './reasons';
+import { uncheckedWhy, voidCutoff, type ReviewScreen } from './review-history';
 
 /** The plugin's `teamconfig.OUTSIDE_JOB` for `pr gate`: a console-tracker project is judged by the console tracker. */
 const TRACKER_CONSOLE_REFUSAL =
@@ -95,14 +103,32 @@ export interface GitHubGateFacts {
   readonly unknownReasons: readonly SecurityReason[];
   /** Every submitted review of the PR, or why they could not all be read. */
   readonly reviews: GitHubRead<readonly GitHubReviewFact[]>;
+  /**
+   * The same reviews screened against their edit history, read after them (`screenReviews`; `NOTHING_TO_SCREEN`
+   * when no counted login submitted one, so the history was not read).
+   */
+  readonly reviewScreen: ReviewScreen;
   readonly ci: GateCi;
   /** What blocks besides CI and verdicts (a draft, a conflict, a fork head). */
   readonly blockers?: readonly MissingReason[];
 }
 
+/** What the screen leaves of the verdicts: the cutoff, and why a role without a later verdict cannot be checked. */
+function screened(screen: ReviewScreen): { readonly cutoff: string | null; readonly check?: VerdictCheck } {
+  if (!screen.ok) {
+    return { cutoff: null, check: { kind: 'unread', why: screen.why } };
+  }
+  const cutoff = voidCutoff(screen.untrusted);
+  return cutoff === null
+    ? { cutoff }
+    : { cutoff, check: { kind: 'voided', why: uncheckedWhy(screen.untrusted) } };
+}
+
 /**
  * The GitHub-tracker judgement (#1556): the plugin's `github_gate` outside a console job over facts already read,
- * through the same `judgeGate` as the console tracker. Never a ci-only path: every PR needs its verdicts.
+ * through the same `judgeGate` as the console tracker. Never a ci-only path: every PR needs its verdicts, and a verdict
+ * counts only as it was posted (`reviewScreen`): none up to a counted review that is no longer as it was posted, and
+ * none at all when the edit history could not be read.
  */
 export function judgeGitHubGate(policy: GitHubGatePolicy, facts: GitHubGateFacts): JudgedGate {
   if (!facts.reviews.ok) {
@@ -112,6 +138,7 @@ export function judgeGitHubGate(policy: GitHubGatePolicy, facts: GitHubGateFacts
         'the gate does not judge on part of them',
     );
   }
+  const { cutoff, check } = screened(facts.reviewScreen);
   return judgeGate({
     number: facts.number,
     base: facts.base,
@@ -121,8 +148,12 @@ export function judgeGitHubGate(policy: GitHubGatePolicy, facts: GitHubGateFacts
     labels: facts.labels,
     unknownReasons: facts.unknownReasons,
     baseProjectYml: facts.config,
-    verdicts: githubVerdicts(facts.reviews.value, facts.headSha, policy.logins),
+    verdicts:
+      check?.kind === 'unread'
+        ? {}
+        : githubVerdicts(facts.reviews.value, facts.headSha, policy.logins, cutoff),
     ci: facts.ci,
+    ...(check === undefined ? {} : { verdictCheck: check }),
     ...(facts.unlistedFiles === undefined ? {} : { unlistedFiles: facts.unlistedFiles }),
     ...(facts.blockers === undefined ? {} : { blockers: facts.blockers }),
   });

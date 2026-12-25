@@ -608,3 +608,165 @@ describe('GitHubVcsAdapter reads for the merge judgement', () => {
     expect(reads).toEqual([]);
   });
 });
+
+describe('GitHubVcsAdapter review edit history (#1556)', () => {
+  interface GraphqlCall {
+    readonly query: string;
+    readonly variables: Record<string, unknown>;
+  }
+
+  async function graphqlScripted(
+    answer: (call: GraphqlCall, index: number) => Response,
+  ): Promise<{ adapter: GitHubVcsAdapter; calls: GraphqlCall[] }> {
+    const mock = await createMockGitHub(edgeFixtures);
+    const auth = new GitHubAppAuth(mock.credentials, { fetch: mock.fetch });
+    const calls: GraphqlCall[] = [];
+    const adapter = new GitHubVcsAdapter({
+      auth,
+      fetch: async (input, init) => {
+        if (new URL(input).pathname !== '/graphql') {
+          return mock.fetch(input, init);
+        }
+        expect(init.method).toBe('POST');
+        const call = JSON.parse(String(init.body)) as GraphqlCall;
+        calls.push(call);
+        return answer(call, calls.length - 1);
+      },
+    });
+    return { adapter, calls };
+  }
+
+  const json = (body: unknown): Response =>
+    new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+
+  const node = (id: number, extra: Record<string, unknown> = {}): Record<string, unknown> => ({
+    fullDatabaseId: String(id),
+    state: 'COMMENTED',
+    submittedAt: '2026-12-20T10:00:00Z',
+    author: { __typename: 'Bot', login: 'acme-review' },
+    lastEditedAt: null,
+    includesCreatedEdit: false,
+    userContentEdits: { totalCount: 0 },
+    ...extra,
+  });
+
+  const page = (
+    nodes: readonly unknown[],
+    next: string | null = null,
+    databaseId = 900001,
+  ): Record<string, unknown> => ({
+    data: {
+      repository: {
+        databaseId,
+        pullRequest: {
+          reviews: { pageInfo: { hasNextPage: next !== null, endCursor: next ?? 'end' }, nodes },
+        },
+      },
+    },
+  });
+
+  it('reads one fixed query per 100 reviews with variables, and spells a bot as REST does', async () => {
+    const { adapter, calls } = await graphqlScripted((_call, index) =>
+      index === 0 ? json(page([node(6506847355)], 'c1')) : json(page([node(2, { author: null })])),
+    );
+    const read = await adapter.pullRequests.reviewEdits(TC, 7, 3);
+    expect(read).toEqual({
+      complete: true,
+      items: [
+        {
+          id: 6506847355,
+          login: 'acme-review[bot]',
+          state: 'COMMENTED',
+          submittedAt: '2026-12-20T10:00:00Z',
+          edited: false,
+        },
+        { id: 2, login: null, state: 'COMMENTED', submittedAt: '2026-12-20T10:00:00Z', edited: false },
+      ],
+    });
+    expect(calls.map((call) => call.variables)).toEqual([
+      { owner: 'geeera', name: 'team-console', number: 7, after: null },
+      { owner: 'geeera', name: 'team-console', number: 7, after: 'c1' },
+    ]);
+    expect(calls[0]?.query).toBe(calls[1]?.query);
+    expect(calls[0]?.query).toContain('reviews(first: 100, after: $after)');
+    expect(calls[0]?.query).not.toContain('geeera');
+  });
+
+  it.each([
+    ['lastEditedAt', { lastEditedAt: '2026-12-20T11:00:00Z' }],
+    ['includesCreatedEdit', { includesCreatedEdit: true }],
+    ['a user content edit', { userContentEdits: { totalCount: 1 } }],
+    ['no edit count', { userContentEdits: null }],
+  ])('takes %s alone as an edit', async (_name, mark) => {
+    const { adapter } = await graphqlScripted(() => json(page([node(1, mark)])));
+    const read = await adapter.pullRequests.reviewEdits(TC, 7, 3);
+    expect(read.items[0]?.edited).toBe(true);
+  });
+
+  it('keeps a human login as sent and a node without an id as id null; a null node is edited', async () => {
+    const { adapter } = await graphqlScripted(() =>
+      json(
+        page([
+          node(1, { author: { __typename: 'User', login: 'dev-lead' } }),
+          node(2, { fullDatabaseId: null }),
+          null,
+        ]),
+      ),
+    );
+    const read = await adapter.pullRequests.reviewEdits(TC, 7, 3);
+    expect(read.items.map((item) => [item.id, item.login, item.edited])).toEqual([
+      [1, 'dev-lead', false],
+      [null, 'acme-review[bot]', false],
+      [null, null, true],
+    ]);
+  });
+
+  it('says when GitHub had more than the pages read', async () => {
+    const { adapter, calls } = await graphqlScripted((_call, index) =>
+      json(page([node(index + 1)], `c${String(index + 1)}`)),
+    );
+    const read = await adapter.pullRequests.reviewEdits(TC, 7, 3);
+    expect(read.complete).toBe(false);
+    expect(read.items).toHaveLength(3);
+    expect(calls).toHaveLength(3);
+  });
+
+  it('refuses a repository whose id is not the registered one (409 vcs-repository-changed)', async () => {
+    const { adapter } = await graphqlScripted(() => json(page([node(1)], null, 123)));
+    const error = await vcsError(adapter.pullRequests.reviewEdits(TC, 7, 3));
+    expect(error.kind).toBe('conflict');
+    expect(error.problem.type).toBe('vcs-repository-changed');
+  });
+
+  it.each([
+    ['GraphQL errors at 200', () => json({ data: null, errors: [{ type: 'NOT_FOUND', message: 'x' }] })],
+    ['no pull request', () => json({ data: { repository: { databaseId: 900001, pullRequest: null } } })],
+    ['no repository', () => json({ data: { repository: null } })],
+    [
+      'a next page without a cursor',
+      () =>
+        json({
+          data: {
+            repository: {
+              databaseId: 900001,
+              pullRequest: { reviews: { pageInfo: { hasNextPage: true, endCursor: null }, nodes: [] } },
+            },
+          },
+        }),
+    ],
+    ['a node of another shape', () => json(page([node(1, { fullDatabaseId: 1.5 })]))],
+    ['an id past a safe integer', () => json(page([node(1, { fullDatabaseId: '99999999999999999' })]))],
+    ['an outage', () => new Response('{}', { status: 502 })],
+  ])('fails as unavailable on %s', async (_name, answer) => {
+    const { adapter } = await graphqlScripted(answer);
+    const error = await vcsError(adapter.pullRequests.reviewEdits(TC, 7, 3));
+    expect(error.kind).toBe('unavailable');
+  });
+
+  it('refuses a number or a page limit it cannot use before any request', async () => {
+    const { adapter, calls } = await graphqlScripted(() => json({}));
+    await expect(adapter.pullRequests.reviewEdits(TC, 0, 3)).rejects.toThrow(RangeError);
+    await expect(adapter.pullRequests.reviewEdits(TC, 7, 0)).rejects.toThrow(RangeError);
+    expect(calls).toEqual([]);
+  });
+});

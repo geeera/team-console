@@ -721,16 +721,18 @@ with `source: 'github'` (`gate/github-judgement.ts`), the plugin's `pr gate` out
 (`githubGatePolicy`, `judgeGitHubGate`, `githubLinkedItems`, `summariseChecks`), golden-tested against
 `fixtures/pr-gate-github.json` from `fixtures/generate_github.py` with a listed set of stricter-only divergences. Read
 live by repository id: the PR, project.yml at the base branch's commit, reviews and CI up to 3 pages, the team app's
-link records REST-only, trusted only from the `LINK_RECORDERS` var (repo id → bot login; else SECURITY always). Page
+link records REST-only, trusted only from the `LINK_RECORDERS` var (repo id → bot login; else SECURITY always). A
+verdict counts only as it was posted: after the reviews (only when a counted login submitted one) their edit history
+is read through GraphQL (`reviewEdits` of `@worker/vcs`, `GitHubClient.graphql`, up to 3 pages); a counted review
+edited, without a record or with another author voids every verdict submitted up to it (`screenReviews`,
+`{qa,review,security}-unchecked`), and an unreadable history counts none (`…-history-unread`, never cached). Page
 cache 60 s per project, PR, head and base; `?fresh=1` skips it; a judgement on a failed read is never cached. Budget
 `GITHUB_GATE_BUDGET`. A job keeps the 409 `tracker-not-cut-over` the plugin relies on. Both trackers add `mergeable`,
 `draft`, `judged_at`, `base_sha`, `missing_codes`/`security_codes` (index for index with the texts) and
 `merge_blockers` (`['off']` until the console merges).
 Plugin 0.16.0's GitHub-era `pr gate` counts a review only after reading its edit history through GraphQL; a console
 job has no GitHub credential, so on `gate_source: github` it counts no verdict and merges nothing (runbook › "The
-GitHub-era gate in a console job"; never fixed by giving a job a token). The console's own gate (signed D1 rows) is
-unchanged. `pr-gate-github.json` stays at its pre-0.16.0 plugin commit: 0.16.0's `pr gate` without GraphQL counts no
-verdict, and whether the REST-only GitHub-tracker judgement follows it is still open.
+GitHub-era gate in a console job"; never fixed by giving a job a token).
 
 Console gate UI (#1106, 2-C S5; UX spec and owner decisions Q1–Q3 (a) on the issue): two reads beside S2's routes in
 `routes/pr-gate.ts`. `GET prs/:number/verdicts` (matrix `ACCOUNT_READ`: no job reads another role's text) answers
