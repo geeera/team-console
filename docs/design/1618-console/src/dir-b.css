@@ -457,7 +457,8 @@ figcaption strong { color: var(--ink); }
   .app[data-deep] .toast { top: 6px; bottom: auto; left: auto; right: 8px; }
   .toast-in p { flex: 1; }
   .chat-foot { padding: 0 12px 10px; }
-  .composer textarea { font-size: 17px; }
+  .composer textarea { font-size: 17px; min-height: 44px; padding: 10px 0; }
+  .find input { align-self: stretch; }
   .composer .btn span { display: none; }
   .composer .btn { width: 44px; padding: 0; }
   .composer .btn .ic { transform: rotate(-90deg); }
