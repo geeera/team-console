@@ -614,7 +614,7 @@ describe('GET /accounts/:id/stop', () => {
     const requestedId = await seedActionsJob(requested);
     const token = await actionsToken(issuer, runClaimsOf(running, dispatchedRunOf(startedId)));
     const exchanged = await postExchange((await exchangeBodyOf(token, startedId)).body, issuer.bindings);
-    expect(exchanged.status).toBe(201);
+    expect(exchanged.status).toBe(200);
     await stopOwnAccount();
     const { jobs } = await own();
     expect(jobs).toHaveLength(2);
