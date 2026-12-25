@@ -53,7 +53,7 @@ barrier), **High** (one control away from that), **Medium** (a bounded integrity
 | Webhook secret | event forgery (one env) | `hooks` Worker secret | `hooks` Worker | rotate in the app + `wrangler secret put` |
 | `CLOUDFLARE_API_TOKEN` | owner-grade (redeploys the `api` Worker) | GitHub Environment secret | `deploy.yml` on long-lived branches | rotate in Cloudflare |
 | Runner private key (Ed25519) | runner identity | runner host: the runner's key directory, 0600, the runner user only | the runner process | `runners.revoked_at` + re-enrol; revoke cancels claimed jobs |
-| Access service token pair (per runner) | gets through Access on `/api/v1/runner/*` (and, with R4, job routes proxied by the runner) | the runner's config, 0600, the runner user only; the console stores only its id | the runner process | rotate or delete in Zero Trust; re-pin the id on Settings › Runners |
+| Access service token pair (per runner) | gets through Access on `/api/v1/runner/*` (a job's proxied calls included, `/runner/jobs/:job/project/*`, #1616) | the runner's config, 0600, the runner user only; the console stores only its id | the runner process | rotate or delete in Zero Trust; re-pin the id on Settings › Runners |
 | Role private keys (Ed25519, per runner × role) | sign verdicts of that role | runner host, same directory as the runner key | the key agent inside the runner | `POST /runner/keys` with a new key, old row `revoked_at`; revoking the runner revokes all |
 | Job token | one role, one project, one lease | the job process environment (`TC_JOB_TOKEN`) | the job, through the runner's proxy (R4) | lease-bound `exp`; refused after `finish`, `lost`, `cancelled` or a runner revoke |
 | Enrolment code | creates a runner | the owner's screen; `runner_enrolments.code_hash` | whoever types it in 10 min | single use, 10 min |
@@ -85,7 +85,7 @@ user exists, the honest statement is "agents are not given secret values", not "
 
 | # | Boundary | Crossed by |
 | - | -------- | ---------- |
-| TB1 | Internet → Cloudflare Access → `api` Worker | owner (Access JWT), runner (service token + runner JWT), jobs (via the runner, R4: Access must admit the runner's service token on `/api/v1/projects/:slug/*` too, where the Worker still requires the runner JWT **and** the job token) |
+| TB1 | Internet → Cloudflare Access → `api` Worker | owner (Access JWT), runner (service token + runner JWT), jobs (via the runner, R4: since #1616 under `/api/v1/runner/jobs/:job/project/*`, so Access need admit `/api/v1/runner/*` only; an older runner still needs its service token admitted on `/api/v1/projects/:slug/*` too, where the Worker still requires the runner JWT **and** the job token) |
 | TB2 | `api` Worker → D1 | parameterised repos in `@worker/db`; `policy.ts` decides before any write |
 | TB3 | `api` Worker ↔ VCS provider | `VcsAdapter`: app JWT, installation tokens, merge; per-job write tokens out to the runner |
 | TB4 | VCS → `hooks` Worker (public) | HMAC-signed webhooks; only `pull_requests`, `ci_state`, `cache_epoch` written |
