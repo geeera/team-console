@@ -285,7 +285,7 @@ describe('runner config (ADR 0008 decision 2, threat model C4 row 1)', () => {
     const settings = {
       credential: { kind: 'api-key', file: 'credentials/anthropic.key' },
       toolchain: { path: '/opt/homebrew/bin:/usr/bin:/bin', claude: '/opt/homebrew/bin/claude' },
-      env: { passthrough: ['PT_REPO'] },
+      env: { passthrough: ['PT_TEAM_APP_ID'] },
       repositories: {
         'team-console': 'https://github.com/geeera/team-console.git',
         local: '/srv/repos/local',
@@ -302,7 +302,7 @@ describe('runner config (ADR 0008 decision 2, threat model C4 row 1)', () => {
       ['credential', { kind: 'api-key', file: '/etc/passwd' }],
       ['toolchain', { path: 'relative/bin' }],
       ['toolchain', { path: '/usr/bin', claude: '--dangerous' }],
-      ['env', { passthrough: 'PT_REPO' }],
+      ['env', { passthrough: 'PT_TEAM_APP_ID' }],
       ['repositories', { 'team-console': 'https://user:pass@example.com/x.git' }],
       ['repositories', { 'team-console': 'ssh://example.com/x/y.git' }],
       ['repositories', { 'Not A Slug': 'https://example.com/x.git' }],

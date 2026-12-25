@@ -56,6 +56,8 @@ interface World {
   readonly opened: string[];
   claudeRuns: number;
   sudoRules: string;
+  /** What `claude --version` prints as the job user (#1567). */
+  claudeVersion: string;
 }
 
 describe('setup (#634 PR 2)', () => {
@@ -108,6 +110,7 @@ describe('setup (#634 PR 2)', () => {
       opened,
       claudeRuns: 0,
       sudoRules: `    (_tcjob) NOPASSWD: ${PREFIX}/bin/job-exec\n`,
+      claudeVersion: '2.1.325 (Claude Code)\n',
     };
 
     // The console: an intent the owner approves on the second poll, and /runner/self.
@@ -237,7 +240,10 @@ describe('setup (#634 PR 2)', () => {
         return { code: 0, stdout: 'UserShell: /usr/bin/false\n' };
       }
       if (line.startsWith('/usr/bin/sudo -n -u _tcjob -- /usr/bin/env -i')) {
-        return { code: [CLAUDE, '/usr/bin/git', NODE].includes(args.at(-2) ?? '') ? 0 : 1, stdout: '' };
+        return {
+          code: [CLAUDE, '/usr/bin/git', NODE].includes(args.at(-2) ?? '') ? 0 : 1,
+          stdout: args.at(-2) === CLAUDE ? state.claudeVersion : '',
+        };
       }
       if (command === '/bin/ls' && args[0] === '-lde') {
         // The release's files carry no ACL entry (#894): the entry's own line and nothing under it.
@@ -493,6 +499,20 @@ describe('setup (#634 PR 2)', () => {
       'FAIL service: com.team-console.runner is not running: sudo launchctl bootstrap system /Library/LaunchDaemons/com.team-console.runner.plist, then see logs/runner.log',
     );
     expect(check.rootOut.at(-1)).toBe('Not ready: 2 check(s) failed; the first to fix: service.');
+  });
+
+  it('self-check reports the CLI version against the floor of the command lists (#1567)', async () => {
+    const mac = world();
+    await run(mac);
+    expect(mac.rootOut).toContain(
+      'ok   claude version: 2.1.325, at least the 2.1.325 the command lists were checked on',
+    );
+    const check = world();
+    check.claudeVersion = '2.1.99 (Claude Code)\n';
+    await expect(run(check, { only: ['check'] })).resolves.toBe(false);
+    expect(check.rootOut).toContain(
+      'FAIL claude version: 2.1.99 is below 2.1.325, the version the command lists were checked on: chat jobs are refused until Claude Code is updated',
+    );
   });
 
   it('refuses --from-pkg with an enrolment, and anything but macOS as root', async () => {

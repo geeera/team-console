@@ -1,3 +1,4 @@
+import { confinedToolSetOf, TOOL_NAME, type ConfinedToolSet } from './launch-rules';
 import { SESSION_ID } from './stream-json';
 
 /**
@@ -42,7 +43,6 @@ export const WEB_TOOLS: readonly string[] = ['WebFetch', 'WebSearch'];
  */
 export const CONFINED_TOOLS: readonly string[] = ['Bash', 'Read'];
 
-const TOOL_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 /** Plain words: no quote, parenthesis, comma, colon or glob that could widen a rule or end it early. */
 const COMMAND = /^[A-Za-z0-9._/-]+(?: [A-Za-z0-9._/-]+)*$/;
 
@@ -62,6 +62,10 @@ export interface LaunchArgvInput {
   readonly disallowedTools?: readonly string[] | undefined;
   /** Confines Bash to these commands; absent leaves the job user's own permission rules. */
   readonly allowedCommands?: readonly AllowedCommand[] | undefined;
+  /** A confined session's whole tool set (#1567); absent is `CONFINED_TOOLS`. */
+  readonly tools?: readonly string[] | undefined;
+  /** Clone-relative globs the write tools may change, as `Edit(<glob>)` (#1567); needs a write tool in `tools`. */
+  readonly edits?: readonly string[] | undefined;
   /**
    * The session to continue (#1320): its id as the stream gave it, never from the console or a file. The CLI restores
    * no flag on a resume, so every control above is passed again exactly as on the first launch.
@@ -76,6 +80,8 @@ export function claudeLaunchArgv({
   maxTurns,
   disallowedTools = [],
   allowedCommands,
+  tools,
+  edits,
   resume,
 }: LaunchArgvInput): string[] {
   if (resume !== undefined && !SESSION_ID.test(resume)) {
@@ -91,6 +97,13 @@ export function claudeLaunchArgv({
   if (allowedCommands?.every(({ command }) => COMMAND.test(command)) === false) {
     throw new RangeError('allowedCommands must be plain words');
   }
+  if (allowedCommands === undefined && (tools !== undefined || edits !== undefined)) {
+    throw new RangeError('tools and edits confine a session that names its commands');
+  }
+  const toolSet =
+    allowedCommands === undefined
+      ? null
+      : confinedToolSetOf(tools ?? CONFINED_TOOLS, edits ?? [], disallowedTools);
   return [
     '-p',
     prompt,
@@ -103,19 +116,7 @@ export function claudeLaunchArgv({
     ...(maxTurns === undefined ? [] : ['--max-turns', String(maxTurns)]),
     // The flag takes a list: it sits before another flag, so it can never swallow a later value.
     ...(disallowedTools.length === 0 ? [] : ['--disallowedTools', ...disallowedTools]),
-    ...(allowedCommands === undefined
-      ? []
-      : [
-          '--tools',
-          CONFINED_TOOLS.join(','),
-          '--permission-mode',
-          'dontAsk',
-          // An empty list still confines: the flag needs a value, so it is left out and `dontAsk` refuses everything.
-          ...(allowedCommands.length === 0 ? [] : ['--allowedTools']),
-          ...allowedCommands.map(
-            ({ command, anyArguments }) => `Bash(${command}${anyArguments === true ? ':*' : ''})`,
-          ),
-        ]),
+    ...(allowedCommands === undefined || toolSet === null ? [] : confinedArgv(toolSet, allowedCommands)),
     '--settings',
     settingsPath,
     '--setting-sources',
@@ -123,5 +124,26 @@ export function claudeLaunchArgv({
     '--strict-mcp-config',
     '--mcp-config',
     EMPTY_MCP_CONFIG,
+  ];
+}
+
+/** `--tools`, `dontAsk` and the rules of a session confined to named commands (#1553), its edit rules first (#1567). */
+function confinedArgv(
+  { tools, editRules }: ConfinedToolSet,
+  allowedCommands: readonly AllowedCommand[],
+): string[] {
+  const rules = [
+    ...editRules,
+    ...allowedCommands.map(
+      ({ command, anyArguments }) => `Bash(${command}${anyArguments === true ? ':*' : ''})`,
+    ),
+  ];
+  // An empty list still confines: the flag needs a value, so it is left out and `dontAsk` refuses everything.
+  return [
+    '--tools',
+    tools,
+    '--permission-mode',
+    'dontAsk',
+    ...(rules.length === 0 ? [] : ['--allowedTools', ...rules]),
   ];
 }

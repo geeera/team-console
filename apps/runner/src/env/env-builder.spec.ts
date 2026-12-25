@@ -28,7 +28,7 @@ const base: JobEnvInput = {
     GH_TOKEN: sentinels.githubToken,
     NODE_OPTIONS: '--require /tmp/evil.js',
     SSH_AUTH_SOCK: '/tmp/agent.sock',
-    PT_REPO: 'geeera/team-console',
+    PT_TEAM_APP_ID: '1234567',
   },
 };
 
@@ -84,10 +84,10 @@ describe('env-builder (ADR 0008 decision 4)', () => {
   });
 
   it('adds an allow-listed passthrough name and reports it for the notice', () => {
-    const { env, passedThrough } = buildJobEnv({ ...base, passthrough: ['PT_REPO', 'PT_UNSET'] });
-    expect(env['PT_REPO']).toBe('geeera/team-console');
+    const { env, passedThrough } = buildJobEnv({ ...base, passthrough: ['PT_TEAM_APP_ID', 'PT_UNSET'] });
+    expect(env['PT_TEAM_APP_ID']).toBe('1234567');
     expect('PT_UNSET' in env).toBe(false);
-    expect(passedThrough).toEqual(['PT_REPO']);
+    expect(passedThrough).toEqual(['PT_TEAM_APP_ID']);
   });
 
   it.each([
@@ -108,10 +108,38 @@ describe('env-builder (ADR 0008 decision 4)', () => {
     ['NODE_OPTIONS', 'NODE_OPTIONS'],
     ['DYLD_INSERT_LIBRARIES', 'DYLD_*'],
     ['LD_PRELOAD', 'LD_*'],
+    ['PYTHONPATH', 'PYTHON*'],
+    ['PYTHONSTARTUP', 'PYTHON*'],
+    ['HTTPS_PROXY', '*_PROXY'],
+    ['ALL_PROXY', '*_PROXY'],
+    ['NO_PROXY', '*_PROXY'],
+    ['SSL_CERT_FILE', 'SSL_CERT_*'],
+    ['SSL_CERT_DIR', 'SSL_CERT_*'],
+    ['REQUESTS_CA_BUNDLE', 'REQUESTS_CA_BUNDLE'],
+    ['CURL_CA_BUNDLE', 'CURL_CA_BUNDLE'],
+    ['NODE_EXTRA_CA_CERTS', 'NODE_EXTRA_CA_CERTS'],
+    ['GIT_SSH_COMMAND', 'GIT_*'],
+    ['GIT_CONFIG_GLOBAL', 'GIT_*'],
+    ['GH_HOST', 'GH_*'],
+    ['GH_CONFIG_DIR', 'GH_*'],
+    ['PT_GITHUB_API', 'PT_GITHUB_API'],
+    ['PT_REPO', 'PT_REPO'],
+    ['PT_NTFY_SERVER', 'PT_NTFY_SERVER'],
+    ['PT_NTFY_TOPIC', 'PT_NTFY_TOPIC'],
   ])('refuses the passthrough name %s (%s)', (name, label) => {
-    const refusal = refusalOf({ ...base, passthrough: ['PT_REPO', name] });
+    const refusal = refusalOf({ ...base, passthrough: ['PT_TEAM_APP_ID', name] });
     expect(refusal.reason).toBe('env-passthrough-refused');
     expect(refusal.message).toContain(label);
+  });
+
+  it.each([
+    'PT_TEAM_APP_ID',
+    'PT_TEAM_APP_INSTALLATION_ID',
+    'PT_REVIEW_APP_ID',
+    'PT_REVIEW_APP_INSTALLATION_ID',
+  ])('still passes the bot identity name %s through (#1567)', (name) => {
+    const { passedThrough } = buildJobEnv({ ...base, passthrough: [name], source: { [name]: '1' } });
+    expect(passedThrough).toEqual([name]);
   });
 
   it.each(['HOME', 'PATH', 'LANG', 'lower_case', 'BAD-NAME', ''])(
