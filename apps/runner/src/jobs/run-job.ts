@@ -353,6 +353,7 @@ export async function runJob(
         runnerEnv: gitEnvs.job,
         jobEnv: gitEnvs.job,
         jobGit: gitEnvs.jobGit,
+        log,
       });
       if (!chatAct.allowed) {
         launchKind = withoutChatAct(kind);

@@ -611,11 +611,12 @@ that user's `~/.claude/settings.json` refuses its Bash commands ("This command r
 **Which plugin may use `chat act` (#1553).** The runner allows `chat act --body-file -` only when the plugin the job
 runs makes its own end marker (0.16.0 or later). Before the launch it reads `.claude/product-team/MANIFEST.json` from
 the commit it copied the plugin from, as a git object of at most 256 KB, and checks that the job's clone holds that
-commit's plugin and skill unchanged on disk (tree ids, the skill's blob, no modified, untracked or ignored file
-there). Anything else keeps every other chat command and withholds `chat act` alone: the PM still answers, and its
+commit's plugin and skill (tree ids, the skill's blob, nothing modified, untracked or ignored there by `git status`),
+regular files only. Anything else keeps every other chat command and withholds `chat act` alone: the PM still answers, and its
 actions wait until the plugin is updated. The job's events carry one notice: `{chatAct: 'allowed'}`, or `{chatAct:
 'withheld', reason}` with `reason` one of `manifest-missing`, `manifest-too-large`, `manifest-invalid`,
-`version-not-semver`, `version-below` (a pre-release of 0.16.0 included), `clone-differs`, `unreadable`. The fix for
+`version-not-semver`, `version-below` (a pre-release of 0.16.0 included), `not-regular-files`, `clone-differs`,
+`unreadable` (the runner's log names the error). The fix for
 each is the same: vendor plugin 0.16.0 or later on the project's default branch. A version number proves nothing
 about the code: the check keeps an old plugin from running with a command it was not written for, not a hostile
 repository, which can write any number into its manifest.
