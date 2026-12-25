@@ -87,11 +87,6 @@
   font-size: var(--fs-input);
 }
 
-.tc-confirm__input:focus-visible {
-  outline: var(--focus-w) solid var(--focus);
-  outline-offset: var(--focus-offset);
-}
-
 .tc-confirm__hint {
   margin: 0;
   font: var(--type-meta);

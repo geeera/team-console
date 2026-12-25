@@ -1,4 +1,4 @@
-/* The «Пульт» monitor (#783): the `tc-monitor` directive on `.mon` (#1548) gives the frame, the instrument grid and
+/* The «Пульт» monitor (#783): the `tc-monitor` directive on `.mon` (#1548) gives the frame and
    the token remap, so only the layout, the fill and the hues live here. `tc-monitor`'s own `--focus` is for a glow
    ring on ink that reads as a link; this screen's picks keep the plain night ring instead. Loops stop under
    reduced motion; one-shot motion collapses with the duration tokens. */

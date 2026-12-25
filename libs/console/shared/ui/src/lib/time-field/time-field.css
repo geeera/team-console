@@ -31,22 +31,15 @@
   font-size: var(--fs-input);
   line-height: var(--lh-snug);
   font-variant-numeric: tabular-nums;
-  transition:
-    border-color var(--dur-fast) var(--ease-standard),
-    box-shadow var(--dur-fast) var(--ease-standard);
+  transition: border-color var(--dur-fast) var(--ease-standard);
 }
 
 .tc-time-field__input::placeholder {
   color: var(--text-3);
 }
 
-.tc-time-field__input:focus-visible {
-  outline: none;
-  border-color: var(--focus);
-  box-shadow: 0 0 0 var(--border-w) var(--focus);
-}
-
 :host(.tc-time-field--invalid) .tc-time-field__input {
+  --field-focus-edge: var(--danger-text);
   border-color: var(--danger-text);
 }
 

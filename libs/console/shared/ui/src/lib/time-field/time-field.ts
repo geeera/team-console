@@ -65,7 +65,7 @@ export interface TimeFieldProblem {
       <tc-icon class="tc-time-field__icon" name="clock" size="sm" />
       <input
         #textInput
-        class="tc-time-field__input"
+        class="tc-time-field__input tc-field-edge"
         type="text"
         inputmode="numeric"
         autocomplete="off"

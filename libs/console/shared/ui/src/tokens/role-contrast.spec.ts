@@ -65,6 +65,10 @@ describe('role and night tokens — contrast', () => {
     it.each(['surface', 'surface-2', 'bg'])('holds 3:1 on --%s', (on) => {
       expect(contrast(value(tokens, 'control-edge'), value(tokens, on))).toBeGreaterThanOrEqual(3);
     });
+
+    it('a focused input’s edge differs from it by 3:1 (#1642)', () => {
+      expect(contrast(value(tokens, 'text'), value(tokens, 'control-edge'))).toBeGreaterThanOrEqual(3);
+    });
   });
 
   it('gives both dark selectors the same role hues', () => {

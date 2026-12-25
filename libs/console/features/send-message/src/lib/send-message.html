@@ -23,7 +23,7 @@
   } @else if (isChipGone()) {
   <p class="composer__note" data-testid="chat-confirm-chip-gone">{{ 'chat.chip.gone' | transloco }}</p>
   }
-  <div class="composer__box" [class.composer__box--invalid]="isInvalid()">
+  <div class="composer__box tc-field-edge" [class.composer__box--invalid]="isInvalid()">
     <label class="tc-sr-only" [attr.for]="id">{{ 'chat.composer.label' | transloco }}</label>
     <textarea
       #field

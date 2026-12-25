@@ -20,12 +20,8 @@
   box-shadow: var(--shadow-1);
 }
 
-.composer__box:focus-within {
-  border-color: var(--focus);
-  box-shadow: 0 0 0 var(--border-w) var(--focus);
-}
-
 .composer__box--invalid {
+  --field-focus-edge: var(--danger);
   border-color: var(--danger);
 }
 

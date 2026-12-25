@@ -23,9 +23,7 @@
   font: inherit;
   font-size: var(--fs-input);
   line-height: var(--lh-snug);
-  transition:
-    border-color var(--dur-fast) var(--ease-standard),
-    box-shadow var(--dur-fast) var(--ease-standard);
+  transition: border-color var(--dur-fast) var(--ease-standard);
 }
 
 /* The value is never cut (#1145 F-G7): a long name wraps, and the button grows with it. */
@@ -44,14 +42,8 @@
   color: var(--text-2);
 }
 
-:host(:not(.tc-select--chip)) .tc-select__trigger:focus-visible {
-  outline: none;
-  border-color: var(--focus);
-  box-shadow: 0 0 0 var(--border-w) var(--focus);
-}
-
 :host(:not(.tc-select--chip)) .tc-select__trigger[aria-expanded='true'] {
-  border-color: var(--focus);
+  border-color: var(--field-focus-edge);
 }
 
 .tc-select__trigger[aria-expanded='true'] .tc-select__chevron {
@@ -59,6 +51,7 @@
 }
 
 .tc-select__trigger[aria-invalid='true'] {
+  --field-focus-edge: var(--danger-text);
   border-color: var(--danger-text);
 }
 

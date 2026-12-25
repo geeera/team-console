@@ -34,6 +34,19 @@ describe('findLineGrids', () => {
     expect(lines("const s = { background: 'linear-gradient(0deg, #ddd 1px, transparent 0)' };")).toEqual([1]);
   });
 
+  it('flags the empty part first, a clear colour by value and a comment between the stops', () => {
+    const css = `
+a { background: linear-gradient(transparent calc(100% - 1px), var(--border) calc(100% - 1px)); }
+b { background: linear-gradient(var(--border) 1px, #0000 1px); }
+c { background: linear-gradient(var(--border) 1px, rgba(0, 0, 0, 0) 1px); }
+d { background: linear-gradient(var(--border) 1px, /* gap */ transparent 1px); }`;
+    expect(lines(css)).toEqual([2, 3, 4, 5]);
+  });
+
+  it('passes a gradient in a comment', () => {
+    expect(findLineGrids('/* linear-gradient(red 1px, transparent 1px) */')).toEqual([]);
+  });
+
   it('passes a state hatch, a fade, a folded corner and a mask', () => {
     const css = `
       a { background: repeating-linear-gradient(45deg, var(--warning-soft) 0 var(--border-w-strong), transparent var(--border-w-strong) var(--space-1)); }
