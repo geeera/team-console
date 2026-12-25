@@ -4631,6 +4631,9 @@
         "ci-unknown": "Nie udało się odczytać wyniku automatycznych testów. Naciśnij „Odśwież” nieco później.",
         "no-item": "Ten PR nie jest powiązany z żadnym zadaniem. Zespół musi je wskazać.",
         "head-unknown": "GitHub jeszcze nie podał, skąd pochodzi gałąź PR. Naciśnij „Odśwież” nieco później.",
+        "qa-unchecked": "Nie można potwierdzić wyniku testów. Zespół opublikuje go ponownie.",
+        "review-unchecked": "Nie można potwierdzić wyniku recenzji kodu. Zespół opublikuje go ponownie.",
+        "security-unchecked": "Nie można potwierdzić wyniku kontroli bezpieczeństwa. Zespół opublikuje go ponownie.",
         "other": "Jest jeszcze jeden powód. Szczegóły w sekcji dla programistów."
       },
       "checks": {
@@ -4649,7 +4652,8 @@
           "not-needed": "Niepotrzebne",
           "failed": "Nie przeszły",
           "running": "Trwają",
-          "unknown": "Nieznane"
+          "unknown": "Nieznane",
+          "unconfirmed": "Nie można potwierdzić"
         }
       }
     }

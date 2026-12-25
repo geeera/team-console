@@ -27,6 +27,7 @@ const CHECK_ICON: Readonly<Record<ReadinessCheckStatus, IconName>> = {
   running: 'hourglass',
   'not-needed': 'minus',
   unknown: 'question',
+  unconfirmed: 'question',
 };
 
 /**

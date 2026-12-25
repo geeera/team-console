@@ -4631,6 +4631,9 @@
         "ci-unknown": "The result of the automated checks couldn't be read. Press “Refresh” a little later.",
         "no-item": "This PR isn't linked to a task. The team needs to link one.",
         "head-unknown": "GitHub hasn't said yet where the PR's branch comes from. Press “Refresh” a little later.",
+        "qa-unchecked": "The testing result can't be confirmed. The team will post it again.",
+        "review-unchecked": "The code review result can't be confirmed. The team will post it again.",
+        "security-unchecked": "The security check result can't be confirmed. The team will post it again.",
         "other": "There's another reason. See the developer details."
       },
       "checks": {
@@ -4649,7 +4652,8 @@
           "not-needed": "Not needed",
           "failed": "Failed",
           "running": "Running",
-          "unknown": "Unknown"
+          "unknown": "Unknown",
+          "unconfirmed": "Can't be confirmed"
         }
       }
     }

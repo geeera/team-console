@@ -4631,6 +4631,9 @@
         "ci-unknown": "Não foi possível ler o resultado das verificações automáticas. Toque em “Atualizar” um pouco mais tarde.",
         "no-item": "Este PR não está vinculado a nenhuma tarefa. A equipe precisa indicar uma.",
         "head-unknown": "O GitHub ainda não informou de onde vem a branch do PR. Toque em “Atualizar” um pouco mais tarde.",
+        "qa-unchecked": "Não é possível confirmar o resultado dos testes. A equipe vai publicá-lo de novo.",
+        "review-unchecked": "Não é possível confirmar o resultado da revisão de código. A equipe vai publicá-lo de novo.",
+        "security-unchecked": "Não é possível confirmar o resultado da verificação de segurança. A equipe vai publicá-lo de novo.",
         "other": "Há outro motivo. Veja os detalhes para desenvolvedores."
       },
       "checks": {
@@ -4649,7 +4652,8 @@
           "not-needed": "Não necessário",
           "failed": "Falharam",
           "running": "Em andamento",
-          "unknown": "Desconhecido"
+          "unknown": "Desconhecido",
+          "unconfirmed": "Não é possível confirmar"
         }
       }
     }

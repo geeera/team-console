@@ -116,6 +116,25 @@ describe('ReadinessCard (#1556)', () => {
     expect(byId(root, 'readiness-retry')).toBeNull();
   });
 
+  it('a verdict that cannot be confirmed: its own sentence and «Нельзя подтвердить» in the checks', async () => {
+    const { root } = await render({
+      kind: 'not-ready',
+      reasons: ['review-unchecked'],
+      checks: [
+        { key: 'QA', status: 'passed' },
+        { key: 'REVIEW', status: 'unconfirmed' },
+        { key: 'SECURITY', status: 'not-needed' },
+        { key: 'CI', status: 'passed' },
+      ],
+    });
+    expect(squash(text(root, 'readiness-reasons'))).toBe(
+      'Результат ревью кода нельзя подтвердить. Команда опубликует его заново.',
+    );
+    expect(squash(root.querySelector('[data-check="REVIEW"]')?.textContent ?? '')).toBe(
+      'Ревью кода Нельзя подтвердить',
+    );
+  });
+
   it('announces a change after the first answer, never the first answer or a re-read that changed nothing', async () => {
     const { fixture, root } = await render({ kind: 'ci-running', reasons: [], checks: CHECKS });
     expect(byId(root, 'readiness-announcement')?.getAttribute('role')).toBe('status');

@@ -111,7 +111,13 @@
   color: var(--danger-text);
 }
 
-.tc-readiness__check:is([data-status='waiting'], [data-status='older'], [data-status='running']) tc-icon {
+.tc-readiness__check:is(
+    [data-status='waiting'],
+    [data-status='older'],
+    [data-status='running'],
+    [data-status='unconfirmed']
+  )
+  tc-icon {
   color: var(--warning-text);
 }
 

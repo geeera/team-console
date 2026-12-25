@@ -24,12 +24,24 @@ export type ReadinessReason =
   | 'ci-unknown'
   | 'no-item'
   | 'head-unknown'
+  | 'qa-unchecked'
+  | 'review-unchecked'
+  | 'security-unchecked'
   | 'other';
 
 export type ReadinessCheckKey = GateVerdictRole | 'CI';
 
 export type ReadinessCheckStatus =
-  'passed' | 'changes' | 'older' | 'waiting' | 'not-needed' | 'failed' | 'running' | 'unknown';
+  | 'passed'
+  | 'changes'
+  | 'older'
+  | 'waiting'
+  | 'not-needed'
+  | 'failed'
+  | 'running'
+  | 'unknown'
+  /** The role's verdict cannot be confirmed: neither passed nor never done. */
+  | 'unconfirmed';
 
 export interface ReadinessCheck {
   readonly key: ReadinessCheckKey;
@@ -68,9 +80,20 @@ const REASON_OF: Readonly<Partial<Record<KnownCode<GateMissingCode>, ReadinessRe
   'ci-unknown': 'ci-unknown',
   'branch-names-no-item': 'no-item',
   'head-repository-unknown': 'head-unknown',
+  'qa-unchecked': 'qa-unchecked',
+  'review-unchecked': 'review-unchecked',
+  'security-unchecked': 'security-unchecked',
 };
 
-const isRefusal = (code: KnownCode<GateMissingCode>): boolean => code.startsWith('refused-');
+const UNCONFIRMED_CODE: Readonly<Record<GateVerdictRole, KnownCode<GateMissingCode>>> = {
+  QA: 'qa-unchecked',
+  REVIEW: 'review-unchecked',
+  SECURITY: 'security-unchecked',
+};
+
+/** The gate did not judge, or a read it needs failed: «Не удалось проверить», whatever else the answer lists. */
+const isReadFailure = (code: KnownCode<GateMissingCode>): boolean =>
+  code.startsWith('refused-') || code.endsWith('-history-unread');
 
 const NOTHING: Pick<Readiness, 'reasons' | 'checks'> = { reasons: [], checks: [] };
 
@@ -81,13 +104,16 @@ const NOTHING: Pick<Readiness, 'reasons' | 'checks'> = { reasons: [], checks: []
  */
 export function readinessOf(gate: GateAnswer | null, prState: PullRequestStateDto | null): Readiness {
   const codes = gate?.missing_codes ?? [];
+  if (codes.some(isReadFailure)) {
+    return { kind: 'unchecked', ...NOTHING };
+  }
   if (prState === 'merged' || codes.includes('pr-merged')) {
     return { kind: 'merged', ...NOTHING };
   }
   if (prState === 'closed' || codes.includes('pr-closed')) {
     return { kind: 'closed', ...NOTHING };
   }
-  if (gate === null || gate.why === null || codes.some(isRefusal)) {
+  if (gate === null || gate.why === null) {
     return { kind: 'unchecked', ...NOTHING };
   }
   const checks = checksOf(gate);
@@ -126,6 +152,9 @@ function checksOf(gate: GateAnswer): ReadinessCheck[] {
     const verdict = gate.verdicts[key];
     if (!why[key].required) {
       return { key, status: 'not-needed' };
+    }
+    if (gate.missing_codes.includes(UNCONFIRMED_CODE[key])) {
+      return { key, status: 'unconfirmed' };
     }
     if (verdict === undefined) {
       return { key, status: 'waiting' };

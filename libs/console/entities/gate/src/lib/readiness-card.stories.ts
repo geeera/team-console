@@ -52,6 +52,16 @@ export const NotReady: Story = {
     },
   },
 };
+/** A verdict that cannot be confirmed: its own sentence, and the role reads «Нельзя подтвердить». */
+export const VerdictUnconfirmed: Story = {
+  args: {
+    readiness: {
+      kind: 'not-ready',
+      reasons: ['review-unchecked'],
+      checks: checks('unconfirmed', 'passed'),
+    },
+  },
+};
 /** CI runs: the live dot (still under reduced motion) and «Обновим сами». */
 export const CiRunning: Story = {
   args: { readiness: { kind: 'ci-running', reasons: [], checks: checks('passed', 'running') } },

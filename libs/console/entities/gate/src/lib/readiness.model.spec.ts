@@ -123,6 +123,31 @@ describe('readinessOf (#1556)', () => {
     });
   });
 
+  it('words a verdict that cannot be confirmed as a reason of its own, and shows the role as unconfirmed', () => {
+    const readiness = readinessOf(blocked(['review-unchecked', 'security-unchecked', 'qa-none']), 'open');
+    expect(readiness.kind).toBe('not-ready');
+    expect(readiness.reasons).toEqual(['review-unchecked', 'security-unchecked', 'qa-none']);
+    expect(readiness.checks).toEqual([
+      { key: 'QA', status: 'passed' },
+      { key: 'REVIEW', status: 'unconfirmed' },
+      { key: 'SECURITY', status: 'unconfirmed' },
+      { key: 'CI', status: 'passed' },
+    ]);
+    expect(readinessOf(passing({ missing: ['x'], missing_codes: ['qa-unchecked'] }), 'open').kind).toBe(
+      'not-ready',
+    );
+  });
+
+  it('cannot check when a role’s history could not be read, whatever else the answer lists', () => {
+    for (const code of ['qa-history-unread', 'review-history-unread', 'security-history-unread'] as const) {
+      expect(readinessOf(blocked([code]), 'open')).toEqual({ kind: 'unchecked', reasons: [], checks: [] });
+      expect(
+        readinessOf(passing({ missing: ['a', 'b'], missing_codes: ['review-unchecked', code] }), 'open').kind,
+      ).toBe('unchecked');
+      expect(readinessOf(blocked(['pr-draft', code]), 'open').kind).toBe('unchecked');
+    }
+  });
+
   it('keys an announcement on the state and its list only', () => {
     expect(readinessKeyOf(readinessOf(blocked(['review-none']), 'open'))).toBe('not-ready review-none');
     expect(readinessKeyOf(readinessOf(passing(), 'open'))).toBe('ready');

@@ -325,3 +325,43 @@ test('when the gate judged a newer commit than the mirror holds, the details nam
   await expect(page.getByTestId('pr-head-line')).toContainText(newer.slice(0, 7));
   await expect(page.getByTestId('pr-head-line')).not.toContainText(HEAD.slice(0, 7));
 });
+
+test('a verdict that cannot be confirmed is a reason of its own, and the role says so in the checks', async ({
+  page,
+  stack,
+}, testInfo) => {
+  await prepared(stack, testInfo.workerIndex);
+  await answerGate(page, [
+    gate({
+      passed: false,
+      missing: ['REVIEW: no verdict can be checked'],
+      missing_codes: ['review-unchecked'],
+    }),
+  ]);
+  await openPr(page);
+  await expect(status(page)).toHaveText(ru('gate.readiness.not-ready.status'));
+  await expect(card(page).getByTestId('readiness-reasons').locator('li')).toHaveText([
+    ru('gate.readiness.reason.review-unchecked'),
+  ]);
+  await expect(card(page).getByTestId('readiness-checks').locator('[data-check="REVIEW"]')).toContainText(
+    ru('gate.readiness.checks.status.unconfirmed'),
+  );
+  await expectAccessibleBothThemes(page, 'PR page, verdict cannot be confirmed');
+});
+
+test('a history that could not be read is «Не удалось проверить», even beside codes that would pass', async ({
+  page,
+  stack,
+}, testInfo) => {
+  await prepared(stack, testInfo.workerIndex);
+  const urls = await answerGate(page, [
+    gate({ missing: ['history unread'], missing_codes: ['security-history-unread'] }),
+    gate(),
+  ]);
+  await openPr(page);
+  await expect(status(page)).toHaveText(ru('gate.readiness.unchecked.status'));
+  await expect(page.getByText(ru('gate.readiness.ready.status'))).toHaveCount(0);
+  await card(page).getByTestId('readiness-retry').click();
+  await expect(status(page)).toHaveText(ru('gate.readiness.ready.status'));
+  expect(urls.at(-1)).toContain('fresh=1');
+});

@@ -4631,6 +4631,9 @@
         "ci-unknown": "Das Ergebnis der automatischen Prüfungen ließ sich nicht lesen. Tippen Sie etwas später auf „Aktualisieren“.",
         "no-item": "Dieser PR ist mit keiner Aufgabe verknüpft. Das Team muss eine angeben.",
         "head-unknown": "GitHub hat noch nicht gemeldet, woher der Branch des PR kommt. Tippen Sie etwas später auf „Aktualisieren“.",
+        "qa-unchecked": "Das Testergebnis lässt sich nicht bestätigen. Das Team veröffentlicht es erneut.",
+        "review-unchecked": "Das Ergebnis des Code-Reviews lässt sich nicht bestätigen. Das Team veröffentlicht es erneut.",
+        "security-unchecked": "Das Ergebnis der Sicherheitsprüfung lässt sich nicht bestätigen. Das Team veröffentlicht es erneut.",
         "other": "Es gibt noch einen Grund. Siehe Details für Entwickler."
       },
       "checks": {
@@ -4649,7 +4652,8 @@
           "not-needed": "Nicht nötig",
           "failed": "Fehlgeschlagen",
           "running": "Laufen",
-          "unknown": "Unbekannt"
+          "unknown": "Unbekannt",
+          "unconfirmed": "Nicht bestätigt"
         }
       }
     }
