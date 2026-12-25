@@ -20,7 +20,7 @@ import { launchPlanOf, teamConfigNoticeOf } from '../claude/job-team-config';
 import { claudeLaunchArgv } from '../claude/launch-argv';
 import { writeManagedSettings } from '../claude/managed-settings';
 import { refuseProjectSettingsCommands } from '../claude/project-settings';
-import { kindLaunchOf, promptOf, toolControlsOf } from '../claude/prompts';
+import { allowsChatAct, kindLaunchOf, promptOf, toolControlsOf, withoutChatAct } from '../claude/prompts';
 import type { StreamResult } from '../claude/stream-json';
 import { stepNextMetricOf } from '../claude/step-next';
 import { ConsoleRedirectedError, RunnerApiError, type ClaimedJob } from '../client/runner-client';
@@ -29,7 +29,8 @@ import { jobCredentialOf, type CredentialConfig } from '../env/credential';
 import { scopeOfConfig, type RunnerScope } from './runner-scope';
 import { DEFAULT_TOOLCHAIN_PATH, buildJobEnv } from '../env/env-builder';
 import { jobGitEnvOf, runnerGitEnv, withReadToken } from '../git/git';
-import { cloneForJob, syncMirror, vendorPlugin } from '../git/workspace';
+import { chatActDecisionOf } from '../git/plugin-version';
+import { cloneForJob, syncMirror, vendorPluginSource } from '../git/workspace';
 import { JobLimits, limitResetOf, shapeLoggerOnce, signInOf } from '../limits/limits-state';
 import type { StreamRateLimit } from '../limits/rate-limit-event';
 import type { JobRegistry } from '../proxy/job-registry';
@@ -339,7 +340,29 @@ export async function runJob(
     const mirror = await syncMirror(deps.home, job.projectSlug, upstream, gitEnvs);
     await cloneForJob(mirror, sandbox.clone, upstream, gitEnvs, plan.clone);
     await refuseProjectSettingsCommands(sandbox.clone);
-    const pluginRoot = await vendorPlugin(deps.home, mirror, gitEnvs.job, backend.sharedDirMode);
+    const pluginSource = await vendorPluginSource(deps.home, mirror, gitEnvs.job, backend.sharedDirMode);
+    const pluginRoot = pluginSource.root;
+    // `chat act` only with a plugin that makes its own end marker, judged on what the turn runs (the clone).
+    let launchKind = kind;
+    if (allowsChatAct(kind)) {
+      const chatAct = await chatActDecisionOf({
+        mirror,
+        source: pluginSource,
+        clone: sandbox.clone,
+        skillPath: `.claude/skills/${kind.skill}/SKILL.md`,
+        runnerEnv: gitEnvs.job,
+        jobEnv: gitEnvs.job,
+        jobGit: gitEnvs.jobGit,
+      });
+      if (!chatAct.allowed) {
+        launchKind = withoutChatAct(kind);
+      }
+      events.push({
+        level: chatAct.allowed ? 'info' : 'warn',
+        kind: 'notice',
+        payload: chatAct.allowed ? { chatAct: 'allowed' } : { chatAct: 'withheld', reason: chatAct.reason },
+      });
+    }
     const settingsPath = await writeManagedSettings(deps.home, plan.settings);
     if (passedThrough.length > 0) {
       events.push({ level: 'warn', kind: 'notice', payload: { passthrough: passedThrough } });
@@ -397,7 +420,7 @@ export async function runJob(
                 model: plan.model,
                 settingsPath,
                 ...(session.maxTurns === undefined ? {} : { maxTurns: session.maxTurns }),
-                ...toolControlsOf(kind),
+                ...toolControlsOf(launchKind),
                 ...(session.resume === undefined ? {} : { resume: session.resume }),
               }),
               env,
