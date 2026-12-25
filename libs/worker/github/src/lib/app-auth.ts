@@ -14,15 +14,18 @@ import type { RepoName } from './repo-name';
 import {
   SCOPED_MINT_PERMISSIONS,
   SCOPED_REVOKE_FAILURE,
+  JOB_PUSH_SCOPED_KINDS,
   SWITCHED_SCOPED_KINDS,
   ScopedInstallationToken,
   assertScopedTarget,
   scopedMintFailureOf,
+  jobPushDisabledError,
   setupWriteDisabledError,
   type ScopedMintAudit,
   type ScopedMintFacts,
   type ScopedMintKind,
   type ScopedMintTarget,
+  type ScopedRevokeOutcome,
 } from './scoped-mint';
 import type { InstallationListTokenSource, InstallationTokenSource } from './token-source';
 import {
@@ -92,6 +95,11 @@ export interface GitHubAppAuthOptions {
    * it from `ALLOW_ACTIONS_SETUP_WRITE`); off, that mint is refused with 503 `github-write-disabled` before any request.
    */
   readonly setupWrite?: 'enabled' | 'disabled';
+  /**
+   * #1371 switch: whether the `job-push` mint may run at all. Off unless set to `enabled` (the api Worker sets it from
+   * `ALLOW_JOB_PUSH_TOKENS`); off, that mint is refused with 503 `github-push-token-disabled` before any request.
+   */
+  readonly jobPush?: 'enabled' | 'disabled';
 }
 
 interface CachedToken {
@@ -389,6 +397,7 @@ export class GitHubAppAuth {
   private readonly transportOptions: GitHubTransportOptions;
   private readonly logger: Logger;
   private readonly setupWrite: 'enabled' | 'disabled';
+  private readonly jobPush: 'enabled' | 'disabled';
   private signingKey: CryptoKey | undefined;
   private readonly tokens = new Map<string, CachedToken>();
   /** Concurrent requests for one token share a mint instead of each spending two subrequests. */
@@ -406,6 +415,7 @@ export class GitHubAppAuth {
       options.deadlineSignal === undefined ? {} : { deadlineSignal: options.deadlineSignal };
     this.logger = options.logger ?? createLogger({ component: 'github-app-auth' });
     this.setupWrite = options.setupWrite ?? 'disabled';
+    this.jobPush = options.jobPush ?? 'disabled';
   }
 
   /** Every GitHub call this instance makes, with its (possibly test-shortened) deadline signal. */
@@ -697,7 +707,8 @@ export class GitHubAppAuth {
    * - `target` is the project row's installation and repository ids, never request input.
    * - GitHub's answer is judged like `mintForRepo`'s; a wider or other scope is revoked and refused (502, GitHub's
    *   2xx status).
-   * - Errors: 503 `github-write-disabled` for `workflow-pr` while the kill switch is off; a `GitHubError` with
+   * - Errors: 503 `github-write-disabled` for `workflow-pr` while the kill switch is off, 503
+   *   `github-push-token-disabled` for `job-push` while its switch is off (#1371); a `GitHubError` with
    *   `githubStatus` 422 when the installer has not accepted the permission (the readiness check reads that as
    *   `unknown`, never ok); GitHub's other failures as `mapGitHubResponse` maps them.
    * - `audit` hears `attempted` before the request, then `minted` or `failed`.
@@ -718,13 +729,16 @@ export class GitHubAppAuth {
       repositoryId: target.repositoryId,
     };
     await audit({ ...facts, outcome: 'attempted' });
-    let bearer: string;
+    let minted: CachedToken;
     try {
       if (SWITCHED_SCOPED_KINDS.has(kind) && this.setupWrite !== 'enabled') {
         throw setupWriteDisabledError();
       }
+      if (JOB_PUSH_SCOPED_KINDS.has(kind) && this.jobPush !== 'enabled') {
+        throw jobPushDisabledError();
+      }
       const permissions = SCOPED_MINT_PERMISSIONS[kind];
-      const minted = await this.mint(
+      minted = await this.mint(
         target.installationId,
         { repository_ids: [target.repositoryId], permissions },
         {
@@ -735,12 +749,17 @@ export class GitHubAppAuth {
           toleratesMetadata: true,
         },
       );
-      bearer = minted.token;
     } catch (error: unknown) {
       await this.auditFailure(audit, facts, error);
       throw error;
     }
-    const token = new ScopedInstallationToken(kind, target.installationId, target.repositoryId, bearer);
+    const token = new ScopedInstallationToken(
+      kind,
+      target.installationId,
+      target.repositoryId,
+      minted.token,
+      minted.expiresAt,
+    );
     try {
       await audit({ ...facts, outcome: 'minted' });
     } catch (error: unknown) {
@@ -753,10 +772,11 @@ export class GitHubAppAuth {
   /**
    * #723 item 1: best-effort `DELETE /installation/token` for a scoped token once its calls are made, whatever they
    * answered, so it does not stay live at GitHub for the rest of its hour. Never throws: a failure is only logged,
-   * with GitHub's status or the error type, never the token.
+   * with GitHub's status or the error type, never the token. The result is for callers that must record it (#1371's
+   * withheld audit).
    */
-  async revokeScoped(token: ScopedInstallationToken): Promise<void> {
-    await this.revoke(token.bearer(), token.installationId, SCOPED_REVOKE_FAILURE[token.kind]);
+  async revokeScoped(token: ScopedInstallationToken): Promise<ScopedRevokeOutcome> {
+    return this.revoke(token.bearer(), token.installationId, SCOPED_REVOKE_FAILURE[token.kind]);
   }
 
   private async auditFailure(audit: ScopedMintAudit, facts: ScopedMintFacts, error: unknown): Promise<void> {
@@ -815,7 +835,7 @@ export class GitHubAppAuth {
    * would otherwise stay live at GitHub for up to an hour. A failure is only logged — with GitHub's status or the
    * error type, never the token — and never replaces the refusal the caller is about to throw.
    */
-  private async revoke(token: string, installationId: number, failure: string): Promise<void> {
+  private async revoke(token: string, installationId: number, failure: string): Promise<ScopedRevokeOutcome> {
     try {
       const response = await this.request({
         method: 'DELETE',
@@ -828,12 +848,15 @@ export class GitHubAppAuth {
           installationId,
           githubStatus: response.status,
         });
+        return 'failed';
       }
+      return 'revoked';
     } catch (error: unknown) {
       this.logger.warn(failure, {
         installationId,
         reason: error instanceof GitHubError ? error.problem.type : 'unexpected-error',
       });
+      return 'failed';
     }
   }
 

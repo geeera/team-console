@@ -39,6 +39,14 @@ export function setupWriteOf(env: Pick<ApiEnv, 'ALLOW_ACTIONS_SETUP_WRITE'>): Se
   return env.ALLOW_ACTIONS_SETUP_WRITE === 'true' ? 'enabled' : 'disabled';
 }
 
+/**
+ * #1371 switch: the `job-push` mint runs only when `ALLOW_JOB_PUSH_TOKENS` is exactly `true`; unset or anything else is
+ * off. The route judges it too (`isJobPushAllowed`), with the operator's stop.
+ */
+export function jobPushOf(env: Pick<ApiEnv, 'ALLOW_JOB_PUSH_TOKENS'>): SetupWrite {
+  return env.ALLOW_JOB_PUSH_TOKENS === 'true' ? 'enabled' : 'disabled';
+}
+
 // The two hosts `GITHUB_FAKE_ORIGIN` stands in for; nothing else is ever rewritten.
 const FAKEABLE_ORIGINS: ReadonlySet<string> = new Set(['https://github.com', 'https://api.github.com']);
 
@@ -233,11 +241,14 @@ export class ApiGitHub {
         readonly appId: string;
         readonly pem: string;
         readonly setupWrite: SetupWrite;
+        readonly jobPush: SetupWrite;
         readonly auth: GitHubAppAuth;
       }
     | undefined;
   private mock: Promise<MockGitHub> | undefined;
-  private mockAuth: { readonly setupWrite: SetupWrite; readonly auth: GitHubAppAuth } | undefined;
+  private mockAuth:
+    | { readonly setupWrite: SetupWrite; readonly jobPush: SetupWrite; readonly auth: GitHubAppAuth }
+    | undefined;
 
   constructor(options: ApiGitHubOptions = {}) {
     // Wrapped: a Workers `fetch` stored on an object and called as its method throws "Illegal invocation".
@@ -305,27 +316,35 @@ export class ApiGitHub {
 
   async connect(env: ApiEnv): Promise<GitHubConnection> {
     const setupWrite = setupWriteOf(env);
+    const jobPush = jobPushOf(env);
     if (isGitHubMockEnabled(env)) {
-      const mock = await this.mockConnection(setupWrite);
+      const mock = await this.mockConnection(setupWrite, jobPush);
       return { auth: mock.auth, fetch: localIssueThreads(env, mock.fetch, this.fetcher) };
     }
     // Missing or malformed values fail inside GitHubAppAuth as 503 github-auth, before any request is sent.
     const appId = env.GITHUB_APP_ID ?? '';
     const pem = env.GITHUB_APP_PRIVATE_KEY ?? '';
     let real = this.real;
-    if (real === undefined || real.appId !== appId || real.pem !== pem || real.setupWrite !== setupWrite) {
+    if (
+      real === undefined ||
+      real.appId !== appId ||
+      real.pem !== pem ||
+      real.setupWrite !== setupWrite ||
+      real.jobPush !== jobPush
+    ) {
       real = {
         appId,
         pem,
         setupWrite,
-        auth: new GitHubAppAuth({ appId, privateKeyPem: pem }, { fetch: this.fetcher, setupWrite }),
+        jobPush,
+        auth: new GitHubAppAuth({ appId, privateKeyPem: pem }, { fetch: this.fetcher, setupWrite, jobPush }),
       };
       this.real = real;
     }
     return { auth: real.auth, fetch: this.fetcher };
   }
 
-  private async mockConnection(setupWrite: SetupWrite): Promise<GitHubConnection> {
+  private async mockConnection(setupWrite: SetupWrite, jobPush: SetupWrite): Promise<GitHubConnection> {
     this.mock ??= createMockGitHub();
     let mock: MockGitHub;
     try {
@@ -335,8 +354,12 @@ export class ApiGitHub {
       throw error;
     }
     let mockAuth = this.mockAuth;
-    if (mockAuth === undefined || mockAuth.setupWrite !== setupWrite) {
-      mockAuth = { setupWrite, auth: new GitHubAppAuth(mock.credentials, { fetch: mock.fetch, setupWrite }) };
+    if (mockAuth === undefined || mockAuth.setupWrite !== setupWrite || mockAuth.jobPush !== jobPush) {
+      mockAuth = {
+        setupWrite,
+        jobPush,
+        auth: new GitHubAppAuth(mock.credentials, { fetch: mock.fetch, setupWrite, jobPush }),
+      };
       this.mockAuth = mockAuth;
     }
     return { auth: mockAuth.auth, fetch: mock.fetch };

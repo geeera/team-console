@@ -66,6 +66,13 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   created, the one workflow file, a pull request; never the default branch, never a `PATCH`/`DELETE` of a ref, never a
   merge, nothing from the request. It runs only while `ALLOW_ACTIONS_SETUP_WRITE` is `true` in `wrangler.jsonc` (never
   `--var`, a secret or a dashboard edit) and no `operator_stops` row stops it; no Worker code writes that table.
+- Job push tokens (#1371, ADR 0008 "Amendment (#1371)", migration 0076): `POST /api/v1/runner/jobs/:id/vcs-token`
+  and its settle are the runner JWT's only; `apps/api/src/jobs/push-token.ts` is the one caller of the `job-push`
+  scoped mint (exactly `contents: write`, one repository id). The branch is the console's, never the request's; the
+  token is never cached, stored, logged or audited; `JobPushTokensRepo` is the only writer of `job_push_tokens` and
+  `job_push_branches`. It runs only while `ALLOW_JOB_PUSH_TOKENS` is `true` in `wrangler.jsonc` (never `--var`, a
+  secret or a dashboard edit) and no `job-push-token` row of `operator_stops` stops it; `accountNotStoppedSql` holds the request and the hand-over
+  (#1559).
 - Console-driven orchestration (#1039, ADR 0010, migration 0045): a run is a chain of short `orchestrate` step jobs,
   never one long one; the run lock is `team_state.orchestrate_run_id`, cleared by a hard-cancel Stop. A step mints
   `task` children only through `POST …/jobs/:id/children`, for `TASK_ROLES` (`dev`/`dev-light`/`dev-heavy`) only —

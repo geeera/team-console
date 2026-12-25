@@ -51,6 +51,16 @@ describe('every statement that hands out work holds the account stop term (#1559
     expect(body(orchestration, 'const RUN_HOLDS_UNDER_CAP =')).toContain(TERM);
   });
 
+  it('a push token is neither asked for nor handed out under a stop (#1371)', () => {
+    const tokens = read(`${DB}/jobs/job-push-tokens.repo.ts`);
+    const admitted = tokens.slice(tokens.indexOf('const ADMITTED_SQL ='));
+    expect(admitted.slice(0, admitted.indexOf(';\n'))).toContain(TERM);
+    const [insert] = writersOf(/INSERT INTO job_push_tokens/u);
+    expect(insert?.text).toContain('${ADMITTED_SQL}');
+    const [issue] = writersOf(/UPDATE job_push_tokens SET status = 'issued'/u);
+    expect(issue?.text).toContain(TERM);
+  });
+
   it.each([
     ['claims a job', /UPDATE jobs SET state = 'claimed'/u, 2],
     ['marks a job dispatched', /UPDATE jobs SET[^`]*dispatched_at = \?/u, 1],

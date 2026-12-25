@@ -351,6 +351,9 @@ function isGranted(fixture: MockRepository, kind: ScopedMintKind): boolean {
       return fixture.environmentsRead === true;
     case 'workflow-pr':
       return fixture.setupWrite === true;
+    // #1371: Contents write, which an installation that accepted the setup write holds too.
+    case 'job-push':
+      return fixture.setupWrite === true;
   }
 }
 
