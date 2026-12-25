@@ -564,6 +564,16 @@ its target (every claim since #1102) as an unexpected answer: the job lapses bac
 the second lapse. Until a release with #1104 is the console's `RUNNER_MINIMUM_VERSION`, keep review jobs to runners
 that run it.
 
+**The GitHub-era gate in a console job (plugin 0.16.0, #1553).** Since 0.16.0 `pr gate` counts a GitHub review as a
+verdict only when its edit history, read through GitHub's GraphQL API, shows it was never edited. Nothing in the
+runner's network blocks that API, but a console job gets no GitHub credential, so the read fails: `pr gate` then
+answers `passed: false` with `unchecked_reviews.error` set and every required role missing as `<ROLE>: no verdict that
+can be checked as posted (…)`. On a project whose `gate_source` is still `github`, a console job therefore counts no
+verdict and merges nothing. With a plugin that has the fix, the run step requests no review for such a PR, merges
+nothing, says in its summary that the PR has to be merged from a local session, and ends `next: owner`. Merge it from a local session (the owner's machine, with its own
+GitHub sign-in), or switch the project's gate to the console (Settings › Team) once it is ready. Do not hand a job a
+GitHub token, pass one through the job's environment or open a network path for it: that is not the fix.
+
 ## Credentials: a location or a token, and how to revoke each (RR11, decision 5)
 
 The runner never posts a credential to the console. The console does not know which kind is configured. A Claude
@@ -589,13 +599,25 @@ commands its skill uses (`chat unanswered|thread|progress`, `chat reply --body-f
 `backlog show|list`) and the CLI's
 built-in read-only commands inside its clone (each part of a pipe is judged on its own, so `cat <file in the clone> | chat
 reply --body-file -` runs, and a here-document runs under any quoted word unless its body has a `{` followed by a quote;
-`chat act` reads the plugin's plain `name: value` form since 0.15.0, and the skill ends each here-document with a marker it
-makes up, which nothing on the machine can check: see ADR 0011 "As built (slice 2c)"),
+`chat act` reads the plugin's plain `name: value` form since 0.15.0, and since 0.16.0 each here-document ends with a
+marker the `chat` script printed: see ADR 0011 "As built (slice 2c)"),
 and has only the Bash
 and Read tools (`--tools Bash,Read`): no subagents, no web, no messages to other sessions, no schedules. It loads no user settings either
 (`--setting-sources ''`), because a permission rule there would add to that list. The job's `--settings` file (effort,
 prompt caching) and the managed settings still apply. Every other kind starts without a permission mode, so a CLI with no rules in
 that user's `~/.claude/settings.json` refuses its Bash commands ("This command requires approval").
+
+**Which plugin may use `chat act` (#1553).** The runner allows `chat act --body-file -` only when the plugin the job
+runs makes its own end marker (0.16.0 or later). Before the launch it reads `.claude/product-team/MANIFEST.json` from
+the commit it copied the plugin from, as a git object of at most 256 KB, and checks that the job's clone holds that
+commit's plugin and skill unchanged on disk (tree ids, the skill's blob, no modified, untracked or ignored file
+there). Anything else keeps every other chat command and withholds `chat act` alone: the PM still answers, and its
+actions wait until the plugin is updated. The job's events carry one notice: `{chatAct: 'allowed'}`, or `{chatAct:
+'withheld', reason}` with `reason` one of `manifest-missing`, `manifest-too-large`, `manifest-invalid`,
+`version-not-semver`, `version-below` (a pre-release of 0.16.0 included), `clone-differs`, `unreadable`. The fix for
+each is the same: vendor plugin 0.16.0 or later on the project's default branch. A version number proves nothing
+about the code: the check keeps an old plugin from running with a command it was not written for, not a hostile
+repository, which can write any number into its manifest.
 
 **Git config allow-list (#645, #694).** Besides planted hooks, the runner refuses a mirror or clone that has an
 `objects/info/alternates` file, or whose effective config (read with the job's `HOME` and without the host's own
