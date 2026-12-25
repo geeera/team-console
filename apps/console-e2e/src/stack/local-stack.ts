@@ -29,7 +29,7 @@ export { signal } from './process-signal';
 export interface StackResetOptions {
   /** SQL run on the fresh database before the api starts. */
   readonly sql?: string;
-  /** Gives the api a local file bucket (#1555). Without it files are off, as in every deployed environment. */
+  /** Gives the api a local file bucket (#1555). Without it files are off, as on stage and production. */
   readonly files?: boolean;
 }
 export { portsFor, type StackPorts } from './stack-ports';
@@ -566,7 +566,7 @@ export class LocalStack {
         port: this.ports.api,
         inspectorPort: this.ports.apiInspector,
         persistTo: persist,
-        ...(files ? { r2Buckets: ['FILES'] } : {}),
+        r2Buckets: files ? ['FILES'] : [],
         vars: {
           // The Dockerfile's local switches, plus the fake GitHub for the owner connection and owner writes.
           ENVIRONMENT: 'local',

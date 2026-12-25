@@ -176,8 +176,8 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
 - Files (#1555 slice 1, ADR 0016, threat model `docs/security/1555-file-attachments.md`, migration 0071;
   `AttachmentsRepo` the only reader and writer of `attachments`, `attachment_links`, `attachment_purges`,
   `attachment_usage`, `attachment_job_usage`, `attachment_sweeps`; `attachment_account_bytes` written by 0071's triggers alone): bytes in a private R2 bucket (`FILES?: R2Bucket`, absent → limits
-  `enabled: false`, every other route 503 `attachments-off`; the `wrangler.jsonc` binding is its own PR after the owner's
-  setup, runbook «Switching on files»), key `a/<account>/<id>` built by `attachmentObjectKeyOf`, never sent. Routes
+  `enabled: false`, every other route 503 `attachments-off`; bound on dev alone until the owner
+  picks where stage and production files are stored, runbook «Switching on files»), key `a/<account>/<id>` built by `attachmentObjectKeyOf`, never sent. Routes
   (`routes/attachments.ts`, matrix rows): upload is create (the size reserved in one INSERT against the file, account,
   environment and hourly caps) → `PUT parts/:n` (`application/octet-stream`, exact `Content-Length`, streamed through
   `FixedLengthStream`, never buffered; the one CSRF exception, F10) → complete (R2 complete, 4 KiB `get`, `sniffFile` of

@@ -6,7 +6,7 @@ import { createItem, switchToConsoleTracker } from './support/tracker-seed';
 
 /**
  * Files on tasks and comments (#1555): attach, send, see and open them again, against the real api with a local bucket.
- * The deployed environments have none yet, so the last test starts the api as they run: no trace of files there.
+ * Stage and production have no bucket yet, so the last test starts the api as they run: no trace of files there.
  */
 
 const SLUG = 'team-console';

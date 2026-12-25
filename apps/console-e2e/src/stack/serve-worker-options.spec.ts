@@ -26,6 +26,8 @@ describe('parseServeWorkerOptions', () => {
   it('accepts local buckets (#1555)', () => {
     const withFiles = { ...api, r2Buckets: ['FILES'] };
     expect(parseServeWorkerOptions(JSON.stringify(withFiles))).toEqual(withFiles);
+    const withoutFiles = { ...api, r2Buckets: [] };
+    expect(parseServeWorkerOptions(JSON.stringify(withoutFiles))).toEqual(withoutFiles);
   });
 
   it('throws when the variable is missing or empty', () => {

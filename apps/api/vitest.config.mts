@@ -116,7 +116,7 @@ export default defineConfig(async () => {
             MIGRATION_DB_0073: 'migration-steps-0073',
             MIGRATION_DB_0050_NO_OWNER: 'migration-steps-0050-no-owner',
           },
-          // #1555: the attachments bucket, in memory; wrangler.jsonc binds none until the owner's buckets exist.
+          // #1555: the attachments bucket, in memory, instead of the one wrangler.jsonc names for dev.
           r2Buckets: { FILES: 'attachments-test' },
           bindings: {
             TEST_MIGRATIONS: await readD1Migrations(resolve(import.meta.dirname, 'migrations')),
