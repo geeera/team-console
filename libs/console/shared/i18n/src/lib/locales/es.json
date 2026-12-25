@@ -253,12 +253,22 @@
       },
       "rescoped": {
         "title": "Un runner tiene ahora acceso a todos los proyectos"
+      },
+      "stopped": {
+        "title": "Todo el trabajo está detenido"
+      },
+      "resumed": {
+        "title": "El trabajo se ha reanudado"
       }
     },
     "body": "El proyecto «{{project}}» lo atienden ahora runners con acceso a todos los proyectos de la cuenta: {{n}}. Trabajan con la sesión del propietario del runner. Si no lo esperaba, revise la lista de runners.",
     "widened": {
       "body": "Ahora atiende estos proyectos: {{projects}}. Trabaja con la sesión del propietario del runner. Si no lo esperaba, revise la lista de runners.",
       "bodyMore": "Ahora atiende estos proyectos: {{projects}} y {{more}} más. Trabaja con la sesión del propietario del runner. Si no lo esperaba, revise la lista de runners."
+    },
+    "accountStop": {
+      "stopped": "Los jobs en curso se han cancelado y no empezará ninguno nuevo hasta que un propietario de la cuenta reanude el trabajo. Si no lo esperaba, pregunte a los demás propietarios de la cuenta.",
+      "resumed": "Los jobs vuelven a iniciarse. Los cancelados por la parada no han vuelto a la cola. Si no lo esperaba, pregunte a los demás propietarios de la cuenta."
     },
     "openRunners": "Abrir runners",
     "markRead": "Marcar como leído",
@@ -270,7 +280,7 @@
       "many": "{{n}} avisos en un minuto",
       "other": "{{n}} avisos en un minuto"
     },
-    "emptyHint": "Aquí aparecen los avisos sobre los runners que atienden sus proyectos."
+    "emptyHint": "Aquí aparecen los avisos sobre los runners de sus proyectos y sobre el trabajo detenido."
   },
   "push": {
     "title": "Notificaciones",
@@ -4725,6 +4735,7 @@
       "no-runner": "no había ningún runner listo",
       "late": "ya habían pasado más de 30 minutos desde la hora de inicio",
       "access-source-hosted": "la suscripción no se puede usar en este runner",
+      "account-stopped": "todo el trabajo estaba detenido",
       "error": "el inicio falló"
     },
     "day": {

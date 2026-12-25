@@ -1,5 +1,11 @@
 import { markdownToPlainText } from '@shared/plain-text';
-import { appIconDirOf, environmentLabelOf, isValidSlug, type Environment } from '@shared/contracts';
+import {
+  appIconDirOf,
+  environmentLabelOf,
+  isValidSlug,
+  type AccountStopTrigger,
+  type Environment,
+} from '@shared/contracts';
 import { PUSH_COPY, type PushLanguage } from './copy';
 
 /** Title and body are cut to this many characters, the ellipsis included (threat model on #11, row 6). */
@@ -274,6 +280,21 @@ export function runnerWidenedNotification(input: RunnerWidenedNoticeInput): Push
     input.language,
     copy.runnerWidenedTitle,
     copy.runnerWidenedBody(cleanPushText(input.projectName), input.moreProjects),
+    'account-notice',
+    ACCOUNT_NOTICE_PUSH_URL,
+  );
+}
+
+/** An account notice of a stop or a resume of all its work (#1559): fixed text, no person and no project. */
+export function accountStopNotification(
+  language: PushLanguage,
+  trigger: AccountStopTrigger,
+): PushNotification {
+  const copy = PUSH_COPY[language];
+  return notification(
+    language,
+    trigger === 'stopped' ? copy.accountStoppedTitle : copy.accountResumedTitle,
+    copy.accountStopBody,
     'account-notice',
     ACCOUNT_NOTICE_PUSH_URL,
   );

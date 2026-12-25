@@ -5,6 +5,7 @@ import {
   isAccountNoticeDedupeKey,
   isAccountNoticeKind,
   isAccountNoticePayload,
+  isAccountStopNoticePayload,
   isRunnerScopeServingPayload,
   isRunnerScopeWidenedPayload,
   noticeProjectSlugsOf,
@@ -76,19 +77,37 @@ describe('isRunnerScopeWidenedPayload', () => {
   });
 });
 
+describe('isAccountStopNoticePayload (#1559)', () => {
+  it.each([{ trigger: 'stopped' }, { trigger: 'resumed' }])('accepts %j', (value) => {
+    expect(isAccountNoticePayload('account.stop', value)).toBe(true);
+    expect(isAccountNoticePayload('runner.scope_widened', value)).toBe(false);
+  });
+
+  it.each([
+    ['nothing', undefined],
+    ['who pressed', { trigger: 'stopped', by: 'sam' }],
+    ['a trigger of another kind', { trigger: 'created' }],
+    ['no trigger', {}],
+  ])('refuses %s', (_case, value) => {
+    expect(isAccountStopNoticePayload(value)).toBe(false);
+  });
+});
+
 describe('noticeProjectSlugsOf', () => {
-  it('names the one project of a serving notice and the listed ones of a widened notice', () => {
+  it('names the one project of a serving notice, the listed ones of a widened notice and none of a stop', () => {
     expect(noticeProjectSlugsOf({ projectSlug: 'tc', trigger: 'created', runnerCount: 1 })).toEqual(['tc']);
     expect(
       noticeProjectSlugsOf({ trigger: 'rescoped', projectSlugs: ['a1', 'b2'], projectCount: 3 }),
     ).toEqual(['a1', 'b2']);
+    expect(noticeProjectSlugsOf({ trigger: 'stopped' })).toEqual([]);
   });
 });
 
 describe('isAccountNoticeKind', () => {
-  it('knows the two kinds and nothing else', () => {
+  it('knows its kinds and nothing else', () => {
     expect(isAccountNoticeKind('runner.scope_serving')).toBe(true);
     expect(isAccountNoticeKind('runner.scope_widened')).toBe(true);
+    expect(isAccountNoticeKind('account.stop')).toBe(true);
     expect(isAccountNoticeKind('runner.enrolled')).toBe(false);
     expect(isAccountNoticeKind(undefined)).toBe(false);
   });

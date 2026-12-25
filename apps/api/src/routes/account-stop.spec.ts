@@ -75,24 +75,23 @@ import { ACCOUNT_STOPS_PER_WINDOW } from './account-stop';
 
 const P = '/api/v1/projects';
 const pathOf = (accountId: string): string => `/api/v1/accounts/${accountId}/stop`;
-const ON = { accountStop: true } as const;
 
 const press = (user: SessionUser, accountId = user.account.id): Promise<Response> =>
-  sendAsSession(user, 'POST', pathOf(accountId), {}, ON);
+  sendAsSession(user, 'POST', pathOf(accountId), {});
 
 const resumePathOf = (accountId: string): string => `/api/v1/accounts/${accountId}/resume`;
 const lift = (user: SessionUser, stopId: unknown, accountId = user.account.id): Promise<Response> =>
-  sendAsSession(user, 'POST', resumePathOf(accountId), { stopId }, ON);
+  sendAsSession(user, 'POST', resumePathOf(accountId), { stopId });
 
 /** The stop of the owner's own account, through the route; its id. */
 async function stopOwnAccount(): Promise<string> {
-  const response = await send('POST', pathOf(OWNER_ACCOUNT_ID), {}, ON);
+  const response = await send('POST', pathOf(OWNER_ACCOUNT_ID), {});
   expect(response.status).toBe(201);
   return ((await response.json()) as AccountStopDto).id;
 }
 
 async function resumeOwnAccount(stopId: string): Promise<void> {
-  expect((await send('POST', resumePathOf(OWNER_ACCOUNT_ID), { stopId }, ON)).status).toBe(200);
+  expect((await send('POST', resumePathOf(OWNER_ACCOUNT_ID), { stopId })).status).toBe(200);
 }
 
 const openStops = async (accountId: string): Promise<number> =>
@@ -113,15 +112,58 @@ afterEach(async () => {
   await resumeAccounts();
 });
 
-describe('POST /accounts/:id/stop', () => {
-  it('is 404 until it is switched on, and stops nothing', async () => {
+describe('the owners’ notice of a stop and a resume', () => {
+  const noticesOf = async (accountId: string) =>
+    (
+      await env.DB.prepare(
+        `SELECT kind, dedupe_key, payload, created_at FROM account_notices WHERE account_id = ?1 ORDER BY rowid`,
+      )
+        .bind(accountId)
+        .all<{ kind: string; dedupe_key: string; payload: string; created_at: string }>()
+    ).results;
+
+  it('is written once for each, however often either is pressed', async () => {
     const owner = await seedSessionUser('owner');
-    const response = await sendAsSession(owner, 'POST', pathOf(owner.account.id), {});
-    expect(response.status).toBe(404);
-    expect(await slugOf(response)).toBe('not-found');
-    expect(await openStops(owner.account.id)).toBe(0);
+    const stop = (await (await press(owner)).json()) as AccountStopDto;
+    expect((await press(owner)).status).toBe(200);
+    const resumed = (await (await lift(owner, stop.id)).json()) as AccountResumeDto;
+    expect((await lift(owner, stop.id)).status).toBe(409);
+    expect(await noticesOf(owner.account.id)).toEqual([
+      {
+        kind: 'account.stop',
+        dedupe_key: `stopped:${stop.id.toLowerCase()}`,
+        payload: '{"trigger":"stopped"}',
+        created_at: stop.stoppedAt,
+      },
+      {
+        kind: 'account.stop',
+        dedupe_key: `resumed:${stop.id.toLowerCase()}`,
+        payload: '{"trigger":"resumed"}',
+        created_at: resumed.resumedAt,
+      },
+    ]);
+    const list = await sendAsSession(owner, 'GET', '/api/v1/notices');
+    expect(await list.json()).toMatchObject({ unreadCount: 2 });
   });
 
+  it('never undoes the stop when it cannot be written, and a repeat writes it', async () => {
+    const owner = await seedSessionUser('owner');
+    await env.DB.prepare(
+      `CREATE TRIGGER spec_no_notice BEFORE INSERT ON account_notices BEGIN SELECT RAISE(ABORT, 'spec'); END`,
+    ).run();
+    try {
+      expect((await press(owner)).status).toBe(201);
+    } finally {
+      await env.DB.prepare('DROP TRIGGER spec_no_notice').run();
+    }
+    expect(await openStops(owner.account.id)).toBe(1);
+    expect(await noticesOf(owner.account.id)).toEqual([]);
+    expect((await press(owner)).status).toBe(200);
+    expect(await noticesOf(owner.account.id)).toHaveLength(1);
+  });
+});
+
+describe('POST /accounts/:id/stop', () => {
   it('stops the account for its owner, names the person in the audit, and answers a repeat with the same stop', async () => {
     const owner = await seedSessionUser('owner');
     const { slug } = await seedAccountProject(owner.account, { tracker: 'console' });
@@ -155,7 +197,7 @@ describe('POST /accounts/:id/stop', () => {
   });
 
   it('names the sign-in door when no person is linked to it', async () => {
-    const response = await send('POST', pathOf(OWNER_ACCOUNT_ID), {}, ON);
+    const response = await send('POST', pathOf(OWNER_ACCOUNT_ID), {});
     expect(response.status).toBe(201);
     const { id } = (await response.json()) as AccountStopDto;
     expect(
@@ -176,11 +218,11 @@ describe('POST /accounts/:id/stop', () => {
   it('hides another account from an owner, and is closed to the service, a job and a runner', async () => {
     const [owner, stranger] = [await seedSessionUser('owner'), await seedSessionUser('owner')];
     expect((await press(stranger, owner.account.id)).status).toBe(404);
-    expect((await sendAsService('POST', pathOf(OWNER_ACCOUNT_ID), {}, ON)).status).toBe(404);
+    expect((await sendAsService('POST', pathOf(OWNER_ACCOUNT_ID), {})).status).toBe(404);
     const { slug } = await seedTrackerProject();
     const { runner, jobToken } = await seedClaimedJob(slug);
-    const asJob = await sendAsJob(runner, jobToken, 'POST', pathOf(OWNER_ACCOUNT_ID), {}, ON);
-    const asRunner = await sendAsRunner(runner, 'POST', pathOf(OWNER_ACCOUNT_ID), {}, ON);
+    const asJob = await sendAsJob(runner, jobToken, 'POST', pathOf(OWNER_ACCOUNT_ID), {});
+    const asRunner = await sendAsRunner(runner, 'POST', pathOf(OWNER_ACCOUNT_ID), {});
     expect([401, 403, 404]).toContain(asJob.status);
     expect([401, 403, 404]).toContain(asRunner.status);
     expect(await openStops(owner.account.id)).toBe(0);
@@ -190,7 +232,7 @@ describe('POST /accounts/:id/stop', () => {
   it('refuses a cross-site request and a form', async () => {
     const owner = await seedSessionUser('owner');
     const send = (headers: Record<string, string>): Promise<Response> =>
-      sendAsSession(owner, 'POST', pathOf(owner.account.id), {}, { ...ON, headers });
+      sendAsSession(owner, 'POST', pathOf(owner.account.id), {}, { headers });
     const crossSite = await send({ 'Sec-Fetch-Site': 'cross-site' });
     expect({ status: crossSite.status, slug: await slugOf(crossSite) }).toEqual({
       status: 403,
@@ -227,14 +269,6 @@ describe('POST /accounts/:id/resume', () => {
   const stopOf = async (owner: SessionUser): Promise<string> =>
     ((await (await press(owner)).json()) as AccountStopDto).id;
   const answerOf = async (response: Response) => ({ status: response.status, slug: await slugOf(response) });
-
-  it('is 404 until it is switched on', async () => {
-    const owner = await seedSessionUser('owner');
-    const stopId = await stopOf(owner);
-    const response = await sendAsSession(owner, 'POST', resumePathOf(owner.account.id), { stopId });
-    expect(await answerOf(response)).toEqual({ status: 404, slug: 'not-found' });
-    expect(await openStops(owner.account.id)).toBe(1);
-  });
 
   it('lifts the stop its owner saw, once, and names the person in the audit', async () => {
     const owner = await seedSessionUser('owner');
@@ -296,7 +330,6 @@ describe('POST /accounts/:id/resume', () => {
       resumePathOf(owner.account.id),
       { stopId },
       {
-        ...ON,
         headers: { 'Sec-Fetch-Site': 'cross-site' },
       },
     );
@@ -308,9 +341,9 @@ describe('POST /accounts/:id/resume', () => {
     const own = await stopOwnAccount();
     const body = { stopId: own };
     const path = resumePathOf(OWNER_ACCOUNT_ID);
-    expect((await sendAsService('POST', path, body, ON)).status).toBe(404);
-    expect([401, 403, 404]).toContain((await sendAsJob(runner, jobToken, 'POST', path, body, ON)).status);
-    expect([401, 403, 404]).toContain((await sendAsRunner(runner, 'POST', path, body, ON)).status);
+    expect((await sendAsService('POST', path, body)).status).toBe(404);
+    expect([401, 403, 404]).toContain((await sendAsJob(runner, jobToken, 'POST', path, body)).status);
+    expect([401, 403, 404]).toContain((await sendAsRunner(runner, 'POST', path, body)).status);
     expect(await openStops(OWNER_ACCOUNT_ID)).toBe(1);
   });
 
@@ -578,9 +611,9 @@ describe('GET /accounts/:id/stop', () => {
     return (await response.json()) as AccountStopStatusDto;
   };
   const statusOf = (user: SessionUser, accountId = user.account.id): Promise<Response> =>
-    sendAsSession(user, 'GET', pathOf(accountId), undefined, ON);
+    sendAsSession(user, 'GET', pathOf(accountId));
   const own = async (): Promise<AccountStopDetailsDto> => {
-    const { details } = await read(await send('GET', pathOf(OWNER_ACCOUNT_ID), undefined, ON));
+    const { details } = await read(await send('GET', pathOf(OWNER_ACCOUNT_ID)));
     if (details === null) {
       throw new Error('the owner’s account has no stop to read');
     }
@@ -594,9 +627,8 @@ describe('GET /accounts/:id/stop', () => {
       .run();
   });
 
-  it('is 404 until it is switched on, and says nothing of an account never stopped', async () => {
+  it('says nothing of an account never stopped', async () => {
     const owner = await seedSessionUser('owner');
-    expect((await sendAsSession(owner, 'GET', pathOf(owner.account.id))).status).toBe(404);
     expect(await read(await statusOf(owner))).toEqual({ stoppedAt: null, details: null });
   });
 
@@ -612,9 +644,9 @@ describe('GET /accounts/:id/stop', () => {
     const { slug } = await seedTrackerProject();
     const { runner, jobToken } = await seedClaimedJob(slug);
     const path = pathOf(OWNER_ACCOUNT_ID);
-    expect((await sendAsService('GET', path, undefined, ON)).status).toBe(404);
-    expect([401, 403, 404]).toContain((await sendAsJob(runner, jobToken, 'GET', path, undefined, ON)).status);
-    expect([401, 403, 404]).toContain((await sendAsRunner(runner, 'GET', path, undefined, ON)).status);
+    expect((await sendAsService('GET', path)).status).toBe(404);
+    expect([401, 403, 404]).toContain((await sendAsJob(runner, jobToken, 'GET', path)).status);
+    expect([401, 403, 404]).toContain((await sendAsRunner(runner, 'GET', path)).status);
   });
 
   it('names the person who pressed by their name only, to them and to a co-owner', async () => {
@@ -707,7 +739,7 @@ describe('GET /accounts/:id/stop', () => {
     await resumeOwnAccount(stopId);
     expect(await stepsOf(stoppedRun.slug)).toHaveLength(2);
     expect(await stepsOf(waiting.slug)).toHaveLength(1);
-    const status = await read(await send('GET', pathOf(OWNER_ACCOUNT_ID), undefined, ON));
+    const status = await read(await send('GET', pathOf(OWNER_ACCOUNT_ID)));
     expect(status.stoppedAt).toBeNull();
     expect(status.details).toMatchObject({
       id: stopId,

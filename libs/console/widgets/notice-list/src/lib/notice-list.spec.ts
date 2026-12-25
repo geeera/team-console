@@ -147,6 +147,24 @@ describe('NoticeList (#793 slice 5)', () => {
     );
   });
 
+  it('says that work was stopped and resumed, with nothing to open but the mark (#1559)', async () => {
+    await load({
+      notices: [
+        notice(2, { kind: 'account.stop', payload: { trigger: 'resumed' } }),
+        notice(1, { kind: 'account.stop', payload: { trigger: 'stopped' } }),
+      ],
+      unreadCount: 2,
+    });
+    const [resumed, stopped] = cards();
+    expect(resumed?.querySelector('h3')?.textContent).toContain('Работа возобновлена');
+    expect(stopped?.querySelector('h3')?.textContent).toContain('Вся работа остановлена');
+    expect(stopped?.querySelector('[data-testid="notice-body"]')?.textContent).toContain(
+      'новые не начнутся, пока владелец аккаунта не возобновит работу',
+    );
+    expect(stopped?.querySelector('a')).toBeNull();
+    expect(stopped?.querySelector('[data-testid="notice-mark-read"]')).not.toBeNull();
+  });
+
   it('puts a burst under one heading with its count', async () => {
     await load({
       notices: [

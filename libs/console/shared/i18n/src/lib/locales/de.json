@@ -253,12 +253,22 @@
       },
       "rescoped": {
         "title": "Ein Runner hat Zugriff auf alle Projekte erhalten"
+      },
+      "stopped": {
+        "title": "Die gesamte Arbeit ist gestoppt"
+      },
+      "resumed": {
+        "title": "Die Arbeit läuft wieder"
       }
     },
     "body": "Das Projekt „{{project}}“ wird jetzt von Runnern mit Zugriff auf alle Projekte des Kontos bedient: {{n}}. Sie laufen unter der Anmeldung des Runner-Inhabers. Falls Sie das nicht erwartet haben, prüfen Sie die Runner.",
     "widened": {
       "body": "Er bedient jetzt diese Projekte: {{projects}}. Er läuft unter der Anmeldung des Runner-Inhabers. Falls Sie das nicht erwartet haben, prüfen Sie die Runner.",
       "bodyMore": "Er bedient jetzt diese Projekte: {{projects}} und {{more}} weitere. Er läuft unter der Anmeldung des Runner-Inhabers. Falls Sie das nicht erwartet haben, prüfen Sie die Runner."
+    },
+    "accountStop": {
+      "stopped": "Laufende Aufträge wurden abgebrochen, neue starten erst, wenn ein Kontoinhaber die Arbeit fortsetzt. Falls Sie das nicht erwartet haben, fragen Sie die anderen Kontoinhaber.",
+      "resumed": "Aufträge starten wieder. Die beim Stopp abgebrochenen sind nicht in die Warteschlange zurückgekehrt. Falls Sie das nicht erwartet haben, fragen Sie die anderen Kontoinhaber."
     },
     "openRunners": "Runner öffnen",
     "markRead": "Gelesen markieren",
@@ -270,7 +280,7 @@
       "many": "{{n}} Hinweise innerhalb einer Minute",
       "other": "{{n}} Hinweise innerhalb einer Minute"
     },
-    "emptyHint": "Hier erscheinen Hinweise zu den Runnern, die Ihre Projekte bedienen."
+    "emptyHint": "Hier erscheinen Hinweise zu den Runnern Ihrer Projekte und zu gestoppter Arbeit."
   },
   "push": {
     "title": "Mitteilungen",
@@ -4725,6 +4735,7 @@
       "no-runner": "kein Runner war bereit",
       "late": "die Startzeit lag mehr als 30 Minuten zurück",
       "access-source-hosted": "das Abo lässt sich auf diesem Runner nicht nutzen",
+      "account-stopped": "die gesamte Arbeit war gestoppt",
       "error": "der Start ist fehlgeschlagen"
     },
     "day": {

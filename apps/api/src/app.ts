@@ -90,8 +90,6 @@ export interface CreateApiAppOptions {
   readonly pushFetch?: FetchLike;
   /** Milliseconds since the epoch for the push routes; a seam for the test-push interval. */
   readonly pushNow?: () => number;
-  /** #1559: switches the stop and the resume of an account on; only a test does until slice 2 is complete. */
-  readonly accountStop?: boolean;
 }
 
 function isApiPath(path: string): boolean {
@@ -222,7 +220,7 @@ export function createApiApp(options: CreateApiAppOptions = {}): Hono<WorkerHono
   // #1326 S2: «Лимиты» — the owner's runners' plan usage and the account's limit policy.
   v1.route('/accounts', createAccountLimitsRoutes());
   // #1559: "Stop everything".
-  v1.route('/accounts', createAccountStopRoutes({ enabled: options.accountStop ?? false }));
+  v1.route('/accounts', createAccountStopRoutes(pushOptions));
   // #1102 (2-C): the owner revokes one role key of a runner of the account.
   v1.route('/accounts', createAccountRoleKeyRoutes());
   // The runner's own door: enrolment by the one-time code, then the runner JWT alone (`auth/runner-auth.ts`).

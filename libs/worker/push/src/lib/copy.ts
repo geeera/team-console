@@ -26,9 +26,13 @@ interface PushCopy {
    */
   readonly runnerWidenedTitle: string;
   readonly runnerWidenedBody: (project: string, more: number) => string;
+  /** #1559: all work of the account was stopped, or resumed. Neither says who pressed. */
+  readonly accountStoppedTitle: string;
+  readonly accountResumedTitle: string;
+  readonly accountStopBody: string;
   /**
    * The digest of notices pushed as none under the spam cap (#793, security pass; decision 6a). Neutral about the kind
-   * (owner, 2026-11-30, on #1085): one digest may hold new-project and widened-runner notices alike.
+   * (owner, 2026-11-30, on #1085): one digest may hold notices about runners and about a stop (#1559) alike.
    */
   readonly noticeDigestTitle: (count: number) => string;
   readonly noticeDigestBody: string;
@@ -66,13 +70,16 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
       more === 0
         ? `Проект «${project}»: подробности в консоли.`
         : `Проект «${project}» и ещё ${String(more)}: подробности в консоли.`,
+    accountStoppedTitle: 'Вся работа остановлена',
+    accountResumedTitle: 'Работа возобновлена',
+    accountStopBody: 'Подробности в консоли.',
     noticeDigestTitle: (count) =>
       `${String(count)} ${pluralOf('ru', count, {
         one: 'уведомление',
         few: 'уведомления',
         many: 'уведомлений',
         other: 'уведомления',
-      })} о раннерах`,
+      })}`,
     noticeDigestBody: 'Подробности в консоли.',
     chatReplyTitle: (project) => `PM ответил · ${project}`,
   },
@@ -89,8 +96,11 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
       more === 0
         ? `Project “${project}”: details in the console.`
         : `Project “${project}” and ${String(more)} more: details in the console.`,
+    accountStoppedTitle: 'All work is stopped',
+    accountResumedTitle: 'Work is resumed',
+    accountStopBody: 'Details in the console.',
     noticeDigestTitle: (count) =>
-      `${String(count)} runner ${pluralOf('en', count, { one: 'notice', other: 'notices' })}`,
+      `${String(count)} ${pluralOf('en', count, { one: 'notice', other: 'notices' })}`,
     noticeDigestBody: 'Details in the console.',
     chatReplyTitle: (project) => `PM replied · ${project}`,
   },
@@ -107,13 +117,16 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
       more === 0
         ? `Проєкт «${project}»: подробиці в консолі.`
         : `Проєкт «${project}» і ще ${String(more)}: подробиці в консолі.`,
+    accountStoppedTitle: 'Усю роботу зупинено',
+    accountResumedTitle: 'Роботу відновлено',
+    accountStopBody: 'Подробиці в консолі.',
     noticeDigestTitle: (count) =>
       `${String(count)} ${pluralOf('uk', count, {
         one: 'сповіщення',
         few: 'сповіщення',
         many: 'сповіщень',
         other: 'сповіщення',
-      })} про раннери`,
+      })}`,
     noticeDigestBody: 'Подробиці в консолі.',
     chatReplyTitle: (project) => `PM відповів · ${project}`,
   },
@@ -130,8 +143,11 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
       more === 0
         ? `Projekt „${project}“: Details in der Konsole.`
         : `Projekt „${project}“ und ${String(more)} weitere: Details in der Konsole.`,
+    accountStoppedTitle: 'Die gesamte Arbeit ist gestoppt',
+    accountResumedTitle: 'Die Arbeit läuft wieder',
+    accountStopBody: 'Details in der Konsole.',
     noticeDigestTitle: (count) =>
-      `${String(count)} ${pluralOf('de', count, { one: 'Runner-Hinweis', other: 'Runner-Hinweise' })}`,
+      `${String(count)} ${pluralOf('de', count, { one: 'Hinweis', other: 'Hinweise' })}`,
     noticeDigestBody: 'Details in der Konsole.',
     chatReplyTitle: (project) => `PM hat geantwortet · ${project}`,
   },
@@ -148,8 +164,11 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
       more === 0
         ? `Proyecto «${project}»: detalles en la consola.`
         : `Proyecto «${project}» y ${String(more)} más: detalles en la consola.`,
+    accountStoppedTitle: 'Todo el trabajo está detenido',
+    accountResumedTitle: 'El trabajo se ha reanudado',
+    accountStopBody: 'Detalles en la consola.',
     noticeDigestTitle: (count) =>
-      `${String(count)} ${pluralOf('es', count, { one: 'aviso', other: 'avisos' })} de runners`,
+      `${String(count)} ${pluralOf('es', count, { one: 'aviso', other: 'avisos' })}`,
     noticeDigestBody: 'Detalles en la consola.',
     chatReplyTitle: (project) => `El PM respondió · ${project}`,
   },
@@ -166,13 +185,16 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
       more === 0
         ? `Projekt „${project}”: szczegóły w konsoli.`
         : `Projekt „${project}” i ${String(more)} więcej: szczegóły w konsoli.`,
+    accountStoppedTitle: 'Cała praca jest zatrzymana',
+    accountResumedTitle: 'Praca została wznowiona',
+    accountStopBody: 'Szczegóły w konsoli.',
     noticeDigestTitle: (count) =>
       `${String(count)} ${pluralOf('pl', count, {
         one: 'komunikat',
         few: 'komunikaty',
         many: 'komunikatów',
         other: 'komunikatu',
-      })} o runnerach`,
+      })}`,
     noticeDigestBody: 'Szczegóły w konsoli.',
     chatReplyTitle: (project) => `Odpowiedź od PM · ${project}`,
   },
@@ -189,11 +211,14 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
       more === 0
         ? `Projeto “${project}”: detalhes no console.`
         : `Projeto “${project}” e mais ${String(more)}: detalhes no console.`,
+    accountStoppedTitle: 'Todo o trabalho está parado',
+    accountResumedTitle: 'O trabalho foi retomado',
+    accountStopBody: 'Detalhes no console.',
     noticeDigestTitle: (count) =>
       `${String(count)} ${pluralOf('pt-BR', count, {
         one: 'aviso',
         other: 'avisos',
-      })} sobre runners`,
+      })}`,
     noticeDigestBody: 'Detalhes no console.',
     chatReplyTitle: (project) => `Resposta do PM · ${project}`,
   },
