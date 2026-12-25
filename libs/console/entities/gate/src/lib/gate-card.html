@@ -6,10 +6,11 @@
     >
   </div>
 
+  @if (judgesConsoleTracker()) {
   <p class="tc-gate-block__line" data-testid="gate-source">
     {{ (isShadow() ? 'gate.source.github' : 'gate.source.console') | transloco }}
   </p>
-  @if (isShadow()) {
+  } @if (isShadow()) {
   <p class="tc-gate-block__line" data-testid="gate-shadow">
     @if (shadow(); as shadow) { @if (shadow.agree) { {{ 'gate.shadow.agree' | transloco }} } @else {
     <span class="tc-gate-block__danger"

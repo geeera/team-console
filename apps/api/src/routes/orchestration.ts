@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import {
   ORCHESTRATE_RUN_CHILDREN_MAX,
+  branchNamesItem,
   checkCreateChildJobInput,
   checkOrchestrationCommandInput,
   checkOrchestrationStopInput,
@@ -23,10 +24,12 @@ import {
 import {
   JobsRepo,
   OrchestrationRepo,
+  PullRequestsRepo,
   TeamStateRepo,
   currentResolvedViewOf,
   roleEnqueueLimitsOf,
   type ChildItemRefused,
+  type ChildItemsCheck,
   type JobRecord,
   type NewAuditEvent,
   type NewJob,
@@ -89,7 +92,8 @@ const jobExists = (c: Context, detail: string): Response =>
 
 /**
  * A child is accepted only for an item approved for work (#1567): the item named by its number, never by its text.
- * An unknown item is the body's mistake (422); an item in another state, or a `pr` not linked to it, conflicts (409).
+ * An unknown item is the body's mistake (422); an item in another state, or a `pr` that is not the item's open pull
+ * request, conflicts (409).
  */
 function childItemRefusal(c: Context, refused: ChildItemRefused, pr: number | null): Response {
   const item = refused.item;
@@ -111,6 +115,22 @@ function childItemRefusal(c: Context, refused: ChildItemRefused, pr: number | nu
         detail: `Pull request ${String(pr)} is not linked to item ${String(item)}`,
         extensions: { item, pr },
       });
+    case 'pr-not-open':
+      return problem(c, {
+        type: 'child-pr-not-open',
+        title: 'Conflict',
+        status: 409,
+        detail: `Pull request ${String(pr)} of item ${String(item)} is not an open pull request of this project’s repository`,
+        extensions: { item, pr },
+      });
+    case 'pr-not-item':
+      return problem(c, {
+        type: 'child-pr-not-item',
+        title: 'Conflict',
+        status: 409,
+        detail: `The head branch of pull request ${String(pr)} does not name item ${String(item)}`,
+        extensions: { item, pr },
+      });
     case 'closed':
     case 'status':
     case 'needs-owner':
@@ -123,6 +143,30 @@ function childItemRefusal(c: Context, refused: ChildItemRefused, pr: number | nu
         extensions: { item, reason: refused.reason, itemStatus: refused.status },
       });
   }
+}
+
+/**
+ * What the children insert judges of the items (#1567), where items are console rows; `undefined` on a project still
+ * on GitHub Issues, which has none. A `pr` is judged by the console's `pull_requests` row, which a webhook delivery or
+ * a sync keeps (no provider read here): as fresh as the last of them.
+ */
+async function childItemsCheckOf(
+  c: Context,
+  items: readonly number[],
+  pr: number | null,
+): Promise<ChildItemsCheck | undefined> {
+  const project = trackerProjectOf(trackerProjectOfContext(c));
+  if (!readsRows(project)) {
+    return undefined;
+  }
+  if (pr === null) {
+    return { items, pr: null };
+  }
+  const headRef = (await new PullRequestsRepo(c.env.DB).find(project.slug, pr))?.headRef ?? null;
+  const keyPrefix = project.keyPrefix ?? '';
+  const namedItems =
+    headRef === null ? [] : items.filter((item) => branchNamesItem(headRef, keyPrefix, item));
+  return { items, pr: { number: pr, headRef, namedItems } };
 }
 
 /** `main` takes the hotfix prefix only and `stage` the freeze's `fix` only (`childBaseFits`). */
@@ -515,7 +559,7 @@ async function createChildren(c: Context, github: ApiGitHub): Promise<Response> 
   // The parent is judged again inside the batch (#580): a cancel or Stop since authentication wins. So are the run
   // (not stopping, #1131), its run-wide cap (#1127) and, where items are console rows, every item (#1567), so a
   // racing call or status change cannot slip past any of them. A project still on GitHub Issues has no item rows.
-  const itemsCheck = readsRows(trackerProjectOf(row)) ? { items, pr } : undefined;
+  const itemsCheck = await childItemsCheckOf(c, items, pr);
   const enqueued = await withJobTokenHold(c, now, (hold) =>
     new OrchestrationRepo(c.env.DB).enqueueChildren(
       entries,

@@ -24,6 +24,7 @@ import {
   countRows,
   jobActor,
   seedGitHubProject,
+  seedPullRequest,
   seedTrackerProject,
   seedWorkItems,
   send,
@@ -320,7 +321,7 @@ describe('GET …/orchestration', () => {
 describe('POST …/jobs/:id/children', () => {
   it('mints a task job per item for the step itself, from the parent row and the role’s configuration', async () => {
     const { slug } = await seedTrackerProject();
-    await seedWorkItems(slug, [12, 13], { status: 'in-progress', prs: [40] });
+    await seedWorkItems(slug, [12, 13]);
     await configure(slug, { roles: { dev: { max_minutes: 30 } } });
     const { stepId, children } = await runningStep(slug);
     const runId = (await orchestrationOf(slug)).runId;
@@ -329,7 +330,6 @@ describe('POST …/jobs/:id/children', () => {
       items: [12, 13],
       base: 'stage',
       branchPrefix: 'fix',
-      pr: 40,
     });
     expect(response.status).toBe(201);
     const body: unknown = await response.json();
@@ -355,7 +355,7 @@ describe('POST …/jobs/:id/children', () => {
         role: 'dev',
         base: 'stage',
         branchPrefix: 'fix',
-        pr: 40,
+        pr: null,
         run: runId,
       });
       const [audit] = await auditOf('job.dispatched', row.id);
@@ -563,6 +563,11 @@ describe('POST …/jobs/:id/children', () => {
   });
 });
 
+/** Pull request `number` open on `headRef` in the project's own repository, as the console's row holds it. */
+async function seedOwnPull(slug: string, number: number, headRef: string): Promise<void> {
+  await seedPullRequest(slug, number, { headRef, headFork: false });
+}
+
 // #1567: a child is accepted only for an approved item: new work for an open approved item, rework for an item in
 // progress with the pull request linked to it; `main` takes the hotfix prefix only and `stage` the fix prefix only.
 describe('POST …/jobs/:id/children: the items and the base', () => {
@@ -578,6 +583,9 @@ describe('POST …/jobs/:id/children: the items and the base', () => {
   ])('accepts %s', async (_, seed, body) => {
     const { slug } = await seedTrackerProject();
     await seedWorkItems(slug, [5], seed);
+    if (body['pr'] === 40) {
+      await seedOwnPull(slug, 40, 'feature/5-login');
+    }
     const { children } = await runningStep(slug);
     const response = await children({ role: 'dev', items: [5], ...body });
     expect(response.status).toBe(201);
@@ -670,14 +678,76 @@ describe('POST …/jobs/:id/children: the items and the base', () => {
 
   it('asks every item of a request with a pull request to be linked to it', async () => {
     const { slug } = await seedTrackerProject();
-    await seedWorkItems(slug, [1, 2], { status: 'in-progress', prs: [40] });
+    await seedWorkItems(slug, [1], { status: 'in-progress', prs: [40] });
     await seedWorkItems(slug, [3], { status: 'in-progress', prs: [41] });
+    await seedOwnPull(slug, 40, 'fix/1-login');
     const { children } = await runningStep(slug);
-    const refused = await children({ role: 'dev', items: [1, 3, 2], pr: 40 });
+    const refused = await children({ role: 'dev', items: [1, 3], pr: 40 });
     expect(refused.status).toBe(409);
     expect(await refused.json()).toMatchObject({ item: 3, pr: 40 });
     expect(await rowsOf(slug, 'task')).toHaveLength(0);
-    expect((await children({ role: 'dev', items: [1, 2], pr: 40 })).status).toBe(201);
+    expect((await children({ role: 'dev', items: [1], pr: 40 })).status).toBe(201);
+  });
+
+  // #1567: the pull request as the console's row holds it (a webhook delivery or a sync), with no provider read.
+  it.each<[string, Parameters<typeof seedPullRequest>[2] | null]>([
+    ['merged', { state: 'merged', headRef: 'fix/5-login', headFork: false }],
+    ['closed', { state: 'closed', headRef: 'fix/5-login', headFork: false }],
+    ['from a fork', { headRef: 'fix/5-login', headFork: true }],
+    ['with its head repository not judged yet', { headRef: 'fix/5-login' }],
+    ['the console holds no row of', null],
+  ])('refuses a linked pull request %s with 409 child-pr-not-open, writing nothing', async (_, pull) => {
+    const { slug } = await seedTrackerProject();
+    await seedWorkItems(slug, [5], { status: 'in-progress', prs: [40] });
+    if (pull !== null) {
+      await seedPullRequest(slug, 40, pull);
+    }
+    const { children } = await runningStep(slug);
+    const response = await children({ role: 'dev', items: [5], pr: 40 });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({
+      type: expect.stringMatching(/\/child-pr-not-open$/) as unknown,
+      title: 'Conflict',
+      status: 409,
+      instance: expect.any(String) as unknown,
+      detail: 'Pull request 40 of item 5 is not an open pull request of this project’s repository',
+      item: 5,
+      pr: 40,
+    });
+    expect(await rowsOf(slug, 'task')).toHaveLength(0);
+  });
+
+  it.each([
+    ['another item', 'fix/6-login'],
+    ['another project’s key', 'fix/zz-5-login'],
+    ['no item', 'fix/login'],
+    ['a self-update branch', 'chore/product-team-0.13.0'],
+  ])('refuses a linked pull request whose head names %s with 409 child-pr-not-item', async (_, headRef) => {
+    const { slug } = await seedTrackerProject();
+    await seedWorkItems(slug, [5], { status: 'in-progress', prs: [40] });
+    await seedOwnPull(slug, 40, headRef);
+    const { children } = await runningStep(slug);
+    const response = await children({ role: 'dev', items: [5], pr: 40 });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      type: expect.stringMatching(/\/child-pr-not-item$/) as unknown,
+      detail: 'The head branch of pull request 40 does not name item 5',
+      item: 5,
+      pr: 40,
+    });
+    expect(await rowsOf(slug, 'task')).toHaveLength(0);
+  });
+
+  it('takes a linked pull request whose head names the item by its key', async () => {
+    const { slug, keyPrefix } = await seedTrackerProject();
+    await seedWorkItems(slug, [5, 6], { status: 'in-progress', prs: [40] });
+    await seedOwnPull(slug, 40, `feature/${keyPrefix.toLowerCase()}-5-export`);
+    const { children } = await runningStep(slug);
+    // One pull request names one item: the request for both is refused for the other.
+    const both = await children({ role: 'dev', items: [5, 6], pr: 40 });
+    expect(both.status).toBe(409);
+    expect(await both.json()).toMatchObject({ item: 6, pr: 40 });
+    expect((await children({ role: 'dev', items: [5], pr: 40 })).status).toBe(201);
   });
 
   it.each([

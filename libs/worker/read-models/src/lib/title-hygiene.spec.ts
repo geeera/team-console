@@ -46,7 +46,12 @@ const WORKSPACE = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..'
 const TITLE_SOURCES = ['libs/worker/read-models/src/lib', 'apps/api/src'];
 // A milestone reference the form sends back and the route compares character for character (`expectedCurrent`,
 // `expectedMilestone`): stripping it would break the comparison, and milestones are the owner's own.
-const EXACT_MILESTONE_REFS: readonly string[] = ['apps/api/src/routes/sprint-commands.ts'];
+// #1556: the merge judgement matches a PR's title for the issues it names, as the plugin's `pr gate` reads it, and
+// never shows it (GateDto has no title); stripping could hide a reference the plugin sees behind a separator.
+const EXACT_TEXT_TITLES: readonly string[] = [
+  'apps/api/src/routes/sprint-commands.ts',
+  'apps/api/src/gate/github-judgement.ts',
+];
 const TITLE_FROM_RECORD = /^\s*title:\s*(?<value>.+?),?\s*$/u;
 
 function sourceFiles(dir: string): string[] {
@@ -133,7 +138,7 @@ describe('title hygiene (#287)', () => {
     for (const root of TITLE_SOURCES) {
       for (const file of sourceFiles(join(WORKSPACE, root))) {
         const path = relative(WORKSPACE, file);
-        if (EXACT_MILESTONE_REFS.includes(path)) {
+        if (EXACT_TEXT_TITLES.includes(path)) {
           continue;
         }
         readFileSync(file, 'utf8')

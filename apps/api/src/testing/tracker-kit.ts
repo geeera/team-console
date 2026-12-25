@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test';
 import {
   isProblemDetails,
+  isWorkableStatus,
   problemSlugOf,
   type AskDto,
   type CreateItemInput,
@@ -68,8 +69,16 @@ export async function seedTrackerProject(nextItemNumber = 1): Promise<SeededProj
 
 const REPO_ID_BASE = 900_000;
 
-/** The head branch GitHub has for pull request `number`, or `null` when it has no such pull request. */
-export type PullRequestHeads = (number: number) => string | null;
+/** A scripted pull request: its head branch, and (#1567) its state and head repository when not open and own. */
+export interface ScriptedPull {
+  readonly headRef: string;
+  readonly state?: 'open' | 'closed' | 'merged';
+  /** `owner/name` of the head's repository; the project's own by default. */
+  readonly headRepository?: string;
+}
+
+/** The head branch GitHub has for pull request `number` (or the whole pull), `null` when it has no such pull request. */
+export type PullRequestHeads = (number: number) => string | ScriptedPull | null;
 
 /** A response that answers a GitHub call before the scripted world does, or `null` to fall through to it. */
 export type ScriptedRead = (call: GitHubCall) => Response | null | Promise<Response | null>;
@@ -102,20 +111,26 @@ export function pullRequestsGitHub(
     }
     const pull = PULL_PATH.exec(call.url.pathname);
     const number = Number(pull?.[3]);
-    const head = pull === null ? null : heads(number);
-    if (pull === null || head === null) {
+    const answer = pull === null ? null : heads(number);
+    if (pull === null || answer === null) {
       return json(404, { message: 'Not Found' });
     }
+    const head: ScriptedPull = typeof answer === 'string' ? { headRef: answer } : answer;
+    const state = head.state ?? 'open';
     return json(200, {
       id: 50_000 + number,
       number,
       title: `PR ${String(number)}`,
-      state: 'open',
+      state: state === 'open' ? 'open' : 'closed',
       draft: false,
-      head: { ref: head, sha: 'a'.repeat(40), repo: { full_name: `${pull[1] ?? ''}/${pull[2] ?? ''}` } },
+      head: {
+        ref: head.headRef,
+        sha: 'a'.repeat(40),
+        repo: { full_name: head.headRepository ?? `${pull[1] ?? ''}/${pull[2] ?? ''}` },
+      },
       base: { ref: 'dev' },
       user: { login: 'team-console-team' },
-      merged_at: null,
+      merged_at: state === 'merged' ? '2026-11-12T09:00:00Z' : null,
       updated_at: '2026-11-12T10:00:00Z',
       html_url: `https://github.com/${pull[1] ?? ''}/${pull[2] ?? ''}/pull/${String(number)}`,
     });
@@ -241,16 +256,24 @@ export async function countRows(
   return row?.n ?? 0;
 }
 
-/** A pull request in D1's mirror (#463) as the hooks Worker writes it; head `a…a` and `open` unless told. */
+/**
+ * A pull request in D1's mirror (#463) as the hooks Worker writes it; head `a…a` on `feature/x` and `open` unless
+ * told, its head repository unjudged (`head_fork` NULL) unless `headFork` says.
+ */
 export async function seedPullRequest(
   slug: string,
   number: number,
-  options: { readonly headSha?: string; readonly state?: 'open' | 'closed' | 'merged' } = {},
+  options: {
+    readonly headSha?: string;
+    readonly state?: 'open' | 'closed' | 'merged';
+    readonly headRef?: string;
+    readonly headFork?: boolean;
+  } = {},
 ): Promise<void> {
   await env.DB.prepare(
     `INSERT INTO pull_requests (project_slug, external_id, number, title, head_ref, head_sha, base_ref, state, url,
-       updated_at, synced_at)
-     VALUES (?1, ?2, ?3, 'PR', 'feature/x', ?4, 'dev', ?5, ?6, ?7, ?7)`,
+       updated_at, synced_at, head_fork)
+     VALUES (?1, ?2, ?3, 'PR', ?8, ?4, 'dev', ?5, ?6, ?7, ?7, ?9)`,
   )
     .bind(
       slug,
@@ -260,6 +283,8 @@ export async function seedPullRequest(
       options.state ?? 'open',
       `https://github.com/acme/${slug}/pull/${String(number)}`,
       '2026-11-09T00:00:00.000Z',
+      options.headRef ?? 'feature/x',
+      options.headFork === undefined ? null : options.headFork ? 1 : 0,
     )
     .run();
 }
@@ -272,7 +297,7 @@ export async function seedPrLink(
   project: SeededProject,
   key: string,
   number: number,
-  headRef = 'feature/x',
+  headRef = `feature/${key.toLowerCase()}-work`,
 ): Promise<void> {
   const { github } = pullRequestsGitHub((pr) => (pr === number ? headRef : null));
   const response = await send(
@@ -321,8 +346,6 @@ export interface WorkItemSeed {
   readonly prs?: readonly number[];
 }
 
-const WORKABLE: readonly ItemStatus[] = ['approved', 'in-progress', 'qa', 'blocked'];
-
 /**
  * Items `numbers` of project `slug` written straight to D1 (#1567: a step's child needs its item), so a spec can mint
  * children without going through the owner's approval flow. Numbers are the caller's; they must not collide with
@@ -338,7 +361,7 @@ export async function seedWorkItems(
   const isDone = status === 'done';
   const closedReason = isDone ? 'done' : seed.closed === true ? 'not-planned' : null;
   // The schema sets an approval only as an item enters a workable status.
-  const approvedAt = WORKABLE.includes(status) ? at : null;
+  const approvedAt = isWorkableStatus(status) ? at : null;
   const statements: D1PreparedStatement[] = [];
   for (const number of numbers) {
     statements.push(
