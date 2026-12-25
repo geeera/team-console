@@ -2,8 +2,9 @@
 """Golden fixture of the GitHub-tracker judgement (team-console#1556), produced by the product-team plugin itself.
 
 The console judges a project still on GitHub Issues as the plugin's `pr gate` does outside a console job
-(`github_gate` in `scripts/pr`): project.yml on the base branch, reviews from GitHub, the team app's link records
-read through REST only, CI from check runs, statuses and suites. This script runs that real `pr gate` with GitHub
+(`github_gate` in `scripts/pr`): project.yml on the base branch, reviews from GitHub with their edit history read
+through GraphQL after them (a verdict counts only as it was posted), the team app's link records read through REST
+only, CI from check runs, statuses and suites. This script runs that real `pr gate` with GitHub
 stubbed, one entry per scenario, from a plugin checkout named on the command line:
 
     git clone https://github.com/geeera/product-team-plugin /tmp/ptp && git -C /tmp/ptp checkout <commit>
@@ -11,6 +12,8 @@ stubbed, one entry per scenario, from a plugin checkout named on the command lin
     npx prettier --write libs/worker/gate/fixtures/pr-gate-github.json   # the workspace's format check covers it
 
 pr-gate-github.json — `input` is what GitHub answered, `output` the keys of `pr gate` the console's GateDto carries.
+`review_history` is GitHub's answer to the reviews' edit-history query: its `nodes`, or the `error` the query failed
+with. Every review is as it was posted unless a scenario says otherwise.
 A scenario with `diverges` is one where the console is deliberately stricter than the plugin (golden-github.spec.ts
 holds the list and checks the console never passes there unless the plugin does); every other one must agree.
 
@@ -42,8 +45,11 @@ AT = "2026-12-20T10:00:00Z"
 BOT = "acme-review[bot]"
 RECORDER = "acme-team[bot]"
 CONFIG = f"team:\n  reviewer_logins: [{BOT}]\n"
-# The console reads GitHub through REST only; its port uses this text where the plugin names GraphQL's error.
-NO_GRAPHQL = "the console reads GitHub through REST only"
+# The console reads the link records through REST only; its port uses this text where the plugin names GraphQL's
+# error for them. The reviews' edit history is the one GraphQL read both make.
+NO_GRAPHQL = "the console reads the link records through REST only"
+# What tells the reviews' edit-history query apart from the link records' GraphQL reads.
+REVIEWS_QUERY_MARK = "reviews(first: 100"
 GATE_KEYS = ("passed", "required", "verdicts", "missing", "why", "policy", "ci", "base", "head_sha",
              "security_reasons")
 
@@ -80,6 +86,25 @@ def rv(body, sha=HEAD, at=AT, login=BOT, kind="Bot", state="COMMENTED", review_i
             "submitted_at": at, "state": state, "user": {"login": login, "type": kind}}
 
 
+def node(review, edited=False, **changes):
+    """A review as GitHub's GraphQL lists it in the edit-history query: an app's bot is `slug`, not `slug[bot]`."""
+    login, kind = review["user"]["login"], review["user"]["type"]
+    bot = kind == "Bot" and login.endswith("[bot]")
+    return dict({"fullDatabaseId": str(review["id"]), "url": None, "state": review["state"],
+                 "submittedAt": review["submitted_at"],
+                 "author": {"__typename": "Bot" if kind == "Bot" else "User",
+                            "login": login[:-len("[bot]")] if bot else login},
+                 "lastEditedAt": "2026-12-20T12:00:00Z" if edited else None, "includesCreatedEdit": False,
+                 "userContentEdits": {"totalCount": 1 if edited else 0}}, **changes)
+
+
+def history(reviews, edited=(), drop=(), extra=(), error=None):
+    """GitHub's answer to the edit-history query for `reviews`: ids in `edited` edited, in `drop` missing."""
+    if error is not None:
+        return {"error": error}
+    return {"nodes": [node(r, r["id"] in edited) for r in reviews if r["id"] not in drop] + list(extra)}
+
+
 def record(item, edited=False, login=RECORDER):
     return {"id": 9000 + item, "body": f"<!-- product-team:pr-link #{item} -->\nLinked to #{item} by `pr link-pr`.",
             "created_at": AT, "updated_at": "2026-12-21T10:00:00Z" if edited else AT,
@@ -100,8 +125,19 @@ def scenarios() -> list:
             "head": "fix/412-login", "author": "dev-person", "labels": [], "comments": [record(412)], "events": {},
             "issues": {412: {"labels": []}}, "reviews": BOTH, "ci": GREEN, "recorder": RECORDER}
 
-    def s(name, diverges=None, **changes):
-        return dict(base, name=name, diverges=diverges, **changes)
+    def s(name, diverges=None, history_of=None, **changes):
+        scenario = dict(base, name=name, diverges=diverges, **changes)
+        scenario["history"] = (history_of or history)(scenario["reviews"])
+        return scenario
+
+    # A verdict counts only as it was posted: reviews whose edit history says otherwise.
+    early_qa, late_review = rv("QA: APPROVED", at="2026-12-20T09:00:00Z"), rv("REVIEW: APPROVED")
+    edited_review = rv("REVIEW: APPROVED", at="2026-12-20T09:30:00Z")
+    reposted = [rv("QA: APPROVED", at="2026-12-20T09:00:00Z"), edited_review,
+                rv("QA: APPROVED", at="2026-12-20T10:00:00Z"), rv("REVIEW: APPROVED", at="2026-12-20T10:30:00Z")]
+    same_second = [rv("QA: APPROVED"), rv("REVIEW: CHANGES REQUESTED"), rv("REVIEW: APPROVED", review_id=900_001)]
+    outsider = rv("QA: CHANGES REQUESTED", at="2026-12-20T11:00:00Z", login="dev-lead", kind="User")
+    graphql_only = node(rv("REVIEW: CHANGES REQUESTED", at="2026-12-20T11:00:00Z"), True, fullDatabaseId=None)
 
     return [
         s("approved by both on the head, a recorded link, green CI"),
@@ -149,6 +185,23 @@ def scenarios() -> list:
         s("tracker: console refuses", config=CONFIG + "tracker: console\n"),
         s("an invalid review block refuses", config="review:\n  qa: sometimes\n" + CONFIG),
         s("listing the team's own bot refuses", config=f"team:\n  reviewer_logins: [{BOT}, {RECORDER}]\n"),
+        s("an edited review voids the verdicts up to it", reviews=[early_qa, late_review],
+          history_of=lambda rows: history(rows, edited={early_qa["id"]})),
+        s("a review without an edit record voids the verdicts up to it", reviews=[early_qa, late_review],
+          history_of=lambda rows: history(rows, drop={late_review["id"]})),
+        s("a review the history names another author for",
+          history_of=lambda rows: history(rows, drop={rows[1]["id"]}, extra=[
+              node(rows[1], author={"__typename": "User", "login": "someone"})])),
+        s("an edited review only the history lists voids every verdict before it",
+          history_of=lambda rows: history(rows, extra=[graphql_only])),
+        s("an edit history that cannot be read counts no verdict",
+          history_of=lambda rows: history(rows, error="HTTP 502: Bad Gateway")),
+        s("an edited review by a login that does not count blocks nothing", reviews=BOTH + [outsider],
+          history_of=lambda rows: history(rows, edited={outsider["id"]})),
+        s("verdicts posted again after an edited review count", reviews=reposted,
+          history_of=lambda rows: history(rows, edited={edited_review["id"]})),
+        s("a verdict of the same second as an edited review does not count", reviews=same_second,
+          history_of=lambda rows: history(rows, edited={same_second[1]["id"]})),
         # Deliberately stricter: the console never passes where the plugin does not, and refuses or requires more.
         s("no reviewer listed", diverges="empty-reviewer-list", config=""),
         s("a dismissed verdict counts as changes requested", diverges="dismissed-verdict",
@@ -219,8 +272,13 @@ def cases(pr, gh, teamconfig) -> list:
                 return list(sc["ci"]["suites"])
             raise AssertionError(f"unexpected GitHub list {path}")
 
-        def graphql(_query, _variables):
-            raise gh.GraphqlUnavailable(NO_GRAPHQL)
+        def graphql(query, _variables, answer=sc["history"]):
+            if REVIEWS_QUERY_MARK not in query:
+                raise gh.GraphqlUnavailable(NO_GRAPHQL)
+            if "error" in answer:
+                raise gh.GhError(answer["error"])
+            return {"repository": {"pullRequest": {"reviews": {
+                "pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": answer["nodes"]}}}}
 
         recorder = sc["recorder"]
         gh.api = api
@@ -242,6 +300,8 @@ def cases(pr, gh, teamconfig) -> list:
                       "events": {str(k): v for k, v in sc["events"].items()},
                       "issues": {str(k): v for k, v in sc["issues"].items()},
                       "reviews": runs(sc["reviews"]),
+                      "review_history": sc["history"] if "error" in sc["history"] else
+                      {"nodes": runs(sc["history"]["nodes"])},
                       "ci": {k: runs(v) for k, v in sc["ci"].items()}, "recorder": recorder,
                       "no_recorder_why": None if recorder is not None else
                       "no team app is configured (PT_TEAM_APP_ID) to record or read the links"},

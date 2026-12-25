@@ -16,6 +16,7 @@ import {
   type LinkRecorder,
 } from './github-links';
 import { countedReviewers, githubVerdicts, type GitHubReviewFact } from './github-reviews';
+import { NOTHING_TO_SCREEN } from './review-history';
 
 // #1556 S1.2–S1.6 one rule at a time; golden-github.spec.ts runs whole gates against the plugin's own `pr gate`.
 
@@ -58,6 +59,7 @@ function facts(overrides: Partial<GitHubGateFacts> = {}): GitHubGateFacts {
     labels: [],
     unknownReasons: [],
     reviews: { ok: true, value: [review('QA: APPROVED'), review('REVIEW: APPROVED')] },
+    reviewScreen: NOTHING_TO_SCREEN,
     ci: { state: 'pass', failing: [], pending: [], passing: ['build'] },
     ...overrides,
   };

@@ -73,7 +73,10 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   this: the one-orchestrator-per-project rule is the existing dedupe index, not a claim term. `ORCHESTRATE_MAX_STEPS`
   (20) ends a run that would loop; `ORCHESTRATE_RUN_CHILDREN_MAX` (100, #1127) caps the `task` children a run mints,
   judged inside the children insert batch (409 `run-children-cap`; the count seeks `jobs_project_payload_run`,
-  migration 0061, so keep the expression `json_extract(payload, '$.run')` exactly). A run is woken only through `wakeAfter` (`@worker/orchestration`; #1035: a finish, an owner answer, resume,
+  migration 0061, so keep the expression `json_extract(payload, '$.run')` exactly). On a console-tracker project a child
+  is accepted only for an open `approved` item, or an open `in-progress` one with the request's `pr` linked to it, judged
+  in the same batch (409 `child-item-not-approved`/`child-pr-not-linked`, 422 `child-item-unknown`; ADR 0010 amendment
+  #1567); `base: main` takes `hotfix` only and `stage` `fix` only (422 `child-base-prefix`). A run is woken only through `wakeAfter` (`@worker/orchestration`; #1035: a finish, an owner answer, resume,
   the owner's Continue or cancel, the Cron's recovery sweep, a graceful stop; #1128: the hooks Worker on a new
   GitHub comment whose author id is the connected owner's, on an owner-account project; #1131: that comment is also
   kept as `team_state.owner_commented_at`, migration 0061, so one written while a step ran counts at its finish),
@@ -699,7 +702,11 @@ with `source: 'github'` (`gate/github-judgement.ts`), the plugin's `pr gate` out
 (`githubGatePolicy`, `judgeGitHubGate`, `githubLinkedItems`, `summariseChecks`), golden-tested against
 `fixtures/pr-gate-github.json` from `fixtures/generate_github.py` with a listed set of stricter-only divergences. Read
 live by repository id: the PR, project.yml at the base branch's commit, reviews and CI up to 3 pages, the team app's
-link records REST-only, trusted only from the `LINK_RECORDERS` var (repo id → bot login; else SECURITY always). Page
+link records REST-only, trusted only from the `LINK_RECORDERS` var (repo id → bot login; else SECURITY always). A
+verdict counts only as it was posted: after the reviews (only when a counted login submitted one) their edit history
+is read through GraphQL (`reviewEdits` of `@worker/vcs`, `GitHubClient.graphql`, up to 3 pages); a counted review
+edited, without a record or with another author voids every verdict submitted up to it (`screenReviews`,
+`{qa,review,security}-unchecked`), and an unreadable history counts none (`…-history-unread`, never cached). Page
 cache 60 s per project, PR, head and base; `?fresh=1` skips it; a judgement on a failed read is never cached. Budget
 `GITHUB_GATE_BUDGET`. A job keeps the 409 `tracker-not-cut-over` the plugin relies on. Both trackers add `mergeable`,
 `draft`, `judged_at`, `base_sha`, `missing_codes`/`security_codes` (index for index with the texts) and
@@ -1065,6 +1072,11 @@ capabilities}` — signed by the enrolled key, `sub` the runner id, `aud` `team-
 (`runnerAudienceOf`), `exp` ≤ 5 min after `iat`, `jti` consumed into `runner_nonces` (401 `runner-jwt-missing|invalid|
 expired|replayed`, `runner-revoked`; 429 `rate-limited` past 120 calls per runner per minute); no Access header,
 cookie or local bypass is read there (Access in front of dev/stage is the edge's perimeter, optional for customers).
+A job's project calls have a path there too (#1616): `/api/v1/runner/jobs/:job/project/<rest>`, `auth/job-project-door.ts`,
+mounted before the seam: a live job token plus its runner's JWT and nothing else, then the canonical
+`/api/v1/projects/<the job's slug>/<rest>` through the same app, so a new project route needs nothing for it. The identity
+travels by the `Request` object (`admittedJobOf`); no middleware before the seam may replace `c.req.raw`. Every answer
+carries `X-Console-Door`; without it a 401 `runner-jwt-invalid` is an older console's.
 Every accepted call is a sighting (`RunnersRepo.sight`: `last_seen_*`, `seen_countries`; a call from a new
 `CF-IPCountry` or a second source-address hash inside five minutes marks the runner suspect once with a `runner.suspect`
 audit row — threat model C4 detection; the push follows when subscriptions are per account, T-4). `POST

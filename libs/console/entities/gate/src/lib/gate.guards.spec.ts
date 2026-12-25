@@ -81,6 +81,18 @@ describe('isGateDto', () => {
     expect(isGateDto({ ...gate, source: 'github' })).toBe(true);
   });
 
+  it('accepts the codes of verdicts that cannot be checked as posted (#1556): the card shows `missing` as sent', () => {
+    expect(
+      isGateDto({
+        ...gate,
+        source: 'github',
+        verdicts: {},
+        missing: ['QA: no verdict that can be checked as posted (…): post it again', 'REVIEW: …'],
+        missing_codes: ['qa-unchecked', 'review-history-unread'],
+      }),
+    ).toBe(true);
+  });
+
   it('refuses an unknown role, verdict or CI state', () => {
     expect(isGateDto({ ...gate, required: ['DEV'] })).toBe(false);
     expect(isGateDto({ ...gate, verdicts: { QA: { verdict: 'MAYBE', current: true, at: null } } })).toBe(

@@ -65,7 +65,7 @@ async function preparedRun(stack: Stack, testInfo: TestInfo): Promise<APIRequest
   try {
     const runner = await enrolRunner(api, SLUG);
     expect(await claimStatus(api, runner)).toBe(204);
-    await runWithDeveloper(api, runner, SLUG);
+    await runWithDeveloper(api, runner, SLUG, testInfo.workerIndex);
     return api;
   } catch (error: unknown) {
     await api.dispose();

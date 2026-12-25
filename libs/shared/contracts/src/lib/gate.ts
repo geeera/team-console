@@ -123,11 +123,37 @@ export const GATE_MISSING_CODES = [
   'refused-reviews-unread',
   /** A GitHub read the judgement cannot go without failed, or the request's budget ran out. */
   'refused-github-unreadable',
+  /**
+   * The role has no verdict that can be checked as posted: a counted review up to its newest verdict is no longer as
+   * it was posted (or has no edit record), so none submitted up to that review counts. Posting the verdict again as a
+   * new review clears it.
+   */
+  'qa-unchecked',
+  'review-unchecked',
+  'security-unchecked',
+  /** The reviews' edit history could not be read, so no verdict of the role can be checked as posted. */
+  'qa-history-unread',
+  'review-history-unread',
+  'security-history-unread',
 ] as const;
 export type GateMissingCode = (typeof GATE_MISSING_CODES)[number];
 
 export const isGateMissingCode = (value: unknown): value is GateMissingCode =>
   (GATE_MISSING_CODES as readonly unknown[]).includes(value);
+
+/** The codes of a role whose verdicts cannot be checked as posted (#1556), per role: post again, or read again. */
+export const GATE_UNCHECKED_CODES = [
+  'qa-unchecked',
+  'review-unchecked',
+  'security-unchecked',
+  'qa-history-unread',
+  'review-history-unread',
+  'security-history-unread',
+] as const satisfies readonly GateMissingCode[];
+export type GateUncheckedCode = (typeof GATE_UNCHECKED_CODES)[number];
+
+export const isGateUncheckedCode = (value: unknown): value is GateUncheckedCode =>
+  (GATE_UNCHECKED_CODES as readonly unknown[]).includes(value);
 
 /** One code per `security_reasons` entry, in its order (#1556): why SECURITY is required. */
 export const GATE_SECURITY_CODES = [

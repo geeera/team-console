@@ -13,6 +13,7 @@ import {
   enrolRunner,
   orchestrateDevelopers,
   runnerJwt,
+  seedDeveloperItems,
   type E2eRunner,
 } from './support/runner';
 import { apiClient, seed } from './support/stack';
@@ -167,6 +168,7 @@ test('the run view says why a task waits: the child’s note and one summary lin
   try {
     const runner = await enrolRunner(api, SLUG);
     expect(await claimStatus(api, runner)).toBe(204);
+    await seedDeveloperItems(testInfo.workerIndex, SLUG);
     const started = await api.post(`/api/v1/projects/${SLUG}/orchestration/start`, { data: {} });
     expect(started.status(), await started.text()).toBe(201);
     // The step mints two developer tasks; the runner takes the first and reports a rejected window while on it.
