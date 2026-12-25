@@ -5,6 +5,7 @@ import {
   type AskDto,
   type CreateItemInput,
   type ItemDto,
+  type ItemStatus,
 } from '@shared/contracts';
 import { CommentsRepo, ItemsRepo, TrackerProjectsRepo } from '@worker/db';
 import {
@@ -316,6 +317,75 @@ export async function seedItem(
   }
   const { key } = (await response.json()) as ItemDto;
   return { key, path: `/api/v1/projects/${project.slug}/items/${key}` };
+}
+
+/** How `seedWorkItems` seeds its items: `approved` and open, with no label and no pull request, by default. */
+export interface WorkItemSeed {
+  readonly status?: ItemStatus;
+  /** Closed as not planned while keeping `status` (a closed `done` item needs no flag). */
+  readonly closed?: boolean;
+  /** Labels on each item; a builtin label such as `needs:owner` exists in every tracker project. */
+  readonly labels?: readonly string[];
+  /** Pull requests linked to each item, as `pr-linked` events. */
+  readonly prs?: readonly number[];
+}
+
+const WORKABLE: readonly ItemStatus[] = ['approved', 'in-progress', 'qa', 'blocked'];
+
+/**
+ * Items `numbers` of project `slug` written straight to D1 (#1567: a step's child needs its item), so a spec can mint
+ * children without going through the owner's approval flow. Numbers are the caller's; they must not collide with
+ * items the spec creates through the API.
+ */
+export async function seedWorkItems(
+  slug: string,
+  numbers: readonly number[],
+  seed: WorkItemSeed = {},
+): Promise<void> {
+  const status = seed.status ?? 'approved';
+  const at = '2026-11-01T00:00:00.000Z';
+  const isDone = status === 'done';
+  const closedReason = isDone ? 'done' : seed.closed === true ? 'not-planned' : null;
+  // The schema sets an approval only as an item enters a workable status.
+  const approvedAt = WORKABLE.includes(status) ? at : null;
+  const statements: D1PreparedStatement[] = [];
+  for (const number of numbers) {
+    statements.push(
+      env.DB.prepare(
+        `INSERT INTO items (project_slug, number, kind, status, title, closed_at, closed_reason, approved_at,
+           created_by_kind, created_by, created_at, updated_at)
+         VALUES (?1, ?2, 'feature', ?3, 'Item', ?4, ?5, ?6, 'owner', 'owner', ?7, ?7)`,
+      ).bind(slug, number, status, closedReason === null ? null : at, closedReason, approvedAt, at),
+    );
+    for (const label of seed.labels ?? []) {
+      statements.push(
+        env.DB.prepare(
+          `INSERT INTO item_labels (item_id, project_slug, name)
+           SELECT id, project_slug, ?3 FROM items WHERE project_slug = ?1 AND number = ?2`,
+        ).bind(slug, number, label),
+      );
+    }
+    for (const pr of seed.prs ?? []) {
+      statements.push(
+        env.DB.prepare(
+          `INSERT INTO item_events (item_id, at, actor_kind, actor, job_id, kind, after)
+           SELECT id, ?3, 'job', 'dev', 'job-test-1', 'pr-linked', ?4 FROM items WHERE project_slug = ?1 AND number = ?2`,
+        ).bind(
+          slug,
+          number,
+          at,
+          JSON.stringify({
+            number: pr,
+            url: `https://github.com/acme/${slug}/pull/${String(pr)}`,
+            headRef: 'f',
+          }),
+        ),
+      );
+    }
+  }
+  if (statements.length > 0) {
+    await env.DB.batch(statements);
+  }
 }
 
 /** An ask written by the PM job through the API (#434). */

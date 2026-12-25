@@ -4,10 +4,12 @@ import {
   checkCreateChildJobInput,
   checkOrchestrationCommandInput,
   checkOrchestrationStopInput,
+  childBaseFits,
   isJobKindBeforeCutover,
   isJobState,
   isUlid,
   type ChildJobListDto,
+  type CreateChildJobInput,
   type JobState,
   type StopMode,
 } from '@shared/contracts';
@@ -24,6 +26,7 @@ import {
   TeamStateRepo,
   currentResolvedViewOf,
   roleEnqueueLimitsOf,
+  type ChildItemRefused,
   type JobRecord,
   type NewAuditEvent,
   type NewJob,
@@ -42,6 +45,7 @@ import { ORCHESTRATION_REQUESTER, wakeAfter } from '@worker/orchestration';
 import { liveOrchestratorParentOf } from '../jobs/parent-job';
 import { jsonBody } from '../json-body';
 import { trackerProjectOf } from '../projects/lookup';
+import { readsRows } from '../read-models/tracker-reads';
 import { trackerWriteRefusal } from '../tracker/context';
 import { PAGE_MAX, SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
 import { accountStopped } from './accounts';
@@ -83,6 +87,58 @@ const runStopping = (c: Context): Response =>
 
 const jobExists = (c: Context, detail: string): Response =>
   problem(c, { type: 'job-exists', title: 'Conflict', status: 409, detail });
+
+/**
+ * A child is accepted only for an item approved for work (#1567): the item named by its number, never by its text.
+ * An unknown item is the body's mistake (422); an item in another state, or a `pr` not linked to it, conflicts (409).
+ */
+function childItemRefusal(c: Context, refused: ChildItemRefused, pr: number | null): Response {
+  const item = refused.item;
+  c.get('logger').warn('child jobs refused', { type: 'child-item', reason: refused.reason, item });
+  switch (refused.reason) {
+    case 'unknown':
+      return problem(c, {
+        type: 'child-item-unknown',
+        title: 'Invalid request',
+        status: 422,
+        detail: `Item ${String(item)} is not an item of this project`,
+        extensions: { field: 'items', item },
+      });
+    case 'pr-not-linked':
+      return problem(c, {
+        type: 'child-pr-not-linked',
+        title: 'Conflict',
+        status: 409,
+        detail: `Pull request ${String(pr)} is not linked to item ${String(item)}`,
+        extensions: { item, pr },
+      });
+    case 'closed':
+    case 'status':
+    case 'needs-owner':
+    case 'rework-without-pr':
+      return problem(c, {
+        type: 'child-item-not-approved',
+        title: 'Conflict',
+        status: 409,
+        detail: `Item ${String(item)} is not approved for work: a child takes an open approved item, or an item in progress with its linked pull request`,
+        extensions: { item, reason: refused.reason, itemStatus: refused.status },
+      });
+  }
+}
+
+/** `main` takes the hotfix prefix only and `stage` the freeze's `fix` only (`childBaseFits`). */
+function childBaseRefusal(c: Context, input: CreateChildJobInput): Response | null {
+  if (childBaseFits(input.base, input.branchPrefix)) {
+    return null;
+  }
+  return problem(c, {
+    type: 'child-base-prefix',
+    title: 'Invalid request',
+    status: 422,
+    detail: 'base main takes branchPrefix hotfix only, and base stage takes branchPrefix fix only',
+    extensions: { field: 'base', base: input.base, branchPrefix: input.branchPrefix },
+  });
+}
 
 /**
  * The body of a run command (Start, Stop, Continue): `undefined` when there is none, `null` when it is not JSON, which
@@ -374,6 +430,10 @@ async function createChildren(c: Context, github: ApiGitHub): Promise<Response> 
   if (!input.ok) {
     return invalid(c, 'child-job-invalid', input.field, input.detail);
   }
+  const baseRefused = childBaseRefusal(c, input.value);
+  if (baseRefused !== null) {
+    return baseRefused;
+  }
   const { role, items, base, branchPrefix, pr } = input.value;
   const parent = await liveOrchestratorParentOf(c.env.DB, actor, row.slug);
   if (parent !== null && parent.kind !== 'orchestrate') {
@@ -458,12 +518,15 @@ async function createChildren(c: Context, github: ApiGitHub): Promise<Response> 
   });
   const jobs = new JobsRepo(c.env.DB);
   // The parent is judged again inside the batch (#580): a cancel or Stop since authentication wins. So are the run
-  // (not stopping, #1131) and its run-wide cap (#1127), so racing calls of one step cannot pass either together.
+  // (not stopping, #1131), its run-wide cap (#1127) and, where items are console rows, every item (#1567), so a
+  // racing call or status change cannot slip past any of them. A project still on GitHub Issues has no item rows.
+  const itemsCheck = readsRows(trackerProjectOf(row)) ? { items, pr } : undefined;
   const enqueued = await withJobTokenHold(c, now, (hold) =>
     new OrchestrationRepo(c.env.DB).enqueueChildren(
       entries,
       { runId: run, max: ORCHESTRATE_RUN_CHILDREN_MAX },
       hold,
+      itemsCheck,
     ),
   );
   if (enqueued instanceof Response) {
@@ -471,6 +534,9 @@ async function createChildren(c: Context, github: ApiGitHub): Promise<Response> 
   }
   if (typeof enqueued === 'object' && enqueued.kind === 'run-stopping') {
     return runStopping(c);
+  }
+  if (typeof enqueued === 'object' && enqueued.kind === 'child-item') {
+    return childItemRefusal(c, enqueued, pr);
   }
   if (typeof enqueued === 'object') {
     c.get('logger').warn('child jobs refused', { type: 'run-children-cap', used: enqueued.used });
