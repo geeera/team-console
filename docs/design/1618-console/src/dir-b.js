@@ -2,7 +2,7 @@
 import { NOW, project, projects, team, questions, designs, tasks, runs, chat, chatPrompts, chatWait, chatReply, chatFail } from './content.js';
 import { shot } from './shots.js';
 
-export const meta = { id: 'b', name: 'Разбор', line: 'Одна очередь того, что ждёт, и спокойная страница рядом: решили — следующее.' };
+export const meta = { id: 'b', name: 'Разбор', line: 'Одна очередь того, что ждёт вас. Ответили, и сразу следующий вопрос.' };
 
 // ---------- helpers ----------
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
