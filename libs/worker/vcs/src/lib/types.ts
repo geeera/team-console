@@ -118,6 +118,21 @@ export interface PullRequestReview {
   readonly submittedAt: string | null;
 }
 
+/**
+ * Whether one pull request review is still as it was submitted (#1556), from the provider's edit history. The merge
+ * judgement counts a verdict only as it was posted, so this carries the marks, never the text.
+ */
+export interface PullRequestReviewEdit {
+  /** The review's id as `PullRequestReview.id` spells it; `null` when the provider names none. */
+  readonly id: number | null;
+  /** The author as `PullRequestReview.login` spells it (`slug[bot]` for an app); `null` for a deleted account. */
+  readonly login: string | null;
+  readonly state: string | null;
+  readonly submittedAt: string | null;
+  /** Edited by anyone since it was submitted, or a record that cannot say. */
+  readonly edited: boolean;
+}
+
 /** A comment on an issue or a pull request's conversation. */
 export interface IssueComment {
   readonly id: number;

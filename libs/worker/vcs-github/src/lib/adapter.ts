@@ -1,6 +1,7 @@
 import {
   GitHubClient,
   githubContentsPath,
+  githubGraphql,
   githubPath,
   githubUnexpectedError,
   parseRepoName,
@@ -33,6 +34,7 @@ import {
   type PullRequestDetail,
   type PullRequestListState,
   type PullRequestReview,
+  type PullRequestReviewEdit,
   type RepoRef,
   type Repository,
   type VcsAdapter,
@@ -54,6 +56,7 @@ import {
   pullRequestDetailOf,
   pullRequestOf,
   repositoryOf,
+  reviewEditOf,
   reviewOf,
 } from './records';
 import { githubWebhooks } from './webhooks';
@@ -71,6 +74,30 @@ export interface GitHubVcsConnection {
   readonly fetch: FetchLike;
   readonly auth: { tokenSourceFor(repo: RepoName): InstallationTokenSource };
 }
+
+/**
+ * The reviews' edit marks (#1556), 100 a page, by repository name; `databaseId` lets the answer be checked against the
+ * registered repository's id. No review text: a verdict is read from the REST body and counts only as it was posted.
+ */
+const REVIEW_EDITS_QUERY = githubGraphql`
+query($owner: String!, $name: String!, $number: Int!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    databaseId
+    pullRequest(number: $number) {
+      reviews(first: 100, after: $after) {
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          fullDatabaseId state submittedAt author { __typename login }
+          lastEditedAt includesCreatedEdit userContentEdits { totalCount }
+        }
+      }
+    }
+  }
+}
+`;
+
+/** GitHub's cursors are short opaque strings; anything else is not GitHub's answer. */
+const CURSOR_MAX_LENGTH = 1024;
 
 const CAPABILITIES: VcsCapabilities = Object.freeze({
   mergeMethods: Object.freeze(['merge', 'squash', 'rebase'] as const),
@@ -281,6 +308,54 @@ export class GitHubVcsAdapter implements VcsAdapter {
         page,
         reviewOf,
       );
+    },
+    reviewEdits: async (
+      ref: RepoRef,
+      number: number,
+      maxPages: number,
+    ): Promise<BoundedList<PullRequestReviewEdit>> => {
+      const repo = this.repoNameOf(ref);
+      assertNumber(number);
+      if (!Number.isSafeInteger(maxPages) || maxPages < 1) {
+        throw new RangeError('maxPages is a positive integer');
+      }
+      return translated(async () => {
+        const items: PullRequestReviewEdit[] = [];
+        let after: string | null = null;
+        for (let page = 1; page <= maxPages; page += 1) {
+          const data = await this.client(repo).graphql(
+            REVIEW_EDITS_QUERY,
+            { owner: repo.owner, name: repo.name, number, after },
+            isReviewEditsData,
+          );
+          const repository = data.repository;
+          if (repository === null) {
+            throw githubUnexpectedError('GitHub returned no repository for the reviews');
+          }
+          // The same check as `repository()`: a name that now answers another repository is not read.
+          if (ref.externalId !== null && String(repository.databaseId) !== ref.externalId) {
+            throw new VcsError('conflict', {
+              type: 'vcs-repository-changed',
+              title: 'The repository is not the registered one',
+              status: 409,
+              detail: 'The name now points at a repository with another id',
+            });
+          }
+          const reviews = repository.pullRequest?.reviews;
+          if (reviews === undefined) {
+            throw githubUnexpectedError('GitHub returned no pull request for the reviews');
+          }
+          items.push(...reviews.nodes.map((node) => mapped(node, reviewEditOf)));
+          if (!reviews.pageInfo.hasNextPage) {
+            return { items, complete: true };
+          }
+          after = reviews.pageInfo.endCursor;
+          if (after === null) {
+            throw githubUnexpectedError('GitHub named a next page of reviews without a cursor');
+          }
+        }
+        return { items, complete: false };
+      });
     },
     list: async (
       ref: RepoRef,
@@ -522,6 +597,55 @@ function isCountedPage(value: unknown, key: string): value is Readonly<Record<st
   }
   const total = value['total_count'];
   return typeof total === 'number' && Number.isSafeInteger(total) && total >= 0 && Array.isArray(value[key]);
+}
+
+interface ReviewEditsData {
+  readonly repository: {
+    readonly databaseId: number;
+    readonly pullRequest: {
+      readonly reviews: {
+        readonly pageInfo: { readonly hasNextPage: boolean; readonly endCursor: string | null };
+        readonly nodes: readonly unknown[];
+      };
+    } | null;
+  } | null;
+}
+
+function isPageInfo(value: unknown): value is { hasNextPage: boolean; endCursor: string | null } {
+  if (!isRecord(value) || typeof value['hasNextPage'] !== 'boolean') {
+    return false;
+  }
+  const cursor = value['endCursor'];
+  return (
+    cursor === null || (typeof cursor === 'string' && cursor.length > 0 && cursor.length <= CURSOR_MAX_LENGTH)
+  );
+}
+
+/** GraphQL's answer to `REVIEW_EDITS_QUERY`; each node is narrowed by `reviewEditOf`. */
+function isReviewEditsData(value: unknown): value is ReviewEditsData {
+  if (!isRecord(value)) {
+    return false;
+  }
+  const repository = value['repository'];
+  if (repository === null) {
+    return true;
+  }
+  if (!isRecord(repository) || !Number.isSafeInteger(repository['databaseId'])) {
+    return false;
+  }
+  const pull = repository['pullRequest'];
+  if (pull === null) {
+    return true;
+  }
+  if (!isRecord(pull) || !isRecord(pull['reviews'])) {
+    return false;
+  }
+  const reviews = pull['reviews'];
+  return (
+    isPageInfo(reviews['pageInfo']) &&
+    Array.isArray(reviews['nodes']) &&
+    reviews['nodes'].length <= MAX_PER_PAGE
+  );
 }
 
 function isContentsAnswer(value: unknown): value is Readonly<Record<string, unknown>> | unknown[] {
