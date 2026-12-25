@@ -21,6 +21,7 @@ import {
   chatActionItemNumberOf,
   chatActionTitleOf,
   chatActionYesOf,
+  isChatRunCard,
   isLongChatActionText,
   type ChatActionField,
   type ChatCopy,
@@ -136,8 +137,15 @@ export class ChatActionCard {
       };
     }),
   );
+  /** A run or team card's link to the run page, built from the slug alone. */
+  protected readonly runLink = computed(() =>
+    isChatRunCard(this.action()) ? ['/p', this.slug(), 'run'] : null,
+  );
   protected readonly link = computed(() => {
     const action = this.action();
+    if (isChatRunCard(action)) {
+      return null;
+    }
     const number = chatActionItemNumberOf(action);
     return action.link === null || number === null
       ? null

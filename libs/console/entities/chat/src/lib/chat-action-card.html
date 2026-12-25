@@ -22,6 +22,10 @@
   <a tc-card-number class="action__link" data-testid="chat-action-link" [routerLink]="link.route"
     >{{ link.key }}</a
   >
+  } @if (runLink(); as route) {
+  <a tc-card-number class="action__link" data-testid="chat-action-run-link" [routerLink]="route"
+    >{{ 'chat.action.runLink' | transloco }}</a
+  >
   }
   <h3 tc-card-title [id]="id + '-title'" data-testid="chat-action-title">
     {{ title().key | transloco: title().params }}

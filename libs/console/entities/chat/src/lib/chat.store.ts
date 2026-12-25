@@ -6,6 +6,7 @@ import {
   CHAT_PAGE_DEFAULT,
   type ChatActionDto,
   type ChatActionViewState,
+  type ChatCommandRefusedDto,
   type ChatMessageDto,
   type ChatSendDto,
   type ChatStatusDto,
@@ -107,6 +108,11 @@ export class ChatStore {
   /** The newest card change read through `…/chat/actions`; with the cards held, where the next read starts. */
   private actionCursor: string | null = null;
   private readonly tapsById = signal<ReadonlyMap<string, ChatActionTap>>(new Map());
+  /**
+   * The owner's command words the Worker stored but ran nothing for (#1553 slice 3), by message id, with why. The
+   * Worker keeps no record of a refusal, so the line under the message lasts as long as this screen holds the thread.
+   */
+  private readonly commandRefusals = signal<ReadonlyMap<string, ChatCommandRefusedDto>>(new Map());
   private readonly tapFailuresById = signal<ReadonlyMap<string, ChatFailure>>(new Map());
 
   readonly hasOlder = computed(() => this.nextCursor() !== null);
@@ -256,6 +262,10 @@ export class ChatStore {
       return result;
     }
     this.dropPending(clientKey);
+    const refused = result.value.commandRefused;
+    if (refused !== undefined) {
+      this.commandRefusals.update((held) => new Map(held).set(result.value.message.id, refused));
+    }
     this.messages.update((held) => {
       const next = merged(held, [result.value.message]);
       return result.value.action === undefined ? next : withChatActions(next, [result.value.action]);
@@ -265,6 +275,11 @@ export class ChatStore {
       this.status.set('ready');
     }
     return result;
+  }
+
+  /** Why the owner's command word in `messageId` ran nothing, while this screen holds the thread. */
+  commandRefusalOf(messageId: string): ChatCommandRefusedDto | null {
+    return this.commandRefusals().get(messageId) ?? null;
   }
 
   /**
@@ -357,6 +372,7 @@ export class ChatStore {
     this.expiredIds.set(new Set());
     this.actionCursor = null;
     this.tapsById.set(new Map());
+    this.commandRefusals.set(new Map());
     this.tapFailuresById.set(new Map());
   }
 

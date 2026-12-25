@@ -31,6 +31,7 @@ import {
   TeamStateRepo,
   isTeamStatePaused,
   snoozeOf,
+  type BatchWrap,
   type NewAuditEvent,
   type OwnWrite,
   type OwnWriteKind,
@@ -81,17 +82,31 @@ import { wakeAfter } from '@worker/orchestration';
 
 type Context = WorkerContext<ApiEnv>;
 
+/** How a team-state write is asked for, beyond its kind. */
+export interface TeamStateWriteOptions {
+  /** "Resume this month" (#684), the Needs-you row's alone. */
+  readonly waiveBudget?: boolean;
+  /** The write's instant; a chat command (#1553 slice 3) proves its effect by it. */
+  readonly now?: string;
+  /** Statements in the same batch (#1553 slice 3: the owner's chat message and its receipt). */
+  readonly wrap?: BatchWrap;
+}
+
+/** The `paused_by` a pause by this request records: the identity's audit actor. */
+export const pausedByOf = (c: Context): string => auditActorOf(c.get('identity')).actor;
+
 /**
  * Pause or resume in `team_state`, with its audit row: the record the claim statement reads, so a paused project hands
  * out no job until resumed; resuming also clears the failure streak. `false` when already in that state.
  * `waiveBudget` (#684) also waives the month's budget when the month has reached it; that alone is a resume that took
- * effect, since the claim refuses an unpaused team at its budget just the same.
+ * effect, since the claim refuses an unpaused team at its budget just the same. The console's buttons and the chat's
+ * team commands (#1553 slice 3) both write through here.
  */
-async function writeTeamState(
+export async function writeTeamState(
   c: Context,
-  project: ProjectRow,
+  project: Pick<ProjectRow, 'slug' | 'account_id'>,
   kind: 'pause' | 'resume',
-  waiveBudget: boolean,
+  options: TeamStateWriteOptions = {},
 ): Promise<boolean> {
   const repo = new TeamStateRepo(c.env.DB);
   // Read for the audit details only: the write below is conditional on the state, so a racing request decides nothing.
@@ -100,7 +115,7 @@ async function writeTeamState(
   // another pause or resume, or the failure-streak pause, each with its own audit row, or a job outcome, which job_events
   // records. Reading them from the write would need the row's old values, and SQLite's RETURNING gives only the new ones.
   const state = await repo.get(project.slug);
-  const now = new Date().toISOString();
+  const now = options.now ?? new Date().toISOString();
   const actor = auditActorOf(c.get('identity'));
   const audit: NewAuditEvent = {
     accountId: project.account_id,
@@ -114,9 +129,9 @@ async function writeTeamState(
   };
   // #492: conditional on the state, so a concurrent request that got there first makes this one `false`.
   if (kind === 'pause') {
-    return repo.pause(project.slug, actor.actor, now, audit);
+    return repo.pause(project.slug, actor.actor, now, audit, options.wrap);
   }
-  if (waiveBudget) {
+  if (options.waiveBudget === true) {
     const outcome = await repo.resumeThisMonth(project.slug, now, audit, {
       ...audit,
       kind: 'team.budget-waived',
@@ -124,7 +139,20 @@ async function writeTeamState(
     });
     return outcome.resumed || outcome.waivedMonth !== null;
   }
-  return repo.resume(project.slug, now, audit);
+  return repo.resume(project.slug, now, audit, options.wrap);
+}
+
+/** What follows a pause or resume that took: the cached team reads, and a resume's wake of a held console run. */
+export async function afterTeamStateWrite(
+  c: Context,
+  project: ProjectRow,
+  kind: 'pause' | 'resume',
+): Promise<void> {
+  await refreshTeamReads(c, project);
+  if (kind === 'resume') {
+    // #1035: resume releases a console run held by the pause or waiting for the owner, whatever the reason.
+    await wakeAfter(c.env.DB, c.get('logger'), project.slug, 'resume', new Date());
+  }
 }
 
 /**
@@ -137,16 +165,12 @@ async function consoleTeamCommand(
   kind: 'pause' | 'resume',
   waiveBudget = false,
 ): Promise<Response> {
-  if (!(await writeTeamState(c, project, kind, waiveBudget))) {
+  if (!(await writeTeamState(c, project, kind, { waiveBudget }))) {
     return kind === 'pause'
       ? problem(c, { type: 'team-already-paused', title: 'The team is already paused', status: 409 })
       : problem(c, { type: 'team-not-paused', title: 'The team is not paused', status: 409 });
   }
-  await refreshTeamReads(c, project);
-  if (kind === 'resume') {
-    // #1035: resume releases a console run held by the pause or waiting for the owner, whatever the reason.
-    await wakeAfter(c.env.DB, c.get('logger'), project.slug, 'resume', new Date());
-  }
+  await afterTeamStateWrite(c, project, kind);
   const after = await new TeamStateRepo(c.env.DB).get(project.slug);
   const body: TeamStateDto = {
     paused: after.pausedAt !== null,
@@ -594,7 +618,7 @@ export function createTeamCommandsRoutes(
     }
     if (hasConsolePause) {
       // After the run log's: a GitHub refusal above leaves both pauses on, never a half-resumed team.
-      await writeTeamState(c, project, 'resume', waiveBudget);
+      await writeTeamState(c, project, 'resume', { waiveBudget });
     }
     await refreshTeamReads(c, project);
     if (kind === 'resume') {

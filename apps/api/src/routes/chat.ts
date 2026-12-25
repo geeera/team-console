@@ -3,6 +3,7 @@ import {
   CHAT_PAGE_MAX,
   CHAT_SENDS_PER_HOUR,
   CHAT_SENDS_PER_MINUTE,
+  chatCommandOf,
   checkChatSendInput,
   checkChatWriteInput,
   type ChatActionDto,
@@ -29,6 +30,7 @@ import {
   trackerAccess,
   trackerProjectOfContext,
 } from '../auth/tracker-access.middleware';
+import { sendChatCommand } from '../chat/chat-commands';
 import { pushChatReply } from '../chat/chat-reply-push';
 import { enqueueChatJob, readChatStatus, type ChatEnqueueOutcome } from '../chat/chat-wake';
 import type { ApiEnv } from '../env';
@@ -236,8 +238,8 @@ async function sendMessage(c: Context, github: ApiGitHub): Promise<Response> {
     if (earlier.authorKind !== 'owner' || earlier.body !== input.value.body) {
       return keyReused(c);
     }
-    // A confirming send's replay answers the action it ran; it never runs anything again.
-    const confirmed = input.value.confirms === undefined ? null : await confirmedActionOf(c, earlier.id);
+    // A confirming send's or a command word's replay answers the action it ran; it never runs anything again.
+    const confirmed = await confirmedActionOf(c, earlier.id);
     return replayed(c, {
       message: dtoOf(earlier),
       status: await readChatStatus(c.env.DB, row.slug, new Date()),
@@ -267,6 +269,10 @@ async function sendMessage(c: Context, github: ApiGitHub): Promise<Response> {
   const { confirms } = input.value;
   if (confirms !== undefined) {
     return sendConfirmation(c, github, { ...input.value, confirms }, message, audit);
+  }
+  const command = chatCommandOf(input.value.body);
+  if (command !== null) {
+    return sendCommand(c, github, command, message, audit);
   }
   const outcome = await repo.insertOwner(message, audit);
   if (outcome.kind === 'key-reused') {
@@ -342,6 +348,59 @@ async function sendConfirmation(
       status: await readChatStatus(c.env.DB, row.slug, new Date()),
       action: outcome.action,
     } satisfies ChatSendDto,
+    201,
+  );
+}
+
+/** A send whose whole body is a command word (#1553 slice 3): run through the buttons' code, or stored with why not. */
+async function sendCommand(
+  c: Context,
+  github: ApiGitHub,
+  command: Parameters<typeof sendChatCommand>[2],
+  message: Parameters<typeof sendChatCommand>[3],
+  audit: NewAuditEvent,
+): Promise<Response> {
+  const row = trackerProjectOfContext(c);
+  const outcome = await sendChatCommand(c, github, command, message, audit);
+  if (outcome.kind === 'forbidden') {
+    return outcome.response;
+  }
+  if (outcome.kind === 'replay') {
+    const earlier = await new ChatMessagesRepo(c.env.DB).findByClientKey(row.slug, message.clientKey);
+    if (earlier === null || earlier.body !== message.body || earlier.authorKind !== 'owner') {
+      return keyReused(c);
+    }
+    const ran = await confirmedActionOf(c, earlier.id);
+    return replayed(c, {
+      message: dtoOf(earlier),
+      status: await readChatStatus(c.env.DB, row.slug, new Date()),
+      ...(ran === null ? {} : { action: ran }),
+    } satisfies ChatSendDto);
+  }
+  c.get('logger').info('chat message sent', { slug: row.slug, messageId: message.id, command: command.kind });
+  // The PM still answers the message; a wake that throws never fails the send (#1263).
+  try {
+    await wakeChat(c, github, 'message');
+  } catch (error: unknown) {
+    c.get('logger').error('chat not woken', {
+      slug: row.slug,
+      messageId: message.id,
+      error: errorFieldsOf(error),
+    });
+  }
+  const status = await readChatStatus(c.env.DB, row.slug, new Date());
+  return c.json(
+    outcome.kind === 'executed'
+      ? ({
+          message: dtoOf(outcome.message, outcome.action),
+          status,
+          action: outcome.action,
+        } satisfies ChatSendDto)
+      : ({
+          message: dtoOf(outcome.message),
+          status,
+          commandRefused: { kind: command.kind, reason: outcome.reason },
+        } satisfies ChatSendDto),
     201,
   );
 }

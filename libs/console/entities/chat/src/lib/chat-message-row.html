@@ -1,3 +1,5 @@
+<!-- One projection slot for both kinds of row: a card under a PM reply, a command's receipt under the owner's. -->
+<ng-template #projected><ng-content /></ng-template>
 @if (isPm()) {
 <span class="chat-msg__avatar" aria-hidden="true">{{ 'item.who.pm' | transloco }}</span>
 <div class="chat-msg__body">
@@ -9,7 +11,7 @@
     <tc-markdown [text]="message().body" />
   </div>
   <!-- The action card this reply carries (#1553), under the reply it belongs to. -->
-  <ng-content />
+  <ng-container [ngTemplateOutlet]="projected" />
 </div>
 } @else {
 <div class="chat-msg__body">
@@ -40,5 +42,13 @@
     <tc-icon class="chat-msg__state" name="check" size="sm" [label]="'chat.sent' | transloco" />
     } }
   </p>
+  @if (commandRefused(); as refused) {
+  <p class="chat-msg__refusal" data-testid="chat-command-refused" [attr.data-reason]="refused.reason">
+    <tc-icon name="alert" size="sm" />
+    <span>{{ 'chat.command.refused.' + refused.reason | transloco }}</span>
+  </p>
+  }
+  <!-- The receipt of the owner's own command word (#1553 slice 3), under the message that ran it. -->
+  <ng-container [ngTemplateOutlet]="projected" />
 </div>
 }

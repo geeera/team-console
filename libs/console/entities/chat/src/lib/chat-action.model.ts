@@ -1,5 +1,10 @@
 import { withoutInvisibles } from '@shared/plain-text';
-import type { ChatActionDto, ChatActionViewState, ChatMessageDto } from '@shared/contracts';
+import {
+  isChatRunKind,
+  type ChatActionDto,
+  type ChatActionViewState,
+  type ChatMessageDto,
+} from '@shared/contracts';
 
 /**
  * The pure half of the chat action cards (#1553, ADR 0011 d.8–11): the state a card shows now, which card a
@@ -104,7 +109,8 @@ export function chatActionItemNumberOf(action: ChatActionDto): number | null {
 }
 
 /** The kinds this console words; a kind it does not know is shown by name, confirmed only in the console. */
-export type ChatActionCopyKind = 'create' | 'edit' | 'plan' | 'note' | 'unknown';
+export type ChatActionCopyKind =
+  'create' | 'edit' | 'plan' | 'note' | 'start' | 'stop' | 'pause' | 'resume' | 'unknown';
 
 export function chatActionCopyKindOf(kind: string): ChatActionCopyKind {
   switch (kind) {
@@ -116,6 +122,14 @@ export function chatActionCopyKindOf(kind: string): ChatActionCopyKind {
       return 'plan';
     case 'comment.note':
       return 'note';
+    case 'run.start':
+      return 'start';
+    case 'run.stop':
+      return 'stop';
+    case 'team.pause':
+      return 'pause';
+    case 'team.resume':
+      return 'resume';
     default:
       return 'unknown';
   }
@@ -183,6 +197,11 @@ export function chatActionFieldsOf(action: ChatActionDto): readonly ChatActionFi
     fields.push({ label, text: text.body });
   }
   return fields;
+}
+
+/** A run or team card (#1553 slice 3) links to the project's run page, never to an item. */
+export function isChatRunCard(action: ChatActionDto): boolean {
+  return isChatRunKind(action.kind);
 }
 
 /** The card's heading, the same in every state: what the action is about. */

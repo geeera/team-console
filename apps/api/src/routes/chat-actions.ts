@@ -7,8 +7,10 @@ import {
   OWNER_USER_ID,
   chatActionConfirmPathOf,
   chatActionTierOf,
+  chatCommandOf,
   checkChatActionInput,
   isChatConfirmBody,
+  isChatRunKind,
   workWordOf,
   type ChatActionDto,
   type ChatActionInput,
@@ -54,6 +56,14 @@ import {
   type ChatActionShape,
 } from '../chat/chat-actions';
 import { pushChatReply } from '../chat/chat-reply-push';
+import { projectOwnerRefusal } from '../projects/lookup';
+import {
+  chatCommandRefused,
+  chatRunRefusalOf,
+  chatRunStateOf,
+  isChatRunBindingCurrent,
+  runChatRunKind,
+} from '../chat/chat-run-commands';
 import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
 import { jsonBody } from '../json-body';
@@ -268,6 +278,17 @@ async function propose(c: Context, github: ApiGitHub, pushOptions: NoticePushOpt
   if (item !== null && item.version !== input.binding.version) {
     return (await racedReplay(c, project, input, job.id)) ?? chatActionStale(c);
   }
+  if (isChatRunKind(input.kind)) {
+    // Slice 3: a run or team card binds the team as the PM saw it, and one that could not run now is refused at once.
+    const state = await chatRunStateOf(c.env.DB, project.slug, now);
+    if (!isChatRunBindingCurrent(input.kind, input.binding, state)) {
+      return (await racedReplay(c, project, input, job.id)) ?? chatActionStale(c);
+    }
+    const refusal = chatRunRefusalOf(input.kind, trackerProjectOfContext(c), state);
+    if (refusal !== null) {
+      return chatCommandRefused(c, refusal);
+    }
+  }
   const isApproved = item !== null && item.approvedAt !== null;
   if (input.kind === 'item.edit' && isApproved && input.text !== null) {
     return problem(c, {
@@ -290,15 +311,18 @@ async function propose(c: Context, github: ApiGitHub, pushOptions: NoticePushOpt
   }
   const at = now.toISOString();
   const shape: ChatActionShape = { ...input, authorisedByMessageId: message.id };
-  const effect = await chatActionEffectOf(c, {
-    github,
-    project,
-    action: shape,
-    item,
-    actors: chatJobActorsOf(project.slug, job.id),
-    at,
-    execute,
-  });
+  // A run or team kind is the owner's alone (tier `owner`): its proposal plans no effect.
+  const effect = isChatRunKind(input.kind)
+    ? null
+    : await chatActionEffectOf(c, {
+        github,
+        project,
+        action: shape,
+        item,
+        actors: chatJobActorsOf(project.slug, job.id),
+        at,
+        execute,
+      });
   if (effect instanceof Response) {
     return effect;
   }
@@ -490,7 +514,11 @@ async function refusedProposal(
   return null;
 }
 
-export type ConfirmVia = 'word' | 'tap';
+/**
+ * How the owner confirmed (ADR 0011's audit `via`): `card` a confirming send naming the card (`confirms` and a
+ * confirmation word), `tap` the card's button. The owner's own command word is `word` (`chat-commands.ts`).
+ */
+export type ConfirmVia = 'card' | 'tap';
 
 interface Confirmation {
   readonly project: TrackerProject;
@@ -562,6 +590,9 @@ async function runConfirmation(
   }
   if (chatActionConfirmPathOf(record.kind) === 'console' || record.jobId === null) {
     return { kind: 'refused', response: chatActionConsoleOnly(c) };
+  }
+  if (isChatRunKind(record.kind)) {
+    return runRunConfirmation(c, github, confirmation, now);
   }
   const item = await targetItemOf(c, project, record.target);
   if (item === 'missing' || (item !== null && item.version !== record.binding.version)) {
@@ -642,6 +673,119 @@ async function runConfirmation(
   }
   if (outcome === 'lost-race') {
     return { kind: 'refused', response: chatActionConflict(c) };
+  }
+  const stored = await actions.find(project.slug, record.id);
+  if (stored === null) {
+    throw new Error('a chat action is missing right after its confirmation');
+  }
+  c.get('logger').info('chat action confirmed', {
+    slug: project.slug,
+    actionId: record.id,
+    kind: record.kind,
+    via: confirmation.via,
+  });
+  return { kind: 'executed', record: stored };
+}
+
+/** The audit rows of a confirmation, ids and enums only, naming the authorising and the confirming message. */
+function confirmationAudits(
+  c: Context,
+  confirmation: Confirmation,
+  at: string,
+  item: number | null,
+): readonly NewAuditEvent[] {
+  const { project, record } = confirmation;
+  const details = {
+    ...auditDetailsOf(project.slug, {
+      id: record.id,
+      kind: record.kind,
+      authorisedBy: record.authorisedByMessageId,
+      jobId: record.jobId,
+      item,
+    }),
+    via: confirmation.via,
+    confirmedBy: confirmation.message?.id ?? null,
+  };
+  return [
+    jobAuditOf(c, project.accountId, at, 'chat.action-confirmed', record.id, details),
+    jobAuditOf(c, project.accountId, at, 'chat.action-executed', record.id, details),
+  ];
+}
+
+/**
+ * A run or team card confirmed (#1553 slice 3): the binding re-judged against the team as it is now (a different run
+ * or pause ends the card `stale`), then the buttons' code with the confirming message, the compare-and-set and the
+ * audit rows in its batch; the compare-and-set also requires this request's own effect, so the card runs once.
+ */
+async function runRunConfirmation(
+  c: Context,
+  github: ApiGitHub,
+  confirmation: Confirmation,
+  now: Date,
+): Promise<ConfirmOutcome> {
+  const { project, record } = confirmation;
+  const kind = record.kind;
+  if (!isChatRunKind(kind)) {
+    throw new Error('a run confirmation reached a kind that is not a run kind');
+  }
+  const row = trackerProjectOfContext(c);
+  // The buttons' own owner check (`projectOwnerRefusal`): an owner-grade write on the project.
+  const forbidden = projectOwnerRefusal(c, row);
+  if (forbidden !== null) {
+    return { kind: 'refused', response: forbidden };
+  }
+  const judged = async (): Promise<ConfirmOutcome | null> => {
+    const state = await chatRunStateOf(c.env.DB, project.slug, now);
+    if (!isChatRunBindingCurrent(kind, record.binding, state)) {
+      return staleOutcome(c, project, record);
+    }
+    const refusal = chatRunRefusalOf(kind, row, state);
+    return refusal === null ? null : { kind: 'refused', response: chatCommandRefused(c, refusal) };
+  };
+  const early = await judged();
+  if (early !== null) {
+    return early;
+  }
+  const state = await chatRunStateOf(c.env.DB, project.slug, now);
+  const at = now.toISOString();
+  const actions = new ChatActionsRepo(c.env.DB);
+  const messages = new ChatMessagesRepo(c.env.DB);
+  const confirmingMessage = confirmation.message?.id ?? null;
+  const outcome = await runChatRunKind(c, github, row, kind, state, now, (proof) => ({
+    before: [
+      ...(confirmation.message === null ? [] : [messages.ownerStatement(confirmation.message)]),
+      ...(confirmation.messageAudit === null
+        ? []
+        : [auditEventStatement(c.env.DB, confirmation.messageAudit)]),
+    ],
+    after: [
+      actions.executeStatement({
+        id: record.id,
+        projectSlug: project.slug,
+        at,
+        expiredAtOrBefore: expiryCutoffOf(now),
+        confirmedByMessageId: confirmingMessage,
+        confirmedByUserId: confirmation.confirmedByUserId,
+        resultItemNumber: null,
+        itemVersion: null,
+        requireMessageId: confirmingMessage,
+        proof,
+      }),
+      ...confirmationAudits(c, confirmation, at, null).map((audit) => auditEventStatement(c.env.DB, audit)),
+    ],
+  }));
+  switch (outcome.kind) {
+    case 'refused':
+      return { kind: 'refused', response: chatCommandRefused(c, outcome.reason) };
+    case 'not-taken': {
+      const current = await actions.find(project.slug, record.id);
+      if (current?.state !== 'proposed') {
+        return { kind: 'lost' };
+      }
+      return (await judged()) ?? { kind: 'refused', response: chatActionConflict(c) };
+    }
+    case 'done':
+      break;
   }
   const stored = await actions.find(project.slug, record.id);
   if (stored === null) {
@@ -767,13 +911,15 @@ export async function confirmBySend(
   if (record === null) {
     return refused(chatActionNotFound(c));
   }
-  if (!isChatConfirmBody(input.body)) {
+  // A run or team card is also confirmed by its own command word («пауза» naming a pause card), never another kind's.
+  if (!isChatConfirmBody(input.body) && chatCommandOf(input.body)?.kind !== record.kind) {
     return refused(
       problem(c, {
         type: 'chat-confirm-word',
         title: 'Invalid request',
         status: 422,
-        detail: 'A confirmation is the confirmation word alone; send other text without the card',
+        detail:
+          'A confirmation is the confirmation word, or the card’s own command word, alone; send other text without the card',
       }),
     );
   }
@@ -783,7 +929,7 @@ export async function confirmBySend(
   const outcome = await runConfirmation(c, github, {
     project,
     record,
-    via: 'word',
+    via: 'card',
     confirmedByUserId: confirmerOf(c),
     message,
     messageAudit,
