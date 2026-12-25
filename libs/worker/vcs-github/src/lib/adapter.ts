@@ -323,7 +323,7 @@ export class GitHubVcsAdapter implements VcsAdapter {
         const items: PullRequestReviewEdit[] = [];
         let after: string | null = null;
         for (let page = 1; page <= maxPages; page += 1) {
-          const data = await this.client(repo).graphql(
+          const data: ReviewEditsData = await this.client(repo).graphql(
             REVIEW_EDITS_QUERY,
             { owner: repo.owner, name: repo.name, number, after },
             isReviewEditsData,

@@ -134,7 +134,7 @@ describe('screenReviews', () => {
     expect(screen([row(1, 'QA: APPROVED'), row(2, 'REVIEW: APPROVED')])).toEqual({ ok: true, untrusted: [] });
   });
 
-  it('distrusts a review edited by anyone, its author included', () => {
+  it('distrusts a review edited since it was posted', () => {
     const result = screen([row(1, 'QA: APPROVED'), row(2, 'REVIEW: APPROVED')], { edited: [2] });
     expect(result).toEqual({
       ok: true,

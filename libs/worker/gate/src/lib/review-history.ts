@@ -64,7 +64,7 @@ export function needsReviewHistory(reviews: readonly GitHubReviewFact[], logins:
 }
 
 /**
- * The submitted reviews of `logins` that are not as they were posted: edited by anyone (its author too), without a
+ * The submitted reviews of `logins` that are not as they were posted: edited since it was posted, without a
  * record in the history, or with another author there. A review only the history lists (posted between the two reads)
  * counts the same way when it is edited. Pending reviews are skipped; dismissed ones are screened like the rest;
  * reviews by other logins are ignored, edited or not.

@@ -129,7 +129,7 @@ export interface PullRequestReviewEdit {
   readonly login: string | null;
   readonly state: string | null;
   readonly submittedAt: string | null;
-  /** Edited by anyone since it was submitted, or a record that cannot say. */
+  /** Edited since it was submitted, or a record that cannot say. */
   readonly edited: boolean;
 }
 
