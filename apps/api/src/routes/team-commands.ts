@@ -150,7 +150,7 @@ export async function afterTeamStateWrite(
 ): Promise<void> {
   await refreshTeamReads(c, project);
   if (kind === 'resume') {
-    // #1035: resume releases a console run held by the pause or waiting for the owner, whatever the reason.
+    // #1035: a resume wakes the console run; `wakeAfter` decides whether it goes on.
     await wakeAfter(c.env.DB, c.get('logger'), project.slug, 'resume', new Date());
   }
 }
