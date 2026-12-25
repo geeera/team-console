@@ -1,0 +1,93 @@
+<section
+  class="tc-readiness__frame"
+  aria-labelledby="tc-readiness-title"
+  data-testid="readiness-card"
+  [attr.aria-busy]="readiness() === null ? 'true' : null"
+>
+  <div class="tc-readiness__head">
+    <h2 class="tc-kicker tc-readiness__title" id="tc-readiness-title">
+      {{ 'gate.readiness.title' | transloco }}
+    </h2>
+    @if (readiness(); as readiness) {
+    <tc-chip [tone]="tone()" data-testid="readiness-chip"
+      >{{ 'gate.readiness.chip.' + readiness.kind | transloco }}</tc-chip
+    >
+    }
+  </div>
+
+  @if (readiness(); as readiness) {
+  <div tc-callout [tone]="tone()">
+    <p
+      tc-callout-title
+      class="tc-readiness__status"
+      id="tc-readiness-status"
+      tabindex="-1"
+      data-testid="readiness-status"
+    >
+      @if (readiness.kind === 'ci-running') {
+      <tc-live-dot />
+      }
+      <span>{{ 'gate.readiness.' + readiness.kind + '.status' | transloco: { base: base() } }}</span>
+    </p>
+    @switch (readiness.kind) { @case ('not-ready') {
+    <p>{{ 'gate.readiness.not-ready.body' | transloco }}</p>
+    <ul class="tc-readiness__reasons" data-testid="readiness-reasons">
+      @for (reason of readiness.reasons; track reason) {
+      <li [attr.data-reason]="reason">{{ 'gate.readiness.reason.' + reason | transloco }}</li>
+      }
+    </ul>
+    } @case ('ci-running') {
+    <p data-testid="readiness-body">
+      {{ (autoRefreshOver() ? 'gate.readiness.ci-running.over' : 'gate.readiness.ci-running.body') | transloco
+      }}
+    </p>
+    } @case ('conflict') {
+    <p data-testid="readiness-body">{{ 'gate.readiness.conflict.body' | transloco }}</p>
+    } @case ('merged') {} @case ('closed') {} @default {
+    <p data-testid="readiness-body">{{ 'gate.readiness.' + readiness.kind + '.body' | transloco }}</p>
+    } }
+  </div>
+
+  @if (readiness.checks.length > 0) {
+  <div class="tc-readiness__checks">
+    <h3 class="tc-kicker" id="tc-readiness-checks">{{ 'gate.readiness.checks.title' | transloco }}</h3>
+    <dl class="tc-readiness__check-list" aria-labelledby="tc-readiness-checks" data-testid="readiness-checks">
+      @for (check of readiness.checks; track check.key) {
+      <div class="tc-readiness__check" [attr.data-check]="check.key" [attr.data-status]="check.status">
+        <dt>{{ 'gate.readiness.checks.name.' + check.key | transloco }}</dt>
+        <dd>
+          <tc-icon size="sm" [name]="checkIcon[check.status]" />
+          {{ 'gate.readiness.checks.status.' + check.status | transloco }}
+        </dd>
+      </div>
+      }
+    </dl>
+  </div>
+  } @if (readiness.kind === 'unchecked') {
+  <div class="tc-readiness__action">
+    <button
+      tc-button
+      block
+      type="button"
+      data-testid="readiness-retry"
+      [loading]="retrying()"
+      (click)="retry.emit()"
+    >
+      @if (!retrying()) {
+      <tc-icon name="refresh" size="sm" />
+      } {{ 'gate.retry' | transloco }}
+    </button>
+  </div>
+  } } @else {
+  <span class="tc-sr-only">{{ 'gate.readiness.loading' | transloco }}</span>
+  <div class="tc-readiness__skeleton" aria-hidden="true" data-testid="readiness-loading">
+    <span class="tc-readiness__bone tc-readiness__bone--title"></span>
+    <span class="tc-readiness__bone"></span>
+    <span class="tc-readiness__bone tc-readiness__bone--short"></span>
+  </div>
+  }
+
+  <p class="tc-sr-only" role="status" data-testid="readiness-announcement">
+    @if (announced(); as kind) { {{ 'gate.readiness.' + kind + '.status' | transloco: { base: base() } }} }
+  </p>
+</section>

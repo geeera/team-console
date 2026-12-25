@@ -1,5 +1,6 @@
 import type { GateDto, GateSourceStatusDto, PullRequestDto } from '@shared/contracts';
 import {
+  gateAnswerOf,
   githubPullRequestUrlOf,
   isGateDto,
   isGateSourceStatusDto,
@@ -87,6 +88,45 @@ describe('isGateDto', () => {
     );
     expect(isGateDto({ ...gate, ci: { state: 'green' } })).toBe(false);
     expect(isGateDto({ ...gate, source: 'gitlab' })).toBe(false);
+  });
+
+  it('refuses an older answer without the #1556 fields, or with them malformed', () => {
+    const { mergeable: _mergeable, ...noMergeable } = gate;
+    expect(isGateDto(noMergeable)).toBe(false);
+    const { judged_at: _judgedAt, missing_codes: _codes, ...older } = gate;
+    expect(isGateDto(older)).toBe(false);
+    expect(isGateDto({ ...gate, mergeable: 'dirty' })).toBe(false);
+    expect(isGateDto({ ...gate, draft: 'no' })).toBe(false);
+    expect(isGateDto({ ...gate, judged_at: 'yesterday' })).toBe(false);
+    expect(isGateDto({ ...gate, base_sha: 'abc' })).toBe(false);
+    expect(isGateDto({ ...gate, base_sha: 'd'.repeat(40) })).toBe(true);
+    expect(isGateDto({ ...gate, merge_blockers: [1] })).toBe(false);
+  });
+
+  it('refuses codes that cannot be matched to their reasons one by one', () => {
+    expect(isGateDto({ ...gate, missing_codes: [] })).toBe(false);
+    expect(isGateDto({ ...gate, missing_codes: ['review-none', 'qa-none'] })).toBe(false);
+    expect(isGateDto({ ...gate, missing_codes: [7] })).toBe(false);
+    expect(isGateDto({ ...gate, security_codes: ['sensitive-path'] })).toBe(false);
+  });
+
+  it('lets a code a newer API added through, read as unknown', () => {
+    const newer = {
+      ...gate,
+      missing: ['REVIEW', 'something new'],
+      missing_codes: ['review-none', 'review-stale-bot'],
+      security_reasons: ['x'],
+      security_codes: ['new-path-rule'],
+      merge_blockers: ['off', 'quota'],
+    };
+    expect(isGateDto(newer)).toBe(true);
+    if (!isGateDto(newer)) {
+      return;
+    }
+    const answer = gateAnswerOf(newer);
+    expect(answer.missing_codes).toEqual(['review-none', 'unknown']);
+    expect(answer.security_codes).toEqual(['unknown']);
+    expect(answer.merge_blockers).toEqual(['off', 'unknown']);
   });
 });
 

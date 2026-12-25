@@ -4509,7 +4509,11 @@
         "open": "Offen",
         "merged": "Gemergt",
         "closed": "Geschlossen"
-      }
+      },
+      "into": "nach {{base}}",
+      "checkedAt": "geprüft um {{time}}",
+      "refresh": "Aktualisieren",
+      "devDetails": "Details für Entwickler"
     },
     "switch": {
       "title": "Gate-Quelle",
@@ -4561,6 +4565,92 @@
         "forbidden": "Die Gate-Quelle kann nur der Projektinhaber ändern.",
         "error": "Die Gate-Quelle konnte nicht umgestellt werden. Versuchen Sie es erneut.",
         "offline": "Keine Verbindung. Die Gate-Quelle wurde nicht geändert."
+      }
+    },
+    "readiness": {
+      "title": "Bereit zum Mergen?",
+      "loading": "Bereitschaft wird geprüft",
+      "chip": {
+        "ready": "Bereit",
+        "not-ready": "Nicht bereit",
+        "ci-running": "Prüfungen",
+        "unchecked": "Unbekannt",
+        "conflict": "Nicht bereit",
+        "draft": "Entwurf",
+        "fork": "Fork",
+        "merged": "Gemergt",
+        "closed": "Geschlossen"
+      },
+      "ready": {
+        "status": "Kann gemergt werden.",
+        "body": "Die Prüfungen sind bestanden, und das Review hat die neueste Version freigegeben."
+      },
+      "not-ready": {
+        "status": "Noch nicht bereit.",
+        "body": "Was fehlt:"
+      },
+      "ci-running": {
+        "status": "Automatische Prüfungen laufen.",
+        "body": "Meist 5–10 Minuten. Wir aktualisieren selbst.",
+        "over": "Tippen Sie auf „Aktualisieren“, um erneut zu prüfen."
+      },
+      "unchecked": {
+        "status": "Bereitschaft konnte nicht geprüft werden.",
+        "body": "GitHub hat nicht geantwortet, oder die Projekteinstellungen ließen sich nicht lesen. Bis die Prüfung klappt, kann nicht gemergt werden."
+      },
+      "conflict": {
+        "status": "Dieser PR hat Konflikte mit {{base}}.",
+        "body": "Der Entwickler muss den Branch aktualisieren; die Konsole kann das nicht beheben."
+      },
+      "draft": {
+        "status": "Das ist ein Entwurf.",
+        "body": "Gemergt werden kann, sobald der Autor den PR als bereit markiert."
+      },
+      "fork": {
+        "status": "Dieser PR kommt aus einem Fork.",
+        "body": "Solche PRs werden nur auf GitHub gemergt."
+      },
+      "merged": {
+        "status": "Dieser PR ist bereits gemergt."
+      },
+      "closed": {
+        "status": "Dieser PR wurde ohne Merge geschlossen."
+      },
+      "reason": {
+        "qa-none": "Das Testen ist noch nicht erfolgt. Das Team startet es selbst.",
+        "qa-changes": "Beim Testen wurden Probleme gefunden. Der Entwickler behebt sie, dann wird der PR erneut getestet.",
+        "qa-older": "Eine frühere Version hat das Testen bestanden. Die neue wird automatisch erneut geprüft.",
+        "review-none": "Das Code-Review ist noch nicht erfolgt. Das Team startet es selbst.",
+        "review-changes": "Das Review hat Änderungen verlangt. Der Entwickler setzt sie um, dann wird erneut geprüft.",
+        "review-older": "Das Review hat eine frühere Version freigegeben. Die neue wird automatisch erneut geprüft.",
+        "security-none": "Eine Sicherheitsprüfung ist nötig: Der PR ändert Zugriffe oder Abhängigkeiten. Das Team startet sie selbst.",
+        "security-changes": "Die Sicherheitsprüfung hat Änderungen verlangt. Der Entwickler setzt sie um, dann wird sie wiederholt.",
+        "security-older": "Eine frühere Version hat die Sicherheitsprüfung bestanden. Die neue wird automatisch erneut geprüft.",
+        "ci-fail": "Die automatischen Prüfungen sind fehlgeschlagen. Der Entwickler behebt das; Details auf GitHub.",
+        "ci-pending": "Die automatischen Prüfungen laufen noch.",
+        "ci-unknown": "Das Ergebnis der automatischen Prüfungen ließ sich nicht lesen. Tippen Sie etwas später auf „Aktualisieren“.",
+        "no-item": "Dieser PR ist mit keiner Aufgabe verknüpft. Das Team muss eine angeben.",
+        "head-unknown": "GitHub hat noch nicht gemeldet, woher der Branch des PR kommt. Tippen Sie etwas später auf „Aktualisieren“.",
+        "other": "Es gibt noch einen Grund. Siehe Details für Entwickler."
+      },
+      "checks": {
+        "title": "Prüfungen",
+        "name": {
+          "QA": "Testen",
+          "REVIEW": "Code-Review",
+          "SECURITY": "Sicherheit",
+          "CI": "Automatische Prüfungen"
+        },
+        "status": {
+          "passed": "Bestanden",
+          "changes": "Änderungen nötig",
+          "older": "Frühere Version geprüft",
+          "waiting": "Noch nicht",
+          "not-needed": "Nicht nötig",
+          "failed": "Fehlgeschlagen",
+          "running": "Laufen",
+          "unknown": "Unbekannt"
+        }
       }
     }
   },

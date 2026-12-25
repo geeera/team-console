@@ -1,8 +1,6 @@
-/* #1106: one pull request's gate and verdicts, a page of the board's section. */
+/* #1106, #1556: one pull request, a page of the board's section; the readiness card pinned beside the rest on a Mac. */
 .pr-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
+  container: pr-section / inline-size;
   padding-bottom: var(--space-8);
 }
 
@@ -29,8 +27,7 @@
 }
 
 .pr-section__head {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   gap: var(--space-1);
 }
 
@@ -46,6 +43,15 @@
   overflow-wrap: anywhere;
 }
 
+.pr-section__title:focus {
+  outline: none;
+}
+
+.pr-section__title:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
 .pr-section__number,
 .pr-section__sha {
   font-family: var(--font-mono);
@@ -55,9 +61,125 @@
   color: var(--text-2);
 }
 
-.pr-section__meta,
+.pr-section__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.pr-section__meta p,
 .pr-section__note {
   margin: 0;
   color: var(--text-2);
   font-size: var(--fs-sm);
+}
+
+/* The bones of the header while the first read is on its way; still, under any motion setting. */
+.pr-section__bone {
+  display: block;
+  border-radius: var(--r-sm);
+  background: var(--bg-sunken);
+}
+
+.pr-section__bone--title {
+  width: 60%;
+  height: var(--fs-xl);
+}
+
+.pr-section__bone--meta {
+  width: 30%;
+  height: var(--fs-sm);
+}
+
+/* One column in DOM order (the card first); from --cq-split-min (960px) the card is pinned in a --pane-w column. */
+.pr-section__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.pr-section__aside,
+.pr-section__main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* --cq-split-min: custom properties cannot drive @container. */
+@container pr-section (min-width: 960px) {
+  .pr-section__layout {
+    grid-template-columns: minmax(0, 1fr) var(--pane-w);
+    column-gap: var(--space-8);
+    align-items: start;
+  }
+
+  .pr-section__aside {
+    grid-column: 2;
+    grid-row: 1;
+    position: sticky;
+    top: var(--space-4);
+    max-height: var(--tc-pinned-max-h, 100dvh);
+    overflow-y: auto;
+  }
+
+  .pr-section__main {
+    grid-column: 1;
+    grid-row: 1;
+  }
+}
+
+.pr-section__dev {
+  min-width: 0;
+  padding: var(--pad-card);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-surface);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.pr-section__dev summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--control-h);
+  font: var(--type-row-title);
+  cursor: pointer;
+  list-style: none;
+}
+
+.pr-section__dev summary::-webkit-details-marker {
+  display: none;
+}
+
+.pr-section__dev summary:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: var(--focus-offset);
+  border-radius: var(--r-sm);
+}
+
+.pr-section__chevron {
+  color: var(--text-2);
+  transition: transform var(--dur-fast) var(--ease-standard);
+}
+
+.pr-section__dev[open] .pr-section__chevron {
+  transform: rotate(180deg);
+}
+
+.pr-section__dev-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+}
+
+.pr-section__dev-body .pr-section__sha {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
 }

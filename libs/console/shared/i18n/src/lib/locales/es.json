@@ -4509,7 +4509,11 @@
         "open": "Abierto",
         "merged": "Fusionado",
         "closed": "Cerrado"
-      }
+      },
+      "into": "a {{base}}",
+      "checkedAt": "comprobado a las {{time}}",
+      "refresh": "Actualizar",
+      "devDetails": "Detalles para desarrolladores"
     },
     "switch": {
       "title": "Origen del gate",
@@ -4561,6 +4565,92 @@
         "forbidden": "Solo el propietario del proyecto puede cambiar el origen del gate.",
         "error": "No se pudo cambiar el origen del gate. Inténtelo de nuevo.",
         "offline": "Sin conexión. El origen del gate no cambió."
+      }
+    },
+    "readiness": {
+      "title": "¿Listo para fusionar?",
+      "loading": "Comprobando si está listo",
+      "chip": {
+        "ready": "Listo",
+        "not-ready": "No listo",
+        "ci-running": "Comprobaciones",
+        "unchecked": "Desconocido",
+        "conflict": "No listo",
+        "draft": "Borrador",
+        "fork": "Fork",
+        "merged": "Fusionado",
+        "closed": "Cerrado"
+      },
+      "ready": {
+        "status": "Se puede fusionar.",
+        "body": "Las comprobaciones pasaron y la revisión aprobó la última versión."
+      },
+      "not-ready": {
+        "status": "Aún no se puede fusionar.",
+        "body": "Qué falta:"
+      },
+      "ci-running": {
+        "status": "Se están ejecutando las comprobaciones automáticas.",
+        "body": "Suelen tardar 5–10 minutos. Lo actualizaremos solos.",
+        "over": "Pulse «Actualizar» para comprobar de nuevo."
+      },
+      "unchecked": {
+        "status": "No se pudo comprobar si está listo.",
+        "body": "GitHub no respondió o no se pudo leer la configuración del proyecto. No se puede fusionar hasta que la comprobación funcione."
+      },
+      "conflict": {
+        "status": "Este PR tiene conflictos con {{base}}.",
+        "body": "El desarrollador debe actualizar la rama; la consola no puede arreglarlo."
+      },
+      "draft": {
+        "status": "Es un borrador.",
+        "body": "Se podrá fusionar cuando el autor marque el PR como listo."
+      },
+      "fork": {
+        "status": "Este PR viene de un fork.",
+        "body": "Los PR de un fork solo se fusionan en GitHub."
+      },
+      "merged": {
+        "status": "Este PR ya está fusionado."
+      },
+      "closed": {
+        "status": "Este PR se cerró sin fusionar."
+      },
+      "reason": {
+        "qa-none": "Aún no se han hecho las pruebas. El equipo las iniciará.",
+        "qa-changes": "Las pruebas encontraron problemas. El desarrollador los corregirá y el PR se probará de nuevo.",
+        "qa-older": "Una versión anterior pasó las pruebas. La nueva se comprobará de nuevo automáticamente.",
+        "review-none": "Aún no se ha hecho la revisión de código. El equipo la iniciará.",
+        "review-changes": "La revisión pidió cambios. El desarrollador los hará y se revisará de nuevo.",
+        "review-older": "La revisión aprobó una versión anterior. La nueva se comprobará de nuevo automáticamente.",
+        "security-none": "Hace falta una revisión de seguridad: el PR cambia accesos o dependencias. El equipo la iniciará.",
+        "security-changes": "La revisión de seguridad pidió cambios. El desarrollador los hará y se repetirá.",
+        "security-older": "Una versión anterior pasó la revisión de seguridad. La nueva se comprobará de nuevo automáticamente.",
+        "ci-fail": "Las comprobaciones automáticas fallaron. El desarrollador lo corregirá; los detalles están en GitHub.",
+        "ci-pending": "Las comprobaciones automáticas siguen en curso.",
+        "ci-unknown": "No se pudo leer el resultado de las comprobaciones automáticas. Pulse «Actualizar» un poco más tarde.",
+        "no-item": "Este PR no está vinculado a ninguna tarea. El equipo debe indicar una.",
+        "head-unknown": "GitHub aún no ha indicado de dónde viene la rama del PR. Pulse «Actualizar» un poco más tarde.",
+        "other": "Hay otro motivo. Consulte los detalles para desarrolladores."
+      },
+      "checks": {
+        "title": "Comprobaciones",
+        "name": {
+          "QA": "Pruebas",
+          "REVIEW": "Revisión de código",
+          "SECURITY": "Seguridad",
+          "CI": "Comprobaciones automáticas"
+        },
+        "status": {
+          "passed": "Superado",
+          "changes": "Faltan cambios",
+          "older": "Versión anterior evaluada",
+          "waiting": "Aún no",
+          "not-needed": "No hace falta",
+          "failed": "Fallaron",
+          "running": "En curso",
+          "unknown": "Desconocido"
+        }
       }
     }
   },

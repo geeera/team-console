@@ -1,8 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import type { GateDto, VerdictShadowDto } from '@shared/contracts';
+import type { VerdictShadowDto } from '@shared/contracts';
 import { TranslocoPipe } from '@console/shared/i18n';
 import { Chip, TeamGlyph, type ChipTone } from '@console/shared/ui';
-import { GATE_ROLE_GLYPH, gateOutcomeOf, requirementRowsOf, type GateOutcome } from './gate.model';
+import {
+  GATE_ROLE_GLYPH,
+  gateOutcomeOf,
+  requirementRowsOf,
+  type GateAnswer,
+  type GateOutcome,
+} from './gate.model';
 
 const OUTCOME_TONE: Readonly<Record<GateOutcome, ChipTone>> = {
   passed: 'success',
@@ -24,7 +30,7 @@ const OUTCOME_TONE: Readonly<Record<GateOutcome, ChipTone>> = {
   host: { class: 'tc-gate-block' },
 })
 export class GateCard {
-  readonly gate = input.required<GateDto>();
+  readonly gate = input.required<GateAnswer>();
   /** The newest shadow compare of the pull request; shown only while GitHub's gate decides. */
   readonly shadow = input<VerdictShadowDto | null>(null);
 
