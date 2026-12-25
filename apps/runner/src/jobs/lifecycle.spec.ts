@@ -61,7 +61,7 @@ describe('job lifecycle', () => {
       sourceEnv: {
         PATH: process.env['PATH'],
         ANTHROPIC_API_KEY: sentinels.anthropicKey,
-        PT_REPO: 'geeera/team-console',
+        PT_TEAM_APP_ID: '1234567',
       },
       log: (line) => logs.push(line),
       now: () => new Date(),
@@ -391,7 +391,7 @@ describe('job lifecycle', () => {
     }
 
     it('a credential-shaped passthrough name', async () => {
-      expect(await refusedWith({ env: { passthrough: ['PT_REPO', 'ANTHROPIC_API_KEY'] } })).toBe(
+      expect(await refusedWith({ env: { passthrough: ['PT_TEAM_APP_ID', 'ANTHROPIC_API_KEY'] } })).toBe(
         'env-passthrough-refused',
       );
     });

@@ -20,8 +20,8 @@ const JOB_LANG = 'en_US.UTF-8';
 const JOB_TZ = 'UTC';
 
 /**
- * Passthrough names that could smuggle a credential in, hand the job the runner's ssh agent, or inject code into
- * the CLI's own process; each a refusal with `metrics.reason`.
+ * Passthrough names that could smuggle a credential in, hand the job the runner's ssh agent, inject code into the
+ * CLI's own process, or move where a job's tools trust, connect or report; each a refusal with `metrics.reason`.
  */
 export const REFUSED_PASSTHROUGH: readonly {
   readonly label: string;
@@ -42,6 +42,21 @@ export const REFUSED_PASSTHROUGH: readonly {
   { label: 'ANTHROPIC_*', test: (name) => name.startsWith('ANTHROPIC_') },
   { label: 'CLAUDE_*', test: (name) => name.startsWith('CLAUDE_') },
   { label: 'TC_*', test: (name) => name.startsWith('TC_') },
+  // Each of these redirects where a job's tools load code, trust certificates or send requests (#1567).
+  { label: 'PYTHON*', test: (name) => name.startsWith('PYTHON') },
+  { label: '*_PROXY', test: (name) => name.endsWith('_PROXY') },
+  { label: 'SSL_CERT_*', test: (name) => name.startsWith('SSL_CERT_') },
+  { label: 'REQUESTS_CA_BUNDLE', test: (name) => name === 'REQUESTS_CA_BUNDLE' },
+  { label: 'CURL_CA_BUNDLE', test: (name) => name === 'CURL_CA_BUNDLE' },
+  { label: 'NODE_EXTRA_CA_CERTS', test: (name) => name === 'NODE_EXTRA_CA_CERTS' },
+  // The job's git and gh settings are the runner's to choose, never a passthrough's.
+  { label: 'GIT_*', test: (name) => name.startsWith('GIT_') },
+  { label: 'GH_*', test: (name) => name.startsWith('GH_') },
+  // Where the plugin's scripts send their requests and notifications: fixed by the job, not the runner's environment.
+  { label: 'PT_GITHUB_API', test: (name) => name === 'PT_GITHUB_API' },
+  { label: 'PT_REPO', test: (name) => name === 'PT_REPO' },
+  { label: 'PT_NTFY_SERVER', test: (name) => name === 'PT_NTFY_SERVER' },
+  { label: 'PT_NTFY_TOPIC', test: (name) => name === 'PT_NTFY_TOPIC' },
 ];
 
 /**
