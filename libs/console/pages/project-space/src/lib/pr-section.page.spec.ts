@@ -11,7 +11,7 @@ import {
 } from '@console/entities/gate';
 import { ProjectsStore } from '@console/entities/project';
 import { provideConsoleI18n } from '@console/shared/i18n';
-import type { PullRequestDto, VerdictListDto } from '@shared/contracts';
+import type { PullRequestDto, PullRequestSummaryDto, VerdictListDto } from '@shared/contracts';
 import { BehaviorSubject } from 'rxjs';
 import { PrSectionPage } from './pr-section.page';
 
@@ -88,6 +88,20 @@ class FakeGateApi {
     const answer = deferred<GateResult<GateAnswer>>();
     this.gateCalls.push({ number, fresh, answer });
     return answer.promise;
+  }
+
+  /** #1556 slice 2: each summary read answers this, at once; `failed` is a read that did not succeed. */
+  summaryAnswer: string | null | 'failed' = 'Доска открывается быстрее.';
+  readonly summaryCalls: number[] = [];
+
+  pullRequestSummary(_slug: string, number: number): Promise<GateResult<PullRequestSummaryDto>> {
+    this.summaryCalls.push(number);
+    const answer = this.summaryAnswer;
+    return Promise.resolve(
+      answer === 'failed'
+        ? { ok: false, failure: { kind: 'error', slug: null } }
+        : { ok: true, value: { number, text: answer, truncated: false } },
+    );
   }
 
   verdicts(_slug: string, number: number): Promise<GateResult<VerdictListDto>> {
@@ -229,6 +243,54 @@ describe('PrSectionPage reads (#1556)', () => {
     await answerFresh(READY);
     expect(status(root)).toBe('Можно слить.');
     expect(api.gateCalls).toHaveLength(3);
+  });
+
+  describe('the author’s summary (#1556 slice 2)', () => {
+    const summaryOf = (root: HTMLElement): string =>
+      root.querySelector('[data-testid="owner-summary"]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+    it('reads on load and on «Обновить», never on the CI poll', async () => {
+      const root = await render();
+      await answerAt(0, CI_RUNNING);
+      expect(summaryOf(root)).toContain('Доска открывается быстрее.');
+      expect(api.summaryCalls).toEqual([7]);
+      await settle(60_000);
+      await answerAt(1, CI_RUNNING);
+      expect(api.summaryCalls).toEqual([7]);
+      api.summaryAnswer = null;
+      await click(root, 'pr-refresh');
+      await answerFresh(READY);
+      expect(api.summaryCalls).toEqual([7, 7]);
+      expect(summaryOf(root)).toContain('Автор не описал изменения для вас.');
+    });
+
+    it('a failed summary read leaves the card as it is, and a failed gate read leaves the summary', async () => {
+      const root = await render();
+      await answerAt(0, READY);
+      api.summaryAnswer = 'failed';
+      await click(root, 'pr-refresh');
+      await answerFresh(READY);
+      expect(summaryOf(root)).toContain('Не удалось прочитать текст автора.');
+      expect(status(root)).toBe('Можно слить.');
+
+      api.summaryAnswer = 'Снова на месте.';
+      await click(root, 'owner-summary-retry');
+      expect(summaryOf(root)).toContain('Снова на месте.');
+      expect(api.gateCalls.filter((call) => call.fresh)).toHaveLength(1);
+
+      await click(root, 'pr-refresh');
+      await answerFresh('failed');
+      expect(status(root)).toBe('Не удалось проверить готовность.');
+      expect(summaryOf(root)).toContain('Снова на месте.');
+    });
+
+    it('a summary of the previous PR never lands on the next one', async () => {
+      const root = await render();
+      params.next(convertToParamMap({ number: '8' }));
+      await settle();
+      expect(api.summaryCalls).toEqual([7, 8]);
+      expect(summaryOf(root)).toContain('Доска открывается быстрее.');
+    });
   });
 
   it('names the gate’s base, not the mirror’s, once the gate has answered', async () => {
