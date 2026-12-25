@@ -118,7 +118,10 @@ export type {
   AccountResumeOutcome,
   AccountStopActor,
   AccountStopOutcome,
+  AccountStopHistoryRecord,
   AccountStopRecord,
+  HeldProjectRecord,
+  StoppedJobDetailRecord,
 } from './lib/accounts/account-stops.repo';
 export type {
   AccountLimitPolicy,

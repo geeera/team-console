@@ -75,6 +75,9 @@ shown as such, and the month's spend reads "at least".
 - A step the stop cancelled still counts towards the run's 20 steps, a safety limit: a run stopped on its last step ends
   there and is started again by the owner.
 - `GET /api/v1/accounts/:id/stop` lists beforehand what will start: queued jobs, runs, waiting PM messages.
+  A run is judged as the resume's own wake judges it. The same read lists each cancelled job with what is known of it, and
+  the projects whose claude.ai sessions the console cannot stop, with the newest one it started: one started just as the
+  stop landed shows there too.
 
 ## Rights
 
