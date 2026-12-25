@@ -1,4 +1,5 @@
 import type { GateCiDto, GateDto, GateMissingCode } from '@shared/contracts';
+import { sha256Hex } from '@worker/core';
 import type { ProjectRow } from '@worker/db';
 import {
   coded,
@@ -103,7 +104,7 @@ async function allPages<T>(
 
 /**
  * `GET …/prs/:number/gate` for a project still on GitHub Issues (#1556): the pull request read live by repository
- * id, then (cached 60 s per project, PR and that head) the judgement of `@worker/gate` over `project.yml` at the base
+ * id, then (cached 60 s per project, PR, head and base) the judgement of `@worker/gate` over `project.yml` at the base
  * commit, the reviews, the link records, the changed files and the head's CI. A VCS failure of the repository or the
  * pull request itself is the route's problem; every later failure is a reason in the answer, never a pass.
  */
@@ -115,16 +116,18 @@ export async function judgeGitHubPullRequest(request: GitHubGateRequest): Promis
   const ref: RepoRef = { provider: 'github', owner: repo.owner, name: repo.name, externalId: String(repoId) };
   // The registered repository by id: a name that now answers another repository is refused before any read.
   await vcs.repository(ref);
-  // Read live before the cache, so a push (a new head) is never answered from it.
+  // Read live before the cache, so a push (a new head) or a retarget (another base) is never answered from it.
   const pull = await vcs.pullRequests.detail(ref, number);
   if (pull === null) {
     return { kind: 'not-found' };
   }
+  // Hashed: a branch name holds characters a key part refuses.
+  const base = await sha256Hex(pull.baseRef);
   const key = readCacheKey({
     environment: env.ENVIRONMENT,
     slug: project.slug,
     epoch: project.cache_epoch,
-    type: `gate-${String(number)}-${pull.headSha}`,
+    type: `gate-${String(number)}-${pull.headSha}-${base}`,
   });
   const live = new LiveJudgement(vcs, ref, pull, repoId, request, async () => {
     if (!connection.auth.hasAppBotLogin()) {

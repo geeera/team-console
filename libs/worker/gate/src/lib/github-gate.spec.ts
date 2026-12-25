@@ -121,7 +121,7 @@ describe('counted reviewers (S1.3)', () => {
   });
 
   it('keeps only other apps’ bots', () => {
-    expect(countedReviewers(['geeera', BOT, 'team-console-test[bot]'], NONE)).toEqual({
+    expect(countedReviewers(['geeera', BOT, 'team-console-test[bot]', 'GitHub-Actions[bot]'], NONE)).toEqual({
       ok: true,
       logins: [BOT],
     });

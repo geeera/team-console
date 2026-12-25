@@ -22,7 +22,7 @@ one row of ADR 0013's permission table (who merges), which needs the owner's ans
 - Whatever cannot be read is «не удалось проверить», never ready.
 - The answer gains `mergeable`, `draft`, `judged_at`, machine codes for every reason, and `merge_blockers`
   (`off`, `no-permission`, `hold`, `in-flight`, `paused`, `on-github`), so the page explains itself before the click and never parses English.
-- Page reads may be 60 s old, keyed by project, PR and head. A merge never uses that cache.
+- Page reads may be 60 s old, keyed by project, PR, head and base. A merge never uses that cache.
 
 ## 2. Merge route
 
