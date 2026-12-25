@@ -1,5 +1,5 @@
 import type { TeamGates } from '@shared/contracts';
-import { composeGate, judgeGate, linkedItemReasons, type GateInput } from './compose';
+import { composeGate, judgeGate, linkedItemReasons, type GateFacts, type GateInput } from './compose';
 import { coded } from './reasons';
 
 // The console's own inputs on top of the golden port (pr-gate.json pins the rest).
@@ -7,7 +7,7 @@ import { coded } from './reasons';
 const GATES: TeamGates = { qa: 'always', reviewer: 'code', code_paths: ['apps/**'], max_rework_rounds: 1 };
 const APPROVED = { verdict: 'APPROVED', current: true, at: '2026-12-02T10:00:00Z' } as const;
 
-function input(overrides: Partial<GateInput> = {}): GateInput {
+function input(overrides: Partial<GateFacts> & { readonly gates?: TeamGates } = {}): GateInput {
   return {
     number: 7,
     base: 'dev',

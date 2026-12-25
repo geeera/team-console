@@ -65,6 +65,13 @@ describe('isGateDto', () => {
     security_reasons: [],
     source: 'console',
     gate_source: 'github',
+    mergeable: 'unknown',
+    draft: false,
+    judged_at: '2026-12-02T10:00:00.000Z',
+    base_sha: null,
+    missing_codes: ['review-none'],
+    security_codes: [],
+    merge_blockers: ['off'],
   };
 
   it('accepts the route’s answer, a refused judgement (why null) included', () => {

@@ -38,7 +38,7 @@ export interface JudgedGate {
   readonly securityCodes: GateSecurityCode[];
 }
 
-interface GateFacts {
+export interface GateFacts {
   readonly number: number;
   readonly base: string;
   readonly headSha: string;
