@@ -61,6 +61,11 @@ export function runnerGitEnv(source: Readonly<Record<string, string | undefined>
   return { ...env, GIT_TERMINAL_PROMPT: '0', LC_ALL: 'C' };
 }
 
+/** The env a job's git would see: the runner's PATH and the job's fresh HOME, nothing else of the runner's. */
+export function jobGitEnvOf(runnerEnv: Readonly<Record<string, string>>, home: string): Record<string, string> {
+  return { PATH: runnerEnv['PATH'] ?? '/usr/bin:/bin', HOME: home, GIT_TERMINAL_PROMPT: '0', LC_ALL: 'C' };
+}
+
 /**
  * The runner's git env with a read token for `upstream` (#669: an Actions run's `github.token`, the
  * `config.vcs.readToken` seam): an `http.<origin>/.extraheader` passed through git's own env config

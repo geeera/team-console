@@ -467,6 +467,34 @@ describe('runCheck', () => {
       expect(unprepared.calls).toEqual(['preflight', 'prepare']);
     });
 
+    it('a host git whose config a job’s launch would refuse is host-not-ready, before claude runs (#1613)', async () => {
+      const bin = join(home, 'fake-bin');
+      await mkdir(bin);
+      // A git that lists a shipped file whatever its env says: the keys reach the local log, the value nowhere.
+      await writeFile(
+        join(bin, 'git'),
+        [
+          '#!/bin/sh',
+          'case " $* " in',
+          '  *" init "*) exit 0 ;;',
+          "  *\" --list \"*) printf 'unknown\\000file:/dev/gitconfig\\000credential.helper\\nosxkeychain\\000'; exit 0 ;;",
+          'esac',
+          'exit 1',
+          '',
+        ].join('\n'),
+        { mode: 0o755 },
+      );
+      const backend = fakeBackend('none', home, { stdout: '2.1.3 (Claude Code)\n' });
+      const report = await runCheck(CHECK, depsFor(backend, {}, { sourceEnv: { PATH: `${bin}:/usr/bin:/bin` } }));
+      expect(report?.reason).toBe('host-not-ready');
+      expect(backend.calls).toEqual(['preflight', 'prepare', 'cleanup']);
+      expect(client.checksFinished).toEqual([
+        { checkId: CHECK_ID, input: { result: 'failed', reason: 'host-not-ready', durationMs: 840 } },
+      ]);
+      expect(logs.join('\n')).toContain('credential.helper (foreign credential helper, unknown)');
+      expect(logs.join('\n')).not.toContain('osxkeychain');
+    });
+
     it('ENOENT at spawn is claude-not-executable, and cleanup still runs', async () => {
       const backend = fakeBackend('none', home, {
         launchError: new CommandNotExecutableError('/opt/tc/bin/claude cannot be executed (ENOENT)'),
