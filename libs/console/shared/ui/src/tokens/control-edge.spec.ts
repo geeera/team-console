@@ -41,3 +41,28 @@ describe('kit text controls', () => {
     },
   );
 });
+
+// #1642: controls.css draws the focused edge of every text input, so no input keeps a glow of its own.
+describe('the focus of text inputs', () => {
+  const read = (file: string) => readFileSync(join(LIB, file), 'utf8');
+
+  it.each([
+    ['number-input/number-input.html', 'tc-number-input__group'],
+    ['search-field/search-field.ts', 'tc-search-field__group'],
+    ['time-field/time-field.ts', 'tc-time-field__input'],
+    ['date-picker/date-picker.html', 'tc-date-picker__input'],
+    ['sheet/confirm-dialog.ts', 'tc-confirm__input'],
+  ])('%s puts the shared edge on %s', (file, box) => {
+    expect(read(file)).toContain(`class="${box} tc-field-edge"`);
+  });
+
+  it('a select field has the shared edge and a chip keeps its ring', () => {
+    expect(read('select/select.html')).toContain('[class.tc-field-edge]="!isChip()"');
+  });
+
+  it.each(CONTROL_BOXES)('%s draws no focus of its own for %s', (file) => {
+    expect(read(file)).not.toMatch(/box-shadow:[^;]*var\(--focus\)/);
+    // The red edge of an invalid input is one rule in controls.css too, so no component can miss it.
+    expect(read(file)).not.toMatch(/--field-focus-edge:/);
+  });
+});

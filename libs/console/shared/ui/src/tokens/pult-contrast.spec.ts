@@ -126,10 +126,18 @@ describe.each(SCHEMES)('«Пульт» skin — contrast in %s', (_scheme, token
   )('--%s holds 3:1 on --%s', (edge, on) => {
     expect(contrast(hex(tokens, edge), hex(tokens, on))).toBeGreaterThanOrEqual(3);
   });
+
+  it('a focused input’s edge differs from the resting one by 3:1 (#1642)', () => {
+    expect(contrast(hex(tokens, 'text'), hex(tokens, 'control-edge'))).toBeGreaterThanOrEqual(3);
+  });
 });
 
 // The Monitor (#1180) is ink in every skin: `tc-night` text over its ground and its surface.
 describe('Monitor — contrast on the ink screen', () => {
+  it('a focused input’s edge differs from the resting one by 3:1 (#1642)', () => {
+    expect(contrast(hex(root, 'night-text'), hex(root, 'night-border-strong'))).toBeGreaterThanOrEqual(3);
+  });
+
   const MONITOR_TEXTS = ['night-text', 'night-text-2', ...ROLES.map((role) => `night-${role}`)];
   it.each(MONITOR_TEXTS.flatMap((text) => ['night-bg', 'night-surface'].map((on) => [text, on] as const)))(
     '--%s reads at 4.5:1 on --%s',
@@ -199,6 +207,10 @@ describe.each([
   ['«Пульт» night', skinTokens('night')],
 ] as const)('tc-night inside %s', (_page, page) => {
   const night: Tokens = { ...page, ...declared('.tc-night') };
+
+  it.each(FILLS)('--%s reads at 4.5:1 on its soft fill --%s', (text, fill) => {
+    expect(contrast(hex(night, text), hex(night, fill))).toBeGreaterThanOrEqual(4.5);
+  });
 
   it.each([
     ['accent-contrast', 'accent'],

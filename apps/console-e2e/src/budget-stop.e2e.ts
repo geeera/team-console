@@ -9,6 +9,7 @@ import {
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { seedSessionMember, signIn } from './support/session-owners';
+import { tokenColorOf } from './support/skin';
 import { apiClient, seed, type Stack } from './support/stack';
 import { switchToConsoleTracker } from './support/tracker-seed';
 import { fetchRoute, forwarded } from './support/route-body';
@@ -239,6 +240,9 @@ test('Raise budget states the overshoot bound and saves a budget above the spend
 
     // The current budget is not above the spend: the field says why and Save stays off.
     await expect(field).toHaveAttribute('aria-invalid', 'true');
+    // Focus thickens the edge and keeps it red (#1642).
+    await field.focus();
+    await expect(field).toHaveCSS('outline-color', await tokenColorOf(page, 'var(--danger-text)'));
     await expect(dialog.getByRole('button', { name: ru('budget.raise.confirm') })).toBeDisabled();
 
     await field.fill('25');

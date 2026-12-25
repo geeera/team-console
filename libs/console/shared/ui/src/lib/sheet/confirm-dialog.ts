@@ -170,7 +170,7 @@ let nextFieldId = 0;
           />
         } @else {
           <input
-            class="tc-confirm__input"
+            class="tc-confirm__input tc-field-edge"
             autocomplete="off"
             enterkeyhint="done"
             type="text"

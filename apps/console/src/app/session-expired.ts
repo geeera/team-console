@@ -13,7 +13,7 @@ import { Button, StateBlock } from '@console/shared/ui';
 /**
  * What the app shows instead of its screens once Cloudflare Access wants a new login (#284): every API call would
  * fail, so the screens' own "something went wrong" states would only mislead. One button, a full-page sign-in.
- * Under «Пульт» (#1182) it is a centred panel on the instrument grid; Paper Desk keeps the plain block. The panel is
+ * Under «Пульт» (#1182) it is a centred panel on the plain page; Paper Desk keeps the plain block. The panel is
  * drawn from the skin's surface tokens, not the Monitor: this screen is eager (once Access has expired, lazy chunks
  * fail to load), and the Monitor would sit in the initial bundle for this one screen (#1260).
  */
@@ -57,7 +57,7 @@ import { Button, StateBlock } from '@console/shared/ui';
       max-inline-size: 100%;
     }
 
-    /* A solid surface over the grid, so the text sits on a colour axe can measure (#146). */
+    /* A solid surface, so the text sits on a colour axe can measure (#146). */
     :host-context([data-skin='pult']) .tc-session-expired__panel {
       padding: var(--space-5) var(--space-6);
       border: var(--border-w) solid var(--border-strong);
