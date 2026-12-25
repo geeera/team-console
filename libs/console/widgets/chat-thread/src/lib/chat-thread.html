@@ -71,6 +71,10 @@
       [pause]="pause()"
       (retry)="store.wakePm()"
     />
+    @if (store.wake()?.pluginUpdate) {
+    <!-- #1553: the runner held the PM's actions back for an old plugin; the cure is the owner's update. -->
+    <p class="thread__notice" data-testid="chat-plugin-update">{{ 'chat.pluginUpdate' | transloco }}</p>
+    }
     <div #end class="thread__end" aria-hidden="true"></div>
     }
   </div>

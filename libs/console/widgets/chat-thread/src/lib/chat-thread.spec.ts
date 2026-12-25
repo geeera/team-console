@@ -202,6 +202,27 @@ describe('ChatThread', () => {
     expect(root.querySelector('[data-testid="chat-suggestions"]')).toBeNull();
   });
 
+  it('says once, under the wake line, that updating the team’s plugin brings the chat’s actions back (#1553)', async () => {
+    const { root, settle } = await render();
+    http
+      .expectOne((r) => r.url === CHAT)
+      .flush({ messages: [pmMessageFixture(), ownerMessageFixture()], nextCursor: null });
+    http.expectOne(STATUS).flush(chatStatusFixture({ pluginUpdate: true }));
+    await settle();
+    expect(root.querySelectorAll('[data-testid="chat-plugin-update"]')).toHaveLength(1);
+    expect(root.querySelector('[data-testid="chat-plugin-update"]')?.textContent).toContain(
+      'Обновите плагин команды',
+    );
+  });
+
+  it('says nothing of the plugin while the status does not ask for it', async () => {
+    const { root, settle } = await render();
+    http.expectOne((r) => r.url === CHAT).flush({ messages: [pmMessageFixture()], nextCursor: null });
+    http.expectOne(STATUS).flush(chatStatusFixture({ pluginUpdate: false }));
+    await settle();
+    expect(root.querySelector('[data-testid="chat-plugin-update"]')).toBeNull();
+  });
+
   it('carries a PM reply’s card under it; the owner taps it, a member reads it without buttons (#1553)', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-11-30T10:45:00.000Z'));

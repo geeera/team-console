@@ -95,6 +95,10 @@
         "edit": "{{key}} ändern",
         "plan": "{{key}} verschieben",
         "note": "Notiz zu {{key}}",
+        "start": "das Team starten",
+        "stop": "das Team stoppen",
+        "pause": "das Team pausieren",
+        "resume": "das Team fortsetzen",
         "unknown": "Aktion „{{kind}}“"
       },
       "subject": "„{{title}}“"
@@ -122,6 +126,10 @@
         "edit": "{{key}} ändern",
         "plan": "{{key}} verschieben",
         "note": "Notiz zu {{key}}",
+        "start": "Team starten",
+        "stop": "Team nach dem aktuellen Schritt stoppen",
+        "pause": "Team pausieren",
+        "resume": "Team fortsetzen",
         "unknown": "Aktion „{{kind}}“"
       },
       "yes": {
@@ -129,6 +137,10 @@
         "edit": "Ja, {{key}} ändern",
         "plan": "Ja, {{key}} verschieben",
         "note": "Ja, Notiz hinzufügen",
+        "start": "Ja, Team starten",
+        "stop": "Ja, Team stoppen",
+        "pause": "Ja, pausieren",
+        "resume": "Ja, fortsetzen",
         "unknown": "Ja, „{{kind}}“ ausführen"
       },
       "no": "Nein, lieber nicht",
@@ -189,8 +201,27 @@
         "proposedChip": "Nichts ändert sich, bis Sie bestätigen. Ein „ok“ im Nachrichtenfeld bestätigt diese Karte."
       },
       "chipMark": "· „ok“ im Feld",
-      "useField": "Mit „ok“ im Nachrichtenfeld antworten"
-    }
+      "useField": "Mit „ok“ im Nachrichtenfeld antworten",
+      "runLink": "Team-Lauf"
+    },
+    "command": {
+      "refused": {
+        "start-off": "Das Starten aus dem Chat ist vorerst ausgeschaltet. Starten Sie das Team mit „Team starten“ auf dem Board.",
+        "not-console-tracker": "Nur Projekte auf dem Tracker der Konsole nehmen Team-Befehle aus dem Chat an. Öffnen Sie das Board und nutzen Sie die Schaltflächen dort.",
+        "team-paused": "Das Team ist pausiert. Setzen Sie es zuerst fort – schreiben Sie „resume“.",
+        "run-active": "Das Team arbeitet bereits. Den Verlauf sehen Sie auf der Seite „Team-Lauf“.",
+        "run-stopping": "Das Team stoppt bereits nach seinem aktuellen Schritt. Warten Sie, bis es fertig ist.",
+        "run-idle": "Das Team arbeitet gerade nicht; es gibt nichts zu stoppen.",
+        "team-already-paused": "Das Team ist bereits pausiert.",
+        "team-not-paused": "Das Team ist nicht pausiert; es gibt nichts fortzusetzen.",
+        "no-runner": "Noch kein Runner bedient dieses Projekt. Verbinden Sie einen unter Einstellungen › Runner.",
+        "runner-offline": "Der Runner des Projekts ist gerade offline oder pausiert. Starten Sie ihn und versuchen Sie es erneut.",
+        "access-source-hosted": "Dieses Projekt läuft über GitHub Actions mit einem Abo und kann so nicht gestartet werden. Prüfen Sie Einstellungen › Team.",
+        "job-exists": "Das Team wurde bereits mit „Jetzt ausführen“ gestartet. Warten Sie, bis es fertig ist.",
+        "budget-stop": "Das Monatsbudget hat das Team gestoppt. Nur die Konsole kann diese Pause aufheben – auf dem Board oder unter „Ihre Entscheidung“."
+      }
+    },
+    "pluginUpdate": "Der PM kann gerade nur antworten: Das Team-Plugin in diesem Projekt ist veraltet, daher lässt die Konsole den PM aus dem Chat nichts ändern. Aktualisieren Sie das Team-Plugin, dann gibt es die Chat-Aktionen wieder."
   },
   "notFound": {
     "projectTitle": "Projekt nicht gefunden",

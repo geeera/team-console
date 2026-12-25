@@ -276,6 +276,26 @@ describe('ChatStore', () => {
     stop();
   });
 
+  it('holds why an owner’s command word ran nothing, by message, until the thread is left (#1553 slice 3)', async () => {
+    const store = setup();
+    const stop = store.watch('team-console');
+    await vi.advanceTimersByTimeAsync(0);
+    const message = ownerMessageFixture({ body: 'стоп' });
+    api.sends.push(
+      ok({
+        message,
+        status: chatStatusFixture(),
+        commandRefused: { kind: 'run.stop', reason: 'run-idle' },
+      }),
+    );
+    await store.send('стоп', KEY);
+    expect(store.commandRefusalOf(message.id)).toEqual({ kind: 'run.stop', reason: 'run-idle' });
+    expect(store.commandRefusalOf(CHAT_FIXTURE_IDS.third)).toBeNull();
+    stop();
+    store.watch('other-project')();
+    expect(store.commandRefusalOf(message.id)).toBeNull();
+  });
+
   it('keeps two failed sends in the order they were written', async () => {
     const store = setup();
     const stop = store.watch('team-console');

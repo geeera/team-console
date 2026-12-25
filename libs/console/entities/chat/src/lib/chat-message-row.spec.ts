@@ -1,16 +1,24 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideConsoleI18n } from '@console/shared/i18n';
+import type { ChatCommandRefusedDto } from '@shared/contracts';
 import { ChatMessageRow, type ChatMessageView, type ChatSendState } from './chat-message-row';
 import { ownerMessageFixture, pmMessageFixture } from './chat.fixture';
 
 @Component({
   imports: [ChatMessageRow],
-  template: `<tc-chat-message [message]="message()" [state]="state()" (retry)="retried = retried + 1" />`,
+  template: `<tc-chat-message
+    [message]="message()"
+    [state]="state()"
+    [commandRefused]="refused()"
+    (retry)="retried = retried + 1"
+    ><i data-testid="projected">card</i></tc-chat-message
+  >`,
 })
 class Host {
   readonly message = signal<ChatMessageView>(pmMessageFixture());
   readonly state = signal<ChatSendState>('sent');
+  readonly refused = signal<ChatCommandRefusedDto | null>(null);
   retried = 0;
 }
 
@@ -74,5 +82,26 @@ describe('ChatMessageRow', () => {
     expect(retry.textContent).toContain('Повторить');
     retry.click();
     expect(fixture.componentInstance.retried).toBe(1);
+  });
+
+  it('says under the owner’s command why it ran nothing, in the console’s words (#1553 slice 3)', async () => {
+    const { root } = await render((host) => {
+      host.message.set(ownerMessageFixture({ body: 'запускай' }));
+      host.refused.set({ kind: 'run.start', reason: 'start-off' });
+    });
+    const line = root.querySelector('[data-testid="chat-command-refused"]') as HTMLElement;
+    expect(line.getAttribute('data-reason')).toBe('start-off');
+    expect(line.textContent?.trim()).toBe(
+      'Запуск из чата пока выключен. Запустите команду кнопкой «Запустить команду» на «Доске».',
+    );
+  });
+
+  it('shows no refusal line without one, and projects a card under either author', async () => {
+    const owner = await render((host) => host.message.set(ownerMessageFixture()));
+    expect(owner.root.querySelector('[data-testid="chat-command-refused"]')).toBeNull();
+    expect(owner.root.querySelector('[data-testid="projected"]')?.textContent).toBe('card');
+    TestBed.resetTestingModule();
+    const pm = await render();
+    expect(pm.root.querySelector('[data-testid="projected"]')?.textContent).toBe('card');
   });
 });

@@ -5,6 +5,7 @@ import {
   chatActionStateAt,
   chatActionTitleOf,
   chatActionYesOf,
+  isChatRunCard,
   isLongChatActionText,
   chatActionChipSubjectOf,
   CHAT_CHIP_SUBJECT_CHARS,
@@ -114,10 +115,15 @@ describe('chat action cards, pure parts', () => {
       params: { key: '' },
     });
     expect(chatActionChipOf(edit)).toEqual({ key: 'chat.chip.do.edit', params: { key: 'TC-12' } });
-    expect(chatActionTitleOf(chatActionFixture({ kind: 'run.start' }))).toEqual({
+    expect(chatActionTitleOf(chatActionFixture({ kind: 'run.cancel' }))).toEqual({
       key: 'chat.action.title.unknown',
-      params: { kind: 'run.start' },
+      params: { kind: 'run.cancel' },
     });
+    // #1553 slice 3: the run and team kinds have their own words and link to the run page.
+    expect(chatActionTitleOf(chatActionFixture({ kind: 'run.start' })).key).toBe('chat.action.title.start');
+    expect(chatActionChipOf(chatActionFixture({ kind: 'team.resume' })).key).toBe('chat.chip.do.resume');
+    expect(isChatRunCard(chatActionFixture({ kind: 'run.stop' }))).toBe(true);
+    expect(isChatRunCard(chatActionFixture())).toBe(false);
   });
 
   it('folds a PM text that is long by characters or by lines', () => {

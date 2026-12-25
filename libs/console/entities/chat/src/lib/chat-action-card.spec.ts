@@ -415,4 +415,22 @@ describe('ChatActionCard', () => {
     expect(edit.q('chat-action-yes')?.textContent?.trim()).toBe('Да, перенести TC-12');
     expect(edit.q('chat-action-link')?.getAttribute('href')).toBe('/p/team-console/t/12');
   });
+
+  it('words a run card and links it to the run page, never to an item (#1553 slice 3)', async () => {
+    const { q } = await render((host) =>
+      host.action.set(
+        chatActionFixture({ kind: 'team.pause', target: {}, change: {}, text: null, link: null }),
+      ),
+    );
+    expect(q('chat-action-title')?.textContent?.trim()).toBe('Поставить команду на паузу');
+    expect(q('chat-action-yes')?.textContent?.trim()).toBe('Да, поставить на паузу');
+    expect(q('chat-action-run-link')?.getAttribute('href')).toBe('/p/team-console/run');
+    expect(q('chat-action-run-link')?.textContent?.trim()).toBe('Запуск команды');
+    expect(q('chat-action-link')).toBeNull();
+  });
+
+  it('gives an item card no run link', async () => {
+    const { q } = await render();
+    expect(q('chat-action-run-link')).toBeNull();
+  });
 });
