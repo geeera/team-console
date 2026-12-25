@@ -37,6 +37,36 @@ describe('GateApi', () => {
     http.verify();
   });
 
+  it('asks past the cache with ?fresh=1 when told, and reads an unknown code as unknown (#1556)', async () => {
+    const { api, http } = setup();
+    const gate = api.gate('a/b', 7, true);
+    http
+      .expectOne({ method: 'GET', url: `${P}/prs/7/gate?fresh=1` })
+      .flush(gateFixture({ missing: ['x'], missing_codes: ['brand-new' as 'qa-none'] }));
+    const answer = await gate;
+    expect(answer.ok && answer.value.missing_codes).toEqual(['unknown']);
+
+    const pr = api.pullRequest('a/b', 7, true);
+    http.expectOne({ method: 'GET', url: `${P}/prs/7?fresh=1` }).flush({});
+    expect(await pr).toEqual({ ok: false, failure: { kind: 'error', slug: null } });
+    http.verify();
+  });
+
+  it('takes an older gate answer without the #1556 fields for a failed read, never a pass', async () => {
+    const { api, http } = setup();
+    const {
+      mergeable: _m,
+      draft: _d,
+      judged_at: _j,
+      missing_codes: _c,
+      ...older
+    } = gateFixture({ passed: true });
+    const gate = api.gate('a/b', 7);
+    http.expectOne(`${P}/prs/7/gate`).flush(older);
+    expect(await gate).toEqual({ ok: false, failure: { kind: 'error', slug: null } });
+    http.verify();
+  });
+
   it('reads the switch’s status and sends exactly {gateSource} to switch it', async () => {
     const { api, http } = setup();
     const status = api.status('a/b');

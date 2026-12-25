@@ -1,0 +1,150 @@
+/* #1556 slice 1: the readiness card, as the visual pass draws it (docs/design/1556-pr-page, README decision 1). */
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.tc-readiness__frame {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--pad-card);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-surface);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.tc-readiness__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.tc-readiness__title {
+  margin: 0;
+}
+
+.tc-readiness__status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tc-readiness__reasons {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-body);
+}
+
+/* The dot repeats "missing"; the sentence says it. */
+.tc-readiness__reasons li {
+  display: grid;
+  grid-template-columns: var(--dot-size) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.tc-readiness__reasons li::before {
+  content: '';
+  width: var(--dot-size);
+  height: var(--dot-size);
+  border-radius: var(--r-round);
+  background: var(--warning-text);
+  translate: 0 calc(var(--dot-size) * -0.5);
+}
+
+.tc-readiness__checks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.tc-readiness__checks h3 {
+  margin: 0;
+}
+
+.tc-readiness__check-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.tc-readiness__check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-body);
+}
+
+.tc-readiness__check dt {
+  color: var(--text);
+}
+
+.tc-readiness__check dd {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--text-2);
+}
+
+.tc-readiness__check[data-status='passed'] tc-icon {
+  color: var(--success-text);
+}
+
+.tc-readiness__check:is([data-status='changes'], [data-status='failed']) tc-icon {
+  color: var(--danger-text);
+}
+
+.tc-readiness__check:is(
+    [data-status='waiting'],
+    [data-status='older'],
+    [data-status='running'],
+    [data-status='unconfirmed']
+  )
+  tc-icon {
+  color: var(--warning-text);
+}
+
+.tc-readiness__action {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Still bones: a skeleton that does not shimmer, under any motion setting. */
+.tc-readiness__skeleton {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.tc-readiness__bone {
+  display: block;
+  height: var(--fs-sm);
+  border-radius: var(--r-sm);
+  background: var(--skeleton);
+}
+
+.tc-readiness__bone--title {
+  width: 60%;
+  height: var(--fs-xl);
+}
+
+.tc-readiness__bone--short {
+  width: 80%;
+}

@@ -4510,7 +4510,11 @@
         "open": "Otwarty",
         "merged": "Scalony",
         "closed": "Zamknięty"
-      }
+      },
+      "into": "do {{base}}",
+      "checkedAt": "sprawdzono o {{time}}",
+      "refresh": "Odśwież",
+      "devDetails": "Szczegóły dla programistów"
     },
     "switch": {
       "title": "Źródło gate",
@@ -4563,6 +4567,98 @@
         "error": "Nie udało się przełączyć źródła gate. Spróbuj ponownie.",
         "offline": "Brak połączenia. Źródło gate nie zostało zmienione."
       }
+    },
+    "readiness": {
+      "title": "Gotowość do scalenia",
+      "loading": "Sprawdzamy gotowość",
+      "chip": {
+        "ready": "Gotowy",
+        "not-ready": "Niegotowy",
+        "ci-running": "Testy",
+        "unchecked": "Nieznane",
+        "conflict": "Niegotowy",
+        "draft": "Szkic",
+        "fork": "Fork",
+        "merged": "Scalony",
+        "closed": "Zamknięty"
+      },
+      "ready": {
+        "status": "Można scalić.",
+        "body": "Sprawdzenia przeszły, a recenzja zatwierdziła najnowszą wersję."
+      },
+      "not-ready": {
+        "status": "Jeszcze nie można scalić.",
+        "body": "Czego brakuje:"
+      },
+      "ci-running": {
+        "status": "Trwają automatyczne testy.",
+        "body": "Zwykle 5–10 minut. Odświeżymy sami.",
+        "over": "Naciśnij „Odśwież”, aby sprawdzić ponownie."
+      },
+      "unchecked": {
+        "status": "Nie udało się sprawdzić gotowości.",
+        "body": "GitHub nie odpowiedział albo nie udało się odczytać ustawień projektu. Dopóki sprawdzenie nie przejdzie, nie można scalić."
+      },
+      "conflict": {
+        "status": "Ten PR ma konflikt z {{base}}.",
+        "body": "Programista musi zaktualizować gałąź; w konsoli nie da się tego naprawić."
+      },
+      "draft": {
+        "status": "To jest szkic.",
+        "body": "Scalić można, gdy autor oznaczy PR jako gotowy."
+      },
+      "fork": {
+        "status": "Ten PR pochodzi z forka.",
+        "body": "Takie PR scala się tylko w GitHub."
+      },
+      "merged": {
+        "status": "Ten PR jest już scalony."
+      },
+      "closed": {
+        "status": "Ten PR zamknięto bez scalenia."
+      },
+      "reason": {
+        "qa-none": "Testy jeszcze się nie odbyły. Zespół uruchomi je sam.",
+        "qa-changes": "Testy wykryły problemy. Programista je poprawi, potem PR zostanie przetestowany ponownie.",
+        "qa-older": "Testy przeszła poprzednia wersja. Nowa zostanie sprawdzona ponownie automatycznie.",
+        "review-none": "Recenzja kodu jeszcze się nie odbyła. Zespół uruchomi ją sam.",
+        "review-changes": "Recenzja poprosiła o zmiany. Programista je wprowadzi, potem recenzja spojrzy ponownie.",
+        "review-older": "Recenzja zatwierdziła poprzednią wersję. Nowa zostanie sprawdzona ponownie automatycznie.",
+        "security-none": "Potrzebna jest kontrola bezpieczeństwa: PR zmienia dostępy lub zależności. Zespół uruchomi ją sam.",
+        "security-changes": "Kontrola bezpieczeństwa poprosiła o zmiany. Programista je wprowadzi, potem zostanie powtórzona.",
+        "security-older": "Kontrolę bezpieczeństwa przeszła poprzednia wersja. Nowa zostanie sprawdzona ponownie automatycznie.",
+        "ci-fail": "Automatyczne testy nie przeszły. Programista to poprawi; szczegóły w GitHub.",
+        "ci-pending": "Automatyczne testy jeszcze trwają.",
+        "ci-unknown": "Nie udało się odczytać wyniku automatycznych testów. Naciśnij „Odśwież” nieco później.",
+        "no-item": "Ten PR nie jest powiązany z żadnym zadaniem. Zespół musi je wskazać.",
+        "head-unknown": "GitHub jeszcze nie podał, skąd pochodzi gałąź PR. Naciśnij „Odśwież” nieco później.",
+        "qa-unchecked": "Nie można potwierdzić wyniku testów. Zespół opublikuje go ponownie.",
+        "review-unchecked": "Nie można potwierdzić wyniku recenzji kodu. Zespół opublikuje go ponownie.",
+        "security-unchecked": "Nie można potwierdzić wyniku kontroli bezpieczeństwa. Zespół opublikuje go ponownie.",
+        "other": "Jest jeszcze jeden powód. Szczegóły w sekcji dla programistów.",
+        "other-alone": "Coś jeszcze stoi na przeszkodzie. Szczegóły w sekcji dla programistów."
+      },
+      "checks": {
+        "title": "Sprawdzenia",
+        "name": {
+          "QA": "Testy",
+          "REVIEW": "Recenzja kodu",
+          "SECURITY": "Bezpieczeństwo",
+          "CI": "Automatyczne testy"
+        },
+        "status": {
+          "passed": "Zaliczone",
+          "changes": "Potrzebne zmiany",
+          "older": "Oceniono poprzednią wersję",
+          "waiting": "Jeszcze nie",
+          "not-needed": "Niepotrzebne",
+          "failed": "Nie przeszły",
+          "running": "Trwają",
+          "unknown": "Nieznane",
+          "unconfirmed": "Nie można potwierdzić"
+        }
+      },
+      "reasonsChanged": "Lista tego, czego brakuje, się zmieniła."
     }
   },
   "schedule": {

@@ -1,5 +1,10 @@
 import {
   SPRINT_CI_STATES,
+  isGateJudge,
+  isGateMergeable,
+  isGateMergeBlocker,
+  isGateMissingCode,
+  isGateSecurityCode,
   isGateSource,
   isReviewJobRole,
   isVerdictDto,
@@ -16,6 +21,8 @@ import {
   type VerdictListDto,
   type VerdictShadowDto,
 } from '@shared/contracts';
+
+import type { GateAnswer, KnownCode } from './gate.model';
 
 /*
  * The console's guards of the gate reads (#1106). They live here, in the lazy chunks that read the gate, not in
@@ -99,21 +106,45 @@ function isStringList(value: unknown): value is readonly string[] {
 }
 
 /**
- * The fields the console renders; `policy` is passed through unchecked beyond being an object or `null`, since the
- * console shows none of it.
+ * The gate's answer as it arrives (#1556): its machine codes are any strings here, so a code a newer API added is let
+ * through and read as `unknown` by `gateAnswerOf`, instead of failing the whole read.
  */
-export function isGateDto(value: unknown): value is GateDto {
+export type GateWireDto = Omit<
+  GateDto,
+  'missing_codes' | 'security_codes' | 'merge_blockers' | 'source' | 'mergeable'
+> & {
+  readonly source: string;
+  readonly mergeable: string;
+  readonly missing_codes: readonly string[];
+  readonly security_codes: readonly string[];
+  readonly merge_blockers: readonly string[];
+};
+
+/** A short machine word; a value a newer API added is read by `gateAnswerOf`, never shown. */
+const isWord = (value: unknown): value is string =>
+  typeof value === 'string' && /^[a-z][a-z-]{0,31}$/.test(value);
+
+/** One code per entry, in the same order: a list of another length cannot be matched to its reasons. */
+const isCodeListFor = (codes: unknown, entries: readonly string[]): codes is readonly string[] =>
+  isStringList(codes) && codes.length === entries.length;
+
+/**
+ * The fields the console renders; `policy` is passed through unchecked beyond being an object or `null`, since the
+ * console shows none of it. The #1556 fields are required: an answer without them (an older API) is a failed read,
+ * never one the readiness card could take for ready.
+ */
+export function isGateDto(value: unknown): value is GateWireDto {
   if (!isRecord(value)) {
     return false;
   }
-  const { verdicts, why, ci } = value;
+  const { verdicts, why, ci, missing } = value;
   return (
     typeof value['passed'] === 'boolean' &&
     Array.isArray(value['required']) &&
     value['required'].every(isGateRole) &&
     isRecord(verdicts) &&
     Object.entries(verdicts).every(([role, verdict]) => isGateRole(role) && isGateVerdictDto(verdict)) &&
-    isStringList(value['missing']) &&
+    isStringList(missing) &&
     (why === null ||
       (isRecord(why) &&
         GATE_ROLES.every((role) => {
@@ -130,9 +161,34 @@ export function isGateDto(value: unknown): value is GateDto {
     typeof value['base'] === 'string' &&
     typeof value['head_sha'] === 'string' &&
     isStringList(value['security_reasons']) &&
-    (value['source'] === 'console' || value['source'] === 'github') &&
-    isGateSource(value['gate_source'])
+    isWord(value['source']) &&
+    isGateSource(value['gate_source']) &&
+    isWord(value['mergeable']) &&
+    typeof value['draft'] === 'boolean' &&
+    isTimestamp(value['judged_at']) &&
+    (value['base_sha'] === null ||
+      (typeof value['base_sha'] === 'string' && GIT_SHA.test(value['base_sha']))) &&
+    isCodeListFor(value['missing_codes'], missing) &&
+    isCodeListFor(value['security_codes'], value['security_reasons']) &&
+    isStringList(value['merge_blockers'])
   );
+}
+
+const knownOr =
+  <T extends string>(isKnown: (value: unknown) => value is T) =>
+  (code: string): KnownCode<T> =>
+    isKnown(code) ? code : 'unknown';
+
+/** The checked answer with every code this console does not know turned into `unknown`. */
+export function gateAnswerOf(wire: GateWireDto): GateAnswer {
+  return {
+    ...wire,
+    source: isGateJudge(wire.source) ? wire.source : 'unknown',
+    mergeable: isGateMergeable(wire.mergeable) ? wire.mergeable : 'unrecognized',
+    missing_codes: wire.missing_codes.map(knownOr(isGateMissingCode)),
+    security_codes: wire.security_codes.map(knownOr(isGateSecurityCode)),
+    merge_blockers: wire.merge_blockers.map(knownOr(isGateMergeBlocker)),
+  };
 }
 
 const PULL_REQUEST_STATES: readonly PullRequestStateDto[] = ['open', 'closed', 'merged'];
