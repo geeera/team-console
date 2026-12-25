@@ -254,6 +254,9 @@ describe('user backend', () => {
       registry: new JobRegistry(),
       forwarder: {
         forwardForProject: async () => ({ status: 200, headers: {}, body: Buffer.from('{}') }),
+        forwardFile: async () => {
+          throw new Error('no file is read here');
+        },
         forwardForRunnerJob: async () => ({ status: 200, headers: {}, body: Buffer.from('{}') }),
       },
       notice: async () => undefined,

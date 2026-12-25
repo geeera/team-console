@@ -645,6 +645,27 @@ describe('who reads a file (F1, F2)', () => {
     }
     const content = (slug: string, id: string) => `${P}/${slug}/attachments/${id}/content`;
 
+    it('reads a file on the runner’s own path (#1616) exactly as on the project path', async () => {
+      const w = await world();
+      const dev = await claimJobOf(w.owner, w.slug, 'slot-dev');
+      const read = async (path: string) => {
+        const response = await sendAsJob(dev.runner, dev.jobToken, 'GET', path, undefined, {
+          headers: { [RUNNER_PROXY_HEADER]: RUNNER_PROXY_STREAM, Range: 'bytes=2-9' },
+        });
+        const names = ['content-type', 'content-length', 'content-range', 'content-disposition'];
+        return {
+          status: response.status,
+          headers: names.map((name) => response.headers.get(name)),
+          bytes: [...new Uint8Array(await response.arrayBuffer())],
+        };
+      };
+      const direct = await read(content(w.slug, w.onItem.id));
+      expect(direct).toMatchObject({ status: 206, bytes: [...pngOf().slice(2, 10)] });
+      expect(
+        await read(`/api/v1/runner/jobs/${dev.jobId}/project/attachments/${w.onItem.id}/content`),
+      ).toEqual(direct);
+    });
+
     // #1577 (F21, F8): the reader rule over HTTP for the two runners it refuses, not only in the repo's spec.
     it('reads nothing on a runner of another account (a grant, ADR 0013 decision 9, simulated)', async () => {
       const w = await world();

@@ -1,12 +1,16 @@
 import { chmod, rm } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { dirname } from 'node:path';
+import { pipeline } from 'node:stream/promises';
 import { problemTypeOf } from '@shared/contracts';
 import { redactedJsonBody } from '../client/redact';
 import {
   ConsoleRedirectedError,
+  FILE_IDLE_TIMEOUT_MS,
+  FileReadStopped,
   type ForwardRequest,
   type ForwardResponse,
+  type ForwardStream,
   type JobCredential,
 } from '../client/runner-client';
 import { ensurePrivateDir, pathExists } from '../config/private-files';
@@ -31,6 +35,8 @@ export const PROXY_BODY_MAX_BYTES = 256 * 1024;
 export const SIGN_VERDICT_BODY_MAX_BYTES = 4096;
 /** `sun_path` holds 104 bytes on macOS (108 on Linux), the terminating NUL included. */
 export const SOCKET_PATH_MAX_BYTES = 103;
+/** Files a job may have open at once: each holds a connection to the console, and a job reads them one by one. */
+export const JOB_FILE_STREAMS_MAX = 4;
 const REQUEST_TIMEOUT_MS = 60_000;
 const BEARER = /^Bearer[ ]+(\S+)$/;
 /** Request headers a job may send on; the credentials are the runner's to add. */
@@ -41,6 +47,8 @@ const FORWARDED_REQUEST_HEADERS = [
   'if-match',
   'if-none-match',
 ] as const;
+/** What a file read may send on: nothing else means anything there. */
+const FORWARDED_FILE_REQUEST_HEADERS = ['accept', 'range'] as const;
 
 export type ProxyNoticeReason =
   | ProxyRefusal
@@ -51,7 +59,8 @@ export type ProxyNoticeReason =
   | 'body-too-large'
   | 'body-not-json'
   | 'limits-runner-only'
-  | 'console-redirected';
+  | 'console-redirected'
+  | 'file-streams-limit';
 
 export interface ProxyNotice {
   readonly proxy: 'refused';
@@ -65,6 +74,7 @@ export interface ProxyNotice {
 export interface ProxyForwarder {
   forwardForProject(job: JobCredential, request: ForwardRequest): Promise<ForwardResponse>;
   forwardForRunnerJob(request: ForwardRequest): Promise<ForwardResponse>;
+  forwardFile(job: JobCredential, request: ForwardRequest): Promise<ForwardStream>;
 }
 
 export interface JobSocketOptions {
@@ -79,6 +89,8 @@ export interface JobSocketOptions {
   /** The socket file's mode; 0600 (the runner's user only) unless a backend opens it to its job user. */
   readonly socketMode?: number | undefined;
   readonly maxBodyBytes?: number;
+  /** How long a job may leave a file's bytes unread before the socket drops the call. */
+  readonly fileIdleTimeoutMs?: number;
   /**
    * The key agent's settings (#1104): without them `/ops/sign-verdict` answers 503 `role-key-unavailable`. Whether
    * this job may sign at all is the registry's entry, never this option.
@@ -105,6 +117,12 @@ function sendProblem(response: ServerResponse, status: number, slug: string, tit
   response.end(body);
 }
 
+/** The job's end closed before the file did; the pipeline reports either end's error, or both as one. */
+const isJobGone = (error: unknown): boolean =>
+  (error instanceof AggregateError && error.errors.every(isJobGone)) ||
+  error instanceof FileReadStopped ||
+  (error instanceof Error && 'code' in error && error.code === 'ERR_STREAM_PREMATURE_CLOSE');
+
 function titleOf(status: number, reason: ProxyNoticeReason): string {
   if (reason === 'console-redirected') {
     return 'The console address answered with a redirect to a sign-in page, so the call did not reach the console';
@@ -130,9 +148,9 @@ async function readBody(request: IncomingMessage, maxBytes: number): Promise<Buf
   return Buffer.concat(chunks);
 }
 
-function forwardedHeadersOf(request: IncomingMessage): Record<string, string> {
+function forwardedHeadersOf(request: IncomingMessage, names: readonly string[]): Record<string, string> {
   const headers: Record<string, string> = {};
-  for (const name of FORWARDED_REQUEST_HEADERS) {
+  for (const name of names) {
     const value = request.headers[name];
     if (typeof value === 'string') {
       headers[name] = value;
@@ -216,6 +234,7 @@ export async function startJobSocket(options: JobSocketOptions): Promise<JobSock
     throw new Error(`${socketPath} already exists`);
   }
   const maxBodyBytes = options.maxBodyBytes ?? PROXY_BODY_MAX_BYTES;
+  let openFiles = 0;
 
   const refuse = async (
     response: ServerResponse,
@@ -236,6 +255,20 @@ export async function startJobSocket(options: JobSocketOptions): Promise<JobSock
     } catch (error: unknown) {
       options.onError(error);
     }
+  };
+
+  /** The console gave no answer to pass on: a redirect is named, since the job can say what to open (#1616). */
+  const unanswered = async (
+    response: ServerResponse,
+    method: string,
+    pathClass: PathClass,
+    error: unknown,
+  ): Promise<void> => {
+    options.onError(error);
+    if (error instanceof ConsoleRedirectedError) {
+      return refuse(response, method, pathClass, 502, 'console-redirected');
+    }
+    sendProblem(response, 502, 'console-unreachable', 'Bad Gateway');
   };
 
   /** `/ops/sign-verdict`: never forwarded, never logged; the answer is the signed payload or one refusal slug. */
@@ -281,6 +314,42 @@ export async function startJobSocket(options: JobSocketOptions): Promise<JobSock
     options.onSigned?.(job.id, { role: outcome.role, roleKeyId: outcome.answer.roleKeyId });
   };
 
+  /** An attached file (#1555): passed on as it arrives, both ends timed, and cut off if either fails midway. */
+  const streamFile = async (
+    request: IncomingMessage,
+    response: ServerResponse,
+    pathAndQuery: string,
+    bearer: string,
+  ): Promise<void> => {
+    let answer: ForwardStream;
+    try {
+      answer = await forwarder.forwardFile(
+        { id: job.id, token: bearer },
+        {
+          method: 'GET',
+          pathAndQuery,
+          headers: forwardedHeadersOf(request, FORWARDED_FILE_REQUEST_HEADERS),
+          body: null,
+        },
+      );
+    } catch (error: unknown) {
+      return unanswered(response, 'GET', 'project', error);
+    }
+    // Before the pipeline: a job gone by now, or one that stops reading, must not keep the console's stream open.
+    response.once('close', () => answer.cancel());
+    response.setTimeout(options.fileIdleTimeoutMs ?? FILE_IDLE_TIMEOUT_MS, () => response.destroy());
+    response.writeHead(answer.status, answer.headers);
+    try {
+      await pipeline(answer.body, response);
+    } catch (error: unknown) {
+      if (!isJobGone(error)) {
+        throw error;
+      }
+    } finally {
+      answer.cancel();
+    }
+  };
+
   const handle = async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
     const method = request.method ?? 'GET';
     const target = request.url ?? '';
@@ -309,6 +378,19 @@ export async function startJobSocket(options: JobSocketOptions): Promise<JobSock
       return signOp(request, response, method, bearer);
     }
 
+    if (route.kind === 'file') {
+      if (openFiles >= JOB_FILE_STREAMS_MAX) {
+        response.setHeader('Retry-After', '1');
+        return refuse(response, method, 'project', 429, 'file-streams-limit');
+      }
+      openFiles += 1;
+      try {
+        return await streamFile(request, response, route.pathAndQuery, bearer);
+      } finally {
+        openFiles -= 1;
+      }
+    }
+
     let raw: Buffer;
     try {
       raw = await readBody(request, maxBodyBytes);
@@ -331,7 +413,7 @@ export async function startJobSocket(options: JobSocketOptions): Promise<JobSock
     const forwarded: ForwardRequest = {
       method,
       pathAndQuery: route.pathAndQuery,
-      headers: forwardedHeadersOf(request),
+      headers: forwardedHeadersOf(request, FORWARDED_REQUEST_HEADERS),
       // A job's own beat extends the lease and nothing else: the watch report is the runner's to write (#1320), and
       // the console cannot tell a forwarded beat from the runner's, so the job's body never reaches it.
       body: isJobHeartbeat(route) ? null : body,
@@ -343,12 +425,7 @@ export async function startJobSocket(options: JobSocketOptions): Promise<JobSock
           ? await forwarder.forwardForProject({ id: job.id, token: bearer }, forwarded)
           : await forwarder.forwardForRunnerJob(forwarded);
     } catch (error: unknown) {
-      options.onError(error);
-      if (error instanceof ConsoleRedirectedError) {
-        return refuse(response, method, route.kind, 502, 'console-redirected');
-      }
-      sendProblem(response, 502, 'console-unreachable', 'Bad Gateway');
-      return;
+      return unanswered(response, method, route.kind, error);
     }
     response.writeHead(answer.status, { ...answer.headers, 'Content-Length': answer.body.length });
     response.end(answer.body);
