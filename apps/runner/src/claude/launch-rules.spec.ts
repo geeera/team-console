@@ -121,7 +121,7 @@ describe('claudeLaunchArgv with tools and edits (#1567)', () => {
   });
 
   it('refuses tools or edits on a session that names no commands', () => {
-    const { allowedCommands: _omitted, ...unconfined } = confined;
+    const unconfined = { prompt: 'P', model: 'm', settingsPath: '/s.json' };
     expect(() => claudeLaunchArgv({ ...unconfined, tools: ['Bash'] })).toThrow(RangeError);
     expect(() => claudeLaunchArgv({ ...unconfined, edits: ['./**'] })).toThrow(RangeError);
   });

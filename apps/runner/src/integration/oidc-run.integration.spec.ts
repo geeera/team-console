@@ -470,10 +470,13 @@ describe('integration: run-once --oidc against the local stack', () => {
     ]);
     const done = await readBack(jobId);
     show('template', done.job, done.events);
+    // The built bundle runs with the runner's own launch controls, which read the host's managed folder and launch no
+    // slot-dev job (#1567): the exchange, the supervision and the finish are what this test is about, so the refusal is
+    // the finish it reads back.
     expect(done.job).toMatchObject({
-      state: 'finished',
+      state: 'failed',
       dispatch: 'actions',
-      result: { summary: 'Done: nothing to do' },
+      result: { summary: 'Launch refused: the runner does not run slot-dev jobs: the kind is not supported' },
     });
     expect(tokens.audiences.at(-1)).toBe(AUDIENCE);
     if (process.platform === 'linux') {

@@ -175,7 +175,8 @@ describe('assertCliFloor', () => {
   });
 
   it('refuses on a backend that cannot run the probe', async () => {
-    const { launchCheck: _none, ...backend } = probeBackend({});
+    const { kind, preflight, prepare, launch, kill, cleanup } = probeBackend({});
+    const backend: IsolationBackend = { kind, preflight, prepare, launch, kill, cleanup };
     const refusal = await refusalOf(assertCliFloor(probe(backend), '2.1.325'));
     expect(refusal.message).toContain("the user backend cannot read the CLI's version");
   });

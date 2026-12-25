@@ -589,8 +589,32 @@ commands its skill uses (`chat unanswered|thread|progress`, `chat reply --body-f
 built-in read-only commands inside its clone, and has only the Bash
 and Read tools (`--tools Bash,Read`): no subagents, no web, no messages to other sessions, no schedules. It loads no user settings either
 (`--setting-sources ''`), because a permission rule there would add to that list. The job's `--settings` file (effort,
-prompt caching) and the managed settings still apply. Every other kind starts without a permission mode, so a CLI with no rules in
-that user's `~/.claude/settings.json` refuses its Bash commands ("This command requires approval").
+prompt caching) and the managed settings still apply.
+
+**Which kinds a runner starts (#1567).** Only a kind with a command list starts; today that is `chat`. `orchestrate`,
+`review`, `task` and `design-revision` are refused with `kind-not-run` ("not enabled in this runner release") until a
+release gives them a list; `slot-pm`, `slot-dev`, `slot-qa`, `burn`, `kickoff`, `audit`, `import` and `digest` are
+refused as not supported. The refusal comes before a mirror, clone or sandbox is made. A kind's list may also name its
+tools and the clone-relative paths its write tools may change (`Edit(./…)`); both are compiled into the runner.
+
+Before every session of a kind with a list, fresh, resumed or restarted, the runner checks:
+
+- **The Claude CLI version.** It runs `<toolchain.claude> --version` as the job will (same command, PATH, user and
+  sandbox) and starts only on 2.1.325 or later, the version the lists were checked on and the image pins. An older,
+  unreadable or silent CLI is `claude-version-refused`, naming the found and the needed version. `self-check` shows the
+  same line (`claude version`).
+- **The host's managed settings.** Every managed source the CLI reads must be absent or exactly the runner's
+  `managed-settings.json` (hooks off, no auto-update): `managed-settings.json`, an empty or absent `managed-settings.d/`
+  and no `managed-mcp.json` in `/Library/Application Support/ClaudeCode` (macOS) or `/etc/claude-code` (Linux), and on
+  macOS no `com.anthropic.claudecode` configuration profile in `/Library/Managed Preferences` (device or per user).
+  Anything else is `managed-settings-refused`: managed rules apply to every job and outrank its list. The `container`
+  backend's CLI reads the image's folder, which the Dockerfile pins, so the host's is not judged there.
+- **The clone's plugin**, for a kind that names a minimum: `.claude/product-team/MANIFEST.json` `version` must be that
+  release or later (`plugin-too-old`). No kind names one yet.
+
+What the plugin relies on of a job (pinned by `jobs/plugin-contract.spec.ts`): `<runner home>/jobs/<job id>/{home,tmp,
+clone,sock}`, the socket at `sock/tc.sock`, `TC_API_URL=http://tc/api/v1`, and chat's commands spelled relative to the
+clone, the session's working directory.
 
 **Git config allow-list (#645, #694).** Besides planted hooks, the runner refuses a mirror or clone that has an
 `objects/info/alternates` file, or whose effective config (every scope except `system`, read with the job's `HOME`)
@@ -833,6 +857,15 @@ the right step 3 for its version, each step one copyable block. The steps below 
 4. Run the manual check below again.
 
 ### Upgrade notes: check these before you update
+
+- **To the release with #1567: only `chat` jobs start.** Every other kind finishes `failed` with `kind-not-run`
+  until a later release gives it a command list. A `chat` job needs Claude Code 2.1.325 or later as the job user finds
+  it (`self-check` shows it) and a host whose managed settings are only the runner's: on the `user` backend that is the
+  installer's file; on `none`, no managed settings at all, or exactly the runner's file. `env.passthrough` now also
+  refuses `PYTHON*`, `*_PROXY`, `SSL_CERT_*`, `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE`, `NODE_EXTRA_CA_CERTS`, `GIT_*`,
+  `GH_*`, `PT_GITHUB_API`, `PT_REPO`, `PT_NTFY_SERVER` and `PT_NTFY_TOPIC` (the job's tools must not be pointed at
+  another endpoint or trust store by the runner's environment); remove them from `config.json`, or every job is refused.
+  `PT_TEAM_APP_*` and `PT_REVIEW_APP_*` still pass.
 
 - **From a release without node to 0.2.0 or later** (#634 PR 5, `user` backend installed with 0.1.0). The old
   LaunchDaemon names Homebrew's node (`/opt/homebrew/opt/node/bin/node`, or a Cellar path), which the login user can

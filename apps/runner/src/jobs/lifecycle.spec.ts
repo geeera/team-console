@@ -598,6 +598,8 @@ describe('job lifecycle', () => {
       'preflight',
       `claim 1 ${declared}`,
       `prepare ${JOB_ID}`,
+      // The job's CLI-floor probe (#1567), through the same check launch, before its session.
+      'launchCheck',
       'launch',
       `cleanup ${JOB_ID}`,
       'preflight',
@@ -611,10 +613,10 @@ describe('job lifecycle', () => {
     expect(client.checksFinished).toEqual([
       {
         checkId: CHECK_ID,
-        input: { result: 'passed', claudeVersion: '2.1.3', durationMs: expect.any(Number) },
+        input: { result: 'passed', claudeVersion: '2.1.325', durationMs: expect.any(Number) },
       },
     ]);
-    expect(logs.some((line) => line.startsWith(`check ${CHECK_ID} smoke: passed (claude 2.1.3, `))).toBe(
+    expect(logs.some((line) => line.startsWith(`check ${CHECK_ID} smoke: passed (claude 2.1.325, `))).toBe(
       true,
     );
   }, 30_000);

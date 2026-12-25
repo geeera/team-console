@@ -157,7 +157,7 @@ describe('integration: Start → orchestrate step → cancel stops a running job
     const stepLines = linesOf(step.events);
     // The process got its own id beside its token, and no subagent tool.
     expect(stepLines.find((line) => line.startsWith('env: '))?.split(/[ ,]/)).toContain('TC_JOB_ID');
-    expect(stepLines).toContain('disallowed: Agent,Task');
+    expect(stepLines).toContain('disallowed: Agent,Task,WebFetch,WebSearch');
 
     // 3. The run goes on by itself (the finish woke the next step); Stop ends it so the queue is free.
     const stopped = await ownerPost('/orchestration/stop');
@@ -191,6 +191,7 @@ describe('integration: Start → orchestrate step → cancel stops a running job
       now: () => new Date(),
       shutdown: new AbortController().signal,
       timing: { heartbeatMs: 300, flushMs: 50 },
+      launchControls: specLaunchControls(home),
     });
 
     // 5. Once the CLI is running (its first line reached the console), the owner cancels the job.
