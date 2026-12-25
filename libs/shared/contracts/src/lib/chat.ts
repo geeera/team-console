@@ -3,7 +3,13 @@ import { isUlid } from './account';
 import { isNullable, isString, isTimestamp } from './guards';
 import { isJobState, isRunnerAvailability, type JobState, type RunnerAvailability } from './job';
 import { InputError, checked, isRecord, record, text, type InputCheck } from './tracker/inputs';
-import { isChatActionDto, type ChatActionDto, type ChatSendInput } from './chat-actions';
+import {
+  isChatActionDto,
+  isChatCommandRefusedDto,
+  type ChatActionDto,
+  type ChatCommandRefusedDto,
+  type ChatSendInput,
+} from './chat-actions';
 
 /**
  * The PM chat (#17, ADR 0011; migration 0053). A message is a `chat_messages` row written by the identity that owns
@@ -75,7 +81,8 @@ export function isChatMessageDto(value: unknown): value is ChatMessageDto {
     (value['authorKind'] === 'pm') === (value['jobId'] !== null) &&
     isString(value['body']) &&
     isTimestamp(value['createdAt']) &&
-    (value['action'] === undefined || isChatActionDto(value['action']))
+    (value['action'] === undefined || isChatActionDto(value['action'])) &&
+    (value['commandRefused'] === undefined || isChatCommandRefusedDto(value['commandRefused']))
   );
 }
 
@@ -219,8 +226,13 @@ export function isChatStatusDto(value: unknown): value is ChatStatusDto {
 export interface ChatSendDto {
   readonly message: ChatMessageDto;
   readonly status: ChatStatusDto;
-  /** The proposal this send confirmed and ran (`confirms`), as it is now. */
+  /**
+   * What the send ran, as it is now: the proposal it confirmed (`confirms`), or the owner's own command word's row
+   * (#1553 slice 3), which the message itself carries.
+   */
   readonly action?: ChatActionDto;
+  /** A command word that ran nothing, and why (#1553 slice 3); the message is stored all the same. */
+  readonly commandRefused?: ChatCommandRefusedDto;
 }
 
 export function isChatSendDto(value: unknown): value is ChatSendDto {
@@ -228,6 +240,7 @@ export function isChatSendDto(value: unknown): value is ChatSendDto {
     isRecord(value) &&
     isChatMessageDto(value['message']) &&
     isChatStatusDto(value['status']) &&
-    (value['action'] === undefined || isChatActionDto(value['action']))
+    (value['action'] === undefined || isChatActionDto(value['action'])) &&
+    (value['commandRefused'] === undefined || isChatCommandRefusedDto(value['commandRefused']))
   );
 }

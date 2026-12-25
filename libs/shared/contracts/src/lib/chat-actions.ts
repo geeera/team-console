@@ -28,8 +28,23 @@ import {
  * confirmation (a proposal) or is refused. Text here is data for the console and the tracker, never a prompt.
  */
 
+/**
+ * The run and team kinds (#1553 slice 3, ADR 0011 d.7): start a console run, stop it gracefully, pause and resume the
+ * team. Each runs only inside the owner's own request, through the code the console's buttons use. A hard stop, a
+ * waived month and lifting a budget stop are no chat kind at all: they stay with the console's own confirm (d.10).
+ */
+export const CHAT_RUN_KINDS = ['run.start', 'run.stop', 'team.pause', 'team.resume'] as const;
+export type ChatRunKind = (typeof CHAT_RUN_KINDS)[number];
+export const isChatRunKind = (value: unknown): value is ChatRunKind => isOneOf(CHAT_RUN_KINDS, value);
+
 /** The closed list of kinds this build knows. A kind nobody classified is console-confirm-only (`chatActionTierOf`). */
-export const CHAT_ACTION_KINDS = ['item.create', 'item.edit', 'item.plan', 'comment.note'] as const;
+export const CHAT_ACTION_KINDS = [
+  'item.create',
+  'item.edit',
+  'item.plan',
+  'comment.note',
+  ...CHAT_RUN_KINDS,
+] as const;
 export type ChatActionKind = (typeof CHAT_ACTION_KINDS)[number];
 export const isChatActionKind = (value: unknown): value is ChatActionKind =>
   isOneOf(CHAT_ACTION_KINDS, value);
@@ -47,6 +62,10 @@ const TIER_OF_KIND: Readonly<Record<ChatActionKind, ChatActionTier>> = {
   'item.edit': 'tier-a',
   'item.plan': 'tier-a',
   'comment.note': 'owner',
+  'run.start': 'owner',
+  'run.stop': 'owner',
+  'team.pause': 'owner',
+  'team.resume': 'owner',
 };
 
 /** The tier of `kind`; any kind this build does not classify is `console` (fail closed, d.10). */
@@ -91,7 +110,9 @@ export function chatNoteBodyOf(messageId: string, text: string): string {
  * The verbs that can order a Tier-A kind at once (d.8). Deliberately short: «уточни», «добавь», `update`, `change`,
  * `add` or `plan` also start questions and orders of another kind, so a message with one of them gets a card instead.
  */
-export const CHAT_WORK_WORDS: Readonly<Record<Exclude<ChatActionKind, 'comment.note'>, readonly string[]>> = {
+export const CHAT_WORK_WORDS: Readonly<
+  Record<Exclude<ChatActionKind, 'comment.note' | ChatRunKind>, readonly string[]>
+> = {
   'item.create': ['заведи', 'заведите', 'создай', 'создайте', 'create'],
   'item.edit': [
     'исправь',
@@ -334,7 +355,12 @@ export function workWordOf(
   action: ChatActionOrdered,
 ): string | null {
   const word = firstWordOf(body);
-  if (kind === 'comment.note' || word === null || !CHAT_WORK_WORDS[kind].includes(word)) {
+  if (
+    kind === 'comment.note' ||
+    isChatRunKind(kind) ||
+    word === null ||
+    !CHAT_WORK_WORDS[kind].includes(word)
+  ) {
     return null;
   }
   const text = normalisedChatText(body);
@@ -379,6 +405,75 @@ export function workWordOf(
   return isOrderEnd && isNamedEdit(action, editableMembersOf(field, word)) ? word : null;
 }
 
+/**
+ * The owner's command words (ADR 0011 d.9, the architect's list): a target-less word that runs its own kind from the
+ * owner's own send, with no proposal. Deliberately the list alone: «запусти команду», «поставь на паузу до завтра»
+ * and every other sentence go to the PM, who may only propose.
+ */
+export const CHAT_COMMAND_WORDS: Readonly<Record<ChatRunKind, readonly string[]>> = {
+  'run.start': ['запускай', 'старт', 'start'],
+  'run.stop': ['стоп', 'stop'],
+  'team.pause': ['пауза', 'pause'],
+  'team.resume': ['продолжай', 'resume'],
+};
+
+export interface ChatCommand {
+  readonly kind: ChatRunKind;
+  readonly word: string;
+}
+
+/**
+ * The command the owner's message is, or `null`: the WHOLE normalised body (invisible characters out, trimmed,
+ * lower-cased, a closing run of `.`, `!` or `…` off) must be one command word. «не запускай», «стоп, паузу не надо»,
+ * «старт?», a quote, a second line or a pasted text are messages for the PM.
+ */
+export function chatCommandOf(body: string): ChatCommand | null {
+  const word = normalisedChatText(body).replace(/[\s.!…]+$/u, '');
+  for (const kind of CHAT_RUN_KINDS) {
+    if (CHAT_COMMAND_WORDS[kind].includes(word)) {
+      return { kind, word };
+    }
+  }
+  return null;
+}
+
+/**
+ * Why a run or team command ran nothing, from the owner's word, a tap or a confirming send; the console words each one
+ * with what to do next. `not-console-tracker`: only a project on the console's tracker takes them (the buttons of a
+ * GitHub or cut-over project write the GitHub run log); `team-paused`, `run-active`, `run-stopping`, `run-idle`,
+ * `team-already-paused`, `team-not-paused`: the state does not allow it; `no-runner`: no runner may serve the project;
+ * `runner-offline`: one may, but none is online and unpaused now; `access-source-hosted`: a subscription project never
+ * runs on GitHub Actions; `job-exists`: an orchestrator job is already queued or running; `budget-stop`: the month's
+ * budget holds the team, which only the console's own «Resume this month» lifts (d.10).
+ */
+export const CHAT_COMMAND_REFUSALS = [
+  'not-console-tracker',
+  'team-paused',
+  'run-active',
+  'run-stopping',
+  'run-idle',
+  'team-already-paused',
+  'team-not-paused',
+  'no-runner',
+  'runner-offline',
+  'access-source-hosted',
+  'job-exists',
+  'budget-stop',
+] as const;
+export type ChatCommandRefusal = (typeof CHAT_COMMAND_REFUSALS)[number];
+export const isChatCommandRefusal = (value: unknown): value is ChatCommandRefusal =>
+  isOneOf(CHAT_COMMAND_REFUSALS, value);
+
+/** A command word the Worker judged and ran nothing for: the kind and why, for the line under the owner's message. */
+export interface ChatCommandRefusedDto {
+  readonly kind: ChatRunKind;
+  readonly reason: ChatCommandRefusal;
+}
+
+export function isChatCommandRefusedDto(value: unknown): value is ChatCommandRefusedDto {
+  return isRecord(value) && isChatRunKind(value['kind']) && isChatCommandRefusal(value['reason']);
+}
+
 /** Whether the whole body, trailing punctuation off, is a confirmation word: «да», never «да, но потом». */
 export function isChatConfirmBody(body: string): boolean {
   const word = normalisedChatText(body).replace(/[\s.!…]+$/u, '');
@@ -390,9 +485,15 @@ export interface ChatActionTarget {
   readonly item?: number;
 }
 
-/** What the target looked like when the PM read it: the item's version. Re-judged at execution (d.11). */
+/**
+ * What the target looked like when the PM read it, re-judged at execution (d.11): the item's version; for a run kind
+ * the run on (`run`, `null` when idle: `run.start` binds `null`, `run.stop` the run it stops); for a team kind when the
+ * pause began (`pausedAt`, `null` when not paused: `team.pause` binds `null`, `team.resume` the pause it lifts).
+ */
 export interface ChatActionBinding {
   readonly version?: number;
+  readonly run?: string | null;
+  readonly pausedAt?: string | null;
 }
 
 /** The text members (`title`, `body`): the PM's words, stored on the row, shown as plain text only. */
@@ -441,6 +542,38 @@ function itemTarget(value: unknown): ChatActionTarget {
 function versionBinding(value: unknown): ChatActionBinding {
   const binding = record(value, ['version']);
   return { version: positive('binding', binding['version']) };
+}
+
+const PAUSED_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
+
+/** A run kind's binding: exactly `{run}` or `{pausedAt}`, `null` for the idle or unpaused state the kind starts from. */
+function runBinding(kind: ChatRunKind, value: unknown): ChatActionBinding {
+  if (kind === 'run.start' || kind === 'run.stop') {
+    const run = record(value, ['run'])['run'];
+    if (kind === 'run.start' ? run !== null : !isUlid(run)) {
+      throw new InputError(
+        'binding',
+        kind === 'run.start'
+          ? 'binding.run is null: a start binds the idle team'
+          : 'binding.run is the run it stops',
+      );
+    }
+    return { run: run as string | null };
+  }
+  const pausedAt = record(value, ['pausedAt'])['pausedAt'];
+  const isValid =
+    kind === 'team.pause'
+      ? pausedAt === null
+      : typeof pausedAt === 'string' && PAUSED_AT.test(pausedAt) && Number.isFinite(Date.parse(pausedAt));
+  if (!isValid) {
+    throw new InputError(
+      'binding',
+      kind === 'team.pause'
+        ? 'binding.pausedAt is null: a pause binds the running team'
+        : 'binding.pausedAt is when the pause it lifts began',
+    );
+  }
+  return { pausedAt: pausedAt as string | null };
 }
 
 function empty(field: string, value: unknown): void {
@@ -605,6 +738,14 @@ export function checkChatActionInput(body: unknown): InputCheck<ChatActionInput>
           text: noteText(input['text']),
           change: {},
         };
+      case 'run.start':
+      case 'run.stop':
+      case 'team.pause':
+      case 'team.resume':
+        empty('target', input['target']);
+        absent('text', input['text']);
+        absent('change', input['change']);
+        return { ...common, target: {}, binding: runBinding(kind, input['binding']), text: null, change: {} };
     }
   });
 }
@@ -752,6 +893,7 @@ export const CHAT_ACTION_PROBLEMS = [
   'chat-action-console-only',
   'chat-action-conflict',
   'chat-confirm-word',
+  'chat-command-refused',
 ] as const;
 export type ChatActionProblem = (typeof CHAT_ACTION_PROBLEMS)[number];
 
