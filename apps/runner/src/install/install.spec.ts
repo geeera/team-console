@@ -478,6 +478,31 @@ describe('install --backend user: the layout update leaves', () => {
     await expect(planInstall(userOptions(), fakeHost())).resolves.toBeDefined();
   });
 
+  // #1613: an operator's root-made `git` link in the prefix (the first directory of the service's PATH).
+  it.each([
+    ['a flat prefix', (): FakeHost => fakeHost({ stats: { [`${PREFIX}/git`]: ROOT_LINK } })],
+    ['a prefix linked through current', (): FakeHost => layout({ [`${PREFIX}/git`]: ROOT_LINK })],
+  ])('installs over %s holding a root-made git link without judging, following or touching it', async (_, make) => {
+    const host = make();
+    const looked: string[] = [];
+    const { stat, realpath } = host;
+    const watched: FakeHost = {
+      ...host,
+      stat: async (path) => {
+        looked.push(path);
+        return await stat(path);
+      },
+      realpath: async (path) => {
+        looked.push(path);
+        return await realpath(path);
+      },
+    };
+    const plan = await runInstall(userOptions(true), watched, () => undefined);
+    expect(looked).not.toContain(`${PREFIX}/git`);
+    expect(plan.steps.every((step) => !('path' in step) || !step.path.startsWith(`${PREFIX}/git`))).toBe(true);
+    expect(host.applied).toEqual(plan.steps);
+  });
+
   it.each([
     ['owned by the login user', { uid: 501, mode: 0o755, kind: 'directory' }],
     ['writable by the group', { uid: 0, mode: 0o775, kind: 'directory' }],
