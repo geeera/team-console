@@ -1,8 +1,8 @@
-import { projectCostOf, runnerSpendOf } from './cost';
+import { runCostOf, runnerSpendOf } from './cost';
 
-describe('projectCostOf', () => {
+describe('runCostOf', () => {
   it('sums roles into a total and the build and check families', () => {
-    const cost = projectCostOf(
+    const cost = runCostOf(
       [
         { role: 'dev', usd: 6.1, jobs: 3, missing: 0, running: 0 },
         { role: 'dev-heavy', usd: 3, jobs: 1, missing: 0, running: 1 },
@@ -19,17 +19,19 @@ describe('projectCostOf', () => {
       running: 1,
       byFamily: { build: 9.1, check: 3.3 },
       pricing: 'api-estimate',
+      detail: null,
     });
   });
 
   it('reads an API-key project as money paid, and nothing as zero', () => {
-    expect(projectCostOf([], 'api_key')).toEqual({
+    expect(runCostOf([], 'api_key')).toEqual({
       usd: 0,
       jobs: 0,
       missing: 0,
       running: 0,
       byFamily: { build: 0, check: 0 },
       pricing: 'api',
+      detail: null,
     });
   });
 });

@@ -73,7 +73,10 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   this: the one-orchestrator-per-project rule is the existing dedupe index, not a claim term. `ORCHESTRATE_MAX_STEPS`
   (20) ends a run that would loop; `ORCHESTRATE_RUN_CHILDREN_MAX` (100, #1127) caps the `task` children a run mints,
   judged inside the children insert batch (409 `run-children-cap`; the count seeks `jobs_project_payload_run`,
-  migration 0061, so keep the expression `json_extract(payload, '$.run')` exactly). A run is woken only through `wakeAfter` (`@worker/orchestration`; #1035: a finish, an owner answer, resume,
+  migration 0061, so keep the expression `json_extract(payload, '$.run')` exactly). On a console-tracker project a child
+  is accepted only for an open `approved` item, or an open `in-progress` one with the request's `pr` linked to it, judged
+  in the same batch (409 `child-item-not-approved`/`child-pr-not-linked`, 422 `child-item-unknown`; ADR 0010 amendment
+  #1567); `base: main` takes `hotfix` only and `stage` `fix` only (422 `child-base-prefix`). A run is woken only through `wakeAfter` (`@worker/orchestration`; #1035: a finish, an owner answer, resume,
   the owner's Continue or cancel, the Cron's recovery sweep, a graceful stop; #1128: the hooks Worker on a new
   GitHub comment whose author id is the connected owner's, on an owner-account project; #1131: that comment is also
   kept as `team_state.owner_commented_at`, migration 0061, so one written while a step ran counts at its finish),
@@ -150,6 +153,17 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   `sweepLimitReadings` keeps 8 days, a revoke deletes the runner's readings (0066 trigger). `accounts.limit_policy`
   is written only by `AccountsRepo.setLimitPolicy` (compare-and-set on `limit_policy_revision`, audited
   `limit-policy.changed`); the policy only ever lowers a cap and never touches a running job.
+- Cost of a result (#1562): `GET …/projects/:slug/cost?item=|sprint=|run=` is the account owner's alone; `TaskCostRepo`
+  reads a task's jobs (its own and the checks of every linked pull request), `taskCostOf` of `@worker/analytics` puts
+  each into exactly one `COST_STAGES` stage. Stages and models each add up to `usd` to the cent (`centsAddingUp`). An
+  unreported cost, split or token count is counted (`missing`, `unsplit`, `tokensMissing`), never read as zero. A job's
+  split by model is `metrics.modelUsage`, read only through `jobModelUsageOf` and stripped with the other cost metrics.
+  `jobs.limit_share` (migration 0074) is the job's estimated part of its runner's weekly limit, written once by `finish`
+  from `RunnerLimitsRepo.weeklyShareOf`; NULL is unknown (no start reading within the hour, a reset), and only the cost route sends it.
+  The console words it in one place, `@console/features/cost-breakdown` (`CostLoader` provided by the widget, `costViewOf`
+  the pure copy rules); two runners' shares are never added, and a share under 1 % is only «меньше 1 %».
+  Analytics sums the same stages over the period (`byStage`, `costStagesOf`), counts unreported jobs (`missingJobs`,
+  `partialPrs`, a row's `costMissing`), and names a task once in `topItems`, at its cost over all its merged PRs.
 - Files (#1555 slice 1, ADR 0016, threat model `docs/security/1555-file-attachments.md`, migration 0071;
   `AttachmentsRepo` the only reader and writer of `attachments`, `attachment_links`, `attachment_purges`,
   `attachment_usage`, `attachment_job_usage`, `attachment_sweeps`; `attachment_account_bytes` written by 0071's triggers alone): bytes in a private R2 bucket (`FILES?: R2Bucket`, absent → limits
@@ -174,8 +188,8 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   read rows that grow with the files ever written (#1577): stored bytes are the per-account counter row (added at the
   reservation, taken off when the purge row goes), the budget is judged first, lists start from links. A job without
   `X-Runner-Proxy: stream` gets at most 8 MiB per file (409 `runner-too-old`). The runner (slice 3) streams exactly `GET
-  …/attachments/<ulid>/content` (route kind `file`, `RunnerClient.forwardFile`: idle timeout, 200 MB cap, cut off midway
-  rather than ended short) and sends that header there alone, since every other answer is buffered beside the keys. `rows-written.spec.ts` holds the D1 cost
+  …/attachments/<ulid>/content` (route kind `file`, `RunnerClient.forwardFile`: the runner path and its one retry of
+  `forwardForProject`, never after a file has begun; idle timeout, 200 MB cap, cut off midway rather than ended short) and sends that header there alone, since every other answer is buffered beside the keys. `rows-written.spec.ts` holds the D1 cost
   (≤ 5 rows written per counted write, ≤ 2 per read, and rows read equal with and without thousands of old rows).
   Console (slice 2): `@console/entities/attachment` — `AttachmentsApi` (never throws, one mapper `attachmentFailureOf`),
   `AttachmentLimits` (read once per project; off or a failed read shows no trace of files), `AttachField` inside a form
@@ -1046,6 +1060,13 @@ capabilities}` — signed by the enrolled key, `sub` the runner id, `aud` `team-
 (`runnerAudienceOf`), `exp` ≤ 5 min after `iat`, `jti` consumed into `runner_nonces` (401 `runner-jwt-missing|invalid|
 expired|replayed`, `runner-revoked`; 429 `rate-limited` past 120 calls per runner per minute); no Access header,
 cookie or local bypass is read there (Access in front of dev/stage is the edge's perimeter, optional for customers).
+A job's project calls have a path there too (#1616): `/api/v1/runner/jobs/:job/project/<rest>`, `auth/job-project-door.ts`,
+mounted before the seam: a live job token plus its runner's JWT and nothing else, then the canonical
+`/api/v1/projects/<the job's slug>/<rest>` through the same app, so a new project route needs nothing for it. The identity
+travels by the `Request` object (`admittedJobOf`); no middleware before the seam may replace `c.req.raw`. Every answer
+carries `X-Console-Door`; without it a 401 `runner-jwt-invalid` is an older console's, the one answer after which the
+runner (`RunnerClient.forwardForProject`) sends the call again, once, on `/projects/…`. A 3xx but 304 never reaches the job:
+it is a 502 `proxy-console-redirected`, and a job whose last project call ended so fails with `CONSOLE_BLOCKED_REASON`.
 Every accepted call is a sighting (`RunnersRepo.sight`: `last_seen_*`, `seen_countries`; a call from a new
 `CF-IPCountry` or a second source-address hash inside five minutes marks the runner suspect once with a `runner.suspect`
 audit row — threat model C4 detection; the push follows when subscriptions are per account, T-4). `POST

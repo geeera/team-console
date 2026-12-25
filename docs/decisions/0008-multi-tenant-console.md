@@ -115,7 +115,9 @@ an unknown version). The scheme reuses `libs/worker/core/src/lib/sealed.ts` with
   counters) and by a Cloudflare WAF rate-limiting rule on `/api/v1/runner/enrol`; the Access service-token pair of
   ADR 0006 stays **optional** — required on dev/stage (the team's perimeter) and offered to customers who front
   their own runner with Access, never required of them. The job's proxied calls carry the runner JWT and the job
-  token as before (R4). The hosted and Actions machines authenticate the same way after their one-time bootstrap or
+  token as before (R4), under `/api/v1/runner/jobs/:job/project/*` since #1616 (ADR 0006, amendment to R4), so a
+  perimeter that admits `/api/v1/runner/*` alone serves a runner and its jobs. That prefix is no row of the route
+  inventory: it answers only through the inventory's own `project` rows. The hosted and Actions machines authenticate the same way after their one-time bootstrap or
   OIDC exchange.
 - `accountAccess` resolves the **scope** (decision 2); `projects/lookup.ts` takes it and answers 404 outside it.
   `trackerAccess` runs after it; the `owner` policy actor is "a user with `role = owner` in the project's

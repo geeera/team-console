@@ -69,7 +69,12 @@ describe('TeamQuickEditStore', () => {
     expect(store.isSaving()).toBe(false);
     expect(store.view()).toBe(next);
     expect(store.resolved()?.roles['dev-heavy'].enabled).toBe(false);
-    expect(store.saved()).toEqual({ revision: 8, undo: { role: 'dev-heavy', key: 'enabled', value: true } });
+    expect(store.saved()).toEqual({
+      revision: 8,
+      undo: { role: 'dev-heavy', key: 'enabled', value: true },
+      change: OFF,
+      from: true,
+    });
   });
 
   it('Undo is a second PUT back to the previous value, over the revision the first one made', async () => {
@@ -86,10 +91,36 @@ describe('TeamQuickEditStore', () => {
 
     expect(client.save).toHaveBeenLastCalledWith('acme', 8, quickDocumentOf(r8, back), 'Undo');
     expect(store.resolved()?.roles['dev-heavy'].enabled).toBe(true);
-    expect(store.saved()).toEqual({ revision: 9, undo: null });
+    expect(store.saved()).toEqual({ revision: 9, undo: null, change: back, from: false });
 
     await store.undo('Undo');
     expect(client.save).toHaveBeenCalledTimes(2);
+  });
+
+  it('Undo failing leaves it retryable, and Retry re-sends the exact reversed change', async () => {
+    const { client, store } = setup();
+    await store.load('acme');
+    const r8 = savedView(quickDocumentOf(R7, OFF), 8);
+    client.save.mockResolvedValueOnce({ kind: 'saved', view: r8 });
+    await store.apply(OFF, 'Quick edit');
+
+    const back = { role: 'dev-heavy', key: 'enabled', value: true } as const;
+    client.save.mockResolvedValueOnce({ kind: 'failed' });
+    await store.undo('Undo');
+
+    expect(store.notice()).toEqual({ kind: 'failed', change: back, isUndo: true });
+    // The saved line from the first apply stays: the failed undo never touched it.
+    expect(store.saved()).toEqual({ revision: 8, undo: back, change: OFF, from: true });
+    expect(store.resolved()?.roles['dev-heavy'].enabled).toBe(false);
+
+    const r9 = savedView(quickDocumentOf(r8, back), 9);
+    client.save.mockResolvedValueOnce({ kind: 'saved', view: r9 });
+    await store.retry('Undo');
+
+    expect(client.save).toHaveBeenLastCalledWith('acme', 8, quickDocumentOf(r8, back), 'Undo');
+    expect(store.notice()).toBeNull();
+    expect(store.resolved()?.roles['dev-heavy'].enabled).toBe(true);
+    expect(store.saved()).toEqual({ revision: 9, undo: null, change: back, from: false });
   });
 
   it('on a 412 loads the revision that won, says so, and never writes over it', async () => {

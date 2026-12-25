@@ -1,4 +1,4 @@
-import type { JobEventInput } from '@shared/contracts';
+import { isModelId, type JobEventInput, type JobModelUsage } from '@shared/contracts';
 import { rateLimitOf, type StreamRateLimit } from '../limits/rate-limit-event';
 
 /**
@@ -18,6 +18,11 @@ export interface StreamResult {
   readonly durationMs: number | null;
   /** The result's `usage` token counts; `null` when the CLI gave none of them. */
   readonly usage: StreamUsage | null;
+  /**
+   * `modelUsage` (#1562): every model of the run, subagents included, which `usage` leaves out. Like `total_cost_usd` it
+   * holds a resumed session's earlier spend. `null` when absent or malformed.
+   */
+  readonly modelUsage: readonly JobModelUsage[] | null;
   /** The session the result closes (#1320); `null` when absent or not UUID-shaped. */
   readonly sessionId: string | null;
 }
@@ -114,6 +119,29 @@ function usageOf(value: unknown): StreamUsage | null {
     cacheCreationInputTokens: countOrNull(value['cache_creation_input_tokens']),
   };
   return Object.values(usage).every((count) => count === null) ? null : usage;
+}
+
+function modelUsageOf(value: unknown): readonly JobModelUsage[] | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const entries = Object.entries(value).map(([model, usage]): JobModelUsage | null =>
+    isModelId(model) && isRecord(usage)
+      ? {
+          model,
+          usd: numberOrNull(usage['costUSD']),
+          tokens: {
+            input: countOrNull(usage['inputTokens']),
+            output: countOrNull(usage['outputTokens']),
+            cacheRead: countOrNull(usage['cacheReadInputTokens']),
+            cacheWrite: countOrNull(usage['cacheCreationInputTokens']),
+          },
+        }
+      : null,
+  );
+  const known = entries.filter((entry) => entry !== null);
+  // One unreadable model voids the split: the rest would read as the full picture.
+  return known.length === 0 || known.length < entries.length ? null : known;
 }
 
 const sessionIdOf = (value: Record<string, unknown>): string | null => {
@@ -236,6 +264,7 @@ export function parseStreamLine(raw: string): StreamLine {
         turns: numberOrNull(value['num_turns']),
         durationMs: numberOrNull(value['duration_ms']),
         usage: usageOf(value['usage']),
+        modelUsage: modelUsageOf(value['modelUsage']),
         sessionId,
       };
       return { ...EMPTY, sessionId, result, text };

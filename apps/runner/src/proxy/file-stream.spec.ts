@@ -8,6 +8,7 @@ import {
   type OutgoingHttpHeaders,
   type RequestListener,
   type Server,
+  type ServerResponse,
 } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -18,7 +19,7 @@ import { RunnerClient } from '../client/runner-client';
 import { JOB_ID, OTHER_JOB_ID, RUNNER_ID } from '../testing/fake-console';
 import { sendOnSocket } from '../testing/socket-request';
 import { JobRegistry } from './job-registry';
-import { startJobSocket, type JobSocket } from './socket-server';
+import { startJobSocket, type JobSocket, type ProxyNotice } from './socket-server';
 
 /** The real socket and the real client in front of an HTTP server standing in for the console (#1555 slice 3). */
 describe('an attached file through the job socket', () => {
@@ -31,10 +32,12 @@ describe('an attached file through the job socket', () => {
   let answer: RequestListener;
   let seen: IncomingMessage[];
   let errors: unknown[];
+  let notices: ProxyNotice[];
 
   beforeEach(async () => {
     seen = [];
     errors = [];
+    notices = [];
     upstream = createServer((request, response) => {
       seen.push(request);
       answer(request, response);
@@ -56,7 +59,9 @@ describe('an attached file through the job socket', () => {
         privateKey: generateKeyPairSync('ed25519').privateKey,
         fileIdleTimeoutMs: 150,
       }),
-      notice: async () => undefined,
+      notice: async (_jobId, notice) => {
+        notices.push(notice);
+      },
       onError: (error) => errors.push(error),
       fileIdleTimeoutMs: 150,
     });
@@ -70,10 +75,10 @@ describe('an attached file through the job socket', () => {
   });
 
   /** The answer's head, before its body has ended. */
-  const open = async (headers: OutgoingHttpHeaders = {}): Promise<IncomingMessage> => {
+  const open = async (headers: OutgoingHttpHeaders = {}, query = ''): Promise<IncomingMessage> => {
     const request = httpRequest({
       socketPath: socket.path,
-      path: content,
+      path: `${content}${query}`,
       headers: { Authorization: `Bearer ${token}`, ...headers },
     });
     request.end();
@@ -119,6 +124,80 @@ describe('an attached file through the job socket', () => {
     });
     expect(seen[0]?.headers['x-runner-jwt']).toMatch(/^eyJ/);
     expect(errors).toEqual([]);
+  });
+
+  describe('on the runner’s own path (#1616)', () => {
+    const door = `/api/v1/runner/jobs/${JOB_ID}/project/attachments/${OTHER_JOB_ID}/content`;
+    const refusal = JSON.stringify({
+      type: 'https://team-console/problems/runner-jwt-invalid',
+      title: 'Unauthorized',
+      status: 401,
+    });
+    const refuse = (response: ServerResponse, headers: OutgoingHttpHeaders = {}): unknown =>
+      response.writeHead(401, { 'Content-Type': 'application/problem+json', ...headers }).end(refusal);
+
+    it('asks there, the query kept', async () => {
+      answer = (_request, response) => response.end('abc');
+      expect(await sizeOf(await open({}, '?download=1'))).toBe(3);
+      expect(seen.map((request) => request.url)).toEqual([`${door}?download=1`]);
+    });
+
+    it('asks an older console again on the project path, once, with its range and a fresh JWT', async () => {
+      answer = (request, response) =>
+        request.url === door ? refuse(response) : response.writeHead(206, { 'Content-Length': 2 }).end('cd');
+      const response = await open({ Range: 'bytes=2-3' });
+
+      expect(response.statusCode).toBe(206);
+      expect(await sizeOf(response)).toBe(2);
+      expect(seen.map((request) => request.url)).toEqual([door, content]);
+      expect(seen[1]?.headers).toMatchObject({ range: 'bytes=2-3', 'x-runner-proxy': 'stream' });
+      expect(seen[1]?.headers['x-runner-jwt']).not.toBe(seen[0]?.headers['x-runner-jwt']);
+    });
+
+    it.each<[string, (response: ServerResponse) => unknown, string]>([
+      [
+        'the door’s own refusal',
+        (response) => refuse(response, { 'X-Console-Door': 'job-project' }),
+        refusal,
+      ],
+      ['a 401 that is no problem document', (response) => response.writeHead(401).end('<html>'), '<html>'],
+    ])('hands on %s whole, and does not ask again', async (_case, refused, body) => {
+      answer = (_request, response) => refused(response);
+      const got = await sendOnSocket(socket.path, {
+        path: content,
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      expect(got).toMatchObject({ status: 401, body });
+      expect(seen).toHaveLength(1);
+    });
+
+    it('does not ask again once a file has begun', async () => {
+      answer = (_request, response) => {
+        response.writeHead(200, { 'Content-Length': 6 });
+        response.write('abc', () => response.destroy());
+      };
+      await expect(sizeOf(await open())).rejects.toThrow(/aborted/);
+      expect(seen).toHaveLength(1);
+    });
+
+    it.each([
+      ['the runner path', () => false],
+      ['an older console’s project path', (url: string | undefined) => url === door],
+    ])('names a redirect on %s, without its target', async (_case, isOlder) => {
+      answer = (request, response) =>
+        isOlder(request.url)
+          ? refuse(response)
+          : response.writeHead(302, { Location: 'https://sign-in.example/?kid=hint' }).end();
+      const got = await sendOnSocket(socket.path, {
+        path: content,
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      expect(got.status).toBe(502);
+      expect(got.headers['location']).toBeUndefined();
+      expect(got.body).toContain('proxy-console-redirected');
+      expect(got.body).not.toContain('sign-in.example');
+      expect(notices).toMatchObject([{ method: 'GET', pathClass: 'project', reason: 'console-redirected' }]);
+    });
   });
 
   it('hands on one range and its answer', async () => {

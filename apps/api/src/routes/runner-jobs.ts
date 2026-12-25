@@ -19,6 +19,7 @@ import {
 } from '@shared/contracts';
 import { JOB_TOKEN_PREFIX } from '@shared/redaction';
 import {
+  errorFieldsOf,
   problem,
   randomOpaqueToken,
   sha256Hex,
@@ -149,6 +150,27 @@ async function heldJobOf(c: Context, runner: RunnerIdentity, now: string): Promi
     return lostWriteRefusal(c, runner, job.id, now);
   }
   return judgeHeld(c, job, runner.runnerId, now);
+}
+
+/** #1562: read before the finish, which deletes an ephemeral runner's readings. An estimate never costs a job its finish. */
+async function limitShareOf(
+  c: Context,
+  runner: RunnerIdentity,
+  job: JobRecord,
+  now: string,
+): Promise<number | null> {
+  if (job.claimedAt === null) {
+    return null;
+  }
+  try {
+    return await new RunnerLimitsRepo(c.env.DB).weeklyShareOf(runner.runnerId, job.claimedAt, now);
+  } catch (error: unknown) {
+    c.get('logger').error('job finished with an unknown limit share', {
+      jobId: job.id,
+      error: errorFieldsOf(error),
+    });
+    return null;
+  }
 }
 
 /** The scope as the claim applied it (#775): the stored row plus the effective project list, D3 included. */
@@ -461,6 +483,7 @@ export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
       if (costUsd === null) {
         logger.info('job finished without a cost', { jobId: job.id, slug: job.projectSlug });
       }
+      const limitShare = await limitShareOf(c, runner, job, now);
       const finished = await new JobsRepo(c.env.DB).finish(
         job.id,
         runner.runnerId,
@@ -487,6 +510,7 @@ export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
             ipCountry: null,
           },
         },
+        limitShare,
       );
       if (!finished) {
         return lostWriteRefusal(c, runner, job.id, now);

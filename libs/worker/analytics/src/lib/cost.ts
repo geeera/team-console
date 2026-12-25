@@ -6,11 +6,11 @@ import { familyOfRole } from './analytics.model';
 const toCents = (usd: number): number => Math.round(usd * 100) / 100;
 
 /**
- * A task's or a run's cost (#1326 S2) from its per-role rows: the total, the build and check families (analytics'
+ * A run's cost (#1326 S2; a task's or a sprint's: `taskCostOf`) from its per-role rows: the total, the build and check families (analytics'
  * `familyOfRole`) and how to read the figure — API prices paid on an API-key project, the API-price equivalent on a
  * subscription one.
  */
-export function projectCostOf(rows: readonly CostRoleRecord[], accessSource: AccessSource): ProjectCostDto {
+export function runCostOf(rows: readonly CostRoleRecord[], accessSource: AccessSource): ProjectCostDto {
   const sum = (pick: (row: CostRoleRecord) => number, only?: 'build' | 'check'): number =>
     rows
       .filter((row) => only === undefined || familyOfRole(row.role) === only)
@@ -25,6 +25,7 @@ export function projectCostOf(rows: readonly CostRoleRecord[], accessSource: Acc
       check: toCents(sum((row) => row.usd, 'check')),
     },
     pricing: accessSource === 'api_key' ? 'api' : 'api-estimate',
+    detail: null,
   };
 }
 

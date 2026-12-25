@@ -151,7 +151,7 @@ and the release files are root's alone. L3 checks 5–7 need a running job: see 
 
 An already enrolled Mac (the owner's «Mac»): `sudo … setup --only toolchain,credential,service,check`.
 
-**Runner check (#1059).** Every claim declares `checks: ["smoke"]`; a «Проверить» on the console is picked up by the next poll (never beside a job) and runs `toolchain.claude --version` through the backend in a fresh sandbox (`container`: no mount, `--network none`) with only `PATH`, `HOME`, `TMPDIR`, `DISABLE_AUTOUPDATER=1` and `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, 30 s at most; the credential is checked for presence only and never reaches the process, and only the version or a reason code is sent back. `logs/runner.log` shows `check <id> smoke: passed (claude 2.x.y, 840 ms)` or `failed (<reason>, …)` with the cause on the line before; the console's fix lines for a Mac (`setup --only credential,check`, `setup --only toolchain,check`) need no `--url`.
+**Runner check (#1059).** Every claim declares `checks: ["smoke"]`; a «Проверить» on the console is picked up by the next poll (never beside a job) and runs `toolchain.claude --version` through the backend in a fresh sandbox (`container`: no mount, `--network none`) with only `PATH`, `HOME`, `TMPDIR`, `DISABLE_AUTOUPDATER=1` and `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, 30 s at most; the credential is checked for presence only and never reaches the process, and only the version or a reason code is sent back. `logs/runner.log` shows `check <id> smoke: passed (claude 2.x.y, 840 ms)` or `failed (<reason>, …)` with the cause on the line before. Before Claude Code runs, the check makes an empty bare repository with the host's `git` (the runner's own `PATH`) and judges its config as a job's mirror is judged (#1613); a git whose config every job would be refused on fails the check as `host-not-ready`, and the log line before names the refused keys and their scope; the console's fix lines for a Mac (`setup --only credential,check`, `setup --only toolchain,check`) need no `--url`.
 
 **First install from the console (#634 PR 5).** When the environment names a release that ships node, Add runner
 offers one line per processor (Apple silicon `darwin-arm64`, Intel `darwin-x64`). It downloads the release from
@@ -593,7 +593,8 @@ prompt caching) and the managed settings still apply. Every other kind starts wi
 that user's `~/.claude/settings.json` refuses its Bash commands ("This command requires approval").
 
 **Git config allow-list (#645, #694).** Besides planted hooks, the runner refuses a mirror or clone that has an
-`objects/info/alternates` file, or whose effective config (every scope except `system`, read with the job's `HOME`)
+`objects/info/alternates` file, or whose effective config (read with the job's `HOME` and without the host's own
+file, `GIT_CONFIG_NOSYSTEM=1`, so every scope listed is judged, #1613)
 holds any key outside what the runner's own git commands write: `core.repositoryformatversion`, `core.bare`,
 `core.filemode`, `core.logallrefupdates`, `core.ignorecase`, `core.precomposeunicode`, `core.symlinks`,
 `extensions.objectFormat`, `extensions.refStorage`, `remote.origin.{url,fetch,mirror,tagOpt}` and
@@ -701,7 +702,8 @@ What the console sees: each heartbeat carries `watch` (state, context tokens, th
 compactions; numbers and enums only), the job's events carry `notice` rows with a `watch` key (`context` every 50000
 tokens, `compaction`, `handoff` with `session` or `fallback` and its size in bytes, `restart`, `restart-cap`,
 `restart-unavailable`), and the finish's metrics sum the sessions: `total_cost_usd` is each session's last result
-added up (a resumed session's total already holds its earlier spend), plus `sessions`, `restarts`, `compactions`
+added up (a resumed session's total already holds its earlier spend), `modelUsage` the cost and tokens per model
+counted the same way (subagents included; left out when a session gave no split), plus `sessions`, `restarts`, `compactions`
 and `contextTokensMax` when the watcher acted.
 
 Only the `user` backend (and `none` in local development) restarts. On `container` the session's transcript does not
@@ -752,6 +754,20 @@ nothing.
 On `container` the watcher only reports: a silent session gets its `silent` notice and a `restart-unavailable`
 notice at the stall, and is never killed; a turn without its line escalates at once, since it cannot be resumed
 (owner decision D6).
+
+## A console with Cloudflare Access in front (#1616)
+
+The runner and its jobs need one path open without a sign-in: `/api/v1/runner/*`. The runner's key and the job's token
+guard it; keep every other path behind Access. From 0.3.1 the runner sends a job's project calls there too, as
+`/api/v1/runner/jobs/<job>/project/…`. Runner 0.3.0 and earlier send them to `/api/v1/projects/…`, which Access answers
+with a redirect, so a chat job ends without a reply.
+
+- **A new runner with an older console** falls back to `/api/v1/projects/…` by itself. With Access in front the runner's
+  log then says `the console is too old`: update the console first.
+- **A redirected call** reaches the job as 502 `proxy-console-redirected`. If the job's last project call ended so, the
+  job fails with `metrics.reason` `console-blocked`, and the chat says what to open.
+- **The runner check** on Settings › Runners makes one such call without credentials. If it does not reach the console the
+  check fails with `host-not-ready`, and the runner's log names what answered.
 
 ## Update (decision 10, RR13)
 
@@ -875,6 +891,9 @@ the right step 3 for its version, each step one copyable block. The steps below 
   switching the project's access source to an API key in the console (Settings › Team), or by re-enrolling that
   runner with a subscription credential (`setup-token` or `claude-config-dir`) instead. The message never names the
   credential's value, only its kind and the project's source.
+
+- **0.3.1 checks the way to the console** (#1616). A runner check that passed on 0.3.0 can fail with `host-not-ready` when
+  the console's protection turns a job's calls away: see "A console with Cloudflare Access in front".
 
 - **`team-config-invalid`**: the job's claim carried a resolved team configuration (console `team-config/v1` view)
   that the runner's own guard rejects before launch — the view's shape does not match `team-config/v1`, or it names a

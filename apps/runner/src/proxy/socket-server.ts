@@ -5,10 +5,12 @@ import { pipeline } from 'node:stream/promises';
 import { problemTypeOf } from '@shared/contracts';
 import { redactedJsonBody } from '../client/redact';
 import {
+  ConsoleRedirectedError,
   FILE_IDLE_TIMEOUT_MS,
   type ForwardRequest,
   type ForwardResponse,
   type ForwardStream,
+  type JobCredential,
 } from '../client/runner-client';
 import { ensurePrivateDir, pathExists } from '../config/private-files';
 import type { JobRegistry } from './job-registry';
@@ -53,7 +55,8 @@ export type ProxyNoticeReason =
   | 'token-foreign'
   | 'body-too-large'
   | 'body-not-json'
-  | 'limits-runner-only';
+  | 'limits-runner-only'
+  | 'console-redirected';
 
 export interface ProxyNotice {
   readonly proxy: 'refused';
@@ -65,9 +68,9 @@ export interface ProxyNotice {
 
 /** What the socket needs from the runner client: forwarding with the runner's credentials added. */
 export interface ProxyForwarder {
-  forwardForProject(jobToken: string, request: ForwardRequest): Promise<ForwardResponse>;
+  forwardForProject(job: JobCredential, request: ForwardRequest): Promise<ForwardResponse>;
   forwardForRunnerJob(request: ForwardRequest): Promise<ForwardResponse>;
-  forwardFile(jobToken: string, request: ForwardRequest): Promise<ForwardStream>;
+  forwardFile(job: JobCredential, request: ForwardRequest): Promise<ForwardStream>;
 }
 
 export interface JobSocketOptions {
@@ -108,6 +111,13 @@ function sendProblem(response: ServerResponse, status: number, slug: string, tit
     'Content-Length': Buffer.byteLength(body),
   });
   response.end(body);
+}
+
+function titleOf(status: number, reason: ProxyNoticeReason): string {
+  if (reason === 'console-redirected') {
+    return 'The console address answered with a redirect to a sign-in page, so the call did not reach the console';
+  }
+  return status === 401 ? 'Unauthorized' : 'Refused by the runner';
 }
 
 async function readBody(request: IncomingMessage, maxBytes: number): Promise<Buffer> {
@@ -227,13 +237,27 @@ export async function startJobSocket(options: JobSocketOptions): Promise<JobSock
       status,
       // The key agent's refusals carry their own slugs (`verdict-binding`, …), as the console's do.
       pathClass === 'op' && isSignRefusal(reason) ? reason : `proxy-${reason}`,
-      status === 401 ? 'Unauthorized' : 'Refused by the runner',
+      titleOf(status, reason),
     );
     try {
       await options.notice(job.id, { proxy: 'refused', method, pathClass, status, reason });
     } catch (error: unknown) {
       options.onError(error);
     }
+  };
+
+  /** The console gave no answer to pass on: a redirect is named, since the job can say what to open (#1616). */
+  const unanswered = async (
+    response: ServerResponse,
+    method: string,
+    pathClass: PathClass,
+    error: unknown,
+  ): Promise<void> => {
+    options.onError(error);
+    if (error instanceof ConsoleRedirectedError) {
+      return refuse(response, method, pathClass, 502, 'console-redirected');
+    }
+    sendProblem(response, 502, 'console-unreachable', 'Bad Gateway');
   };
 
   /** `/ops/sign-verdict`: never forwarded, never logged; the answer is the signed payload or one refusal slug. */
@@ -288,16 +312,17 @@ export async function startJobSocket(options: JobSocketOptions): Promise<JobSock
   ): Promise<void> => {
     let answer: ForwardStream;
     try {
-      answer = await forwarder.forwardFile(bearer, {
-        method: 'GET',
-        pathAndQuery,
-        headers: forwardedHeadersOf(request, FORWARDED_FILE_REQUEST_HEADERS),
-        body: null,
-      });
+      answer = await forwarder.forwardFile(
+        { id: job.id, token: bearer },
+        {
+          method: 'GET',
+          pathAndQuery,
+          headers: forwardedHeadersOf(request, FORWARDED_FILE_REQUEST_HEADERS),
+          body: null,
+        },
+      );
     } catch (error: unknown) {
-      options.onError(error);
-      sendProblem(response, 502, 'console-unreachable', 'Bad Gateway');
-      return;
+      return unanswered(response, 'GET', 'project', error);
     }
     // Before the pipeline: a job gone by now, or one that stops reading, must not keep the console's stream open.
     response.once('close', () => answer.cancel());
@@ -373,12 +398,10 @@ export async function startJobSocket(options: JobSocketOptions): Promise<JobSock
     try {
       answer =
         route.kind === 'project'
-          ? await forwarder.forwardForProject(bearer, forwarded)
+          ? await forwarder.forwardForProject({ id: job.id, token: bearer }, forwarded)
           : await forwarder.forwardForRunnerJob(forwarded);
     } catch (error: unknown) {
-      options.onError(error);
-      sendProblem(response, 502, 'console-unreachable', 'Bad Gateway');
-      return;
+      return unanswered(response, method, route.kind, error);
     }
     response.writeHead(answer.status, { ...answer.headers, 'Content-Length': answer.body.length });
     response.end(answer.body);

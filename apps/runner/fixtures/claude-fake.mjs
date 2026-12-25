@@ -20,6 +20,10 @@ const flag = (name) => {
 const prompt = flag('-p') ?? '';
 // A `review` job names no items (#1104): without one, its scenario is the skill it was launched for.
 const REVIEW = 11;
+// A `chat` job names no items either (#1616): it reads the owner's messages and replies, both on the job's socket.
+const CHAT = 25;
+const CHAT_TWO_READS = 26;
+const CHAT_FILE_READ = 27;
 // The context watcher's scenarios (#1320): a session that grows past the spec's 50k limit, then its handoff turn
 // (`--resume`, which names no item: the scenario is kept in the job's HOME) and the fresh session after it.
 // `noToolResult` grows the same way on a stream that carries no main-loop tool-result line (S1 follow-up).
@@ -45,7 +49,9 @@ const scenario =
       ? Number(item)
       : prompt.includes('skill `review`')
         ? REVIEW
-        : 1;
+        : prompt.includes('skill `pm-chat`')
+          ? CHAT
+          : 1;
 const pluginRoot = /at (\/\S+) \(read-only\)/.exec(prompt)?.[1] ?? '';
 const sessionId = resume ?? randomUUID();
 const out = (value) => process.stdout.write(`${JSON.stringify(value)}\n`);
@@ -57,6 +63,16 @@ const result = (text, extra = {}) =>
     is_error: false,
     result: text,
     total_cost_usd: 0.0123,
+    modelUsage: {
+      'claude-opus-5-5': {
+        inputTokens: 12,
+        outputTokens: 340,
+        cacheReadInputTokens: 5600,
+        cacheCreationInputTokens: 78,
+        webSearchRequests: 0,
+        costUSD: 0.0123,
+      },
+    },
     num_turns: 3,
     duration_ms: 1500,
     ...extra,
@@ -209,6 +225,22 @@ switch (scenario) {
   case REVIEW:
     await review();
     break;
+  case CHAT_TWO_READS:
+    await viaSocket('GET', `/api/v1/projects/${process.env.TC_PROJECT}/chat/unanswered`);
+    await viaSocket('GET', `/api/v1/projects/${process.env.TC_PROJECT}/chat/unanswered`);
+    result('Read twice.');
+    break;
+  case CHAT_FILE_READ:
+    await viaSocket('GET', `/api/v1/projects/${process.env.TC_PROJECT}/chat/unanswered`);
+    await viaSocket(
+      'GET',
+      `/api/v1/projects/${process.env.TC_PROJECT}/attachments/${process.env.TC_JOB_ID}/content`,
+    );
+    result('Read a message and a file.');
+    break;
+  case CHAT:
+    await chat();
+    break;
   case CONTEXT.restart:
   case CONTEXT.noMarker:
   case CONTEXT.handoffHangs:
@@ -328,6 +360,27 @@ async function review() {
     ok ? {} : { is_error: true },
   );
   process.exitCode = ok ? 0 : 1;
+}
+
+/** The chat scenario (#1616). It exits 0 even when the console refused it, as a real session that gave up does. */
+async function chat() {
+  const base = `/api/v1/projects/${process.env.TC_PROJECT}/chat`;
+  const unanswered = await viaSocket('GET', `${base}/unanswered`);
+  if (unanswered.status !== 200) {
+    result(`could not read the chat: ${String(unanswered.status)} ${slugOf(unanswered.body?.type)}`);
+    return;
+  }
+  const text = `You asked: ${unanswered.body.messages.map((message) => message.body).join(' / ')}`;
+  const sent = await viaSocket('POST', `${base}/replies`, {
+    body: text,
+    clientKey: createHash('sha256')
+      .update(`${process.env.TC_JOB_ID}:${text}`, 'utf8')
+      .digest('hex')
+      .slice(0, 32),
+  });
+  result(
+    sent.status === 201 ? 'Replied.' : `could not reply: ${String(sent.status)} ${slugOf(sent.body?.type)}`,
+  );
 }
 
 /** A main-loop assistant message with the request size `tokens` (all of it read from the cache, as on a long run). */

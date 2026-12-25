@@ -10,7 +10,7 @@ import {
   type AnalyticsJobRowDto,
   type AnalyticsRowDto,
 } from '@shared/contracts';
-import type { AnalyticsFormat } from '../analytics-format';
+import type { AnalyticsFormat, SpokenValue } from '../analytics-format';
 import type { ChartTone } from '../charts/chart-tip';
 
 export interface DrillStage {
@@ -25,7 +25,7 @@ export interface DrillRow {
   readonly key: string;
   readonly title: string;
   /** Money for the owner, else the lead time of an item; empty when neither is known. */
-  readonly value: string;
+  readonly value: SpokenValue;
   readonly meta: string;
   readonly stages: readonly DrillStage[] | null;
   readonly link: readonly string[] | null;
@@ -109,13 +109,17 @@ export function drillRowOf(
   }
   const hours = row.stageHours;
   const value =
-    row.cost !== null
-      ? format.usdCents(row.cost)
-      : hours !== null
-        ? format.days(hours.wait + hours.build + hours.review)
-        : job !== null
-          ? waitOf(job, format)
-          : '';
+    row.cost !== null || (row.costMissing > 0 && job === null)
+      ? format.cost(row.cost, row.costMissing)
+      : {
+          text:
+            hours !== null
+              ? format.days(hours.wait + hours.build + hours.review)
+              : job !== null
+                ? waitOf(job, format)
+                : '',
+          spoken: null,
+        };
   const title = row.title === '' ? role : row.title;
   return {
     id: job === null ? `${row.project}/${row.key}` : `${row.project}/job/${job.id}`,

@@ -117,7 +117,11 @@ describe('checkLimitPolicyWrite', () => {
 describe('checkProjectCostQuery', () => {
   const query = (values: Record<string, string>) => (name: string) => values[name];
 
-  it('takes an item or a run', () => {
+  it('takes an item, a sprint or a run', () => {
+    expect(checkProjectCostQuery(query({ sprint: '3' }))).toEqual({
+      ok: true,
+      value: { kind: 'sprint', sprint: 3 },
+    });
     expect(checkProjectCostQuery(query({ item: '412' }))).toEqual({
       ok: true,
       value: { kind: 'item', item: 412 },
@@ -125,12 +129,17 @@ describe('checkProjectCostQuery', () => {
     expect(checkProjectCostQuery(query({ run: '01JF0000000000000000000000' })).ok).toBe(true);
   });
 
-  it.each([{}, { item: '1', run: '01JF0000000000000000000000' }, { item: '0' }, { item: 'x' }, { run: 'x' }])(
-    'refuses %j',
-    (values) => {
-      expect(checkProjectCostQuery(query(values)).ok).toBe(false);
-    },
-  );
+  it.each([
+    {},
+    { item: '1', run: '01JF0000000000000000000000' },
+    { item: '0' },
+    { item: 'x' },
+    { run: 'x' },
+    { sprint: '0' },
+    { item: '1', sprint: '1' },
+  ])('refuses %j', (values) => {
+    expect(checkProjectCostQuery(query(values)).ok).toBe(false);
+  });
 
   it('guards the answer', () => {
     const cost = {
@@ -140,8 +149,51 @@ describe('checkProjectCostQuery', () => {
       running: 0,
       byFamily: { build: 9.1, check: 3.3 },
       pricing: 'api-estimate',
+      detail: null,
     };
     expect(isProjectCostDto(cost)).toBe(true);
     expect(isProjectCostDto({ ...cost, pricing: 'free' })).toBe(false);
+  });
+
+  describe('with a breakdown (#1562)', () => {
+    const detail = {
+      stages: [{ stage: 'dev', usd: 12.4, jobs: 7, missing: 0 }],
+      models: [
+        { model: 'claude-opus-5-5', usd: 12 },
+        { model: null, usd: 0.4 },
+      ],
+      unsplit: 1,
+      tokens: { input: 1, output: 2, cacheRead: null, cacheWrite: 0 },
+      tokensMissing: 0,
+      limit: [{ runner: 'mac', share: 0.024, unknown: 0 }],
+      sprint: { tasks: 1, top: [{ number: 7, key: 'TC-7', title: 'Pay', usd: 12.4, missing: 0 }] },
+    };
+    const costWith = (over: Record<string, unknown>) => ({
+      usd: 12.4,
+      jobs: 7,
+      missing: 0,
+      running: 0,
+      byFamily: { build: 9.1, check: 3.3 },
+      pricing: 'api',
+      detail: { ...detail, ...over },
+    });
+
+    it('takes a task’s and a sprint’s', () => {
+      expect(isProjectCostDto(costWith({}))).toBe(true);
+      expect(isProjectCostDto(costWith({ sprint: null, limit: null }))).toBe(true);
+    });
+
+    it.each([
+      { stages: [{ stage: 'lunch', usd: 1, jobs: 1, missing: 0 }] },
+      { stages: [{ stage: 'dev', usd: -1, jobs: 1, missing: 0 }] },
+      { models: [{ model: '<b>x</b>', usd: 1 }] },
+      { tokens: { input: 1 } },
+      { sprint: { tasks: 1, top: [{ number: 7 }] } },
+      { sprint: undefined },
+      { limit: undefined },
+      { limit: [{ runner: 'mac', share: -1, unknown: 0 }] },
+    ])('refuses %j', (over) => {
+      expect(isProjectCostDto(costWith(over))).toBe(false);
+    });
   });
 });

@@ -274,6 +274,8 @@ export type {
 } from './lib/jobs/team-state.repo';
 export { OrchestrationRepo } from './lib/jobs/orchestration.repo';
 export type {
+  ChildItemRefused,
+  ChildItemsCheck,
   ChildrenFilter,
   JobCancelReason,
   OrchestrationChildTally,
@@ -347,12 +349,13 @@ export type {
   AnalyticsVerdictRecord,
   AnalyticsWindow,
   CostRoleRecord,
-  CostSelector,
   ProjectCostFacts,
   MergedCounts,
   RunnerCostRecord,
   MergedCountWindow,
 } from './lib/analytics/analytics.repo';
+export { TaskCostRepo } from './lib/analytics/task-cost.repo';
+export type { TaskCostFacts, TaskCostJob, TaskCostSelector } from './lib/analytics/task-cost.repo';
 export { DesignRevisionsRepo } from './lib/design-revisions/design-revisions.repo';
 export type {
   DesignRevisionClose,

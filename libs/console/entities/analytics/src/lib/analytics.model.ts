@@ -26,6 +26,8 @@ export interface KpiTile {
   readonly value: number | null;
   readonly delta: KpiDelta | null;
   readonly spark: readonly (number | null)[];
+  /** Some of the period's jobs reported no cost (#1562): the spend is at least `value`. */
+  readonly isFloor: boolean;
   /** The lead time of a scope with no project on the console tracker: shown as unavailable, never as a zero. */
   readonly isLocked: boolean;
 }
@@ -88,6 +90,7 @@ function tileOf(id: KpiId, kpi: AnalyticsKpiDto, canCompare: boolean): KpiTile {
     value: kpi.value,
     delta: canCompare ? kpiDeltaOf(id, kpi) : null,
     spark: kpi.spark,
+    isFloor: false,
     isLocked: false,
   };
 }
@@ -106,13 +109,15 @@ export function kpiTilesOf(dto: AnalyticsDto): readonly KpiTile[] {
   const tiles: KpiTile[] = [];
   const spend = dto.costVisible ? dto.kpis.spend : null;
   if (spend !== null) {
-    tiles.push(tileOf('spend', spend, canCompare));
+    const isFloor = (dto.cost?.missingJobs ?? 0) > 0;
+    const tile = tileOf('spend', spend, canCompare);
+    tiles.push({ ...tile, isFloor, value: isFloor && tile.value === 0 ? null : tile.value });
   }
   tiles.push(tileOf('merged', dto.kpis.merged, canCompare));
   const lead = dto.kpis.leadTimeHours;
   tiles.push(
     lead === null
-      ? { id: 'lead', value: null, delta: null, spark: [], isLocked: true }
+      ? { id: 'lead', value: null, delta: null, spark: [], isFloor: false, isLocked: true }
       : tileOf('lead', lead, canCompare),
   );
   tiles.push(tileOf('rework', dto.kpis.rework, canCompare));

@@ -16,9 +16,11 @@ const SHOTS = process.env['TC_SHOTS_DIR'] ?? '';
 
 /**
  * The root's height on dev before #1531, measured on this stack with the same seed (GitHub connected, the operator
- * row shown): 952 px at 1440 (desktop) and 1488 px at 390 (iphone).
+ * row shown): 952 px at 1440 (desktop) and 1488 px at 390 (iphone). #1547 added the «Проекты» group (one project
+ * seeded) on top of that consolidation, measured here at 1022 px / 1537 px — the ceilings below keep that headroom
+ * instead of the pre-#1547 numbers, so this still catches an unrelated regression without chasing every project row.
  */
-const BEFORE = { 1440: 952, 390: 1488 } as const;
+const BEFORE = { 1440: 1080, 390: 1580 } as const;
 
 interface Heading {
   readonly text: string;
@@ -73,12 +75,23 @@ for (const [width, project] of [
     await openRoot(page, width);
 
     const { kicker, headings } = await headingsOf(page);
-    // #1544: on the phone «Это устройство» comes first, so the push switch is on the first screen; desktop is
-    // unchanged — the console group (#750, operator only) is last on both.
+    // #1544: on the phone «Это устройство» comes first, so the push switch is on the first screen — «Проекты»
+    // (#1547 P1-4) trails it there, while it leads on the desktop as the page's prominent entry point; the console
+    // group (#750, operator only) is last on both.
     expect(headings.map((heading) => heading.text)).toEqual(
       width === 390
-        ? [ru('settings.groups.device'), ru('settings.groups.connections'), ru('settings.groups.console')]
-        : [ru('settings.groups.connections'), ru('settings.groups.device'), ru('settings.groups.console')],
+        ? [
+            ru('settings.groups.device'),
+            ru('settings.groups.connections'),
+            ru('settings.projects.title'),
+            ru('settings.groups.console'),
+          ]
+        : [
+            ru('settings.projects.title'),
+            ru('settings.groups.connections'),
+            ru('settings.groups.device'),
+            ru('settings.groups.console'),
+          ],
     );
     for (const heading of headings) {
       if (heading.fontSize > kicker) {
@@ -107,6 +120,11 @@ for (const [width, project] of [
     await expect(page.getByTestId('runners-entry').getByRole('link')).toHaveAttribute(
       'href',
       '/settings/runners',
+    );
+    // #1547 P1-4: the Projects group leads to the project's own settings/budget hub.
+    await expect(page.getByTestId('project-entry').getByRole('link')).toHaveAttribute(
+      'href',
+      '/settings/projects/team-console',
     );
     await expect(page.getByTestId('env-entry').getByRole('link')).toHaveAttribute(
       'href',

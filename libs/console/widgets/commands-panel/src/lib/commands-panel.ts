@@ -23,7 +23,15 @@ import {
 } from '@console/entities/project';
 import { teamSettingsUrlOf } from '@console/entities/team-config';
 import { PushStore, type PushView } from '@console/entities/push';
-import { activeLock, isPaused, missingSlots, TeamStatusStore } from '@console/entities/team-run';
+import {
+  activeLock,
+  isLiftedAtNextRun,
+  isPaused,
+  isResumeBlockedByGitHub,
+  missingSlots,
+  shownPausesOf,
+  TeamStatusStore,
+} from '@console/entities/team-run';
 import { BatchApproveOpener, type BatchApproved } from '@console/features/batch-approve';
 import { SnoozeCommands } from '@console/features/snooze';
 import { RequestChange } from '@console/features/request-change';
@@ -55,7 +63,9 @@ import {
   TEAM_SLOTS,
   teamShownStateOf,
   type SlotStatusDto,
+  type TeamPauseDto,
   type TeamShownState,
+  type TeamStatusDto,
   type TeamSlot,
 } from '@shared/contracts';
 import { CommandsSetup, type SetupLine, type SetupView } from './commands-setup';
@@ -243,23 +253,14 @@ export class CommandsPanel {
     if (status === null) {
       return '';
     }
-    if (status.state === 'paused-by-owner') {
-      if (status.pauseLiftsAtNextRun) {
-        // The team does not count this pause (#141): never "paused by you" for a pause that will not hold.
-        return this.t('commands.status.lifts');
-      }
-      return status.pausedAt === null
-        ? this.t('commands.status.ownerNoTime')
-        : this.t('commands.status.owner', { time: localTimeOf(status.pausedAt, this.lang()) });
-    }
-    if (status.state === 'paused-by-budget') {
-      return this.t('commands.status.budget');
-    }
     if (status.state === 'running') {
       // #1545: an unpaused console-tracker team is worded as its board words it, never «at work» while idle.
       return this.t(RUNNING_STATE_KEYS[teamShownStateOf('running', status.consoleTeam)]);
     }
-    return this.t('commands.status.team');
+    // #1614: the run log and `team_state` can each hold a pause; both are said.
+    return shownPausesOf(status)
+      .map((pause) => this.pauseText(status, pause))
+      .join('. ');
   });
   /** #1571: the state dot's tone follows the words — green only while the team is at work. */
   protected readonly dotTone = computed<StateDotTone>(() => {
@@ -304,12 +305,15 @@ export class CommandsPanel {
 
   /**
    * Why the team command (Pause / Resume) is off: `teamWhy`, and for Pause also a run log the team's bot opened,
-   * where a console pause would not hold (#141). Resume always works.
+   * where a console pause would not hold (#141). Resume needs the owner connection only for the run log's pause.
    */
   protected readonly pauseWhy = computed<string | null>(() => {
-    const why = this.sprintWhy();
     const status = this.status();
     this.lang();
+    if (status !== null && isPaused(status) && !this.isOffline() && !isResumeBlockedByGitHub(status)) {
+      return null;
+    }
+    const why = this.sprintWhy();
     if (why !== null || status === null) {
       return why;
     }
@@ -680,6 +684,23 @@ export class CommandsPanel {
     // Cleared first, so the same sentence twice is announced twice.
     this.announcement.set('');
     setTimeout(() => this.announcement.set(text), 30);
+  }
+
+  private pauseText(status: TeamStatusDto, pause: TeamPauseDto): string {
+    switch (pause.state) {
+      case 'paused-by-team':
+        return this.t('commands.status.team');
+      case 'paused-by-budget':
+        return this.t('commands.status.budget');
+      case 'paused-by-owner':
+        if (isLiftedAtNextRun(status, pause)) {
+          // The team does not count this pause (#141): never "paused by you" for a pause that will not hold.
+          return this.t('commands.status.lifts');
+        }
+        return pause.pausedAt === null
+          ? this.t('commands.status.ownerNoTime')
+          : this.t('commands.status.owner', { time: localTimeOf(pause.pausedAt, this.lang()) });
+    }
   }
 
   private lineOf(

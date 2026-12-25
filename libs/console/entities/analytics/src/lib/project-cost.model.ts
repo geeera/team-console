@@ -20,12 +20,3 @@ export function costTextOf(cost: ProjectCostDto, lang: string, translate: CostTr
     ? translate(pluralKeyOf('cost.atLeast', lang, cost.missing), { usd, n: cost.missing })
     : usd;
 }
-
-/** «N запусков: разработка …, проверки …» under the figure. */
-export function costBreakdownOf(cost: ProjectCostDto, lang: string, translate: CostTranslate): string {
-  return translate(pluralKeyOf('cost.breakdown', lang, cost.jobs), {
-    n: cost.jobs,
-    build: localUsdOf(cost.byFamily.build, lang),
-    check: localUsdOf(cost.byFamily.check, lang),
-  });
-}

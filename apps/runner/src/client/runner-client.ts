@@ -1,7 +1,10 @@
 import type { KeyObject } from 'node:crypto';
+import { Readable } from 'node:stream';
 import {
   ATTACHMENT_FILE_MAX_BYTES,
   JOB_EVENTS_MAX_PER_BATCH,
+  JOB_PROJECT_DOOR_HEADER,
+  JOB_PROJECT_DOOR_MARK,
   RETRY_AFTER_MAX_SECONDS,
   RETRY_AFTER_MIN_SECONDS,
   RUNNER_PROXY_HEADER,
@@ -16,6 +19,7 @@ import {
   isRunnerScopeDto,
   isRunnerSelfDto,
   isUlid,
+  jobProjectDoorPathOf,
   problemSlugOf,
   type ClaimRunnerInput,
   type FinishJobInput,
@@ -50,6 +54,9 @@ export const RUNNER_JWT_HEADER = 'X-Runner-Jwt';
 const REQUEST_TIMEOUT_MS = 30_000;
 /** A file may take longer than any other call, as long as it keeps moving. */
 export const FILE_IDLE_TIMEOUT_MS = 30_000;
+const PROBE_TIMEOUT_MS = 5_000;
+/** A problem document in place of a file: a few short members. */
+const REFUSAL_MAX_BYTES = 64 * 1024;
 
 export class RunnerApiError extends Error {
   constructor(
@@ -62,6 +69,38 @@ export class RunnerApiError extends Error {
     this.name = 'RunnerApiError';
   }
 }
+
+/**
+ * A job's call was answered with a redirect (#1616): something in front of the console, such as Cloudflare Access, sent
+ * it to a sign-in page. The target is never kept, since it is the perimeter's and can carry a session hint.
+ */
+export class ConsoleRedirectedError extends Error {
+  constructor(
+    readonly status: number,
+    /** The console has no runner path for project calls yet, so the call went where the perimeter stands. */
+    readonly olderConsole: boolean,
+  ) {
+    super(
+      `the console's address answered a job's call with a redirect (${String(status)})${olderConsole ? '; the console is too old to take it on the runner path' : ''}`,
+    );
+    this.name = 'ConsoleRedirectedError';
+  }
+}
+
+/** A job as its project calls name it: the id the console's door is under, and the job token. */
+export interface JobCredential {
+  readonly id: string;
+  readonly token: string;
+}
+
+/** What a call without credentials learnt about the way a job's project calls take (#1616). */
+export type ProjectPathProbe =
+  | { readonly kind: 'open'; readonly door: boolean }
+  | {
+      readonly kind: 'redirected' | 'unexpected';
+      readonly status: number;
+      readonly olderConsole: boolean;
+    };
 
 export interface RunnerClientOptions {
   readonly apiUrl: string;
@@ -114,6 +153,19 @@ export interface ForwardRequest {
   readonly body: string | null;
 }
 
+/** 304 answers a conditional read; every other 3xx points somewhere the runner does not follow. */
+const isRedirect = (status: number): boolean => status >= 300 && status < 400 && status !== 304;
+
+const fromDoor = (response: Response): boolean =>
+  response.headers.get(JOB_PROJECT_DOOR_HEADER) === JOB_PROJECT_DOOR_MARK;
+
+async function refuseRedirect(response: Response, olderConsole: boolean): Promise<void> {
+  if (isRedirect(response.status)) {
+    await response.body?.cancel();
+    throw new ConsoleRedirectedError(response.status, olderConsole);
+  }
+}
+
 export interface ForwardResponse {
   readonly status: number;
   readonly headers: Readonly<Record<string, string>>;
@@ -162,6 +214,7 @@ function headersOf(response: Response, names: readonly string[]): Record<string,
 async function* fileBytesOf(
   body: ReadableStream<Uint8Array> | null,
   idle: () => NodeJS.Timeout,
+  maxBytes = ATTACHMENT_FILE_MAX_BYTES,
 ): AsyncGenerator<Uint8Array, void, undefined> {
   if (body === null) {
     return;
@@ -175,8 +228,8 @@ async function* fileBytesOf(
       return;
     }
     size += value.byteLength;
-    if (size > ATTACHMENT_FILE_MAX_BYTES) {
-      throw new RangeError('the console sent more than a file may hold');
+    if (size > maxBytes) {
+      throw new RangeError('the console sent more than this answer may hold');
     }
     yield value;
   }
@@ -288,6 +341,48 @@ export async function apiErrorOf(response: Response, what: string): Promise<Runn
     `${what}: the console answered ${String(response.status)}${slug === null ? '' : ` (${slug})`}`,
   );
 }
+
+/** The problem slug of a forwarded answer's body, or `null` when it is not a problem document. */
+function problemOf(body: Buffer): string | null {
+  let value: unknown;
+  try {
+    value = JSON.parse(body.toString('utf8')) as unknown;
+  } catch {
+    // Not JSON, so not the console's own refusal.
+    return null;
+  }
+  return isProblemDetails(value) ? problemSlugOf(value.type) : null;
+}
+
+/** The console's answer to a file read, its bytes not read yet. */
+interface OpenFile {
+  readonly response: Response;
+  /** Ends the call unless cleared: runs while waiting for the console. */
+  readonly idle: () => NodeJS.Timeout;
+  readonly cancel: () => void;
+}
+
+async function bytesOf(chunks: AsyncIterable<Uint8Array>): Promise<Buffer> {
+  const read: Uint8Array[] = [];
+  for await (const chunk of chunks) {
+    read.push(chunk);
+  }
+  return Buffer.concat(read);
+}
+
+async function streamOf(file: OpenFile, olderConsole: boolean): Promise<ForwardStream> {
+  const { response, idle, cancel } = file;
+  await refuseRedirect(response, olderConsole);
+  const headers = headersOf(response, FORWARDED_FILE_HEADERS);
+  if (response.headers.has('content-encoding')) {
+    delete headers['content-length'];
+  }
+  return { status: response.status, headers, body: fileBytesOf(response.body, idle), cancel };
+}
+
+/** A console without the runner path (#1616) refused the call at its runner seam, before anything ran. */
+const isOlderConsole = (response: Response, body: Buffer): boolean =>
+  response.status === 401 && !fromDoor(response) && problemOf(body) === 'runner-jwt-invalid';
 
 export class RunnerClient {
   private readonly fetchImpl: FetchLike;
@@ -468,33 +563,53 @@ export class RunnerClient {
     await response.body?.cancel();
   }
 
-  /** A job's call to its own project: its token as the Bearer, this runner's JWT beside it (R4). */
-  async forwardForProject(jobToken: string, request: ForwardRequest): Promise<ForwardResponse> {
-    return this.forward(request, {
-      Authorization: `Bearer ${jobToken}`,
-      [RUNNER_JWT_HEADER]: this.runnerJwt(),
-    });
-  }
-
-  /** A job's call to its own run log or heartbeat (the plugin's `runlog` port): the runner JWT is the credential. */
-  async forwardForRunnerJob(request: ForwardRequest): Promise<ForwardResponse> {
-    return this.forward(request, { Authorization: `Bearer ${this.runnerJwt()}` });
+  /**
+   * A job's call to its own project: its token as the Bearer, this runner's JWT beside it (R4), under the runner's own
+   * path (#1616), the one a perimeter lets a runner through. A console without that path refuses the call at its runner
+   * seam before anything runs; only that refusal is sent again, once, on the project path.
+   */
+  async forwardForProject(job: JobCredential, request: ForwardRequest): Promise<ForwardResponse> {
+    const doorPath = jobProjectDoorPathOf(job.id, request.pathAndQuery);
+    if (doorPath === null) {
+      return this.forwarded(await this.sendForJob(job.token, request));
+    }
+    const response = await this.sendForJob(job.token, { ...request, pathAndQuery: doorPath });
+    const answer = await this.forwarded(response);
+    return isOlderConsole(response, answer.body)
+      ? this.forwarded(await this.sendForJob(job.token, request), true)
+      : answer;
   }
 
   /**
    * A job's read of an attached file (#1555), streamed: this process holds the keys, so it never holds the file. The
    * header that tells the console so goes out here alone, since every other answer is buffered. At most
-   * `ATTACHMENT_FILE_MAX_BYTES` pass, and the call ends once nothing has come from the console for the idle time.
+   * `ATTACHMENT_FILE_MAX_BYTES` pass, and the call ends once nothing has come from the console for the idle time. It
+   * takes the runner's own path and the one retry of `forwardForProject`; no call is sent again once a file has begun.
    */
-  async forwardFile(jobToken: string, request: ForwardRequest): Promise<ForwardStream> {
+  async forwardFile(job: JobCredential, request: ForwardRequest): Promise<ForwardStream> {
+    const doorPath = jobProjectDoorPathOf(job.id, request.pathAndQuery);
+    const file = await this.openFile(job.token, {
+      ...request,
+      pathAndQuery: doorPath ?? request.pathAndQuery,
+    });
+    if (doorPath === null || file.response.status !== 401 || fromDoor(file.response)) {
+      return streamOf(file, false);
+    }
+    // A refusal, not a file: read whole to tell an older console's from any other.
+    const refusal = await bytesOf(fileBytesOf(file.response.body, file.idle, REFUSAL_MAX_BYTES));
+    return isOlderConsole(file.response, refusal)
+      ? streamOf(await this.openFile(job.token, request), true)
+      : { ...(await streamOf(file, false)), body: Readable.from([refusal]) };
+  }
+
+  private async openFile(jobToken: string, request: ForwardRequest): Promise<OpenFile> {
     const idleMs = this.options.fileIdleTimeoutMs ?? FILE_IDLE_TIMEOUT_MS;
     const abort = new AbortController();
     const idle = (): NodeJS.Timeout =>
       setTimeout(() => abort.abort(new Error('the console stopped sending the file')), idleMs);
     const waiting = idle();
-    let response: Response;
     try {
-      response = await this.fetchImpl(`${this.options.apiUrl}${request.pathAndQuery}`, {
+      const response = await this.fetchImpl(`${this.options.apiUrl}${request.pathAndQuery}`, {
         method: 'GET',
         headers: {
           ...request.headers,
@@ -507,32 +622,75 @@ export class RunnerClient {
         redirect: 'manual',
         signal: abort.signal,
       });
+      return { response, idle, cancel: () => abort.abort(new Error('the job stopped reading the file')) };
     } finally {
       clearTimeout(waiting);
     }
-    const headers = headersOf(response, FORWARDED_FILE_HEADERS);
-    if (response.headers.has('content-encoding')) {
-      delete headers['content-length'];
-    }
-    return {
-      status: response.status,
-      headers,
-      body: fileBytesOf(response.body, idle),
-      cancel: () => abort.abort(new Error('the job stopped reading the file')),
-    };
   }
 
-  private async forward(
-    request: ForwardRequest,
-    credentials: Record<string, string>,
-  ): Promise<ForwardResponse> {
-    const response = await this.fetchImpl(`${this.options.apiUrl}${request.pathAndQuery}`, {
+  /** A job's call to its own run log or heartbeat (the plugin's `runlog` port): the runner JWT is the credential. */
+  async forwardForRunnerJob(request: ForwardRequest): Promise<ForwardResponse> {
+    return this.forwarded(await this.sendAs(request, { Authorization: `Bearer ${this.runnerJwt()}` }));
+  }
+
+  /**
+   * Whether a job's project calls would reach the console (#1616): the door's own refusal of a call without
+   * credentials, or an older console's 401 on the project path. No credential is sent, so a perimeter learns nothing.
+   */
+  async probeProjectPath(id: string): Promise<ProjectPathProbe> {
+    const door = await this.probe(`/api/v1/runner/jobs/${id}/project/chat/status`);
+    if (door.status === 401 && fromDoor(door)) {
+      return { kind: 'open', door: true };
+    }
+    if (door.status !== 401) {
+      return {
+        kind: isRedirect(door.status) ? 'redirected' : 'unexpected',
+        status: door.status,
+        olderConsole: false,
+      };
+    }
+    // No project has a ULID for its slug, and the console refuses the call before it looks for one.
+    const older = await this.probe(`/api/v1/projects/${id.toLowerCase()}/chat/status`);
+    return older.status === 401
+      ? { kind: 'open', door: false }
+      : {
+          kind: isRedirect(older.status) ? 'redirected' : 'unexpected',
+          status: older.status,
+          olderConsole: true,
+        };
+  }
+
+  private async probe(path: string): Promise<Response> {
+    const response = await this.fetchImpl(`${this.options.apiUrl}${path}`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+    });
+    await response.body?.cancel();
+    return response;
+  }
+
+  /** A fresh runner JWT per call: the console takes each one once. */
+  private sendForJob(jobToken: string, request: ForwardRequest): Promise<Response> {
+    return this.sendAs(request, {
+      Authorization: `Bearer ${jobToken}`,
+      [RUNNER_JWT_HEADER]: this.runnerJwt(),
+    });
+  }
+
+  private sendAs(request: ForwardRequest, credentials: Record<string, string>): Promise<Response> {
+    return this.fetchImpl(`${this.options.apiUrl}${request.pathAndQuery}`, {
       method: request.method,
       headers: { ...request.headers, ...credentials },
       ...(request.body === null ? {} : { body: request.body }),
       redirect: 'manual',
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
+  }
+
+  private async forwarded(response: Response, olderConsole = false): Promise<ForwardResponse> {
+    await refuseRedirect(response, olderConsole);
     return {
       status: response.status,
       headers: headersOf(response, FORWARDED_RESPONSE_HEADERS),

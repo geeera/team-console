@@ -722,7 +722,7 @@
       "empty": "Nenhuma execução ainda",
       "log": "Registro completo de execuções",
       "unavailable": "Registro de execuções indisponível",
-      "unavailableHint": "Não foi possível ler o registro de execuções, ou alguém de fora da equipe o abriu. Recarregue o quadro mais tarde ou confira o registro no painel Comandos.",
+      "unavailableHint": "Não foi possível ler o registro de execuções, ou alguém de fora da equipe o abriu. Recarregue o quadro mais tarde ou confira o registro no painel Ações.",
       "githubLog": "Registro de execuções do GitHub",
       "githubLogHint": "Execuções agendadas de rotinas, como o plugin as registrou. Os jobs iniciados pelo console estão acima."
     },
@@ -1721,13 +1721,14 @@
       "busy": "Arquivando…",
       "error": "Não foi possível arquivar. O projeto continua na lista.",
       "toast": "{{name}} arquivado"
-    }
+    },
+    "projectLink": "Configurações do projeto"
   },
   "commands": {
-    "open": "Comandos",
-    "openAria": "Comandos de {{name}}",
-    "title": "Comandos · {{name}}",
-    "close": "Fechar comandos",
+    "open": "Ações",
+    "openAria": "Ações de {{name}}",
+    "title": "Ações · {{name}}",
+    "close": "Fechar ações",
     "banner": {
       "ownerLead": "{{name}} está em pausa desde {{time}}.",
       "ownerRest": "As execuções agendadas terminam na hora, sem fazer nada.",
@@ -2267,7 +2268,7 @@
       "search": "Buscar",
       "attention": "Precisa da sua atenção",
       "longTitle": "Nome de projeto muito longo, que não cabe na linha",
-      "commands": "Comandos"
+      "commands": "Ações"
     },
     "stateBlock": {
       "deskStamp": "Tudo resolvido",
@@ -3861,7 +3862,7 @@
       "preset": "Predefinição",
       "access": "Como a equipe acessa o Claude",
       "roles": "Funções",
-      "limits": "Limites",
+      "limits": "Orçamento",
       "rules": "Regras"
     },
     "index": "Seções das configurações da equipe",
@@ -3925,7 +3926,7 @@
       "reset": "Redefinir",
       "resetAria": "Redefinir {{role}} para a predefinição",
       "limits": "{{minutes}} min · {{turns}} turnos · {{parallel}} simultâneos",
-      "limitsAria": "{{role}}: limites por job",
+      "limitsAria": "{{role}}: limites da função",
       "summary": "{{on}} de {{total}} ativas"
     },
     "model": {
@@ -3954,12 +3955,12 @@
       "notAllowed": "Indisponível para esta função: {{models}}."
     },
     "limits": {
-      "title": "Limites: {{role}}",
+      "title": "Limites da função: {{role}}",
       "minutes": "Minutos por job",
       "turns": "Turnos por job",
       "parallel": "Jobs em paralelo",
       "range": "Permitido de {{min}} a {{max}}.",
-      "budget": "Orçamento mensal, USD (vazio = sem limite)",
+      "budget": "Orçamento mensal, USD (vazio = sem orçamento)",
       "budgetHelp": "Uma estimativa do Claude Code, não um limite rígido. O limite rígido é o do seu workspace da Anthropic.",
       "budgetOwnerOnly": "Somente o proprietário do projeto vê o valor do orçamento.",
       "budgetRange": "Informe dólares inteiros de {{min}} a {{max}}, ou deixe vazio.",
@@ -4061,7 +4062,7 @@
       "off": "desativado",
       "yes": "ativado",
       "no": "desativado",
-      "noBudget": "sem limite",
+      "noBudget": "sem orçamento",
       "ownerOnly": "visível somente para o proprietário do projeto",
       "none": "nenhum",
       "api_key": "Chave de API",
@@ -4752,7 +4753,7 @@
       "yes": "sim",
       "model": "Modelo",
       "effort": "Esforço",
-      "limits": "Limites",
+      "limits": "Limites da função",
       "rule": "Regra",
       "lastVerdict": "Último veredito",
       "reviewerContext": "O que o revisor vê",
@@ -4793,7 +4794,9 @@
     "stale": "As configurações foram alteradas em outro lugar. As mais recentes estão na tela; sua alteração não foi salva.",
     "failed": "Não foi possível salvar. O grafo não mudou.",
     "reason": "Edição rápida no grafo da equipe",
-    "reasonUndo": "Edição rápida no grafo da equipe desfeita"
+    "reasonUndo": "Edição rápida no grafo da equipe desfeita",
+    "changeEnabled": "{{role}}: {{state}}",
+    "changeModel": "Modelo {{role}}: {{from}} → {{to}}"
   },
   "analytics": {
     "title": "Análises",
@@ -4939,7 +4942,28 @@
       "costPerItem": "Custo por tarefa",
       "costPerItemSub": "Mediana por PR mesclado: desenvolvimento, verificações e retrabalho",
       "topItems": "Tarefas mais caras",
-      "locked": "Os gastos ficam visíveis para o dono da conta"
+      "locked": "Os gastos ficam visíveis para o dono da conta",
+      "openBudget": "Orçamento do projeto",
+      "byStage": "Por etapa das tarefas",
+      "byStageSub": "Em retrabalho: {{share}} dos gastos com tarefas",
+      "noStages": "Sem gastos com tarefas no período",
+      "shared": "Outros {{usd}} são gastos comuns sem tarefa: slots, chat, auditorias",
+      "chartSubAtLeast": "pelo menos {{total}} no período",
+      "missing": {
+        "one": "{{n}} execução sem dados de custo — as somas aqui são valores mínimos",
+        "few": "{{n}} execuções sem dados de custo — as somas aqui são valores mínimos",
+        "many": "{{n}} execuções sem dados de custo — as somas aqui são valores mínimos",
+        "other": "{{n}} execuções sem dados de custo — as somas aqui são valores mínimos"
+      },
+      "costPerItemMissing": {
+        "one": "{{n}} PR tem execuções sem dados — a mediana pode ser maior",
+        "few": "{{n}} PRs têm execuções sem dados — a mediana pode ser maior",
+        "many": "{{n}} PRs têm execuções sem dados — a mediana pode ser maior",
+        "other": "{{n}} PRs têm execuções sem dados — a mediana pode ser maior"
+      },
+      "atLeastShort": "≥ {{usd}}",
+      "atLeastAria": "pelo menos {{usd}}",
+      "unknownAria": "custo desconhecido"
     },
     "capacity": {
       "title": "Capacidade",
@@ -5480,7 +5504,10 @@
     "open": "Abrir limites",
     "runnerLine": "Limites do Claude: {{window}} — {{percent}}, {{reset}}",
     "runnerLineStatus": "Limites do Claude: {{window}} — {{status}}, {{reset}}",
-    "runnerLineNone": "Limites do Claude: ainda sem dados"
+    "runnerLineNone": "Limites do Claude: ainda sem dados",
+    "projectsBudget": {
+      "title": "Orçamentos dos projetos"
+    }
   },
   "cost": {
     "label": "Custo",
@@ -5492,13 +5519,116 @@
       "many": "pelo menos {{usd}} — {{n}} execuções sem dados de custo",
       "other": "pelo menos {{usd}} — {{n}} execuções sem dados de custo"
     },
-    "breakdown": {
-      "one": "{{n}} execução: desenvolvimento {{build}}, verificações {{check}}",
-      "few": "{{n}} execuções: desenvolvimento {{build}}, verificações {{check}}",
-      "many": "{{n}} execuções: desenvolvimento {{build}}, verificações {{check}}",
-      "other": "{{n}} execuções: desenvolvimento {{build}}, verificações {{check}}"
+    "run": "Custo da execução: {{usd}}",
+    "sprintLabel": "Custo do sprint",
+    "unknown": {
+      "one": "desconhecido — {{n}} execução sem dados de custo",
+      "few": "desconhecido — {{n}} execuções sem dados de custo",
+      "many": "desconhecido — {{n}} execuções sem dados de custo",
+      "other": "desconhecido — {{n}} execuções sem dados de custo"
     },
-    "run": "Custo da execução: {{usd}}"
+    "estimate": "≈ {{usd}} a preços da API",
+    "runs": {
+      "one": "{{n}} execução",
+      "few": "{{n}} execuções",
+      "many": "{{n}} execuções",
+      "other": "{{n}} execuções"
+    },
+    "runsRework": {
+      "one": "{{n}} execução, {{usd}} em retrabalho",
+      "few": "{{n}} execuções, {{usd}} em retrabalho",
+      "many": "{{n}} execuções, {{usd}} em retrabalho",
+      "other": "{{n}} execuções, {{usd}} em retrabalho"
+    },
+    "tasks": {
+      "one": "{{n}} tarefa",
+      "few": "{{n}} tarefas",
+      "many": "{{n}} tarefas",
+      "other": "{{n}} tarefas"
+    },
+    "reworkShare": "{{share}} em retrabalho",
+    "error": "Não foi possível carregar o custo",
+    "details": "Do que é composto",
+    "stage": {
+      "title": "Por etapa",
+      "dev": "Desenvolvimento",
+      "qa": "QA",
+      "review": "Revisão",
+      "security": "Segurança",
+      "rework": "Retrabalho",
+      "other": "Outros",
+      "noRework": "sem devoluções",
+      "reworkHint": "Retrabalho: correções de um PR após a devolução e as verificações repetidas",
+      "otherHint": "Outros: as demais funções que trabalharam na tarefa"
+    },
+    "row": {
+      "one": "{{n}} execução · {{share}}",
+      "few": "{{n}} execuções · {{share}}",
+      "many": "{{n}} execuções · {{share}}",
+      "other": "{{n}} execuções · {{share}}"
+    },
+    "atLeastValue": "pelo menos {{value}}",
+    "model": {
+      "title": "Por modelo",
+      "unknown": "Modelo desconhecido",
+      "configured": {
+        "one": "{{n}} execução sem divisão por modelo: o custo entra no modelo configurado da função",
+        "few": "{{n}} execuções sem divisão por modelo: o custo entra no modelo configurado da função",
+        "many": "{{n}} execuções sem divisão por modelo: o custo entra no modelo configurado da função",
+        "other": "{{n}} execuções sem divisão por modelo: o custo entra no modelo configurado da função"
+      }
+    },
+    "tokens": {
+      "title": "Tokens",
+      "input": "Entrada",
+      "output": "Saída",
+      "cacheRead": "Leitura do cache",
+      "cacheWrite": "Gravação no cache",
+      "none": "Sem dados de tokens",
+      "atLeast": {
+        "one": "{{n}} execução com dados de tokens incompletos — estes são valores mínimos",
+        "few": "{{n}} execuções com dados de tokens incompletos — estes são valores mínimos",
+        "many": "{{n}} execuções com dados de tokens incompletos — estes são valores mínimos",
+        "other": "{{n}} execuções com dados de tokens incompletos — estes são valores mínimos"
+      }
+    },
+    "limit": {
+      "title": "Parte do limite semanal",
+      "share": "≈ {{share}} do limite semanal",
+      "tiny": "menos de 1% do limite semanal",
+      "atLeast": {
+        "one": "pelo menos ≈ {{share}} do limite semanal — a parte de {{n}} execução é desconhecida",
+        "few": "pelo menos ≈ {{share}} do limite semanal — a parte de {{n}} execuções é desconhecida",
+        "many": "pelo menos ≈ {{share}} do limite semanal — a parte de {{n}} execuções é desconhecida",
+        "other": "pelo menos ≈ {{share}} do limite semanal — a parte de {{n}} execuções é desconhecida"
+      },
+      "unknown": "parte do limite semanal desconhecida",
+      "manyRunners": "parte do limite: por runner no detalhamento",
+      "hint": "Uma estimativa: quanto o limite semanal do runner subiu durante as execuções da tarefa, dividido com as outras execuções simultâneas. Se a assinatura também foi usada fora do console nesse período ou pouco antes, a parte está alta demais.",
+      "unknownWhy": "Não têm parte as execuções anteriores a este recurso, as perdidas, os runners que não informam limites e as execuções durante as quais o limite semanal foi reiniciado.",
+      "removedRunner": "Runner removido"
+    },
+    "running": {
+      "one": "{{n}} execução em andamento — as somas ainda estão crescendo",
+      "few": "{{n}} execuções em andamento — as somas ainda estão crescendo",
+      "many": "{{n}} execuções em andamento — as somas ainda estão crescendo",
+      "other": "{{n}} execuções em andamento — as somas ainda estão crescendo"
+    },
+    "missingNote": {
+      "one": "{{n}} execução sem dados de custo: foi perdida, cancelada ou rodou em um runner antigo. As somas são valores mínimos.",
+      "few": "{{n}} execuções sem dados de custo: foram perdidas, canceladas ou rodaram em um runner antigo. As somas são valores mínimos.",
+      "many": "{{n}} execuções sem dados de custo: foram perdidas, canceladas ou rodaram em um runner antigo. As somas são valores mínimos.",
+      "other": "{{n}} execuções sem dados de custo: foram perdidas, canceladas ou rodaram em um runner antigo. As somas são valores mínimos."
+    },
+    "sprint": {
+      "scope": "Todas as execuções das tarefas que estão agora no sprint. Os gastos comuns (slots, chat, auditorias) ficam em Análises.",
+      "top": "As tarefas mais caras do sprint",
+      "analytics": "Gastos do sprint em Análises"
+    },
+    "sr": {
+      "estimate": "aproximadamente"
+    },
+    "lessThan": "menos de {{value}}"
   },
   "decisions": {
     "title": "Decisões",

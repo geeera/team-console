@@ -621,8 +621,10 @@ jobs:
 
       - run: npm ci
 
-      - name: Darwin job-exec sweep (apps/runner)
-        run: npx vitest run --config apps/runner/vitest.config.mts src/install/templates.spec.ts
+      # #1613: the system git (Apple's, from Xcode and from the Command Line Tools) through the mirror, the clone
+      # and the runner check's git part.
+      - name: Darwin job-exec sweep and system git (apps/runner)
+        run: npx vitest run --config apps/runner/vitest.config.mts src/install/templates.spec.ts src/git/system-git.spec.ts
 
   # #14: the Playwright suite (apps/console-e2e) on every PR, whatever it touches — the regression guard for the
   # demo path. Each Playwright worker starts its own fake GitHub and the api bundle on a fresh local D1 (the

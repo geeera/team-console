@@ -6,7 +6,7 @@ import { ru } from './support/i18n';
 import { enrolRunner } from './support/runner';
 import { seedSessionMember, signIn } from './support/session-owners';
 import { apiClient, type Stack } from './support/stack';
-import { localD1, sqlText } from './support/tracker-seed';
+import { approvedItemSql, localD1, sqlText } from './support/tracker-seed';
 import { observeRoute } from './support/route-body';
 
 /**
@@ -69,11 +69,7 @@ async function seedLimits(stack: Stack, workerIndex: number): Promise<string> {
          (runner_id, account_id, limit_window, status, utilization, resets_at, limiting, observed_at, received_at)
        VALUES (${sqlText(runnerId)}, ${sqlText(OWNER_ACCOUNT_ID)}, 'five_hour', 'allowed', 0.62,
          ${sqlText(RESET_AT.toISOString())}, 1, ${sqlText(iso(-60_000))}, ${sqlText(iso(-60_000))});`,
-      `INSERT INTO items (project_slug, number, kind, status, tier, title, created_by_kind, created_by, created_at,
-         updated_at, approved_at)
-       VALUES (${sqlText(SLUG)}, 1, ${['feature', 'approved', 'standard', 'Canvas grid', 'owner', 'owner']
-         .map(sqlText)
-         .join(', ')}, ${sqlText(iso(-DAY_MS))}, ${sqlText(iso(-DAY_MS))}, ${sqlText(iso(-DAY_MS))});`,
+      approvedItemSql(SLUG, { number: 1, title: 'Canvas grid' }, iso(-DAY_MS)),
       job('01E2E1326JB000000000000001', 'dev', 3),
       job('01E2E1326JB000000000000002', 'qa', 0.4),
     ].join('\n'),
@@ -123,6 +119,10 @@ test('the owner reads a runner’s window and changes the concurrency rule throu
   const window = card.locator('[data-window="five_hour"]');
   await expect(window.locator('.tc-sr-only')).toHaveText(`5 часов: занято 62 %, В норме, ${resetWords()}.`);
   await expect(page.getByTestId('limits-hero')).toBeVisible();
+  // #1547 P1-4: the account's run limits are not a project's money budget; this project's own one is one click away.
+  await expect(page.getByRole('heading', { name: ru('limits.projectsBudget.title') })).toBeVisible();
+  const budgetLink = page.getByTestId('limits-project-entry').getByRole('link');
+  await expect(budgetLink).toHaveAttribute('href', `/settings/projects/${SLUG}/team?focus=budget`);
   await expectAccessible(page, 'limits ready');
 
   // 62 % is in the default rule's middle band (50–75 %, two sessions): one more, then the review dialog.
@@ -159,8 +159,11 @@ test('Settings › Runners names the window and opens the runner’s card; the t
 
   await page.goto(`/p/${SLUG}/t/1`);
   const cost = page.getByTestId('task-cost');
-  await expect(cost.getByTestId('task-cost-value')).toHaveText(/^3,40\s\$$/);
-  await expect(cost.getByTestId('task-cost-pricing')).toHaveText(ru('cost.apiPrices'));
+  await expect(cost.getByTestId('cost-value')).toContainText(/3,40\s\$ по ценам API/);
+  // Jobs that ended before any weekly reading: their share is unknown, not zero (#1562).
+  await expect(cost.getByTestId('cost-second')).toHaveText(ru('cost.limit.unknown'));
+  await cost.getByText(ru('cost.details')).click();
+  await expect(cost.getByTestId('cost-stages')).toBeVisible();
   await expectAccessible(page, 'task cost');
 });
 

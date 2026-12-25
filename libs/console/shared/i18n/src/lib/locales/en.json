@@ -722,7 +722,7 @@
       "empty": "No runs yet",
       "log": "Full run log",
       "unavailable": "Run log unavailable",
-      "unavailableHint": "The run log couldn't be read, or someone outside the team opened it. Reload the board later, or check the run log in the Commands panel.",
+      "unavailableHint": "The run log couldn't be read, or someone outside the team opened it. Reload the board later, or check the run log in the Actions panel.",
       "githubLog": "GitHub run log",
       "githubLogHint": "Scheduled routine runs, as the plugin logged them. Jobs started from the console are above."
     },
@@ -1721,13 +1721,14 @@
       "busy": "Archiving…",
       "error": "Couldn’t archive. The project is still on the list.",
       "toast": "{{name}} archived"
-    }
+    },
+    "projectLink": "Project settings"
   },
   "commands": {
-    "open": "Commands",
-    "openAria": "Commands for {{name}}",
-    "title": "Commands · {{name}}",
-    "close": "Close commands",
+    "open": "Actions",
+    "openAria": "Actions for {{name}}",
+    "title": "Actions · {{name}}",
+    "close": "Close actions",
     "banner": {
       "ownerLead": "{{name}} is paused since {{time}}.",
       "ownerRest": "Scheduled runs exit at once without doing work.",
@@ -2267,7 +2268,7 @@
       "search": "Search",
       "attention": "Needs your attention",
       "longTitle": "A very long project name that does not fit on one line",
-      "commands": "Commands"
+      "commands": "Actions"
     },
     "stateBlock": {
       "deskStamp": "All decided",
@@ -3861,7 +3862,7 @@
       "preset": "Preset",
       "access": "How the team reaches Claude",
       "roles": "Roles",
-      "limits": "Limits",
+      "limits": "Budget",
       "rules": "Rules"
     },
     "index": "Team settings sections",
@@ -3925,7 +3926,7 @@
       "reset": "Reset",
       "resetAria": "Reset {{role}} to the preset",
       "limits": "{{minutes}} min · {{turns}} turns · {{parallel}} at once",
-      "limitsAria": "{{role}}: limits per job",
+      "limitsAria": "{{role}}: role caps",
       "summary": "{{on}} of {{total}} on"
     },
     "model": {
@@ -3954,12 +3955,12 @@
       "notAllowed": "Not available for this role: {{models}}."
     },
     "limits": {
-      "title": "Limits: {{role}}",
+      "title": "Role caps: {{role}}",
       "minutes": "Minutes per job",
       "turns": "Turns per job",
       "parallel": "Parallel jobs",
       "range": "Allowed from {{min}} to {{max}}.",
-      "budget": "Monthly budget, USD (empty = no limit)",
+      "budget": "Monthly budget, USD (empty = no budget)",
       "budgetHelp": "An estimate from Claude Code, not a hard cap. The hard cap is your Anthropic workspace limit.",
       "budgetOwnerOnly": "Only the project owner sees the budget amount.",
       "budgetRange": "Enter whole dollars from {{min}} to {{max}}, or leave it empty.",
@@ -4061,7 +4062,7 @@
       "off": "off",
       "yes": "on",
       "no": "off",
-      "noBudget": "no limit",
+      "noBudget": "no budget",
       "ownerOnly": "visible to the project owner only",
       "none": "none",
       "api_key": "API key",
@@ -4752,7 +4753,7 @@
       "yes": "yes",
       "model": "Model",
       "effort": "Effort",
-      "limits": "Limits",
+      "limits": "Role caps",
       "rule": "Rule",
       "lastVerdict": "Last verdict",
       "reviewerContext": "What the reviewer sees",
@@ -4793,7 +4794,9 @@
     "stale": "Settings were changed elsewhere. The latest are shown; your change was not saved.",
     "failed": "Couldn't save. The graph hasn't changed.",
     "reason": "Quick edit on the team graph",
-    "reasonUndo": "Undo of a quick edit on the team graph"
+    "reasonUndo": "Undo of a quick edit on the team graph",
+    "changeEnabled": "{{role}}: {{state}}",
+    "changeModel": "Model {{role}}: {{from}} → {{to}}"
   },
   "analytics": {
     "title": "Analytics",
@@ -4939,7 +4942,28 @@
       "costPerItem": "Cost per item",
       "costPerItemSub": "Median per merged PR: building, checks and rework",
       "topItems": "Most expensive items",
-      "locked": "Spend is visible to the account owner"
+      "locked": "Spend is visible to the account owner",
+      "openBudget": "Project budget",
+      "byStage": "By task stage",
+      "byStageSub": "Rework: {{share}} of task spend",
+      "noStages": "No task spend in the period",
+      "shared": "Another {{usd}} is shared spend not tied to tasks: slots, chat, audits",
+      "chartSubAtLeast": "at least {{total}} in the period",
+      "missing": {
+        "one": "{{n}} run has no cost data — the sums here are minimums",
+        "few": "{{n}} runs have no cost data — the sums here are minimums",
+        "many": "{{n}} runs have no cost data — the sums here are minimums",
+        "other": "{{n}} runs have no cost data — the sums here are minimums"
+      },
+      "costPerItemMissing": {
+        "one": "{{n}} PR has runs with no data — the median may be higher",
+        "few": "{{n}} PRs have runs with no data — the median may be higher",
+        "many": "{{n}} PRs have runs with no data — the median may be higher",
+        "other": "{{n}} PRs have runs with no data — the median may be higher"
+      },
+      "atLeastShort": "≥ {{usd}}",
+      "atLeastAria": "at least {{usd}}",
+      "unknownAria": "cost unknown"
     },
     "capacity": {
       "title": "Capacity",
@@ -5480,7 +5504,10 @@
     "open": "Open limits",
     "runnerLine": "Claude limits: {{window}} — {{percent}}, {{reset}}",
     "runnerLineStatus": "Claude limits: {{window}} — {{status}}, {{reset}}",
-    "runnerLineNone": "Claude limits: no data yet"
+    "runnerLineNone": "Claude limits: no data yet",
+    "projectsBudget": {
+      "title": "Project budgets"
+    }
   },
   "cost": {
     "label": "Cost",
@@ -5492,13 +5519,116 @@
       "many": "at least {{usd}} — {{n}} runs have no cost data",
       "other": "at least {{usd}} — {{n}} runs have no cost data"
     },
-    "breakdown": {
-      "one": "{{n}} run: build {{build}}, checks {{check}}",
-      "few": "{{n}} runs: build {{build}}, checks {{check}}",
-      "many": "{{n}} runs: build {{build}}, checks {{check}}",
-      "other": "{{n}} runs: build {{build}}, checks {{check}}"
+    "run": "Run cost: {{usd}}",
+    "sprintLabel": "Sprint cost",
+    "unknown": {
+      "one": "unknown — {{n}} run has no cost data",
+      "few": "unknown — {{n}} runs have no cost data",
+      "many": "unknown — {{n}} runs have no cost data",
+      "other": "unknown — {{n}} runs have no cost data"
     },
-    "run": "Run cost: {{usd}}"
+    "estimate": "≈ {{usd}} at API prices",
+    "runs": {
+      "one": "{{n}} run",
+      "few": "{{n}} runs",
+      "many": "{{n}} runs",
+      "other": "{{n}} runs"
+    },
+    "runsRework": {
+      "one": "{{n}} run, {{usd}} of it on rework",
+      "few": "{{n}} runs, {{usd}} of it on rework",
+      "many": "{{n}} runs, {{usd}} of it on rework",
+      "other": "{{n}} runs, {{usd}} of it on rework"
+    },
+    "tasks": {
+      "one": "{{n}} task",
+      "few": "{{n}} tasks",
+      "many": "{{n}} tasks",
+      "other": "{{n}} tasks"
+    },
+    "reworkShare": "{{share}} on rework",
+    "error": "Could not load the cost",
+    "details": "What it is made of",
+    "stage": {
+      "title": "By stage",
+      "dev": "Development",
+      "qa": "QA",
+      "review": "Review",
+      "security": "Security",
+      "rework": "Rework",
+      "other": "Other",
+      "noRework": "no returns",
+      "reworkHint": "Rework: fixes to a PR after it was sent back, and the repeat checks",
+      "otherHint": "Other: the other roles that worked on the task"
+    },
+    "row": {
+      "one": "{{n}} run · {{share}}",
+      "few": "{{n}} runs · {{share}}",
+      "many": "{{n}} runs · {{share}}",
+      "other": "{{n}} runs · {{share}}"
+    },
+    "atLeastValue": "at least {{value}}",
+    "model": {
+      "title": "By model",
+      "unknown": "Model unknown",
+      "configured": {
+        "one": "{{n}} run has no split by model: its cost counts under the role’s configured model",
+        "few": "{{n}} runs have no split by model: their cost counts under the role’s configured model",
+        "many": "{{n}} runs have no split by model: their cost counts under the role’s configured model",
+        "other": "{{n}} runs have no split by model: their cost counts under the role’s configured model"
+      }
+    },
+    "tokens": {
+      "title": "Tokens",
+      "input": "Input",
+      "output": "Output",
+      "cacheRead": "Cache read",
+      "cacheWrite": "Cache write",
+      "none": "No token data",
+      "atLeast": {
+        "one": "{{n}} run has incomplete token data — these are minimums",
+        "few": "{{n}} runs have incomplete token data — these are minimums",
+        "many": "{{n}} runs have incomplete token data — these are minimums",
+        "other": "{{n}} runs have incomplete token data — these are minimums"
+      }
+    },
+    "limit": {
+      "title": "Share of the weekly limit",
+      "share": "≈ {{share}} of the weekly limit",
+      "tiny": "under 1% of the weekly limit",
+      "atLeast": {
+        "one": "at least ≈ {{share}} of the weekly limit — the share of {{n}} run is unknown",
+        "few": "at least ≈ {{share}} of the weekly limit — the share of {{n}} runs is unknown",
+        "many": "at least ≈ {{share}} of the weekly limit — the share of {{n}} runs is unknown",
+        "other": "at least ≈ {{share}} of the weekly limit — the share of {{n}} runs is unknown"
+      },
+      "unknown": "share of the weekly limit unknown",
+      "manyRunners": "limit share: per runner in the breakdown",
+      "hint": "An estimate: how far the runner’s weekly limit rose while the task’s runs ran, shared with the other runs at the same time. If the subscription was also used outside the console then or shortly before, the share is too high.",
+      "unknownWhy": "There is no share for runs before this feature, lost runs, runners that do not report limits, or runs during which the weekly limit reset.",
+      "removedRunner": "Removed runner"
+    },
+    "running": {
+      "one": "{{n}} run is in progress — the sums are still growing",
+      "few": "{{n}} runs are in progress — the sums are still growing",
+      "many": "{{n}} runs are in progress — the sums are still growing",
+      "other": "{{n}} runs are in progress — the sums are still growing"
+    },
+    "missingNote": {
+      "one": "{{n}} run has no cost data: it was lost, cancelled or ran on an old runner. The sums are at least what is shown.",
+      "few": "{{n}} runs have no cost data: they were lost, cancelled or ran on an old runner. The sums are at least what is shown.",
+      "many": "{{n}} runs have no cost data: they were lost, cancelled or ran on an old runner. The sums are at least what is shown.",
+      "other": "{{n}} runs have no cost data: they were lost, cancelled or ran on an old runner. The sums are at least what is shown."
+    },
+    "sprint": {
+      "scope": "Every run of the tasks now in the sprint. Shared spend (slots, chat, audits) is in Analytics.",
+      "top": "The sprint’s most expensive tasks",
+      "analytics": "Sprint spend in Analytics"
+    },
+    "sr": {
+      "estimate": "about"
+    },
+    "lessThan": "under {{value}}"
   },
   "decisions": {
     "title": "Decisions",

@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import {
+  CONSOLE_BLOCKED_REASON,
   JOB_SUMMARY_MAX_LENGTH,
   isRepoFullName,
   isValidSlug,
@@ -22,12 +23,12 @@ import { refuseProjectSettingsCommands } from '../claude/project-settings';
 import { kindLaunchOf, promptOf, toolControlsOf } from '../claude/prompts';
 import type { StreamResult } from '../claude/stream-json';
 import { stepNextMetricOf } from '../claude/step-next';
-import { RunnerApiError, type ClaimedJob } from '../client/runner-client';
+import { ConsoleRedirectedError, RunnerApiError, type ClaimedJob } from '../client/runner-client';
 import { watchSettingsOf, type RunnerConfig } from '../config/config';
 import { jobCredentialOf, type CredentialConfig } from '../env/credential';
 import { scopeOfConfig, type RunnerScope } from './runner-scope';
 import { DEFAULT_TOOLCHAIN_PATH, buildJobEnv } from '../env/env-builder';
-import { runnerGitEnv, withReadToken } from '../git/git';
+import { jobGitEnvOf, runnerGitEnv, withReadToken } from '../git/git';
 import { cloneForJob, syncMirror, vendorPlugin } from '../git/workspace';
 import { JobLimits, limitResetOf, shapeLoggerOnce, signInOf } from '../limits/limits-state';
 import type { StreamRateLimit } from '../limits/rate-limit-event';
@@ -333,12 +334,7 @@ export async function runJob(
       dirMode: backend.sharedDirMode,
       // Only the mirror fetch carries the token; the clone is made from the mirror with the job's env.
       runner: config.vcs === undefined ? runnerGit : withReadToken(runnerGit, upstream, config.vcs.readToken),
-      job: {
-        PATH: runnerGit['PATH'] ?? '/usr/bin:/bin',
-        HOME: sandbox.home,
-        GIT_TERMINAL_PROMPT: '0',
-        LC_ALL: 'C',
-      },
+      job: jobGitEnvOf(runnerGit, sandbox.home),
     };
     const mirror = await syncMirror(deps.home, job.projectSlug, upstream, gitEnvs);
     await cloneForJob(mirror, sandbox.clone, upstream, gitEnvs, plan.clone);
@@ -348,11 +344,12 @@ export async function runJob(
     if (passedThrough.length > 0) {
       events.push({ level: 'warn', kind: 'notice', payload: { passthrough: passedThrough } });
     }
+    const projectCalls = watchProjectCalls(client);
     socket = await startJobSocket({
       socketPath,
       job: { id: job.id, projectSlug: job.projectSlug },
       registry,
-      forwarder: client,
+      forwarder: projectCalls.forwarder,
       socketMode: sandbox.socketMode,
       notice: async (_jobId, notice) => {
         events.push({ level: 'warn', kind: 'notice', payload: { ...notice } });
@@ -436,6 +433,9 @@ export async function runJob(
         stopReason,
         limitResetOf(limits.current()),
       ));
+      if (stopReason === null && limit === null && projectCalls.blocked()) {
+        finish = consoleBlocked(finish);
+      }
     }
   } catch (error: unknown) {
     if (error instanceof LaunchRefusal) {
@@ -492,6 +492,43 @@ export async function runJob(
   const reason = typeof finish.metrics['reason'] === 'string' ? finish.metrics['reason'] : null;
   log(`${finish.result}${reason === null ? '' : ` (${reason})`}`);
   return { result: finish.result, reason, limit };
+}
+
+/**
+ * The job's forwarder, and whether its last project call was turned away before the console (#1616). The last one, so a
+ * single redirect that later calls got past does not fail a job that did its work.
+ */
+function watchProjectCalls(client: ProxyForwarder): {
+  readonly forwarder: ProxyForwarder;
+  readonly blocked: () => boolean;
+} {
+  let blocked = false;
+  const watched = async <T>(call: Promise<T>): Promise<T> => {
+    try {
+      const answer = await call;
+      blocked = false;
+      return answer;
+    } catch (error: unknown) {
+      blocked = error instanceof ConsoleRedirectedError;
+      throw error;
+    }
+  };
+  return {
+    blocked: () => blocked,
+    forwarder: {
+      forwardForProject: (job, request) => watched(client.forwardForProject(job, request)),
+      forwardFile: (job, request) => watched(client.forwardFile(job, request)),
+      forwardForRunnerJob: (request) => client.forwardForRunnerJob(request),
+    },
+  };
+}
+
+/** The CLI can exit 0 after telling nobody it could not answer, so the finish says it instead. */
+function consoleBlocked(finish: FinishJobInput): FinishJobInput {
+  return failed('The console address answered the job with a redirect to a sign-in page.', {
+    ...finish.metrics,
+    reason: CONSOLE_BLOCKED_REASON,
+  });
 }
 
 /** `owner/name` when the upstream is a GitHub https URL, as the console's registry spells it; else null. */

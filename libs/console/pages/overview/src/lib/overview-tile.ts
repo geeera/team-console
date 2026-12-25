@@ -29,6 +29,7 @@ import {
   TranslocoService,
 } from '@console/shared/i18n';
 import { Chip, ChipTone, Icon, Meter, staggerIndex, TeamGlyph } from '@console/shared/ui';
+import { safeGitHubUrl } from '@console/shared/utils';
 import {
   isSnoozeActive,
   NOT_SNOOZED,
@@ -158,21 +159,58 @@ const KNOWN_PROBLEMS: ReadonlySet<string> = new Set([
         </span>
       }
     </a>
-    @if (goalLine(); as line) {
-      <!-- #1324 §2.2: its own link, outside the card's board link (a link holds no link). -->
-      <a
-        class="ov-goal"
-        data-testid="overview-goal"
-        [class.ov-goal--busy]="line.isBusy"
-        [class.ov-goal--clear]="line.isClear"
-        [attr.data-goal]="line.key"
-        [routerLink]="goalUrl()"
-        [attr.aria-label]="'goal.overview.aria' | transloco: { name: row.name, line: line.text }"
-      >
-        <tc-icon class="ov-goal__flag" name="flag" size="sm" />
-        <span class="ov-goal__text">{{ line.text }}</span>
-        <tc-icon class="ov-goal__chevron" name="chevron-right" size="sm" />
-      </a>
+    @if ((row.kind === 'read' && row.setup) || goalLine() !== null) {
+      @let hasSetup = row.kind === 'read' && row.setup;
+      @let line = goalLine();
+      <!-- #1547 P1-4 (amended by REVIEW/QA #1591/#1596, tracked as #1592): the setup row and the goal line are
+           independent and may both apply; they share one row of a fixed height instead of stacking as two, so
+           every card keeps at most one trailing row — the invariant visual-consistency.e2e.ts checks across a
+           row of cards with a different mix of the two. Each half shrinks with an ellipsis and never wraps, so
+           having both never hides either. -->
+      <div class="ov-goal" [class.ov-goal--split]="hasSetup && line !== null">
+        @if (hasSetup) {
+          <!-- The card's own link holds no link, so the chip above cannot open the checklist itself — this half
+               does, the way Needs you opens a raw GitHub URL (#1423 C3): target=_blank with the external-link
+               treatment, or plain text when the row names none, or the parser refuses it (safeGitHubUrl). -->
+          @if (setupLink(); as url) {
+            <a
+              class="ov-goal__half ov-goal--busy"
+              data-testid="overview-setup"
+              [href]="url"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <tc-icon class="ov-goal__flag" name="alert" size="sm" />
+              <span class="ov-goal__text"
+                >{{ 'settings.setup.openSetup' | transloco
+                }}<span class="tc-sr-only"> {{ 'push.arrive.external' | transloco }}</span></span
+              >
+              <tc-icon class="ov-goal__chevron" name="external" size="sm" />
+            </a>
+          } @else {
+            <span class="ov-goal__half ov-goal--busy" data-testid="overview-setup">
+              <tc-icon class="ov-goal__flag" name="alert" size="sm" />
+              <span class="ov-goal__text">{{ 'settings.setup.openSetup' | transloco }}</span>
+            </span>
+          }
+        }
+        @if (line !== null) {
+          <!-- #1324 §2.2: its own link, outside the card's board link (a link holds no link). -->
+          <a
+            class="ov-goal__half"
+            data-testid="overview-goal"
+            [class.ov-goal--busy]="line.isBusy"
+            [class.ov-goal--clear]="line.isClear"
+            [attr.data-goal]="line.key"
+            [routerLink]="goalUrl()"
+            [attr.aria-label]="'goal.overview.aria' | transloco: { name: row.name, line: line.text }"
+          >
+            <tc-icon class="ov-goal__flag" name="flag" size="sm" />
+            <span class="ov-goal__text">{{ line.text }}</span>
+            <tc-icon class="ov-goal__chevron" name="chevron-right" size="sm" />
+          </a>
+        }
+      </div>
     }
     <ng-content select="[tc-tile-actions]" />
   `,
@@ -244,6 +282,16 @@ export class OverviewTile {
 
   protected readonly boardUrl = computed(() => spaceUrlOf(this.project().slug, 'board'));
   protected readonly goalUrl = computed(() => spaceUrlOf(this.project().slug, 'goal'));
+  /**
+   * «Нужна настройка» (#1547 P1-4, amended by REVIEW/QA on #1591, #1592): the owner checklist the row's own
+   * `setupUrl` names (#1594 may later put a reviewer-logins step for this inside the console; until then the
+   * card points straight at the checklist, like Needs you's other raw GitHub links). `null` when the row has no
+   * such URL, or it is not a page on github.com (`safeGitHubUrl`, never taken on trust from the server).
+   */
+  protected readonly setupLink = computed(() => {
+    const row = this.project();
+    return row.kind === 'read' ? safeGitHubUrl(row.setupUrl) : null;
+  });
 
   /** «До цели · мешает: 3» (#1324 §2.2), for a project that was read; the number is in the text, never a colour only. */
   protected readonly goalLine = computed(() => {

@@ -15,7 +15,7 @@ import type { JobRecord } from '@worker/db';
 import { claim, finish, runnerOf, runningStep } from '../testing/orchestration-kit';
 import { cancelJobsInFlight, sendAsRunner } from '../testing/runner-kit';
 import { seedMembership, seedSessionUser, sendAsSession } from '../testing/session-kit';
-import { jobActor, seedTrackerProject, send, slugOf } from '../testing/tracker-kit';
+import { jobActor, seedTrackerProject, seedWorkItems, send, slugOf } from '../testing/tracker-kit';
 import { prNumberOf, runStepsOf } from './orchestration-run';
 
 // #1036 (#633 slice 3): the run view's read model, `GET …/orchestration/run`, through the whole app on local D1.
@@ -31,12 +31,10 @@ async function runOf(slug: string): Promise<OrchestrationRunDto> {
   return body as OrchestrationRunDto;
 }
 
+/** The task `jobId` links pull request `pr` to its item, which the spec seeded for the child. */
 async function linkPr(slug: string, jobId: string, item: number, pr: number): Promise<void> {
-  const row = await env.DB.prepare(
-    `INSERT INTO items (project_slug, number, kind, status, title, created_by_kind, created_by, created_at, updated_at)
-     VALUES (?1, ?2, 'feature', 'proposed', 't', 'owner', 'owner', ?3, ?3) RETURNING id`,
-  )
-    .bind(slug, item, new Date().toISOString())
+  const row = await env.DB.prepare(`SELECT id FROM items WHERE project_slug = ?1 AND number = ?2`)
+    .bind(slug, item)
     .first<{ id: number }>();
   await env.DB.prepare(
     `INSERT INTO item_events (item_id, at, actor_kind, actor, job_id, kind, after)
@@ -76,6 +74,7 @@ describe('GET …/orchestration/run', () => {
 
   it('reads the running run: its steps newest first, each with its children and their pull requests', async () => {
     const { slug } = await seedTrackerProject();
+    await seedWorkItems(slug, [412, 418]);
     const step = await runningStep(slug);
     const created = await step.children({ role: 'dev', items: [412, 418] });
     expect(created.status).toBe(201);
@@ -107,6 +106,7 @@ describe('GET …/orchestration/run', () => {
 
   it('keeps the stopped run’s steps and cancelled children until the next Start, with the last run', async () => {
     const { slug } = await seedTrackerProject();
+    await seedWorkItems(slug, [5]);
     const step = await runningStep(slug);
     expect((await step.children({ role: 'dev', items: [5] })).status).toBe(201);
     const runId = (await runOf(slug)).orchestration.runId;
@@ -264,6 +264,7 @@ describe('GET …/orchestration/runs', () => {
 describe('GET …/orchestration/runs/:run', () => {
   it('reads an older run’s steps, children and tally, without an ending once a newer run ended', async () => {
     const { slug } = await seedTrackerProject();
+    await seedWorkItems(slug, [7]);
     const step = await runningStep(slug);
     expect((await step.children({ role: 'dev', items: [7] })).status).toBe(201);
     const older = (await runOf(slug)).orchestration.runId ?? '';

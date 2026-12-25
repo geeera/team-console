@@ -86,7 +86,17 @@ describe('kpiTilesOf', () => {
 
   it('locks the lead time of a scope with no project on the console tracker, never a zero', () => {
     const lead = kpiTilesOf(analyticsFixture('github-project')).find((tile) => tile.id === 'lead');
-    expect(lead).toEqual({ id: 'lead', value: null, delta: null, spark: [], isLocked: true });
+    expect(lead).toEqual({ id: 'lead', value: null, delta: null, spark: [], isFloor: false, isLocked: true });
+  });
+
+  it('reads a spend with unreported jobs as a floor, and as unknown when none reported a cost (#1562)', () => {
+    const partial = analyticsFixture('partial-cost');
+    expect(kpiTilesOf(partial)[0]).toMatchObject({ id: 'spend', value: 412.4, isFloor: true });
+    const none = {
+      ...partial,
+      kpis: { ...partial.kpis, spend: { value: 0, previous: null, delta: null, spark: [] } },
+    };
+    expect(kpiTilesOf(none)[0]).toMatchObject({ id: 'spend', value: null });
   });
 
   it('compares nothing under two weeks of history', () => {

@@ -182,7 +182,7 @@ as the account owner for `canManageProject` (`apps/api/src/projects/lookup.ts`) 
 policy since #1419. Which routes that reaches depends on how each gates the read (#1457):
 
 - **Reaches it, amounts included** — routes that decide visibility with `canManageProject` alone, with no
-  `trackerAccess` gate in front: `GET …/projects/:slug/cost` (what a task or run cost, `createProjectCostRoutes`
+  `trackerAccess` gate in front: `GET …/projects/:slug/cost` (what a task, sprint or run cost, `createProjectCostRoutes`
   in `routes/analytics.ts`, tested in `project-cost.spec.ts`); `GET …/analytics` and `…/analytics/items` (the "See
   money" row's cost metric, same file); `GET …/projects/:slug/team/status` (the budget stop's
   `spentUsd`/`budgetUsd`, `routes/team-commands.ts`); `GET /api/v1/needs-you` (the same per-project budget

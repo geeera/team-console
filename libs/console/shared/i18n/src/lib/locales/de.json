@@ -722,7 +722,7 @@
       "empty": "Noch keine Läufe",
       "log": "Ganzes Lauf-Protokoll",
       "unavailable": "Lauf-Protokoll nicht verfügbar",
-      "unavailableHint": "Das Lauf-Protokoll konnte nicht gelesen werden, oder jemand außerhalb des Teams hat es angelegt. Laden Sie das Board später neu oder prüfen Sie das Lauf-Protokoll im Bereich „Befehle“.",
+      "unavailableHint": "Das Lauf-Protokoll konnte nicht gelesen werden, oder jemand außerhalb des Teams hat es angelegt. Laden Sie das Board später neu oder prüfen Sie das Lauf-Protokoll im Bereich „Aktionen“.",
       "githubLog": "GitHub-Lauf-Protokoll",
       "githubLogHint": "Geplante Routine-Läufe, wie das Plugin sie protokolliert hat. Aus der Konsole gestartete Jobs stehen oben."
     },
@@ -1721,13 +1721,14 @@
       "busy": "Wird archiviert…",
       "error": "Archivieren fehlgeschlagen. Das Projekt steht weiterhin in der Liste.",
       "toast": "{{name}} archiviert"
-    }
+    },
+    "projectLink": "Projekteinstellungen"
   },
   "commands": {
-    "open": "Befehle",
-    "openAria": "Befehle für {{name}}",
-    "title": "Befehle · {{name}}",
-    "close": "Befehle schließen",
+    "open": "Aktionen",
+    "openAria": "Aktionen für {{name}}",
+    "title": "Aktionen · {{name}}",
+    "close": "Aktionen schließen",
     "banner": {
       "ownerLead": "{{name}} ist seit {{time}} pausiert.",
       "ownerRest": "Geplante Läufe beenden sich sofort, ohne zu arbeiten.",
@@ -2267,7 +2268,7 @@
       "search": "Suchen",
       "attention": "Braucht Ihre Aufmerksamkeit",
       "longTitle": "Ein sehr langer Projektname, der nicht in eine Zeile passt",
-      "commands": "Befehle"
+      "commands": "Aktionen"
     },
     "stateBlock": {
       "deskStamp": "Alles entschieden",
@@ -3861,7 +3862,7 @@
       "preset": "Set",
       "access": "Wie das Team auf Claude zugreift",
       "roles": "Rollen",
-      "limits": "Limits",
+      "limits": "Budget",
       "rules": "Regeln"
     },
     "index": "Abschnitte der Teameinstellungen",
@@ -3925,7 +3926,7 @@
       "reset": "Reset",
       "resetAria": "{{role}} auf das Set zurücksetzen",
       "limits": "{{minutes}} Min. · {{turns}} Schritte · {{parallel}} parallel",
-      "limitsAria": "{{role}}: Limits pro Job",
+      "limitsAria": "{{role}}: Rollengrenzen",
       "summary": "{{on}} von {{total}} aktiv"
     },
     "model": {
@@ -3954,12 +3955,12 @@
       "notAllowed": "Für diese Rolle nicht verfügbar: {{models}}."
     },
     "limits": {
-      "title": "Limits: {{role}}",
+      "title": "Rollengrenzen: {{role}}",
       "minutes": "Minuten pro Job",
       "turns": "Schritte pro Job",
       "parallel": "Parallele Jobs",
       "range": "Zulässig sind {{min}} bis {{max}}.",
-      "budget": "Monatsbudget in USD (leer = kein Limit)",
+      "budget": "Monatsbudget in USD (leer = kein Budget)",
       "budgetHelp": "Eine Schätzung auf Basis von Claude Code, kein hartes Limit. Das harte Limit setzen Sie im Anthropic-Arbeitsbereich.",
       "budgetOwnerOnly": "Die Höhe des Budgets sieht nur der Projektinhaber.",
       "budgetRange": "Geben Sie ganze Dollar von {{min}} bis {{max}} ein oder lassen Sie das Feld leer.",
@@ -4061,7 +4062,7 @@
       "off": "aus",
       "yes": "an",
       "no": "aus",
-      "noBudget": "kein Limit",
+      "noBudget": "kein Budget",
       "ownerOnly": "nur für den Projektinhaber sichtbar",
       "none": "keine",
       "api_key": "API-Schlüssel",
@@ -4752,7 +4753,7 @@
       "yes": "ja",
       "model": "Modell",
       "effort": "Denktiefe",
-      "limits": "Limits",
+      "limits": "Rollengrenzen",
       "rule": "Regel",
       "lastVerdict": "Letztes Urteil",
       "reviewerContext": "Was der Reviewer sieht",
@@ -4793,7 +4794,9 @@
     "stale": "Die Einstellungen wurden an anderer Stelle geändert. Der neueste Stand wird angezeigt; Ihre Änderung wurde nicht gespeichert.",
     "failed": "Speichern fehlgeschlagen. Das Schema ist unverändert.",
     "reason": "Schnelle Änderung im Team-Schema",
-    "reasonUndo": "Schnelle Änderung im Team-Schema rückgängig gemacht"
+    "reasonUndo": "Schnelle Änderung im Team-Schema rückgängig gemacht",
+    "changeEnabled": "{{role}}: {{state}}",
+    "changeModel": "Modell {{role}}: {{from}} → {{to}}"
   },
   "analytics": {
     "title": "Analysen",
@@ -4939,7 +4942,28 @@
       "costPerItem": "Kosten pro Aufgabe",
       "costPerItemSub": "Median pro gemergtem PR: Entwicklung, Prüfungen und Nacharbeit",
       "topItems": "Teuerste Aufgaben",
-      "locked": "Ausgaben sieht der Kontoinhaber"
+      "locked": "Ausgaben sieht der Kontoinhaber",
+      "openBudget": "Projektbudget",
+      "byStage": "Nach Etappe der Aufgaben",
+      "byStageSub": "Für Nacharbeit: {{share}} der Aufgabenausgaben",
+      "noStages": "Im Zeitraum keine Ausgaben für Aufgaben",
+      "shared": "Weitere {{usd}} sind gemeinsame Ausgaben ohne Aufgabe: Slots, Chat, Audits",
+      "chartSubAtLeast": "mindestens {{total}} im Zeitraum",
+      "missing": {
+        "one": "{{n}} Lauf hat keine Kostendaten — die Summen hier sind Mindestwerte",
+        "few": "{{n}} Läufe haben keine Kostendaten — die Summen hier sind Mindestwerte",
+        "many": "{{n}} Läufe haben keine Kostendaten — die Summen hier sind Mindestwerte",
+        "other": "{{n}} Läufe haben keine Kostendaten — die Summen hier sind Mindestwerte"
+      },
+      "costPerItemMissing": {
+        "one": "{{n}} PR hat Läufe ohne Daten — der Median kann höher sein",
+        "few": "{{n}} PRs haben Läufe ohne Daten — der Median kann höher sein",
+        "many": "{{n}} PRs haben Läufe ohne Daten — der Median kann höher sein",
+        "other": "{{n}} PRs haben Läufe ohne Daten — der Median kann höher sein"
+      },
+      "atLeastShort": "≥ {{usd}}",
+      "atLeastAria": "mindestens {{usd}}",
+      "unknownAria": "Kosten unbekannt"
     },
     "capacity": {
       "title": "Kapazität",
@@ -5480,7 +5504,10 @@
     "open": "Limits öffnen",
     "runnerLine": "Claude-Limits: {{window}} — {{percent}}, {{reset}}",
     "runnerLineStatus": "Claude-Limits: {{window}} — {{status}}, {{reset}}",
-    "runnerLineNone": "Claude-Limits: noch keine Daten"
+    "runnerLineNone": "Claude-Limits: noch keine Daten",
+    "projectsBudget": {
+      "title": "Projektbudgets"
+    }
   },
   "cost": {
     "label": "Kosten",
@@ -5492,13 +5519,116 @@
       "many": "mindestens {{usd}} — für {{n}} Läufe fehlen Kostendaten",
       "other": "mindestens {{usd}} — für {{n}} Läufe fehlen Kostendaten"
     },
-    "breakdown": {
-      "one": "{{n}} Lauf: Entwicklung {{build}}, Prüfungen {{check}}",
-      "few": "{{n}} Läufe: Entwicklung {{build}}, Prüfungen {{check}}",
-      "many": "{{n}} Läufe: Entwicklung {{build}}, Prüfungen {{check}}",
-      "other": "{{n}} Läufe: Entwicklung {{build}}, Prüfungen {{check}}"
+    "run": "Kosten des Laufs: {{usd}}",
+    "sprintLabel": "Kosten des Sprints",
+    "unknown": {
+      "one": "unbekannt — für {{n}} Lauf fehlen Kostendaten",
+      "few": "unbekannt — für {{n}} Läufe fehlen Kostendaten",
+      "many": "unbekannt — für {{n}} Läufe fehlen Kostendaten",
+      "other": "unbekannt — für {{n}} Läufe fehlen Kostendaten"
     },
-    "run": "Kosten des Laufs: {{usd}}"
+    "estimate": "≈ {{usd}} zu API-Preisen",
+    "runs": {
+      "one": "{{n}} Lauf",
+      "few": "{{n}} Läufe",
+      "many": "{{n}} Läufe",
+      "other": "{{n}} Läufe"
+    },
+    "runsRework": {
+      "one": "{{n}} Lauf, davon {{usd}} für Nacharbeit",
+      "few": "{{n}} Läufe, davon {{usd}} für Nacharbeit",
+      "many": "{{n}} Läufe, davon {{usd}} für Nacharbeit",
+      "other": "{{n}} Läufe, davon {{usd}} für Nacharbeit"
+    },
+    "tasks": {
+      "one": "{{n}} Aufgabe",
+      "few": "{{n}} Aufgaben",
+      "many": "{{n}} Aufgaben",
+      "other": "{{n}} Aufgaben"
+    },
+    "reworkShare": "{{share}} für Nacharbeit",
+    "error": "Die Kosten konnten nicht geladen werden",
+    "details": "Woraus sie bestehen",
+    "stage": {
+      "title": "Nach Etappe",
+      "dev": "Entwicklung",
+      "qa": "QA",
+      "review": "Review",
+      "security": "Sicherheit",
+      "rework": "Nacharbeit",
+      "other": "Sonstiges",
+      "noRework": "keine Rückgaben",
+      "reworkHint": "Nacharbeit: Korrekturen an einem PR nach der Rückgabe und die erneuten Prüfungen",
+      "otherHint": "Sonstiges: die anderen Rollen, die an der Aufgabe gearbeitet haben"
+    },
+    "row": {
+      "one": "{{n}} Lauf · {{share}}",
+      "few": "{{n}} Läufe · {{share}}",
+      "many": "{{n}} Läufe · {{share}}",
+      "other": "{{n}} Läufe · {{share}}"
+    },
+    "atLeastValue": "mindestens {{value}}",
+    "model": {
+      "title": "Nach Modell",
+      "unknown": "Modell unbekannt",
+      "configured": {
+        "one": "{{n}} Lauf ohne Aufteilung nach Modell: Seine Kosten zählen zum eingestellten Modell der Rolle",
+        "few": "{{n}} Läufe ohne Aufteilung nach Modell: Ihre Kosten zählen zum eingestellten Modell der Rolle",
+        "many": "{{n}} Läufe ohne Aufteilung nach Modell: Ihre Kosten zählen zum eingestellten Modell der Rolle",
+        "other": "{{n}} Läufe ohne Aufteilung nach Modell: Ihre Kosten zählen zum eingestellten Modell der Rolle"
+      }
+    },
+    "tokens": {
+      "title": "Tokens",
+      "input": "Eingabe",
+      "output": "Ausgabe",
+      "cacheRead": "Aus dem Cache gelesen",
+      "cacheWrite": "In den Cache geschrieben",
+      "none": "Keine Token-Daten",
+      "atLeast": {
+        "one": "{{n}} Lauf hat unvollständige Token-Daten — das sind Mindestwerte",
+        "few": "{{n}} Läufe haben unvollständige Token-Daten — das sind Mindestwerte",
+        "many": "{{n}} Läufe haben unvollständige Token-Daten — das sind Mindestwerte",
+        "other": "{{n}} Läufe haben unvollständige Token-Daten — das sind Mindestwerte"
+      }
+    },
+    "limit": {
+      "title": "Anteil am Wochenlimit",
+      "share": "≈ {{share}} des Wochenlimits",
+      "tiny": "unter 1 % des Wochenlimits",
+      "atLeast": {
+        "one": "mindestens ≈ {{share}} des Wochenlimits — der Anteil von {{n}} Lauf ist unbekannt",
+        "few": "mindestens ≈ {{share}} des Wochenlimits — der Anteil von {{n}} Läufen ist unbekannt",
+        "many": "mindestens ≈ {{share}} des Wochenlimits — der Anteil von {{n}} Läufen ist unbekannt",
+        "other": "mindestens ≈ {{share}} des Wochenlimits — der Anteil von {{n}} Läufen ist unbekannt"
+      },
+      "unknown": "Anteil am Wochenlimit unbekannt",
+      "manyRunners": "Limitanteil: je Runner in der Aufschlüsselung",
+      "hint": "Eine Schätzung: wie stark das Wochenlimit des Runners stieg, während die Läufe der Aufgabe liefen, geteilt mit den gleichzeitigen Läufen. Wurde das Abo dabei oder kurz davor auch außerhalb der Konsole genutzt, ist der Anteil zu hoch.",
+      "unknownWhy": "Keinen Anteil haben Läufe vor dieser Funktion, verlorene Läufe, Runner ohne Limitmeldung und Läufe, während derer das Wochenlimit zurückgesetzt wurde.",
+      "removedRunner": "Entfernter Runner"
+    },
+    "running": {
+      "one": "{{n}} Lauf ist in Arbeit — die Summen steigen noch",
+      "few": "{{n}} Läufe sind in Arbeit — die Summen steigen noch",
+      "many": "{{n}} Läufe sind in Arbeit — die Summen steigen noch",
+      "other": "{{n}} Läufe sind in Arbeit — die Summen steigen noch"
+    },
+    "missingNote": {
+      "one": "{{n}} Lauf hat keine Kostendaten: Er ging verloren, wurde abgebrochen oder lief auf einem alten Runner. Die Summen sind Mindestwerte.",
+      "few": "{{n}} Läufe haben keine Kostendaten: Sie gingen verloren, wurden abgebrochen oder liefen auf einem alten Runner. Die Summen sind Mindestwerte.",
+      "many": "{{n}} Läufe haben keine Kostendaten: Sie gingen verloren, wurden abgebrochen oder liefen auf einem alten Runner. Die Summen sind Mindestwerte.",
+      "other": "{{n}} Läufe haben keine Kostendaten: Sie gingen verloren, wurden abgebrochen oder liefen auf einem alten Runner. Die Summen sind Mindestwerte."
+    },
+    "sprint": {
+      "scope": "Alle Läufe der Aufgaben, die jetzt im Sprint sind. Gemeinsame Ausgaben (Slots, Chat, Audits) stehen in den Analysen.",
+      "top": "Die teuersten Aufgaben des Sprints",
+      "analytics": "Sprint-Ausgaben in den Analysen"
+    },
+    "sr": {
+      "estimate": "ungefähr"
+    },
+    "lessThan": "unter {{value}}"
   },
   "decisions": {
     "title": "Entscheidungen",

@@ -1,7 +1,10 @@
 import { createInterface } from 'node:readline';
 import {
+  JOB_MODEL_USAGE_MAX,
+  JOB_MODEL_USAGE_METRIC,
   JOB_WATCH_VERSION,
   type JobEventInput,
+  type JobModelUsage,
   type JobStallOutcome,
   type JobWatchDto,
   type JobWatchState,
@@ -98,12 +101,14 @@ export interface SessionLoopDeps {
   readonly observeRateLimit?: (event: StreamRateLimit) => void;
 }
 
+export type SessionMetrics = Record<string, number | string | readonly JobModelUsage[]>;
+
 export interface SessionsOutcome {
   readonly status: ExitStatus;
   /** The last process's result: the job's summary, `next` and outcome come from it. */
   readonly result: StreamResult | null;
   readonly texts: readonly string[];
-  readonly metrics: Record<string, number | string>;
+  readonly metrics: SessionMetrics;
   /** Why the job escalated to the owner (S2); `null` when it did not. */
   readonly escalated: StallReason | null;
 }
@@ -142,12 +147,58 @@ export class JobWatch {
   }
 }
 
+/** Rounded to the micro-dollar: a float sum must not read as 0.07000000000000001. */
+const toMicroUsd = (usd: number): number => Math.round(usd * 1e6) / 1e6;
+
+/** An unknown part makes the sum unknown, never smaller. */
+const plus = (a: number | null, b: number | null): number | null => (a === null || b === null ? null : a + b);
+
+/** The sessions' splits added up per model; `null` when any session has none, or there are too many models to report. */
+function mergedModelUsageOf(
+  sessions: readonly (readonly JobModelUsage[] | null)[],
+): readonly JobModelUsage[] | null {
+  const byModel = new Map<string, JobModelUsage>();
+  for (const session of sessions) {
+    if (session === null) {
+      return null;
+    }
+    for (const entry of session) {
+      const seen = byModel.get(entry.model);
+      byModel.set(
+        entry.model,
+        seen === undefined
+          ? entry
+          : {
+              model: entry.model,
+              usd: plus(seen.usd, entry.usd),
+              tokens: {
+                input: plus(seen.tokens.input, entry.tokens.input),
+                output: plus(seen.tokens.output, entry.tokens.output),
+                cacheRead: plus(seen.tokens.cacheRead, entry.tokens.cacheRead),
+                cacheWrite: plus(seen.tokens.cacheWrite, entry.tokens.cacheWrite),
+              },
+            },
+      );
+    }
+  }
+  if (byModel.size === 0 || byModel.size > JOB_MODEL_USAGE_MAX) {
+    return null;
+  }
+  return [...byModel.values()].map((entry) => ({
+    ...entry,
+    usd: entry.usd === null ? null : toMicroUsd(entry.usd),
+  }));
+}
+
 /**
  * Sums over sessions. A resumed session's `total_cost_usd` already holds its earlier spend, so the cost is each
- * session's last result summed; token counts and turns are per process and sum over every result.
+ * session's last result summed; `modelUsage` counts the same way. The other token counts and turns are per process and
+ * sum over every result.
  */
 class UsageTotals {
   private readonly lastCost = new Map<string, number>();
+  /** `null` for a session whose last result gave no split: the job's split is then unknown. */
+  private readonly lastModelUsage = new Map<string, readonly JobModelUsage[] | null>();
   private readonly sums = new Map<string, number>();
   private anonymous = 0;
 
@@ -155,10 +206,12 @@ class UsageTotals {
     if (result === null) {
       return;
     }
+    this.anonymous += 1;
+    const session = result.sessionId ?? `anonymous-${String(this.anonymous)}`;
     if (result.costUsd !== null) {
-      this.anonymous += 1;
-      this.lastCost.set(result.sessionId ?? `anonymous-${String(this.anonymous)}`, result.costUsd);
+      this.lastCost.set(session, result.costUsd);
     }
+    this.lastModelUsage.set(session, result.modelUsage);
     for (const [name, value] of Object.entries({
       turns: result.turns,
       durationMs: result.durationMs,
@@ -173,13 +226,16 @@ class UsageTotals {
     }
   }
 
-  metrics(watch: JobWatch): Record<string, number | string> {
-    const metrics: Record<string, number | string> = {};
+  metrics(watch: JobWatch): SessionMetrics {
+    const metrics: SessionMetrics = {};
     if (this.lastCost.size > 0) {
-      // Rounded to the micro-dollar: a float sum must not read as 0.07000000000000001.
-      const cost = Math.round([...this.lastCost.values()].reduce((sum, value) => sum + value, 0) * 1e6) / 1e6;
+      const cost = toMicroUsd([...this.lastCost.values()].reduce((sum, value) => sum + value, 0));
       metrics['costUsd'] = cost;
       metrics['total_cost_usd'] = cost;
+    }
+    const models = mergedModelUsageOf([...this.lastModelUsage.values()]);
+    if (models !== null) {
+      metrics[JOB_MODEL_USAGE_METRIC] = models;
     }
     for (const [name, value] of this.sums) {
       metrics[name] = value;

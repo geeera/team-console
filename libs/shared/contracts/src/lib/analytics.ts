@@ -1,6 +1,7 @@
 import { isUlid } from './account';
 import { isCount, isNullable, isString, isTimestamp } from './guards';
 import { isJobState, type JobState } from './job';
+import { COST_STAGES, type CostStage } from './project-cost';
 import { isValidSlug } from './project-slug';
 import { isTimezone } from './schedule';
 import { ACCESS_SOURCES, type AccessSource } from './team-config';
@@ -161,8 +162,10 @@ export interface AnalyticsRowDto {
   /** Review rounds that ended `changes-requested`; `null` before any verdict. */
   readonly rounds: number | null;
   readonly firstQaApproved: boolean | null;
-  /** Every job tied to it, in USD; `null` for a caller who may not see money. */
+  /** Every job tied to it, in USD; `null` for a caller who may not see money, or when no job reported one. */
   readonly cost: number | null;
+  /** Its ended jobs without a reported cost (#1562): `cost` is then a floor; 0 for a caller who may not see money. */
+  readonly costMissing: number;
   readonly stageHours: AnalyticsStageHoursDto | null;
   /** When the row counts: a PR's merge, an item's done, a job's queueing. */
   readonly mergedAt: string;
@@ -199,12 +202,25 @@ export interface AnalyticsDeliveryDto {
   readonly sprints: readonly AnalyticsSprintDto[];
 }
 
+/** A stage of the tasks' work (#1562); `value` counts the reported costs alone. */
+export interface AnalyticsStageSpendDto extends AnalyticsRankDto {
+  readonly key: CostStage;
+  /** Its ended jobs without a reported cost: `value` is then a floor, or unknown at 0. */
+  readonly missing: number;
+}
+
 export interface AnalyticsCostDto {
   /** USD per family, one entry per bucket. */
   readonly byFamily: readonly Readonly<Record<AnalyticsFamily, number>>[];
   readonly families: readonly AnalyticsRankDto[];
   readonly byModel: readonly AnalyticsRankDto[];
   readonly byProject: readonly AnalyticsRankDto[];
+  /** The spend tied to a task or PR, dearest stage first; `sharedUsd` is the rest. */
+  readonly byStage: readonly AnalyticsStageSpendDto[];
+  /** The period's ended jobs without a reported cost (#1562): every sum here is then a floor. */
+  readonly missingJobs: number;
+  /** The period's merged PRs with such a job. */
+  readonly partialPrs: number;
   /** Jobs tied to no item or PR («общие расходы»): slots, chat, audits, orchestrate steps. */
   readonly sharedUsd: number;
   /** Median cost per merged PR. */
@@ -525,6 +541,7 @@ export function isAnalyticsRowDto(value: unknown): value is AnalyticsRowDto {
     isNullable(value['rounds'], isCount) &&
     (value['firstQaApproved'] === null || typeof value['firstQaApproved'] === 'boolean') &&
     isNumberOrNull(value['cost']) &&
+    isCount(value['costMissing']) &&
     isNullable(value['stageHours'], isStageHours) &&
     isTimestamp(value['mergedAt']) &&
     isNullable(value['run'], isRunRef) &&
@@ -577,6 +594,15 @@ function isDelivery(value: unknown): value is AnalyticsDeliveryDto {
   );
 }
 
+function isStageSpend(value: unknown): value is AnalyticsStageSpendDto {
+  return (
+    isRecord(value) &&
+    isRank(value) &&
+    (COST_STAGES as readonly unknown[]).includes(value['key']) &&
+    isCount(value['missing'])
+  );
+}
+
 function isCost(value: unknown): value is AnalyticsCostDto {
   return (
     isRecord(value) &&
@@ -587,6 +613,9 @@ function isCost(value: unknown): value is AnalyticsCostDto {
     listOf(isRank)(value['families']) &&
     listOf(isRank)(value['byModel']) &&
     listOf(isRank)(value['byProject']) &&
+    listOf(isStageSpend)(value['byStage']) &&
+    isCount(value['missingJobs']) &&
+    isCount(value['partialPrs']) &&
     isFiniteNumber(value['sharedUsd']) &&
     isKpi(value['costPerItem']) &&
     listOf(isAnalyticsRowDto)(value['topItems'])

@@ -263,6 +263,31 @@
         "count": 1
       }
     ],
+    "byStage": [
+      {
+        "key": "dev",
+        "value": 4,
+        "share": 0.727,
+        "count": 1,
+        "missing": 0
+      },
+      {
+        "key": "qa",
+        "value": 1,
+        "share": 0.182,
+        "count": 1,
+        "missing": 0
+      },
+      {
+        "key": "review",
+        "value": 0.5,
+        "share": 0.091,
+        "count": 1,
+        "missing": 0
+      }
+    ],
+    "missingJobs": 0,
+    "partialPrs": 0,
     "sharedUsd": 2,
     "costPerItem": {
       "value": 2.75,
@@ -284,6 +309,7 @@
         "rounds": 1,
         "firstQaApproved": false,
         "cost": 5,
+        "costMissing": 0,
         "stageHours": null,
         "mergedAt": "2026-12-01T15:00:00.000Z",
         "run": {
@@ -305,6 +331,7 @@
         "rounds": 0,
         "firstQaApproved": null,
         "cost": 0.5,
+        "costMissing": 0,
         "stageHours": null,
         "mergedAt": "2026-12-02T10:00:00.000Z",
         "run": {

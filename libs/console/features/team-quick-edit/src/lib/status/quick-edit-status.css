@@ -35,10 +35,6 @@
   line-height: var(--lh-snug);
 }
 
-.qe-status__line--success {
-  color: var(--success-text);
-}
-
 .qe-status__line--warning {
   color: var(--warning-text);
 }

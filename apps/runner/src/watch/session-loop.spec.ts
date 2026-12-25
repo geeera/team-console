@@ -500,3 +500,73 @@ describe('runSessions: the stall reducer (#1320 S2)', () => {
     await running;
   });
 });
+
+describe('runSessions: usage by model (#1562)', () => {
+  const OTHER = '7c1f0e9a-3b52-4f6d-8a10-5d2e9b4c6f33';
+  const usage = (costUSD: number, inputTokens: number) => ({
+    costUSD,
+    inputTokens,
+    outputTokens: 1,
+    cacheReadInputTokens: 100,
+    cacheCreationInputTokens: 0,
+  });
+  /** Work, then a handoff turn that resumes it, then a fresh session: the shape of one context restart. */
+  const restarted = (handoff: Record<string, unknown>, fresh: Record<string, unknown>): readonly Script[] => [
+    (process) => {
+      process.line(init);
+      process.line(assistant('msg_1', 60_000, toolUse));
+      process.line(toolResult);
+    },
+    (process) => {
+      process.line(result('## Scope and status\nworking\n\nhandoff: complete', handoff));
+      process.exit();
+    },
+    (process) => {
+      process.line({ ...result('Done.\nnext: done', fresh), session_id: OTHER });
+      process.exit();
+    },
+  ];
+
+  it('adds up the sessions’ last results per model', async () => {
+    const run = harness(
+      restarted(
+        { modelUsage: { opus: usage(0.1, 10), sonnet: usage(0.01, 5) } },
+        { modelUsage: { opus: usage(0.2, 20) } },
+      ),
+    );
+
+    const { metrics } = await run.run();
+
+    expect(metrics['modelUsage']).toEqual([
+      { model: 'opus', usd: 0.3, tokens: { input: 30, output: 2, cacheRead: 200, cacheWrite: 0 } },
+      { model: 'sonnet', usd: 0.01, tokens: { input: 5, output: 1, cacheRead: 100, cacheWrite: 0 } },
+    ]);
+  });
+
+  it('counts a resumed session once: its last result holds the earlier spend', async () => {
+    const run = harness([
+      (process) => {
+        process.line(result('Waiting for CI.', { modelUsage: { opus: usage(0.1, 10) } }));
+        process.exit();
+      },
+      (process) => {
+        process.line(result('Done.\nnext: done', { modelUsage: { opus: usage(0.15, 14) } }));
+        process.exit();
+      },
+    ]);
+
+    const { metrics } = await run.run();
+
+    expect(metrics['modelUsage']).toEqual([
+      { model: 'opus', usd: 0.15, tokens: { input: 14, output: 1, cacheRead: 100, cacheWrite: 0 } },
+    ]);
+  });
+
+  it('reports no split when one session gave none, since the rest would understate it', async () => {
+    const run = harness(restarted({}, { modelUsage: { opus: usage(0.2, 20) } }));
+
+    const { metrics } = await run.run();
+
+    expect(metrics).not.toHaveProperty('modelUsage');
+  });
+});
