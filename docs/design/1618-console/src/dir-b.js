@@ -168,7 +168,7 @@ export function mount(root, state) {
     const decided = [...ui.answered].length;
     const head = n
       ? `<h1 tabindex="-1">${plural(n, ['Вас ждёт', 'Вас ждут', 'Вас ждут'])} <span class="num">${n}</span> ${plural(n, ['решение', 'решения', 'решений'])}</h1>
-         <p class="lead">Цель проекта: ${lower(esc(project.goal))}. Команда работает, пока вы отвечаете; три задачи спринта стоят до первого ответа.</p>
+         <p class="lead">Цель проекта: ${lower(esc(project.goal))}. Команда работает, пока вы отвечаете${left()[0]?.blocks > 1 ? `; первый ответ освободит ${left()[0].blocks} ${plural(left()[0].blocks, ['задачу', 'задачи', 'задач'])} спринта` : ''}.</p>
          <div class="hero-act">${btn('in-turn', `Ответить по очереди · ${n}`, { kind: 'main', ic: 'right' })}${btn('nav', 'Спросить PM', { arg: 'chat' })}</div>`
       : `${icon('check', 'mark draw')}<h1 tabindex="-1">Всё разобрано</h1>
          <p class="lead">${decided ? `Команда получила ${decided} ${plural(decided, ['ответ', 'ответа', 'ответов'])} и продолжает работу.` : 'Команда ни о чём не спрашивает.'} Новые вопросы появятся здесь.</p>

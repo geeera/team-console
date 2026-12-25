@@ -418,6 +418,7 @@ figcaption strong { color: var(--ink); }
 
 /* ---------- phone ---------- */
 @container host (max-width: 759px) {
+  .find kbd { display: none; }
   .app { --pad: 20px; --ctl: 44px; --t-h1: 26px; --t-ui: 16px; --t-read: 17px; --t-h2: 20px; }
   .top { height: 52px; padding: 0 20px; }
   .top nav { display: none; }
