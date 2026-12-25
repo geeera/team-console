@@ -115,18 +115,6 @@
   cursor: grabbing;
 }
 
-.dc__grid {
-  position: absolute;
-  top: 0;
-  left: 0;
-  background-image:
-    linear-gradient(var(--night-border) 1px, transparent 1px),
-    linear-gradient(90deg, var(--night-border) 1px, transparent 1px);
-  opacity: 0.5;
-  pointer-events: none;
-  will-change: transform;
-}
-
 .dc__world {
   position: absolute;
   top: 0;

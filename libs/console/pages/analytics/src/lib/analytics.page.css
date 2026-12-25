@@ -1,5 +1,5 @@
 /* `/analytics` (#783 S3): the whole page is the «Пульт» canvas in both themes — `tc-night` on the host remaps the
-   tokens, and a faint grid with a slow colour field sits behind everything. The field stands still under reduced
+   tokens, and a slow colour field sits behind everything. The field stands still under reduced
    motion (the system's or the app's). */
 :host {
   position: relative;
@@ -11,10 +11,6 @@
   padding: var(--space-8) var(--space-8) calc(var(--space-10) + var(--safe-bottom));
   overflow: hidden;
   background-color: var(--night-bg);
-  background-image:
-    linear-gradient(var(--night-border) 1px, transparent 1px),
-    linear-gradient(90deg, var(--night-border) 1px, transparent 1px);
-  background-size: var(--space-10) var(--space-10);
 }
 
 .page__field {
@@ -32,7 +28,7 @@
 }
 
 .page__head {
-  /* The grid and the colour field stop at the header: its text and controls read on a solid surface, stacked above
+  /* The colour field stops at the header: its text and controls read on a solid surface, stacked above
      the field (axe cannot measure contrast over a gradient, #146). */
   position: relative;
   display: flex;

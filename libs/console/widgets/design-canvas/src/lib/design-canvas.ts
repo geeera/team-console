@@ -242,23 +242,6 @@ export class DesignCanvas {
     const { x, y, k } = this.camera();
     return `translate3d(${x}px, ${y}px, 0) scale(${k})`;
   });
-  /**
-   * The grid is a layer one cell larger than the viewport on every side, moved by `transform` within one cell: a pan
-   * only moves it on the compositor, and only a zoom (a new cell size) paints it again.
-   */
-  protected readonly gridStyle = computed(() => {
-    const { x, y, k } = this.camera();
-    const { w, h } = this.size();
-    // The grid coarsens on a far zoom so it never turns into noise.
-    const step = 48 * k * (k < 0.25 ? 4 : 1);
-    const offset = (value: number): number => (((value % step) + step) % step) - step;
-    return {
-      size: `${step}px ${step}px`,
-      w: w + 2 * step,
-      h: h + 2 * step,
-      transform: `translate3d(${offset(x)}px, ${offset(y)}px, 0)`,
-    };
-  });
   private readonly view = computed(() => viewOf(this.camera(), this.size()));
   /** The frames whose screens draw: in view, with half a screen to spare. */
   protected readonly visibleIssues = computed(

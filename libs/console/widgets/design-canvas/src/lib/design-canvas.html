@@ -152,14 +152,6 @@
     (pointercancel)="onPointerUp($event)"
   >
     <p id="dc-keys" class="dc__sr">{{ t('keys') }}</p>
-    <div
-      class="dc__grid"
-      aria-hidden="true"
-      [style.background-size]="gridStyle().size"
-      [style.width.px]="gridStyle().w"
-      [style.height.px]="gridStyle().h"
-      [style.transform]="gridStyle().transform"
-    ></div>
 
     @if (layout(); as layout) {
     <div class="dc__world" [style.transform]="worldTransform()">
