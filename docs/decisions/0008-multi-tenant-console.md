@@ -298,7 +298,8 @@ every environment**; nothing calls it until the runner slice lands.
 - **The record.** The runner settles each token once: pushed (with the full commit sha), refused or unused, and
   whether it revoked the token; a second, different report is refused. A settle is taken until the token's expiry
   plus `JOB_PUSH_SETTLE_GRACE_SECONDS`, from the same runner, even after the job finished, because the token can push
-  until it expires. Mint, refusal and settle each write an audit row (ids and enums only).
+  until it expires. A token handed out, a token withheld after GitHub was asked and a settle each write an audit row
+  (ids and enums only); a request refused before GitHub is asked is only logged, with its reason.
 - **Switching.** On only when `ALLOW_JOB_PUSH_TOKENS` is exactly `true` in `apps/api/wrangler.jsonc` for that
   environment (never `--var`, a secret or a dashboard edit), and stopped without a deploy by the `job-push-token` row
   of `operator_stops` (runbook: deploy-and-rollback, "Job push tokens").

@@ -233,7 +233,9 @@ npx wrangler d1 execute team-console-<env> --env <env> --remote --config apps/ap
 Switching it on for an environment is never an incident step: it is a reviewed PR (security label) that sets
 `ALLOW_JOB_PUSH_TOKENS` to `true` for that environment in `apps/api/wrangler.jsonc`. Never pass it with `--var`, as a
 secret or a GitHub variable (`tools/workspace-checks` fails on those), and do not edit it in the dashboard. The audit
-rows `job.push-token-minted`, `job.push-token-withheld` and `job.push-token-settled` show every request and outcome.
+rows show the tokens: `job.push-token-minted` (handed out), `job.push-token-withheld` (GitHub refused, or the token was
+revoked instead of handed out) and `job.push-token-settled` (the runner's report). A request refused before GitHub is
+asked, the switch and the stops included, leaves only the api Worker's log line `job push token refused` with its reason.
 
 ## A secret in tracker text: rotate, then scrub (#462, #477)
 

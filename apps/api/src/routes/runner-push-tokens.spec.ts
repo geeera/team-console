@@ -597,6 +597,37 @@ describe('POST /runner/jobs/:id/vcs-token: refusals', () => {
     ]);
   });
 
+  it('hands out nothing when the account was stopped and resumed while GitHub minted: the stop ended the job', async () => {
+    const world = await seedTask();
+    const github = scriptedGitHub({
+      beforeMint: async () => {
+        await stopAccount(OWNER_ACCOUNT_ID)();
+        await resumeAccounts();
+      },
+    });
+    const response = await askToken(world.runner, world.jobId, github);
+    expect(response.status).toBe(409);
+    expect(github.revoked).toEqual([`Bearer ${TOKEN_SENTINEL}1`]);
+    expect(await tokenRows(world.jobId)).toEqual([{ status: 'withheld', failure: 'job-ended' }]);
+  });
+
+  it('revokes a token whose hand-over could not be recorded', async () => {
+    const world = await seedTask();
+    const github = scriptedGitHub();
+    await env.DB.prepare(
+      `CREATE TRIGGER spec_no_issue BEFORE UPDATE ON job_push_tokens BEGIN SELECT RAISE(ABORT, 'spec'); END`,
+    ).run();
+    try {
+      const response = await askToken(world.runner, world.jobId, github);
+      expect(response.status).toBe(500);
+      expect(await response.text()).not.toContain(TOKEN_SENTINEL);
+    } finally {
+      await env.DB.prepare('DROP TRIGGER spec_no_issue').run();
+    }
+    expect(github.revoked).toEqual([`Bearer ${TOKEN_SENTINEL}1`]);
+    expect(await tokenRows(world.jobId)).toEqual([{ status: 'pending', failure: null }]);
+  });
+
   it('takes the report of a token handed out before the account was stopped', async () => {
     const world = await seedTask();
     const issued = await tokenOf(await askToken(world.runner, world.jobId, scriptedGitHub()));

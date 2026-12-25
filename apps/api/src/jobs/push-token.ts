@@ -259,7 +259,7 @@ export async function issueJobPushToken(
   }
 
   const repositoryId = facts.repoId;
-  // `grantId`: audit and log redaction mask any key that names a token, the row id included.
+  // The row id under `grantId`: redaction would mask a key with `token` in its name, and this id must stay readable.
   const mintFacts = { grantId: tokenId, repositoryId, installationId, branch: requested.branch };
   // `revoke`: whether GitHub took the revoke of a token that was minted but not handed out; `null` when none was minted.
   const withhold = async (
@@ -305,14 +305,25 @@ export async function issueJobPushToken(
   }
 
   const expiresAt = token.expiresAt === null ? null : new Date(token.expiresAt).toISOString();
-  const issued =
-    expiresAt !== null &&
-    (await repo.markIssued(
-      tokenId,
-      expiresAt,
-      new Date().toISOString(),
-      deps.audit('job.push-token-minted', { ...mintFacts, expectedHead: requested.expectedHead, expiresAt }),
-    ));
+  const recordIssued = async (until: string): Promise<boolean> => {
+    try {
+      return await repo.markIssued(
+        tokenId,
+        until,
+        new Date().toISOString(),
+        deps.audit('job.push-token-minted', {
+          ...mintFacts,
+          expectedHead: requested.expectedHead,
+          expiresAt: until,
+        }),
+      );
+    } catch (error: unknown) {
+      // Not recorded, so not handed out; the row stays `pending` until its deadline.
+      await connection.auth.revokeScoped(token);
+      throw error;
+    }
+  };
+  const issued = expiresAt !== null && (await recordIssued(expiresAt));
   if (!issued) {
     // The job ended (a cancel, a lapse, a revoke), the operator's stop or the account's was set while GitHub minted, or
     // the mint outran its deadline: the token is revoked here and never handed out.
