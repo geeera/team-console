@@ -3,6 +3,7 @@ import {
   GATE_MERGEABLE_STATES,
   GATE_MERGE_BLOCKERS,
   GATE_MISSING_CODES,
+  GATE_UNCHECKED_CODES,
   GATE_SECURITY_CODES,
   GATE_SWITCH_BLOCKERS,
   checkGateSourceInput,
@@ -13,6 +14,7 @@ import {
   isGateMergeBlocker,
   isGateMergeable,
   isGateMissingCode,
+  isGateUncheckedCode,
   isGateSecurityCode,
   isGateSwitchBlocker,
 } from './gate';
@@ -95,6 +97,24 @@ describe('the gate’s machine codes (#1556)', () => {
 
   it('keeps the merge blockers the UX spec names, `off` first', () => {
     expect(GATE_MERGE_BLOCKERS).toEqual(['off', 'no-permission', 'hold', 'in-flight', 'paused', 'on-github']);
+  });
+
+  it('adds a per-role code for verdicts that cannot be checked as posted, none of them a refusal', () => {
+    expect(GATE_UNCHECKED_CODES).toEqual([
+      'qa-unchecked',
+      'review-unchecked',
+      'security-unchecked',
+      'qa-history-unread',
+      'review-history-unread',
+      'security-history-unread',
+    ]);
+    expect(GATE_UNCHECKED_CODES.every((code) => isGateMissingCode(code) && isGateUncheckedCode(code))).toBe(
+      true,
+    );
+    expect(isGateUncheckedCode('qa-none')).toBe(false);
+    expect(GATE_MISSING_CODES.slice(-GATE_UNCHECKED_CODES.length), 'additive: appended').toEqual([
+      ...GATE_UNCHECKED_CODES,
+    ]);
   });
 
   it('gives every refusal its own code', () => {
