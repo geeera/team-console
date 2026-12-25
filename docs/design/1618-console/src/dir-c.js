@@ -112,19 +112,19 @@ export function mount(root, state) {
     const load = cur.scene === 'loading', n = waiting().length, lv = liveTeam();
     const pct = (d) => `${(d / AX.days) * 100}%`;
     const teamText = off() ? 'Команда свободна' : ui.paused ? 'Команда на паузе' : `${lv.length} из ${team.length} в работе`;
-    const done = off() ? 0 : project.done;
+    const done = off() ? 0 : project.done, R = narrow() ? 'div' : 'button';
     const axis = `<button type="button" class="axis" data-act="nav" data-arg="home" aria-label="${esc(project.sprint)}: сегодня 25 декабря, демо ${esc(project.demo)} (${esc(project.demoIn)}), цель до 15 января. Открыть сводку">
         <span class="ax-line"><i class="ax-past" style="width:${pct(AX.today)}"></i></span>
         ${AX.weeks.map(([d, t]) => `<span class="ax-wk" style="left:${pct(d)}"><i></i><b>${t}</b></span>`).join('')}
         <span class="ax-ev ax-now" style="left:${pct(AX.today)}"><b>сегодня</b><i></i></span>
-        <span class="ax-ev ax-demo" style="left:${pct(AX.demo)}"><b>демо ${esc(project.demo)} · ${esc(project.demoIn)}</b><i></i></span>
+        <span class="ax-ev ax-demo" style="left:${pct(AX.demo)}"><b>демо ${esc(project.demo)}<span class="ax-x"> · ${esc(project.demoIn)}</span></b><i></i></span>
         <span class="ax-ev ax-goal" style="left:${pct(AX.goal)}"><b>цель</b><i></i></span><span class="ax-end">15 янв</span></button>`;
     return `<div class="st-l"><button type="button" class="proj" data-act="nav" data-arg="home" aria-label="Проект ${esc(project.name)}: открыть сводку"><b>${esc(project.name)}</b></button>
         <p class="goal" title="${esc(project.goal)}"><span class="vh">Цель: </span>${load ? '<i class="sk" style="width:70%"></i>' : esc(project.goal)}</p></div>
       <div class="st-m">${load ? '<i class="sk sk-axis"></i>' : axis}</div>
       <div class="st-r">${load ? '<i class="sk" style="width:80%"></i><i class="sk sk-s" style="width:60%"></i>' : `
-        <button type="button" class="st-row" data-act="nav" data-arg="board" aria-label="${off() ? 'Спринт не начат' : `${esc(project.sprint)}: готово ${done} из ${project.total}`}. Открыть доску"><span class="st-k">${off() ? 'Спринт не начат' : esc(project.sprint)}</span>${meter(done, project.total)}<span class="st-v num"><span data-tick="done">${done}</span>/${project.total}</span></button>
-        <button type="button" class="st-row" data-act="team" aria-label="${esc(teamText)}. Открыть команду"><span class="lamps">${team.map((t) => lamp(lv.includes(t))).join('')}</span><span class="st-who">${esc(teamText)}</span></button>`}</div>
+        <${R} class="st-row" ${narrow() ? '' : `type="button" data-act="nav" data-arg="board" aria-label="${off() ? 'Спринт не начат' : `${esc(project.sprint)}: готово ${done} из ${project.total}`}. Открыть доску"`}><span class="st-k">${off() ? 'Спринт не начат' : esc(project.sprint)}</span>${meter(done, project.total)}<span class="st-v num"><span data-tick="done">${done}</span>/${project.total}</span></${R}>
+        <${R} class="st-row" ${narrow() ? '' : `type="button" data-act="team" aria-label="${esc(teamText)}. Открыть команду"`}><span class="lamps">${team.map((t) => lamp(lv.includes(t))).join('')}</span><span class="st-who">${esc(teamText)}</span></${R}>`}</div>
       <button type="button" class="st-wait ${n ? '' : 'zero'}" data-act="nav" data-arg="questions" aria-label="Ждут вас: ${n}">${icon('flag')}<span class="num" data-tick="wait">${n}</span></button>`;
   }
   function tabs() {
@@ -186,7 +186,7 @@ export function mount(root, state) {
     const opts = q.options ? `<fieldset class="opts" ${a ? 'disabled' : ''}><legend class="vh">Варианты ответа</legend>${q.options.map((o) => `<label class="opt ${chosen === o.id ? 'on' : ''}"><input type="radio" name="o${q.id}" value="${o.id}" data-chg="opt" data-f="opt-${o.id}" ${chosen === o.id ? 'checked' : ''}><i class="radio" aria-hidden="true"></i>
         <span class="opt-b"><b>${esc(o.label)}</b><span>${esc(o.note)}</span></span>${o.advised ? `<span class="adv">${icon('check')}Совет команды</span>` : ''}${kbd(o.id.toUpperCase())}</label>`).join('')}</fieldset>` : '';
     const acts = a ? `<p class="done-line">${icon('check', 'acc')}<span>Ваш ответ: <b>${esc(a.label)}</b>${a.sent ? '' : '. Ещё не отправлен.'}</span></p>`
-      : q.kind === 'decision' ? btn('answer', 'Ответить', { cls: 'main', off: !chosen, key: 'Enter', f: 'answer' }) + btn('advised', 'Как советует команда', { f: 'advised' })
+      : q.kind === 'decision' ? btn('answer', 'Ответить', { cls: 'main', off: !chosen, key: 'Enter', f: 'answer' }) + btn('advised', narrow() ? 'По совету' : 'Как советует команда', { f: 'advised' })
       : q.kind === 'design' ? btn('qdesign', 'Смотреть дизайн', { cls: 'main', icon: 'design', key: 'Enter', f: 'answer' })
       : q.kind === 'action' ? btn('done', 'Сделано', { cls: 'main', icon: 'check', key: 'Enter', f: 'answer' })
       : btn('yes', 'Выпускать', { cls: 'main', icon: 'release', key: 'Enter', f: 'answer' }) + btn('no', 'Не выпускать');
@@ -219,7 +219,7 @@ export function mount(root, state) {
     const w = ui.wait;
     const wake = !w || w.state === 'sending' ? '' : w.state === 'failed' ? `<div class="wake fail">${icon('alert', 'bad')}<span>${esc(chatFail.text)}</span>${btn('chatretry', esc(chatFail.action), { icon: 'retry', f: 'chatretry' })}</div>`
       : w.state === 'queued' ? `<div class="wake">${lamp(false)}<span>${esc(chatWait[1].text)}</span></div>`
-      : `<div class="wake work"><span class="level" aria-hidden="true"><i></i><i></i><i></i></span><span>${esc(chatWait[2].text)} · <span class="num" data-elapsed>${w.sec ?? 0}</span> с</span></div>`;
+      : `<div class="wake busy"><span class="level" aria-hidden="true"><i></i><i></i><i></i></span><span>${esc(chatWait[2].text)} · <span class="num" data-elapsed>${w.sec ?? 0}</span> с</span></div>`;
     const emptyThread = `<div class="chat-empty">${icon('chat', 'state-i')}<h2 class="state-t">Спросите PM о проекте</h2><p class="state-p">PM знает задачи, вопросы и планы команды. Ответ приходит за минуту, пока раннер на связи.</p></div>`;
     const m = `<h1 class="vh">Чат с PM</h1><div class="thread" data-s="th"><div class="th-in">${load ? sk(4, 'wide') + loadingNote('чат') : ui.thread.length ? `<ol class="msgs" role="log" aria-label="Сообщения">${ui.thread.map(msg).join('')}</ol>` : emptyThread}
         <div class="wake-slot" role="status">${wake}</div></div></div>
@@ -340,15 +340,15 @@ export function mount(root, state) {
 
   // ---------- keys bar, palette, sheet, receipt ----------
   function keys() {
-    const k = (keysHtml, text) => `<span class="kh">${keysHtml}<span>${text}</span></span>`;
+    const k = (keysHtml, text, extra = '') => `<span class="kh ${extra}">${keysHtml}<span>${text}</span></span>`;
     const by = {
       home: [k(kbd('Enter'), 'ответить по очереди')],
       questions: [k(kbd('J') + kbd('K'), 'вопросы'), k(kbd('A') + kbd('B') + kbd('C'), 'вариант'), k(kbd('Enter'), 'ответить')],
       chat: [k(kbd('/'), 'писать PM'), k(kbd('Enter'), 'отправить'), k(kbd('Shift') + kbd('Enter'), 'новая строка')],
       board: [k(kbd('J') + kbd('K'), 'задачи'), k(kbd('Enter'), 'открыть'), k(kbd('T'), 'новая задача'), k(kbd('Esc'), 'закрыть')],
-      designs: [k(kbd('B'), 'было / стало'), k(kbd('D'), 'отличия'), k(kbd('M'), 'устройство'), k(kbd('J') + kbd('K'), 'дизайны'), k(kbd('A'), 'утвердить'), k(kbd('R'), 'отклонить'), k(kbd('C'), 'комментарий')],
+      designs: [k(kbd('B'), 'было / стало'), k(kbd('D'), 'отличия'), k(kbd('M'), 'устройство', 'x'), k(kbd('J') + kbd('K'), 'дизайны', 'x'), k(kbd('A'), 'утвердить'), k(kbd('R'), 'отклонить'), k(kbd('C'), 'комментарий', 'x')],
     }[cur.screen];
-    return `${by.join('')}${ui.pending ? k(kbd('Z'), 'отменить ответ') : ''}<span class="push"></span>${k(kbd('1') + '–' + kbd('5'), 'разделы')}${k(kbd('⌘K'), 'команды')}<time class="num">${esc(NOW)}</time>`;
+    return `${by.join('')}${ui.pending ? k(kbd('Z'), 'отменить ответ') : ''}<span class="push"></span>${k(kbd('1') + '–' + kbd('5'), 'разделы', 'x')}${k(kbd('⌘K'), 'команды')}<time class="num">${esc(NOW)}</time>`;
   }
   function commands() {
     const n = waiting().length;
@@ -395,14 +395,15 @@ export function mount(root, state) {
     const v = VIEWS[cur.screen](), n = narrow();
     app.dataset.theme = cur.theme; app.dataset.motion = cur.motion; app.dataset.screen = cur.screen; app.dataset.bp = bp();
     const show = n ? v.show ?? 'm' : '';
-    const deep = n && ((cur.screen === 'questions' && show === 'm') || (cur.screen === 'designs' && show === 'm') || (cur.screen === 'board' && show === 'r'));
+    // On the phone an opened question, design or task takes the whole screen.
+    const deep = n && ((cur.screen === 'board' && v.show === 'r') || (cur.screen !== 'board' && v.show === 'm'));
     app.toggleAttribute('data-deep', deep); app.toggleAttribute('data-float', Boolean(v.float && v.r)); app.toggleAttribute('data-busy', cur.scene === 'loading');
     paint('strip', el.strip, strip()); paint('tabs', el.tabs, tabs()); paint('bar', el.bar, bar()); paint('keys', el.keys, keys());
     for (const k of ['l', 'm', 'r']) { paint(k, el[k], v[k] ?? ''); el[k].toggleAttribute('data-on', n ? show === k : Boolean(v[k])); }
     paint('receipt', el.receipt, receipt()); paint('over', el.over, over());
     // Counters roll like an odometer when their value changes.
     for (const e of app.querySelectorAll('[data-tick]')) { const k = e.dataset.tick, val = e.textContent; if (k in seen && seen[k] !== val && moving() && !e.classList.contains('tick-go')) { e.dataset.prev = seen[k]; e.classList.add('tick-go'); } seen[k] = val; }
-    if (!booted) { booted = true; fx('.strip', 'fx-boot'); }
+    if (!booted) { booted = true; fx('.strip', 'fx-boot'); later(() => el.strip.classList.remove('fx-boot'), 1200); }
     if (moving()) for (const [s, c] of fxq) { const e = app.querySelector(s); if (e) { e.classList.remove(c); void e.offsetWidth; e.classList.add(c); } }
     fxq = [];
     if (ui.toEnd) { const th = app.querySelector('.thread'); if (th) th.scrollTop = th.scrollHeight; ui.toEnd = false; }
