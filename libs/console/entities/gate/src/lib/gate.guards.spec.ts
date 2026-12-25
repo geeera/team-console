@@ -77,6 +77,7 @@ describe('isGateDto', () => {
   it('accepts the route’s answer, a refused judgement (why null) included', () => {
     expect(isGateDto(gate)).toBe(true);
     expect(isGateDto({ ...gate, why: null })).toBe(true);
+    expect(isGateDto({ ...gate, source: 'github' })).toBe(true);
   });
 
   it('refuses an unknown role, verdict or CI state', () => {
@@ -85,6 +86,7 @@ describe('isGateDto', () => {
       false,
     );
     expect(isGateDto({ ...gate, ci: { state: 'green' } })).toBe(false);
+    expect(isGateDto({ ...gate, source: 'gitlab' })).toBe(false);
   });
 });
 
