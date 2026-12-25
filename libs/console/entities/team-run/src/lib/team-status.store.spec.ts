@@ -84,6 +84,11 @@ describe('team status model', () => {
     ]);
   });
 
+  it('takes the reason a run log cannot be used, and refuses one it does not know (#1627)', () => {
+    expect(isTeamStatusDto(teamStatus({ runLogProblem: 'ambiguous' }))).toBe(true);
+    expect(isTeamStatusDto({ ...teamStatus(), runLogProblem: 'lost' })).toBe(false);
+  });
+
   it('reads the one pause an older Worker names as the run log’s (#1614)', () => {
     const old = teamStatus({ state: 'paused-by-owner', pausedAt: null, ownerConnected: false });
     expect(shownPausesOf(old)).toEqual([{ source: 'run-log', state: 'paused-by-owner', pausedAt: null }]);

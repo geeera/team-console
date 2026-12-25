@@ -58,6 +58,10 @@ export class TeamStatusStore {
           ? httpProblemOf(error)
           : { status: 200, slug: null, problem: null, extensions: {}, retryAfterSeconds: null },
       );
+      // #1627: whether an unusable run log holds a pause is unknown until it is put right, so no older state stands in.
+      if (this.problem()?.slug === 'run-log-missing') {
+        this.status.set(null);
+      }
       // A status already shown stays (with its time); the panel says it could not refresh it.
       this.phase.set(this.status() === null ? 'error' : 'ready');
     } finally {
