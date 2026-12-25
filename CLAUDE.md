@@ -714,6 +714,16 @@ counts), a head never judged and a head branch naming no linked item are in `mis
 queries, and 3 provider reads (4 with stale CI) plus the token mint. `PUT gate-source {gateSource}` is owner-only,
 audits `project.gate-source-changed {from, to}` on a change only (`GateSourceRepo`), and is 422
 `gate-source-invalid` otherwise. Fixtures: `gate.not-found|not-cut-over.json`.
+GitHub-tracker judgement (#1556 slice 1): on a project still on GitHub Issues the same route answers account people
+with `source: 'github'` (`gate/github-judgement.ts`), the plugin's `pr gate` outside a job ported in `@worker/gate`
+(`githubGatePolicy`, `judgeGitHubGate`, `githubLinkedItems`, `summariseChecks`), golden-tested against
+`fixtures/pr-gate-github.json` from `fixtures/generate_github.py` with a listed set of stricter-only divergences. Read
+live by repository id: the PR, project.yml at the base branch's commit, reviews and CI up to 3 pages, the team app's
+link records REST-only, trusted only from the `LINK_RECORDERS` var (repo id → bot login; else SECURITY always). Page
+cache 60 s per project, PR, head and base; `?fresh=1` skips it; a judgement on a failed read is never cached. Budget
+`GITHUB_GATE_BUDGET`. A job keeps the 409 `tracker-not-cut-over` the plugin relies on. Both trackers add `mergeable`,
+`draft`, `judged_at`, `base_sha`, `missing_codes`/`security_codes` (index for index with the texts) and
+`merge_blockers` (`['off']` until the console merges).
 
 Console gate UI (#1106, 2-C S5; UX spec and owner decisions Q1–Q3 (a) on the issue): two reads beside S2's routes in
 `routes/pr-gate.ts`. `GET prs/:number/verdicts` (matrix `ACCOUNT_READ`: no job reads another role's text) answers

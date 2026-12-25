@@ -65,11 +65,19 @@ describe('isGateDto', () => {
     security_reasons: [],
     source: 'console',
     gate_source: 'github',
+    mergeable: 'unknown',
+    draft: false,
+    judged_at: '2026-12-02T10:00:00.000Z',
+    base_sha: null,
+    missing_codes: ['review-none'],
+    security_codes: [],
+    merge_blockers: ['off'],
   };
 
   it('accepts the route’s answer, a refused judgement (why null) included', () => {
     expect(isGateDto(gate)).toBe(true);
     expect(isGateDto({ ...gate, why: null })).toBe(true);
+    expect(isGateDto({ ...gate, source: 'github' })).toBe(true);
   });
 
   it('refuses an unknown role, verdict or CI state', () => {
@@ -78,6 +86,7 @@ describe('isGateDto', () => {
       false,
     );
     expect(isGateDto({ ...gate, ci: { state: 'green' } })).toBe(false);
+    expect(isGateDto({ ...gate, source: 'gitlab' })).toBe(false);
   });
 });
 

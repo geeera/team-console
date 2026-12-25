@@ -65,6 +65,8 @@
         "ALLOW_ACTIONS_SETUP_WRITE": "true",
         // #759: the origin baked into the rendered runner workflow; must equal the origin requests arrive on.
         "CONSOLE_PUBLIC_ORIGIN": "https://team-console-dev.geeera.workers.dev",
+        // #1556: whose link records the GitHub-tracker merge judgement trusts, by repository id (env.ts).
+        "LINK_RECORDERS": "{\"1395026456\":\"team-console-team[bot]\"}",
       },
       "d1_databases": [
         {
@@ -103,6 +105,8 @@
         "ALLOW_ACTIONS_SETUP_WRITE": "false",
         // #759: the origin baked into the rendered runner workflow; must equal the origin requests arrive on.
         "CONSOLE_PUBLIC_ORIGIN": "https://team-console-stage.geeera.workers.dev",
+        // #1556: whose link records the GitHub-tracker merge judgement trusts, by repository id (env.ts).
+        "LINK_RECORDERS": "{\"1395026456\":\"team-console-team[bot]\"}",
       },
       "d1_databases": [
         {
@@ -138,6 +142,8 @@
         "ALLOW_ACTIONS_SETUP_WRITE": "false",
         // #759: the workers.dev origin, deterministic from the name above; a custom domain changes it here.
         "CONSOLE_PUBLIC_ORIGIN": "https://team-console-production.geeera.workers.dev",
+        // #1556: whose link records the GitHub-tracker merge judgement trusts, by repository id (env.ts).
+        "LINK_RECORDERS": "{\"1395026456\":\"team-console-team[bot]\"}",
       },
       "d1_databases": [
         {

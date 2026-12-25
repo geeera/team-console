@@ -346,6 +346,24 @@ items:
         Выключение — правка значения на `false` и деплой; уже выданный токен живёт до часа, поэтому при инциденте
         приостановите и установку приложения.
 
+  - name: LINK_RECORDERS
+    kind: variable
+    origin: generated
+    environments: [dev, stage, production]
+    locations: [{ place: wrangler-var, app: api }]
+    neededBy: ['apps/api (чьим записям о связях PR верит проверка готовности на трекере GitHub, #1556)']
+    purpose: >-
+      JSON-объект: числовой id репозитория на GitHub → логин бота командного приложения, например
+      `{"123": "acme-team[bot]"}`. Не секрет, фиксировано в wrangler.jsonc. Без значения, с ошибкой в формате или без
+      нужного репозитория проверка всегда требует SECURITY.
+    guide:
+      obtain: null
+      scopes: null
+      rotation: null
+      gotchas: >-
+        Id репозитория, а не имя: переименование репозитория не меняет запись. Одна ошибка в объекте делает
+        недоверенным весь список.
+
   - name: CONSOLE_PUBLIC_ORIGIN
     kind: variable
     origin: generated

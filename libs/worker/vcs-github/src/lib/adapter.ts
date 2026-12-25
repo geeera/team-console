@@ -14,15 +14,25 @@ import { checkRunsPageOf, ciStateOf, isGitHubCheckRunsPage } from '@worker/read-
 import {
   VcsError,
   vcsWriteForbidden,
+  type BoundedList,
   type Branch,
   type ChangedFile,
+  type CiCheckRun,
+  type CiCheckSuite,
+  type CiChecks,
+  type CiCommitStatus,
   type CiState,
   type FileContent,
+  type IssueComment,
+  type IssueEvent,
+  type IssueSummary,
   type MergeMethod,
   type Page,
   type PageOpts,
   type PullRequest,
+  type PullRequestDetail,
   type PullRequestListState,
+  type PullRequestReview,
   type RepoRef,
   type Repository,
   type VcsAdapter,
@@ -32,11 +42,19 @@ import { orNull, translated } from './errors';
 import {
   branchOf,
   changedFileOf,
+  checkRunOf,
+  checkSuiteOf,
+  commitStatusOf,
   isBranchName,
   isCommitSha,
   isRecord,
+  issueCommentOf,
+  issueEventOf,
+  issueSummaryOf,
+  pullRequestDetailOf,
   pullRequestOf,
   repositoryOf,
+  reviewOf,
 } from './records';
 import { githubWebhooks } from './webhooks';
 
@@ -243,6 +261,27 @@ export class GitHubVcsAdapter implements VcsAdapter {
         }),
       );
     },
+    detail: async (ref: RepoRef, number: number): Promise<PullRequestDetail | null> => {
+      const repo = this.repoNameOf(ref);
+      assertNumber(number);
+      return translated(() =>
+        orNull(async () => {
+          const raw = await this.client(repo).getJson(githubPath`/repos/${repo}/pulls/${number}`, isRecord);
+          return mapped(raw, (value) => pullRequestDetailOf(value, repo.fullName));
+        }),
+      );
+    },
+    reviews: async (ref: RepoRef, number: number, opts?: PageOpts): Promise<Page<PullRequestReview>> => {
+      const repo = this.repoNameOf(ref);
+      assertNumber(number);
+      const { page, perPage } = pageOf(opts);
+      return this.page(
+        repo,
+        githubPath`/repos/${repo}/pulls/${number}/reviews?per_page=${perPage}&page=${page}`,
+        page,
+        reviewOf,
+      );
+    },
     list: async (
       ref: RepoRef,
       filter: { readonly state: PullRequestListState; readonly base?: string },
@@ -301,6 +340,43 @@ export class GitHubVcsAdapter implements VcsAdapter {
     },
   };
 
+  readonly issues = {
+    get: async (ref: RepoRef, number: number): Promise<IssueSummary | null> => {
+      const repo = this.repoNameOf(ref);
+      assertNumber(number);
+      return translated(() =>
+        orNull(async () =>
+          mapped(
+            await this.client(repo).getJson(githubPath`/repos/${repo}/issues/${number}`, isRecord),
+            issueSummaryOf,
+          ),
+        ),
+      );
+    },
+    comments: async (ref: RepoRef, number: number, opts?: PageOpts): Promise<Page<IssueComment>> => {
+      const repo = this.repoNameOf(ref);
+      assertNumber(number);
+      const { page, perPage } = pageOf(opts);
+      return this.page(
+        repo,
+        githubPath`/repos/${repo}/issues/${number}/comments?per_page=${perPage}&page=${page}`,
+        page,
+        issueCommentOf,
+      );
+    },
+    events: async (ref: RepoRef, number: number, opts?: PageOpts): Promise<Page<IssueEvent>> => {
+      const repo = this.repoNameOf(ref);
+      assertNumber(number);
+      const { page, perPage } = pageOf(opts);
+      return this.page(
+        repo,
+        githubPath`/repos/${repo}/issues/${number}/events?per_page=${perPage}&page=${page}`,
+        page,
+        issueEventOf,
+      );
+    },
+  };
+
   readonly ci = {
     /** The head's latest check runs (#131's one read), summarised by `ciStateOf` of `@worker/read-models`. */
     status: async (ref: RepoRef, sha: string): Promise<CiState> => {
@@ -316,6 +392,45 @@ export class GitHubVcsAdapter implements VcsAdapter {
         return ciStateOf(checkRunsPageOf(raw));
       });
     },
+    /**
+     * Check runs (`filter=latest`), commit statuses and check suites of `sha` (#1556), each up to `maxPages` pages of
+     * 100 asked for by number. Runs and suites come wrapped with GitHub's `total_count`, which says whether more
+     * exist; statuses are a plain list whose `Link` says it.
+     */
+    checks: async (ref: RepoRef, sha: string, maxPages: number): Promise<CiChecks> => {
+      const repo = this.repoNameOf(ref);
+      if (!isCommitSha(sha)) {
+        throw new RangeError('a commit sha is 40 lower-case hex');
+      }
+      if (!Number.isSafeInteger(maxPages) || maxPages < 1) {
+        throw new RangeError('maxPages is a positive integer');
+      }
+      const runs = await this.countedPages(
+        repo,
+        (page) =>
+          githubPath`/repos/${repo}/commits/${sha}/check-runs?filter=latest&per_page=${MAX_PER_PAGE}&page=${page}`,
+        'check_runs',
+        maxPages,
+        checkRunOf,
+      );
+      const statuses: BoundedList<CiCommitStatus> = await this.pages(maxPages, async (page) =>
+        this.page(
+          repo,
+          githubPath`/repos/${repo}/commits/${sha}/statuses?per_page=${MAX_PER_PAGE}&page=${page}`,
+          page,
+          commitStatusOf,
+        ),
+      );
+      const suites = await this.countedPages(
+        repo,
+        (page) =>
+          githubPath`/repos/${repo}/commits/${sha}/check-suites?per_page=${MAX_PER_PAGE}&page=${page}`,
+        'check_suites',
+        maxPages,
+        checkSuiteOf,
+      );
+      return { runs, statuses, suites };
+    },
   };
 
   readonly credentials = {
@@ -323,6 +438,45 @@ export class GitHubVcsAdapter implements VcsAdapter {
       throw vcsWriteForbidden('credentials.gitToken');
     },
   };
+
+  /** Pages 1…`maxPages` of a list read by `read`, stopping at its last page. */
+  private async pages<T>(
+    maxPages: number,
+    read: (page: number) => Promise<Page<T>>,
+  ): Promise<BoundedList<T>> {
+    const items: T[] = [];
+    let next: number | null = 1;
+    while (next !== null && next <= maxPages) {
+      const page: Page<T> = await read(next);
+      items.push(...page.items);
+      next = page.nextPage;
+    }
+    return { items, complete: next === null };
+  }
+
+  /** A wrapped list (`{total_count, <key>: [...]}`), pages read until the count is reached or `maxPages` is spent. */
+  private async countedPages<T>(
+    repo: RepoName,
+    pathOf: (page: number) => GitHubPath,
+    key: 'check_runs' | 'check_suites',
+    maxPages: number,
+    map: (raw: unknown) => T | null,
+  ): Promise<BoundedList<T>> {
+    return translated(async () => {
+      const items: T[] = [];
+      let total = 0;
+      for (let page = 1; page <= maxPages; page += 1) {
+        const raw = await this.client(repo).getJson(pathOf(page), (value) => isCountedPage(value, key));
+        const rows = raw[key] as unknown[];
+        total = raw['total_count'] as number;
+        items.push(...rows.map((row) => mapped(row, map)));
+        if (items.length >= total || rows.length < MAX_PER_PAGE) {
+          break;
+        }
+      }
+      return { items, complete: items.length >= total };
+    });
+  }
 
   private repoNameOf(ref: RepoRef): RepoName {
     if (ref.provider !== 'github') {
@@ -360,6 +514,14 @@ export class GitHubVcsAdapter implements VcsAdapter {
       return { items: read.items.map((raw) => mapped(raw, map)), nextPage: read.complete ? null : page + 1 };
     });
   }
+}
+
+function isCountedPage(value: unknown, key: string): value is Readonly<Record<string, unknown>> {
+  if (!isRecord(value)) {
+    return false;
+  }
+  const total = value['total_count'];
+  return typeof total === 'number' && Number.isSafeInteger(total) && total >= 0 && Array.isArray(value[key]);
 }
 
 function isContentsAnswer(value: unknown): value is Readonly<Record<string, unknown>> | unknown[] {
