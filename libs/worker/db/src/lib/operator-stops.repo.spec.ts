@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test';
-import { OperatorStopsRepo } from './operator-stops.repo';
+import { OperatorStopsRepo, operatorStopSelectSql, type OperatorStop } from './operator-stops.repo';
 
 // #759 PR 4 (SEC 4): the operator's stop of the Actions setup write, a row the Worker only ever reads
 // (`tools/workspace-checks/src/actions-setup-kill-switch.spec.ts` pins that no code writes the table).
@@ -30,5 +30,18 @@ describe('OperatorStopsRepo', () => {
         .bind(...values)
         .run(),
     ).rejects.toThrow();
+  });
+
+  it('gives a subquery that finds exactly the named stop, for a write to re-judge in its own statement', async () => {
+    const stoppedOf = async (name: OperatorStop): Promise<number> =>
+      (
+        await env.DB.prepare(`SELECT EXISTS (${operatorStopSelectSql(name)}) AS stopped`).first<{
+          stopped: number;
+        }>()
+      )?.stopped ?? -1;
+    await env.DB.prepare(STOP).bind('job-push-token', '2026-12-25T10:00:00Z', 'drill').run();
+    expect(await stoppedOf('job-push-token')).toBe(1);
+    expect(await stoppedOf('actions-setup-write')).toBe(0);
+    expect(() => operatorStopSelectSql("x' OR '1'='1" as OperatorStop)).toThrow('not an operator stop');
   });
 });

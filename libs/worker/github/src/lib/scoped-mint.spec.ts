@@ -5,6 +5,7 @@ import { GitHubError } from './errors';
 import { createMockGitHub, type MockGitHub } from './mock';
 import {
   ENVIRONMENT_READ_PERMISSIONS,
+  JOB_PUSH_PERMISSIONS,
   SCOPED_MINT_KINDS,
   WORKFLOW_PR_PERMISSIONS,
   type ScopedMintAudit,
@@ -81,8 +82,9 @@ describe('mintScoped (#759 named kinds)', () => {
     calls.length = 0;
   });
 
-  const authWith = (options: { setupWrite?: 'enabled' | 'disabled'; logger?: Logger } = {}): GitHubAppAuth =>
-    new GitHubAppAuth(mock.credentials, { fetch: recordingFetch, ...options });
+  const authWith = (
+    options: { setupWrite?: 'enabled' | 'disabled'; jobPush?: 'enabled' | 'disabled'; logger?: Logger } = {},
+  ): GitHubAppAuth => new GitHubAppAuth(mock.credentials, { fetch: recordingFetch, ...options });
 
   const mintBodies = (): unknown[] =>
     calls.filter((call) => call.path.endsWith('/access_tokens')).map((call) => JSON.parse(call.body ?? '{}'));
@@ -91,10 +93,11 @@ describe('mintScoped (#759 named kinds)', () => {
     ['actions-dispatch', { actions: 'write' }],
     ['environment-read', { actions: 'read', environments: 'read' }],
     ['workflow-pr', { contents: 'write', workflows: 'write', pull_requests: 'write' }],
+    ['job-push', { contents: 'write' }],
   ] as const)(
     'mints a %s token for one repository by id with exactly its permissions',
     async (kind, permissions) => {
-      const token = await authWith({ setupWrite: 'enabled' }).mintScoped(
+      const token = await authWith({ setupWrite: 'enabled', jobPush: 'enabled' }).mintScoped(
         kind,
         TEAM_CONSOLE,
         recordingAudit().audit,
@@ -113,11 +116,16 @@ describe('mintScoped (#759 named kinds)', () => {
     });
     expect(ENVIRONMENT_READ_PERMISSIONS).not.toHaveProperty('workflows');
     expect(Object.isFrozen(WORKFLOW_PR_PERMISSIONS)).toBe(true);
-    expect(SCOPED_MINT_KINDS).toEqual(['actions-dispatch', 'environment-read', 'workflow-pr']);
+    expect(SCOPED_MINT_KINDS).toEqual(['actions-dispatch', 'environment-read', 'workflow-pr', 'job-push']);
+  });
+
+  it('holds contents: write alone in the job-push set (#1371)', () => {
+    expect(JOB_PUSH_PERMISSIONS).toEqual({ contents: 'write' });
+    expect(Object.isFrozen(JOB_PUSH_PERMISSIONS)).toBe(true);
   });
 
   it.each(SCOPED_MINT_KINDS)('never caches a %s token: every call mints anew', async (kind) => {
-    const auth = authWith({ setupWrite: 'enabled' });
+    const auth = authWith({ setupWrite: 'enabled', jobPush: 'enabled' });
     const first = await auth.mintScoped(kind, TEAM_CONSOLE, recordingAudit().audit);
     const second = await auth.mintScoped(kind, TEAM_CONSOLE, recordingAudit().audit);
     expect(first.bearer()).not.toBe(second.bearer());
@@ -175,12 +183,49 @@ describe('mintScoped (#759 named kinds)', () => {
     });
   });
 
+  describe('the job-push switch (#1371)', () => {
+    it.each([{}, { jobPush: 'disabled' as const }, { setupWrite: 'enabled' as const }])(
+      'refuses job-push with 503 github-push-token-disabled before any request (%j)',
+      async (options) => {
+        const { events, audit } = recordingAudit();
+        const error = await rejection(authWith(options).mintScoped('job-push', TEAM_CONSOLE, audit));
+        expect((error as GitHubError).problem).toMatchObject({
+          type: 'github-push-token-disabled',
+          status: 503,
+        });
+        expect(calls).toEqual([]);
+        expect(events.at(-1)).toMatchObject({
+          outcome: 'failed',
+          failure: 'write-disabled',
+          githubStatus: null,
+        });
+      },
+    );
+
+    it('leaves workflow-pr to its own switch', async () => {
+      const error = await rejection(
+        authWith({ jobPush: 'enabled' }).mintScoped('workflow-pr', TEAM_CONSOLE, recordingAudit().audit),
+      );
+      expect((error as GitHubError).problem.type).toBe('github-write-disabled');
+    });
+
+    it('carries GitHub expiry on the job-push token', async () => {
+      const token = await authWith({ jobPush: 'enabled' }).mintScoped(
+        'job-push',
+        TEAM_CONSOLE,
+        recordingAudit().audit,
+      );
+      expect(typeof token.expiresAt).toBe('number');
+      expect(token.expiresAt ?? 0).toBeGreaterThan(Date.now());
+    });
+  });
+
   it.each(SCOPED_MINT_KINDS)(
     'audits a %s mint the installation was not granted as permission-missing (GitHub 422)',
     async (kind: ScopedMintKind) => {
       const { events, audit } = recordingAudit();
       const error = await rejection(
-        authWith({ setupWrite: 'enabled' }).mintScoped(kind, PRIVATE_PRODUCT, audit),
+        authWith({ setupWrite: 'enabled', jobPush: 'enabled' }).mintScoped(kind, PRIVATE_PRODUCT, audit),
       );
       expect((error as GitHubError).githubStatus).toBe(422);
       expect(events.at(-1)).toEqual({
@@ -303,10 +348,10 @@ describe('mintScoped (#759 named kinds)', () => {
     const logger = recordingLogger();
     const auth = authWith({ logger });
     const token = await auth.mintScoped('environment-read', TEAM_CONSOLE, recordingAudit().audit);
-    await auth.revokeScoped(token);
+    await expect(auth.revokeScoped(token)).resolves.toBe('revoked');
     expect(calls.at(-1)).toMatchObject({ method: 'DELETE', path: '/installation/token' });
     // The mock answers 401 to a token it no longer knows, so a second revoke is the failed one.
-    await expect(auth.revokeScoped(token)).resolves.toBeUndefined();
+    await expect(auth.revokeScoped(token)).resolves.toBe('failed');
     expect(logger.entries).toEqual([
       {
         level: 'warn',

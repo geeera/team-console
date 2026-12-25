@@ -1,3 +1,5 @@
+import { isUlid } from '@shared/contracts';
+
 /**
  * What a job may reach through its socket (architect note on #468, decision 6 — not ADR 0008, whose decision 6 is
  * billing; see #584; ADR 0006 R4; threat model C3/C9): its own project's API, its own run log and heartbeat, and
@@ -24,6 +26,8 @@ export type KeyAgentOp = 'sign-verdict' | 'vcs-token';
 
 export type ProxyRoute =
   | { readonly kind: 'project'; readonly pathAndQuery: string }
+  /** An attached file's bytes (#1555): the one answer the socket streams instead of holding it in memory. */
+  | { readonly kind: 'file'; readonly pathAndQuery: string }
   | { readonly kind: 'runner-job'; readonly pathAndQuery: string }
   /** A key-agent op this release answers itself (#1104: `sign-verdict`); it never reaches the console. */
   | { readonly kind: 'op'; readonly op: 'sign-verdict' }
@@ -52,6 +56,10 @@ const AMBIGUOUS = /%2e|%2f|%5c|\\|\p{Cc}|#/iu;
 const isAmbiguousSegment = (segment: string): boolean =>
   segment === '' || segment === '.' || segment === '..';
 const SLUG_SEGMENT = /^[a-z0-9][a-z0-9-]{0,62}$/;
+
+/** `attachments/<ulid>/content`, in this spelling only: any other is an ordinary, buffered project call. */
+const isFileContent = ([collection, id, content, ...rest]: readonly string[]): boolean =>
+  collection === 'attachments' && isUlid(id) && content === 'content' && rest.length === 0;
 
 function refused(status: 403 | 405, reason: ProxyRefusal, pathClass: PathClass): ProxyRoute {
   return { kind: 'refused', status, reason, pathClass };
@@ -99,7 +107,9 @@ export function routeOf(method: string, target: string, job: ProxyJob): ProxyRou
     if (!PROJECT_METHODS.has(method)) {
       return refused(405, 'method-not-allowed', 'project');
     }
-    return { kind: 'project', pathAndQuery: target };
+    return method === 'GET' && isFileContent(segments.slice(4))
+      ? { kind: 'file', pathAndQuery: target }
+      : { kind: 'project', pathAndQuery: target };
   }
 
   if (segments[2] === 'runner') {

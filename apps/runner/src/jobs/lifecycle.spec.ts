@@ -44,6 +44,8 @@ const isAlive = (pid: number): boolean => {
 
 /** `claude-fake.mjs`'s `CHAT_TWO_READS` (#1616). */
 const TWO_READS = 26;
+/** Its `CHAT_FILE_READ`: a project call, then an attached file. */
+const FILE_READ = 27;
 
 describe('job lifecycle', () => {
   let fixture: Awaited<ReturnType<typeof makeRunnerHome>>;
@@ -145,6 +147,19 @@ describe('job lifecycle', () => {
         status: 502,
         reason: 'console-redirected',
       });
+    });
+
+    it('counts an attached file as a project call', async () => {
+      const client = recordingConsole();
+      client.forwardFile = async () => {
+        throw new ConsoleRedirectedError(302, false);
+      };
+      const report = await runJob(
+        jobFixture({ kind: 'chat', role: 'pm', items: [FILE_READ] }),
+        sentinels.jobToken,
+        depsFor(client),
+      );
+      expect(report).toEqual({ result: 'failed', reason: 'console-blocked', limit: null });
     });
 
     it('keeps the result of a job whose later calls got through', async () => {
