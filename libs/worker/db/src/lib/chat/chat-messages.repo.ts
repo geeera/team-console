@@ -343,6 +343,28 @@ export class ChatMessagesRepo {
       : { id: row.id, state: row.state, createdAt: row.created_at, reason: row.reason };
   }
 
+  /**
+   * The newest `chatAct` notice among the project's last five `chat` jobs (#1553): `allowed`, or the reason the runner
+   * held `chat act` back, an enum it sent; `null` when none of them judged it. Data to match, never to show.
+   */
+  async chatActNoticeOf(projectSlug: string): Promise<string | null> {
+    const row = await this.db
+      .prepare(
+        `SELECT CASE json_extract(e.payload, '$.chatAct')
+             WHEN 'allowed' THEN 'allowed'
+             WHEN 'withheld' THEN CASE WHEN json_type(e.payload, '$.reason') = 'text'
+               THEN json_extract(e.payload, '$.reason') END
+           END AS notice
+         FROM job_events e
+         WHERE e.kind = 'notice' AND json_type(e.payload, '$.chatAct') = 'text'
+           AND e.job_id IN (SELECT id FROM jobs WHERE project_slug = ?1 AND kind = 'chat' ORDER BY id DESC LIMIT 5)
+         ORDER BY e.job_id DESC, e.seq DESC LIMIT 1`,
+      )
+      .bind(projectSlug)
+      .first<{ notice: string | null }>();
+    return row?.notice ?? null;
+  }
+
   /** The oldest owner message waiting for a reply, or `null` when nothing waits. */
   async oldestPendingAtOf(projectSlug: string): Promise<string | null> {
     const row = await this.db

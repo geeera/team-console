@@ -8,7 +8,8 @@ import {
   type ChatSendDto,
 } from '@shared/contracts';
 import { ChatActionsRepo } from '@worker/db';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { setChatRunStartForSpecs } from '../chat/chat-run-switch';
 import { actionBody, seedChatTurn, sendAction, type ChatTurn } from '../testing/chat-action-kit';
 import { claim, orchestrationOf, runnerOf, startRun } from '../testing/orchestration-kit';
 import {
@@ -34,6 +35,14 @@ import {
 // owner's tap or a confirming send. Each runs through the buttons' code, and each refusal is answered with its reason.
 
 const P = '/api/v1/projects';
+
+// This file runs every kind, the start included; `chat-run-start-off.spec.ts` holds the start as it ships: off.
+beforeAll(() => {
+  setChatRunStartForSpecs(true);
+});
+afterAll(() => {
+  setChatRunStartForSpecs(null);
+});
 
 beforeEach(async () => {
   await cancelJobsInFlight();

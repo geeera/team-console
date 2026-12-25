@@ -21,6 +21,7 @@ import { startOrchestrationRun } from '../jobs/orchestration-start';
 import { jobAuditOf } from '../routes/jobs';
 import { stopRunGracefully } from '../routes/orchestration';
 import { afterTeamStateWrite, pausedByOf, writeTeamState } from '../routes/team-commands';
+import { isChatRunStartEnabled } from './chat-run-switch';
 
 /**
  * The run and team commands of the PM chat (#1553 slice 3, ADR 0011 d.7, d.9–11): start a console run, stop it
@@ -73,6 +74,9 @@ export function chatRunRefusalOf(
   project: Pick<ProjectRow, 'tracker'>,
   state: ChatRunState,
 ): ChatCommandRefusal | null {
+  if (kind === 'run.start' && !isChatRunStartEnabled()) {
+    return 'start-off';
+  }
   if (project.tracker !== 'console') {
     return 'not-console-tracker';
   }

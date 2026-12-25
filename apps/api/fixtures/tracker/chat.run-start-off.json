@@ -28,7 +28,7 @@
       "status": 409,
       "instance": "request-id",
       "detail": "The team’s state does not allow this now; nothing was written",
-      "reason": "team-paused"
+      "reason": "start-off"
     }
   }
 }

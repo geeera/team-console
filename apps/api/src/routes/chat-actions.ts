@@ -281,10 +281,14 @@ async function propose(c: Context, github: ApiGitHub, pushOptions: NoticePushOpt
   if (isChatRunKind(input.kind)) {
     // Slice 3: a run or team card binds the team as the PM saw it, and one that could not run now is refused at once.
     const state = await chatRunStateOf(c.env.DB, project.slug, now);
+    const refusal = chatRunRefusalOf(input.kind, trackerProjectOfContext(c), state);
+    // A start the console does not take from the chat is refused before anything else, so the PM relays exactly that.
+    if (refusal === 'start-off') {
+      return chatCommandRefused(c, refusal);
+    }
     if (!isChatRunBindingCurrent(input.kind, input.binding, state)) {
       return (await racedReplay(c, project, input, job.id)) ?? chatActionStale(c);
     }
-    const refusal = chatRunRefusalOf(input.kind, trackerProjectOfContext(c), state);
     if (refusal !== null) {
       return chatCommandRefused(c, refusal);
     }
@@ -736,10 +740,13 @@ async function runRunConfirmation(
   }
   const judged = async (): Promise<ConfirmOutcome | null> => {
     const state = await chatRunStateOf(c.env.DB, project.slug, now);
+    const refusal = chatRunRefusalOf(kind, row, state);
+    if (refusal === 'start-off') {
+      return { kind: 'refused', response: chatCommandRefused(c, refusal) };
+    }
     if (!isChatRunBindingCurrent(kind, record.binding, state)) {
       return staleOutcome(c, project, record);
     }
-    const refusal = chatRunRefusalOf(kind, row, state);
     return refusal === null ? null : { kind: 'refused', response: chatCommandRefused(c, refusal) };
   };
   const early = await judged();

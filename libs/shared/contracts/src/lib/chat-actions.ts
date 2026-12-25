@@ -447,6 +447,8 @@ export function chatCommandOf(body: string): ChatCommand | null {
  * budget holds the team, which only the console's own «Resume this month» lifts (d.10).
  */
 export const CHAT_COMMAND_REFUSALS = [
+  // Starting from the chat is switched off on this console; the owner starts the team from the board.
+  'start-off',
   'not-console-tracker',
   'team-paused',
   'run-active',

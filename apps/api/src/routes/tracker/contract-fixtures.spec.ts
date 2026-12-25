@@ -17,7 +17,7 @@ import chatActions from '../../../fixtures/tracker/chat.actions.json';
 import chatKindRefused from '../../../fixtures/tracker/chat.kind-refused.json';
 import chatCommandReceipt from '../../../fixtures/tracker/chat.command-receipt.json';
 import chatRunProposed from '../../../fixtures/tracker/chat.run-proposed.json';
-import chatRunRefused from '../../../fixtures/tracker/chat.run-refused.json';
+import chatRunStartOff from '../../../fixtures/tracker/chat.run-start-off.json';
 import chatUnanswered from '../../../fixtures/tracker/chat.unanswered.json';
 import childrenCreated from '../../../fixtures/tracker/children.created.json';
 import childrenExists from '../../../fixtures/tracker/children.exists.json';
@@ -255,16 +255,6 @@ const seedChatTurn: Setup = seedChatTurnSaying('What is left in the sprint?');
 
 /** #1553: a chat turn whose owner message asks for an item, so the PM's `item.create` runs as a receipt. */
 const seedChatAsk: Setup = seedChatTurnSaying('Create a task: export the board to CSV');
-
-/** #1553 slice 3: a chat turn, then the team paused by the console's own Pause, so a start card is refused. */
-const seedChatTurnPaused: Setup = async (project) => {
-  const seeded = await seedChatTurn(project);
-  const paused = await send('POST', `/api/v1/projects/${project.slug}/team/pause`, {});
-  if (paused.status !== 201) {
-    throw new Error(`pausing answered ${String(paused.status)}`);
-  }
-  return seeded;
-};
 
 /** #1553 slice 3: a chat turn, then the owner's own «pause», whose receipt the cards' read lists with no job. */
 const seedChatCommand: Setup = async (project) => {
@@ -674,9 +664,10 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
   'chat.action-unauthorised': [chatActionUnauthorised, seedChatTurn],
   'chat.actions': [chatActions, seedChatProposal],
   'chat.kind-refused': [chatKindRefused, seedChatTurn],
-  // #1553 slice 3: a run or team card (proposed only), its refusal by the team's state, and the owner's command receipt.
+  // #1553 slice 3: a run or team card (proposed only), the start's refusal, and the owner's command receipt.
   'chat.run-proposed': [chatRunProposed, seedChatTurn],
-  'chat.run-refused': [chatRunRefused, seedChatTurnPaused],
+  // The chat's start ships switched off: the PM's start card is refused with `start-off`, which it relays.
+  'chat.run-start-off': [chatRunStartOff, seedChatTurn],
   'chat.command-receipt': [chatCommandReceipt, seedChatCommand],
   'children.created': [childrenCreated, seedParent],
   'children.role': [childrenRole, seedParent],

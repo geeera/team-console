@@ -198,6 +198,17 @@ export type ChatTurnFailure = (typeof CHAT_FAILURES)[number];
 export const isChatTurnFailure = (value: unknown): value is ChatTurnFailure =>
   (CHAT_FAILURES as readonly unknown[]).includes(value);
 
+/**
+ * The reasons of a `chat` job's `{chatAct: 'withheld', reason}` notice that an update of the team's plugin cures
+ * (#1553): the runner held `chat act` back because the project's vendored plugin is too old or names no version. The
+ * other reasons (a changed clone, a link in the plugin tree, an unreadable copy) are not the owner's to fix this way.
+ */
+export const CHAT_ACT_PLUGIN_UPDATE_REASONS = [
+  'manifest-missing',
+  'version-below',
+  'version-not-semver',
+] as const;
+
 export interface ChatStatusDto {
   readonly wake: ChatWakeState;
   /**
@@ -219,6 +230,12 @@ export interface ChatStatusDto {
    * `GET …/chat/actions?changedSince=` and updates the cards it shows. Expiry is not a change: `expiresAt` says it.
    */
   readonly actionsChangedAt?: string | null;
+  /**
+   * The runner held the PM's actions back on the newest PM turn that judged them because the project's plugin is too
+   * old (`CHAT_ACT_PLUGIN_UPDATE_REASONS`): the thread says an update of the team's plugin fixes it. Absent from an
+   * older API.
+   */
+  readonly pluginUpdate?: boolean;
 }
 
 export function isChatStatusDto(value: unknown): value is ChatStatusDto {
@@ -234,7 +251,8 @@ export function isChatStatusDto(value: unknown): value is ChatStatusDto {
     isRunnerAvailability(value['runnerAvailability']) &&
     isNullable(value['pausedBy'], isChatTeamPauser) &&
     isNullable(value['latestMessageId'], isUlid) &&
-    (value['actionsChangedAt'] === undefined || isNullable(value['actionsChangedAt'], isTimestamp))
+    (value['actionsChangedAt'] === undefined || isNullable(value['actionsChangedAt'], isTimestamp)) &&
+    (value['pluginUpdate'] === undefined || typeof value['pluginUpdate'] === 'boolean')
   );
 }
 
