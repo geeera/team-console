@@ -297,11 +297,13 @@ describe('the wake status and POST …/chat/wake', () => {
     const finish = await sendAsRunner(runner, 'POST', `/api/v1/runner/jobs/${jobId}/finish`, {
       result: 'failed',
       summary: 'the skill is missing',
+      metrics: { reason: 'console-blocked' },
     });
     expect(finish.status).toBe(200);
     expect(jobToken).not.toBe('');
     expect(await status(slug)).toMatchObject({
       wake: 'failed',
+      failure: 'console-blocked',
       pending: 1,
       job: { id: jobId, state: 'failed' },
     });

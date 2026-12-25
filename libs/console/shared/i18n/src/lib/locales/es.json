@@ -70,6 +70,7 @@
     "typing": "El PM está escribiendo",
     "paused": "{{name}} está en pausa. El equipo no trabaja y sus mensajes esperarán.",
     "noAnswer": "El PM no ha respondido. El mensaje está guardado: inténtelo de nuevo.",
+    "consoleBlocked": "El PM no ha podido responder: sus peticiones llegaron a una página de inicio de sesión en lugar de a la consola. Permita /api/v1/runner/* sin inicio de sesión en la protección de la consola (por ejemplo, Cloudflare Access) e inténtelo de nuevo. El mensaje está guardado.",
     "sent": "Enviado",
     "notSent": "No enviado. Reintentar",
     "emptyTitle": "Aún no hay nada",
