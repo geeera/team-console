@@ -480,6 +480,21 @@ h1 { font-size: 32px; line-height: 1.12; font-weight: 700; letter-spacing: -.018
   .tools .seg { flex: 1 1 0; min-width: 0; }
   .tools .seg button { padding: 0 6px; min-width: 0; }
   .tools .seg button { flex: 1; justify-content: center; }
+  /* The phone shows the picture first: «Дальше» walks the queue, the reason and the changes follow the picture. */
+  .ds { gap: 10px; padding-top: 14px; }
+  .ds .st-h { align-items: center; flex-wrap: nowrap; }
+  .ds .st-h h1 { font-size: 20px; }
+  .ds .st-h .sub { font-size: 14px; }
+  .queue:not(:has(.q-rest)), .q-wait { display: none; }
+  .dv { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .dv-h .qd-k { display: none; }
+  .dv-h > .why { order: 5; margin-top: 8px; }
+  .shot figcaption { font-size: 13px; }
+  .bar-a:not(.form, .info) { flex-wrap: nowrap; gap: 8px; padding: 8px; }
+  .bar-a:not(.form, .info) > .btn { padding: 0 8px; }
+  .bar-a:not(.form, .info) > .btn:not([data-act='d-sel']) .i { display: none; }
+  .bar-a > .btn[data-act='d-sel'] { flex: none; width: 44px; padding: 0; }
+  .bar-a > .btn[data-act='d-sel'] span { display: none; }
 }
 
 /* ----- one pane at a time: the talk rises over the stage ----- */
