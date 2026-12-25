@@ -729,7 +729,8 @@ cache 60 s per project, PR, head and base; `?fresh=1` skips it; a judgement on a
 Plugin 0.16.0's GitHub-era `pr gate` counts a review only after reading its edit history through GraphQL; a console
 job has no GitHub credential, so on `gate_source: github` it counts no verdict and merges nothing (runbook › "The
 GitHub-era gate in a console job"; never fixed by giving a job a token). The console's own gate (signed D1 rows) is
-unchanged, and `@worker/gate`'s port needs no change for it.
+unchanged. `pr-gate-github.json` stays at its pre-0.16.0 plugin commit: 0.16.0's `pr gate` without GraphQL counts no
+verdict, and whether the REST-only GitHub-tracker judgement follows it is still open.
 
 Console gate UI (#1106, 2-C S5; UX spec and owner decisions Q1–Q3 (a) on the issue): two reads beside S2's routes in
 `routes/pr-gate.ts`. `GET prs/:number/verdicts` (matrix `ACCOUNT_READ`: no job reads another role's text) answers
