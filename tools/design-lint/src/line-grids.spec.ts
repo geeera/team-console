@@ -43,6 +43,17 @@ d { background: linear-gradient(var(--border) 1px, /* gap */ transparent 1px); }
     expect(lines(css)).toEqual([2, 3, 4, 5]);
   });
 
+  it('flags a line measured in the type size and one with a soft edge', () => {
+    const css = `
+a { background: linear-gradient(var(--border) 0.1rem, transparent 0.1rem); }
+b { background: linear-gradient(90deg, var(--border) 2px, transparent 3px); }`;
+    expect(lines(css)).toEqual([2, 3]);
+  });
+
+  it('passes a colour that fades out over a longer way', () => {
+    expect(findLineGrids('a { background: linear-gradient(var(--bg) 2px, transparent 40px); }')).toEqual([]);
+  });
+
   it('passes a gradient in a comment', () => {
     expect(findLineGrids('/* linear-gradient(red 1px, transparent 1px) */')).toEqual([]);
   });
