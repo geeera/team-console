@@ -16,6 +16,7 @@ import {
   type Sandbox,
 } from '../backends/backend';
 import { EXIT_NOT_EXECUTABLE, EXIT_NOT_FOUND } from '../backends/job-exec';
+import type { ProjectPathProbe } from '../client/runner-client';
 import type { RunnerConfig, RunnerToolchain } from '../config/config';
 import { credentialPresenceOf } from '../env/credential';
 import { buildCheckEnv } from '../env/env-builder';
@@ -30,6 +31,8 @@ import { LaunchRefusal } from './refusal';
  */
 
 export interface CheckConsole {
+  /** Whether a job's project calls would reach the console (#1616); no credential is sent. */
+  probeProjectPath(checkId: string): Promise<ProjectPathProbe>;
   finishCheck(checkId: string, input: FinishRunnerCheckInput): Promise<void>;
 }
 
@@ -230,6 +233,38 @@ function outcomeOf(watched: Watched, log: (line: string) => void): Outcome {
     : { result: 'passed', reason: null, claudeVersion };
 }
 
+/**
+ * A host whose jobs cannot read their project is not ready (#1616): behind a perimeter the runner's own calls pass and
+ * a job's do not. The console learns `host-not-ready`; what answered stays in the local log.
+ */
+async function projectPathIsOpen(
+  checkId: string,
+  deps: CheckRunDeps,
+  log: (line: string) => void,
+): Promise<boolean> {
+  let probe: ProjectPathProbe;
+  try {
+    probe = await deps.client.probeProjectPath(checkId);
+  } catch (error: unknown) {
+    log(
+      `a job's calls do not reach the console: ${error instanceof Error ? error.message : 'unknown error'}`,
+    );
+    return false;
+  }
+  if (probe.kind === 'open') {
+    return true;
+  }
+  const answer =
+    probe.kind === 'redirected'
+      ? `a redirect (${String(probe.status)}): something in front of it, such as Cloudflare Access, asks for a sign-in`
+      : `an unexpected ${String(probe.status)}`;
+  log(
+    `a job's calls do not reach the console: its address answered with ${answer}` +
+      (probe.olderConsole ? '; the console is too old to take them on the runner path, update it' : ''),
+  );
+  return false;
+}
+
 /** Where the sandbox is kept between `attempt` and the cleanup that always follows it. */
 interface Held {
   sandbox: Sandbox | null;
@@ -286,7 +321,13 @@ async function attempt(
       error instanceof CommandNotExecutableError ? 'claude-not-executable' : 'host-not-ready',
     );
   }
-  return outcomeOf(await watch(running, checkTimeoutMs(check.kind, check.deadlineSeconds), deps, log), log);
+  const outcome = outcomeOf(
+    await watch(running, checkTimeoutMs(check.kind, check.deadlineSeconds), deps, log),
+    log,
+  );
+  return outcome.result === 'passed' && !(await projectPathIsOpen(check.id, deps, log))
+    ? failedWith('host-not-ready')
+    : outcome;
 }
 
 function finishOf(report: CheckReport): FinishRunnerCheckInput {
