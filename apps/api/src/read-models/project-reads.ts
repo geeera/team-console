@@ -47,6 +47,7 @@ import { freezeDaysOf } from '../projects/project-yml';
 import { readProjectYmlFile, type ProjectYmlFile } from '../projects/repository-checks';
 import { calendarOf, sprintPlanOf, teamSprintOf } from '../team/sprint-plan';
 import { RunLogIncompleteError, RunLogUnavailableError, readRunLog } from '../team/run-log-reader';
+import { consoleTeamStateOf, withConsolePause } from '../team/console-team-state';
 import { UNKNOWN_TEAM_RUN, teamRunOf } from '../team/team-health';
 
 export interface LabelledIssues {
@@ -192,7 +193,16 @@ export class ProjectReads {
    * log the team did not open (or several) is `unknown`. Costs project.yml (shared with the config, often cached),
    * the issue or the labelled list, and at most two pages of comments.
    */
-  teamRun(): Promise<TeamRunDto> {
+  async teamRun(): Promise<TeamRunDto> {
+    return this.withPause(await this.runLogTeamRun());
+  }
+
+  /** #1614: read beside the cached run log, so an automatic pause shows at once. */
+  private async withPause(run: TeamRunDto): Promise<TeamRunDto> {
+    return withConsolePause(run, await consoleTeamStateOf(this.env.DB, this.project.slug));
+  }
+
+  private runLogTeamRun(): Promise<TeamRunDto> {
     return this.cached('team-run', TEAM_RUN_TTL_SECONDS, async () => {
       try {
         const file = await this.projectYmlFile();
@@ -222,7 +232,7 @@ export class ProjectReads {
       return await this.teamRun();
     } catch (error: unknown) {
       if (error instanceof GitHubError) {
-        return UNKNOWN_TEAM_RUN;
+        return this.withPause(UNKNOWN_TEAM_RUN);
       }
       throw error;
     }

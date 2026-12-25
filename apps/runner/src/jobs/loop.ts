@@ -205,6 +205,7 @@ export async function runLoop(mode: 'once' | 'loop', deps: LoopDeps): Promise<Lo
         backend: deps.backend,
         log: deps.log,
         shutdown: deps.shutdown,
+        sourceEnv: deps.sourceEnv,
         ...deps.checkTiming,
       });
       if (mode === 'once') {
