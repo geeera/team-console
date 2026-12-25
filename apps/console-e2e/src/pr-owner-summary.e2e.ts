@@ -197,28 +197,27 @@ test('a failed read is its own state, leaves the card as it was, and «Повт�
 }, testInfo) => {
   await prepared(stack, testInfo.workerIndex, `## For the owner\n${SUMMARY}`);
   await answerGate(page);
-  const summaryPath = `/api/v1/projects/${SLUG}/prs/${String(PR)}/summary`;
-  await page.route(
-    (url) => url.pathname === summaryPath,
-    async (route: Route) => {
-      await route.fulfill({
+  const isSummary = (url: URL): boolean =>
+    url.pathname === `/api/v1/projects/${SLUG}/prs/${String(PR)}/summary`;
+  await page.route(isSummary, async (route: Route) => {
+    await route.fulfill({
+      status: 502,
+      contentType: 'application/problem+json',
+      body: JSON.stringify({
+        type: 'https://team-console.dev/problems/github-unavailable',
+        title: 'Bad gateway',
         status: 502,
-        contentType: 'application/problem+json',
-        body: JSON.stringify({
-          type: 'https://team-console.dev/problems/github-unavailable',
-          title: 'Bad gateway',
-          status: 502,
-        }),
-      });
-    },
-  );
+      }),
+    });
+  });
   await openPr(page);
   await expect(block(page).getByTestId('owner-summary-failed')).toHaveText(ru('gate.summary.failed'));
   await expect(block(page).getByTestId('owner-summary-missing')).toHaveCount(0);
   await expect(readinessStatus(page)).toHaveText(ru('gate.readiness.ready.status'));
   await expectAccessibleBothThemes(page, 'PR page, summary failed');
 
-  await page.unroute((url) => url.pathname === summaryPath);
+  // The real Worker answers the retry.
+  await page.unroute(isSummary);
   await block(page).getByTestId('owner-summary-retry').click();
   await expect(block(page).getByTestId('owner-summary-text')).toHaveText(SUMMARY);
   await expect(readinessStatus(page)).toHaveText(ru('gate.readiness.ready.status'));
