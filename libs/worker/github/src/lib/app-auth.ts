@@ -96,7 +96,7 @@ export interface GitHubAppAuthOptions {
   readonly setupWrite?: 'enabled' | 'disabled';
   /**
    * #1371 switch: whether the `job-push` mint may run at all. Off unless set to `enabled` (the api Worker sets it from
-   * `ALLOW_JOB_PUSH_TOKENS`); off, that mint is refused with 503 `github-job-push-disabled` before any request.
+   * `ALLOW_JOB_PUSH_TOKENS`); off, that mint is refused with 503 `github-push-token-disabled` before any request.
    */
   readonly jobPush?: 'enabled' | 'disabled';
 }
@@ -674,7 +674,7 @@ export class GitHubAppAuth {
    * - GitHub's answer is judged like `mintForRepo`'s; a wider or other scope is revoked and refused (502, GitHub's
    *   2xx status).
    * - Errors: 503 `github-write-disabled` for `workflow-pr` while the kill switch is off, 503
-   *   `github-job-push-disabled` for `job-push` while its switch is off (#1371); a `GitHubError` with
+   *   `github-push-token-disabled` for `job-push` while its switch is off (#1371); a `GitHubError` with
    *   `githubStatus` 422 when the installer has not accepted the permission (the readiness check reads that as
    *   `unknown`, never ok); GitHub's other failures as `mapGitHubResponse` maps them.
    * - `audit` hears `attempted` before the request, then `minted` or `failed`.

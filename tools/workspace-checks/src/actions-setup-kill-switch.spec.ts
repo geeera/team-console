@@ -157,9 +157,9 @@ describe('ALLOW_JOB_PUSH_TOKENS is set by the reviewed wrangler.jsonc alone, and
     ).toEqual([]);
     expect(
       DEPLOY_SURFACE.filter((file) =>
-        new RegExp(`secret\\s+(?:put|bulk)[^\\n]*${JOB_PUSH_SWITCH}|(?:secrets|vars)\\.${JOB_PUSH_SWITCH}\\b`).test(
-          read(file),
-        ),
+        new RegExp(
+          `secret\\s+(?:put|bulk)[^\\n]*${JOB_PUSH_SWITCH}|(?:secrets|vars)\\.${JOB_PUSH_SWITCH}\\b`,
+        ).test(read(file)),
       ),
     ).toEqual([]);
     expect(
@@ -169,10 +169,13 @@ describe('ALLOW_JOB_PUSH_TOKENS is set by the reviewed wrangler.jsonc alone, and
     ).toEqual([]);
   });
 
-  it.each(DEPLOY_ENVIRONMENTS)('is the literal false in apps/api/wrangler.jsonc for %s, and absent on hooks', (env) => {
-    expect(readWorkerConfig('api', env).vars[JOB_PUSH_SWITCH]).toBe('false');
-    expect(readWorkerConfig('hooks', env).vars).not.toHaveProperty(JOB_PUSH_SWITCH);
-  });
+  it.each(DEPLOY_ENVIRONMENTS)(
+    'is the literal false in apps/api/wrangler.jsonc for %s, and absent on hooks',
+    (env) => {
+      expect(readWorkerConfig('api', env).vars[JOB_PUSH_SWITCH]).toBe('false');
+      expect(readWorkerConfig('hooks', env).vars).not.toHaveProperty(JOB_PUSH_SWITCH);
+    },
+  );
 
   it('is a generated wrangler var of the api Worker in the environment manifest', () => {
     const manifest = read('.product-team/environment-manifest.yml');
@@ -190,7 +193,9 @@ describe('ALLOW_JOB_PUSH_TOKENS is set by the reviewed wrangler.jsonc alone, and
       new RegExp(`\\.${JOB_PUSH_SWITCH}\\b|\\[['"]${JOB_PUSH_SWITCH}['"]\\]`).test(read(file)),
     );
     expect(readers).toEqual(['apps/api/src/github.ts']);
-    expect(read('apps/api/src/github.ts')).toContain(`env.${JOB_PUSH_SWITCH} === 'true' ? 'enabled' : 'disabled'`);
+    expect(read('apps/api/src/github.ts')).toContain(
+      `env.${JOB_PUSH_SWITCH} === 'true' ? 'enabled' : 'disabled'`,
+    );
   });
 
   it('judges the switch and the stop before the mint, in the function that mints', () => {
@@ -204,6 +209,6 @@ describe('ALLOW_JOB_PUSH_TOKENS is set by the reviewed wrangler.jsonc alone, and
   it('is documented as an incident step that needs no deploy', () => {
     const runbook = read('docs/runbooks/deploy-and-rollback.md');
     expect(runbook).toContain("'job-push-token'");
-    expect(read('docs/decisions/0008-multi-tenant-console.md')).toContain('Amendment (#1371)');
+    expect(read('docs/decisions/0008-multi-tenant-console.md')).toContain('Amendment (#1371, ');
   });
 });

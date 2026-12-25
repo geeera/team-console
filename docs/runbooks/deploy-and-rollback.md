@@ -207,6 +207,33 @@ incident (threat model C11): whoever holds the key mints their own tokens, so th
    Ask them to rotate `TC_INFERENCE_API_KEY` if the default branch has no ruleset.
 6. Unsuspend, lift the stop and record the timeline on the incident issue.
 
+## Job push tokens: stop (#1371)
+
+`POST /api/v1/runner/jobs/:id/vcs-token` gives a runner a short-lived push token for its live `task` job. It answers
+only while the api Worker's var `ALLOW_JOB_PUSH_TOKENS` is exactly `true` **and** no operator stop is in D1 (ADR 0008,
+"Amendment (#1371)"). Today the var is `false` in every environment.
+
+**Stop it now, without a deploy** (takes effect on the next request and stays through later deploys):
+
+```sh
+npx wrangler d1 execute team-console-<env> --env <env> --remote --config apps/api/wrangler.jsonc --command \
+  "INSERT INTO operator_stops (name, stopped_at, reason) VALUES ('job-push-token', strftime('%Y-%m-%dT%H:%M:%SZ','now'), '<issue or incident reference>')"
+```
+
+Check: the route answers 503 `vcs-token-stopped`. Settling tokens already handed out keeps working, so the record
+stays complete; a token already handed out expires within the hour. Lift the stop once the cause is fixed and recorded
+on the issue:
+
+```sh
+npx wrangler d1 execute team-console-<env> --env <env> --remote --config apps/api/wrangler.jsonc --command \
+  "DELETE FROM operator_stops WHERE name = 'job-push-token'"
+```
+
+Switching it on for an environment is never an incident step: it is a reviewed PR (security label) that sets
+`ALLOW_JOB_PUSH_TOKENS` to `true` for that environment in `apps/api/wrangler.jsonc`. Never pass it with `--var`, as a
+secret or a GitHub variable (`tools/workspace-checks` fails on those), and do not edit it in the dashboard. The audit
+rows `job.push-token-minted`, `job.push-token-withheld` and `job.push-token-settled` show every request and outcome.
+
 ## A secret in tracker text: rotate, then scrub (#462, #477)
 
 A credential ended up in stored tracker text: an item's title or body, a comment, an ask, the PM's reason on a

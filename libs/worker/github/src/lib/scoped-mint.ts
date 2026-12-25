@@ -161,13 +161,13 @@ export function setupWriteDisabledError(): GitHubError {
 }
 
 /**
- * 503 `github-job-push-disabled` (#1371): the job-push switch (`ALLOW_JOB_PUSH_TOKENS`) is off on this Worker, so the
+ * 503 `github-push-token-disabled` (#1371): the job-push switch (`ALLOW_JOB_PUSH_TOKENS`) is off on this Worker, so the
  * mint was refused before anything was asked of GitHub.
  */
 export function jobPushDisabledError(): GitHubError {
   return new GitHubError(
     {
-      type: 'github-job-push-disabled',
+      type: 'github-push-token-disabled',
       title: 'Push tokens for jobs are switched off on this console',
       status: 503,
       detail: 'The operator has switched off push tokens for jobs',
@@ -183,7 +183,7 @@ export function scopedMintFailureOf(error: unknown): ScopedMintFailure {
   }
   switch (error.problem.type) {
     case 'github-write-disabled':
-    case 'github-job-push-disabled':
+    case 'github-push-token-disabled':
       return 'write-disabled';
     case 'github-auth':
       return 'github-auth';

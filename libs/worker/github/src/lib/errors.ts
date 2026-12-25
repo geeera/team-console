@@ -16,7 +16,7 @@ export type GitHubProblemType =
   /** #759: the operator's kill switch refused a write mint; nothing was asked of GitHub. */
   | 'github-write-disabled'
   /** #1371: the job-push switch refused a `job-push` mint; nothing was asked of GitHub. */
-  | 'github-job-push-disabled';
+  | 'github-push-token-disabled';
 
 export interface GitHubProblem extends ProblemInit {
   readonly type: GitHubProblemType;

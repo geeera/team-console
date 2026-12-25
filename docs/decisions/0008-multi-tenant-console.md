@@ -261,6 +261,39 @@ them), the API stores them under the JWT's runner and account with a 5-minute de
 sweep keeps 8 days and at most 3000 rows per runner, and revoking a runner deletes its readings. The policy column and
 its compare-and-set write exist without a route; the claim term, the held reason and the page follow in slices 2–3.
 
+### Amendment (#1371, 2026-12-25): push tokens for a runner's task job
+
+Design on #1371; threat model C5, the row marked #1371. Token slice 1 ships the console's half, **switched off in
+every environment**; nothing calls it until the runner slice lands.
+
+- **Who may get a token.** Only an enrolled runner, on its own runner JWT, for a `task` job it holds right now (claimed
+  or running, inside its lease), on a runner whose isolation is `user`. The job's console run must be live and not
+  stopping, its project must have a connected repository and installation, and the job must hold exactly one open,
+  approved item in a workable status (`approved`, `in-progress`, `qa`) on the console tracker. A job token can never
+  reach the route: the runner's job proxy forwards only `events` and `heartbeat`.
+- **What the token can do.** It is minted by the environment's App for that installation, narrowed to the one
+  repository by id and to exactly `contents: write` (the `job-push` scoped kind; `apps/api/src/jobs/push-token.ts` is
+  its only caller). It is never cached and never stored: D1 keeps the request, its outcome and the expiry, not the
+  token or a hash of it. Answers carry `Cache-Control: no-store`.
+- **Which branch.** The console decides it, not the request (the request body is empty): the gitflow prefix of the
+  job's base (`feature` from `dev`, `fix` from `stage`, `hotfix` from `main`), the item number and the job id. It is
+  stored once per job (`job_push_branches`, migration 0075) and never changes. It is never a long-lived or default
+  branch and never under `chore/product-team-`. A rework job (one carrying a pull request) is refused until the
+  console keeps its own record of the pull requests it opened.
+- **How many.** One live token per job, and at most `JOB_PUSH_TOKENS_PER_HOUR` requests per job per hour; both are
+  judged inside the D1 insert, so concurrent requests cannot pass them together. A token minted while the job ended
+  is revoked and never handed out.
+- **The record.** The runner settles each token once: pushed (with the full commit sha), refused or unused, and
+  whether it revoked the token; a second, different report is refused. A settle is taken until the token's expiry
+  plus `JOB_PUSH_SETTLE_GRACE_SECONDS`, from the same runner, even after the job finished, because the token can push
+  until it expires. Mint, refusal and settle each write an audit row (ids and enums only).
+- **Switching.** On only when `ALLOW_JOB_PUSH_TOKENS` is exactly `true` in `apps/api/wrangler.jsonc` for that
+  environment (never `--var`, a secret or a dashboard edit), and stopped without a deploy by the `job-push-token` row
+  of `operator_stops` (runbook: deploy-and-rollback, "Job push tokens").
+- **Within these rules, what a runner host can do.** A runner host can obtain push tokens only for the jobs it holds,
+  each bounded to one repository, Contents write, its console-decided branch, the job's lease and the hourly count.
+  Long-lived branches stay protected by the repository's own rules (R1); the console's gate decides merges.
+
 ## Delivery
 
 Rows are in build order; ids are the ones the child issues of #446 carry; tiers are the architect's
