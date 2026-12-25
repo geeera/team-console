@@ -15,12 +15,18 @@ import {
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoPluralPipe, TranslocoService } from '@console/shared/i18n';
 import { Button, Card, Icon, type IconName } from '@console/shared/ui';
-import { isChatActionUnderstood, type ChatActionDto, type ChatActionViewState } from '@shared/contracts';
+import {
+  isChatActionUnderstood,
+  type ChatActionDto,
+  type ChatActionViewState,
+  type ChatTeamPauser,
+} from '@shared/contracts';
 import {
   chatActionFieldsOf,
   chatActionItemNumberOf,
   chatActionTitleOf,
   chatActionYesOf,
+  chatResumeLinesOf,
   isChatRunCard,
   isLongChatActionText,
   type ChatActionField,
@@ -109,6 +115,8 @@ export class ChatActionCard {
   readonly offersField = input(false);
   /** Moves each time the thread scrolls by itself, so the card ignores taps for the guard time again. */
   readonly rearm = input(0);
+  /** Who paused the team now, from the chat status: an open resume card names the cause before the owner answers. */
+  readonly livePause = input<ChatTeamPauser | null>(null);
   readonly answer = output<ChatActionTap>();
   /** The owner asked to answer this card with a word in the message field. */
   readonly useField = output<void>();
@@ -126,6 +134,9 @@ export class ChatActionCard {
   protected readonly offersNo = computed(() => this.isOpen() && this.canAct());
   protected readonly isBusy = computed(() => this.tap() !== null);
   protected readonly hasPmText = computed(() => this.action().text !== null);
+  protected readonly resumeLines = computed(() =>
+    chatResumeLinesOf(this.action(), this.state(), this.livePause()),
+  );
   protected readonly fields = computed<readonly FieldView[]>(() =>
     chatActionFieldsOf(this.action()).map((field, index) => {
       const text = 'text' in field ? field.text : '';
@@ -209,7 +220,8 @@ export class ChatActionCard {
         if (shown !== null && shown !== state) {
           const title = this.transloco.translate(this.title().key, this.title().params);
           const line = this.transloco.translate(this.statusKey());
-          void this.announcer.announce(`${title}. ${line}`, 'polite');
+          const lifted = this.resumeLines().map((copy) => this.transloco.translate(copy.key, copy.params));
+          void this.announcer.announce([`${title}.`, line, ...lifted].join(' '), 'polite');
           if (this.lastAnswer !== null) {
             this.lastAnswer = null;
             // The buttons are gone: focus stays on this card instead of falling back to the page.

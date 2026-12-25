@@ -302,8 +302,11 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   effect's batch (`batchWrapped`, `ChatActionsRepo.commandStatements`); refusals are 409 `chat-command-refused`
   `reason` from `CHAT_COMMAND_REFUSALS` (`chatRunRefusalOf`), worded by the console under the message. A chat start
   ships off: `CHAT_RUN_START_ENABLED` (`chat-run-switch.ts`, `false`, judged first on every path, `start-off`; specs
-  only override it); no hard-stop, waiver or account kind. `ChatStatusDto.pluginUpdate` and the PR refresh on a
-  queueing send (`chat-pr-refresh.ts`, `waitUntil`, 12 subrequests) sit beside it.
+  only override it); no hard-stop, waiver or account kind. A chat resume lifts only the pause it judged
+  (`TeamStateRepo.resume` with `ExpectedPause`, never `system:budget`; else `pause-changed` or a `stale` card), and the
+  receipt row keeps which pause it lifted (`lifted_pause`, `lifted_while_account_stopped`; `chatResumeLinesOf` words
+  it); the paused line offers «продолжай» only per `chatResumeHintOf`. `ChatStatusDto.pluginUpdate` and the PR refresh
+  on a queueing send (`chat-pr-refresh.ts`, `waitUntil`, 12 subrequests, its own cache key) sit beside it.
 - Verdicts and role keys (#1102, Phase 2-C S1, ADR 0006 "Amendment (#1102)", migration 0055; `VerdictsRepo` the only
   reader and writer of `verdicts`, `RoleKeysRepo` the only writer of `role_keys`): a verdict is a row only a
   console-enqueued `review` job could write. `POST /runner/keys` (runner JWT alone, `routes/runner-keys.ts`) registers

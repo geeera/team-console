@@ -497,10 +497,15 @@ test('the owner’s command words: «пауза» and «продолжай» run
     expect(((await run.json()) as { runId: string | null }).runId).toBeNull();
     await expectAccessible(page, 'Chat, a refused command');
 
-    // 4. «продолжай» lifts the owner's pause.
-    const resumed = await say('продолжай');
+    // 4. «возобнови», the board's own word, lifts the owner's pause; the receipt keeps whose pause it was.
+    const resumed = await say('возобнови');
     await expect(resumed.getByTestId('chat-action').getByTestId('chat-action-state')).toHaveText(
       ru('chat.action.state.executed'),
+    );
+    await expect(resumed.getByTestId('chat-action-lifted')).toHaveText(ru('chat.action.lifted.works'));
+    await page.reload();
+    await expect(messages(page).last().getByTestId('chat-action-lifted')).toHaveText(
+      ru('chat.action.lifted.works'),
     );
     const after = await api.get(`/api/v1/projects/${SLUG}/team/status`);
     expect(((await after.json()) as { state: string }).state).not.toBe('paused-by-owner');

@@ -69,6 +69,18 @@
     },
     "typing": "PM schreibt",
     "paused": "{{name}} ist pausiert. Das Team arbeitet nicht, Ihre Nachrichten warten.",
+    "pausedLead": "{{name}} ist pausiert.",
+    "pausedStreak": "Das Team hat nach {{n}} fehlgeschlagenen Läufen in Folge von selbst angehalten.",
+    "resumeHint": {
+      "word": {
+        "resume": "Zum Fortsetzen schreiben Sie „продолжай“ (oder „resume“).",
+        "continue": "Zum Weitermachen schreiben Sie „продолжай“ (oder „resume“)."
+      },
+      "actions": {
+        "resume": "Zum Fortsetzen öffnen Sie Aktionen → Fortsetzen.",
+        "continue": "Zum Weitermachen öffnen Sie Aktionen → Fortsetzen."
+      }
+    },
     "noAnswer": "Der PM hat nicht geantwortet. Ihre Nachricht ist gespeichert — versuchen Sie es erneut.",
     "consoleBlocked": "Der PM konnte nicht antworten: Seine Anfragen landeten auf einer Anmeldeseite statt in der Konsole. Geben Sie /api/v1/runner/* im Schutz vor der Konsole (z. B. Cloudflare Access) ohne Anmeldung frei und versuchen Sie es erneut. Ihre Nachricht ist gespeichert.",
     "sent": "Gesendet",
@@ -202,12 +214,19 @@
       },
       "chipMark": "· „ok“ im Feld",
       "useField": "Mit „ok“ im Nachrichtenfeld antworten",
-      "runLink": "Team-Lauf"
+      "runLink": "Team-Lauf",
+      "lifted": {
+        "before": "Das Team hat nach {{n}} fehlgeschlagenen Läufen in Folge von selbst angehalten.",
+        "works": "Das Team arbeitet wieder.",
+        "accountStopped": "Die Pause ist aufgehoben, aber die gesamte Arbeit des Kontos bleibt angehalten.",
+        "streak": "Zuvor hatte es nach {{n}} fehlgeschlagenen Läufen in Folge von selbst angehalten.",
+        "streakTeam": "Zuvor hatte das Team nach {{n}} fehlgeschlagenen Läufen in Folge von selbst angehalten."
+      }
     },
     "command": {
       "refused": {
         "start-off": "Das Starten aus dem Chat ist vorerst ausgeschaltet. Starten Sie das Team mit „Team starten“ auf dem Board.",
-        "not-console-tracker": "Nur Projekte auf dem Tracker der Konsole nehmen Team-Befehle aus dem Chat an. Öffnen Sie das Board und nutzen Sie die Schaltflächen dort.",
+        "not-console-tracker": "Nur Projekte auf dem Tracker der Konsole nehmen Team-Befehle aus dem Chat an. Öffnen Sie hier Aktionen: Dort finden Sie Pausieren und Fortsetzen.",
         "team-paused": "Das Team ist pausiert. Setzen Sie es zuerst fort – schreiben Sie „resume“.",
         "run-active": "Das Team arbeitet bereits. Den Verlauf sehen Sie auf der Seite „Team-Lauf“.",
         "run-stopping": "Das Team stoppt bereits nach seinem aktuellen Schritt. Warten Sie, bis es fertig ist.",
@@ -219,6 +238,7 @@
         "access-source-hosted": "Dieses Projekt läuft über GitHub Actions mit einem Abo und kann so nicht gestartet werden. Prüfen Sie Einstellungen › Team.",
         "job-exists": "Das Team wurde bereits mit „Jetzt ausführen“ gestartet. Warten Sie, bis es fertig ist.",
         "budget-stop": "Das Monatsbudget hat das Team gestoppt. Nur die Konsole kann diese Pause aufheben – auf dem Board oder unter „Ihre Entscheidung“.",
+        "pause-changed": "Die Pause ist nicht mehr die, die Sie beim Schreiben gesehen haben; nichts wurde aufgehoben. Prüfen Sie, warum das Team pausiert ist, und schreiben Sie „продолжай“ erneut.",
         "account-stopped": "Die gesamte Arbeit des Kontos ist gestoppt. Nur die Konsole kann sie fortsetzen; starten Sie das Team danach."
       }
     },

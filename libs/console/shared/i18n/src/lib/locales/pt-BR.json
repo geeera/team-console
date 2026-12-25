@@ -69,6 +69,18 @@
     },
     "typing": "O PM está digitando",
     "paused": "{{name}} está em pausa. A equipe não está trabalhando; suas mensagens ficam na espera.",
+    "pausedLead": "{{name}} está em pausa.",
+    "pausedStreak": "A equipe parou sozinha depois de {{n}} execuções com falha seguidas.",
+    "resumeHint": {
+      "word": {
+        "resume": "Para retomar, escreva “продолжай” (ou “resume”).",
+        "continue": "Para continuar, escreva “продолжай” (ou “resume”)."
+      },
+      "actions": {
+        "resume": "Para retomar, abra Ações → Retomar.",
+        "continue": "Para continuar, abra Ações → Retomar."
+      }
+    },
     "noAnswer": "O PM não respondeu. A mensagem foi salva — tente novamente.",
     "consoleBlocked": "O PM não conseguiu responder: suas solicitações chegaram a uma página de login em vez do console. Libere /api/v1/runner/* sem login na proteção do console (por exemplo, Cloudflare Access) e tente novamente. A mensagem foi salva.",
     "sent": "Enviada",
@@ -202,12 +214,19 @@
       },
       "chipMark": "· “ok” no campo",
       "useField": "Responder “ok” no campo de mensagem",
-      "runLink": "Execução da equipe"
+      "runLink": "Execução da equipe",
+      "lifted": {
+        "before": "A equipe parou sozinha depois de {{n}} execuções com falha seguidas.",
+        "works": "A equipe voltou a trabalhar.",
+        "accountStopped": "A pausa foi suspensa, mas todo o trabalho da conta continua parado.",
+        "streak": "Antes disso, ela tinha parado sozinha depois de {{n}} execuções com falha seguidas.",
+        "streakTeam": "Antes disso, a equipe tinha parado sozinha depois de {{n}} execuções com falha seguidas."
+      }
     },
     "command": {
       "refused": {
         "start-off": "Iniciar pelo chat está desativado por enquanto. Inicie a equipe com “Iniciar a equipe” no Quadro.",
-        "not-console-tracker": "Só projetos no tracker do console aceitam comandos para a equipe pelo chat. Abra o Quadro e use os botões dele.",
+        "not-console-tracker": "Só projetos no tracker do console aceitam comandos para a equipe pelo chat. Aqui, abra Ações: lá estão Pausar e Retomar.",
         "team-paused": "A equipe está pausada. Retome-a primeiro — escreva “resume”.",
         "run-active": "A equipe já está trabalhando. Acompanhe na página Execução da equipe.",
         "run-stopping": "A equipe já está parando após a etapa atual. Aguarde até que termine.",
@@ -219,6 +238,7 @@
         "access-source-hosted": "Este projeto roda no GitHub Actions por assinatura e não pode ser iniciado assim. Verifique Configurações › Equipe.",
         "job-exists": "A equipe já foi iniciada com “Executar agora”. Aguarde até que termine.",
         "budget-stop": "O orçamento mensal parou a equipe. Só o console pode tirar essa pausa — no Quadro ou em Precisa de você.",
+        "pause-changed": "A pausa já não é a que você viu ao escrever, então nada foi suspenso. Veja por que a equipe está em pausa e escreva “продолжай” de novo.",
         "account-stopped": "Todo o trabalho da conta está parado. Só o console pode retomá-lo; depois inicie a equipe."
       }
     },

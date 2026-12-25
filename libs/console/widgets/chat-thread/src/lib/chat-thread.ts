@@ -29,7 +29,7 @@ import {
   CHAT_SUGGESTION_KEYS,
   type ChatSuggestionAction,
 } from './chat-suggestions';
-import { ChatWakeLine, type ChatPauseLine } from './chat-wake-line';
+import { ChatWakeLine, chatResumeHintOf, type ChatPauseLine } from './chat-wake-line';
 
 /** The element whose `scrollTop` moves `element`: the nearest scrolling ancestor, else the document's. */
 function scrollParentOf(element: HTMLElement): Element {
@@ -97,6 +97,8 @@ export class ChatThread {
   readonly canWrite = input(true);
   /** The runners' pause line for the owner (the board's #571 copy); `null` for a member or while unknown. */
   readonly pause = input<ChatPauseLine | null>(null);
+  /** The project's tasks live in the console: only there do the chat's command words run (#1553 slice 3). */
+  readonly isConsoleTracker = input(false);
   /** What a suggested first message does when tapped; the default is the one switch in `chat-suggestions.ts`. */
   readonly suggestionAction = input<ChatSuggestionAction>(CHAT_SUGGESTION_ACTION);
 
@@ -111,6 +113,10 @@ export class ChatThread {
     () => this.store.messages().length === 0 && this.store.pending().length === 0,
   );
   protected readonly showsComposer = computed(() => this.canWrite() && !this.store.writeRefused());
+  /** How the paused line tells the owner to resume: never a word the Worker would refuse, never on a stopped account. */
+  protected readonly resumeHint = computed(() =>
+    chatResumeHintOf(this.showsComposer(), this.isConsoleTracker(), this.store.wake()),
+  );
   protected readonly pendingViews = computed(() =>
     this.store.pending().map((send) => ({ send, view: viewOf(send) })),
   );

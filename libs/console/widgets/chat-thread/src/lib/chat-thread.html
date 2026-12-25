@@ -47,6 +47,7 @@
             [hasChip]="composer()?.chipActionId() === action.id"
             [offersField]="composer()?.canAttachChipTo(action) ?? false"
             [rearm]="scrollEpoch()"
+            [livePause]="store.wake()?.pausedBy ?? null"
             (answer)="store.tap(action.id, $event)"
             (useField)="composer()?.attachChip(action)"
           />
@@ -69,6 +70,7 @@
       [isWaking]="store.isWaking()"
       [name]="name()"
       [pause]="pause()"
+      [resumeHint]="resumeHint()"
       (retry)="store.wakePm()"
     />
     @if (store.wake()?.pluginUpdate) {

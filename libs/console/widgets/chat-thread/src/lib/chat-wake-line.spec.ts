@@ -4,7 +4,14 @@ import { chatStatusFixture, type ChatFailure } from '@console/entities/chat';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import { provideRouter } from '@angular/router';
 import type { ChatStatusDto } from '@shared/contracts';
-import { ChatWakeLine, chatWakeViewOf, type ChatPauseLine, type ChatWakeView } from './chat-wake-line';
+import {
+  ChatWakeLine,
+  chatResumeHintOf,
+  chatWakeViewOf,
+  type ChatPauseLine,
+  type ChatResumeHint,
+  type ChatWakeView,
+} from './chat-wake-line';
 
 @Component({
   imports: [ChatWakeLine],
@@ -13,6 +20,7 @@ import { ChatWakeLine, chatWakeViewOf, type ChatPauseLine, type ChatWakeView } f
     [wakeFailure]="failure()"
     [isWaking]="isWaking()"
     [pause]="pause()"
+    [resumeHint]="hint()"
     name="Storify"
     (retry)="retried = retried + 1"
   />`,
@@ -22,6 +30,7 @@ class Host {
   readonly failure = signal<ChatFailure | null>(null);
   readonly isWaking = signal(false);
   readonly pause = signal<ChatPauseLine | null>(null);
+  readonly hint = signal<ChatResumeHint>('none');
   retried = 0;
 }
 
@@ -135,7 +144,7 @@ describe('ChatWakeLine', () => {
     [
       { wake: 'queued', pending: 1, runnerAvailability: 'team-paused', pausedBy: 'system:failure-streak' },
       'failure-streak',
-      'Storify: команда остановилась сама.',
+      'Команда остановилась сама после 3 неудачных запусков подряд.',
     ],
     [{ wake: 'failed', pending: 1 }, 'no-answer', 'PM не ответил. Сообщение сохранено — повторите.'],
     [
@@ -182,5 +191,61 @@ describe('ChatWakeLine', () => {
     );
     expect(root.querySelector('a')?.getAttribute('href')).toBe('/settings/runners');
     expect(line(root).textContent).toContain('Storify');
+  });
+});
+
+describe('chatResumeHintOf', () => {
+  const paused = chatStatusFixture({ wake: 'queued', pending: 1, pausedBy: 'system:failure-streak' });
+
+  it('offers the word on the console tracker, the Actions panel on GitHub Issues, nothing to a member', () => {
+    expect(chatResumeHintOf(true, true, paused)).toBe('word');
+    // There the chat refuses the word (`not-console-tracker`), so the line never names it.
+    expect(chatResumeHintOf(true, false, paused)).toBe('actions');
+    expect(chatResumeHintOf(false, true, paused)).toBe('none');
+    expect(chatResumeHintOf(true, true, null)).toBe('none');
+  });
+
+  it('promises nothing while the account is stopped', () => {
+    expect(chatResumeHintOf(true, true, { ...paused, accountStopped: true })).toBe('none');
+    expect(chatResumeHintOf(true, false, { ...paused, accountStopped: true })).toBe('none');
+  });
+});
+
+describe('ChatWakeLine’s paused lines', () => {
+  function render(status: Partial<ChatStatusDto>, hint: ChatResumeHint): HTMLElement {
+    TestBed.configureTestingModule({ imports: [Host], providers: [provideConsoleI18n(), provideRouter([])] });
+    const fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.status.set(chatStatusFixture({ wake: 'queued', pending: 1, ...status }));
+    fixture.componentInstance.hint.set(hint);
+    fixture.detectChanges();
+    return (fixture.nativeElement as HTMLElement).querySelector('tc-chat-wake') as HTMLElement;
+  }
+  const text = (el: HTMLElement) => el.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+  it('names the team’s own stop and the count, then the word to an owner who may write', () => {
+    const line = render({ pausedBy: 'system:failure-streak' }, 'word');
+    expect(text(line)).toBe(
+      'Storify на паузе. Команда остановилась сама после 3 неудачных запусков подряд. Чтобы продолжить, напишите «продолжай».',
+    );
+  });
+
+  it('names the cause and the Actions panel on a project still on GitHub Issues, never the word', () => {
+    const line = render({ pausedBy: 'system:failure-streak' }, 'actions');
+    expect(text(line)).toContain('Команда остановилась сама после 3 неудачных запусков подряд.');
+    expect(text(line)).toContain('откройте «Действия» → «Возобновить»');
+    expect(text(line)).not.toContain('продолжай');
+  });
+
+  it('gives a member the cause alone', () => {
+    const line = render({ pausedBy: 'system:failure-streak' }, 'none');
+    expect(text(line)).toBe('Storify на паузе. Команда остановилась сама после 3 неудачных запусков подряд.');
+  });
+
+  it('adds the word to the owner’s own pause', () => {
+    expect(text(render({ pausedBy: 'owner' }, 'word'))).toContain('Чтобы возобновить, напишите «продолжай».');
+  });
+
+  it('adds nothing to a budget stop', () => {
+    expect(text(render({ pausedBy: 'system:budget' }, 'word'))).not.toContain('продолжай');
   });
 });

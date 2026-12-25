@@ -69,6 +69,18 @@
     },
     "typing": "El PM está escribiendo",
     "paused": "{{name}} está en pausa. El equipo no trabaja y sus mensajes esperarán.",
+    "pausedLead": "{{name}} está en pausa.",
+    "pausedStreak": "El equipo se detuvo solo tras {{n}} ejecuciones fallidas seguidas.",
+    "resumeHint": {
+      "word": {
+        "resume": "Para reanudar, escriba «продолжай» (o «resume»).",
+        "continue": "Para continuar, escriba «продолжай» (o «resume»)."
+      },
+      "actions": {
+        "resume": "Para reanudar, abra Acciones → Reanudar.",
+        "continue": "Para continuar, abra Acciones → Reanudar."
+      }
+    },
     "noAnswer": "El PM no ha respondido. El mensaje está guardado: inténtelo de nuevo.",
     "consoleBlocked": "El PM no ha podido responder: sus peticiones llegaron a una página de inicio de sesión en lugar de a la consola. Permita /api/v1/runner/* sin inicio de sesión en la protección de la consola (por ejemplo, Cloudflare Access) e inténtelo de nuevo. El mensaje está guardado.",
     "sent": "Enviado",
@@ -202,12 +214,19 @@
       },
       "chipMark": "· «ok» en el campo",
       "useField": "Responder «ok» en el campo del mensaje",
-      "runLink": "Ejecución del equipo"
+      "runLink": "Ejecución del equipo",
+      "lifted": {
+        "before": "El equipo se detuvo solo tras {{n}} ejecuciones fallidas seguidas.",
+        "works": "El equipo vuelve a trabajar.",
+        "accountStopped": "La pausa se ha levantado, pero todo el trabajo de la cuenta sigue detenido.",
+        "streak": "Antes se había detenido solo tras {{n}} ejecuciones fallidas seguidas.",
+        "streakTeam": "Antes el equipo se había detenido solo tras {{n}} ejecuciones fallidas seguidas."
+      }
     },
     "command": {
       "refused": {
         "start-off": "Iniciar desde el chat está desactivado por ahora. Inicie el equipo con «Iniciar el equipo» en el Tablero.",
-        "not-console-tracker": "Solo los proyectos en el tracker de la consola aceptan órdenes al equipo desde el chat. Abra el Tablero y use sus botones.",
+        "not-console-tracker": "Solo los proyectos en el tracker de la consola aceptan órdenes al equipo desde el chat. Aquí, abra Acciones: ahí están Pausar y Reanudar.",
         "team-paused": "El equipo está en pausa. Reanúdelo primero: escriba «resume».",
         "run-active": "El equipo ya está trabajando. Siga la ejecución en la página Ejecución del equipo.",
         "run-stopping": "El equipo ya se está deteniendo tras su paso actual. Espere a que termine.",
@@ -219,6 +238,7 @@
         "access-source-hosted": "Este proyecto funciona con GitHub Actions bajo suscripción y no puede iniciarse así. Revise Ajustes › Equipo.",
         "job-exists": "El equipo ya se inició con «Ejecutar ahora». Espere a que termine.",
         "budget-stop": "El presupuesto mensual detuvo al equipo. Solo la consola puede levantar esa pausa: en el Tablero o en Necesita su decisión.",
+        "pause-changed": "La pausa ya no es la que vio al escribir, así que no se levantó nada. Revise por qué el equipo está en pausa y vuelva a escribir «продолжай».",
         "account-stopped": "Todo el trabajo de la cuenta está detenido. Solo la consola puede reanudarlo; después inicie el equipo."
       }
     },

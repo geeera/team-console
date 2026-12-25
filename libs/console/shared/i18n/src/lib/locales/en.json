@@ -69,6 +69,18 @@
     },
     "typing": "PM is typing",
     "paused": "{{name}} is paused. The team does not run; your messages wait.",
+    "pausedLead": "{{name}} is paused.",
+    "pausedStreak": "The team stopped by itself after {{n}} failed runs in a row.",
+    "resumeHint": {
+      "word": {
+        "resume": "To resume, write “продолжай” (or “resume”).",
+        "continue": "To carry on, write “продолжай” (or “resume”)."
+      },
+      "actions": {
+        "resume": "To resume, open Actions → Resume.",
+        "continue": "To carry on, open Actions → Resume."
+      }
+    },
     "noAnswer": "The PM did not answer. Your message is saved — try again.",
     "consoleBlocked": "The PM could not answer: its requests got a sign-in page instead of the console. Let /api/v1/runner/* through without sign-in in the protection in front of the console (for example, Cloudflare Access), then try again. Your message is saved.",
     "sent": "Sent",
@@ -202,12 +214,19 @@
       },
       "chipMark": "· “yes” in the field",
       "useField": "Answer “yes” in the message field",
-      "runLink": "Team run"
+      "runLink": "Team run",
+      "lifted": {
+        "before": "The team stopped by itself after {{n}} failed runs in a row.",
+        "works": "The team is working again.",
+        "accountStopped": "The pause is lifted, but all of the account’s work is still stopped.",
+        "streak": "Before that, it had stopped by itself after {{n}} failed runs in a row.",
+        "streakTeam": "Before that, the team had stopped by itself after {{n}} failed runs in a row."
+      }
     },
     "command": {
       "refused": {
         "start-off": "Starting from the chat is switched off for now. Start the team with “Start the team” on the Board.",
-        "not-console-tracker": "Only projects on the console’s tracker take team commands from the chat. Open the Board and use its buttons.",
+        "not-console-tracker": "Only projects on the console’s tracker take team commands from the chat. Here, open Actions: Pause and Resume are there.",
         "team-paused": "The team is paused. Resume it first — write “resume”.",
         "run-active": "The team is already working. Follow the run on the Team run page.",
         "run-stopping": "The team is already stopping after its current step. Wait until it has finished.",
@@ -219,6 +238,7 @@
         "access-source-hosted": "This project runs on GitHub Actions under a subscription, which cannot be started this way. Check Settings › Team.",
         "job-exists": "The team was already started with “Run now”. Wait until it has finished.",
         "budget-stop": "The monthly budget stopped the team. Only the console can lift that pause — on the Board or in Needs you.",
+        "pause-changed": "The pause is no longer the one you saw when you wrote, so nothing was lifted. Check why the team is paused and write “продолжай” again.",
         "account-stopped": "All work of the account is stopped. Only the console can resume it; start the team after that."
       }
     },

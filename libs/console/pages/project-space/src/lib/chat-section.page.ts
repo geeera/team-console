@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
-import { ProjectsStore } from '@console/entities/project';
+import { isOnConsoleTracker, ProjectsStore } from '@console/entities/project';
 import { injectCanWriteProject, projectPauseOf, RunnersStore } from '@console/entities/runner';
 import { localTimeOf, TranslocoService } from '@console/shared/i18n';
 import { ChatThread, type ChatPauseLine } from '@console/widgets/chat-thread';
@@ -24,6 +24,7 @@ import { map } from 'rxjs';
         [name]="project.name"
         [canWrite]="canWrite()"
         [pause]="pauseLine()"
+        [isConsoleTracker]="project.isConsoleTracker"
       />
     }
   `,
@@ -62,9 +63,20 @@ export class ChatSectionPage {
       const found = slug === null ? undefined : this.projects.bySlug(slug);
       return found === undefined
         ? null
-        : { slug: found.slug, name: found.displayName, accountId: found.accountId ?? undefined };
+        : {
+            slug: found.slug,
+            name: found.displayName,
+            accountId: found.accountId ?? undefined,
+            isConsoleTracker: isOnConsoleTracker(found),
+          };
     },
-    { equal: (a, b) => a?.slug === b?.slug && a?.name === b?.name && a?.accountId === b?.accountId },
+    {
+      equal: (a, b) =>
+        a?.slug === b?.slug &&
+        a?.name === b?.name &&
+        a?.accountId === b?.accountId &&
+        a?.isConsoleTracker === b?.isConsoleTracker,
+    },
   );
 
   // Also reads the runners the paused line below comes from.

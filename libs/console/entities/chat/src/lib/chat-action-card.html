@@ -84,6 +84,10 @@
   </dl>
   } @if (hasPmText() && isOpen()) {
   <p class="action__note">{{ 'chat.action.pmWords' | transloco }}</p>
+  } @if (resumeLines().length > 0) {
+  <p class="action__note" data-testid="chat-action-lifted">
+    @for (line of resumeLines(); track line.key) { {{ line.key | transloco: line.params }} }
+  </p>
   }
   <p #statusLine class="action__status" tabindex="-1" data-testid="chat-action-status">
     {{ statusKey() | transloco }}

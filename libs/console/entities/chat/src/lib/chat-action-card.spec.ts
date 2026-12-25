@@ -3,7 +3,7 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideConsoleI18n } from '@console/shared/i18n';
-import type { ChatActionDto, ChatActionViewState } from '@shared/contracts';
+import type { ChatActionDto, ChatActionViewState, ChatTeamPauser } from '@shared/contracts';
 import { CHAT_CARD_TAP_GUARD_MS, ChatActionCard } from './chat-action-card';
 import type { ChatFailure } from './chat-failure';
 import type { ChatActionTap } from './chat.store';
@@ -22,6 +22,7 @@ import { chatActionFixture } from './chat.fixture';
       [hasChip]="hasChip()"
       [offersField]="offersField()"
       [rearm]="rearm()"
+      [livePause]="livePause()"
       (answer)="answers.push($event)"
       (useField)="fieldAsks = fieldAsks + 1"
     />
@@ -36,6 +37,7 @@ class Host {
   readonly hasChip = signal(false);
   readonly offersField = signal(false);
   readonly rearm = signal(0);
+  readonly livePause = signal<ChatTeamPauser | null>(null);
   readonly answers: ChatActionTap[] = [];
   fieldAsks = 0;
 }
@@ -78,6 +80,29 @@ describe('ChatActionCard', () => {
     await new Promise((resolve) => setTimeout(resolve, CHAT_CARD_TAP_GUARD_MS + 20));
     fixture.detectChanges();
   }
+
+  it('names the team’s own stop on an open resume card, and announces the receipt with what it lifted', async () => {
+    const resume = chatActionFixture({
+      kind: 'team.resume',
+      target: {},
+      text: null,
+    });
+    const { fixture, host, q } = await render((h) => {
+      h.action.set(resume);
+      h.livePause.set('system:failure-streak');
+    });
+    expect(q('chat-action-lifted')?.textContent?.trim()).toBe(
+      'Команда остановилась сама после 3 неудачных запусков подряд.',
+    );
+    host.action.set({ ...resume, state: 'executed', liftedPause: 'failure-streak' });
+    host.state.set('executed');
+    host.livePause.set(null);
+    fixture.detectChanges();
+    const lifted =
+      'Команда снова работает. До этого она остановилась сама после 3 неудачных запусков подряд.';
+    expect(q('chat-action-lifted')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(lifted);
+    expect(announced.at(-1)).toContain(lifted);
+  });
 
   it('names the action, lists every field and offers a yes that names it, and a no', async () => {
     const { q, root } = await render();

@@ -7,7 +7,12 @@ import {
   type ChatActionText,
   type ChatLiftedPause,
 } from '@shared/contracts';
-import { auditEventStatement, auditedWrite, type NewAuditEvent } from '../accounts/audit.repo';
+import {
+  AUDITED_WRITE_HAPPENED_SQL,
+  auditEventStatement,
+  auditedWrite,
+  type NewAuditEvent,
+} from '../accounts/audit.repo';
 import { isConstraintError } from '../tracker/constraint-error';
 
 /**
@@ -129,13 +134,13 @@ function proofSqlOf(
       };
     case 'team-paused':
       return {
-        sql: `changes() = 1 AND EXISTS (SELECT 1 FROM team_state WHERE project_slug = ${p(0)} AND paused_at = ${p(1)}
+        sql: `${AUDITED_WRITE_HAPPENED_SQL} AND EXISTS (SELECT 1 FROM team_state WHERE project_slug = ${p(0)} AND paused_at = ${p(1)}
           AND paused_by = ${p(2)})`,
         params: [projectSlug, proof.at, proof.by],
       };
     case 'team-resumed':
       return {
-        sql: `changes() = 1 AND EXISTS (SELECT 1 FROM team_state WHERE project_slug = ${p(0)} AND paused_at IS NULL
+        sql: `${AUDITED_WRITE_HAPPENED_SQL} AND EXISTS (SELECT 1 FROM team_state WHERE project_slug = ${p(0)} AND paused_at IS NULL
           AND updated_at = ${p(1)})`,
         params: [projectSlug, proof.at],
       };
