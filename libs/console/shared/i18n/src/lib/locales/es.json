@@ -2632,7 +2632,7 @@
       "lineMeta": "El desarrollador está escribiendo pruebas para #412",
       "open": "Abrir",
       "pageTitle": "Todos los proyectos",
-      "pageNote": "En la vista Pult la página tiene una cuadrícula; en la Clásica no. El monitor es la pantalla oscura en ambas.",
+      "pageNote": "La página es lisa en ambas vistas. El monitor es la pantalla oscura en ambas.",
       "plainNote": "Un monitor sencillo: solo el texto en la vista Clásica, una línea oscura en la vista Pult."
     },
     "numberInput": {
