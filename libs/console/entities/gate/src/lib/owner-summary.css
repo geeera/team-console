@@ -27,6 +27,8 @@
 /* The author's line breaks are theirs; nothing in the text is markup. */
 .tc-owner-summary__text {
   white-space: pre-wrap;
+  /* Each line takes its own direction: the server strips the marks an author could set it with. */
+  unicode-bidi: plaintext;
   overflow-wrap: anywhere;
   color: var(--text);
   font-size: var(--fs-md);
