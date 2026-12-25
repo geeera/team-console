@@ -29,6 +29,7 @@ import {
   ProjectsRepo,
   SlotRequestsRepo,
   TeamStateRepo,
+  isTeamStatePaused,
   snoozeOf,
   type NewAuditEvent,
   type OwnWrite,
@@ -72,12 +73,7 @@ import {
 } from '../team/run-log-reader';
 import { routinesFetch } from '../team/routines';
 import { missingSlotsOf, slotTriggerOf } from '../team/slot-secrets';
-import {
-  budgetMonthOf,
-  consoleTeamReadOf,
-  consoleTeamStateOf,
-  type ConsoleTeamState,
-} from '../team/console-team-state';
+import { budgetMonthOf, consoleTeamReadOf, consoleTeamStateOf, pausesOf } from '../team/console-team-state';
 import { trackerSprintReadOf, trackerSprintStatusOf } from '../team/tracker-sprint';
 import { readsRows } from '../read-models/tracker-reads';
 import { sprintToday } from '@worker/read-models';
@@ -86,17 +82,17 @@ import { wakeAfter } from '@worker/orchestration';
 type Context = WorkerContext<ApiEnv>;
 
 /**
- * Pause and resume on the console's tracker (#467): `team_state` is the record the claim statement reads, so a paused
- * project hands out no job until resumed; resuming also clears the failure streak. 409 when already in that state.
+ * Pause or resume in `team_state`, with its audit row: the record the claim statement reads, so a paused project hands
+ * out no job until resumed; resuming also clears the failure streak. `false` when already in that state.
  * `waiveBudget` (#684) also waives the month's budget when the month has reached it; that alone is a resume that took
  * effect, since the claim refuses an unpaused team at its budget just the same.
  */
-async function consoleTeamCommand(
+async function writeTeamState(
   c: Context,
   project: ProjectRow,
   kind: 'pause' | 'resume',
-  waiveBudget = false,
-): Promise<Response> {
+  waiveBudget: boolean,
+): Promise<boolean> {
   const repo = new TeamStateRepo(c.env.DB);
   // Read for the audit details only: the write below is conditional on the state, so a racing request decides nothing.
   // The details are context, not the record (#522): whether the row exists, and its kind, actor, target and time,
@@ -116,21 +112,32 @@ async function consoleTeamCommand(
     details: { previousPausedBy: state.pausedBy, failedStreak: state.failedStreak },
     ipCountry: c.req.header('CF-IPCountry') ?? null,
   };
-  // #492: 409 when the state was already the target, including when a concurrent request got there first.
-  let tookEffect: boolean;
+  // #492: conditional on the state, so a concurrent request that got there first makes this one `false`.
   if (kind === 'pause') {
-    tookEffect = await repo.pause(project.slug, actor.actor, now, audit);
-  } else if (waiveBudget) {
+    return repo.pause(project.slug, actor.actor, now, audit);
+  }
+  if (waiveBudget) {
     const outcome = await repo.resumeThisMonth(project.slug, now, audit, {
       ...audit,
       kind: 'team.budget-waived',
       details: {},
     });
-    tookEffect = outcome.resumed || outcome.waivedMonth !== null;
-  } else {
-    tookEffect = await repo.resume(project.slug, now, audit);
+    return outcome.resumed || outcome.waivedMonth !== null;
   }
-  if (!tookEffect) {
+  return repo.resume(project.slug, now, audit);
+}
+
+/**
+ * Pause and resume on the console's tracker (#467), and the resume of a GitHub-tracker project whose only pause is in
+ * `team_state` (#1614). 409 when already in that state.
+ */
+async function consoleTeamCommand(
+  c: Context,
+  project: ProjectRow,
+  kind: 'pause' | 'resume',
+  waiveBudget = false,
+): Promise<Response> {
+  if (!(await writeTeamState(c, project, kind, waiveBudget))) {
     return kind === 'pause'
       ? problem(c, { type: 'team-already-paused', title: 'The team is already paused', status: 409 })
       : problem(c, { type: 'team-not-paused', title: 'The team is not paused', status: 409 });
@@ -140,7 +147,7 @@ async function consoleTeamCommand(
     // #1035: resume releases a console run held by the pause or waiting for the owner, whatever the reason.
     await wakeAfter(c.env.DB, c.get('logger'), project.slug, 'resume', new Date());
   }
-  const after = await repo.get(project.slug);
+  const after = await new TeamStateRepo(c.env.DB).get(project.slug);
   const body: TeamStateDto = {
     paused: after.pausedAt !== null,
     pausedAt: after.pausedAt,
@@ -449,6 +456,15 @@ export function createTeamCommandsRoutes(
     if (view instanceof Response) {
       return view;
     }
+    // #1614: `team_state` holds this project's jobs too (the failure streak, the budget), so resume lifts it as well as
+    // the run log's pause. Alone it needs neither a run log nor the owner's GitHub connection. This also finishes a
+    // resume that lifted the run log's pause and then failed here, so it comes before the replay below.
+    const hasConsolePause =
+      kind === 'resume' &&
+      (waiveBudget || isTeamStatePaused(await new TeamStateRepo(c.env.DB).get(project.slug)));
+    if (hasConsolePause && !view.paused) {
+      return consoleTeamCommand(c, project, kind, waiveBudget);
+    }
     if (view.issue === null) {
       return runLogMissing(c, 'none');
     }
@@ -576,6 +592,10 @@ export function createTeamCommandsRoutes(
     } catch (error: unknown) {
       logger.error('team command written but not recorded', { ...fields, error: errorFieldsOf(error) });
     }
+    if (hasConsolePause) {
+      // After the run log's: a GitHub refusal above leaves both pauses on, never a half-resumed team.
+      await writeTeamState(c, project, 'resume', waiveBudget);
+    }
     await refreshTeamReads(c, project);
     if (kind === 'resume') {
       await wakeAfter(c.env.DB, logger, project.slug, 'resume', new Date());
@@ -634,11 +654,21 @@ export function createTeamCommandsRoutes(
         project.tracker === 'console'
           ? await consoleTeamReadOf(c.env.DB, project.slug, new Date(nowMs))
           : null;
-      const consoleState: ConsoleTeamState | null = consoleRead?.state ?? null;
-      const runLogPausedAt = view.state === 'paused-by-owner' ? (view.ownerPause?.pausedAt ?? null) : null;
+      const isTracker = consoleRead !== null;
+      // #1614: `team_state` holds the jobs of a GitHub-tracker project too; there the run log can hold a pause beside it.
+      const consoleState = consoleRead?.state ?? (await consoleTeamStateOf(c.env.DB, project.slug));
+      const runLogState = {
+        state: view.state,
+        pausedAt: view.state === 'paused-by-owner' ? (view.ownerPause?.pausedAt ?? null) : null,
+      };
+      const pauses = [
+        ...pausesOf('console', consoleState),
+        ...(isTracker ? [] : pausesOf('run-log', runLogState)),
+      ];
       const body: TeamStatusDto = {
-        state: consoleState?.state ?? view.state,
-        pausedAt: consoleState === null ? runLogPausedAt : consoleState.pausedAt,
+        state: pauses[0]?.state ?? 'running',
+        pausedAt: pauses[0]?.pausedAt ?? null,
+        pauses,
         runLogUrl: view.issue?.htmlUrl ?? null,
         ownerConnected: (await owners.current(c.env, c.get('logger'))) !== null,
         environment: c.env.ENVIRONMENT,
@@ -649,12 +679,11 @@ export function createTeamCommandsRoutes(
         progress: sprint?.progress ?? null,
         calendar: sprint?.calendar ?? null,
         pendingRequests: await new OwnerRequestsRepo(c.env.DB).countPending(project.slug),
-        pauseHolds: consoleState !== null || view.consolePauseHolds,
-        pauseLiftsAtNextRun: consoleState === null && view.liftedAtNextRun,
-        budget:
-          consoleState === null
-            ? null
-            : await budgetMonthOf(c.env.DB, project.slug, iso(nowMs), canManageProject(c, project)),
+        pauseHolds: isTracker || view.consolePauseHolds,
+        pauseLiftsAtNextRun: !isTracker && view.liftedAtNextRun,
+        budget: isTracker
+          ? await budgetMonthOf(c.env.DB, project.slug, iso(nowMs), canManageProject(c, project))
+          : null,
         ...(consoleRead === null ? {} : { consoleTeam: consoleRead.consoleTeam }),
       };
       c.header('Cache-Control', 'no-store');
@@ -692,11 +721,8 @@ export function createTeamCommandsRoutes(
         return invalid(c, request);
       }
       const { slot } = request;
-      // #731: a console-tracker team pauses in `team_state` (owner, failure streak, budget); nothing starts while it holds.
-      if (
-        project.tracker === 'console' &&
-        (await consoleTeamStateOf(c.env.DB, project.slug)).state !== 'running'
-      ) {
+      // #731, #1614: nothing starts while `team_state` holds a pause (owner, failure streak, budget), on either tracker.
+      if ((await consoleTeamStateOf(c.env.DB, project.slug)).state !== 'running') {
         return runPaused(c);
       }
       const trigger = slotTriggerOf(c.env, project.slug, slot);

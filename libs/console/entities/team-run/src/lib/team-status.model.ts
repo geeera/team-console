@@ -12,6 +12,7 @@ import {
   type SlotLock,
   type SlotStatusDto,
   type TeamBudgetMonthDto,
+  type TeamPauseDto,
   type TeamSlot,
   type TeamStatusDto,
 } from '@shared/contracts';
@@ -125,6 +126,21 @@ function isCalendar(value: unknown): value is SprintCalendarDto | null {
   );
 }
 
+function isOptionalPauses(value: unknown): value is readonly TeamPauseDto[] | undefined {
+  return (
+    value === undefined ||
+    (Array.isArray(value) &&
+      value.every(
+        (pause: unknown) =>
+          isRecord(pause) &&
+          (pause['source'] === 'run-log' || pause['source'] === 'console') &&
+          isTeamState(pause['state']) &&
+          pause['state'] !== 'running' &&
+          isTextOrNull(pause['pausedAt']),
+      ))
+  );
+}
+
 /** Narrows the Worker's answer; the panel renders nothing it did not check. */
 export function isTeamStatusDto(value: unknown): value is TeamStatusDto {
   if (!isRecord(value) || !Array.isArray(value['slots'])) {
@@ -134,6 +150,7 @@ export function isTeamStatusDto(value: unknown): value is TeamStatusDto {
   return (
     isTeamState(value['state']) &&
     isTextOrNull(value['pausedAt']) &&
+    isOptionalPauses(value['pauses']) &&
     isTextOrNull(value['runLogUrl']) &&
     typeof value['ownerConnected'] === 'boolean' &&
     isText(value['environment']) &&
@@ -155,6 +172,32 @@ export function isTeamStatusDto(value: unknown): value is TeamStatusDto {
 
 export function isPaused(status: TeamStatusDto): boolean {
   return status.state !== 'running';
+}
+
+/** Every pause in force (#1614); from a Worker that does not list them, the one `state` names. */
+function pausesOf(status: TeamStatusDto): readonly TeamPauseDto[] {
+  if (status.pauses !== undefined) {
+    return status.pauses;
+  }
+  return status.state === 'running'
+    ? []
+    : [{ source: 'run-log', state: status.state, pausedAt: status.pausedAt }];
+}
+
+/** The pauses to word, one per kind: two failure-streak pauses would only say the same sentence twice. */
+export function shownPausesOf(status: TeamStatusDto): readonly TeamPauseDto[] {
+  const pauses = pausesOf(status);
+  return pauses.filter((pause, index) => pauses.findIndex((other) => other.state === pause.state) === index);
+}
+
+/** Whether the pause is one the team does not count, so its next run lifts it (#141): only ever the run log's. */
+export function isLiftedAtNextRun(status: TeamStatusDto, pause: TeamPauseDto): boolean {
+  return pause.source === 'run-log' && status.pauseLiftsAtNextRun;
+}
+
+/** Resume writes to GitHub as the owner only to lift the run log's pause; the console's own needs no connection. */
+export function isResumeBlockedByGitHub(status: TeamStatusDto): boolean {
+  return !status.ownerConnected && pausesOf(status).some((pause) => pause.source === 'run-log');
 }
 
 export function slotOf(status: TeamStatusDto, slot: TeamSlot): SlotStatusDto {
