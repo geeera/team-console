@@ -1055,6 +1055,11 @@ capabilities}` — signed by the enrolled key, `sub` the runner id, `aud` `team-
 (`runnerAudienceOf`), `exp` ≤ 5 min after `iat`, `jti` consumed into `runner_nonces` (401 `runner-jwt-missing|invalid|
 expired|replayed`, `runner-revoked`; 429 `rate-limited` past 120 calls per runner per minute); no Access header,
 cookie or local bypass is read there (Access in front of dev/stage is the edge's perimeter, optional for customers).
+A job's project calls have a path there too (#1616): `/api/v1/runner/jobs/:job/project/<rest>`, `auth/job-project-door.ts`,
+mounted before the seam: a live job token plus its runner's JWT and nothing else, then the canonical
+`/api/v1/projects/<the job's slug>/<rest>` through the same app, so a new project route needs nothing for it. The identity
+travels by the `Request` object (`admittedJobOf`); no middleware before the seam may replace `c.req.raw`. Every answer
+carries `X-Console-Door`; without it a 401 `runner-jwt-invalid` is an older console's.
 Every accepted call is a sighting (`RunnersRepo.sight`: `last_seen_*`, `seen_countries`; a call from a new
 `CF-IPCountry` or a second source-address hash inside five minutes marks the runner suspect once with a `runner.suspect`
 audit row — threat model C4 detection; the push follows when subscriptions are per account, T-4). `POST
