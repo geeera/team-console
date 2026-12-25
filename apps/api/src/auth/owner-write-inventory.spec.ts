@@ -87,6 +87,7 @@ const RULES: Readonly<Record<string, ServiceRule>> = {
   'PUT /api/v1/accounts/:id/limit-policy': 'no-owner-write',
   // #1559: "Stop everything", D1 only, owner-of-account (account-stop.spec.ts).
   'POST /api/v1/accounts/:id/stop': 'no-owner-write',
+  'POST /api/v1/accounts/:id/resume': 'no-owner-write',
   // #467: Run now and placement, owner rows of the matrix (the service is refused there like on every tracker write).
   'POST /api/v1/projects/:slug/jobs': 'tracker-matrix',
   // #759 PR 4: the workflow pull request, an owner row of the matrix (app token, never the owner's).

@@ -254,6 +254,18 @@ describe('AccountStopsRepo.stop', () => {
     expect(await stops.openOf(w.account)).toMatchObject({ id: second.stop.id });
   });
 
+  it('gives up with an error, never a false stop, when every round loses to a resume', async () => {
+    const w = await world();
+    await stop(w);
+    const read = vi.spyOn(AccountStopsRepo.prototype, 'openOf').mockResolvedValue(null);
+    try {
+      await expect(stop(w)).rejects.toThrow('resumed while it was being stopped');
+      expect(read).toHaveBeenCalledTimes(3);
+    } finally {
+      read.mockRestore();
+    }
+  });
+
   it('leaves neither a stop nor an audit row nor a cancelled job when the batch fails', async () => {
     const w = await world();
     const id = await queued(w);
@@ -287,6 +299,58 @@ describe('AccountStopsRepo.stop', () => {
         .bind(open.id)
         .run(),
     ).rejects.toThrow(/only ever closed/);
+  });
+});
+
+describe('AccountStopsRepo.resume', () => {
+  const lift = (w: World, stopId: string) =>
+    stops.resume({ accountId: w.account, stopId, at: T1, by: 'owner-1' }, { actorKind: 'user' });
+  const resumedAudits = async (w: World): Promise<number> =>
+    (await env.DB.prepare(
+      `SELECT COUNT(*) AS n FROM audit_events WHERE account_id = ?1 AND kind = 'account.resumed'`,
+    )
+      .bind(w.account)
+      .first<number>('n')) ?? 0;
+
+  it('closes the named stop once: of two at a time, one resumes and one audit row is written', async () => {
+    const w = await world();
+    const { stop: open } = await stop(w);
+    const kinds = (await Promise.all([lift(w, open.id), lift(w, open.id)])).map((outcome) => outcome.kind);
+    expect(kinds.sort()).toEqual(['already-resumed', 'resumed']);
+    expect(await resumedAudits(w)).toBe(1);
+    expect(await stops.openOf(w.account)).toBeNull();
+  });
+
+  it('writes nothing for an older stop, another account’s, or an unknown one', async () => {
+    const [w, other] = [await world(), await world()];
+    const { stop: old } = await stop(w);
+    await lift(w, old.id);
+    const { stop: open } = await stop(w);
+    expect(await lift(w, old.id)).toEqual({ kind: 'stop-superseded' });
+    expect(await lift(other, open.id)).toEqual({ kind: 'stop-not-found' });
+    expect(await lift(w, ulid('ST'))).toEqual({ kind: 'stop-not-found' });
+    expect((await stops.openOf(w.account))?.id).toBe(open.id);
+    expect([await resumedAudits(w), await resumedAudits(other)]).toEqual([1, 0]);
+  });
+
+  it('requeues no job the stop cancelled', async () => {
+    const w = await world();
+    const id = await queued(w);
+    await claim(w);
+    const { stop: open } = await stop(w);
+    await lift(w, open.id);
+    expect(await rowOf(id)).toMatchObject({ state: 'cancelled', token_hash: null, stop_id: open.id });
+    expect(await claim(w)).toBeNull();
+  });
+
+  it('names the account’s active projects with a run, and no other account’s', async () => {
+    const [w, other] = [await world(), await world()];
+    const idle = await project(w.account);
+    await startRun(w, ulid('RR'));
+    await startRun(other, ulid('RR'));
+    expect(await runs.runProjectsOfAccount(w.account, 10)).toEqual([w.slug]);
+    expect(await runs.runProjectsOfAccount(w.account, 0)).toEqual([]);
+    expect(idle).not.toBe(w.slug);
   });
 });
 

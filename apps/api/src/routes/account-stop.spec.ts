@@ -2,6 +2,7 @@ import { env } from 'cloudflare:test';
 import {
   OWNER_ACCOUNT_ID,
   jobProjectDoorPathOf,
+  type AccountResumeDto,
   type AccountStopDto,
   type ClaimResponse,
 } from '@shared/contracts';
@@ -21,7 +22,16 @@ import {
 import { pngOf, resetFileCounters, uploadFile } from '../testing/attachment-kit';
 import { createBody, seedChatTurn } from '../testing/chat-action-kit';
 import { seedDesignRevision } from '../testing/design-revision-kit';
-import { runnerOf, runningStep, startRun } from '../testing/orchestration-kit';
+import {
+  claim,
+  finish,
+  finishedStep,
+  runnerOf,
+  runningStep,
+  startRun,
+  stepsOf,
+  wakeCausesOf,
+} from '../testing/orchestration-kit';
 import {
   cancelJobsInFlight,
   commitDuringAuthentication,
@@ -62,6 +72,21 @@ const ON = { accountStop: true } as const;
 const press = (user: SessionUser, accountId = user.account.id): Promise<Response> =>
   sendAsSession(user, 'POST', pathOf(accountId), {}, ON);
 
+const resumePathOf = (accountId: string): string => `/api/v1/accounts/${accountId}/resume`;
+const lift = (user: SessionUser, stopId: unknown, accountId = user.account.id): Promise<Response> =>
+  sendAsSession(user, 'POST', resumePathOf(accountId), { stopId }, ON);
+
+/** The stop of the owner's own account, through the route; its id. */
+async function stopOwnAccount(): Promise<string> {
+  const response = await send('POST', pathOf(OWNER_ACCOUNT_ID), {}, ON);
+  expect(response.status).toBe(201);
+  return ((await response.json()) as AccountStopDto).id;
+}
+
+async function resumeOwnAccount(stopId: string): Promise<void> {
+  expect((await send('POST', resumePathOf(OWNER_ACCOUNT_ID), { stopId }, ON)).status).toBe(200);
+}
+
 const openStops = async (accountId: string): Promise<number> =>
   (await env.DB.prepare(
     `SELECT COUNT(*) AS n FROM account_stops WHERE account_id = ?1 AND resumed_at IS NULL`,
@@ -94,6 +119,9 @@ describe('POST /accounts/:id/stop', () => {
     const jobId = await enqueueJob(slug, {}, owner);
     expect((await sendAsRunner(runner, 'POST', '/api/v1/runner/jobs/claim', {})).status).toBe(200);
 
+    // Queued before the stop: held by it, not cancelled.
+    await enqueueJob(slug, { kind: 'slot-qa' }, owner);
+
     const response = await press(owner);
     expect(response.status).toBe(201);
     const body = (await response.json()) as AccountStopDto;
@@ -109,7 +137,6 @@ describe('POST /accounts/:id/stop', () => {
     // The runner hears it on its next beat, and is handed nothing more.
     const beat = await sendAsRunner(runner, 'POST', `/api/v1/runner/jobs/${jobId}/heartbeat`, {});
     expect({ status: beat.status, slug: await slugOf(beat) }).toEqual({ status: 409, slug: 'job-finished' });
-    await enqueueJob(slug, { kind: 'slot-qa' }, owner);
     expect((await sendAsRunner(runner, 'POST', '/api/v1/runner/jobs/claim', {})).status).toBe(204);
 
     const again = await press(owner);
@@ -186,15 +213,200 @@ describe('POST /accounts/:id/stop', () => {
   });
 });
 
-describe('a stopped account starts nothing', () => {
-  it('refuses the start of a run with 409 account-stopped', async () => {
+describe('POST /accounts/:id/resume', () => {
+  const stopOf = async (owner: SessionUser): Promise<string> =>
+    ((await (await press(owner)).json()) as AccountStopDto).id;
+  const answerOf = async (response: Response) => ({ status: response.status, slug: await slugOf(response) });
+
+  it('is 404 until it is switched on', async () => {
+    const owner = await seedSessionUser('owner');
+    const stopId = await stopOf(owner);
+    const response = await sendAsSession(owner, 'POST', resumePathOf(owner.account.id), { stopId });
+    expect(await answerOf(response)).toEqual({ status: 404, slug: 'not-found' });
+    expect(await openStops(owner.account.id)).toBe(1);
+  });
+
+  it('lifts the stop its owner saw, once, and names the person in the audit', async () => {
+    const owner = await seedSessionUser('owner');
+    const stopId = await stopOf(owner);
+    const response = await lift(owner, stopId);
+    expect(response.status).toBe(200);
+    expect((await response.json()) as AccountResumeDto).toEqual({
+      id: stopId,
+      stoppedAt: expect.any(String),
+      resumedAt: expect.any(String),
+    });
+    expect(await openStops(owner.account.id)).toBe(0);
+    expect(await answerOf(await lift(owner, stopId))).toEqual({ status: 409, slug: 'already-resumed' });
+    const audit = await env.DB.prepare(
+      `SELECT actor_kind, actor, details FROM audit_events WHERE account_id = ?1 AND kind = 'account.resumed'`,
+    )
+      .bind(owner.account.id)
+      .all();
+    expect(audit.results).toEqual([
+      { actor_kind: 'user', actor: owner.userId, details: JSON.stringify({ stopId }) },
+    ]);
+  });
+
+  it('never lifts a newer stop than the one the page showed', async () => {
+    const owner = await seedSessionUser('owner');
+    const old = await stopOf(owner);
+    expect((await lift(owner, old)).status).toBe(200);
+    await stopOf(owner);
+    expect(await answerOf(await lift(owner, old))).toEqual({ status: 409, slug: 'stop-superseded' });
+    expect(await openStops(owner.account.id)).toBe(1);
+  });
+
+  it('refuses a body without the stop, and a stop of another account', async () => {
+    const [owner, stranger] = [await seedSessionUser('owner'), await seedSessionUser('owner')];
+    const theirs = await stopOf(stranger);
+    await stopOf(owner);
+    expect(await answerOf(await lift(owner, undefined))).toEqual({
+      status: 422,
+      slug: 'account-resume-invalid',
+    });
+    expect(await answerOf(await lift(owner, theirs))).toEqual({ status: 404, slug: 'stop-not-found' });
+    expect([await openStops(owner.account.id), await openStops(stranger.account.id)]).toEqual([1, 1]);
+  });
+
+  it('is the owner’s alone: closed to a member, another account, the service, a job and a runner', async () => {
+    const [owner, stranger] = [await seedSessionUser('owner'), await seedSessionUser('owner')];
+    const stopId = await stopOf(owner);
+    const userId = await seedUser('member');
+    await seedMembership(owner.account.id, userId, 'member');
+    const member = { userId, cookie: await seedSession(userId), account: owner.account };
+    expect(await answerOf(await lift(member, stopId))).toEqual({ status: 403, slug: 'account-owner-only' });
+    expect(await answerOf(await lift(stranger, stopId, owner.account.id))).toEqual({
+      status: 404,
+      slug: 'account-not-found',
+    });
+    const crossSite = await sendAsSession(
+      owner,
+      'POST',
+      resumePathOf(owner.account.id),
+      { stopId },
+      {
+        ...ON,
+        headers: { 'Sec-Fetch-Site': 'cross-site' },
+      },
+    );
+    expect(await answerOf(crossSite)).toEqual({ status: 403, slug: 'csrf' });
+    expect(await openStops(owner.account.id)).toBe(1);
+
     const { slug } = await seedTrackerProject();
+    const { runner, jobToken } = await seedClaimedJob(slug);
+    const own = await stopOwnAccount();
+    const body = { stopId: own };
+    const path = resumePathOf(OWNER_ACCOUNT_ID);
+    expect((await sendAsService('POST', path, body, ON)).status).toBe(404);
+    expect([401, 403, 404]).toContain((await sendAsJob(runner, jobToken, 'POST', path, body, ON)).status);
+    expect([401, 403, 404]).toContain((await sendAsRunner(runner, 'POST', path, body, ON)).status);
+    expect(await openStops(OWNER_ACCOUNT_ID)).toBe(1);
+  });
+
+  it('limits the presses of an account, apart from the stop’s', async () => {
+    const owner = await seedSessionUser('owner');
+    const stopId = await stopOf(owner);
+    await withRateBucketAt(`account-resume:${owner.account.id}`, ACCOUNT_STOPS_PER_WINDOW, async () => {
+      expect((await lift(owner, stopId)).status).toBe(429);
+      expect((await press(owner)).status).toBe(200);
+    });
+  });
+});
+
+describe('a resume wakes each held run by what the stop did to it', () => {
+  const approve = (path: string): Promise<Response> =>
+    send('POST', `${path}/decisions`, { command: 'approve', via: 'web' });
+
+  it('takes one next step of a run whose step the stop cancelled, and requeues nothing', async () => {
+    const { slug } = await seedTrackerProject();
+    await runningStep(slug);
+    const stopId = await stopOwnAccount();
+    expect((await stepsOf(slug)).map((step) => step.state)).toEqual(['cancelled']);
+    await resumeOwnAccount(stopId);
+    expect((await stepsOf(slug)).map((step) => step.state)).toEqual(['cancelled', 'queued']);
+    expect(await wakeCausesOf(slug)).toEqual(['account-resume']);
+  });
+
+  it('leaves a run that waits for the owner waiting', async () => {
+    const { slug } = await seedTrackerProject();
+    await finishedStep(slug, 'owner');
+    await resumeOwnAccount(await stopOwnAccount());
+    expect(await stepsOf(slug)).toHaveLength(1);
+  });
+
+  it('takes one step of a waiting run the owner answered while work was stopped', async () => {
+    const project = await seedTrackerProject();
+    const { path } = await seedItem(project, { kind: 'question' });
+    await finishedStep(project.slug, 'owner');
+    const stopId = await stopOwnAccount();
+    expect((await approve(path)).status).toBe(201);
+    expect(await stepsOf(project.slug), 'stopped: no step').toHaveLength(1);
+    await resumeOwnAccount(stopId);
+    expect(await stepsOf(project.slug)).toHaveLength(2);
+    expect(await wakeCausesOf(project.slug)).toEqual(['account-resume']);
+  });
+
+  it('keeps a paused team paused; its own resume then takes the step', async () => {
+    const { slug } = await seedTrackerProject();
+    await runningStep(slug);
+    const stopId = await stopOwnAccount();
+    expect((await send('POST', `${P}/${slug}/team/pause`, {})).status).toBe(201);
+    await resumeOwnAccount(stopId);
+    expect(await stepsOf(slug)).toHaveLength(1);
+    expect((await send('POST', `${P}/${slug}/team/resume`, {})).status).toBe(201);
+    expect(await stepsOf(slug)).toHaveLength(2);
+  });
+
+  it('is not undone by a team’s resume: no claim and no step until the account’s', async () => {
+    const { slug } = await seedTrackerProject();
+    const { runner } = await runningStep(slug);
+    expect((await send('POST', `${P}/${slug}/team/pause`, {})).status).toBe(201);
+    const stopId = await stopOwnAccount();
+    expect((await send('POST', `${P}/${slug}/team/resume`, {})).status).toBe(201);
+    expect(await stepsOf(slug)).toHaveLength(1);
+    expect((await sendAsRunner(runner, 'POST', '/api/v1/runner/jobs/claim', {})).status).toBe(204);
+    await resumeOwnAccount(stopId);
+    expect((await claim(runner)).job.kind).toBe('orchestrate');
+  });
+
+  it('goes on when a queued job the stop held ends', async () => {
+    const { slug } = await seedTrackerProject();
+    expect((await startRun(slug)).status).toBe(201);
+    const stopId = await stopOwnAccount();
+    expect(
+      (await stepsOf(slug)).map((step) => step.state),
+      'held, not cancelled',
+    ).toEqual(['queued']);
+    await resumeOwnAccount(stopId);
+    expect(await stepsOf(slug)).toHaveLength(1);
+    const runner = await runnerOf(slug);
+    const { job } = await claim(runner);
+    expect((await finish(runner, job.id, 'children')).status).toBe(200);
+    expect(await stepsOf(slug)).toHaveLength(2);
+  });
+});
+
+describe('a stopped account starts nothing', () => {
+  it.each([
+    ['the start of a run', async (slug: string) => startRun(slug)],
+    ['Continue', async (slug: string) => send('POST', `${P}/${slug}/orchestration/continue`, {})],
+    ['Run now', async (slug: string) => send('POST', `${P}/${slug}/jobs`, { kind: 'slot-qa' })],
+  ])('refuses %s with 409 account-stopped, and queues nothing', async (which, ask) => {
+    const { slug } = await seedTrackerProject();
+    if (which === 'Continue') {
+      await finishedStep(slug, 'owner');
+    }
+    const before = await countRows('jobs', slug);
     await stopAccount(OWNER_ACCOUNT_ID)();
-    const response = await startRun(slug);
+    const response = await ask(slug);
     expect({ status: response.status, slug: await slugOf(response) }).toEqual({
       status: 409,
       slug: 'account-stopped',
     });
+    expect(await countRows('jobs', slug)).toBe(before);
+    await resumeAccounts();
+    expect((await ask(slug)).status).toBeLessThan(300);
   });
 
   describe('the exchange of a run GitHub started', () => {

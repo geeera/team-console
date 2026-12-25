@@ -12,6 +12,7 @@ import type { FakeGitHubOAuth } from '@worker/github/testing';
 import { FakeRoutines } from '@worker/routines/testing';
 import { pauseCommentBody, resumeCommentBody } from '@worker/run-log';
 import { ApiGitHub } from '../github';
+import { resumeAccounts, stopAccount } from '../testing/account-stop-kit';
 import {
   SERVICE_TOKEN_ID,
   accessEnv,
@@ -626,6 +627,20 @@ describe('POST /runs', () => {
     const h = harness(['team:run-log', 'team:paused']);
     await expect(slugOf(await run(h, 'dev'))).resolves.toMatchObject({ slug: 'run-paused' });
     expect(h.routines.fires).toEqual([]);
+  });
+
+  it('a stopped account is refused before anything is fired (#1559)', async () => {
+    const h = harness();
+    await stopAccount(OWNER_ACCOUNT_ID)();
+    try {
+      const response = await run(h, 'dev');
+      expect(response.status).toBe(409);
+      expect((await slugOf(response)).slug).toBe('account-stopped');
+      expect(h.routines.fires).toEqual([]);
+    } finally {
+      await resumeAccounts();
+    }
+    expect((await run(h, 'dev')).status).toBe(202);
   });
 
   it('a missing secret names every slot that is not set up, and nothing is read or fired', async () => {

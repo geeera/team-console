@@ -51,7 +51,7 @@ import { trackerProjectOf } from '../projects/lookup';
 import { readsRows } from '../read-models/tracker-reads';
 import { trackerWriteRefusal } from '../tracker/context';
 import { PAGE_MAX, SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
-import { accountStopped } from './accounts';
+import { accountStopRefusal, accountStopped } from './accounts';
 import { actionsOnSubscription } from './dispatch-problems';
 import { jobAuditOf, jobDtoOf, jobDtoViewOf } from './jobs';
 import {
@@ -411,6 +411,10 @@ async function continueRun(c: Context): Promise<Response> {
   }
   if ((await teamState.get(row.slug)).pausedAt !== null) {
     return runPaused(c);
+  }
+  const stopped = await accountStopRefusal(c, row.account_id);
+  if (stopped !== null) {
+    return stopped;
   }
   const now = new Date();
   const at = now.toISOString();
