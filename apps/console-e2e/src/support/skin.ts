@@ -80,3 +80,16 @@ export async function tokenColorOf(page: Page, value: string): Promise<string> {
 export async function pseudoBackgroundOf(target: Locator, pseudo: '::before' | '::after'): Promise<string> {
   return target.evaluate((element, which) => getComputedStyle(element, which).backgroundColor, pseudo);
 }
+
+/** The elements (and `::before`/`::after` layers) that draw hairlines as a background, by tag name (#1641). */
+export async function lineGridsOn(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    // The computed form of `linear-gradient([90deg,] <colour> 1px, transparent 1px)`; a 45deg state hatch passes.
+    const hairline = /linear-gradient\((?:90deg, )?rgba?\([^)]*\) \d+px, rgba\(0, 0, 0, 0\) \d+px/;
+    return Array.from(document.querySelectorAll('*')).flatMap((element) =>
+      ['', '::before', '::after']
+        .filter((layer) => hairline.test(getComputedStyle(element, layer || null).backgroundImage))
+        .map((layer) => `${element.localName}${layer}`),
+    );
+  });
+}

@@ -144,18 +144,16 @@ async function reduceMotion(page: Page): Promise<() => Promise<void>> {
 }
 
 /**
- * «Пульт»'s decorative layers: the instrument grid behind a page and a monitor, and the monitor's colour field
- * (base.css, monitor.css). Each is a `::before`/`::after` behind the content, and axe answers every text above one
- * with `incomplete: pseudoContent`, so under «Пульт» it measured no contrast at all (#1253). They are taken off for the
- * scan: the text is then measured on the solid token colour under it, and the lines themselves are pinned at 4.5:1
- * against every text token in pult-contrast.spec.ts. Only these layers: any other pseudo-element still counts.
+ * The monitor's colour field (monitor.css) is a `::before` behind the content, and axe answers every text above one with
+ * `incomplete: pseudoContent`, so on a monitor it measured no contrast at all (#1253). It is taken off for the scan:
+ * the text is then measured on the solid token colour under it. Only this layer: any other pseudo-element still counts.
  */
-const DECORATIVE_LAYERS = '.tc-page-grid::before, .tc-monitor::before, .tc-monitor::after';
+const DECORATIVE_LAYERS = '.tc-monitor::before';
 
 /** Inserted through the CSSOM, which the app's CSP allows (an injected `<style>` it would refuse); returns an undo. */
 async function withoutDecorativeLayers(page: Page): Promise<() => Promise<void>> {
   const inserted = await page.evaluate((selector) => {
-    if (document.querySelector('.tc-page-grid, .tc-monitor') === null) {
+    if (document.querySelector('.tc-monitor') === null) {
       return 'none';
     }
     const sheets = Array.from(document.styleSheets);

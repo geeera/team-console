@@ -2,7 +2,7 @@ import type { Page, Route } from '@playwright/test';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { enrolRunner } from './support/runner';
-import { startOnPaperDesk, turnOnPult } from './support/skin';
+import { lineGridsOn, startOnPaperDesk, turnOnPult } from './support/skin';
 import { apiClient, seed } from './support/stack';
 
 /**
@@ -96,7 +96,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expectAccessible(page, `Needs you with a «Принято» receipt (${colorScheme})`);
     });
 
-    test('the expired session: a centred panel on the grid', async ({ page }) => {
+    test('the expired session: a centred panel on a plain page', async ({ page }) => {
       await page.goto('/settings');
       await turnOnPult(page);
       await page.route('**/api/**', (route: Route) =>
@@ -111,9 +111,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       // Not the Monitor: this eager screen keeps it out of the initial bundle (#1260).
       await expect(screen.locator('[tc-monitor]')).toHaveCount(0);
       await expect(screen.getByTestId('session-expired-panel')).toHaveCSS('border-top-style', 'solid');
-      await expect
-        .poll(() => screen.evaluate((main) => getComputedStyle(main, '::before').backgroundImage))
-        .toContain('linear-gradient');
+      expect(await lineGridsOn(page)).toEqual([]);
       await expectAccessible(page, `Session expired in «Пульт» (${colorScheme})`);
     });
   });

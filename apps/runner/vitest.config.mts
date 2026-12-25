@@ -14,6 +14,7 @@ const GIT_SPAWNING_SPECS = [
   'src/integration/oidc-run.integration.spec.ts',
   'src/jobs/lifecycle.spec.ts',
   'src/jobs/review-job.spec.ts',
+  'src/jobs/launch-controls.spec.ts',
   'src/git/plugin.spec.ts',
   'src/git/workspace.spec.ts',
   'src/git/git-config.spec.ts',

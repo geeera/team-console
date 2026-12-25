@@ -5,10 +5,11 @@ import { runnerGitEnv } from './git';
 import {
   CHAT_ACT_SINCE,
   MANIFEST_MAX_BYTES,
+  assertPluginAtLeast,
   chatActDecisionOf,
   manifestVersionOf,
   versionDecisionOf,
-  type ChatActDecision,
+  type PluginDecision,
 } from './plugin-version';
 import { cloneForJob, syncMirror, vendorPluginSource, type GitEnvs, type PluginSource } from './workspace';
 
@@ -63,7 +64,7 @@ describe('the chat act version check', () => {
     return { mirror, source: await vendorPluginSource(fixture.home, mirror, envs.job) };
   }
 
-  async function decide(prepared: { mirror: string; source: PluginSource }): Promise<ChatActDecision> {
+  async function decide(prepared: { mirror: string; source: PluginSource }): Promise<PluginDecision> {
     return await chatActDecisionOf({
       ...prepared,
       clone,
@@ -131,6 +132,47 @@ describe('the chat act version check', () => {
     await symlink('README.md', join(fixture.repo, path));
     await commitPlugin({});
     expect(await decide(await prepare())).toEqual({ allowed: false, reason: 'not-regular-files' });
+  });
+
+  describe("a kind's minimum (#1567)", () => {
+    const assertAtLeast = async (
+      prepared: { mirror: string; source: PluginSource },
+      minimum: string,
+    ): Promise<void> => {
+      await assertPluginAtLeast(
+        { ...prepared, clone, skillPath: SKILL, runnerEnv: envs.job, jobEnv: envs.job },
+        minimum,
+      );
+    };
+
+    it.each(['0.16.0', '0.15.9', '0.16.0-pre.1'])(
+      'admits plugin 0.16.0 for a minimum of %s',
+      async (minimum) => {
+        await expect(assertAtLeast(await prepare(), minimum)).resolves.toBeUndefined();
+      },
+    );
+
+    it.each(['0.16.1', '0.100.0', '1.0.0'])('refuses plugin 0.16.0 for a minimum of %s', async (minimum) => {
+      await expect(assertAtLeast(await prepare(), minimum)).rejects.toMatchObject({
+        name: 'LaunchRefusal',
+        reason: 'plugin-too-old',
+        message: `the project's plugin did not pass the version check (version-below); this kind needs the product-team plugin ${minimum} or later, the release its command list names`,
+      });
+    });
+
+    it('refuses a manifest without a version, quoting nothing it holds', async () => {
+      await commitPlugin({ manifest: JSON.stringify({ commit: 'planted text' }) });
+      const refused = assertAtLeast(await prepare(), '0.16.0');
+      await expect(refused).rejects.toMatchObject({ reason: 'plugin-too-old' });
+      await expect(refused).rejects.toThrow('(manifest-invalid)');
+      await expect(refused).rejects.not.toThrow('planted text');
+    });
+
+    it('refuses a clone that differs from the read-only copy', async () => {
+      const prepared = await prepare();
+      await writeFile(join(clone, SKILL), 'changed\n');
+      await expect(assertAtLeast(prepared, '0.16.0')).rejects.toThrow('(clone-differs)');
+    });
   });
 
   describe('when the clone and the read-only copy differ', () => {
@@ -209,10 +251,10 @@ describe('the chat act version check', () => {
 describe('versions and manifests', () => {
   it('starts at 0.16.0', () => {
     expect(CHAT_ACT_SINCE).toBe('0.16.0');
-    expect(versionDecisionOf('0.16.0')).toEqual({ allowed: true });
-    expect(versionDecisionOf('1.0.0')).toEqual({ allowed: true });
-    expect(versionDecisionOf('0.9.99')).toEqual({ allowed: false, reason: 'version-below' });
-    expect(versionDecisionOf('')).toEqual({ allowed: false, reason: 'version-not-semver' });
+    expect(versionDecisionOf('0.16.0', CHAT_ACT_SINCE)).toEqual({ allowed: true });
+    expect(versionDecisionOf('1.0.0', CHAT_ACT_SINCE)).toEqual({ allowed: true });
+    expect(versionDecisionOf('0.9.99', CHAT_ACT_SINCE)).toEqual({ allowed: false, reason: 'version-below' });
+    expect(versionDecisionOf('', CHAT_ACT_SINCE)).toEqual({ allowed: false, reason: 'version-not-semver' });
   });
 
   it('takes the version member only', () => {

@@ -65,7 +65,7 @@ test.describe('question card', () => {
     await seed(stack, ['geeera/team-console']);
   });
 
-  // «Пульт» (the default, #1253) draws its grid as a pseudo-element behind every text: the gate must measure through it.
+  // Both looks: each remaps every colour the card reads.
   for (const skin of ['«Пульт»', 'Paper Desk'] as const) {
     for (const colorScheme of ['light', 'dark'] as const) {
       test(`low-contrast card text fails the gate (${skin}, ${colorScheme})`, async ({ page }) => {

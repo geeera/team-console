@@ -25,6 +25,7 @@ import {
 } from '../testing/job-fixture';
 import { runLoop } from './loop';
 import { runJob, type JobConsole, type JobRunDeps } from './run-job';
+import { specLaunchControls } from '../testing/launch-controls';
 
 /**
  * The job loop against the `none` backend and the fake CLI (architect note on #468, PR 2): threat model C4 "job
@@ -70,13 +71,14 @@ describe('job lifecycle', () => {
       sourceEnv: {
         PATH: process.env['PATH'],
         ANTHROPIC_API_KEY: sentinels.anthropicKey,
-        PT_REPO: 'geeera/team-console',
+        PT_TEAM_APP_ID: '1234567',
       },
       log: (line) => logs.push(line),
       now: () => new Date(),
       shutdown: new AbortController().signal,
       limitStreak: 0,
       flushMs: 20,
+      launchControls: specLaunchControls(fixture.root),
       ...overrides,
     };
   }
@@ -506,7 +508,7 @@ describe('job lifecycle', () => {
     }
 
     it('a credential-shaped passthrough name', async () => {
-      expect(await refusedWith({ env: { passthrough: ['PT_REPO', 'ANTHROPIC_API_KEY'] } })).toBe(
+      expect(await refusedWith({ env: { passthrough: ['PT_TEAM_APP_ID', 'ANTHROPIC_API_KEY'] } })).toBe(
         'env-passthrough-refused',
       );
     });
@@ -711,6 +713,8 @@ describe('job lifecycle', () => {
       'preflight',
       `claim 1 ${declared}`,
       `prepare ${JOB_ID}`,
+      // The job's CLI-floor probe (#1567), through the same check launch, before its session.
+      'launchCheck',
       'launch',
       `cleanup ${JOB_ID}`,
       'preflight',
@@ -724,10 +728,10 @@ describe('job lifecycle', () => {
     expect(client.checksFinished).toEqual([
       {
         checkId: CHECK_ID,
-        input: { result: 'passed', claudeVersion: '2.1.3', durationMs: expect.any(Number) },
+        input: { result: 'passed', claudeVersion: '2.1.325', durationMs: expect.any(Number) },
       },
     ]);
-    expect(logs.some((line) => line.startsWith(`check ${CHECK_ID} smoke: passed (claude 2.1.3, `))).toBe(
+    expect(logs.some((line) => line.startsWith(`check ${CHECK_ID} smoke: passed (claude 2.1.325, `))).toBe(
       true,
     );
   }, 30_000);

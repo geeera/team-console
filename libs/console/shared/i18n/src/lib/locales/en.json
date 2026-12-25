@@ -2632,7 +2632,7 @@
       "lineMeta": "The developer is writing tests for #412",
       "open": "Open",
       "pageTitle": "All projects",
-      "pageNote": "In the Pult look the page sits on a grid; the Classic look has none. The monitor is the dark screen in both.",
+      "pageNote": "The page is plain in both looks. The monitor is the dark screen in both.",
       "plainNote": "A plain monitor: only its words in the Classic look, a dark line in the Pult look."
     },
     "numberInput": {

@@ -38,3 +38,9 @@ kit. The owner chose to move the whole console to it.
 - **The skin belongs on `<html>`.** CDK sheets and dialogs are portalled under `<body>`, so a wrapper element would leave them in Paper Desk.
 - **Scope:** no database, API, runner or plugin change.
 - **CLAUDE.md:** its "Paper Desk, ADR 0002" note becomes "«Пульт», ADR 0012" once the default flips. Until then both skins are live.
+
+## Amendment (#1641)
+
+The line grid of decision 3 is gone: from the shell's page, from every `Monitor`, and from the team graph, analytics and
+the design canvas. The owner found text on it hard to read. The page and the monitors are plain surfaces; a monitor
+keeps its frame and colour field. `tools/design-lint` (`line-grids.ts`) fails on a new one.

@@ -119,12 +119,12 @@ describe('integration: «Проверить» → runner check → report', () =
     expect(out).toContain(`claimed check ${check.id} (smoke)`);
     expect(
       out.some((line) =>
-        new RegExp(`^check ${check.id} smoke: passed \\(claude 2\\.1\\.3, \\d+ ms\\)$`).test(line),
+        new RegExp(`^check ${check.id} smoke: passed \\(claude 2\\.1\\.325, \\d+ ms\\)$`).test(line),
       ),
     ).toBe(true);
 
     const passed = await readCheck(enrolled.runnerId, check.id);
-    expect(passed).toMatchObject({ id: check.id, state: 'passed', reason: null, claudeVersion: '2.1.3' });
+    expect(passed).toMatchObject({ id: check.id, state: 'passed', reason: null, claudeVersion: '2.1.325' });
 
     // Without a credential the next check fails with the reason code alone.
     const bare = { ...enrolled, toolchain };

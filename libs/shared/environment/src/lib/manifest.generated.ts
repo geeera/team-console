@@ -931,10 +931,10 @@ export const ENVIRONMENT_MANIFEST: EnvironmentManifest = {
       "neededBy": [
         "deploy.yml (миграции D1, деплой обоих Worker'ов и Storybook)"
       ],
-      "purpose": "Cloudflare API-токен с правами на Workers Scripts, D1 и Pages.",
+      "purpose": "Cloudflare API-токен с правами на Workers Scripts, D1, R2 (чтение) и Pages.",
       "guide": {
         "obtain": "dashboard.cloudflare.com → My Profile → API Tokens → Create Token (или Roll существующего).",
-        "scopes": "Workers Scripts: Edit, D1: Edit, Account: Read, Cloudflare Pages: Edit.",
+        "scopes": "Workers Scripts: Edit, D1: Edit, Workers R2 Storage: Read, Account: Read, Cloudflare Pages: Edit.",
         "rotation": "Roll в Cloudflare, затем `tools/owner-setup/set-secrets.sh --rotate`.",
         "gotchas": "Заводится `tools/owner-setup/set-secrets.sh` как GitHub Environment secret на каждое окружение — никогда как repository-level secret (любой workflow на любой ветке видел бы его)."
       }

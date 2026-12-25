@@ -3,6 +3,7 @@ import { makeRunnerHome, recordingConsole, runnerConfigFor } from '../testing/jo
 import { jobFixture, sentinels } from '../testing/fake-console';
 import { runLoop, type LoopConsole } from './loop';
 import { scopeOfClaim, scopeOfConfig, scopeOfSelf } from './runner-scope';
+import { specLaunchControls } from '../testing/launch-controls';
 
 /**
  * #775: the runner holds itself to the scope the console answers — `GET /runner/self` at the start, the scope in every
@@ -89,6 +90,7 @@ describe('the loop refreshes the scope from the console', () => {
           now: () => new Date(),
           shutdown: shutdown.signal,
           sleep: async () => undefined,
+          launchControls: specLaunchControls(fixture.root),
         }),
     };
   }

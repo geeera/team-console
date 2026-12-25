@@ -12,6 +12,7 @@ import {
   scriptOf,
 } from '../testing/chat-skill-commands';
 import { claudeLaunchArgv } from './launch-argv';
+import { listedLaunchOf } from './listed-launch';
 import {
   allowsChatAct,
   CHAT_ACT_COMMAND,
@@ -94,7 +95,7 @@ describe('promptOf', () => {
 
 describe('toolControlsOf', () => {
   it('leaves a chat turn its own commands, no subagent and no web tool (#1553)', () => {
-    const { disallowedTools, allowedCommands = [] } = toolControlsOf(kindLaunchOf('chat'));
+    const { disallowedTools, allowedCommands } = toolControlsOf(listedLaunchOf('chat'));
     expect(disallowedTools).toEqual(['Agent', 'Task', 'WebFetch', 'WebSearch']);
     expect(
       allowedCommands.map(({ command, anyArguments }) => `${command}${anyArguments === true ? ' …' : ''}`),
@@ -110,17 +111,15 @@ describe('toolControlsOf', () => {
   });
 
   it.each(JOB_KINDS.filter((kind) => kind !== 'chat'))(
-    'leaves the launch of a %s job as it was (#1567)',
+    'gives a %s job no command list, so it is refused at launch (#1567)',
     (kind) => {
-      const launch = kindLaunchOf(kind);
-      expect(launch.commands).toBe('undecided');
-      expect(toolControlsOf(launch)).toEqual({ disallowedTools: launch.subagents ? [] : ['Agent', 'Task'] });
+      expect(['not-enabled', 'not-supported']).toContain(kindLaunchOf(kind).commands);
     },
   );
 });
 
 describe('the exact chat commands (ADR 0011 d.12)', () => {
-  const allowed = toolControlsOf(kindLaunchOf('chat')).allowedCommands ?? [];
+  const allowed = toolControlsOf(listedLaunchOf('chat')).allowedCommands;
   const exact = allowed.filter((rule) => rule.anyArguments !== true);
   const bodyFileRules = exact.filter(({ command }) => command.endsWith(' --body-file -'));
 
@@ -136,7 +135,7 @@ describe('the exact chat commands (ADR 0011 d.12)', () => {
       prompt: 'P',
       model: 'm',
       settingsPath: '/s.json',
-      ...toolControlsOf(kindLaunchOf('chat')),
+      ...toolControlsOf(listedLaunchOf('chat')),
     });
     for (const { command } of exact) {
       expect(argv).toContain(`Bash(${command})`);
@@ -187,7 +186,7 @@ describe('the exact chat commands (ADR 0011 d.12)', () => {
 
 describe('the vendored pm-chat skill against the chat allow-list (#1553)', () => {
   const skill = readFileSync(new URL('../../../../.claude/skills/pm-chat/SKILL.md', import.meta.url), 'utf8');
-  const allowed = toolControlsOf(kindLaunchOf('chat')).allowedCommands ?? [];
+  const allowed = toolControlsOf(listedLaunchOf('chat')).allowedCommands;
   /** `CH` and `B` as the skill defines them; a definition the runner does not allow fails below. */
   const aliases = new Map(
     [...skill.matchAll(/`(CH|B)` = `([^`]+)`/g)].map(([, name = '', path = '']) => [name, path]),
@@ -227,7 +226,7 @@ describe('the vendored pm-chat skill against the chat allow-list (#1553)', () =>
 
 describe("the vendored pm-chat skill's here-document examples (#1553, QA on PR #1600)", () => {
   const skill = readFileSync(new URL('../../../../.claude/skills/pm-chat/SKILL.md', import.meta.url), 'utf8');
-  const allowed = toolControlsOf(kindLaunchOf('chat')).allowedCommands ?? [];
+  const allowed = toolControlsOf(listedLaunchOf('chat')).allowedCommands;
   const examples = hereDocExamplesOf(skill);
 
   it('finds them, each with the template of the marker the chat script printed, never a marker of its own', () => {
@@ -263,14 +262,14 @@ describe("the vendored pm-chat skill's here-document examples (#1553, QA on PR #
 });
 
 describe('chat act alone held back (#1553, plugin-version.ts)', () => {
-  const chat = kindLaunchOf('chat');
+  const chat = listedLaunchOf('chat');
 
   it('drops only chat act, so every answer still runs', () => {
     expect(allowsChatAct(chat)).toBe(true);
     const held = withoutChatAct(chat);
     expect(allowsChatAct(held)).toBe(false);
-    const commands = held.commands === 'undecided' ? [] : held.commands.map(({ command }) => command);
-    const all = chat.commands === 'undecided' ? [] : chat.commands.map(({ command }) => command);
+    const commands = held.commands.map(({ command }) => command);
+    const all = chat.commands.map(({ command }) => command);
     expect(commands).toEqual(all.filter((command) => command !== CHAT_ACT_COMMAND));
     expect(commands).toContain('.claude/product-team/scripts/chat reply --body-file -');
     expect(
@@ -278,10 +277,9 @@ describe('chat act alone held back (#1553, plugin-version.ts)', () => {
     ).toContain('pm-chat/SKILL.md');
   });
 
-  it('leaves a kind without commands as it is', () => {
-    const task = kindLaunchOf('task');
-    expect(allowsChatAct(task)).toBe(false);
-    expect(withoutChatAct(task)).toBe(task);
+  it('leaves a launch without chat act as it is', () => {
+    const held = withoutChatAct(chat);
+    expect(withoutChatAct(held)).toEqual(held);
   });
 });
 
@@ -289,7 +287,7 @@ describe('kindLaunchOf', () => {
   it.each(['orchestrate', 'task', 'review'])(
     '%s launches without subagents (ADR 0010 decision 4)',
     (kind) => {
-      expect(kindLaunchOf(kind)).toEqual({ skill: kind, subagents: false, commands: 'undecided' });
+      expect(kindLaunchOf(kind)).toEqual({ skill: kind, subagents: false, commands: 'not-enabled' });
     },
   );
 

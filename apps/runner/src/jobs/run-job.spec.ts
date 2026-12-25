@@ -1,7 +1,7 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { chmod, mkdir, readdir, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import {
   isResolvedTeamConfig,
   type JobDto,
@@ -15,9 +15,16 @@ import type { RunnerConfig } from '../config/config';
 import { JobRegistry } from '../proxy/job-registry';
 import { RUNNER_ID, fakeConsole, jobFixture, json, problem, sentinels } from '../testing/fake-console';
 import { FakeClock, until } from '../testing/fake-clock';
-import { SCENARIO, makeRunnerHome, recordingConsole, runnerConfigFor } from '../testing/job-fixture';
+import {
+  CLAUDE_FAKE,
+  SCENARIO,
+  makeRunnerHome,
+  recordingConsole,
+  runnerConfigFor,
+} from '../testing/job-fixture';
 import { HANDOFF_PROMPT, RESTART_LINE, SILENT_PROMPT, STALL_PROMPT } from '../watch/prompts';
 import { runJob, type JobRunDeps } from './run-job';
+import { specLaunchControls } from '../testing/launch-controls';
 
 /**
  * The launch from the claim's resolved team configuration (ADR 0009 d.5, d.6, d.10; #685; threat model T5, T7, T11):
@@ -107,6 +114,7 @@ describe('runJob with the claim’s team configuration (#685)', () => {
       shutdown: new AbortController().signal,
       limitStreak: 0,
       flushMs: 20,
+      launchControls: specLaunchControls(fixture.root),
     };
   }
 
@@ -359,10 +367,20 @@ const replayOf = (name: 'orchestrate' | 'task'): ClaimReplay =>
 
 class RecordingBackend extends NoneBackend {
   readonly launches: LaunchSpec[] = [];
+  /** `version` for each CLI-floor probe, `launch` for each session, in order (#1567). */
+  readonly order: ('version' | 'launch')[] = [];
 
   override async launch(...args: Parameters<NoneBackend['launch']>): ReturnType<NoneBackend['launch']> {
     this.launches.push(args[1]);
+    this.order.push('launch');
     return super.launch(...args);
+  }
+
+  override async launchCheck(
+    ...args: Parameters<NoneBackend['launchCheck']>
+  ): ReturnType<NoneBackend['launchCheck']> {
+    this.order.push('version');
+    return super.launchCheck(...args);
   }
 }
 
@@ -373,6 +391,7 @@ function reportingAs(kind: 'container', inner: RecordingBackend): IsolationBacke
     preflight: () => inner.preflight(),
     prepare: (job) => inner.prepare(job),
     launch: (sandbox, spec) => inner.launch(sandbox, spec),
+    launchCheck: (sandbox, spec) => inner.launchCheck(sandbox, spec),
     kill: (running) => inner.kill(running),
     cleanup: (sandbox) => inner.cleanup(sandbox),
   };
@@ -506,6 +525,7 @@ describe('runJob for a console run’s step and child (#1039)', () => {
           shutdown: shutdown.signal,
           limitStreak: 0,
           flushMs: 20,
+          launchControls: specLaunchControls(fixture.root),
           ...(options.heartbeatMs === undefined ? {} : { heartbeatMs: options.heartbeatMs }),
         },
         claimed.teamConfig,
@@ -564,11 +584,12 @@ describe('runJob for a console run’s step and child (#1039)', () => {
     expect(finish).toMatchObject({ result: 'finished', summary: 'Done: nothing to do' });
     expect(backend.launches).toHaveLength(1);
     const launch = backend.launches[0];
-    expect(disallowedOf(launch?.argv ?? [])).toEqual(['Agent', 'Task']);
+    expect(disallowedOf(launch?.argv ?? [])).toEqual(['Agent', 'Task', 'WebFetch', 'WebSearch']);
     expect(launch?.env['TC_JOB_ID']).toBe(jobId);
     expect(launch?.env['TC_JOB_TOKEN']).toBe(sentinels.jobToken);
     expect(promptLinesOf(launch?.argv ?? []).slice(2)).toEqual([
       'Run the product-team skill `orchestrate` as the orchestrator role for project team-console.',
+      'Its instructions are in .claude/skills/orchestrate/SKILL.md: read that file first and follow it. Run its commands exactly as it spells them.',
       'No items were named.',
     ]);
     // The process itself saw the variable: the fake CLI lists its env's names.
@@ -605,11 +626,12 @@ describe('runJob for a console run’s step and child (#1039)', () => {
     expect(report).toEqual({ result: 'finished', reason: null, limit: null });
     const launch = backend.launches[0];
     const argv = launch?.argv ?? [];
-    expect(disallowedOf(argv)).toEqual(['Agent', 'Task']);
+    expect(disallowedOf(argv)).toEqual(['Agent', 'Task', 'WebFetch', 'WebSearch']);
     expect(argv[argv.indexOf('--model') + 1]).toBe('claude-opus-5-5');
     expect(launch?.env['TC_JOB_ID']).toBe(jobId);
     expect(promptLinesOf(argv).slice(2)).toEqual([
       'Run the product-team skill `task` as the dev role for project team-console.',
+      'Its instructions are in .claude/skills/task/SKILL.md: read that file first and follow it. Run its commands exactly as it spells them.',
       'Items: #1.',
     ]);
   }, 30_000);
@@ -629,15 +651,16 @@ describe('runJob for a console run’s step and child (#1039)', () => {
     const argv = backend.launches[0]?.argv ?? [];
     expect(argv[argv.indexOf('--model') + 1]).toBe(view.roles['dev-light'].model);
     expect(argv[argv.indexOf('--max-turns') + 1]).toBe(String(view.roles['dev-light'].max_turns));
-    expect(disallowedOf(argv)).toEqual(['Agent', 'Task']);
+    expect(disallowedOf(argv)).toEqual(['Agent', 'Task', 'WebFetch', 'WebSearch']);
   }, 30_000);
 
   it.each<[string, string, string[] | null]>([
     ['chat', 'pm', ['Agent', 'Task', 'WebFetch', 'WebSearch']],
-    ['review', 'reviewer', ['Agent', 'Task']],
-    ['slot-dev', 'orchestrator', null],
-    ['slot-qa', 'orchestrator', null],
-    ['burn', 'orchestrator', null],
+    // The spec's own launch for a kind the runner does not run (#1567): its subagent choice, every launch's web tools.
+    ['review', 'reviewer', ['Agent', 'Task', 'WebFetch', 'WebSearch']],
+    ['slot-dev', 'orchestrator', ['WebFetch', 'WebSearch']],
+    ['slot-qa', 'orchestrator', ['WebFetch', 'WebSearch']],
+    ['burn', 'orchestrator', ['WebFetch', 'WebSearch']],
   ])(
     'a %s job (%s) launches with --disallowedTools %j',
     async (kind, role, expected) => {
@@ -780,6 +803,51 @@ describe('runJob for a console run’s step and child (#1039)', () => {
     });
     const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+    /** The fake CLI behind a script: `onVersion` answers `--version`, `onSession` runs before a session starts. */
+    async function restartingWith(onVersion: string, onSession: string): ReturnType<typeof replay> {
+      const claude = join(fixture.root, 'claude-changing.sh');
+      await writeFile(
+        claude,
+        `#!/bin/sh\nif [ "$1" = --version ]; then ${onVersion}; exit 0; fi\n${onSession}\nexec ${process.execPath} ${CLAUDE_FAKE} "$@"\n`,
+      );
+      await chmod(claude, 0o755);
+      const toolchain = { path: `${dirname(process.execPath)}:/usr/bin:/bin`, claude };
+      return replay('task', {
+        job: { items: [CONTEXT.restart] },
+        config: { ...watchConfig(), toolchain },
+      });
+    }
+
+    it('refuses the next session when the host’s managed settings changed during the first', async () => {
+      const folder = join(fixture.root, 'managed');
+      const { report, backend } = await restartingWith(
+        'echo "2.1.325 (Claude Code)"',
+        `mkdir -p ${folder} && echo '{}' > ${folder}/managed-mcp.json`,
+      );
+      expect(report).toMatchObject({ result: 'failed', reason: 'managed-settings-refused' });
+      expect(backend.launches).toHaveLength(1);
+    });
+
+    it('refuses a session when the host’s managed settings changed while the CLI’s version was read', async () => {
+      const folder = join(fixture.root, 'managed');
+      const { report, backend } = await restartingWith(
+        `mkdir -p ${folder} && echo '{}' > ${folder}/managed-mcp.json; echo "2.1.325 (Claude Code)"`,
+        ':',
+      );
+      expect(report).toMatchObject({ result: 'failed', reason: 'managed-settings-refused' });
+      expect(backend.launches).toHaveLength(0);
+    });
+
+    it('refuses the next session when the CLI fell below the floor during the first', async () => {
+      const ran = join(fixture.root, 'session-ran');
+      const { report, backend } = await restartingWith(
+        `if [ -f ${ran} ]; then echo "2.1.0 (Claude Code)"; else echo "2.1.325 (Claude Code)"; fi`,
+        `touch ${ran}`,
+      );
+      expect(report).toMatchObject({ result: 'failed', reason: 'claude-version-refused' });
+      expect(backend.launches).toHaveLength(1);
+    });
+
     it('kills at the tool boundary, resumes for the handoff, and starts a fresh session that reads it', async () => {
       const {
         report,
@@ -795,6 +863,8 @@ describe('runJob for a console run’s step and child (#1039)', () => {
 
       expect(report).toEqual({ result: 'finished', reason: null, limit: null });
       expect(backend.launches).toHaveLength(3);
+      // The CLI floor is read again before the resume and before the fresh session (#1567).
+      expect(backend.order).toEqual(['version', 'launch', 'version', 'launch', 'version', 'launch']);
       const [first, handoff, fresh] = backend.launches.map((launch) => launch.argv);
       // The second invocation resumes the first session with the constant handoff prompt and its own turn limit.
       const resumed = argvValue(handoff ?? [], '--resume');
