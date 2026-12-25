@@ -1,5 +1,10 @@
 import { env } from 'cloudflare:test';
-import { OWNER_ACCOUNT_ID, type AccountStopDto, type ClaimResponse } from '@shared/contracts';
+import {
+  OWNER_ACCOUNT_ID,
+  jobProjectDoorPathOf,
+  type AccountStopDto,
+  type ClaimResponse,
+} from '@shared/contracts';
 import { newUlid } from '@worker/core';
 import { resumeAccounts, stopAccount } from '../testing/account-stop-kit';
 import {
@@ -226,6 +231,16 @@ const WRITERS: Readonly<Record<string, () => Promise<Writer>>> = {
     const { runner, jobToken } = await seedClaimedJob(project.slug);
     return {
       write: () => sendAsJob(runner, jobToken, 'POST', `${path}/comments`, { body: 'Picked up' }),
+      rows: () => countRows('comments', project.slug),
+    };
+  },
+  'a comment, under the runner’s own path': async () => {
+    const project = await seedTrackerProject();
+    const { path } = await seedItem(project);
+    const { runner, jobToken, jobId } = await seedClaimedJob(project.slug);
+    const door = jobProjectDoorPathOf(jobId, `${path}/comments`) ?? '';
+    return {
+      write: () => sendAsJob(runner, jobToken, 'POST', door, { body: 'Picked up' }),
       rows: () => countRows('comments', project.slug),
     };
   },
