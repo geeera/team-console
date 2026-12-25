@@ -15,6 +15,7 @@ import {
 import { createRunnerRoutes } from './routes/runner';
 import { createAccountRunnerCheckRoutes, createRunnerCheckRoutes } from './routes/runner-checks';
 import { createRunnerJobRoutes } from './routes/runner-jobs';
+import { createRunnerPushTokenRoutes } from './routes/runner-push-tokens';
 import { createRunnerPauseRoutes } from './routes/runner-pause';
 import { createRunnerSelfRoutes } from './routes/runner-self';
 import { createAccountRoleKeyRoutes, createRunnerKeyRoutes } from './routes/runner-keys';
@@ -233,6 +234,8 @@ export function createApiApp(options: CreateApiAppOptions = {}): Hono<WorkerHono
   // The customer's Actions setup (#759): this console's rendering of the runner workflow and the readiness check.
   v1.route('/projects', createActionsSetupRoutes(github));
   v1.route('/runner', createRunnerJobRoutes(github));
+  // #1371: a push token for the runner's live `task` job, and its report; switched off by `ALLOW_JOB_PUSH_TOKENS`.
+  v1.route('/runner', createRunnerPushTokenRoutes(github));
   // Runner checks (#1059): the owner starts and reads one; the runner's claim delivers it and `finish` reports it.
   v1.route('/accounts', createAccountRunnerCheckRoutes());
   v1.route('/runner', createRunnerCheckRoutes());

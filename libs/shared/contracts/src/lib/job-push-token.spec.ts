@@ -3,7 +3,7 @@ import {
   JOB_PUSH_TOKENS_PER_HOUR,
   checkJobPushTokenInput,
   checkSettleJobPushTokenInput,
-  isCommitSha,
+  isPushCommitSha,
   isJobPushSettlementDto,
   isJobPushTokenDto,
   isPushableRefName,
@@ -176,8 +176,8 @@ describe('the DTO guards', () => {
   });
 
   it('names a full commit id only', () => {
-    expect(isCommitSha(SHA)).toBe(true);
-    expect(isCommitSha(SHA.slice(1))).toBe(false);
+    expect(isPushCommitSha(SHA)).toBe(true);
+    expect(isPushCommitSha(SHA.slice(1))).toBe(false);
   });
 
   it('keeps the hourly cap small', () => {

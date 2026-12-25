@@ -110,14 +110,14 @@ export function jobPushBranchOf(prefix: JobPushBranchPrefix, item: number, jobId
   return `${prefix}/${String(item)}-job-${jobId.toLowerCase()}`;
 }
 
-/** A full commit id: 40 lower-case hex characters. */
-export const isCommitSha = (value: unknown): value is string =>
+/** A full SHA-1 commit id, 40 lower-case hex characters: what a push reports (`designs.ts` `isCommitSha` also takes SHA-256). */
+export const isPushCommitSha = (value: unknown): value is string =>
   typeof value === 'string' && /^[0-9a-f]{40}$/.test(value);
 
 /** What the remote branch must be before the push: `absent` for new work, else the commit it must point at. */
 export type JobPushExpectedHead = 'absent' | string;
 
-const isExpectedHead = (value: unknown): value is JobPushExpectedHead => value === 'absent' || isCommitSha(value);
+const isExpectedHead = (value: unknown): value is JobPushExpectedHead => value === 'absent' || isPushCommitSha(value);
 
 /**
  * The answer of `POST …/vcs-token` (`Cache-Control: no-store`). `token` is the GitHub token: it is in this answer and
@@ -182,7 +182,7 @@ export function checkSettleJobPushTokenInput(body: unknown): InputCheck<SettleJo
     const fields = record(body, ['outcome', 'sha', 'revoked']);
     const outcome = oneOf('outcome', fields['outcome'], isJobPushOutcome);
     const sha = fields['sha'] ?? null;
-    if (outcome === 'pushed' ? !isCommitSha(sha) : sha !== null) {
+    if (outcome === 'pushed' ? !isPushCommitSha(sha) : sha !== null) {
       throw new InputError(
         'sha',
         outcome === 'pushed' ? 'sha must be the full 40-character commit id' : 'sha is sent with a push only',
@@ -217,7 +217,7 @@ export function isJobPushSettlementDto(value: unknown): value is JobPushSettleme
     Number.isSafeInteger(value['repositoryId']) &&
     typeof value['branch'] === 'string' &&
     isJobPushOutcome(value['outcome']) &&
-    (value['outcome'] === 'pushed' ? isCommitSha(value['sha']) : value['sha'] === null) &&
+    (value['outcome'] === 'pushed' ? isPushCommitSha(value['sha']) : value['sha'] === null) &&
     typeof value['revoked'] === 'boolean' &&
     isTimestamp(value['settledAt'])
   );
@@ -261,5 +261,8 @@ export type JobPushItemRefusal = (typeof JOB_PUSH_ITEM_REFUSALS)[number];
 export const JOB_PUSH_RUN_REFUSALS = ['no-run', 'ended', 'stopping'] as const;
 export type JobPushRunRefusal = (typeof JOB_PUSH_RUN_REFUSALS)[number];
 
-/** `vcs-token-branch`'s `reason`: the job's base and prefix decide no allowed branch, or the name breaks a rule. */
-export type JobPushBranchProblemReason = 'base' | 'prefix-of-base' | JobPushBranchRefusal;
+/**
+ * `vcs-token-branch`'s `reason`: the job's base and prefix decide no allowed branch, the name breaks a rule, or the
+ * stored branch is another repository's or another job's.
+ */
+export type JobPushBranchProblemReason = 'base' | 'prefix-of-base' | 'taken' | JobPushBranchRefusal;

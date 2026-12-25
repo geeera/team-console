@@ -85,6 +85,14 @@ export interface ApiEnv extends WorkerBaseEnv {
    */
   readonly ALLOW_ACTIONS_SETUP_WRITE?: string;
   /**
+   * Non-secret var, the switch of push tokens for `task` jobs (#1371, ADR 0008 "Amendment (#1371)"): only the exact
+   * value `true` lets `POST /runner/jobs/:id/vcs-token` mint a `job-push` token (Contents write on one repository).
+   * `false` in every environment until a reviewed change turns one on; unset or anything else is off. Set by
+   * `wrangler.jsonc` alone, never by `--var` or a secret. The operator's stop `job-push-token` in D1 switches it off
+   * without a deploy.
+   */
+  readonly ALLOW_JOB_PUSH_TOKENS?: string;
+  /**
    * Non-secret var (#759): this console's public origin, baked into the rendered runner workflow as `TC_CONSOLE_URL`.
    * An `https` origin with no port or path (`isConsoleOrigin`), and it must equal the origin the request arrived on,
    * else `GET …/actions-setup/workflow` answers 503 `console-origin-misconfigured`. Never taken from a request.

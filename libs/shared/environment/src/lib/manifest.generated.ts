@@ -558,6 +558,32 @@ export const ENVIRONMENT_MANIFEST: EnvironmentManifest = {
       }
     },
     {
+      "name": "ALLOW_JOB_PUSH_TOKENS",
+      "kind": "variable",
+      "origin": "generated",
+      "environments": [
+        "dev",
+        "stage",
+        "production"
+      ],
+      "locations": [
+        {
+          "place": "wrangler-var",
+          "app": "api"
+        }
+      ],
+      "neededBy": [
+        "apps/api (выключатель токенов на push для задач `task`, #1371)"
+      ],
+      "purpose": "Выключатель: только точное значение `true` разрешает консоли выдать раннеру, который держит живую задачу `task`, короткий токен с правом Contents на запись в один репозиторий проекта. `false` во всех окружениях — фиксировано в wrangler.jsonc. Включается только ревью-PR; выключается без деплоя остановкой оператора `job-push-token` в D1 (docs/runbooks/deploy-and-rollback.md).",
+      "guide": {
+        "obtain": null,
+        "scopes": null,
+        "rotation": null,
+        "gotchas": "Остаётся `false`, пока не готовы push раннера и проверка правил репозитория (#1371). Выданный токен живёт до часа; остановка оператора не даёт выдать новый."
+      }
+    },
+    {
       "name": "CONSOLE_PUBLIC_ORIGIN",
       "kind": "variable",
       "origin": "generated",

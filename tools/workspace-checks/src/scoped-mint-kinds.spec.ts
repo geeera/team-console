@@ -12,7 +12,7 @@ import * as ts from 'typescript';
  * label.
  */
 
-const SCOPED_KINDS = ['actions-dispatch', 'environment-read', 'workflow-pr'] as const;
+const SCOPED_KINDS = ['actions-dispatch', 'environment-read', 'workflow-pr', 'job-push'] as const;
 type ScopedKind = (typeof SCOPED_KINDS)[number];
 
 /** The modules that may name each kind: one reviewed caller per kind. */
@@ -22,6 +22,8 @@ const ALLOWED_CALLERS: Readonly<Record<ScopedKind, readonly string[]>> = {
   'environment-read': ['apps/api/src/actions/readiness.ts'],
   // #759 PR 4: the workflow pull request, behind `POST …/actions-setup/workflow-pr` on the account owner's click.
   'workflow-pr': ['apps/api/src/actions/workflow-pr.ts'],
+  // #1371: the push token of a runner's live `task` job, behind `POST /runner/jobs/:id/vcs-token` and its switch.
+  'job-push': ['apps/api/src/jobs/push-token.ts'],
 };
 
 const APP_AUTH = 'libs/worker/github/src/lib/app-auth.ts';
@@ -96,15 +98,18 @@ const KIND_LITERAL_HOLDERS: Readonly<Record<ScopedKind, readonly string[]>> = {
   'actions-dispatch': [APP_AUTH, SCOPED_MINT, 'libs/worker/github/src/lib/actions-dispatch.ts'],
   'environment-read': [APP_AUTH, SCOPED_MINT, 'libs/worker/github/src/lib/actions-setup-reads.ts'],
   'workflow-pr': [APP_AUTH, SCOPED_MINT, 'libs/worker/github/src/lib/actions-setup-writes.ts'],
+  'job-push': [APP_AUTH, SCOPED_MINT],
 };
 const CALLER_FILES: ReadonlySet<string> = new Set(Object.values(ALLOWED_CALLERS).flat());
 
 /**
- * Names that hold a kind's letters without being one: the route's path segment and the audit events of #759 PR 4.
+ * Names that hold a kind's letters without being one: the route's path segment and the audit events of #759 PR 4, and
+ * the operator's stop `job-push-token` of #1371.
  * They are taken out of a text before it is searched, so `'workflow-pr'` on its own, or built from pieces, is still
  * found in the same file.
  */
-const NOT_A_KIND = /\/actions-setup\/workflow-pr\b|\bactions-workflow-pr-(?:attempted|opened|failed)\b/g;
+const NOT_A_KIND =
+  /\/actions-setup\/workflow-pr\b|\bactions-workflow-pr-(?:attempted|opened|failed)\b|\bjob-push-token\b/g;
 
 /** The string a literal, a template or a `+` of them spells, or `null` when any part is not constant. */
 function constantText(node: ts.Node): string | null {
@@ -216,6 +221,9 @@ describe('no alias reaches a scoped mint (#759 SEC 1)', () => {
     expect(strip('workflow-pr')).toBe('workflow-pr');
     expect(strip('/actions-setup/workflow-pr workflow-pr')).toContain('workflow-pr');
     expect(strip('actions-workflow-pr-minted')).toContain('workflow-pr');
+    expect(strip("isStopped('job-push-token')")).not.toContain('job-push');
+    expect(strip('job-push')).toBe('job-push');
+    expect(strip('job-push-tokens')).toContain('job-push');
   });
 
   it('would catch element access, .bind, destructuring, template keys and kinds built from pieces', () => {
@@ -298,6 +306,12 @@ describe('named scoped mints (#759, threat model C5 R8)', () => {
       /\bworkflows['"]?\s*:\s*['"]write['"]/.test(readFileSync(join(workspaceRoot, file), 'utf8')),
     );
     expect(holders).toEqual([SCOPED_MINT]);
+  });
+
+  it('holds contents: write without workflows only in the job-push set, and that set holds nothing else', () => {
+    const text = readFileSync(join(workspaceRoot, SCOPED_MINT), 'utf8');
+    const set = /JOB_PUSH_PERMISSIONS[^=]*= Object\.freeze\(\{([^}]*)\}\)/.exec(text)?.[1] ?? '';
+    expect(set.replace(/\s+/g, '')).toBe("contents:'write',");
   });
 
   it('mints installation tokens in GitHubAppAuth alone', () => {

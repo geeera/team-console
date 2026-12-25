@@ -79,6 +79,9 @@ const RULES: Readonly<Record<string, ServiceRule>> = {
   'POST /api/v1/runner/jobs/:id/heartbeat': 'runner-door',
   'POST /api/v1/runner/jobs/:id/events': 'runner-door',
   'POST /api/v1/runner/jobs/:id/finish': 'runner-door',
+  // #1371: the push token of the runner's live `task` job (the console app's token, never the owner's) and its report.
+  'POST /api/v1/runner/jobs/:id/vcs-token': 'runner-door',
+  'POST /api/v1/runner/jobs/:id/vcs-token/:tokenId/settle': 'runner-door',
   // #571: the runner's own pause, by its JWT alone.
   'POST /api/v1/runner/pause': 'runner-door',
   'POST /api/v1/runner/resume': 'runner-door',
