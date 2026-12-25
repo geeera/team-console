@@ -1059,7 +1059,9 @@ A job's project calls have a path there too (#1616): `/api/v1/runner/jobs/:job/p
 mounted before the seam: a live job token plus its runner's JWT and nothing else, then the canonical
 `/api/v1/projects/<the job's slug>/<rest>` through the same app, so a new project route needs nothing for it. The identity
 travels by the `Request` object (`admittedJobOf`); no middleware before the seam may replace `c.req.raw`. Every answer
-carries `X-Console-Door`; without it a 401 `runner-jwt-invalid` is an older console's.
+carries `X-Console-Door`; without it a 401 `runner-jwt-invalid` is an older console's, the one answer after which the
+runner (`RunnerClient.forwardForProject`) sends the call again, once, on `/projects/…`. A 3xx but 304 never reaches the job:
+it is a 502 `proxy-console-redirected`, and a job whose last project call ended so fails with `CONSOLE_BLOCKED_REASON`.
 Every accepted call is a sighting (`RunnersRepo.sight`: `last_seen_*`, `seen_countries`; a call from a new
 `CF-IPCountry` or a second source-address hash inside five minutes marks the runner suspect once with a `runner.suspect`
 audit row — threat model C4 detection; the push follows when subscriptions are per account, T-4). `POST
