@@ -43,6 +43,7 @@ import {
   sendAsJob,
   sendAsRunner,
   withRateBucketAt,
+  type TestRunner,
 } from '../testing/runner-kit';
 import {
   seedAccountProject,
