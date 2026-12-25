@@ -31,6 +31,7 @@ import {
   trackerProjectOfContext,
 } from '../auth/tracker-access.middleware';
 import { sendChatCommand } from '../chat/chat-commands';
+import { refreshPullRequestsForChat } from '../chat/chat-pr-refresh';
 import { pushChatReply } from '../chat/chat-reply-push';
 import { enqueueChatJob, readChatStatus, type ChatEnqueueOutcome } from '../chat/chat-wake';
 import type { ApiEnv } from '../env';
@@ -214,6 +215,9 @@ async function wakeChat(
       }),
   });
   if (outcome.kind === 'queued') {
+    if (cause === 'message') {
+      refreshPullRequestsForChat(c, github, row);
+    }
     const job = await new JobsRepo(c.env.DB).findInProject(row.slug, outcome.jobId);
     if (job?.dispatch === 'actions') {
       await dispatchActionsJob({ env: c.env, github, logger: c.get('logger') }, job.id);

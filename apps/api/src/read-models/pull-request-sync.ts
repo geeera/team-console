@@ -142,6 +142,7 @@ export function syncPullRequests(
   repo: RepoName,
   repoId: number,
   now: () => number,
+  budget: number = PULL_REQUEST_SYNC_BUDGET,
 ): Promise<SyncOutcome> {
   const key = readCacheKey({
     environment: env.ENVIRONMENT,
@@ -150,7 +151,7 @@ export function syncPullRequests(
     type: 'pull-requests-sync',
   });
   return cachedRead(github, key, SYNC_TTL_SECONDS, async () => {
-    const adapter = await adapterFor(github, env, repo, PULL_REQUEST_SYNC_BUDGET);
+    const adapter = await adapterFor(github, env, repo, budget);
     const rows = new PullRequestsRepo(env.DB);
     const ref = refOf(repo, repoId);
     // The lists and reads below go by name; one repository read per sync proves the name still carries the
