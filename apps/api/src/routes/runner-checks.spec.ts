@@ -8,6 +8,7 @@ import {
   type RunnerCheckDto,
 } from '@shared/contracts';
 import { newUlid } from '@worker/core';
+import { resumeAccounts, stopAccount } from '../testing/account-stop-kit';
 import { accessEnv, uniqueTeamDomain } from '../testing/access-kit';
 import {
   enqueueJob,
@@ -473,6 +474,25 @@ describe('the declaration on the claim (S1; test 6)', () => {
       expect(poll.status).toBe(204);
     }
     expect((await checkRow(check.id))?.state).toBe('queued');
+  });
+
+  it('starts and delivers no check while the account’s work is stopped (#1559)', async () => {
+    const owner = await seedSessionUser('owner');
+    const runner = await declaringRunner(owner);
+    const check = await started(owner, runner.id);
+    await stopAccount(owner.account.id)();
+    try {
+      expect((await claimDeclaring(runner)).status).toBe(204);
+      expect((await checkRow(check.id))?.state).toBe('queued');
+      await env.DB.prepare(`DELETE FROM runner_checks WHERE id = ?1`).bind(check.id).run();
+      const refused = await start(owner, runner.id);
+      expect([refused.status, await slugOf(refused)]).toEqual([409, 'account-stopped']);
+    } finally {
+      await resumeAccounts();
+    }
+    const again = await started(owner, runner.id);
+    expect((await claimDeclaring(runner)).status).toBe(200);
+    expect((await checkRow(again.id))?.state).toBe('running');
   });
 
   // Open point N8: the wizard starts the check as soon as it sees the runner online; a runner that reads as online

@@ -139,8 +139,10 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   the write. The Team settings save switches off an unconsented schedule when the project moves to `subscription`
   (`SchedulesRepo.accessSourceStatements` in its batch). `GET …/schedule` is the account's; `PUT` is the owner's.
 - Stop everything (#1559, migration 0075, `docs/security/1559-stop-everything.md`; `AccountStopsRepo` the only writer
-  of `account_stops`): `POST /api/v1/accounts/:id/stop` (account owner; 404 until the resume route exists, option
-  `accountStop` of `createApiApp`) cancels the account's work under way in one batch and holds the rest. Every statement
+  of `account_stops`): `POST /api/v1/accounts/:id/stop` and `…/resume {stopId}` (account owner; 404 until slice 2 is
+  complete, option `accountStop` of `createApiApp`). The stop cancels the account's work under way in one batch and holds
+  the rest; the resume closes exactly the stop named, lifts nothing else and wakes the held runs (`account-resume`). Run
+  now, Continue, a routine and a runner check answer 409 `account-stopped` (`accountStopRefusal`). Every statement
   that hands out a job, starts a run, takes a step or looks for stalled runs carries `accountNotStoppedSql`
   (`claim-admission.ts`); `account-stop-term.spec.ts` fails without it. A new job write takes the job's hold
   (`withJobTokenHold`) and gets a case in `account-stop.spec.ts`.

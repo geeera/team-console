@@ -135,19 +135,38 @@ describe('an owner decision', () => {
     expect(await stepsOf(project.slug)).toHaveLength(1);
 
     vi.restoreAllMocks();
-    // The run is as it was, so the next tick of the sweep would judge it again: still waiting for the owner.
+    // The run is as it was, and the next tick of the sweep finds the answer the lost wake was about (#1559).
     expect((await orchestrationOf(project.slug)).waitReason).toBe('owner');
+    expect(await sweep()).toBe(1);
+    expect(await wakeCausesOf(project.slug)).toEqual(['sweep']);
   });
 });
 
 describe('resume', () => {
-  it('releases every wait reason, here next-missing, with one step of cause resume', async () => {
-    const { slug } = await seedTrackerProject();
-    await finishedStep(slug);
-    expect((await send('POST', `${P}/${slug}/team/pause`, { reason: 'lunch' })).status).toBe(201);
-    expect((await send('POST', `${P}/${slug}/team/resume`, {})).status).toBe(201);
-    expect(await stepsOf(slug)).toHaveLength(2);
-    expect(await wakeCausesOf(slug)).toEqual(['resume']);
+  it.each(['owner', undefined])(
+    'ends no wait by itself (next: %s), and Continue still does',
+    async (next) => {
+      const { slug } = await seedTrackerProject();
+      await finishedStep(slug, next);
+      expect((await send('POST', `${P}/${slug}/team/pause`, { reason: 'lunch' })).status).toBe(201);
+      expect((await send('POST', `${P}/${slug}/team/resume`, {})).status).toBe(201);
+      expect(await stepsOf(slug)).toHaveLength(1);
+      expect((await orchestrationOf(slug)).state).toBe('waiting-owner');
+      expect((await continueRun(slug)).status).toBe(200);
+      expect(await wakeCausesOf(slug)).toEqual(['continue']);
+    },
+  );
+
+  it('takes one step of a waiting run the owner answered during the pause', async () => {
+    const project = await seedTrackerProject();
+    const { path } = await seedItem(project, { kind: 'question' });
+    await finishedStep(project.slug, 'owner');
+    expect((await send('POST', `${P}/${project.slug}/team/pause`, {})).status).toBe(201);
+    expect((await send('POST', `${path}/decisions`, { command: 'approve', via: 'web' })).status).toBe(201);
+    expect(await stepsOf(project.slug), 'paused: no step').toHaveLength(1);
+    expect((await send('POST', `${P}/${project.slug}/team/resume`, {})).status).toBe(201);
+    expect(await stepsOf(project.slug)).toHaveLength(2);
+    expect(await wakeCausesOf(project.slug)).toEqual(['resume']);
   });
 
   it('wakes a run the pause held while its step finished', async () => {

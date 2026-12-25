@@ -205,7 +205,7 @@ rest is the architect addendum on #1035, a team decision.
    sees it).
 3. **Decision order** (`wakeDecisionOf`): no run → end; anything live → wait; paused → hold; newest step `done` →
    end; the step cap → end; a wait reason → wait unless the cause releases it; otherwise a step. An answer releases
-   `owner` and `item-not-workable` only (it is about an item, not a broken step); resume and Continue release every reason. A `finish` whose
+   `owner` and `item-not-workable` only (it is about an item, not a broken step); Continue releases every reason (resume did too until the #1559 amendment). A `finish` whose
    step said `owner` or `blocked` also steps once when the owner answered after that step was queued (`ownerAnsweredSince`, #1211), so
    an answer given while the step waited or ran is not lost.
 4. **What the owner sees.** `OrchestrationDto.waitReason` (set exactly while `state = 'waiting-owner'`) and
@@ -324,6 +324,20 @@ picker dispatch it:
 - `base` and `branchPrefix` fit on every project: `main` takes `hotfix` only, `stage` takes `fix` only (the plugin's
   `reference/workflow.md`: after the cut only `fix/*` PRs target `stage`), `dev` takes any prefix. Otherwise 422
   `child-base-prefix` (`field: base`).
+
+## Amendment (#1559) — a resume lifts a hold and answers nothing
+
+Supersedes #1035's rule that a team's resume releases every wait (its acceptance criterion 11, a team decision).
+
+- `resume` ends no wait: a run that waited for the owner before the pause still waits after it. Continue releases every
+  reason, as before.
+- An answer given while the run could take no step (its step live, the team paused, the account stopped) is not lost:
+  `answeredSinceStep` is judged on every wake, the recovery sweep's included, not only on a `finish`. It ends `owner` and
+  `item-not-workable` only.
+- `account-resume` is the cause of the wakes after `POST /api/v1/accounts/:id/resume`, one per run of the account (at
+  most `RESUME_WAKES_MAX`; the sweep takes the rest and decides the same). It follows the same rule.
+- A step "Stop everything" cancelled ends as `account-stopped`: neither a failure nor a wait. After the resume one next
+  step is due; the cancelled job itself never returns to the queue.
 
 ## References
 

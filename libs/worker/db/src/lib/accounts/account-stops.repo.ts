@@ -23,8 +23,27 @@ export interface AccountStopOutcome {
   readonly cancelled: number;
 }
 
-/** Who asked for the stop; the audit rows' kind, target and details are the repo's. */
+/** `already-resumed`: that stop is closed and none is open; `stop-superseded`: another stop is the open one. */
+export type AccountResumeOutcome =
+  | { readonly kind: 'resumed'; readonly stop: AccountStopRecord }
+  | { readonly kind: 'already-resumed' | 'stop-superseded' | 'stop-not-found' };
+
+/** Who asked for the stop or the resume; the audit rows' kind, target and details are the repo's. */
 export type AccountStopActor = Pick<NewAuditEvent, 'actorKind' | 'ipCountry'>;
+
+interface AccountStopRow {
+  readonly id: string;
+  readonly account_id: string;
+  readonly stopped_at: string;
+  readonly stopped_by: string;
+}
+
+const recordOf = (row: AccountStopRow): AccountStopRecord => ({
+  id: row.id,
+  accountId: row.account_id,
+  stoppedAt: row.stopped_at,
+  stoppedBy: row.stopped_by,
+});
 
 /** Work under way: a runner holds the job, or GitHub was asked to run it. */
 const UNDER_WAY = `(state IN ('claimed', 'running')
@@ -44,10 +63,8 @@ export class AccountStopsRepo {
          WHERE account_id = ?1 AND resumed_at IS NULL`,
       )
       .bind(accountId)
-      .first<{ id: string; account_id: string; stopped_at: string; stopped_by: string }>();
-    return row === null
-      ? null
-      : { id: row.id, accountId: row.account_id, stoppedAt: row.stopped_at, stoppedBy: row.stopped_by };
+      .first<AccountStopRow>();
+    return row === null ? null : recordOf(row);
   }
 
   /**
@@ -108,6 +125,55 @@ export class AccountStopsRepo {
       }
     }
     throw new Error('the account was resumed while it was being stopped');
+  }
+
+  /**
+   * Closes exactly the stop `stopId` of the account (compare-and-set), with its audit row. It lifts nothing else: a
+   * project's pause, a budget stop and a runner's pause stay, and no cancelled job returns to the queue.
+   */
+  async resume(
+    resume: { readonly accountId: string; readonly stopId: string; readonly at: string; readonly by: string },
+    actor: AccountStopActor,
+  ): Promise<AccountResumeOutcome> {
+    const { accountId, stopId, at, by } = resume;
+    const [closed] = await this.db.batch([
+      ...auditedWrite(
+        this.db,
+        this.db
+          .prepare(
+            `UPDATE account_stops SET resumed_at = ?3, resumed_by = ?4
+             WHERE id = ?1 AND account_id = ?2 AND resumed_at IS NULL`,
+          )
+          .bind(stopId, accountId, at, by),
+        {
+          ...actor,
+          accountId,
+          at,
+          actor: by,
+          kind: 'account.resumed',
+          target: accountId,
+          details: { stopId },
+        },
+      ),
+    ]);
+    const stop = await this.findIn(accountId, stopId);
+    if (stop === null) {
+      return { kind: 'stop-not-found' };
+    }
+    if (closed?.meta.changes === 1) {
+      return { kind: 'resumed', stop };
+    }
+    return { kind: (await this.openOf(accountId)) === null ? 'already-resumed' : 'stop-superseded' };
+  }
+
+  private async findIn(accountId: string, stopId: string): Promise<AccountStopRecord | null> {
+    const row = await this.db
+      .prepare(
+        `SELECT id, account_id, stopped_at, stopped_by FROM account_stops WHERE id = ?1 AND account_id = ?2`,
+      )
+      .bind(stopId, accountId)
+      .first<AccountStopRow>();
+    return row === null ? null : recordOf(row);
   }
 
   /**
