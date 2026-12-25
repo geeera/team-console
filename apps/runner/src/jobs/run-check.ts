@@ -19,6 +19,7 @@ import { EXIT_NOT_EXECUTABLE, EXIT_NOT_FOUND } from '../backends/job-exec';
 import type { RunnerConfig, RunnerToolchain } from '../config/config';
 import { credentialPresenceOf } from '../env/credential';
 import { buildCheckEnv } from '../env/env-builder';
+import { hostGitProblem } from '../git/host-git-check';
 import { LaunchRefusal } from './refusal';
 
 /**
@@ -26,7 +27,8 @@ import { LaunchRefusal } from './refusal';
  * T4, T6, T7, T14). A check is not a job: no job token, project, clone, mirror, plugin, socket or team config. The
  * credential is checked for presence only and never reaches the child; the command, argv, env and time limit come
  * from `CHECK_COMMANDS`, compiled into this release, never from the console's answer. Only a version string or a
- * reason code leaves the host.
+ * reason code leaves the host. The host's git is judged as a job's mirror would be (#1613): a refusal is
+ * `host-not-ready`, the code every console knows, with the refused keys in the local log only.
  */
 
 export interface CheckConsole {
@@ -43,6 +45,8 @@ export interface CheckRunDeps {
   readonly shutdown: AbortSignal;
   /** Milliseconds on a monotonic clock; `performance.now` outside specs. */
   readonly clock?: () => number;
+  /** The runner's env, for the host's git (#1613); the process's own when absent. */
+  readonly sourceEnv?: Readonly<Record<string, string | undefined>>;
   /** Arms the check's time limit; real timers by default, a spec fires it on an event of its own. */
   readonly armTimeout?: (fire: () => void, ms: number) => () => void;
 }
@@ -271,6 +275,11 @@ async function attempt(
     return failedWith('host-not-ready');
   }
   held.sandbox = sandbox;
+  const gitProblem = await hostGitProblem(sandbox, deps.sourceEnv ?? process.env);
+  if (gitProblem !== null) {
+    log(gitProblem);
+    return failedWith('host-not-ready');
+  }
   const env = buildCheckEnv({ path: config.toolchain.path, home: sandbox.home, tmp: sandbox.tmp });
   let running: RunningProcess;
   try {

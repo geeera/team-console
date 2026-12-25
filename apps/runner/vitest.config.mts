@@ -17,6 +17,8 @@ const GIT_SPAWNING_SPECS = [
   'src/git/plugin.spec.ts',
   'src/git/workspace.spec.ts',
   'src/git/git-config.spec.ts',
+  'src/git/host-git-check.spec.ts',
+  'src/git/system-git.spec.ts',
 ];
 
 export default defineConfig(() => ({
