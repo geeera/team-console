@@ -8,7 +8,7 @@
 
 -- The operator's stops (0040) gain `job-push-token`. The CHECK list is closed, so the table is rebuilt by copy; no
 -- table references it and no Worker code writes it.
-CREATE TABLE operator_stops_0075 (
+CREATE TABLE operator_stops_0076 (
   name       TEXT PRIMARY KEY NOT NULL CHECK (name IN ('actions-setup-write', 'job-push-token')),
   stopped_at TEXT NOT NULL CHECK (
     strftime('%Y-%m-%dT%H:%M:%S', stopped_at) IS substr(stopped_at, 1, 19) AND substr(stopped_at, -1) = 'Z'
@@ -16,9 +16,9 @@ CREATE TABLE operator_stops_0075 (
   -- Why, for whoever lifts it later: an incident or issue reference. Never a secret.
   reason     TEXT NOT NULL CHECK (length(reason) BETWEEN 1 AND 200)
 );
-INSERT INTO operator_stops_0075 (name, stopped_at, reason) SELECT name, stopped_at, reason FROM operator_stops;
+INSERT INTO operator_stops_0076 (name, stopped_at, reason) SELECT name, stopped_at, reason FROM operator_stops;
 DROP TABLE operator_stops;
-ALTER TABLE operator_stops_0075 RENAME TO operator_stops;
+ALTER TABLE operator_stops_0076 RENAME TO operator_stops;
 
 -- The branch a job pushes, decided by the console once per job and kept: every retry of the route answers the same
 -- branch. `kind` is `new` (a branch that must not exist yet); a rework branch needs the console's own record of the pull

@@ -8,7 +8,7 @@ import type { NewAuditEvent } from '../accounts/audit.repo';
 import { JobPushTokensRepo, type JobPushRequest } from './job-push-tokens.repo';
 import { JobsRepo, type NewJob } from './jobs.repo';
 
-// #1371 token slice 1 (migration 0075): the push-token rows, directly against D1. The rules a race could break are
+// #1371 token slice 1 (migration 0076): the push-token rows, directly against D1. The rules a race could break are
 // judged inside the INSERT, so these cases race requests, cancel the job under them and check the triggers.
 
 const ACCOUNT = '01M6YSNJ00000000000000PTA1';
@@ -414,7 +414,7 @@ describe('settle', () => {
   });
 });
 
-describe('migration 0075 guards', () => {
+describe('migration 0076 guards', () => {
   it('stores no column a token could live in', async () => {
     const { results } = await env.DB.prepare(`SELECT name FROM pragma_table_info('job_push_tokens')`).all<{
       name: string;

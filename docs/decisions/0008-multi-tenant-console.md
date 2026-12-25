@@ -277,7 +277,7 @@ every environment**; nothing calls it until the runner slice lands.
   token or a hash of it. Answers carry `Cache-Control: no-store`.
 - **Which branch.** The console decides it, not the request (the request body is empty): the gitflow prefix of the
   job's base (`feature` from `dev`, `fix` from `stage`, `hotfix` from `main`), the item number and the job id. It is
-  stored once per job (`job_push_branches`, migration 0075) and never changes. It is never a long-lived or default
+  stored once per job (`job_push_branches`, migration 0076) and never changes. It is never a long-lived or default
   branch and never under `chore/product-team-`. A rework job (one carrying a pull request) is refused until the
   console keeps its own record of the pull requests it opened.
 - **How many.** One live token per job, and at most `JOB_PUSH_TOKENS_PER_HOUR` requests per job per hour; both are

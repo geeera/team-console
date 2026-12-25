@@ -173,7 +173,7 @@ describe('migrations on a fresh D1', () => {
       '0072_chat_actions.sql',
       '0073_attachment_expiry.sql',
       '0074_job_limit_share.sql',
-      '0075_job_push_tokens.sql',
+      '0076_job_push_tokens.sql',
     ]);
   });
 

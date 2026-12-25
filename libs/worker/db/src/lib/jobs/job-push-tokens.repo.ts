@@ -11,7 +11,7 @@ import { auditedWrite, type NewAuditEvent } from '../accounts/audit.repo';
 import { RUNNER_STILL_ALLOWS_SQL } from './jobs.repo';
 
 /**
- * Push tokens of `task` jobs (#1371 token slice 1, migration 0075). The only reader and writer of `job_push_branches`
+ * Push tokens of `task` jobs (#1371 token slice 1, migration 0076). The only reader and writer of `job_push_branches`
  * and `job_push_tokens`. No token, hash or part of one is ever passed in: a row records the request, whether a token
  * was handed out, its expiry and its runner's report.
  *
@@ -299,7 +299,7 @@ export class JobPushTokensRepo {
         return { kind: 'pending', branch: stored.branch, expectedHead: 'absent' };
       }
     } catch (error: unknown) {
-      // Another job holds this branch name in the repository (0075's unique index): nothing was written.
+      // Another job holds this branch name in the repository (0076's unique index): nothing was written.
       if (error instanceof Error && /UNIQUE constraint failed: job_push_branches/.test(error.message)) {
         return { kind: 'branch-conflict' };
       }
