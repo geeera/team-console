@@ -609,8 +609,9 @@ Before every session of a kind with a list, fresh, resumed or restarted, the run
   macOS no `com.anthropic.claudecode` configuration profile in `/Library/Managed Preferences` (device or per user).
   Anything else is `managed-settings-refused`: managed rules apply to every job and outrank its list. The `container`
   backend's CLI reads the image's folder, which the Dockerfile pins, so the host's is not judged there.
-- **The clone's plugin**, for a kind that names a minimum: `.claude/product-team/MANIFEST.json` `version` must be that
-  release or later (`plugin-too-old`). No kind names one yet.
+
+Once per job, after the clone, it checks **the clone's plugin** for a kind that names a minimum:
+`.claude/product-team/MANIFEST.json` `version` must be that release or later (`plugin-too-old`). No kind names one yet.
 
 What the plugin relies on of a job (pinned by `jobs/plugin-contract.spec.ts`): `<runner home>/jobs/<job id>/{home,tmp,
 clone,sock}`, the socket at `sock/tc.sock`, `TC_API_URL=http://tc/api/v1`, and chat's commands spelled relative to the

@@ -413,11 +413,12 @@ export async function runJob(
           // Every session, resumed or fresh, is built by the one argv builder from the same controls (#639, #1320).
           launch: async (session) => {
             // Judged again before every session: the host or its CLI can change between two of one job.
-            await assertManagedSettings();
             await assertCliFloor(
               { backend, sandbox: prepared, command: claudeCommand, path: toolchainPath, reportError },
               controls.cliFloor,
             );
+            // Last before the launch: the version probe takes time in which the host's settings could change.
+            await assertManagedSettings();
             const launched = await backend.launch(prepared, {
               command: claudeCommand,
               argv: claudeLaunchArgv({

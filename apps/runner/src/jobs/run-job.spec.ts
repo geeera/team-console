@@ -1,7 +1,7 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { chmod, mkdir, readdir, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import {
   isResolvedTeamConfig,
   type JobDto,
@@ -15,7 +15,13 @@ import type { RunnerConfig } from '../config/config';
 import { JobRegistry } from '../proxy/job-registry';
 import { RUNNER_ID, fakeConsole, jobFixture, json, problem, sentinels } from '../testing/fake-console';
 import { FakeClock, until } from '../testing/fake-clock';
-import { SCENARIO, makeRunnerHome, recordingConsole, runnerConfigFor } from '../testing/job-fixture';
+import {
+  CLAUDE_FAKE,
+  SCENARIO,
+  makeRunnerHome,
+  recordingConsole,
+  runnerConfigFor,
+} from '../testing/job-fixture';
 import { HANDOFF_PROMPT, RESTART_LINE, SILENT_PROMPT, STALL_PROMPT } from '../watch/prompts';
 import { runJob, type JobRunDeps } from './run-job';
 import { specLaunchControls } from '../testing/launch-controls';
@@ -796,6 +802,51 @@ describe('runJob for a console run’s step and child (#1039)', () => {
       watch: { contextTokens: 50_000, maxRestarts },
     });
     const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+    /** The fake CLI behind a script: `onVersion` answers `--version`, `onSession` runs before a session starts. */
+    async function restartingWith(onVersion: string, onSession: string): ReturnType<typeof replay> {
+      const claude = join(fixture.root, 'claude-changing.sh');
+      await writeFile(
+        claude,
+        `#!/bin/sh\nif [ "$1" = --version ]; then ${onVersion}; exit 0; fi\n${onSession}\nexec ${process.execPath} ${CLAUDE_FAKE} "$@"\n`,
+      );
+      await chmod(claude, 0o755);
+      const toolchain = { path: `${dirname(process.execPath)}:/usr/bin:/bin`, claude };
+      return replay('task', {
+        job: { items: [CONTEXT.restart] },
+        config: { ...watchConfig(), toolchain },
+      });
+    }
+
+    it('refuses the next session when the host’s managed settings changed during the first', async () => {
+      const folder = join(fixture.root, 'managed');
+      const { report, backend } = await restartingWith(
+        'echo "2.1.325 (Claude Code)"',
+        `mkdir -p ${folder} && echo '{}' > ${folder}/managed-mcp.json`,
+      );
+      expect(report).toMatchObject({ result: 'failed', reason: 'managed-settings-refused' });
+      expect(backend.launches).toHaveLength(1);
+    });
+
+    it('refuses a session when the host’s managed settings changed while the CLI’s version was read', async () => {
+      const folder = join(fixture.root, 'managed');
+      const { report, backend } = await restartingWith(
+        `mkdir -p ${folder} && echo '{}' > ${folder}/managed-mcp.json; echo "2.1.325 (Claude Code)"`,
+        ':',
+      );
+      expect(report).toMatchObject({ result: 'failed', reason: 'managed-settings-refused' });
+      expect(backend.launches).toHaveLength(0);
+    });
+
+    it('refuses the next session when the CLI fell below the floor during the first', async () => {
+      const ran = join(fixture.root, 'session-ran');
+      const { report, backend } = await restartingWith(
+        `if [ -f ${ran} ]; then echo "2.1.0 (Claude Code)"; else echo "2.1.325 (Claude Code)"; fi`,
+        `touch ${ran}`,
+      );
+      expect(report).toMatchObject({ result: 'failed', reason: 'claude-version-refused' });
+      expect(backend.launches).toHaveLength(1);
+    });
 
     it('kills at the tool boundary, resumes for the handoff, and starts a fresh session that reads it', async () => {
       const {
