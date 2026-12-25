@@ -12,7 +12,7 @@ import {
   sentinels,
   type FakeAnswer,
 } from '../testing/fake-console';
-import { RUNNER_JWT_HEADER, RunnerApiError, RunnerClient } from './runner-client';
+import { ConsoleRedirectedError, RUNNER_JWT_HEADER, RunnerApiError, RunnerClient } from './runner-client';
 import { RUNNER_JWT_LIFETIME_SECONDS, mintRunnerJwt } from './runner-jwt';
 
 const API = 'https://console.example';
@@ -420,17 +420,21 @@ describe('RunnerClient', () => {
         }),
     );
 
-    const answer = await client.forwardForProject(sentinels.jobToken, {
-      method: 'POST',
-      pathAndQuery: '/api/v1/projects/team-console/items',
-      headers: { 'content-type': 'application/json' },
-      body: '{"title":"x"}',
-    });
+    const answer = await client.forwardForProject(
+      { id: JOB_ID, token: sentinels.jobToken },
+      {
+        method: 'POST',
+        pathAndQuery: '/api/v1/projects/team-console/items',
+        headers: { 'content-type': 'application/json' },
+        body: '{"title":"x"}',
+      },
+    );
 
     expect(answer.status).toBe(201);
     expect(answer.headers).toEqual({ 'content-type': 'application/json', etag: '"v1"' });
     const sent = requests[0];
-    expect(sent?.url).toBe(`${API}/api/v1/projects/team-console/items`);
+    expect(requests).toHaveLength(1);
+    expect(sent?.url).toBe(`${API}/api/v1/runner/jobs/${JOB_ID}/project/items`);
     expect(sent?.headers['authorization']).toBe(`Bearer ${sentinels.jobToken}`);
     expect(sent?.redirect).toBe('manual');
     await expect(
@@ -453,6 +457,133 @@ describe('RunnerClient', () => {
 
     expect(decodeJwt(bearerOf(requests[0]?.headers['authorization'])).sub).toBe(RUNNER_ID);
     expect(requests[0]?.headers[RUNNER_JWT_HEADER.toLowerCase()]).toBeUndefined();
+  });
+});
+
+// #1616: a perimeter lets the runner's own path through and nothing else.
+describe('a job’s project calls and the runner path', () => {
+  const credential = { id: JOB_ID, token: sentinels.jobToken };
+  const DOOR = `${API}/api/v1/runner/jobs/${JOB_ID}/project/items?state=open`;
+  const DIRECT = `${API}/api/v1/projects/team-console/items?state=open`;
+  const marked = { 'X-Console-Door': 'job-project' };
+  const call = (method = 'GET') => ({
+    method,
+    pathAndQuery: '/api/v1/projects/team-console/items?state=open',
+    headers: {},
+    body: method === 'GET' ? null : '{"title":"x"}',
+  });
+  const redirect = (status = 302) =>
+    new Response(null, { status, headers: { Location: 'https://sign-in.example/?kid=hint' } });
+
+  it('sends an older console’s refusal again on the project path, once, with a fresh JWT', async () => {
+    const { client, requests } = clientWith((request) =>
+      request.url === DOOR ? problem(401, 'runner-jwt-invalid') : json(201, { key: 'TC-1' }),
+    );
+    const answer = await client.forwardForProject(credential, call('POST'));
+
+    expect(answer.status).toBe(201);
+    expect(requests.map((request) => request.url)).toEqual([DOOR, DIRECT]);
+    expect(requests[1]?.body).toBe('{"title":"x"}');
+    const [first, second] = requests.map((request) => request.headers[RUNNER_JWT_HEADER.toLowerCase()]);
+    expect(first).toBeDefined();
+    expect(second).toBeDefined();
+    expect(second).not.toBe(first);
+  });
+
+  it.each<[string, () => Response]>([
+    [
+      'the door’s own refusal',
+      () =>
+        json(
+          401,
+          { type: 'https://team-console/problems/runner-jwt-invalid', title: 'x', status: 401 },
+          marked,
+        ),
+    ],
+    ['another 401', () => problem(401, 'job-token-invalid')],
+    ['a 401 that is no problem document', () => new Response('<html>', { status: 401 })],
+    ['a 404', () => problem(404, 'not-found')],
+    ['a 500', () => problem(500, 'internal')],
+  ])('never repeats a call after %s', async (_case, answer) => {
+    const { client, requests } = clientWith(answer);
+    const { status } = await client.forwardForProject(credential, call('POST'));
+    expect(status).toBe(answer().status);
+    expect(requests.map((request) => request.url)).toEqual([DOOR]);
+  });
+
+  it.each([301, 302, 303, 307, 308])(
+    'throws a %s without its target, and does not repeat it',
+    async (status) => {
+      const { client, requests } = clientWith(() => redirect(status));
+      const failure = await client
+        .forwardForProject(credential, call('POST'))
+        .catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(ConsoleRedirectedError);
+      expect(failure).toMatchObject({ status, olderConsole: false });
+      expect(String(failure)).not.toContain('sign-in.example');
+      expect(requests).toHaveLength(1);
+    },
+  );
+
+  it('says the console is too old when its refusal leads to a redirect', async () => {
+    const { client } = clientWith((request) =>
+      request.url === DOOR ? problem(401, 'runner-jwt-invalid') : redirect(),
+    );
+    await expect(client.forwardForProject(credential, call())).rejects.toMatchObject({
+      status: 302,
+      olderConsole: true,
+      message: expect.stringContaining('too old'),
+    });
+  });
+
+  it('passes a 304 on, and throws a redirected run-log call too', async () => {
+    const cached = clientWith(() => new Response(null, { status: 304, headers: { ETag: '"v1"' } }));
+    expect(await cached.client.forwardForProject(credential, call())).toMatchObject({
+      status: 304,
+      headers: { etag: '"v1"' },
+    });
+    const { client } = clientWith(() => redirect());
+    await expect(
+      client.forwardForRunnerJob({
+        method: 'POST',
+        pathAndQuery: `/api/v1/runner/jobs/${JOB_ID}/events`,
+        headers: {},
+        body: '{}',
+      }),
+    ).rejects.toBeInstanceOf(ConsoleRedirectedError);
+  });
+
+  describe('probeProjectPath', () => {
+    const PROBE = `${API}/api/v1/runner/jobs/${CHECK_ID}/project/chat/status`;
+    const OLDER = `${API}/api/v1/projects/${CHECK_ID.toLowerCase()}/chat/status`;
+    const refused = (headers = {}) =>
+      json(401, { type: 'https://team-console/problems/x', title: 'x', status: 401 }, headers);
+
+    it.each<[string, FakeAnswer, unknown, string[]]>([
+      ['the door’s refusal', () => refused(marked), { kind: 'open', door: true }, [PROBE]],
+      ['an older console', () => refused(), { kind: 'open', door: false }, [PROBE, OLDER]],
+      ['a redirect', () => redirect(), { kind: 'redirected', status: 302, olderConsole: false }, [PROBE]],
+      [
+        'an older console behind a perimeter',
+        (request) => (request.url === PROBE ? refused() : redirect()),
+        { kind: 'redirected', status: 302, olderConsole: true },
+        [PROBE, OLDER],
+      ],
+      [
+        'a perimeter’s 403',
+        () => new Response('no', { status: 403 }),
+        { kind: 'unexpected', status: 403, olderConsole: false },
+        [PROBE],
+      ],
+    ])('reads %s, sending no credential', async (_case, answer, expected, urls) => {
+      const { client, requests } = clientWith(answer);
+      expect(await client.probeProjectPath(CHECK_ID)).toEqual(expected);
+      expect(requests.map((request) => request.url)).toEqual(urls);
+      for (const { headers, redirect: mode } of requests) {
+        expect(Object.keys(headers)).toEqual(['accept']);
+        expect(mode).toBe('manual');
+      }
+    });
   });
 });
 
