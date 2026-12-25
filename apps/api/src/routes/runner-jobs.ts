@@ -142,7 +142,11 @@ function judgeHeld(
 }
 
 /** The job behind `:id` as this runner's live job, judged on the stored runner row in the same read (#794). */
-async function heldJobOf(c: Context, runner: RunnerIdentity, now: string): Promise<JobRecord | Response> {
+export async function heldJobOf(
+  c: Context,
+  runner: RunnerIdentity,
+  now: string,
+): Promise<JobRecord | Response> {
   const id = c.req.param('id') ?? '';
   const job = isUlid(id) ? await new JobsRepo(c.env.DB).findHeldById(id) : null;
   if (job !== null && job.runnerId === runner.runnerId && !job.runnerServes) {
@@ -188,7 +192,7 @@ async function scopeOf(repo: RunnersRepo, runner: RunnerRecord): Promise<RunnerS
  * changed since authentication; this re-reads it so a revoke answers as the runner door does (401 `runner-revoked`)
  * and a narrowing as a job that is no longer this runner's (404). Read only on this refusal path, never per call.
  */
-async function lostWriteRefusal(
+export async function lostWriteRefusal(
   c: Context,
   runner: RunnerIdentity,
   jobId: string,
@@ -274,7 +278,7 @@ function budgetPauseAuditOf(
   };
 }
 
-function auditOf(
+export function auditOf(
   runner: RunnerIdentity,
   job: Pick<JobRecord, 'id' | 'accountId'>,
   at: string,

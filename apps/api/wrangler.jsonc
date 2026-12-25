@@ -63,6 +63,8 @@
         // #759 kill switch of the Actions setup's write path: on for dev (owner decision 1 on #759), off on stage and
         // production until the write route passes its security review.
         "ALLOW_ACTIONS_SETUP_WRITE": "true",
+        // #1371: push tokens for `task` jobs; "false" in every environment until a reviewed change turns one on.
+        "ALLOW_JOB_PUSH_TOKENS": "false",
         // #759: the origin baked into the rendered runner workflow; must equal the origin requests arrive on.
         "CONSOLE_PUBLIC_ORIGIN": "https://team-console-dev.geeera.workers.dev",
         // #1556: whose link records the GitHub-tracker merge judgement trusts, by repository id (env.ts).
@@ -106,6 +108,8 @@
         "RUNNER_RELEASE_IMAGE_DIGEST": "",
         // #759 kill switch: stays "false" until the write route (PR 4 of #759) passes its security review.
         "ALLOW_ACTIONS_SETUP_WRITE": "false",
+        // #1371: push tokens for `task` jobs; "false" in every environment until a reviewed change turns one on.
+        "ALLOW_JOB_PUSH_TOKENS": "false",
         // #759: the origin baked into the rendered runner workflow; must equal the origin requests arrive on.
         "CONSOLE_PUBLIC_ORIGIN": "https://team-console-stage.geeera.workers.dev",
         // #1556: whose link records the GitHub-tracker merge judgement trusts, by repository id (env.ts).
@@ -143,6 +147,8 @@
         "RUNNER_RELEASE_IMAGE_DIGEST": "",
         // #759 kill switch: stays "false" until the write route (PR 4 of #759) passes its security review.
         "ALLOW_ACTIONS_SETUP_WRITE": "false",
+        // #1371: push tokens for `task` jobs; "false" in every environment until a reviewed change turns one on.
+        "ALLOW_JOB_PUSH_TOKENS": "false",
         // #759: the workers.dev origin, deterministic from the name above; a custom domain changes it here.
         "CONSOLE_PUBLIC_ORIGIN": "https://team-console-production.geeera.workers.dev",
         // #1556: whose link records the GitHub-tracker merge judgement trusts, by repository id (env.ts).

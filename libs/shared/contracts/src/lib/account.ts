@@ -183,6 +183,12 @@ export const AUDIT_EVENT_KINDS = [
   // #1559: the runner of a job a stop cancelled reported that the job ended. Details hold the stop's id, the job's kind
   // and project, and whether a cost came with it.
   'job.stop-reported',
+  // #1371: a runner was handed a push token for its live `task` job, a token request ended without one (the failure
+  // enum), and the runner reported what the token did. Details hold the token and job ids, the repository id, the
+  // console-built branch, enums and commit ids, never the token.
+  'job.push-token-minted',
+  'job.push-token-withheld',
+  'job.push-token-settled',
 ] as const;
 export type AuditEventKind = (typeof AUDIT_EVENT_KINDS)[number];
 export const isAuditEventKind = (value: unknown): value is AuditEventKind =>
