@@ -1,6 +1,6 @@
 # Slices of the redesign (#1618)
 
-Proposed issues in order. **Nothing starts before the hub approves the slice.** Rules and values: [system.md](system.md); structure and
+Issues in order. Slices 1 to 9 are approved; **10 to 17 and B1 wait for the hub.** Rules and values: [system.md](system.md); structure and
 routes: [structure.md](structure.md). Paths under `libs/console/` are written without that prefix. Every slice changes the six other locales
 with ru and en when it changes copy, brings before and after pictures at 390, 1440 and 1920 px in both themes, and passes axe and the budgets
 (initial 470 kB warning, 500 kB error; component style 4 kB warning, 8 kB error).
@@ -12,6 +12,8 @@ A slice marked **after #…** starts when their open PR on those files has merge
 ## First: what the owner complained about
 
 ### 1. No lines behind text (S)
+
+Issue #1641, approved.
 
 Remove the page grid and the second grids: the shell's `<main>`, Limits, the session screen, monitors, the team graph, analytics, the design
 canvas. A lint rule keeps them out.
@@ -25,6 +27,8 @@ canvas. A lint rule keeps them out.
 
 ### 2. One calm focus for every text input (S)
 
+Issue #1642, approved.
+
 The edge becomes ink and 2 px, no glow and no gap, from one token.
 
 - **Files:** `shared/ui/src/tokens/tokens.css`, `shared/ui/src/styles/controls.css`, `shared/ui/src/lib/{field/field,number-input/number-input,time-field/time-field,date-picker/date-picker,select/select,search-field/search-field}.css`,
@@ -33,6 +37,8 @@ The edge becomes ink and 2 px, no glow and no gap, from one token.
 - **Conflicts:** one rule in `send-message.css` (#1553, #1555): a small PR, merged between theirs. Closes the focus part of #1611.
 
 ### 3. The chat uses its space and reads well (M) — after #1553
+
+Issue #1643, approved.
 
 Centred conversation, rails with what waits and what is being worked on, replies as plain text on a solid page, link lists as rows, long
 replies opened at their first line.
@@ -46,6 +52,8 @@ replies opened at their first line.
 
 ### 4. The chat moves (M) — after slice 3
 
+Issue #1644, approved.
+
 Sent, queued, working with seconds, answer, failure and retry, «Новый ответ» when scrolled up; the new motion values for the whole console.
 
 - **Files:** `shared/ui/src/tokens/{tokens.css,motion.ts}`, `shared/ui/src/styles/motion.css`, `widgets/chat-thread/src/lib/{chat-thread,chat-wake-line}.*`,
@@ -55,6 +63,8 @@ Sent, queued, working with seconds, answer, failure and retry, «Новый от
 ## Second: the new look
 
 ### 5. Type and colour of «Разбор», one look (L)
+
+Issue #1649, approved.
 
 The token values of `system.md`, IBM Plex Sans, ADR 0017 that supersedes 0002 and 0012, and the end of the two looks.
 
@@ -68,6 +78,8 @@ The token values of `system.md`, IBM Plex Sans, ADR 0017 that supersedes 0002 an
 
 ### 6. The kit follows (M)
 
+Issue #1650, approved.
+
 Lists without cards, flat segmented control, left-aligned states, receipt with the drain line; new `skeleton` and `page-actions`.
 
 - **Files:** `shared/ui/src/lib/{list,segmented,tabs,state-block,receipt,toast,recommendation,callout,banner,count-badge,chip,chip-pill,sheet,menu}`, new
@@ -75,6 +87,8 @@ Lists without cards, flat segmented control, left-aligned states, receipt with t
 - **Done when:** each piece has stories for its states in both themes; no page shows a lone spinner where a skeleton belongs.
 
 ### 7. The top bar, «Ещё» and the project switcher (L)
+
+Issue #1651, approved.
 
 The sidebar goes; the phone bar gets five places; the switcher becomes a popover or a sheet with search.
 
@@ -87,16 +101,20 @@ The sidebar goes; the phone bar gets five places; the switcher becomes a popover
 
 ### 8. «Ждут вас»: one list (L)
 
+Issue #1652, approved.
+
 Questions of all projects, designs, actions, releases, setup alerts and the budget stop; views «Ждут», «К сведению», «Решено»; the project as
 a filter; answer, receipt, next.
 
 - **Files:** `pages/{needs-you,notices,decisions}`, `widgets/{question-list,answer-queue,notice-list,decision-log}`, `features/{answer-question,batch-approve,import-decisions,supersede-decision}`,
   `pages/project-space/src/lib/{questions-section.page.ts,project-space.routes.ts}`, `entities/{question,notice,push}`, `apps/console/src/app/app.routes.ts`, their e2e.
 - **Done when:** every address in the route table still opens its place with its query, push links included; the count is the same in the bar and in the list.
-- **To settle in grooming:** today an answer is sent at once. Undo needs either a held answer (lost if the tab closes) or a withdraw on the server.
-  Recommendation: send at the end of the undo time or when the page is left, whichever is first.
+- **Decided (owner, 2026-12-25, «да на оба»):** an answer is sent ten seconds after it was given, or when the console is closed if that is
+  sooner; «Отменить» until then. An answer that did not arrive leaves the question in the list. The server accepts each answer once.
 
 ### 9. «Дизайн»: the review queue replaces the canvas (L)
+
+Issue #1653, approved.
 
 List by group, one design at a time, «Было» and «Стало» in one box, «Рядом», approve, reject, comment, «Правка» on live screens.
 
