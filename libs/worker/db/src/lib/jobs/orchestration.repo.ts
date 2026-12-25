@@ -101,8 +101,39 @@ const runTakesChildren = (runId: string): JobInsertCondition => ({
  */
 export interface ChildItemsCheck {
   readonly items: readonly number[];
-  readonly pr: number | null;
+  readonly pr: ChildPrCheck | null;
 }
+
+/**
+ * The request's pull request as the console holds it (#1567): its number, the head branch of its `pull_requests` row
+ * (`null` without one) and the request's items that branch names (`branchNamesItem`). A head branch never changes for
+ * a pull request, so the names are judged before the batch; the row's state and head repository inside it.
+ */
+export interface ChildPrCheck {
+  readonly number: number;
+  readonly headRef: string | null;
+  readonly namedItems: readonly number[];
+}
+
+/** The placeholders of a `ChildPrCheck` in one statement. */
+interface ChildPrPlaceholders {
+  readonly number: string;
+  readonly headRef: string;
+  readonly namedItems: string;
+}
+
+const prPlaceholdersFrom = (first: number): ChildPrPlaceholders => ({
+  number: `?${String(first)}`,
+  headRef: `?${String(first + 1)}`,
+  namedItems: `?${String(first + 2)}`,
+});
+
+/** A `ChildPrCheck` bound in its placeholders' order; no head branch binds one no row has. */
+const prValuesOf = (pr: ChildPrCheck): (string | number)[] => [
+  pr.number,
+  pr.headRef ?? '',
+  JSON.stringify(pr.namedItems),
+];
 
 /** The first item of a children request that takes no child (#1567): nothing written. */
 export interface ChildItemRefused {
@@ -117,12 +148,18 @@ export interface ChildItemRefused {
  * Why item `item` of project `slug` takes no child, as a `ChildItemRefusal`, or `'ok'`: one SQL expression over the
  * given placeholders, so the insert guard and the refusal's diagnosis cannot judge an item differently.
  */
-function childItemVerdictSql(slug: string, item: string, pr: string | null): string {
+function childItemVerdictSql(slug: string, item: string, pr: ChildPrPlaceholders | null): string {
+  // With a pull request: linked to the item, open with its head in the project's own repository as the console's
+  // row last saw it (a webhook delivery or a sync), and its head branch naming the item.
   const prCase =
     pr === null
       ? `WHEN i.status = '${CHILD_REWORK_STATUS}' THEN 'rework-without-pr'`
       : `WHEN NOT EXISTS (SELECT 1 FROM item_events e WHERE e.item_id = i.id AND e.kind = 'pr-linked'
-          AND e.duplicate_of IS NULL AND json_extract(e.after, '$.number') = ${pr}) THEN 'pr-not-linked'`;
+          AND e.duplicate_of IS NULL AND json_extract(e.after, '$.number') = ${pr.number}) THEN 'pr-not-linked'
+      WHEN NOT EXISTS (SELECT 1 FROM pull_requests p WHERE p.project_slug = ${slug} AND p.number = ${pr.number}
+          AND p.state = 'open' AND p.head_fork = 0 AND p.head_ref = ${pr.headRef}) THEN 'pr-not-open'
+      WHEN NOT EXISTS (SELECT 1 FROM json_each(${pr.namedItems}) AS named WHERE named.value = i.number)
+        THEN 'pr-not-item'`;
   return `COALESCE((SELECT CASE
       WHEN i.closed_at IS NOT NULL THEN 'closed'
       WHEN i.approved_at IS NULL OR i.status NOT IN ('${CHILD_NEW_WORK_STATUS}', '${CHILD_REWORK_STATUS}') THEN 'status'
@@ -134,14 +171,14 @@ function childItemVerdictSql(slug: string, item: string, pr: string | null): str
 }
 
 /**
- * Every item of the request takes a child (#1567): placeholders items (a JSON array), then `pr` when there is one.
+ * Every item of the request takes a child (#1567): placeholders items (a JSON array), then the `ChildPrCheck`'s.
  * Judged once, on the batch's first insert, like `runChildrenFit`, so a status change that commits before the batch
  * refuses it and one after it finds the children already queued.
  */
 const childItemsFit = (check: ChildItemsCheck): JobInsertCondition => ({
   sql: (first) => `NOT EXISTS (SELECT 1 FROM json_each(?${String(first)}) AS asked
-    WHERE ${childItemVerdictSql('?3', 'asked.value', check.pr === null ? null : `?${String(first + 1)}`)} <> 'ok')`,
-  extra: check.pr === null ? [JSON.stringify(check.items)] : [JSON.stringify(check.items), check.pr],
+    WHERE ${childItemVerdictSql('?3', 'asked.value', check.pr === null ? null : prPlaceholdersFrom(first + 1))} <> 'ok')`,
+  extra: [JSON.stringify(check.items), ...(check.pr === null ? [] : prValuesOf(check.pr))],
 });
 
 /** Why a job ended without its runner's finish, as `result.reason` records it. */
@@ -672,14 +709,18 @@ export class OrchestrationRepo {
 
   /** The first item, in request order, that `childItemsFit` refuses now, or `null` when every one takes a child. */
   async childItemRefusalOf(projectSlug: string, check: ChildItemsCheck): Promise<ChildItemRefused | null> {
-    const verdict = childItemVerdictSql('?1', 'asked.value', check.pr === null ? null : '?3');
+    const verdict = childItemVerdictSql(
+      '?1',
+      'asked.value',
+      check.pr === null ? null : prPlaceholdersFrom(3),
+    );
     const { results } = await this.db
       .prepare(
         `SELECT asked.value AS item, ${verdict} AS verdict,
            (SELECT status FROM items WHERE project_slug = ?1 AND number = asked.value) AS status
          FROM json_each(?2) AS asked ORDER BY asked.key`,
       )
-      .bind(projectSlug, JSON.stringify(check.items), ...(check.pr === null ? [] : [check.pr]))
+      .bind(projectSlug, JSON.stringify(check.items), ...(check.pr === null ? [] : prValuesOf(check.pr)))
       .all<{ item: number; verdict: string; status: string | null }>();
     for (const row of results) {
       if (row.verdict === 'ok') {

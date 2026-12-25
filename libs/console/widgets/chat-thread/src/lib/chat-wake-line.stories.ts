@@ -53,6 +53,10 @@ export const BudgetStop: Story = {
 };
 /** The PM did not answer; Retry wakes it once more (S6). */
 export const NoAnswer: Story = { args: { status: chatStatusFixture({ wake: 'failed', pending: 1 }) } };
+/** The PM's calls got a sign-in page instead of the console (#1616). */
+export const ConsoleBlocked: Story = {
+  args: { status: chatStatusFixture({ wake: 'failed', failure: 'console-blocked', pending: 1 }) },
+};
 /** The team configuration has the PM switched off. */
 export const RoleDisabled: Story = {
   args: { status: chatStatusFixture({ wake: 'role-disabled', pending: 1 }) },

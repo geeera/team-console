@@ -48,6 +48,13 @@
     {{ 'ui.error.retry' | transloco }}
   </button>
 </p>
+} @case ('console-blocked') {
+<p class="wake__line wake__line--failed" role="status" data-testid="chat-console-blocked">
+  <span>{{ 'chat.consoleBlocked' | transloco }}</span>
+  <button tc-button size="sm" type="button" data-testid="chat-wake-retry" (click)="retry.emit()">
+    {{ 'ui.error.retry' | transloco }}
+  </button>
+</p>
 } @case ('wake-failed') {
 <p class="wake__line wake__line--failed" role="status" data-testid="chat-wake-failed">
   <span>{{ wakeFailureKey() ?? 'jobs.err.error' | transloco }}</span>
