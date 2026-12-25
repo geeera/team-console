@@ -229,6 +229,21 @@ describe('a stopped account starts nothing', () => {
   });
 });
 
+describe('the runner’s own path for a job’s calls', () => {
+  it('refuses a read of a stopped job with 401', async () => {
+    const { slug } = await seedTrackerProject();
+    const { runner, jobToken, jobId } = await seedClaimedJob(slug);
+    const door = jobProjectDoorPathOf(jobId, `${P}/${slug}/items`) ?? '';
+    expect((await sendAsJob(runner, jobToken, 'GET', door)).status).toBe(200);
+    await stopAccount(OWNER_ACCOUNT_ID)();
+    const response = await sendAsJob(runner, jobToken, 'GET', door);
+    expect({ status: response.status, slug: await slugOf(response) }).toEqual({
+      status: 401,
+      slug: 'job-token-invalid',
+    });
+  });
+});
+
 describe('a file’s link judges the job inside its own batch', () => {
   // The route reads the job's files again before it writes, so the stop has to land after that read.
   it.each(['a first link', 'a repeated link, which would add nothing'])('%s', async (which) => {
@@ -317,6 +332,11 @@ const WRITERS: Readonly<Record<string, () => Promise<Writer>>> = {
   'a step’s children': async () => {
     const project = await seedTrackerProject();
     await seedItem(project);
+    await env.DB.prepare(
+      `UPDATE items SET status = 'approved', approved_at = created_at WHERE project_slug = ?1`,
+    )
+      .bind(project.slug)
+      .run();
     const { children } = await runningStep(project.slug);
     return {
       write: () => children({ role: 'dev', items: [1] }),
