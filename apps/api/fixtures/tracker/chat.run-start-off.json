@@ -27,7 +27,7 @@
       "title": "Conflict",
       "status": 409,
       "instance": "request-id",
-      "detail": "The team’s state does not allow this now; nothing was written",
+      "detail": "Starting a run from the chat is switched off on this console; nothing was written",
       "reason": "start-off"
     }
   }

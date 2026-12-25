@@ -531,7 +531,12 @@ describe('on a stopped account', () => {
     await stopAccount(OWNER_ACCOUNT_ID)();
 
     const body = await sent(await say(project, 'продолжай'));
-    expect(body.action).toMatchObject({ kind: 'team.resume', state: 'executed' });
+    expect(body.action).toMatchObject({
+      kind: 'team.resume',
+      state: 'executed',
+      liftedPause: 'owner',
+      liftedWhileAccountStopped: true,
+    });
     expect((await teamOf(project.slug)).paused_at).toBeNull();
 
     expect((await sendAsRunner(runner, 'POST', '/api/v1/runner/jobs/claim', {})).status).toBe(204);
@@ -540,5 +545,89 @@ describe('on a stopped account', () => {
 
   it('offers no chat kind for the account’s stop or resume', () => {
     expect(CHAT_ACTION_KINDS.filter((kind) => kind.startsWith('account.'))).toEqual([]);
+  });
+});
+
+// What a resume lifted travels with its receipt (stored with the row), so a reload and a replay word it the same.
+describe('what a resume lifted', () => {
+  const seedPause = (slug: string, by: string, at = new Date().toISOString()) =>
+    env.DB.prepare(
+      `INSERT INTO team_state (project_slug, paused_at, paused_by, updated_at) VALUES (?1, ?2, ?3, ?2)
+       ON CONFLICT (project_slug) DO UPDATE SET paused_at = ?2, paused_by = ?3, updated_at = ?2`,
+    )
+      .bind(slug, at, by)
+      .run();
+
+  it('names the team’s own pause after failed runs, on the send, a reload and a replay', async () => {
+    const project = await seedTrackerProject();
+    await seedPause(project.slug, 'system:failure-streak');
+    const key = newKey().slice(0, 60);
+    const body = await sent(await say(project, 'возобнови', key));
+    expect(body.action).toMatchObject({
+      kind: 'team.resume',
+      state: 'executed',
+      liftedPause: 'failure-streak',
+    });
+    expect(body.action?.liftedWhileAccountStopped).toBeUndefined();
+    expect((await teamOf(project.slug)).paused_at).toBeNull();
+
+    const page = await send('GET', `${P}/${project.slug}/chat`);
+    const reloaded = (
+      (await page.json()) as { messages: { id: string; action?: ChatActionDto }[] }
+    ).messages.find((message) => message.id === body.message.id);
+    expect(reloaded?.action).toMatchObject({ liftedPause: 'failure-streak' });
+    const replay = await sent(await say(project, 'возобнови', key), 200);
+    expect(replay.action).toMatchObject({ id: body.action?.id, liftedPause: 'failure-streak' });
+  });
+
+  it('names the owner’s own pause', async () => {
+    const project = await seedTrackerProject();
+    expect((await pause(project.slug)).status).toBe(201);
+    const body = await sent(await say(project, 'продолжить'));
+    expect(body.action).toMatchObject({ kind: 'team.resume', liftedPause: 'owner' });
+  });
+
+  it('stores it on a PM card as it runs, and the card shows it once tapped', async () => {
+    const project = await seedTrackerProject();
+    const pausedAt = new Date().toISOString();
+    // The PM's turn is claimed first: a paused team hands out no job.
+    const turn = await seedChatTurn(project, 'продолжай');
+    await seedPause(project.slug, 'system:failure-streak', pausedAt);
+    const card = await proposed(
+      project,
+      turn,
+      actionBody(turn, { kind: 'team.resume', target: {}, binding: { pausedAt } }),
+    );
+    expect(card.liftedPause).toBeUndefined();
+    const response = await tap(project, card.id);
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await response.json()).toMatchObject({ state: 'executed', liftedPause: 'failure-streak' });
+  });
+
+  it('ends a resume card stale when the pause changed in between, lifting nothing', async () => {
+    const project = await seedTrackerProject();
+    const first = new Date(Date.now() - 60_000).toISOString();
+    const turn = await seedChatTurn(project, 'продолжай');
+    await seedPause(project.slug, 'owner', first);
+    const card = await proposed(
+      project,
+      turn,
+      actionBody(turn, { kind: 'team.resume', target: {}, binding: { pausedAt: first } }),
+    );
+    await seedPause(project.slug, 'system:failure-streak');
+    const response = await tap(project, card.id);
+    expect(response.status).toBe(409);
+    expect(await slugOf(response)).toBe('chat-action-stale');
+    expect((await teamOf(project.slug)).paused_by).toBe('system:failure-streak');
+  });
+
+  it('of two pauses sent together, one runs with one receipt and one audit row', async () => {
+    const project = await seedTrackerProject();
+    const [a, b] = await Promise.all([say(project, 'пауза'), say(project, 'приостанови')]);
+    const bodies = [await sent(a), await sent(b)];
+    expect(bodies.filter((body) => body.action?.state === 'executed')).toHaveLength(1);
+    expect(bodies.filter((body) => body.commandRefused?.reason === 'team-already-paused')).toHaveLength(1);
+    expect(await teamAudits(project.slug, 'team.paused')).toBe(1);
+    expect((await actionRows(project.slug)).filter((row) => row.state === 'executed')).toHaveLength(1);
   });
 });

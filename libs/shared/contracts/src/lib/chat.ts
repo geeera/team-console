@@ -236,6 +236,11 @@ export interface ChatStatusDto {
    * older API.
    */
   readonly pluginUpdate?: boolean;
+  /**
+   * The account's work is stopped (#1559): a word in the chat cannot bring the team back, so the thread does not offer
+   * one. Absent from an older API.
+   */
+  readonly accountStopped?: boolean;
 }
 
 export function isChatStatusDto(value: unknown): value is ChatStatusDto {
@@ -252,7 +257,8 @@ export function isChatStatusDto(value: unknown): value is ChatStatusDto {
     isNullable(value['pausedBy'], isChatTeamPauser) &&
     isNullable(value['latestMessageId'], isUlid) &&
     (value['actionsChangedAt'] === undefined || isNullable(value['actionsChangedAt'], isTimestamp)) &&
-    (value['pluginUpdate'] === undefined || typeof value['pluginUpdate'] === 'boolean')
+    (value['pluginUpdate'] === undefined || typeof value['pluginUpdate'] === 'boolean') &&
+    (value['accountStopped'] === undefined || typeof value['accountStopped'] === 'boolean')
   );
 }
 

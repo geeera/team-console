@@ -1,5 +1,8 @@
 import {
+  CHAT_COMMAND_WORDS,
+  CHAT_CONFIRM_WORDS,
   CHAT_NOTE_MAX_LENGTH,
+  CHAT_WORK_WORDS,
   chatActionConfirmPathOf,
   chatActionTierOf,
   chatCommandOf,
@@ -356,6 +359,12 @@ describe('the owner’s command words (d.9, slice 3)', () => {
     ['продолжай…', 'team.resume'],
     ['resume', 'team.resume'],
     ['\u200bпауза', 'team.pause'],
+    // The board's own words (Возобновить / Приостановить), so a paused team's owner hits one at once.
+    ['возобнови', 'team.resume'],
+    ['Возобновить', 'team.resume'],
+    ['продолжить.', 'team.resume'],
+    ['приостанови', 'team.pause'],
+    ['Приостановить!', 'team.pause'],
   ])('runs %j as %s', (body, kind) => {
     expect(chatCommandOf(body)?.kind).toBe(kind);
   });
@@ -371,8 +380,15 @@ describe('the owner’s command words (d.9, slice 3)', () => {
     'запускай команду',
     'запусти',
     'запустить',
-    'продолжить',
     'продолжай работу',
+    'не возобнови',
+    'возобнови?',
+    'возобнови завтра',
+    'возобновить работу',
+    'не приостанавливай',
+    'приостанови до завтра',
+    'приостановить?',
+    'продолжить позже',
     '«пауза»',
     '> пауза',
     'пауза\nстоп',
@@ -608,5 +624,22 @@ describe('isChatActionDto', () => {
     // A member it knows still has to have its type.
     expect(isChatActionDto({ ...dto, text: { title: 7 } })).toBe(false);
     expect(isChatActionDto({ ...dto, target: { item: 0 } })).toBe(false);
+  });
+});
+
+describe('the command words stay apart from every other word the chat judges', () => {
+  const words = Object.values(CHAT_COMMAND_WORDS).flat();
+
+  it('holds each word once, in one kind', () => {
+    expect(new Set(words).size).toBe(words.length);
+  });
+
+  it('shares no word with the confirm words or the work verbs', () => {
+    const others = new Set<string>([...CHAT_CONFIRM_WORDS, ...Object.values(CHAT_WORK_WORDS).flat()]);
+    expect(words.filter((word) => others.has(word))).toEqual([]);
+  });
+
+  it('is never a confirming body', () => {
+    expect(words.filter((word) => isChatConfirmBody(word))).toEqual([]);
   });
 });

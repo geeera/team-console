@@ -1,17 +1,20 @@
 import {
   type ChatActionBinding,
   type ChatCommandRefusal,
+  type ChatLiftedPause,
   type ChatRunKind,
   type RunnerAvailability,
 } from '@shared/contracts';
 import { problem, type WorkerContext } from '@worker/core';
 import {
   AccountStopsRepo,
+  FAILURE_STREAK_PAUSER,
   RunnersRepo,
   TeamStateRepo,
   chatActionRefusalOf,
   isChatCommandNotTaken,
   type BatchWrap,
+  type ChatResumeLift,
   type ChatRunEffectProof,
   type ProjectRow,
 } from '@worker/db';
@@ -41,6 +44,8 @@ export interface ChatRunState {
   readonly steps: number;
   readonly stoppingAt: string | null;
   readonly pausedAt: string | null;
+  /** Who paused, as `team_state.paused_by` holds it: matched against, never shown. */
+  readonly pausedBy: string | null;
   /** The month's budget holds the team, or a budget pause from an earlier month is still on. */
   readonly isBudgetStopped: boolean;
   readonly availability: RunnerAvailability;
@@ -68,6 +73,7 @@ export async function chatRunStateOf(
     steps: run.steps,
     stoppingAt: run.stoppingAt,
     pausedAt: state.pausedAt,
+    pausedBy: state.pausedAt === null ? null : state.pausedBy,
     isBudgetStopped: budgetStops.length > 0,
     availability,
     isAccountStopped: accountStop !== null,
@@ -128,12 +134,23 @@ export function isChatRunBindingCurrent(
 }
 
 /** 409 `chat-command-refused` with the reason: the card stays as it is, nothing was written. */
+/** Whose pause a resume lifts, from `team_state.paused_by`: the system's own causes by name, anyone else's as the owner's. */
+export function liftedPauseOf(pausedBy: string | null): ChatLiftedPause {
+  if (pausedBy === FAILURE_STREAK_PAUSER) {
+    return 'failure-streak';
+  }
+  return pausedBy !== null && pausedBy.startsWith('system:') ? 'other' : 'owner';
+}
+
 export const chatCommandRefused = (c: Context, reason: ChatCommandRefusal): Response =>
   problem(c, {
     type: 'chat-command-refused',
     title: 'Conflict',
     status: 409,
-    detail: 'The team’s state does not allow this now; nothing was written',
+    detail:
+      reason === 'start-off'
+        ? 'Starting a run from the chat is switched off on this console; nothing was written'
+        : 'The team’s state does not allow this now; nothing was written',
     extensions: { reason },
   });
 
@@ -155,7 +172,7 @@ export async function runChatRunKind(
   kind: ChatRunKind,
   state: ChatRunState,
   now: Date,
-  wrapOf: (proof: ChatRunEffectProof) => BatchWrap,
+  wrapOf: (proof: ChatRunEffectProof, lifted?: ChatResumeLift) => BatchWrap,
 ): Promise<ChatRunOutcome> {
   const at = now.toISOString();
   try {
@@ -207,7 +224,20 @@ export async function runChatRunKind(
         const write = kind === 'team.pause' ? 'pause' : 'resume';
         const proof: ChatRunEffectProof =
           write === 'pause' ? { kind: 'team-paused', at, by: pausedByOf(c) } : { kind: 'team-resumed', at };
-        if (!(await writeTeamState(c, project, write, { now: at, wrap: wrapOf(proof) }))) {
+        // A resume lifts exactly the pause judged, and the receipt keeps whose it was.
+        const lifted: ChatResumeLift | undefined =
+          write === 'resume' && state.pausedAt !== null
+            ? { pause: liftedPauseOf(state.pausedBy), accountStopped: state.isAccountStopped }
+            : undefined;
+        const options =
+          lifted === undefined || state.pausedAt === null
+            ? { now: at, wrap: wrapOf(proof) }
+            : {
+                now: at,
+                wrap: wrapOf(proof, lifted),
+                expectPause: { pausedAt: state.pausedAt, pausedBy: state.pausedBy },
+              };
+        if (!(await writeTeamState(c, project, write, options))) {
           return { kind: 'not-taken' };
         }
         await afterTeamStateWrite(c, project, write);

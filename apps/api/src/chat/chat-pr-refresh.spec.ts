@@ -1,10 +1,12 @@
 import { env } from 'cloudflare:test';
 import { TrackerProjectsRepo } from '@worker/db';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { MemoryReadCache, type ReadCache } from '@worker/github';
 import { ApiGitHub } from '../github';
 import { fetchApi } from '../testing/access-kit';
 import { localEnv } from '../testing/github-kit';
 import { cancelJobsInFlight } from '../testing/runner-kit';
+import { CHAT_PR_REFRESH_BUDGET } from './chat-pr-refresh';
 import { newKey } from '../testing/tracker-kit';
 
 // #1553: the owner's message that queues the PM's turn refreshes the open pull requests in the background, through
@@ -43,14 +45,19 @@ beforeEach(async () => {
   await cancelJobsInFlight();
   await env.DB.batch([
     env.DB.prepare('DELETE FROM pull_requests'),
+    // Each case starts with no live PM turn, so its send queues one.
+    env.DB.prepare(
+      `UPDATE jobs SET state = 'cancelled', finished_at = ?1, token_hash = NULL, lease_until = NULL
+       WHERE kind = 'chat' AND state = 'queued'`,
+    ).bind(new Date().toISOString()),
     env.DB.prepare('UPDATE projects SET installation_id = 1, cache_epoch = cache_epoch + 1'),
   ]);
 });
 
-const say = (slug: string, body = 'Как дела с CI?') =>
+const say = (slug: string, body = 'Как дела с CI?', github = new ApiGitHub()) =>
   fetchApi(`/api/v1/projects/${slug}/chat`, MOCK, {
     method: 'POST',
-    github: new ApiGitHub(),
+    github,
     headers: { 'Sec-Fetch-Site': 'same-origin', 'Content-Type': 'application/json' },
     body: JSON.stringify({ body, clientKey: newKey().slice(0, 60) }),
   });
@@ -88,5 +95,24 @@ describe('the pull request refresh on a chat send', () => {
   it('never fails the send when the sync fails, writing nothing', async () => {
     expect((await say(foreign)).status).toBe(201);
     expect(await rowsOf(foreign)).toEqual([]);
+  });
+
+  it('never answers an owner’s full sync with its own smaller read (its own cache key)', async () => {
+    const keys: string[] = [];
+    const inner = new MemoryReadCache();
+    const readCache: ReadCache = {
+      getOrFill: (key, ttlSeconds, fill) => {
+        keys.push(key);
+        return inner.getOrFill(key, ttlSeconds, fill);
+      },
+    };
+    const github = new ApiGitHub({ readCache });
+    expect((await say(own, 'Как дела с CI?', github)).status).toBe(201);
+    const full = await fetchApi(`/api/v1/projects/${own}/prs?fresh=1`, MOCK, { github });
+    expect(full.status).toBe(200);
+    const syncs = keys.filter((key) => key.includes('pull-requests-sync'));
+    expect(syncs).toHaveLength(2);
+    expect(new Set(syncs).size).toBe(2);
+    expect(syncs[0]).toContain(`pull-requests-sync-${String(CHAT_PR_REFRESH_BUDGET)}`);
   });
 });

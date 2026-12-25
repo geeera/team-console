@@ -32,6 +32,7 @@ import {
   isTeamStatePaused,
   snoozeOf,
   type BatchWrap,
+  type ExpectedPause,
   type NewAuditEvent,
   type OwnWrite,
   type OwnWriteKind,
@@ -90,6 +91,8 @@ export interface TeamStateWriteOptions {
   readonly now?: string;
   /** Statements in the same batch (#1553 slice 3: the owner's chat message and its receipt). */
   readonly wrap?: BatchWrap;
+  /** A resume from the chat lifts only this pause, judged in the write itself (#1553 slice 3). */
+  readonly expectPause?: ExpectedPause;
 }
 
 /** The `paused_by` a pause by this request records: the identity's audit actor. */
@@ -139,7 +142,7 @@ export async function writeTeamState(
     });
     return outcome.resumed || outcome.waivedMonth !== null;
   }
-  return repo.resume(project.slug, now, audit, options.wrap);
+  return repo.resume(project.slug, now, audit, options.wrap, options.expectPause);
 }
 
 /** What follows a pause or resume that took: the cached team reads, and a resume's wake of a held console run. */

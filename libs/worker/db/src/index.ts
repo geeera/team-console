@@ -270,6 +270,7 @@ export {
 } from './lib/jobs/team-state.repo';
 export type {
   BudgetStopRecord,
+  ExpectedPause,
   OrchestrationLastRunRecord,
   OrchestrationRunRecord,
   TeamStateRecord,
@@ -319,6 +320,7 @@ export {
   chatActionTargetText,
   isChatCommandNotTaken,
   type ChatActionExecution,
+  type ChatResumeLift,
   type ChatRunEffectProof,
   type NewChatCommand,
   type ChatActionRecord,

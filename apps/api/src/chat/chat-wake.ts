@@ -13,6 +13,7 @@ import {
 } from '@shared/contracts';
 import { errorFieldsOf, newUlid, type Logger } from '@worker/core';
 import {
+  AccountStopsRepo,
   ChatActionsRepo,
   ChatMessagesRepo,
   FAILURE_STREAK_PAUSER,
@@ -102,7 +103,12 @@ export function chatStatusOf(input: ChatStatusInput): ChatStatusDto {
 }
 
 /** Reads what `chatStatusOf` needs; the newest `chat` job is the live one when there is one (one per project). */
-export async function readChatStatus(db: D1Database, slug: string, now: Date): Promise<ChatStatusDto> {
+export async function readChatStatus(
+  db: D1Database,
+  project: { readonly slug: string; readonly account_id: string },
+  now: Date,
+): Promise<ChatStatusDto> {
+  const slug = project.slug;
   const chat = new ChatMessagesRepo(db);
   const [
     pending,
@@ -114,6 +120,7 @@ export async function readChatStatus(db: D1Database, slug: string, now: Date): P
     team,
     actionsChangedAt,
     chatAct,
+    accountStop,
   ] = await Promise.all([
     chat.pendingCountOf(slug),
     chat.oldestPendingAtOf(slug),
@@ -124,6 +131,7 @@ export async function readChatStatus(db: D1Database, slug: string, now: Date): P
     new TeamStateRepo(db).get(slug),
     new ChatActionsRepo(db).latestChangeOf(slug),
     chat.chatActNoticeOf(slug),
+    new AccountStopsRepo(db).openOf(project.account_id),
   ]);
   const status = chatStatusOf({
     pending,
@@ -140,6 +148,7 @@ export async function readChatStatus(db: D1Database, slug: string, now: Date): P
     ...status,
     actionsChangedAt,
     pluginUpdate: (CHAT_ACT_PLUGIN_UPDATE_REASONS as readonly (string | null)[]).includes(chatAct),
+    accountStopped: accountStop !== null,
   };
 }
 

@@ -148,7 +148,8 @@ export function syncPullRequests(
     environment: env.ENVIRONMENT,
     slug: project.slug,
     epoch: project.cache_epoch,
-    type: 'pull-requests-sync',
+    // A smaller budget may leave rows unread: its outcome is never the answer to a full sync (`?fresh=1`).
+    type: budget === PULL_REQUEST_SYNC_BUDGET ? 'pull-requests-sync' : `pull-requests-sync-${String(budget)}`,
   });
   return cachedRead(github, key, SYNC_TTL_SECONDS, async () => {
     const adapter = await adapterFor(github, env, repo, budget);

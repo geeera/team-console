@@ -89,7 +89,7 @@ export async function sendChatCommand(
     via: 'word',
     matchedWord: command.word,
   });
-  const outcome = await runChatRunKind(c, github, row, command.kind, state, now, (proof) => ({
+  const outcome = await runChatRunKind(c, github, row, command.kind, state, now, (proof, lifted) => ({
     before: [messages.ownerStatement(message), auditEventStatement(c.env.DB, messageAudit)],
     after: actions.commandStatements(
       {
@@ -103,6 +103,7 @@ export async function sendChatCommand(
         confirmedByUserId: confirmerOf(c),
         at: message.at,
         proof,
+        ...(lifted === undefined ? {} : { lifted }),
       },
       [executedAudit],
     ),
@@ -115,7 +116,10 @@ export async function sendChatCommand(
         return { kind: 'replay' };
       }
       const now2 = await chatRunStateOf(c.env.DB, row, new Date());
-      return refusedWith(chatRunRefusalOf(command.kind, row, now2) ?? FALLBACK_REASON[command.kind]);
+      const fresh = chatRunRefusalOf(command.kind, row, now2);
+      // Still paused, but not by the pause judged: the owner saw another one, so nothing is lifted.
+      const changed = command.kind === 'team.resume' && now2.pausedAt !== null ? 'pause-changed' : null;
+      return refusedWith(fresh ?? changed ?? FALLBACK_REASON[command.kind]);
     }
     case 'done':
       break;

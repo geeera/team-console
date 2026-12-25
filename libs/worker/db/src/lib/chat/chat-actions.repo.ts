@@ -5,6 +5,7 @@ import {
   type ChatActionState,
   type ChatActionTarget,
   type ChatActionText,
+  type ChatLiftedPause,
 } from '@shared/contracts';
 import { auditEventStatement, auditedWrite, type NewAuditEvent } from '../accounts/audit.repo';
 import { isConstraintError } from '../tracker/constraint-error';
@@ -38,6 +39,15 @@ export interface ChatActionRecord {
   readonly confirmedAt: string | null;
   readonly endedAt: string | null;
   readonly changedAt: string;
+  /** An executed `team.resume`: whose pause it lifted, and whether the account's work stayed stopped (0077). */
+  readonly liftedPause: ChatLiftedPause | null;
+  readonly liftedWhileAccountStopped: boolean;
+}
+
+/** What a resume lifts, judged by the request and stored with its receipt as it runs. */
+export interface ChatResumeLift {
+  readonly pause: ChatLiftedPause;
+  readonly accountStopped: boolean;
 }
 
 export interface NewChatAction {
@@ -80,12 +90,17 @@ export interface ChatActionExecution {
   readonly requireMessageId: string | null;
   /** A run or team kind's effect, which must have taken in the same batch for the transition to happen. */
   readonly proof?: ChatRunEffectProof;
+  /** A `team.resume`'s lift, stored as the row runs. */
+  readonly lifted?: ChatResumeLift;
 }
 
 /**
  * What a run or team effect leaves behind when it took (#1553 slice 3), read in the same batch right after it: the
  * run's first step, the stopping mark with this request's time, the pause with this request's time and actor, or the
- * resume's `updated_at`. Each names this request's own values, so another request's effect never proves this one's.
+ * resume's `updated_at`. Each names this request's own values, so another request's effect never proves this one's. A
+ * pause and a resume are also tied to their own write: their last statement is the audit row written only when the
+ * write changed a row, and the receipt's statement follows it directly, so `changes()` is that row's count; two
+ * requests at the same instant cannot both prove one write.
  */
 export type ChatRunEffectProof =
   | { readonly kind: 'run-started'; readonly stepId: string }
@@ -114,13 +129,13 @@ function proofSqlOf(
       };
     case 'team-paused':
       return {
-        sql: `EXISTS (SELECT 1 FROM team_state WHERE project_slug = ${p(0)} AND paused_at = ${p(1)}
+        sql: `changes() = 1 AND EXISTS (SELECT 1 FROM team_state WHERE project_slug = ${p(0)} AND paused_at = ${p(1)}
           AND paused_by = ${p(2)})`,
         params: [projectSlug, proof.at, proof.by],
       };
     case 'team-resumed':
       return {
-        sql: `EXISTS (SELECT 1 FROM team_state WHERE project_slug = ${p(0)} AND paused_at IS NULL
+        sql: `changes() = 1 AND EXISTS (SELECT 1 FROM team_state WHERE project_slug = ${p(0)} AND paused_at IS NULL
           AND updated_at = ${p(1)})`,
         params: [projectSlug, proof.at],
       };
@@ -139,6 +154,8 @@ export interface NewChatCommand {
   readonly confirmedByUserId: string;
   readonly at: string;
   readonly proof: ChatRunEffectProof;
+  /** A `team.resume`'s lift, stored on the row. */
+  readonly lifted?: ChatResumeLift;
 }
 
 /** Which trigger refused a batch, for the route's answer; `null` when it was none of the chat action guards. */
@@ -167,11 +184,13 @@ interface ChatActionRow {
   confirmed_at: string | null;
   ended_at: string | null;
   changed_at: string;
+  lifted_pause: ChatLiftedPause | null;
+  lifted_while_account_stopped: number | null;
 }
 
 const COLUMNS = `id, account_id, project_slug, job_id, message_id, authorised_by_message_id, kind, target, binding,
   change, text, matched_word, state, confirmed_by_message_id, confirmed_by_user_id, result_item_number, client_key,
-  created_at, confirmed_at, ended_at, changed_at`;
+  created_at, confirmed_at, ended_at, changed_at, lifted_pause, lifted_while_account_stopped`;
 
 function objectOf<T>(json: string): T {
   return JSON.parse(json) as T;
@@ -200,6 +219,8 @@ function toRecord(row: ChatActionRow): ChatActionRecord {
     confirmedAt: row.confirmed_at,
     endedAt: row.ended_at,
     changedAt: row.changed_at,
+    liftedPause: row.lifted_pause,
+    liftedWhileAccountStopped: row.lifted_while_account_stopped === 1,
   };
 }
 
@@ -279,17 +300,18 @@ export class ChatActionsRepo {
    * re-reads to answer. Its audit rows follow only when it was written.
    */
   commandStatements(command: NewChatCommand, audits: readonly NewAuditEvent[]): D1PreparedStatement[] {
-    const proof = proofSqlOf(command.projectSlug, command.proof, 10);
+    const proof = proofSqlOf(command.projectSlug, command.proof, 12);
     return [
       this.db
         .prepare(
           `INSERT INTO chat_actions (id, account_id, project_slug, job_id, message_id, authorised_by_message_id, kind,
              target, binding, change, text, matched_word, state, confirmed_by_message_id, confirmed_by_user_id,
-             result_item_number, client_key, created_at, confirmed_at, ended_at, changed_at)
+             result_item_number, client_key, created_at, confirmed_at, ended_at, changed_at, lifted_pause,
+             lifted_while_account_stopped)
            SELECT ?1, ?2, ?3, NULL, ?4, ?4, ?5, '{}', ?6, '{}', NULL, ?7,
              CASE WHEN EXISTS (SELECT 1 FROM chat_messages WHERE id = ?4 AND project_slug = ?3 AND author_kind = 'owner')
                AND ${proof.sql} THEN 'executed' ELSE NULL END,
-             ?4, ?8, NULL, NULL, ?9, NULL, ?9, ?9`,
+             ?4, ?8, NULL, NULL, ?9, NULL, ?9, ?9, ?10, ?11`,
         )
         .bind(
           command.id,
@@ -301,6 +323,8 @@ export class ChatActionsRepo {
           command.matchedWord,
           command.confirmedByUserId,
           command.at,
+          command.lifted?.pause ?? null,
+          command.lifted?.accountStopped === true ? 1 : null,
           ...proof.params,
         ),
       ...audits.map((audit) =>
@@ -344,7 +368,7 @@ export class ChatActionsRepo {
    */
   executeStatement(execution: ChatActionExecution): D1PreparedStatement {
     const proof =
-      execution.proof === undefined ? null : proofSqlOf(execution.projectSlug, execution.proof, 12);
+      execution.proof === undefined ? null : proofSqlOf(execution.projectSlug, execution.proof, 14);
     return this.db
       .prepare(
         `UPDATE chat_actions SET
@@ -354,7 +378,9 @@ export class ChatActionsRepo {
              ${proof === null ? '' : `AND ${proof.sql}`}
              THEN 'executed' ELSE NULL END,
            confirmed_by_message_id = ?4, confirmed_by_user_id = ?5, result_item_number = ?6,
-           confirmed_at = ?11, ended_at = ?11, changed_at = ?11
+           confirmed_at = ?11, ended_at = ?11, changed_at = ?11,
+           lifted_pause = COALESCE(?12, lifted_pause),
+           lifted_while_account_stopped = COALESCE(?13, lifted_while_account_stopped)
          WHERE id = ?1 AND project_slug = ?2`,
       )
       .bind(
@@ -369,6 +395,8 @@ export class ChatActionsRepo {
         execution.itemVersion?.number ?? null,
         execution.requireMessageId,
         execution.at,
+        execution.lifted?.pause ?? null,
+        execution.lifted?.accountStopped === true ? 1 : null,
         ...(proof?.params ?? []),
       );
   }

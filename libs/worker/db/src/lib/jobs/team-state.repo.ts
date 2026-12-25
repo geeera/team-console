@@ -57,6 +57,12 @@ export interface OrchestrationLastRunRecord {
 }
 
 /** Who paused on the failure streak, as `paused_by` records it. */
+/** The pause a conditional resume expects to lift: exactly this one, still in force. */
+export interface ExpectedPause {
+  readonly pausedAt: string;
+  readonly pausedBy: string | null;
+}
+
 export const FAILURE_STREAK_PAUSER = 'system:failure-streak';
 
 /**
@@ -242,8 +248,9 @@ export class TeamStateRepo {
     now: string,
     audit: NewAuditEvent,
     wrap: BatchWrap = NO_WRAP,
+    expect?: ExpectedPause,
   ): Promise<boolean> {
-    const [write] = await batchWrapped(this.db, this.resumeStatements(projectSlug, now, audit), wrap);
+    const [write] = await batchWrapped(this.db, this.resumeStatements(projectSlug, now, audit, expect), wrap);
     return (write?.meta.changes ?? 0) === 1;
   }
 
@@ -285,15 +292,21 @@ export class TeamStateRepo {
     projectSlug: string,
     now: string,
     audit: NewAuditEvent,
+    expect?: ExpectedPause,
   ): readonly D1PreparedStatement[] {
+    // A resume from the chat lifts only the pause it judged, and never a budget pause (#1553 slice 3).
+    const expected =
+      expect === undefined
+        ? ''
+        : ` AND paused_at = ?3 AND paused_by IS ?4 AND paused_by IS NOT '${BUDGET_PAUSER}'`;
     return auditedWrite(
       this.db,
       this.db
         .prepare(
           `UPDATE team_state SET paused_at = NULL, paused_by = NULL, failed_streak = 0, updated_at = ?2
-           WHERE project_slug = ?1 AND paused_at IS NOT NULL`,
+           WHERE project_slug = ?1 AND paused_at IS NOT NULL${expected}`,
         )
-        .bind(projectSlug, now),
+        .bind(projectSlug, now, ...(expect === undefined ? [] : [expect.pausedAt, expect.pausedBy])),
       audit,
     );
   }

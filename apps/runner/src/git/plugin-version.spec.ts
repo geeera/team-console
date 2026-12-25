@@ -139,6 +139,15 @@ describe('the chat act version check', () => {
     expect(await decide(await prepare())).toEqual({ allowed: false, reason: 'not-regular-files' });
   });
 
+  it('takes only the skill’s exact path for the skill, not a file of that name inside the plugin', async () => {
+    const lookalike = join(fixture.repo, '.claude', 'product-team', '.claude', 'skills', 'pm-chat');
+    await mkdir(lookalike, { recursive: true });
+    await writeFile(join(lookalike, 'SKILL.md'), 'v1\n');
+    fixtureGit(['rm', '-q', SKILL], fixture.repo);
+    await commitPlugin({}, 'lookalike only');
+    expect(await decide(await prepare())).toEqual({ allowed: false, reason: 'not-regular-files' });
+  });
+
   it('never gets as far as the check for a commit without the plugin tree: the launch is refused first', async () => {
     fixtureGit(['rm', '-r', '-q', '.claude/product-team'], fixture.repo);
     fixtureGit(['commit', '-q', '-m', 'no plugin'], fixture.repo);

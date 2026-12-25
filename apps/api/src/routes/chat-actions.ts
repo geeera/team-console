@@ -758,7 +758,7 @@ async function runRunConfirmation(
   const actions = new ChatActionsRepo(c.env.DB);
   const messages = new ChatMessagesRepo(c.env.DB);
   const confirmingMessage = confirmation.message?.id ?? null;
-  const outcome = await runChatRunKind(c, github, row, kind, state, now, (proof) => ({
+  const outcome = await runChatRunKind(c, github, row, kind, state, now, (proof, lifted) => ({
     before: [
       ...(confirmation.message === null ? [] : [messages.ownerStatement(confirmation.message)]),
       ...(confirmation.messageAudit === null
@@ -777,6 +777,7 @@ async function runRunConfirmation(
         itemVersion: null,
         requireMessageId: confirmingMessage,
         proof,
+        ...(lifted === undefined ? {} : { lifted }),
       }),
       ...confirmationAudits(c, confirmation, at, null).map((audit) => auditEventStatement(c.env.DB, audit)),
     ],

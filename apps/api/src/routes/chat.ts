@@ -167,7 +167,7 @@ export function createChatRoutes(
     })
     .get('/:slug/chat/status', trackerAccess(`GET ${P}/chat/status`), async (c) => {
       c.header('Cache-Control', 'no-store');
-      return c.json(await readChatStatus(c.env.DB, trackerProjectOfContext(c).slug, new Date()));
+      return c.json(await readChatStatus(c.env.DB, trackerProjectOfContext(c), new Date()));
     })
     .get('/:slug/chat/unanswered', trackerAccess(`GET ${P}/chat/unanswered`), async (c) => {
       const unanswered = await new ChatMessagesRepo(c.env.DB).unansweredOf(trackerProjectOfContext(c).slug);
@@ -246,7 +246,7 @@ async function sendMessage(c: Context, github: ApiGitHub): Promise<Response> {
     const confirmed = await confirmedActionOf(c, earlier.id);
     return replayed(c, {
       message: dtoOf(earlier),
-      status: await readChatStatus(c.env.DB, row.slug, new Date()),
+      status: await readChatStatus(c.env.DB, row, new Date()),
       ...(confirmed === null ? {} : { action: confirmed }),
     } satisfies ChatSendDto);
   }
@@ -286,7 +286,7 @@ async function sendMessage(c: Context, github: ApiGitHub): Promise<Response> {
     // A concurrent send of the same key won the INSERT.
     return replayed(c, {
       message: dtoOf(outcome.message),
-      status: await readChatStatus(c.env.DB, row.slug, new Date()),
+      status: await readChatStatus(c.env.DB, row, new Date()),
     } satisfies ChatSendDto);
   }
   c.get('logger').info('chat message sent', { slug: row.slug, messageId: id });
@@ -300,7 +300,7 @@ async function sendMessage(c: Context, github: ApiGitHub): Promise<Response> {
   return c.json(
     {
       message: dtoOf(outcome.message),
-      status: await readChatStatus(c.env.DB, row.slug, new Date()),
+      status: await readChatStatus(c.env.DB, row, new Date()),
     } satisfies ChatSendDto,
     201,
   );
@@ -327,7 +327,7 @@ async function sendConfirmation(
     const confirmed = await confirmedActionOf(c, earlier.id);
     return replayed(c, {
       message: dtoOf(earlier),
-      status: await readChatStatus(c.env.DB, row.slug, new Date()),
+      status: await readChatStatus(c.env.DB, row, new Date()),
       ...(confirmed === null ? {} : { action: confirmed }),
     } satisfies ChatSendDto);
   }
@@ -349,7 +349,7 @@ async function sendConfirmation(
   return c.json(
     {
       message: dtoOf(outcome.message),
-      status: await readChatStatus(c.env.DB, row.slug, new Date()),
+      status: await readChatStatus(c.env.DB, row, new Date()),
       action: outcome.action,
     } satisfies ChatSendDto,
     201,
@@ -377,7 +377,7 @@ async function sendCommand(
     const ran = await confirmedActionOf(c, earlier.id);
     return replayed(c, {
       message: dtoOf(earlier),
-      status: await readChatStatus(c.env.DB, row.slug, new Date()),
+      status: await readChatStatus(c.env.DB, row, new Date()),
       ...(ran === null ? {} : { action: ran }),
     } satisfies ChatSendDto);
   }
@@ -392,7 +392,7 @@ async function sendCommand(
       error: errorFieldsOf(error),
     });
   }
-  const status = await readChatStatus(c.env.DB, row.slug, new Date());
+  const status = await readChatStatus(c.env.DB, row, new Date());
   return c.json(
     outcome.kind === 'executed'
       ? ({
@@ -411,7 +411,7 @@ async function sendCommand(
 
 async function wake(c: Context, github: ApiGitHub): Promise<Response> {
   const row = trackerProjectOfContext(c);
-  const status = await readChatStatus(c.env.DB, row.slug, new Date());
+  const status = await readChatStatus(c.env.DB, row, new Date());
   if (status.pending === 0) {
     return problem(c, {
       type: 'chat-nothing-pending',
@@ -448,7 +448,7 @@ async function wake(c: Context, github: ApiGitHub): Promise<Response> {
       extensions: { role: 'pm' },
     });
   }
-  return c.json(await readChatStatus(c.env.DB, row.slug, new Date()));
+  return c.json(await readChatStatus(c.env.DB, row, new Date()));
 }
 
 async function reply(c: Context, pushOptions: NoticePushOptions): Promise<Response> {

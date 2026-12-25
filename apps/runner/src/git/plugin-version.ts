@@ -106,7 +106,11 @@ async function treeEntriesOf(
   return listing.split('\0').filter((entry) => entry !== '');
 }
 
-const isSkillEntry = (entry: string, skillPath: string): boolean => entry.endsWith(`\t${skillPath}`);
+/** Whether a `ls-tree` entry is exactly the skill: its whole path, everything after the first tab. */
+const isSkillEntry = (entry: string, skillPath: string): boolean => {
+  const tab = entry.indexOf('\t');
+  return tab !== -1 && entry.slice(tab + 1) === skillPath;
+};
 
 /** Whether the copy's commit holds the plugin tree and the skill, as regular files only. */
 async function holdsRegularFilesOnly({

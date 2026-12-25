@@ -15,6 +15,7 @@ import {
   type NewChatAction,
   type NewChatCommand,
 } from './chat-actions.repo';
+import { TeamStateRepo } from '../jobs/team-state.repo';
 import { ChatMessagesRepo } from './chat-messages.repo';
 
 // #1553 (migration 0072): the schema half of the chat action rules. Every guard here is a trigger or an index, so a
@@ -511,6 +512,9 @@ describe('chat_actions (migration 0072)', () => {
         'id',
         'job_id',
         'kind',
+        // 0077: set once, as a `team.resume` row runs (`the owner’s command row` below).
+        'lifted_pause',
+        'lifted_while_account_stopped',
         'matched_word',
         'message_id',
         'project_slug',
@@ -556,6 +560,16 @@ describe('chat_actions (migration 0072)', () => {
       proof: { kind: 'team-paused', at: pauseAt, by: 'owner' },
       ...overrides,
     });
+    /** The resume as the team-state repo writes it: the write, then its audit row only when it changed a row. */
+    const auditedResume = (slug: string): D1PreparedStatement[] => [
+      env.DB.prepare(
+        `UPDATE team_state SET paused_at = NULL, paused_by = NULL, updated_at = ?2 WHERE project_slug = ?1`,
+      ).bind(slug, pauseAt),
+      env.DB.prepare(
+        `INSERT INTO audit_events (account_id, at, actor_kind, actor, kind, target, details)
+         SELECT ?1, ?2, 'user', 'owner', 'team.resumed', ?3, '{}' WHERE changes() = 1`,
+      ).bind(OWNER_ACCOUNT_ID, pauseAt, slug),
+    ];
     const pause = (slug: string, by = 'owner'): D1PreparedStatement =>
       env.DB.prepare(
         `INSERT INTO team_state (project_slug, paused_at, paused_by, updated_at) VALUES (?1, ?2, ?3, ?2)
@@ -619,6 +633,94 @@ describe('chat_actions (migration 0072)', () => {
         actions.commandStatements(command(slug, message, { proof }), []),
       ).catch((error: unknown) => error);
       expect(isChatCommandNotTaken(failure)).toBe(true);
+    });
+
+    it('ties the receipt to its own write: of two pauses at the same instant, one runs', async () => {
+      const { slug } = await seedTrackerProject();
+      const team = new TeamStateRepo(env.DB);
+      const attempt = async (): Promise<unknown> => {
+        const message = await ownerMessage(slug, pauseAt, 'пауза');
+        const row = command(slug, message);
+        return team
+          .pause(slug, 'owner', pauseAt, audit('team.paused', slug), {
+            before: [],
+            after: actions.commandStatements(row, [audit('chat.action-executed', row.id)]),
+          })
+          .catch((error: unknown) => error);
+      };
+      expect(await attempt()).toBe(true);
+      expect(isChatCommandNotTaken(await attempt())).toBe(true);
+      const counts = await env.DB.prepare(
+        `SELECT (SELECT count(*) FROM chat_actions WHERE project_slug = ?1 AND state = 'executed') AS receipts,
+                (SELECT count(*) FROM audit_events WHERE target = ?1 AND kind = 'team.paused') AS pauses`,
+      )
+        .bind(slug)
+        .first<{ receipts: number; pauses: number }>();
+      expect(counts).toEqual({ receipts: 1, pauses: 1 });
+    });
+
+    it('lifts only the pause a chat resume judged, and never a budget pause, in the write itself', async () => {
+      const { slug } = await seedTrackerProject();
+      const team = new TeamStateRepo(env.DB);
+      const resumeAudit = audit('team.resumed', slug);
+      await env.DB.batch([pause(slug, 'system:failure-streak')]);
+      // Another pause than the one judged: nothing is lifted.
+      expect(
+        await team.resume(slug, after(3), resumeAudit, undefined, { pausedAt: AT, pausedBy: 'owner' }),
+      ).toBe(false);
+      expect(
+        await team.resume(slug, after(3), resumeAudit, undefined, { pausedAt: pauseAt, pausedBy: 'owner' }),
+      ).toBe(false);
+      expect((await team.get(slug)).pausedBy).toBe('system:failure-streak');
+      await env.DB.batch([pause(slug, 'system:budget')]);
+      expect(
+        await team.resume(slug, after(3), resumeAudit, undefined, {
+          pausedAt: pauseAt,
+          pausedBy: 'system:budget',
+        }),
+      ).toBe(false);
+      await env.DB.batch([pause(slug, 'owner')]);
+      expect(
+        await team.resume(slug, after(3), resumeAudit, undefined, { pausedAt: pauseAt, pausedBy: 'owner' }),
+      ).toBe(true);
+      expect((await team.get(slug)).pausedAt).toBeNull();
+    });
+
+    it('stores what a resume lifted with its receipt, and only there', async () => {
+      const { slug } = await seedTrackerProject();
+      const message = await ownerMessage(slug, pauseAt, 'продолжай');
+      const row = command(slug, message, {
+        kind: 'team.resume',
+        binding: { pausedAt: pauseAt },
+        matchedWord: 'продолжай',
+        proof: { kind: 'team-resumed', at: pauseAt },
+        lifted: { pause: 'failure-streak', accountStopped: true },
+      });
+      await env.DB.batch([
+        pause(slug, 'system:failure-streak'),
+        ...auditedResume(slug),
+        ...actions.commandStatements(row, []),
+      ]);
+      expect(await actions.find(slug, row.id)).toMatchObject({
+        state: 'executed',
+        liftedPause: 'failure-streak',
+        liftedWhileAccountStopped: true,
+      });
+      // Never on a pause, and never moved afterwards.
+      const pauseMessage = await ownerMessage(slug, pauseAt, 'пауза');
+      const onPause = await env.DB.batch([
+        pause(slug),
+        ...actions.commandStatements(
+          command(slug, pauseMessage, { lifted: { pause: 'owner', accountStopped: false } }),
+          [],
+        ),
+      ]).catch((error: unknown) => error);
+      expect(onPause).toBeInstanceOf(Error);
+      const moved = await env.DB.prepare(`UPDATE chat_actions SET lifted_pause = 'owner' WHERE id = ?1`)
+        .bind(row.id)
+        .run()
+        .catch((error: unknown) => error);
+      expect(chatActionRefusalOf(moved)).toBe('state');
     });
 
     it('confirms a proposed run card only with its effect', async () => {

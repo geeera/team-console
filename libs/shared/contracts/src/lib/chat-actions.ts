@@ -413,8 +413,9 @@ export function workWordOf(
 export const CHAT_COMMAND_WORDS: Readonly<Record<ChatRunKind, readonly string[]>> = {
   'run.start': ['запускай', 'старт', 'start'],
   'run.stop': ['стоп', 'stop'],
-  'team.pause': ['пауза', 'pause'],
-  'team.resume': ['продолжай', 'resume'],
+  // The board's own words count too («Возобновить», «Приостановить»), so a paused team's owner hits one at once.
+  'team.pause': ['пауза', 'pause', 'приостанови', 'приостановить'],
+  'team.resume': ['продолжай', 'продолжить', 'возобнови', 'возобновить', 'resume'],
 };
 
 export interface ChatCommand {
@@ -461,6 +462,8 @@ export const CHAT_COMMAND_REFUSALS = [
   'access-source-hosted',
   'job-exists',
   'budget-stop',
+  // The pause changed between the judgement and the write: the one the owner saw is not the one in force.
+  'pause-changed',
   // The account's work is stopped (#1559); only the console resumes it.
   'account-stopped',
 ] as const;
@@ -767,6 +770,15 @@ export interface ChatActionLinkDto {
 }
 
 /** One action as the console and the `chat` job read it. */
+/**
+ * Whose pause a resume from the chat lifted (#1553 slice 3), stored with its receipt: the owner's (or anyone's who is not
+ * the system), the team's own after a failure streak, or another system pause. A budget pause is never lifted here.
+ */
+export const CHAT_LIFTED_PAUSES = ['owner', 'failure-streak', 'other'] as const;
+export type ChatLiftedPause = (typeof CHAT_LIFTED_PAUSES)[number];
+export const isChatLiftedPause = (value: unknown): value is ChatLiftedPause =>
+  (CHAT_LIFTED_PAUSES as readonly unknown[]).includes(value);
+
 export interface ChatActionDto {
   readonly id: string;
   readonly kind: string;
@@ -790,6 +802,10 @@ export interface ChatActionDto {
   readonly endedAt: string | null;
   /** Moves on every stored transition: what `GET …/chat/actions?changedSince=` pages by. */
   readonly changedAt: string;
+  /** An executed `team.resume`: whose pause it lifted. Absent otherwise and from an older API. */
+  readonly liftedPause?: ChatLiftedPause;
+  /** An executed `team.resume` that lifted the pause while the account's work stayed stopped (#1559). */
+  readonly liftedWhileAccountStopped?: true;
 }
 
 /** `GET …/chat/actions`: oldest change first; `latestChangeAt` is the newest change of the project. */
@@ -871,7 +887,9 @@ export function isChatActionDto(value: unknown): value is ChatActionDto {
     isTimestamp(value['createdAt']) &&
     isTimestamp(value['expiresAt']) &&
     isNullable(value['endedAt'], isTimestamp) &&
-    isTimestamp(value['changedAt'])
+    isTimestamp(value['changedAt']) &&
+    (value['liftedPause'] === undefined || isChatLiftedPause(value['liftedPause'])) &&
+    (value['liftedWhileAccountStopped'] === undefined || value['liftedWhileAccountStopped'] === true)
   );
 }
 
