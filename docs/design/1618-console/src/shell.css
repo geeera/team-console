@@ -1,0 +1,4 @@
+:root{color-scheme:light dark;--sh-bg:light-dark(#e9e9e7,#0c0c0d);--sh-ink:light-dark(#1b1b1a,#ededeb);--sh-2:light-dark(#5a5a56,#a5a5a0);--sh-l:light-dark(#c6c6c1,#38383a);--sh-p:light-dark(#fff,#1a1a1c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{background:var(--sh-bg);color:var(--sh-ink);font:15px/1.45 'Source Sans 3',system-ui,sans-serif}
+#stage{position:relative}.host{display:block;overflow:hidden;background:var(--sh-p)}
