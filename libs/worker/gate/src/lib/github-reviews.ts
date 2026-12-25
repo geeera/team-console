@@ -22,11 +22,18 @@ export type CountedReviewers =
   | { readonly ok: true; readonly logins: readonly string[] }
   | { readonly ok: false; readonly refusal: MissingReason };
 
+/**
+ * GitHub's bots that act for whoever runs a workflow or asks them, not for one reviewing app: their review says
+ * nothing about who gave the verdict.
+ */
+const SHARED_BOTS: ReadonlySet<string> = new Set(['github-actions[bot]', 'dependabot[bot]', 'copilot[bot]']);
+
 const sameLogin = (a: string | null, b: string): boolean => a !== null && a.toLowerCase() === b.toLowerCase();
 
 /**
  * The logins whose verdicts count on a GitHub-tracker project (#1556 T6): `team.reviewer_logins` from `project.yml` at
- * the base commit, only GitHub App bots (`…[bot]`), never the console's own bot or the PR's author. A listed team bot
+ * the base commit, only GitHub App bots (`…[bot]`), never a bot many can act through, the
+ * console's own bot or the PR's author. A listed team bot
  * refuses as the plugin's `allowed_reviewers` does; none left refuses too, where the plugin would count anyone.
  */
 export function countedReviewers(
@@ -47,6 +54,7 @@ export function countedReviewers(
   const logins = configured.filter(
     (login) =>
       login.endsWith('[bot]') &&
+      !SHARED_BOTS.has(login.toLowerCase()) &&
       !sameLogin(exclusions.consoleBot, login) &&
       !sameLogin(exclusions.author, login),
   );

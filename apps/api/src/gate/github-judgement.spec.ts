@@ -35,6 +35,7 @@ interface World {
   author?: string;
   body?: string;
   headRef?: string;
+  baseRef?: string;
   headRepoId?: number;
   labels?: readonly string[];
   files?: readonly string[];
@@ -125,14 +126,14 @@ function scriptedGitHub(world: World, repo: string): StubGitHub {
           sha: world.headSha ?? HEAD,
           repo: { id: world.headRepoId ?? world.repoId, full_name: repo },
         },
-        base: { ref: 'dev' },
+        base: { ref: world.baseRef ?? 'dev' },
         user: { login: world.author ?? 'dev-person' },
         merged_at: null,
         updated_at: AT,
         html_url: `https://github.com/${repo}/pull/${String(NUMBER)}`,
       });
     }
-    if (path === `${R}/branches/dev`) {
+    if (path === `${R}/branches/${world.baseRef ?? 'dev'}`) {
       return json(200, { name: 'dev', commit: { sha: BASE_SHA }, protected: true });
     }
     if (path === `${R}/contents/.product-team/project.yml`) {
@@ -427,6 +428,33 @@ describe('GET …/prs/:number/gate for a project on GitHub Issues (#1556)', () =
     const invalid = await readGate(project, passingWorld(project.repoId), { github, query: '?fresh=yes' });
     expect(invalid.response.status).toBe(400);
   });
+
+  it('judges again when the PR is retargeted at the same head (S1.9)', async () => {
+    const project = await githubProject();
+    const github = sharedGitHub();
+    const loose = await readGate(project, passingWorld(project.repoId, { baseRef: 'loose' }), { github });
+    expect((await loose.response.json()) as GateDto).toMatchObject({ passed: true, base: 'loose' });
+
+    const strict = 'security_paths: ["docs/**"]\n' + CONFIG;
+    const back = await readGate(project, passingWorld(project.repoId, { projectYml: strict }), { github });
+    expect((await back.response.json()) as GateDto).toMatchObject({
+      passed: false,
+      base: 'dev',
+      missing_codes: ['security-none'],
+    });
+  });
+
+  it.each([/\/statuses$/, /\/check-suites$/])(
+    'never passes when CI at %s cannot be read (S1.5)',
+    async (failing) => {
+      const project = await githubProject();
+      const { response } = await readGate(project, passingWorld(project.repoId, { failing }));
+      expect((await response.json()) as GateDto).toMatchObject({
+        passed: false,
+        missing_codes: ['ci-unknown'],
+      });
+    },
+  );
 
   it('never caches a judgement resting on a failed read', async () => {
     const project = await githubProject();

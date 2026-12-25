@@ -29,7 +29,7 @@ const STRICTER: ReadonlySet<string> = new Set([
   'files-beyond-first-page',
   // More than three pages of reviews refuses, of a CI list is not passed; the plugin reads every page.
   'more-than-three-pages',
-  // Only bots count: a listed human, or a listed `[bot]` login GitHub types User, never does.
+  // Only bots count: a listed human, or a listed `[bot]` login GitHub types User, never does; nor does a shared bot (GitHub Actions).
   'reviewer-identity',
   // An unreadable `security_paths` refuses; the plugin requires SECURITY and judges on.
   'security-paths-unreadable',

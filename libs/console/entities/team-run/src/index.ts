@@ -1,8 +1,11 @@
 export {
   activeLock,
+  isLiftedAtNextRun,
   isPaused,
+  isResumeBlockedByGitHub,
   isTeamStatusDto,
   missingSlots,
+  shownPausesOf,
   slotOf,
   teamStatusUrl,
 } from './lib/team-status.model';
