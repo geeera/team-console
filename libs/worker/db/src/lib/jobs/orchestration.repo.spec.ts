@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test';
-import { ORCHESTRATE_MAX_STEPS } from '@shared/contracts';
+import { ORCHESTRATE_MAX_STEPS, WORKABLE_STATUSES } from '@shared/contracts';
 import type { NewAuditEvent } from '../accounts/audit.repo';
 import { JobsRepo, type NewJob } from './jobs.repo';
 import { OrchestrationRepo, runChildrenFit } from './orchestration.repo';
@@ -669,7 +669,7 @@ describe('OrchestrationRepo.enqueueChildren (#1127)', () => {
   async function item(slug: string, number: number, seed: ItemSeed): Promise<void> {
     const closedReason = seed.status === 'done' ? 'done' : seed.closed === true ? 'not-planned' : null;
     // The schema sets an approval only as an item enters a workable status.
-    const approvedAt = ['approved', 'in-progress', 'qa', 'blocked'].includes(seed.status) ? T0 : null;
+    const approvedAt = (WORKABLE_STATUSES as readonly string[]).includes(seed.status) ? T0 : null;
     const row = await env.DB.prepare(
       `INSERT INTO items (project_slug, number, kind, status, title, closed_at, closed_reason, approved_at,
          created_by_kind, created_by, created_at, updated_at)

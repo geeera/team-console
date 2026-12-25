@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test';
 import {
   isProblemDetails,
+  isWorkableStatus,
   problemSlugOf,
   type AskDto,
   type CreateItemInput,
@@ -321,8 +322,6 @@ export interface WorkItemSeed {
   readonly prs?: readonly number[];
 }
 
-const WORKABLE: readonly ItemStatus[] = ['approved', 'in-progress', 'qa', 'blocked'];
-
 /**
  * Items `numbers` of project `slug` written straight to D1 (#1567: a step's child needs its item), so a spec can mint
  * children without going through the owner's approval flow. Numbers are the caller's; they must not collide with
@@ -338,7 +337,7 @@ export async function seedWorkItems(
   const isDone = status === 'done';
   const closedReason = isDone ? 'done' : seed.closed === true ? 'not-planned' : null;
   // The schema sets an approval only as an item enters a workable status.
-  const approvedAt = WORKABLE.includes(status) ? at : null;
+  const approvedAt = isWorkableStatus(status) ? at : null;
   const statements: D1PreparedStatement[] = [];
   for (const number of numbers) {
     statements.push(
