@@ -1444,7 +1444,8 @@ export class JobsRepo {
    * `budget.monthly_usd` and the owner has not waived it, the team is paused by `system:budget` with one `team.paused`
    * row; N finishes past the cap still pause it once. A pause already on (the owner's, the failure streak's) is kept as
    * it is: only its holder lifts it, and Needs you shows the budget row beside it (`TeamStateRepo.budgetStopsOf`).
-   * Without `spend` nothing of the budget is written (#732).
+   * Without `spend` nothing of the budget is written (#732). `limitShare` is the job's part of the weekly limit
+   * (#1562, `RunnerLimitsRepo.weeklyShareOf`); `null` is unknown.
    */
   async finish(
     id: string,
@@ -1458,6 +1459,7 @@ export class JobsRepo {
     now: string,
     audit: NewAuditEvent,
     spend?: FinishSpend,
+    limitShare: number | null = null,
   ): Promise<boolean> {
     const result = redactedPayload({
       summary: outcome.summary,
@@ -1474,11 +1476,12 @@ export class JobsRepo {
     const [update] = await this.db.batch([
       this.db
         .prepare(
-          `UPDATE jobs SET state = ?3, finished_at = ?4, result = ?5, token_hash = NULL, lease_until = NULL
+          `UPDATE jobs SET state = ?3, finished_at = ?4, result = ?5, limit_share = ?6, token_hash = NULL,
+             lease_until = NULL
            WHERE id = ?1 AND runner_id = ?2 AND state IN ('claimed', 'running') AND lease_until >= ?4
              AND ${RUNNER_STILL_ALLOWS_SQL}`,
         )
-        .bind(id, runnerId, outcome.result, now, JSON.stringify(result)),
+        .bind(id, runnerId, outcome.result, now, JSON.stringify(result), limitShare),
       // Directly after the transition, so "the previous statement wrote" is that UPDATE having taken.
       ...(spend === undefined
         ? []

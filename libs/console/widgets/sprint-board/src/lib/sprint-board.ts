@@ -47,6 +47,7 @@ import {
   trackerSprintPartOf,
   UnexpectedSprintResponse,
 } from '@console/entities/sprint';
+import { CostBreakdown, CostLoader } from '@console/features/cost-breakdown';
 import type { ItemMove } from '@console/features/move-item';
 import { RequestChange } from '@console/features/request-change';
 import { SprintControls } from '@console/features/sprint-controls';
@@ -263,6 +264,7 @@ type TileTarget = 'pulls' | 'runs' | 'questions';
     BoardRunLog,
     BoardMoveButton,
     Button,
+    CostBreakdown,
     DemoLeaf,
     Icon,
     Lane,
@@ -287,7 +289,7 @@ type TileTarget = 'pulls' | 'runs' | 'questions';
   styleUrl: './sprint-board.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'tc-sprint-board' },
-  providers: [JobsStore],
+  providers: [CostLoader, JobsStore],
 })
 export class SprintBoard {
   private readonly api = inject(SprintApi);
@@ -431,6 +433,16 @@ export class SprintBoard {
   /** The caller owns the project's own account: Run now's hint on a failed first jobs read (#848). */
   protected readonly ownsAccount = computed(
     () => projectAccountRoleOf(this.runners.memberships(), this.project().accountId) === 'owner',
+  );
+  /** The sprint's cost (#1562), read for the account owner alone; a sprint without a run yet says nothing. */
+  private readonly cost = inject(CostLoader);
+  protected readonly showsCost = computed(() => {
+    const state = this.cost.state();
+    return state?.kind === 'error' || (state?.kind === 'ready' && state.cost.jobs > 0);
+  });
+  /** Only a console-tracker sprint has tasks the console knows; a project being switched to has none yet. */
+  private readonly costSprint = computed(() =>
+    this.ownsAccount() && this.state().kind === 'ready' ? (this.tracker()?.sprint?.number ?? null) : null,
   );
   /** The project's own account's runners: a slug is only unique inside an account (#847). */
   private readonly projectRunners = computed(() => this.runners.runnersOfAccount(this.project().accountId));
@@ -608,6 +620,17 @@ export class SprintBoard {
         // Runner names for the cards; a member (or a failed read) leaves them unnamed, the cards show a short id.
         void this.runners.ready();
         onCleanup(stop);
+      });
+    });
+    effect(() => {
+      const slug = this.project().slug;
+      const sprint = this.costSprint();
+      untracked(() => {
+        if (sprint === null) {
+          this.cost.clear();
+        } else {
+          void this.cost.load(slug, { kind: 'sprint', sprint });
+        }
       });
     });
     // A deep link's tab wins over the remembered one.

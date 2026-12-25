@@ -43,8 +43,11 @@ export interface AnalyticsJobRecord {
   readonly model: string | null;
   /** A `review` job's PR number. */
   readonly prNumber: number | null;
-  /** A `task` job's item number. */
+  /** A `task` or `design-revision` job's item number. */
   readonly itemNumber: number | null;
+  /** The pull request any job works on, a `task` job's own included: with `headSha`, what tells rework (#1562). */
+  readonly pr: number | null;
+  readonly headSha: string | null;
   /** The console run it belongs to: its own `payload.run`, else its parent step's; `null` outside a run. */
   readonly runId: string | null;
 }
@@ -203,6 +206,8 @@ interface JobRow {
   cost: unknown;
   pr: unknown;
   item: unknown;
+  any_pr: unknown;
+  head_sha: unknown;
   run: unknown;
 }
 
@@ -433,7 +438,8 @@ export class AnalyticsRepo {
           `SELECT id, project_slug, kind, role, state, created_at, started_at, finished_at, runner_id, team_config_revision,
                   ${JOB_COST_SQL} AS cost,
                   CASE WHEN kind = 'review' THEN json_extract(payload, '$.pr') END AS pr,
-                  CASE WHEN kind = 'task' THEN json_extract(payload, '$.items[0]') END AS item,
+                  CASE WHEN kind IN ('task', 'design-revision') THEN json_extract(payload, '$.items[0]') END AS item,
+                  json_extract(payload, '$.pr') AS any_pr, json_extract(payload, '$.head_sha') AS head_sha,
                   COALESCE(json_extract(payload, '$.run'),
                     (SELECT json_extract(parent.payload, '$.run') FROM jobs parent WHERE parent.id = jobs.parent_job_id)) AS run
              FROM jobs WHERE ${jobsWindow}`,
@@ -634,6 +640,8 @@ function jobOf(row: JobRow, state: JobState, models: ModelResolver): AnalyticsJo
     model: models(row.project_slug, row.role, row.team_config_revision),
     prNumber: positiveInteger(row.pr),
     itemNumber: positiveInteger(row.item),
+    pr: positiveInteger(row.any_pr),
+    headSha: typeof row.head_sha === 'string' ? row.head_sha : null,
     runId: isUlid(row.run) ? row.run : null,
   };
 }

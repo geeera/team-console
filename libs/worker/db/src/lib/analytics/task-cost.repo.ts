@@ -29,6 +29,10 @@ export interface TaskCostJob {
   readonly usage: readonly JobModelUsage[] | null;
   /** The main loop's own counts, without subagents: what a runner before `modelUsage` reported. */
   readonly mainTokens: TokenCounts;
+  readonly runnerId: string | null;
+  readonly runnerName: string | null;
+  /** Its estimated fraction of the runner's weekly limit; `null` is unknown. */
+  readonly limitShare: number | null;
   /** The model of its role's configuration at the claim. */
   readonly configuredModel: string | null;
 }
@@ -61,6 +65,9 @@ interface JobRow {
   output: unknown;
   cache_read: unknown;
   cache_write: unknown;
+  runner_id: string | null;
+  runner_name: string | null;
+  limit_share: number | null;
 }
 
 interface RevisionRow {
@@ -108,8 +115,9 @@ export class TaskCostRepo {
                   ${metricSql('inputTokens')} AS input,
                   ${metricSql('outputTokens')} AS output,
                   ${metricSql('cacheReadInputTokens')} AS cache_read,
-                  ${metricSql('cacheCreationInputTokens')} AS cache_write
-             FROM tied t JOIN jobs j ON j.id = t.id
+                  ${metricSql('cacheCreationInputTokens')} AS cache_write,
+                  j.runner_id, r.name AS runner_name, j.limit_share
+             FROM tied t JOIN jobs j ON j.id = t.id LEFT JOIN runners r ON r.id = j.runner_id
             WHERE t.item IN (SELECT number FROM targets)
             ORDER BY j.created_at, j.id`,
         )
@@ -155,6 +163,9 @@ export class TaskCostRepo {
                   cacheRead: countOf(job.cache_read),
                   cacheWrite: countOf(job.cache_write),
                 },
+                runnerId: job.runner_id,
+                runnerName: job.runner_name,
+                limitShare: job.limit_share,
                 configuredModel: models(slug, job.role, job.team_config_revision),
               },
             ]

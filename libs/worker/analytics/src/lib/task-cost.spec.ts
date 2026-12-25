@@ -1,7 +1,8 @@
 import type { JobModelUsage, TokenCounts } from '@shared/contracts';
 import type { TaskCostFacts, TaskCostJob } from '@worker/db';
 import { sum } from './stats';
-import { centsAddingUp, costStagesOf, taskCostOf } from './task-cost';
+import { costStagesOf } from './cost-stages';
+import { centsAddingUp, taskCostOf } from './task-cost';
 
 const NO_TOKENS: TokenCounts = { input: null, output: null, cacheRead: null, cacheWrite: null };
 const HEAD_1 = 'a'.repeat(40);
@@ -23,6 +24,9 @@ function job(over: Partial<TaskCostJob>): TaskCostJob {
     usage: null,
     mainTokens: NO_TOKENS,
     configuredModel: 'opus',
+    runnerId: 'r1',
+    runnerName: 'mac',
+    limitShare: null,
     ...over,
   };
 }
@@ -165,6 +169,22 @@ describe('taskCostOf (#1562)', () => {
     expect(detailOf([job({})])).toMatchObject({ tokens: NO_TOKENS, tokensMissing: 1 });
   });
 
+  it('sums the weekly limit by runner and counts the ended jobs whose share is unknown', () => {
+    const detail = detailOf([
+      job({ limitShare: 0.01 }),
+      job({ limitShare: 0.02 }),
+      job({}),
+      job({ state: 'running', cost: null }),
+      job({ runnerId: 'r2', limitShare: 0.05 }),
+      job({ runnerId: null, runnerName: null, state: 'lost', cost: null }),
+    ]);
+    expect(detail.limit).toEqual([
+      { runner: 'mac', share: 0.05, unknown: 0 },
+      { runner: 'mac', share: 0.03, unknown: 1 },
+      { runner: null, share: null, unknown: 1 },
+    ]);
+  });
+
   it('names a sprint’s dearest tasks and counts the ones with a job', () => {
     const jobs = [1, 2, 3, 4].map((cost) => job({ item: cost, cost }));
     const cost = taskCostOf(
@@ -191,7 +211,15 @@ describe('taskCostOf (#1562)', () => {
       running: 0,
       byFamily: { build: 0, check: 0 },
       pricing: 'api',
-      detail: { stages: [], models: [], unsplit: 0, tokens: NO_TOKENS, tokensMissing: 0, sprint: null },
+      detail: {
+        stages: [],
+        models: [],
+        unsplit: 0,
+        tokens: NO_TOKENS,
+        tokensMissing: 0,
+        limit: null,
+        sprint: null,
+      },
     });
   });
 });

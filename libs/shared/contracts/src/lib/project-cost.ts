@@ -46,6 +46,16 @@ export interface CostTaskDto {
   readonly missing: number;
 }
 
+/** What the jobs on one runner took of its weekly limit (#1562): an estimate, `jobs.limit_share` summed. */
+export interface CostLimitDto {
+  /** `null` when the jobs name no runner the console still knows. */
+  readonly runner: string | null;
+  /** A fraction of the week; `null` when no job's share is known. */
+  readonly share: number | null;
+  /** Ended jobs whose share is unknown: `share` is then a floor. */
+  readonly unknown: number;
+}
+
 /** Why a task or a sprint cost what it did (#1562). The stages, and the models, each add up to `ProjectCostDto.usd`. */
 export interface CostDetailDto {
   /** In `COST_STAGES`' order, the stages with a job. */
@@ -58,6 +68,8 @@ export interface CostDetailDto {
   readonly tokens: Readonly<Record<TokenKind, number | null>>;
   /** Ended jobs whose token counts are absent or partial (an old runner's leave subagents out): the sums are floors. */
   readonly tokensMissing: number;
+  /** By runner, largest share first; `null` on an API-key project, which spends money and no subscription limit. */
+  readonly limit: readonly CostLimitDto[] | null;
   /** A sprint's tasks that had a job, and its dearest; `null` for one task. */
   readonly sprint: { readonly tasks: number; readonly top: readonly CostTaskDto[] } | null;
 }
@@ -122,6 +134,13 @@ const isUsd = (value: unknown): value is number =>
 const isListOf = (value: unknown, is: (entry: Record<string, unknown>) => boolean): boolean =>
   Array.isArray(value) && value.every((entry) => isRecord(entry) && is(entry));
 
+const isLimitRows = (value: unknown): boolean =>
+  isListOf(
+    value,
+    (row) =>
+      isNullable(row['runner'], isString) && isNullable(row['share'], isUsd) && isCount(row['unknown']),
+  );
+
 function isCostDetailDto(value: unknown): value is CostDetailDto {
   if (!isRecord(value) || !isRecord(value['tokens'])) {
     return false;
@@ -140,6 +159,7 @@ function isCostDetailDto(value: unknown): value is CostDetailDto {
     isCount(value['unsplit']) &&
     TOKEN_KINDS.every((kind) => isNullable(tokens[kind], isCount)) &&
     isCount(value['tokensMissing']) &&
+    (value['limit'] === null || isLimitRows(value['limit'])) &&
     (sprint === null ||
       (isRecord(sprint) &&
         isCount(sprint['tasks']) &&
