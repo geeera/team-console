@@ -109,12 +109,8 @@ console runs on the GitHub tracker, as every other job kind does, until #437.
      them** — the owner cancels each by its own id through `POST …/jobs/:id/cancel` (that cancel does cancel the
      parent's own queued children in the same statement, the same as cancelling an `orchestrate` step does).
      Narrowing the route to `kind = 'orchestrate'` only is an open follow-up, filed against #633 slice 2.
-  - **Beside gap 1: no `item-not-workable` check exists anywhere in this slice** (`apps/` and `libs/` carry no
-    such check). `checkCreateChildJobInput` accepts any safe integer ≥ 1 as an item number; it does not look the
-    item up or check its status. The architect note's §1 decision 7 scoped that check to console-tracker
-    projects (ADR 0009); it is **not implemented here on any tracker**, so a step can mint a child for an item
-    nobody approved whether the project is on the GitHub tracker or the console tracker. A follow-up, not a
-    residual specific to one tracker.
+  - **Beside gap 1, closed by #1567:** a child is accepted only for an item approved for work; see the amendment
+    below.
   2. **Closed by #1127:** a run mints at most `ORCHESTRATE_RUN_CHILDREN_MAX` (100, owner decision 2026-12-03)
      `task` children across all its steps, every state counted; the children route judges the count inside the
      insert batch and answers 409 `run-children-cap` (`cap`, `used`) for a request that would pass it, writing none
@@ -168,9 +164,8 @@ console runs on the GitHub tracker, as every other job kind does, until #437.
 - ~~Slice 2: wake on an owner answer or on resume, the recovery sweep, a "Needs you" row for `waiting-owner`.~~
   Done in #1035 (amendment below).
 - Slice 3: a live run view (steps, children, events). Slice 4: scheduled start.
-- ~~Narrowing `…/jobs/:id/children` to `kind = 'orchestrate'` (gap 1 above)~~ (done in #1035); an
-  `item-not-workable` status check in the children route (beside gap 1 above; #1126 added the wait reason a step
-  reports with `next: blocked`, not this check); ~~a run-wide child cap (gap 2 above)~~ (done in #1127); ~~a wake on an owner's comment
+- ~~Narrowing `…/jobs/:id/children` to `kind = 'orchestrate'` (gap 1 above)~~ (done in #1035); ~~an
+  item status check in the children route (beside gap 1 above)~~ (done in #1567); ~~a run-wide child cap (gap 2 above)~~ (done in #1127); ~~a wake on an owner's comment
   made on GitHub itself~~ (done in #1128).
 
 ## Amendment (#1035, #633 slice 2) — wake, waits and recovery
@@ -287,6 +282,48 @@ Owner decisions Q1–Q7 (2026-12-03, on #1037) narrow ADR 0006's per-kind `sched
     own batch (audit `schedule.disabled {reason: access-source}`).
   - A move to `api_key` drops the consent.
 - **Routes.** `GET …/schedule` is `ACCOUNT_READ`; `PUT …/schedule` is `OWNER_ONLY`. No job reaches either.
+
+## Amendment (#1567) — what a child is accepted for
+
+`POST …/jobs/:id/children` accepts a child only for an item approved for work, as the plugin's `orchestrate` skill and
+picker dispatch it:
+
+| The item | `pr` | Answer |
+| --- | --- | --- |
+| open, `approved` | none, or one linked to the item | 201 |
+| open, `in-progress` (rework) | linked to the item (`pr-linked`) | 201 |
+| open, `in-progress` | none | 409 `child-item-not-approved`, `reason: rework-without-pr` |
+| `proposed`, `qa`, `blocked`, `done`, or without a recorded approval | any | 409 `child-item-not-approved`, `reason: status` (`closed` for a closed item) |
+| labelled `needs:owner` | any | 409 `child-item-not-approved`, `reason: needs-owner` |
+| open, `approved` or `in-progress`, `pr` not linked to it | given | 409 `child-pr-not-linked` |
+| open, `approved` or `in-progress`, `pr` linked but not open, or its head not in the project's repository, or no row of it | given | 409 `child-pr-not-open` |
+| open, `approved` or `in-progress`, `pr` linked and open, its head branch not naming the item | given | 409 `child-pr-not-item` |
+| not an item of the project | any | 422 `child-item-unknown` |
+
+- One refused item refuses the whole request; nothing is enqueued. The problem names the first refused item in
+  request order by its number (`item`) and the item's status (`itemStatus`), never its text. With `pr` every item of
+  the request must be linked to it, and its head branch must name every item, so a request with `pr` takes one item
+  (the plugin's `B dispatch N --pr <pr>` sends one).
+- The items are judged by the batch's first insert, with the run and its cap (`childItemsFit` in
+  `OrchestrationRepo`), so a status change that commits before the batch refuses it. The refusal is read back with
+  the same SQL expression.
+- `pr` is judged by the console's `pull_requests` row, which the hooks Worker writes on each `pull_request` webhook
+  and a sync refreshes; the children route asks the provider nothing. The row's head branch is read before the batch
+  and judged with `branchNamesItem` (`@shared/contracts`, the plugin's branch form: `<type>/<key or number>` then a
+  separator or the end; a self-update `chore/product-team-*` branch names no item). A pull request's head branch never
+  changes, so that read cannot go stale; its state (`open`) and head repository (`head_fork = 0`) are judged inside the
+  insert guard. They are as fresh as the last delivery or sync: a PR merged or closed seconds earlier whose webhook has
+  not arrived still counts as open, and a row without a judged head repository (`head_fork` NULL) or no row at all
+  refuses until the next delivery.
+- `POST …/items/:key/pr-links` from a job accepts a new link only for the same kind of pull request, asked of the
+  provider: open, its head in the project's repository, its head branch naming the item and not a self-update branch
+  (422 `pr-link-invalid` with `reason` `not-open`, `fork`, `branch-item` or `automation-branch`). A repeat of an
+  existing link keeps its answer.
+- This applies where items are console rows (`tracker` not `github`, a key prefix set). A project still on GitHub
+  Issues has no item rows in D1; its step keeps `backlog next`'s selection until #437.
+- `base` and `branchPrefix` fit on every project: `main` takes `hotfix` only, `stage` takes `fix` only (the plugin's
+  `reference/workflow.md`: after the cut only `fix/*` PRs target `stage`), `dev` takes any prefix. Otherwise 422
+  `child-base-prefix` (`field: base`).
 
 ## References
 

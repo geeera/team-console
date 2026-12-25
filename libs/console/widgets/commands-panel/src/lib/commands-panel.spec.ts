@@ -1,5 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationInitStatus, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -13,7 +13,7 @@ import { TeamCommands, type CommandOutcome } from '@console/features/team-comman
 import { NetworkStatus } from '@console/shared/api';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import { Toaster } from '@console/shared/ui';
-import type { ProjectDto, TeamStatusDto } from '@shared/contracts';
+import { PROBLEM_TYPE_PREFIX, type ProjectDto, type TeamStatusDto } from '@shared/contracts';
 import { CommandsPanel, type CommandsProject } from './commands-panel';
 import { PausedBanner } from './paused-banner';
 
@@ -415,6 +415,101 @@ describe('CommandsPanel', () => {
     await fixture.whenStable();
     expect(commands.resume).toHaveBeenCalledTimes(1);
     expect(commands.pause).not.toHaveBeenCalled();
+  });
+
+  it('#1614: a jobs pause on GitHub’s tracker is said, and Resume works without the GitHub connection', async () => {
+    const pausedAt = new Date().toISOString();
+    const { fixture, root } = await render(
+      status({
+        state: 'paused-by-team',
+        pausedAt,
+        ownerConnected: false,
+        pauses: [{ source: 'console', state: 'paused-by-team', pausedAt }],
+      }),
+    );
+    expect(text(root.querySelector('[data-testid="team-state"]'))).toBe(
+      'Остановилась сама: три прогона подряд упали',
+    );
+    const resume = root.querySelector('[data-testid="team-command"]') as HTMLButtonElement;
+    expect(resume.getAttribute('aria-disabled')).toBeNull();
+    resume.click();
+    await fixture.whenStable();
+    expect(commands.resume).toHaveBeenCalledTimes(1);
+
+    const banner = root.querySelector('[data-testid="banner-resume"]') as HTMLButtonElement;
+    expect(banner.getAttribute('aria-disabled')).toBeNull();
+    banner.click();
+    await fixture.whenStable();
+    expect(commands.resume).toHaveBeenCalledTimes(2);
+  });
+
+  it('#1614: a run-log pause and a jobs pause are both said, and lifting the run log’s needs GitHub', async () => {
+    const pausedAt = new Date().toISOString();
+    const { root } = await render(
+      status({
+        state: 'paused-by-team',
+        pausedAt,
+        ownerConnected: false,
+        pauses: [
+          { source: 'console', state: 'paused-by-team', pausedAt },
+          { source: 'run-log', state: 'paused-by-owner', pausedAt },
+        ],
+      }),
+    );
+    const state = text(root.querySelector('[data-testid="team-state"]'));
+    expect(state).toContain('Остановилась сама: три прогона подряд упали. На паузе по вашей просьбе с');
+    const banner = text(root.querySelector('[data-testid="paused-banner"]'));
+    expect(banner).toContain('команда остановилась сама');
+    expect(banner).toContain('на паузе с');
+    for (const id of ['team-command', 'banner-resume']) {
+      expect(root.querySelector(`[data-testid="${id}"]`)?.getAttribute('aria-disabled')).toBe('true');
+    }
+  });
+
+  it('#1627: an unusable run log is named, Resume works, Run now is off for the log’s sake', async () => {
+    const pausedAt = new Date().toISOString();
+    const { fixture, root } = await render(
+      status({
+        state: 'paused-by-team',
+        pausedAt,
+        ownerConnected: false,
+        runLogUrl: null,
+        runLogProblem: 'ambiguous',
+        pauses: [{ source: 'console', state: 'paused-by-team', pausedAt }],
+      }),
+    );
+    expect(text(root.querySelector('[data-testid="cp-run-log-problem"]'))).toContain(
+      'У проекта несколько журналов запусков',
+    );
+    expect(text(root.querySelector('[data-slot="pm"] .cmd__why'))).toBe(
+      'Журнал запусков нельзя использовать',
+    );
+    expect(root.querySelector('[data-testid="run-pm"]')?.getAttribute('aria-disabled')).toBe('true');
+    // The console's own pause needs no GitHub connection, so the note does not list Resume as off.
+    expect(text(root.querySelector('[data-testid="cp-not-connected"] [tc-banner-text]'))).toBe(
+      'GitHub не подключён: команды спринта, пакетное одобрение и просьбы PM выключены. Возобновление работает.',
+    );
+    (root.querySelector('[data-testid="team-command"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(commands.resume).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['ambiguous', 'У проекта несколько журналов запусков'],
+    ['untrusted', 'завела не команда и не владелец репозитория'],
+  ])('#1627: a status refused for a log that is %s says why and offers no command', async (reason, words) => {
+    const { fixture, root, store } = await render(status());
+    const refreshed = store.refresh();
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/v1/projects/tc/team/status')
+      .flush(
+        { type: `${PROBLEM_TYPE_PREFIX}run-log-missing`, title: 'x', status: 409, reason },
+        { status: 409, statusText: 'Conflict' },
+      );
+    await refreshed;
+    await fixture.whenStable();
+    expect(text(root.querySelector('tc-state-block'))).toContain(words);
+    expect(root.querySelector('[data-testid="team-command"]')).toBeNull();
   });
 
   it('offline: every command is off and says so', async () => {

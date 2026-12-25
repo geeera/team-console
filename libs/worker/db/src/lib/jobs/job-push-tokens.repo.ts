@@ -9,6 +9,7 @@ import {
 } from '@shared/contracts';
 import { auditedWrite, type NewAuditEvent } from '../accounts/audit.repo';
 import { operatorStopSelectSql } from '../operator-stops.repo';
+import { accountNotStoppedSql } from '../team-config/claim-admission';
 import { RUNNER_STILL_ALLOWS_SQL } from './jobs.repo';
 
 /**
@@ -17,7 +18,7 @@ import { RUNNER_STILL_ALLOWS_SQL } from './jobs.repo';
  * was handed out, its expiry and its runner's report.
  *
  * The rules that must hold when two requests race are judged inside the INSERT itself, never by a read before it:
- * the runner still holds the live `task` job, its run is the project's live run and not stopping, its item is still
+ * the runner still holds the live `task` job, its account has no open stop (#1559), its run is the project's live run and not stopping, its item is still
  * workable, no token of the job is live, and the job asked for fewer than `JOB_PUSH_TOKENS_PER_HOUR` in the last hour.
  * D1 runs one statement at a time, so of two concurrent requests one inserts and the other finds its row.
  */
@@ -27,7 +28,7 @@ export const PUSH_WORKABLE_STATUSES: readonly ItemStatus[] = Object.freeze(['app
 
 /**
  * Why a token row withheld its token: the scoped mint's failure, the job ended before it was handed out, or the
- * operator's `job-push-token` stop was set while GitHub minted.
+ * operator's `job-push-token` stop or the owner's stop of the account (#1559) was set while GitHub minted.
  */
 export type JobPushFailure =
   | 'write-disabled'
@@ -39,7 +40,8 @@ export type JobPushFailure =
   | 'github-error'
   | 'internal'
   | 'job-ended'
-  | 'stopped';
+  | 'stopped'
+  | 'account-stopped';
 
 /** What the route judges before the insert, read in one statement from the console's own rows. */
 export interface JobPushFactsRecord {
@@ -49,6 +51,8 @@ export interface JobPushFactsRecord {
   readonly tracker: TrackerMode;
   /** The project's installation only while it is linked to the project's own account and not suspended. */
   readonly linkedInstallationId: number | null;
+  /** The account has an open stop (#1559, "Stop everything"). */
+  readonly accountStopped: boolean;
   readonly liveRunId: string | null;
   readonly stoppingAt: string | null;
   readonly item: {
@@ -175,12 +179,14 @@ const WORKABLE_LIST = PUSH_WORKABLE_STATUSES.map((status) => `'${status}'`).join
 /**
  * The terms a token request needs at its insert, over the request's placeholders: ?1 job, ?2 runner, ?3 now,
  * ?4 project, ?5 run, ?6 item number. The job is this runner's live `task` job inside its lease under its stored scope,
- * its run is the project's live run and not stopping, its item is open, approved and workable.
+ * of an account with no open stop, its run is the project's live run and not stopping, its item is open, approved and
+ * workable.
  */
 const ADMITTED_SQL = `EXISTS (
     SELECT 1 FROM jobs
     WHERE jobs.id = ?1 AND jobs.runner_id = ?2 AND jobs.kind = 'task' AND jobs.state IN ('claimed', 'running')
-      AND jobs.lease_until >= ?3 AND jobs.project_slug = ?4 AND ${RUNNER_STILL_ALLOWS_SQL})
+      AND jobs.lease_until >= ?3 AND jobs.project_slug = ?4 AND ${RUNNER_STILL_ALLOWS_SQL}
+      AND ${accountNotStoppedSql('jobs.account_id')})
   AND EXISTS (
     SELECT 1 FROM team_state ts
     WHERE ts.project_slug = ?4 AND ts.orchestrate_run_id = ?5 AND ts.orchestrate_stopping_at IS NULL)
@@ -218,6 +224,7 @@ export class JobPushTokensRepo {
             WHERE inst.provider = p.provider AND inst.installation_id = CAST(p.installation_id AS TEXT)
               AND inst.account_id = p.account_id AND inst.unlinked_at IS NULL AND inst.suspended_at IS NULL)
              AS linked_installation_id,
+           ${accountNotStoppedSql('p.account_id')} AS account_running,
            ts.orchestrate_run_id, ts.orchestrate_stopping_at,
            i.status AS item_status, i.closed_at AS item_closed_at, i.approved_at AS item_approved_at,
            b.branch AS stored_branch, b.repo_id AS stored_repo_id, b.base AS stored_base
@@ -234,6 +241,7 @@ export class JobPushTokensRepo {
         default_branch: string | null;
         tracker: TrackerMode;
         linked_installation_id: number | null;
+        account_running: number;
         orchestrate_run_id: string | null;
         orchestrate_stopping_at: string | null;
         item_status: ItemStatus | null;
@@ -252,6 +260,7 @@ export class JobPushTokensRepo {
       defaultBranch: row.default_branch,
       tracker: row.tracker,
       linkedInstallationId: row.linked_installation_id,
+      accountStopped: row.account_running !== 1,
       liveRunId: row.orchestrate_run_id,
       stoppingAt: row.orchestrate_stopping_at,
       item:
@@ -379,8 +388,8 @@ export class JobPushTokensRepo {
 
   /**
    * The pending row becomes `issued` with GitHub's expiry, and its audit row lands with it, only while the job is
-   * still the runner's live `task` job, the mint's deadline has not passed and the operator's stop is not set. `false`:
-   * the caller revokes the token and withholds it.
+   * still the runner's live `task` job, the mint's deadline has not passed and neither the operator's stop nor a stop of
+   * the account is set. `false`: the caller revokes the token and withholds it.
    */
   async markIssued(tokenId: string, expiresAt: string, now: string, audit: NewAuditEvent): Promise<boolean> {
     const [update] = await this.db.batch([
@@ -393,7 +402,8 @@ export class JobPushTokensRepo {
                AND EXISTS (
                  SELECT 1 FROM jobs
                  WHERE jobs.id = job_push_tokens.job_id AND jobs.runner_id = job_push_tokens.runner_id
-                   AND jobs.state IN ('claimed', 'running') AND jobs.lease_until >= ?3 AND ${RUNNER_STILL_ALLOWS_SQL})
+                   AND jobs.state IN ('claimed', 'running') AND jobs.lease_until >= ?3 AND ${RUNNER_STILL_ALLOWS_SQL}
+                   AND ${accountNotStoppedSql('jobs.account_id')})
                AND ${NOT_STOPPED_SQL}`,
           )
           .bind(tokenId, expiresAt, now),

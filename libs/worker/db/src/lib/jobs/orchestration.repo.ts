@@ -1,5 +1,12 @@
 import {
+  CHILD_NEW_WORK_STATUS,
+  CHILD_OWNER_WAIT_LABEL,
+  CHILD_REWORK_STATUS,
   ORCHESTRATE_MAX_STEPS,
+  isChildItemRefusal,
+  isItemStatus,
+  type ChildItemRefusal,
+  type ItemStatus,
   type JobState,
   type OrchestrationChildCounts,
   type OrchestrationEndReason,
@@ -11,6 +18,7 @@ import {
   auditedWriteAll,
   type NewAuditEvent,
 } from '../accounts/audit.repo';
+import { accountNotStoppedSql } from '../team-config/claim-admission';
 import {
   JOB_COLUMNS,
   JOB_INSERT_EXTRA_FIRST,
@@ -44,16 +52,17 @@ const LIVE = `('queued', 'claimed', 'running')`;
 const OF_RUN = `project_slug = ?1 AND (json_extract(payload, '$.run') = ?2
   OR parent_job_id IN (SELECT id FROM jobs WHERE project_slug = ?1 AND json_extract(payload, '$.run') = ?2))`;
 
-/** The live run's row is still `runId` (placeholders numbered from the insert's first extra one). */
-const RUN_HOLDS = `EXISTS (SELECT 1 FROM team_state WHERE project_slug = ?3 AND orchestrate_run_id = ?${String(JOB_INSERT_EXTRA_FIRST)})`;
+/** The live run's row is still `runId` (placeholders numbered from the insert's first extra one), its account not stopped. */
+const RUN_HOLDS = `EXISTS (SELECT 1 FROM team_state WHERE project_slug = ?3 AND orchestrate_run_id = ?${String(JOB_INSERT_EXTRA_FIRST)})
+  AND ${accountNotStoppedSql('?2')}`;
 
 /**
  * Under the step cap too (`orchestrate_steps` counts the steps already enqueued), and not stopping (#1035): a graceful
- * stop that commits between a wake's read and its insert still takes no step.
+ * stop that commits between a wake's read and its insert still takes no step. Nor does a stopped account's run (#1559).
  */
 const RUN_HOLDS_UNDER_CAP = `EXISTS (SELECT 1 FROM team_state WHERE project_slug = ?3
   AND orchestrate_run_id = ?${String(JOB_INSERT_EXTRA_FIRST)} AND orchestrate_steps < ?${String(JOB_INSERT_EXTRA_FIRST + 1)}
-  AND orchestrate_stopping_at IS NULL)`;
+  AND orchestrate_stopping_at IS NULL) AND ${accountNotStoppedSql('?2')}`;
 
 /**
  * The run's `task` children so far, every state counted, plus the `adding` of this batch stay within `max` (#1127):
@@ -88,19 +97,107 @@ const runTakesChildren = (runId: string): JobInsertCondition => ({
   extra: [runId],
 });
 
+/**
+ * The items a children request names, and its `pr`, judged on a project whose items are console rows (#1567): a child
+ * is accepted only for an item approved for work (`CHILD_ITEM_REFUSALS` of `@shared/contracts`).
+ */
+export interface ChildItemsCheck {
+  readonly items: readonly number[];
+  readonly pr: ChildPrCheck | null;
+}
+
+/**
+ * The request's pull request as the console holds it (#1567): its number, the head branch of its `pull_requests` row
+ * (`null` without one) and the request's items that branch names (`branchNamesItem`). A head branch never changes for
+ * a pull request, so the names are judged before the batch; the row's state and head repository inside it.
+ */
+export interface ChildPrCheck {
+  readonly number: number;
+  readonly headRef: string | null;
+  readonly namedItems: readonly number[];
+}
+
+/** The placeholders of a `ChildPrCheck` in one statement. */
+interface ChildPrPlaceholders {
+  readonly number: string;
+  readonly headRef: string;
+  readonly namedItems: string;
+}
+
+const prPlaceholdersFrom = (first: number): ChildPrPlaceholders => ({
+  number: `?${String(first)}`,
+  headRef: `?${String(first + 1)}`,
+  namedItems: `?${String(first + 2)}`,
+});
+
+/** A `ChildPrCheck` bound in its placeholders' order; no head branch binds one no row has. */
+const prValuesOf = (pr: ChildPrCheck): (string | number)[] => [
+  pr.number,
+  pr.headRef ?? '',
+  JSON.stringify(pr.namedItems),
+];
+
+/** The first item of a children request that takes no child (#1567): nothing written. */
+export interface ChildItemRefused {
+  readonly kind: 'child-item';
+  readonly item: number;
+  readonly reason: ChildItemRefusal;
+  /** The item's status; `null` for an unknown item. */
+  readonly status: ItemStatus | null;
+}
+
+/**
+ * Why item `item` of project `slug` takes no child, as a `ChildItemRefusal`, or `'ok'`: one SQL expression over the
+ * given placeholders, so the insert guard and the refusal's diagnosis cannot judge an item differently.
+ */
+function childItemVerdictSql(slug: string, item: string, pr: ChildPrPlaceholders | null): string {
+  // With a pull request: linked to the item, open with its head in the project's own repository as the console's
+  // row last saw it (a webhook delivery or a sync), and its head branch naming the item.
+  const prCase =
+    pr === null
+      ? `WHEN i.status = '${CHILD_REWORK_STATUS}' THEN 'rework-without-pr'`
+      : `WHEN NOT EXISTS (SELECT 1 FROM item_events e WHERE e.item_id = i.id AND e.kind = 'pr-linked'
+          AND e.duplicate_of IS NULL AND json_extract(e.after, '$.number') = ${pr.number}) THEN 'pr-not-linked'
+      WHEN NOT EXISTS (SELECT 1 FROM pull_requests p WHERE p.project_slug = ${slug} AND p.number = ${pr.number}
+          AND p.state = 'open' AND p.head_fork = 0 AND p.head_ref = ${pr.headRef}) THEN 'pr-not-open'
+      WHEN NOT EXISTS (SELECT 1 FROM json_each(${pr.namedItems}) AS named WHERE named.value = i.number)
+        THEN 'pr-not-item'`;
+  return `COALESCE((SELECT CASE
+      WHEN i.closed_at IS NOT NULL THEN 'closed'
+      WHEN i.approved_at IS NULL OR i.status NOT IN ('${CHILD_NEW_WORK_STATUS}', '${CHILD_REWORK_STATUS}') THEN 'status'
+      WHEN EXISTS (SELECT 1 FROM item_labels l WHERE l.item_id = i.id AND l.name = '${CHILD_OWNER_WAIT_LABEL}')
+        THEN 'needs-owner'
+      ${prCase}
+      ELSE 'ok' END
+    FROM items i WHERE i.project_slug = ${slug} AND i.number = ${item}), 'unknown')`;
+}
+
+/**
+ * Every item of the request takes a child (#1567): placeholders items (a JSON array), then the `ChildPrCheck`'s.
+ * Judged once, on the batch's first insert, like `runChildrenFit`, so a status change that commits before the batch
+ * refuses it and one after it finds the children already queued.
+ */
+const childItemsFit = (check: ChildItemsCheck): JobInsertCondition => ({
+  sql: (first) => `NOT EXISTS (SELECT 1 FROM json_each(?${String(first)}) AS asked
+    WHERE ${childItemVerdictSql('?3', 'asked.value', check.pr === null ? null : prPlaceholdersFrom(first + 1))} <> 'ok')`,
+  extra: [JSON.stringify(check.items), ...(check.pr === null ? [] : prValuesOf(check.pr))],
+});
+
 /** Why a job ended without its runner's finish, as `result.reason` records it. */
 export type JobCancelReason =
-  'orchestration-stopped' | 'owner-cancelled' | 'parent-cancelled' | 'revision-withdrawn';
+  'orchestration-stopped' | 'owner-cancelled' | 'parent-cancelled' | 'revision-withdrawn' | 'account-stopped';
 
-const cancelledResult = (reason: JobCancelReason): string => JSON.stringify({ reason });
+export const cancelledResult = (reason: JobCancelReason): string => JSON.stringify({ reason });
 
 /**
  * A cancel as every cancel of the queue writes it (`cancelForRunnerStatements`): the job leaves the live states, so
  * 0022's CHECK no longer asks for a runner, a lease and a token, and the token dies in the same statement.
  */
-const CANCEL_SET = `state = 'cancelled', finished_at = ?3, result = ?4, token_hash = NULL, lease_until = NULL`;
+export const CANCEL_SET = `state = 'cancelled', finished_at = ?3, result = ?4, token_hash = NULL, lease_until = NULL`;
 
-export type StartOutcome = 'started' | 'orchestration-active' | Exclude<EnqueueOutcome, 'ok'>;
+/** Why the lock was not taken: a run holds it, the team is paused, or the account's work is stopped (#1559). */
+export type StartRefusal = 'orchestration-active' | 'team-paused' | 'account-stopped';
+export type StartOutcome = 'started' | StartRefusal | Exclude<EnqueueOutcome, 'ok'>;
 export type WakeOutcome = 'enqueued' | 'run-moved' | Exclude<EnqueueOutcome, 'ok'>;
 
 /** A run's `task` children by outcome, for the last run's card (#1036). */
@@ -128,7 +225,8 @@ export class OrchestrationRepo {
   constructor(private readonly db: D1Database) {}
 
   /**
-   * Takes the lock where it is free and enqueues the run's first step, all or nothing: the lock and its
+   * Takes the lock where it is free, the team is not paused and the account's work is not stopped (judged here, so a
+   * pause or a stop that commits after the caller's read still wins), and enqueues the run's first step, all or nothing: the lock and its
    * `orchestration.started` row, then the step only while the lock is this run's, then the step's own audit row. A taken
    * lock writes nothing; a live orchestrator job holding `<slug>:orchestrator` fails the batch as a whole.
    */
@@ -145,12 +243,12 @@ export class OrchestrationRepo {
         this.db
           .prepare(
             `INSERT INTO team_state (project_slug, failed_streak, updated_at, orchestrate_run_id, orchestrate_steps)
-             VALUES (?1, 0, ?2, ?3, 1)
+             SELECT ?1, 0, ?2, ?3, 1 WHERE ${accountNotStoppedSql('?4')}
              ON CONFLICT (project_slug) DO UPDATE SET orchestrate_run_id = excluded.orchestrate_run_id,
                orchestrate_steps = 1, updated_at = excluded.updated_at
-             WHERE team_state.orchestrate_run_id IS NULL`,
+             WHERE team_state.orchestrate_run_id IS NULL AND team_state.paused_at IS NULL`,
           )
-          .bind(projectSlug, firstStep.at, runId),
+          .bind(projectSlug, firstStep.at, runId, firstStep.accountId),
         startAudit,
       ),
       jobInsertStatement(this.db, firstStep, { where: RUN_HOLDS, extra: [runId] }),
@@ -178,7 +276,22 @@ export class OrchestrationRepo {
     if (outcome !== 'ok') {
       return outcome;
     }
-    return locked ? 'started' : 'orchestration-active';
+    return locked ? 'started' : this.startRefusalOf(projectSlug, firstStep.accountId);
+  }
+
+  /** Read only after a refused start, to say why. */
+  private async startRefusalOf(projectSlug: string, accountId: string): Promise<StartRefusal> {
+    const row = await this.db
+      .prepare(
+        `SELECT ${accountNotStoppedSql('?2')} AS account_running,
+           EXISTS (SELECT 1 FROM team_state WHERE project_slug = ?1 AND paused_at IS NOT NULL) AS paused`,
+      )
+      .bind(projectSlug, accountId)
+      .first<{ account_running: number; paused: number }>();
+    if (row?.account_running === 0) {
+      return 'account-stopped';
+    }
+    return row?.paused === 1 ? 'team-paused' : 'orchestration-active';
   }
 
   /**
@@ -458,14 +571,14 @@ export class OrchestrationRepo {
 
   /**
    * The recovery sweep's candidates (#1035): projects whose run holds the lock with no job of it live, while the team
-   * is not paused (a pause holds the run and its resume wakes it). In random order, so runs that wait for the owner
+   * is not paused (a pause holds the run and its resume wakes it) and the account not stopped (#1559). In random order, so runs that wait for the owner
    * (which a wake leaves untouched) cannot keep a stalled run out of a bounded sweep tick after tick.
    */
   async stalledRunsOf(limit: number): Promise<{ readonly projectSlug: string; readonly runId: string }[]> {
     const { results } = await this.db
       .prepare(
-        `SELECT t.project_slug, t.orchestrate_run_id FROM team_state t
-         WHERE t.orchestrate_run_id IS NOT NULL AND t.paused_at IS NULL
+        `SELECT t.project_slug, t.orchestrate_run_id FROM team_state t JOIN projects pr ON pr.slug = t.project_slug
+         WHERE t.orchestrate_run_id IS NOT NULL AND t.paused_at IS NULL AND ${accountNotStoppedSql('pr.account_id')}
            AND NOT EXISTS (
              SELECT 1 FROM jobs j WHERE j.project_slug = t.project_slug AND j.state IN ${LIVE}
                AND (json_extract(j.payload, '$.run') = t.orchestrate_run_id
@@ -564,13 +677,15 @@ export class OrchestrationRepo {
    * A step's `task` children for run `runId`, all or none in one batch (#1127): like `JobsRepo.enqueueAll`, and the
    * first insert also judges the run's `task` children so far plus this batch against `max`, so two calls racing past
    * one read cannot both fit. A batch refused that way answers what the run holds now; a lost token hold, and any
-   * other failure, is rethrown for the caller to map (`withJobTokenHold`), even when the run is also full.
+   * other failure, is rethrown for the caller to map (`withJobTokenHold`), even when the run is also full. With
+   * `itemsCheck` the first insert also judges every named item (#1567); a refusal names the first item that failed.
    */
   async enqueueChildren(
     entries: readonly { readonly job: NewJob; readonly audit: NewAuditEvent }[],
     run: { readonly runId: string; readonly max: number },
     hold?: JobTokenHold,
-  ): Promise<EnqueueOutcome | RunChildrenCapped | RunStopping> {
+    itemsCheck?: ChildItemsCheck,
+  ): Promise<EnqueueOutcome | RunChildrenCapped | RunStopping | ChildItemRefused> {
     const first = entries[0];
     if (first === undefined) {
       return 'ok';
@@ -580,6 +695,7 @@ export class OrchestrationRepo {
       ...holds,
       runTakesChildren(run.runId),
       runChildrenFit(run.runId, entries.length, run.max),
+      ...(itemsCheck === undefined ? [] : [childItemsFit(itemsCheck)]),
     ]);
     const guard = jobInsertGuardOf(holds);
     try {
@@ -598,12 +714,46 @@ export class OrchestrationRepo {
       if (!(await this.takesChildren(first.job.projectSlug, run.runId))) {
         return { kind: 'run-stopping' };
       }
+      const refused =
+        itemsCheck === undefined ? null : await this.childItemRefusalOf(first.job.projectSlug, itemsCheck);
+      if (refused !== null) {
+        return refused;
+      }
       const used = await this.taskChildrenOf(first.job.projectSlug, run.runId);
       if (used + entries.length > run.max) {
         return { kind: 'run-children-cap', used };
       }
       throw error;
     }
+  }
+
+  /** The first item, in request order, that `childItemsFit` refuses now, or `null` when every one takes a child. */
+  async childItemRefusalOf(projectSlug: string, check: ChildItemsCheck): Promise<ChildItemRefused | null> {
+    const verdict = childItemVerdictSql(
+      '?1',
+      'asked.value',
+      check.pr === null ? null : prPlaceholdersFrom(3),
+    );
+    const { results } = await this.db
+      .prepare(
+        `SELECT asked.value AS item, ${verdict} AS verdict,
+           (SELECT status FROM items WHERE project_slug = ?1 AND number = asked.value) AS status
+         FROM json_each(?2) AS asked ORDER BY asked.key`,
+      )
+      .bind(projectSlug, JSON.stringify(check.items), ...(check.pr === null ? [] : prValuesOf(check.pr)))
+      .all<{ item: number; verdict: string; status: string | null }>();
+    for (const row of results) {
+      if (row.verdict === 'ok') {
+        continue;
+      }
+      const status = row.status === null || isItemStatus(row.status) ? row.status : undefined;
+      if (!isChildItemRefusal(row.verdict) || status === undefined) {
+        // Both come from this module's SQL and the schema's CHECK; anything else is a bug here, not input.
+        throw new Error('a child item verdict outside CHILD_ITEM_REFUSALS');
+      }
+      return { kind: 'child-item', item: row.item, reason: row.verdict, status };
+    }
+    return null;
   }
 
   /** Whether run `runId` is the project's run and not stopping: what `runTakesChildren` judged in the insert. */

@@ -115,7 +115,9 @@ an unknown version). The scheme reuses `libs/worker/core/src/lib/sealed.ts` with
   counters) and by a Cloudflare WAF rate-limiting rule on `/api/v1/runner/enrol`; the Access service-token pair of
   ADR 0006 stays **optional** — required on dev/stage (the team's perimeter) and offered to customers who front
   their own runner with Access, never required of them. The job's proxied calls carry the runner JWT and the job
-  token as before (R4). The hosted and Actions machines authenticate the same way after their one-time bootstrap or
+  token as before (R4), under `/api/v1/runner/jobs/:job/project/*` since #1616 (ADR 0006, amendment to R4), so a
+  perimeter that admits `/api/v1/runner/*` alone serves a runner and its jobs. That prefix is no row of the route
+  inventory: it answers only through the inventory's own `project` rows. The hosted and Actions machines authenticate the same way after their one-time bootstrap or
   OIDC exchange.
 - `accountAccess` resolves the **scope** (decision 2); `projects/lookup.ts` takes it and answers 404 outside it.
   `trackerAccess` runs after it; the `owner` policy actor is "a user with `role = owner` in the project's
@@ -269,7 +271,8 @@ every environment**; nothing calls it until the runner slice lands.
 - **Who may get a token.** Only an enrolled runner, on its own runner JWT, for a `task` job it holds right now (claimed
   or running, inside its lease), on a runner whose isolation is `user`. The job's console run must be live and not
   stopping, its project must have a connected repository and installation, and the job must hold exactly one open,
-  approved item in a workable status (`approved`, `in-progress`, `qa`) on the console tracker. A job token can never
+  approved item in a workable status (`approved`, `in-progress`, `qa`) on the console tracker. While all work of the
+  account is stopped (#1559) nobody gets one: the request's insert and the hand-over both judge it. A job token can never
   reach the route: the runner's job proxy forwards only `events` and `heartbeat`.
 - **What the token can do.** It is minted by the environment's App for that installation, narrowed to the one
   repository by id and to exactly `contents: write` (the `job-push` scoped kind; `apps/api/src/jobs/push-token.ts` is
@@ -287,8 +290,8 @@ every environment**; nothing calls it until the runner slice lands.
   costs a retry, never work. The runner's reported sha is a hint; which job a branch belongs to is read from
   `job_push_branches`, and later slices compare the head with GitHub.
 - **How many.** One live token per job, and at most `JOB_PUSH_TOKENS_PER_HOUR` requests per job per hour; both are
-  judged inside the D1 insert, so concurrent requests cannot pass them together. A token minted while the job ended
-  or the operator's stop was set is revoked and never handed out; its withheld audit row records whether GitHub took
+  judged inside the D1 insert, so concurrent requests cannot pass them together. A token minted while the job ended,
+  or while the operator's stop or the account's was set, is revoked and never handed out; its withheld audit row records whether GitHub took
   the revoke. When a live token is refused, the answer names its id only to the runner it was issued to, while that
   runner holds the job, so a hand-over the runner never received can be settled `unused` and asked for again; the
   hourly count still bounds it.

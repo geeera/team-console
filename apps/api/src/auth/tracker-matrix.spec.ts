@@ -16,6 +16,7 @@ import {
   seedAsk,
   seedItem,
   seedTrackerProject,
+  seedWorkItems,
   send,
   sendAsService,
   sendWithoutIdentity,
@@ -319,6 +320,7 @@ const ROWS: readonly Row[] = [
       // #1035: a console run's step; any other orchestrator kind is refused past the matrix (child-parent-kind), and
       // so is a step without a run (#1131).
       const { jobId } = await seedClaimedRunStep(project.slug);
+      await seedWorkItems(project.slug, [1]);
       return {
         method: 'POST',
         path: `${P}/${project.slug}/jobs/${jobId}/children`,
@@ -632,6 +634,14 @@ const ROWS: readonly Row[] = [
     expect: (who) => (who === 'owner' ? refused('pull-request-not-found', 404) : refused('owner-only')),
     admittedRead: refused('pull-request-not-found', 404),
   },
+  // #1556 slice 2: the author's text for the owner is the account's, never a job's; a path that names no number is the
+  // route's 400 before any GitHub read (routes/pr-summary.spec.ts has the 200 and the member's read).
+  {
+    route: `GET ${P}/:slug/prs/:number/summary`,
+    setup: async (project) => ({ method: 'GET', path: `${P}/${project.slug}/prs/x/summary` }),
+    expect: (who) => (who === 'owner' ? refused('pull-request-number', 400) : refused('owner-only')),
+    admittedRead: refused('pull-request-number', 400),
+  },
   {
     route: `POST ${P}/:slug/prs/:number/reviews`,
     setup: async (project) => {
@@ -746,7 +756,12 @@ const ROWS: readonly Row[] = [
       return {
         method: 'POST',
         path: `${path}/pr-links`,
-        body: { number: 7, url: `https://github.com/acme/${project.slug}/pull/7`, headRef: 'feature/x' },
+        // #1567: the head branch names the item.
+        body: {
+          number: 7,
+          url: `https://github.com/acme/${project.slug}/pull/7`,
+          headRef: `feature/${String(number)}-x`,
+        },
         items: [number],
       };
     },
@@ -860,10 +875,17 @@ async function snapshot(slug: string): Promise<number[]> {
   return Promise.all(TABLES.map((table) => countRows(table, slug)));
 }
 
+/** The head branch a pr-link row's body names, which the scripted GitHub answers for its pull request. */
+function headRefOf(body: unknown): string {
+  const headRef =
+    typeof body === 'object' && body !== null ? (body as { headRef?: unknown }).headRef : undefined;
+  return typeof headRef === 'string' ? headRef : 'feature/x';
+}
+
 async function sendAs(scenario: Scenario, job?: TestJob): Promise<Response> {
   return send(scenario.method, scenario.path, scenario.body, {
-    // The pr-link row's pull request exists on GitHub (#529); no other row reads it.
-    github: pullRequestsGitHub((number) => (number === 7 ? 'feature/x' : null)).github,
+    // The pr-link row's pull request exists on GitHub (#529) on the row's branch; no other row reads it.
+    github: pullRequestsGitHub((number) => (number === 7 ? headRefOf(scenario.body) : null)).github,
     ...(scenario.ifMatch === undefined ? {} : { ifMatch: scenario.ifMatch }),
     ...(job === undefined ? {} : { job }),
   });
@@ -966,6 +988,8 @@ const OWNER_ROWS: readonly TrackerRoute[] = [
   `PUT ${P}/:slug/schedule`,
   // #1106: the verdict texts are the account's to read.
   `GET ${P}/:slug/prs/:number/verdicts`,
+  // #1556 slice 2: so is the PR author's text for the owner; no job reads it, so no model does.
+  `GET ${P}/:slug/prs/:number/summary`,
   // #759: the rendered runner workflow is the account's to read; no job needs it. The readiness check is the owner's.
   `GET ${P}/:slug/actions-setup/workflow`,
   `GET ${P}/:slug/actions-setup`,
@@ -1116,7 +1140,7 @@ describe('the member actor is decided on every row', () => {
       const sendAs = (user: SessionUser) =>
         sendAsSession(user, scenario.method, scenario.path, scenario.body, {
           // The same scripted GitHub as the job column's: the import row reads it once the owner is admitted (#687).
-          github: pullRequestsGitHub((number) => (number === 7 ? 'feature/x' : null)).github,
+          github: pullRequestsGitHub((number) => (number === 7 ? headRefOf(scenario.body) : null)).github,
           ...(scenario.ifMatch === undefined ? {} : { headers: { 'If-Match': scenario.ifMatch } }),
         });
 

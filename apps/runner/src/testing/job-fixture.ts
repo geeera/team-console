@@ -9,6 +9,7 @@ import type {
   JobEventInput,
   PauseRunnerInput,
 } from '@shared/contracts';
+import type { ProjectPathProbe } from '../client/runner-client';
 import type { RunnerConfig } from '../config/config';
 import { removeTree } from '../git/workspace';
 import type { CheckConsole } from '../jobs/run-check';
@@ -134,6 +135,7 @@ export function recordingConsole(): JobConsole &
     finishCheck: async (checkId: string, input: FinishRunnerCheckInput) => {
       fake.checksFinished.push({ checkId, input });
     },
+    probeProjectPath: async (): Promise<ProjectPathProbe> => ({ kind: 'open', door: true }),
     forwardForProject: async () => ({ status: 200, headers: {}, body: Buffer.from('{}') }),
     forwardForRunnerJob: async () => ({ status: 201, headers: {}, body: Buffer.from('{}') }),
   };

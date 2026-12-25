@@ -113,6 +113,8 @@ export type {
   TrackerActor,
 } from './lib/tracker/item-events.repo';
 export { AccountsRepo } from './lib/accounts/accounts.repo';
+export { AccountStopsRepo } from './lib/accounts/account-stops.repo';
+export type { AccountStopOutcome, AccountStopRecord } from './lib/accounts/account-stops.repo';
 export type {
   AccountLimitPolicy,
   AccountRecord,
@@ -274,6 +276,9 @@ export type {
 } from './lib/jobs/team-state.repo';
 export { OrchestrationRepo } from './lib/jobs/orchestration.repo';
 export type {
+  ChildItemRefused,
+  ChildItemsCheck,
+  ChildPrCheck,
   ChildrenFilter,
   JobCancelReason,
   OrchestrationChildTally,

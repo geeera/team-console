@@ -69,7 +69,7 @@ export type {
   InstallationPermissions,
   PermissionLevel,
 } from './lib/app-auth';
-export { GitHubClient } from './lib/client';
+export { GITHUB_GRAPHQL_MAX_BYTES, GitHubClient } from './lib/client';
 export type {
   BoundedList,
   BytesOptions,
@@ -94,6 +94,8 @@ export {
 } from './lib/errors';
 export type { GitHubProblem, GitHubProblemType } from './lib/errors';
 export { githubContentsPath, githubPath } from './lib/github-path';
+export { githubGraphql } from './lib/graphql';
+export type { GitHubGraphqlDocument, GitHubGraphqlVariable, GitHubGraphqlVariables } from './lib/graphql';
 export type { GitHubPath, GitHubPathValue } from './lib/github-path';
 export {
   MOCK_APP_ID,

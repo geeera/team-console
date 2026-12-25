@@ -71,6 +71,8 @@ interface Harness {
    * so only the sprint's freeze-days read fails); unset, every read is answered.
    */
   projectYmlReadsBeforeFailure?: number;
+  /** project.yml instead of `PROJECT_YML`, which pins the run log. */
+  projectYml?: string;
 }
 
 function toRequest(call: GitHubCall): Request {
@@ -107,11 +109,12 @@ function harness(labels: string[] = ['team:run-log'], author: string = OWNER.log
         }
         h.projectYmlReadsBeforeFailure -= 1;
       }
+      const yml = h.projectYml ?? PROJECT_YML;
       return json(200, {
         type: 'file',
         encoding: 'base64',
-        size: PROJECT_YML.length,
-        content: base64(PROJECT_YML),
+        size: yml.length,
+        content: base64(yml),
       });
     }
     const response = h.replyTo?.(call) ?? (await fake.handle(toRequest(call)));
@@ -878,11 +881,245 @@ describe('a console-tracker project: the state is team_state (#738), and Run now
     const owner = await statusAs('owner');
     expect(owner.budget).toEqual({ month: '2026-10', spentUsd: 7.25, budgetUsd: null, waivedAt: null });
   });
+});
 
-  it('a GitHub-tracker project carries no budget month', async () => {
-    await env.DB.prepare(`UPDATE projects SET tracker = 'github', key_prefix = NULL WHERE slug = 'tc'`).run();
-    await pausedBy(BUDGET);
-    await expect(status(harness())).resolves.toMatchObject({ state: 'running', budget: null });
+describe('a GitHub-tracker project paused in team_state (#1614)', () => {
+  const STREAK = 'system:failure-streak';
+  const BUDGET = 'system:budget';
+  const PAUSED_AT = '2026-10-01T11:00:00.000Z';
+
+  const clear = async (): Promise<void> => {
+    await env.DB.batch([
+      env.DB.prepare(`DELETE FROM team_state WHERE project_slug = 'tc'`),
+      env.DB.prepare(`DELETE FROM project_spend WHERE project_slug = 'tc'`),
+      env.DB.prepare(`DELETE FROM team_configs WHERE project_slug = 'tc'`),
+    ]);
+  };
+  // Audit rows are append-only: each case reads only the ones written since it began.
+  let auditedBefore = 0;
+  beforeEach(async () => {
+    const row = await env.DB.prepare('SELECT COALESCE(MAX(id), 0) AS id FROM audit_events').first<{
+      id: number;
+    }>();
+    auditedBefore = row?.id ?? 0;
+  });
+  // The rows reference the project, which the next case's reset deletes.
+  afterEach(clear);
+
+  async function pausedBy(by: string, failedStreak = 3): Promise<void> {
+    await env.DB.prepare(
+      `INSERT INTO team_state (project_slug, paused_at, paused_by, failed_streak, updated_at) VALUES ('tc', ?1, ?2, ?3, ?1)`,
+    )
+      .bind(PAUSED_AT, by, failedStreak)
+      .run();
+  }
+  const teamRow = () =>
+    env.DB.prepare(
+      `SELECT paused_at, paused_by, failed_streak FROM team_state WHERE project_slug = 'tc'`,
+    ).first();
+  const audited = async (): Promise<{ kind: string; details: unknown }[]> => {
+    const { results } = await env.DB.prepare(
+      `SELECT kind, details FROM audit_events WHERE target = 'tc' AND id > ?1 ORDER BY kind`,
+    )
+      .bind(auditedBefore)
+      .all<{ kind: string; details: string }>();
+    return results.map((row) => ({ kind: row.kind, details: JSON.parse(row.details) }));
+  };
+  const STREAK_RESUMED = {
+    kind: 'team.resumed',
+    details: { previousPausedBy: STREAK, failedStreak: 3 },
+  };
+
+  it('only team_state paused: shown, and resume lifts it with no GitHub connection, the streak at zero, audited', async () => {
+    const h = harness();
+    await pausedBy(STREAK);
+    await expect(status(h)).resolves.toMatchObject({
+      state: 'paused-by-team',
+      pausedAt: PAUSED_AT,
+      pauses: [{ source: 'console', state: 'paused-by-team', pausedAt: PAUSED_AT }],
+      ownerConnected: false,
+    });
+
+    expect((await call(h, 'POST', '/team/resume', {})).status).toBe(201);
+    expect(await teamRow()).toEqual({ paused_at: null, paused_by: null, failed_streak: 0 });
+    expect(await audited()).toEqual([STREAK_RESUMED]);
+    expect(ownerWrites(h)).toEqual([]);
+    await expect(status(h)).resolves.toMatchObject({ state: 'running', pausedAt: null, pauses: [] });
+    await expect(slugOf(await call(h, 'POST', '/team/resume', {}))).resolves.toMatchObject({
+      slug: 'team-not-paused',
+    });
+  });
+
+  it('only the run log paused: shown, and resume writes it on GitHub and audits nothing in team_state', async () => {
+    const h = harness();
+    await seedConnection(h.fake, { nowMs: h.clock });
+    await call(h, 'POST', '/team/pause', {});
+    await expect(status(h)).resolves.toMatchObject({
+      state: 'paused-by-owner',
+      pauses: [{ source: 'run-log', state: 'paused-by-owner' }],
+    });
+
+    h.clock += 5 * MINUTE;
+    expect((await call(h, 'POST', '/team/resume', {})).status).toBe(201);
+    expect(ownerWrites(h)).toContain('DELETE /labels/team%3Apaused ');
+    expect(await audited()).toEqual([]);
+    await expect(status(h)).resolves.toMatchObject({ state: 'running', pauses: [] });
+  });
+
+  it('both paused: both are shown and one resume lifts both', async () => {
+    const h = harness();
+    await seedConnection(h.fake, { nowMs: h.clock });
+    await call(h, 'POST', '/team/pause', {});
+    await pausedBy(STREAK);
+    await expect(status(h)).resolves.toMatchObject({
+      state: 'paused-by-team',
+      pauses: [
+        { source: 'console', state: 'paused-by-team' },
+        { source: 'run-log', state: 'paused-by-owner' },
+      ],
+    });
+
+    h.clock += 5 * MINUTE;
+    expect((await call(h, 'POST', '/team/resume', {})).status).toBe(201);
+    expect(ownerWrites(h)).toContain('DELETE /labels/team%3Apaused ');
+    expect(await teamRow()).toEqual({ paused_at: null, paused_by: null, failed_streak: 0 });
+    expect(await audited()).toEqual([STREAK_RESUMED]);
+    await expect(status(h)).resolves.toMatchObject({ state: 'running', pauses: [] });
+  });
+
+  it('both paused and the owner not connected to GitHub: 403, and neither pause is lifted', async () => {
+    const h = harness(['team:run-log', 'team:paused']);
+    await pausedBy(STREAK);
+    const response = await call(h, 'POST', '/team/resume', {});
+    expect(response.status).toBe(403);
+    await expect(slugOf(response)).resolves.toMatchObject({ slug: 'github-owner-not-connected' });
+    expect(await teamRow()).toMatchObject({ paused_by: STREAK, failed_streak: 3 });
+    expect(await audited()).toEqual([]);
+  });
+
+  // #1627: a log that cannot be used must not hide or lock the pause the console itself holds.
+  describe.each([
+    [
+      'ambiguous',
+      (): Harness => {
+        const h = harness(['team:run-log', 'team:paused']);
+        h.projectYml = 'name: Team Console\n';
+        const log = (number: number) => ({
+          number,
+          html_url: `https://github.com/${REPO}/issues/${String(number)}`,
+          labels: [{ name: 'team:run-log' }],
+          user: { login: OWNER.login },
+          comments: 0,
+        });
+        h.replyTo = (c) =>
+          c.url.pathname === `/repos/${REPO}/issues` ? json(200, [log(LOG), log(LOG + 1)]) : undefined;
+        return h;
+      },
+    ],
+    [
+      'untrusted',
+      (): Harness => {
+        return harness(['team:run-log'], 'outsider');
+      },
+    ],
+  ] as const)('a run log that is %s', (reason, build) => {
+    it('with a team_state pause: shown with the reason, resume lifts it, nothing written to GitHub', async () => {
+      const h = build();
+      await pausedBy(STREAK);
+      await expect(status(h)).resolves.toMatchObject({
+        state: 'paused-by-team',
+        pauses: [{ source: 'console', state: 'paused-by-team', pausedAt: PAUSED_AT }],
+        runLogProblem: reason,
+        runLogUrl: null,
+        pauseHolds: false,
+      });
+      expect((await slugOf(await run(h, 'dev'))).slug).toBe('run-paused');
+
+      expect((await call(h, 'POST', '/team/resume', {})).status).toBe(201);
+      expect(await teamRow()).toEqual({ paused_at: null, paused_by: null, failed_streak: 0 });
+      expect(await audited()).toEqual([STREAK_RESUMED]);
+      expect(h.calls.filter((c) => c.method !== 'GET' && c.url.pathname.startsWith('/repos/'))).toEqual([]);
+    });
+
+    it('without one: status, pause, resume and Run now answer 409 run-log-missing with the reason', async () => {
+      const h = build();
+      for (const response of [
+        await call(h, 'GET', '/team/status'),
+        await call(h, 'POST', '/team/pause', {}),
+        await call(h, 'POST', '/team/resume', {}),
+        await run(h, 'dev'),
+      ]) {
+        expect(response.status).toBe(409);
+        await expect(slugOf(response)).resolves.toMatchObject({ slug: 'run-log-missing', body: { reason } });
+      }
+      expect(h.routines.fires).toEqual([]);
+      expect(await audited()).toEqual([]);
+    });
+  });
+
+  it('a run log GitHub did not give stays a try-again, and the team_state pause stays on (#1627)', async () => {
+    const h = harness();
+    await pausedBy(STREAK);
+    h.replyTo = (c) =>
+      c.url.pathname.endsWith(`/issues/${String(LOG)}/comments`) || c.url.pathname.endsWith('/issues')
+        ? json(502, { message: 'Bad gateway' })
+        : undefined;
+    expect((await call(h, 'GET', '/team/status')).status).toBeGreaterThanOrEqual(500);
+    expect((await call(h, 'POST', '/team/resume', {})).status).toBeGreaterThanOrEqual(500);
+    expect(await teamRow()).toMatchObject({ paused_by: STREAK, failed_streak: 3 });
+    expect(await audited()).toEqual([]);
+  });
+
+  it('a team_state pause that begins right after a resume is lifted by the next one, never answered as a replay', async () => {
+    const h = harness();
+    await seedConnection(h.fake, { nowMs: h.clock });
+    await call(h, 'POST', '/team/pause', {});
+    expect((await call(h, 'POST', '/team/resume', {})).status).toBe(201);
+    await pausedBy(STREAK);
+
+    const again = await call(h, 'POST', '/team/resume', {});
+    expect(again.status).toBe(201);
+    expect(again.headers.get('Idempotent-Replayed')).toBeNull();
+    expect(await teamRow()).toMatchObject({ paused_at: null });
+  });
+
+  it('Run now is refused while team_state holds a pause', async () => {
+    const h = harness();
+    await pausedBy(STREAK);
+    await expect(slugOf(await run(h, 'dev'))).resolves.toMatchObject({ slug: 'run-paused' });
+    expect(h.routines.fires).toEqual([]);
+  });
+
+  it('the board reads the pause at once, beside the cached run log', async () => {
+    const h = harness();
+    h.fake.seedMilestones(REPO, []);
+    h.fake.seedPulls(REPO, []);
+    const boardState = async (): Promise<string> => {
+      const response = await fetchApi('/api/v1/projects/tc/sprint', localEnv(SECRETS), { github: h.github });
+      return ((await response.json()) as { team: { state: string } }).team.state;
+    };
+    expect(await boardState()).toBe('running');
+    await pausedBy(STREAK);
+    expect(await boardState()).toBe('failing');
+  });
+
+  it('the budget stop is shown without a budget month, and “Resume this month” waives the month', async () => {
+    const h = harness();
+    await pausedBy(BUDGET, 0);
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO project_spend (project_slug, month, spent_usd, jobs) VALUES ('tc', strftime('%Y-%m', 'now'), 2, 1)`,
+      ),
+      env.DB.prepare(
+        `INSERT INTO team_configs (project_slug, config, revision, updated_at, updated_by)
+         VALUES ('tc', '{"schema":1,"budget":{"monthly_usd":1}}', 1, ?1, 'owner')`,
+      ).bind(PAUSED_AT),
+    ]);
+    await expect(status(h)).resolves.toMatchObject({ state: 'paused-by-budget', budget: null });
+
+    expect((await call(h, 'POST', '/team/resume', { waiveBudget: true })).status).toBe(201);
+    expect(await teamRow()).toMatchObject({ paused_at: null });
+    expect((await audited()).map((row) => row.kind)).toEqual(['team.budget-waived', 'team.resumed']);
   });
 });
 

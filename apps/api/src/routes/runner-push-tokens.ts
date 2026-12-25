@@ -118,6 +118,13 @@ async function refusalOf(
       return lostOrChanged(c, runner, jobId, now);
     case 'stopped':
       return refused(c, 'vcs-token-stopped', 503, 'The operator has stopped push tokens for jobs');
+    case 'account-stopped':
+      return refused(
+        c,
+        'vcs-token-account-stopped',
+        409,
+        'All work of this account is stopped: no push token is given until it resumes',
+      );
     case 'github':
       if (outcome.failure === 'permission-missing') {
         return refused(

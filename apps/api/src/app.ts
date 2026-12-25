@@ -3,11 +3,13 @@ import { createWorkerApp, markAssetResponse, problem, type LogSink, type WorkerH
 import { accountReadLimitMiddleware } from './auth/account-read-limit.middleware';
 import { authMiddleware } from './auth/auth.middleware';
 import { csrfMiddleware } from './auth/csrf.middleware';
+import { jobProjectDoor } from './auth/job-project-door';
 import { routeScopeMiddleware } from './auth/route-scope';
 import { jobScopeMiddleware } from './auth/tracker-access.middleware';
 import { createAccountRoutes } from './routes/accounts';
 import { createAccountRunnerRoutes } from './routes/account-runners';
 import { createAccountLimitsRoutes } from './routes/account-limits';
+import { createAccountStopRoutes } from './routes/account-stop';
 import {
   createAccountEnrolmentIntentRoutes,
   createRunnerEnrolmentIntentRoutes,
@@ -21,6 +23,7 @@ import { createRunnerSelfRoutes } from './routes/runner-self';
 import { createAccountRoleKeyRoutes, createRunnerKeyRoutes } from './routes/runner-keys';
 import { createVerdictRoutes } from './routes/pr-verdicts';
 import { createGateRoutes } from './routes/pr-gate';
+import { createPullRequestSummaryRoutes } from './routes/pr-summary';
 import { createRunnerOidcRoutes } from './routes/runner-oidc';
 import { createAttachmentRoutes } from './routes/attachments';
 import { createChatRoutes } from './routes/chat';
@@ -88,6 +91,8 @@ export interface CreateApiAppOptions {
   readonly pushFetch?: FetchLike;
   /** Milliseconds since the epoch for the push routes; a seam for the test-push interval. */
   readonly pushNow?: () => number;
+  /** #1559: switches `POST …/accounts/:id/stop` on; only a test does until an account can be resumed. */
+  readonly accountStop?: boolean;
 }
 
 function isApiPath(path: string): boolean {
@@ -119,6 +124,13 @@ export function createApiApp(options: CreateApiAppOptions = {}): Hono<WorkerHono
   app.route('/', appIdentityRoutes);
   // The design renderer's sandboxed page (#780 S3), with its own CSP; Access covers it like the shell.
   app.route('/', designRendererRoutes);
+
+  // #1616: a job's project calls under the runner's path. Before the seam, since it answers every request itself: it
+  // authenticates the job, then sends the canonical `/projects/<slug>/…` request through this same app and its seam.
+  app.use(
+    '/api/v1/runner/jobs/:id/project/*',
+    jobProjectDoor((request, env, ctx) => app.fetch(request, env, ctx)),
+  );
 
   // The only auth seam, mounted once before every router; the route-inventory test in auth.middleware.spec.ts
   // proves every /api route sits behind it. Hono's '/api/*' also matches '/api' itself. A job identity goes no
@@ -186,6 +198,7 @@ export function createApiApp(options: CreateApiAppOptions = {}): Hono<WorkerHono
   v1.route('/projects', createVerdictRoutes());
   // #1103 (2-C): the console's merge gate over verdict rows, and the owner's switch of which gate decides.
   v1.route('/projects', createGateRoutes(github, owners));
+  v1.route('/projects', createPullRequestSummaryRoutes(github, owners));
   // Before the connection routes: their owner-only `use('*')` would otherwise also guard this read (#194), which
   // the service identity may make on dev/stage like every other read (installation-repositories.spec.ts proves it).
   v1.route('/github', createInstallationRepositoriesRoutes(github, owners));
@@ -209,6 +222,8 @@ export function createApiApp(options: CreateApiAppOptions = {}): Hono<WorkerHono
   v1.route('/accounts', createAccountRunnerRoutes(pushOptions));
   // #1326 S2: «Лимиты» — the owner's runners' plan usage and the account's limit policy.
   v1.route('/accounts', createAccountLimitsRoutes());
+  // #1559: "Stop everything".
+  v1.route('/accounts', createAccountStopRoutes({ enabled: options.accountStop ?? false }));
   // #1102 (2-C): the owner revokes one role key of a runner of the account.
   v1.route('/accounts', createAccountRoleKeyRoutes());
   // The runner's own door: enrolment by the one-time code, then the runner JWT alone (`auth/runner-auth.ts`).

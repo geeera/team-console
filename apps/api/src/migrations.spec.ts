@@ -25,6 +25,7 @@ describe('migrations on a fresh D1', () => {
       'account_notice_reads',
       'account_notices',
       'account_push_sends',
+      'account_stops',
       'accounts',
       'asks',
       'attachment_account_bytes',
@@ -173,6 +174,7 @@ describe('migrations on a fresh D1', () => {
       '0072_chat_actions.sql',
       '0073_attachment_expiry.sql',
       '0074_job_limit_share.sql',
+      '0075_account_stops.sql',
       '0076_job_push_tokens.sql',
     ]);
   });
@@ -2000,6 +2002,7 @@ describe('the 0045 job kinds and jobs rebuild', () => {
     'index.jobs_queue',
     'index.jobs_runner',
     'index.jobs_runner_finished',
+    'index.jobs_stop',
     'index.jobs_token',
     'trigger.jobs_account_is_projects',
     'trigger.jobs_actions_run_kept',
@@ -2026,7 +2029,7 @@ describe('the 0045 job kinds and jobs rebuild', () => {
       .bind(id, OWNER_ACCOUNT_ID, kind, T0, parent)
       .run();
 
-  it("leaves the indexes (0045's seven, 0061's run index, 0074's finish index) and six triggers of jobs on a fresh database, and the kinds as one lookup", async () => {
+  it("leaves the indexes (0045's seven, 0061's run index, 0074's finish index, 0075's stop index) and six triggers of jobs on a fresh database, and the kinds as one lookup", async () => {
     expect(await schemaOf(env.DB)).toEqual(JOB_SCHEMA);
     const { results } = await env.DB.prepare('SELECT kind FROM job_kinds ORDER BY kind').all<{
       kind: string;
@@ -2041,6 +2044,7 @@ describe('the 0045 job kinds and jobs rebuild', () => {
       { table: 'jobs', from: 'parent_job_id' },
       { table: 'projects', from: 'project_slug' },
       { table: 'runners', from: 'runner_id' },
+      { table: 'account_stops', from: 'stop_id' },
     ]);
   });
 
@@ -2106,16 +2110,22 @@ describe('the 0045 job kinds and jobs rebuild', () => {
 
     await applyD1Migrations(db, env.TEST_MIGRATIONS);
 
-    // 0063 and 0074 (applied here too) add empty columns to every row and change nothing else.
+    // 0063, 0074 and 0075 (applied here too) add empty columns to every row and change nothing else.
     expect((await db.prepare('SELECT * FROM jobs ORDER BY id').all()).results).toEqual(
-      jobsBefore.results.map((row) => ({ ...row, watch: null, limit_share: null })),
+      jobsBefore.results.map((row) => ({
+        ...row,
+        watch: null,
+        limit_share: null,
+        stop_id: null,
+        stop_confirmed_at: null,
+      })),
     );
     expect((await db.prepare('SELECT * FROM job_events ORDER BY id').all()).results).toEqual(
       eventsBefore.results,
     );
-    // The rebuild keeps every index and trigger it found; 0061 and 0074 (applied here too) add one each after it.
+    // The rebuild keeps every index and trigger it found; 0061, 0074 and 0075 (applied here too) add one each after it.
     expect(await schemaOf(db)).toEqual(
-      [...before, 'index.jobs_project_payload_run', 'index.jobs_runner_finished'].sort(),
+      [...before, 'index.jobs_project_payload_run', 'index.jobs_runner_finished', 'index.jobs_stop'].sort(),
     );
     expect(await schemaOf(db)).toEqual(JOB_SCHEMA);
     expect((await db.prepare('PRAGMA foreign_key_check').all()).results).toEqual([]);

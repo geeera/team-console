@@ -2,6 +2,8 @@
 """Pull requests over the GitHub REST API (no `gh` CLI needed; cloud sessions may not have it).
 
   pr create --base B --head H --title T (--body B | --body-file F)
+                       `--body-file -` reads standard input, here and in `pr review`; a console job takes only that
+                       form. A `task` job opens only its own item's branch, into the base the console gave
   pr view N            state, branches, mergeable, merge state, head sha
   pr checks N          CI of the head commit: {"state": "pass"|"fail"|"pending", "failing": [...], ...}
   pr diff N            the unified diff (for review)
@@ -12,7 +14,10 @@
                        job's target and role (`JobDto.review`), the runner signs it (`/ops/sign-verdict` on
                        TC_RUNNER_SOCKET), the console records it (`POST …/prs/N/verdicts`), then the GitHub review is
                        posted; a refusal of either posts nothing anywhere
-  pr reviews N         review bodies, oldest first
+  pr reviews N         review bodies, oldest first. In a console `task` job only what a rework needs: the newest
+                       verdict of each role by the project's reviewing identity that the gate would count, as it
+                       was posted, on a PR linked to the job's item; refused when no reviewing identity is
+                       configured or the reviews' edit history cannot be read
   pr update-branch N   merge the base into the PR branch on GitHub (no force-push); fails on conflicts
   pr files N           changed paths
   pr security-check N  does this PR need a security review? reasons from the paths (the built-in rules plus the
@@ -44,7 +49,12 @@
                        `gate_source: console` it is the gate (same keys, verdict rows instead of GitHub reviews);
                        with `github` (the default) it is a shadow — `gate-shadow: agree|mismatch(<keys>)` on stderr
                        and in `gate_shadow`, a `notice` on the job's run log, and a mismatch never passes. A console
-                       gate it cannot read passes nothing; a project still on GitHub Issues keeps the GitHub gate
+                       gate it cannot read passes nothing; a project still on GitHub Issues keeps the GitHub gate.
+                       The GitHub gate counts a verdict only as it was posted: after the REST list it reads the
+                       reviews' edit history through GraphQL (one query per 100). A counted reviewer's review edited
+                       by anyone, or without an edit record, voids every verdict up to and including it
+                       (`unchecked_reviews`); post it again. Without GraphQL (cloud sessions) or when it fails, no
+                       verdict counts: gate and merge from a session that reaches GraphQL
   pr request-reviews N --roles qa,reviewer[,security] [--note TEXT]
                        ask the team console for one `review` job per role on PR N (`POST …/prs/N/reviews`, #612),
                        each bound to the head SHA the console holds; the orchestrator job only. A repeat while those
@@ -58,20 +68,24 @@
                        how much of the repository a reviewing agent reads: `diff` (pr diff, pr files and the item's
                        criteria only) when the console's team config sets cost.reviewer_context: diff under api_key,
                        for the reviewer only; `repo` for QA and security always, and whenever in doubt
-  pr merge N --method squash|merge [--delete-branch] [--ci-only]
+  pr merge N --method squash|merge|rebase [--delete-branch] [--ci-only]
                        refuses unless the gate passes (the console's with `gate_source: console`), and unless the
                        base and head are still the ones it judged. `squash` for feature/fix/hotfix PRs, `merge` for the
-                       stage cut, releases and back-merges (long-lived branches must keep shared history).
+                       stage cut, releases and back-merges (long-lived branches must keep shared history). The
+                       merge commit is `<PR title> (#N)`, cleaned, with a fixed message.
                        `--ci-only` skips the verdicts and is only for those branch operations and the
-                       `chore/product-team-*` self-update PR
+                       `chore/product-team-*` self-update PR. A console job takes `--method squash
+                       [--delete-branch]` only
   pr list [--base B] [--state open|closed|all]
   pr commit -m M [git commit args…]
                        `git commit` authored and committed by the team app's bot (plain `git commit` without a team
                        app); fails without committing when the bot's identity cannot be looked up; --amend/-C/-c
-                       also reset the author to the bot
+                       also reset the author to the bot. In a console job the message comes with -m, beside
+                       -a, -q, --amend, --no-edit, --allow-empty and paths after `--`
   pr push [--branch B] push a feature/ fix/ hotfix/ chore/ backmerge/ revert/ design/ docs/ branch (default: the
                        current one), never forced. With the team GitHub App configured it pushes as the app straight
                        to GitHub and refuses URL rewrites (reference/identities.md); otherwise `git push -u origin B`.
+                       A console `task` job pushes only its own item's branch.
                        Refuses unless local B is at HEAD, and fails unless the remote B then names HEAD's commit
   pr git-identity      the bot's GIT_AUTHOR_…/GIT_COMMITTER_… as `export` lines (for inspection; commit with
                        `pr commit`); prints nothing without a team app
@@ -99,7 +113,7 @@ import tempfile  # noqa: E402
 from pathlib import Path  # noqa: E402
 from typing import List, Optional  # noqa: E402
 
-from ptlib import checks, console, gh, project, provenance, review, teamconfig, vendoring  # noqa: E402
+from ptlib import checks, console, gh, joblimits, mergetext, project, provenance, review, teamconfig, vendoring  # noqa: E402
 
 
 def out(data) -> None:
@@ -109,8 +123,7 @@ def out(data) -> None:
 
 def body_arg(args) -> str:
     if getattr(args, "body_file", None):
-        with open(args.body_file, encoding="utf-8") as f:
-            return f.read()
+        return joblimits.read_text(args.body_file, "--body-file")
     if args.body is None:
         sys.exit("--body or --body-file is required")
     return args.body
@@ -488,39 +501,69 @@ def retarget_refusal(repo: str, n: int, judged_base: str, judged_head_sha: str) 
     return ""
 
 
+def merge_text(repo: str, n: int, method: str, title: str, head_sha: str) -> dict:
+    """The commit text of the merge `PUT`. A rebase takes none: it lands the PR's own commits as they are worded, and
+    GitHub reads a workflow directive from the last commit it pushes, so a PR whose last commit carries one is
+    refused."""
+    if method != "rebase":
+        return {"commit_title": mergetext.title(title, n), "commit_message": mergetext.MESSAGE}
+    commit_info = gh.api(f"repos/{repo}/commits/{head_sha}")
+    if mergetext.has_directive((commit_info.get("commit") or {}).get("message") or ""):
+        raise ValueError(f"refusing to merge #{n}: its last commit's message carries a workflow directive, and a "
+                         "rebase lands it as it is: use --method squash, or --method merge for a long-lived branch")
+    return {}
+
+
+def checked_reviews(repo: str, n: int, logins: List[str]) -> tuple:
+    """(reviews, screen): the REST list of PR n's reviews, then (only when a counted reviewer submitted one) their
+    edit history through GraphQL, read second so an edit made in between is caught. A verdict counts only as it was
+    posted; screen is provenance.screen_reviews, its `error` set when the history could not be read."""
+    reviews = gh.api_list(f"repos/{repo}/pulls/{n}/reviews?per_page=100")
+    allowed = {login.lower() for login in logins}
+    if not any(r.get("state", "COMMENTED") != "PENDING"
+               and (not allowed or provenance.author_of(r).lower() in allowed) for r in reviews):
+        return reviews, {"untrusted": []}  # no verdict to check: no GraphQL call
+    return reviews, provenance.screen_reviews(reviews, provenance.review_edits(repo, n), logins)
+
+
 def github_gate(repo: str, n: int) -> dict:
     """The GitHub-era gate: verdicts read from GitHub reviews. Inside a console job the policy is the console's
     `gates`, read first and failing closed (ADR 0009 T10). Outside a job it depends on `tracker:` in project.yml on
     the PR's base branch: `console` refuses to judge (team-console#683), absent or `github` is the 0.11 gate on the
     base branch's `review:` block."""
+    return _github_gate(repo, n)[0]
+
+
+def _github_gate(repo: str, n: int) -> tuple:
+    """github_gate, with the reviews it judged and their screen ([], None when it refused to judge)."""
     team = None
     if teamconfig.in_job():
         try:
             team = teamconfig.load()
             policy = teamconfig.review_policy(team)
         except (console.ConsoleError, teamconfig.TeamConfigInvalid) as exc:
-            return refused(teamconfig.refusal(exc, "pr gate"))
+            return refused(teamconfig.refusal(exc, "pr gate")), [], None
     info = view(repo, n)
     try:
         # The base branch, never the PR head or the working tree: a PR cannot switch its own gate's source.
         config = base_project_text(repo, info["base"])
         if team is None:
             if project.tracker_from_text(config) == "console":
-                return refused(teamconfig.OUTSIDE_JOB.format(what="pr gate"))
+                return refused(teamconfig.OUTSIDE_JOB.format(what="pr gate")), [], None
             policy = project.review_policy_from_text(config)
     except ValueError as exc:
-        return refused(str(exc))
+        return refused(str(exc)), [], None
     paths = changed_files(repo, n)
     reasons = security_check(repo, n, paths, config)
-    reviews = gh.api_list(f"repos/{repo}/pulls/{n}/reviews?per_page=100")
     team_login = gh.token_login() if gh.app_mode() else None
     try:
         logins, warning = review.allowed_reviewers(project.reviewer_logins_from_text(config), gh.review_login(),
                                                    team_login)
         roles, why = review.required_verdicts(policy, paths, reasons)
     except ValueError as exc:
-        return refused(str(exc))
-    result = review.gate(reviews, info["head_sha"], bool(reasons), logins, roles)
+        return refused(str(exc)), [], None
+    reviews, screen = checked_reviews(repo, n, logins)
+    result = review.gate(reviews, info["head_sha"], bool(reasons), logins, roles, screen)
     result["why"] = why
     result["base"], result["head_sha"] = info["base"], info["head_sha"]
     if team is None:
@@ -542,7 +585,7 @@ def github_gate(repo: str, n: int) -> dict:
     if result["ci"]["state"] != "pass":
         result["missing"].insert(0, f"CI: {result['ci']['state']}")
         result["passed"] = False
-    return result
+    return result, reviews, screen
 
 
 # What the shadow compare judges: the outcome and its inputs, never texts (`missing`, `why`) or the times a verdict
@@ -610,15 +653,39 @@ def gate(repo: str, n: int) -> dict:
     return result
 
 
+def reviews_shown(repo: str, n: int) -> list:
+    """The reviews `pr reviews` prints: all of them, but in a console `task` job only the newest verdict per role by
+    the reviewing identity the gate counts, because anyone may review a public repository's pull request."""
+    try:
+        rework = joblimits.rework_of(n)
+    except console.ConsoleError as exc:
+        sys.exit(f"the console could not be read for this job ({_cause(exc)}): no review is shown")
+    if not rework:
+        return gh.api_list(f"repos/{repo}/pulls/{n}/reviews?per_page=100")
+    config = base_project_text(repo, view(repo, n)["base"])
+    team_login = gh.token_login() if gh.app_mode() else None
+    logins, _ = review.allowed_reviewers(project.reviewer_logins_from_text(config), gh.review_login(), team_login)
+    if not logins:
+        raise ValueError("pr reviews: no reviewing identity is configured (team.reviewer_logins of project.yml on the "
+                         "base branch): a task job shows no review")
+    # The verdicts the gate would count, as they were posted: the same screen, the same cutoff.
+    reviews, screen = checked_reviews(repo, n, logins)
+    if screen.get("error"):
+        raise ValueError(f"pr reviews: the reviews' edit history could not be read ({str(screen['error'])[:200]}): "
+                         "no review can be checked as posted, so none is shown")
+    counted = review.counted_reviews(reviews, logins, review.void_cutoff(screen))
+    return sorted(counted.values(), key=lambda r: (r.get("submitted_at") or "", r.get("id") or 0))
+
+
 def follow_ups(repo: str, n: int) -> dict:
     """The follow-ups the step may file for PR n: only from the verdicts the GitHub-era gate counts
     (review.follow_ups). GitHub reviews carry them whichever gate decides: both channels are posted until Phase 6."""
-    result = github_gate(repo, n)
+    result, reviews, screen = _github_gate(repo, n)
     if "head_sha" not in result:
         sys.exit(f"pr follow-ups: the gate could not judge #{n}: " + "; ".join(result["missing"]))
-    reviews = gh.api_list(f"repos/{repo}/pulls/{n}/reviews?per_page=100")
-    return dict(review.follow_ups(reviews, result["head_sha"], result.get("reviewers") or [], result["required"]),
-                pr=n)
+    # The same reviews and screen the gate judged: a second read could see a different list.
+    return dict(review.follow_ups(reviews, result["head_sha"], result.get("reviewers") or [], result["required"],
+                                  screen), pr=n)
 
 
 VERDICT_ROLES = {"QA": "qa", "REVIEW": "reviewer", "SECURITY": "security"}
@@ -729,6 +796,18 @@ def git_host() -> str:
     if not m:
         raise gh.GhError(f"cannot tell the git host from PT_GITHUB_API={gh.API}")
     return m.group(1)
+
+
+def check_task(repo: str, branch: str, base: Optional[str] = None) -> None:
+    """Hold a console `task` job to its item's branch, and a new pull request to its base; a `design-revision` job opens
+    none (ptlib/joblimits.py)."""
+    try:
+        job = joblimits.task_job(opening=base is not None)
+        joblimits.check_task_branch(job, repo, branch)
+    except console.ConsoleError as exc:
+        sys.exit(f"the console could not be read for this job ({_cause(exc)}): nothing is pushed or opened")
+    if base is not None:
+        joblimits.check_task_base(job, base, branch)
 
 
 def current_branch() -> str:
@@ -1004,8 +1083,9 @@ def main() -> None:
         if not sys.argv[2:]:
             sys.exit("pr commit needs git commit arguments, e.g. pr commit -m \"message\"")
         try:
+            joblimits.check_commit(sys.argv[2:])
             sys.exit(commit(sys.argv[2:]))
-        except gh.GhError as exc:
+        except (gh.GhError, joblimits.JobLimit) as exc:
             sys.exit(f"not committed: {exc}")
     args = p.parse_args()
     if args.cmd == "review-context":  # needs no repository: it reads only the console's team config
@@ -1023,8 +1103,10 @@ def main() -> None:
     try:
         repo = gh.repo()
         if args.cmd == "create":
+            body = body_arg(args)
+            check_task(repo, args.head, args.base)
             pr = gh.api(f"repos/{repo}/pulls", "POST",
-                        {"base": args.base, "head": args.head, "title": args.title, "body": body_arg(args)})
+                        {"base": args.base, "head": args.head, "title": args.title, "body": body})
             out({"number": pr["number"], "url": pr["html_url"]})
         elif args.cmd == "view":
             out(view(repo, args.number))
@@ -1037,7 +1119,7 @@ def main() -> None:
         elif args.cmd == "reviews":
             out([{"author": (r.get("user") or {}).get("login"), "at": r.get("submitted_at"),
                   "commit_id": r.get("commit_id"), "body": r.get("body") or ""}
-                 for r in gh.api_list(f"repos/{repo}/pulls/{args.number}/reviews?per_page=100")])
+                 for r in reviews_shown(repo, args.number)])
         elif args.cmd == "follow-ups":
             out(follow_ups(repo, args.number))
         elif args.cmd == "update-branch":
@@ -1053,7 +1135,9 @@ def main() -> None:
         elif args.cmd == "link-pr":
             out(link_pr(repo, args.number, args.item))
         elif args.cmd == "push":
-            out(push(repo, args.branch or current_branch()))
+            branch = args.branch or current_branch()
+            check_task(repo, branch)
+            out(push(repo, branch))
         elif args.cmd == "git-identity":
             lines = git_identity_lines()
             if lines:
@@ -1061,6 +1145,7 @@ def main() -> None:
             else:
                 print("no team app configured: commits keep this machine's git identity", file=sys.stderr)
         elif args.cmd == "merge":
+            joblimits.check_merge(args.method, args.ci_only)
             info = view(repo, args.number)
             if args.ci_only:
                 head_repo = ((gh.api(f"repos/{repo}/pulls/{args.number}").get("head") or {}).get("repo") or {}).get("full_name")
@@ -1090,7 +1175,8 @@ def main() -> None:
             if refusal:
                 sys.exit(f"refusing to merge #{args.number}: {refusal}")
             res = gh.api(f"repos/{repo}/pulls/{args.number}/merge", "PUT",
-                         {"merge_method": args.method, "sha": judged_head_sha})
+                         {"merge_method": args.method, "sha": judged_head_sha,
+                          **merge_text(repo, args.number, args.method, info.get("title") or "", judged_head_sha)})
             deleted = False
             if args.delete_branch:
                 reason = branch_deletion_blocker(repo, args.number, info)

@@ -221,7 +221,8 @@ npx wrangler d1 execute team-console-<env> --env <env> --remote --config apps/ap
 ```
 
 Check: the route answers 503 `vcs-token-stopped`. Settling tokens already handed out keeps working, so the record
-stays complete; a token already handed out expires within the hour. Lift the stop once the cause is fixed and recorded
+stays complete; a token already handed out expires within the hour. The owner's stop of all work (#1559) holds this route
+too, for that account only (409 `vcs-token-account-stopped`). Lift the stop once the cause is fixed and recorded
 on the issue:
 
 ```sh

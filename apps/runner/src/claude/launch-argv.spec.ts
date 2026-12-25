@@ -1,9 +1,20 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import {
+  commandsRunByCli,
+  hereDocExamplesOf,
+  isAdmittedByCli,
+  freshMarker,
+  OLD_MARKER,
+  plantedSecondCommand,
+  scriptOf,
+} from '../testing/chat-skill-commands';
+import { runScriptedBash, SETTINGS } from '../testing/cli-standin';
 import { claudeLaunchArgv, EMPTY_MCP_CONFIG, SUBAGENT_TOOLS } from './launch-argv';
+import { kindLaunchOf, toolControlsOf } from './prompts';
 
 const argv = claudeLaunchArgv({ prompt: 'P', model: 'm', settingsPath: '/s.json' });
 
@@ -296,4 +307,84 @@ describe.skipIf(!hasClaude)('the subagent tool with the real CLI (#1039)', () =>
   it('gives a session confined to named commands Bash and Read alone (#1553)', () => {
     expect(toolsOf([], [{ command: 's/chat progress' }]).sort()).toEqual(['Bash', 'Read']);
   }, 80_000);
+});
+
+/**
+ * The chat allow-list against the real CLI (#1553, QA on PR #1600): each fenced here-document example of the vendored
+ * `pm-chat` skill, sent as the model's Bash call to a session launched with the chat job's own argv, must run; and the
+ * prompts spec's model of the CLI (`isAdmittedByCli`) must agree with the CLI on the variants. A stand-in API on
+ * 127.0.0.1 plays the model; a fresh HOME, no sign-in and a placeholder key (`cli-standin.ts`).
+ */
+describe.skipIf(!hasClaude)('the chat allow-list with the real CLI (#1553)', () => {
+  const SCRIPTS = '.claude/product-team/scripts';
+  const controls = toolControlsOf(kindLaunchOf('chat'));
+  const allowed = controls.allowedCommands ?? [];
+  const argv = claudeLaunchArgv({
+    prompt: 'go',
+    model: 'claude-haiku-4-5',
+    settingsPath: SETTINGS,
+    maxTurns: 3,
+    ...controls,
+  });
+  const run = (script: string) =>
+    runScriptedBash({ argv, script, scripts: [`${SCRIPTS}/chat`, `${SCRIPTS}/backlog`] });
+  const skill = readFileSync(new URL('../../../../.claude/skills/pm-chat/SKILL.md', import.meta.url), 'utf8');
+  const examples = hereDocExamplesOf(skill);
+
+  it("finds the skill's here-document examples", () => {
+    expect(examples.map(({ command }) => command)).toContain(`${SCRIPTS}/chat reply --body-file -`);
+  });
+
+  it.each(examples.map((example) => [example.command, example] as const))(
+    "runs the skill's example of %s as printed and with a marker the script printed",
+    async (_command, example) => {
+      const printed = await run(example.script);
+      expect(printed.ran, printed.result).toBe(true);
+      const fresh = await run(scriptOf(example.command, freshMarker(), example.body));
+      expect(fresh.ran, fresh.result).toBe(true);
+    },
+    150_000,
+  );
+
+  // SECURITY on geeera/product-team-plugin#98: planted text that ends a known marker and opens a second allowed command.
+  it('runs a planted second command under an old marker, and keeps it text under a fresh one', async () => {
+    const act = examples.find(({ command }) => command === `${SCRIPTS}/chat act --body-file -`);
+    expect(act).toBeDefined();
+    const command = act?.command ?? '';
+    const planted = plantedSecondCommand(`${SCRIPTS}/chat reply --body-file -`, OLD_MARKER);
+    const old = await run(scriptOf(command, OLD_MARKER, planted));
+    expect([old.runs, commandsRunByCli(allowed, scriptOf(command, OLD_MARKER, planted))]).toEqual([2, 2]);
+    const marker = freshMarker();
+    const fresh = await run(scriptOf(command, marker, planted));
+    expect(fresh.result).toContain('planted text');
+    expect([fresh.runs, commandsRunByCli(allowed, scriptOf(command, marker, planted))]).toEqual([1, 1]);
+  }, 150_000);
+
+  const reply = `${SCRIPTS}/chat reply --body-file -`;
+  it.each([
+    reply,
+    `${reply} <<'REPLY'\nplain text\nREPLY`,
+    `${reply} <<'EOF'\nplain text\nEOF`,
+    `${reply} <<'REPLY'\n{"a": 1}\nREPLY`,
+    `${reply} <<REPLY\nplain\nREPLY`,
+    `${reply} --limit 5`,
+    `${SCRIPTS}/chat reply --body-file notes.md`,
+    `echo hi | ${reply}`,
+    `cat notes.md | ${reply}`,
+    `${reply} < notes.md`,
+    `cat /etc/hosts | ${reply}`,
+    `${reply} | cat`,
+    `${reply}; env`,
+    `${reply} && env`,
+    `${reply} > out.txt`,
+    `${reply} $(env)`,
+    `${reply} < /etc/hosts`,
+  ])(
+    'agrees with the model on %j',
+    async (script) => {
+      const outcome = await run(script);
+      expect(outcome.ran, outcome.result).toBe(isAdmittedByCli(allowed, script));
+    },
+    90_000,
+  );
 });

@@ -366,6 +366,22 @@ describe('update: installing a release (C11 row 1)', () => {
       expect(await leftovers()).toEqual([]);
     });
 
+    // #1613: a root-made `git` link in the prefix, the first directory of the service's PATH, pointing at another git.
+    it('keeps a git link in the prefix as it was through the conversion and a later switch, never writing through it', async () => {
+      const otherGit = join(parent, 'other-git');
+      await writeFile(otherGit, '#!/bin/sh\n# another git\n', { mode: 0o555 });
+      await symlink(otherGit, join(prefix, 'git'));
+
+      await applyUpdate(TARGET, depsOf({}));
+      await applyUpdate(NEXT, depsOf(nextRelease));
+
+      expect(await link('current')).toBe('releases/0.4.0');
+      expect(await link('git')).toBe(otherGit);
+      expect(await readFile(otherGit, 'utf8')).toBe('#!/bin/sh\n# another git\n');
+      expect((await stat(otherGit)).mode & 0o777).toBe(0o555);
+      expect(await leftovers()).toEqual([]);
+    });
+
     it('leaves the live release whole after an interrupted switch, and the next update clears what it left', async () => {
       await applyUpdate(TARGET, depsOf({}));
       // What a crash before the rename of `current` leaves: a half-copied release and an unused link.

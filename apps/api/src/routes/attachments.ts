@@ -43,6 +43,7 @@ import {
   viewerOf,
 } from '../attachments/attachment-http';
 import { linkProblemOf, linkRaceProblem } from '../attachments/attachment-links';
+import { withJobTokenHold } from '../auth/job-auth';
 import { trackerAccess, trackerProjectOfContext } from '../auth/tracker-access.middleware';
 import type { ApiEnv } from '../env';
 import { jsonBody } from '../json-body';
@@ -363,17 +364,23 @@ export function createAttachmentRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
       const at = new Date().toISOString();
       try {
         // Linking writes rows only: no R2 operation, so no budget. Naturally idempotent: a repeat links nothing new.
-        await repo.linkToItem(
-          project.slug,
-          item.id,
-          input.value.ids,
-          linker,
-          at,
-          jobAuditOf(c, project.accountId, at, 'attachment.linked', String(item.number), {
-            item: item.number,
-            attachments: [...input.value.ids],
-          }),
+        const linked = await withJobTokenHold(c, new Date(at), (hold) =>
+          repo.linkToItem(
+            project.slug,
+            item.id,
+            input.value.ids,
+            linker,
+            at,
+            jobAuditOf(c, project.accountId, at, 'attachment.linked', String(item.number), {
+              item: item.number,
+              attachments: [...input.value.ids],
+            }),
+            hold,
+          ),
         );
+        if (linked instanceof Response) {
+          return linked;
+        }
       } catch (error: unknown) {
         if (isAttachmentLinkRefusal(error)) {
           return linkRaceProblem(c);

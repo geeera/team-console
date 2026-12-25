@@ -151,7 +151,7 @@ and the release files are root's alone. L3 checks 5–7 need a running job: see 
 
 An already enrolled Mac (the owner's «Mac»): `sudo … setup --only toolchain,credential,service,check`.
 
-**Runner check (#1059).** Every claim declares `checks: ["smoke"]`; a «Проверить» on the console is picked up by the next poll (never beside a job) and runs `toolchain.claude --version` through the backend in a fresh sandbox (`container`: no mount, `--network none`) with only `PATH`, `HOME`, `TMPDIR`, `DISABLE_AUTOUPDATER=1` and `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, 30 s at most; the credential is checked for presence only and never reaches the process, and only the version or a reason code is sent back. `logs/runner.log` shows `check <id> smoke: passed (claude 2.x.y, 840 ms)` or `failed (<reason>, …)` with the cause on the line before; the console's fix lines for a Mac (`setup --only credential,check`, `setup --only toolchain,check`) need no `--url`.
+**Runner check (#1059).** Every claim declares `checks: ["smoke"]`; a «Проверить» on the console is picked up by the next poll (never beside a job) and runs `toolchain.claude --version` through the backend in a fresh sandbox (`container`: no mount, `--network none`) with only `PATH`, `HOME`, `TMPDIR`, `DISABLE_AUTOUPDATER=1` and `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, 30 s at most; the credential is checked for presence only and never reaches the process, and only the version or a reason code is sent back. `logs/runner.log` shows `check <id> smoke: passed (claude 2.x.y, 840 ms)` or `failed (<reason>, …)` with the cause on the line before. Before Claude Code runs, the check makes an empty bare repository with the host's `git` (the runner's own `PATH`) and judges its config as a job's mirror is judged (#1613); a git whose config every job would be refused on fails the check as `host-not-ready`, and the log line before names the refused keys and their scope; the console's fix lines for a Mac (`setup --only credential,check`, `setup --only toolchain,check`) need no `--url`.
 
 **First install from the console (#634 PR 5).** When the environment names a release that ships node, Add runner
 offers one line per processor (Apple silicon `darwin-arm64`, Intel `darwin-x64`). It downloads the release from
@@ -564,6 +564,17 @@ its target (every claim since #1102) as an unexpected answer: the job lapses bac
 the second lapse. Until a release with #1104 is the console's `RUNNER_MINIMUM_VERSION`, keep review jobs to runners
 that run it.
 
+**The GitHub-era gate in a console job (plugin 0.16.0, #1553).** Since 0.16.0 `pr gate` counts a GitHub review as a
+verdict only when its edit history, read through GitHub's GraphQL API, shows it was never edited. Nothing in the
+runner's network blocks that API, but a console job gets no GitHub credential, so the read fails: `pr gate` then
+answers `passed: false` with `unchecked_reviews.error` set and every required role missing as `<ROLE>: no verdict that
+can be checked as posted (…)`. On a project whose `gate_source` is still `github`, a console job therefore counts no
+verdict and merges nothing. Plugin 0.16.0's run step may read that as a missing review and ask for the same reviews
+again on a later step or in a new run, so do not start console runs there with it: see the plugin's changelog for the
+release after it, whose step stops with `next: owner`. Merge such a PR from a local session (the owner's machine, with
+its own GitHub sign-in), or switch the project's gate to the console (Settings › Team) once it is ready. Do not hand a
+job a GitHub token, pass one through the job's environment or open a network path for it: that is not the fix.
+
 ## Credentials: a location or a token, and how to revoke each (RR11, decision 5)
 
 The runner never posts a credential to the console. The console does not know which kind is configured. A Claude
@@ -585,15 +596,34 @@ repository's own `.claude/settings.json` `permissions` do not apply to a job. Th
 project settings stays as the first line.
 
 **A chat job's tools (#1553).** A `chat` job starts with `--permission-mode dontAsk`, may run only the plugin
-commands its skill uses (`chat unanswered|thread|progress`, `chat reply --body-file -`, `backlog show|list`) and the CLI's
-built-in read-only commands inside its clone, and has only the Bash
+commands its skill uses (`chat unanswered|thread|progress`, `chat reply --body-file -`, `chat act --body-file -`,
+`backlog show|list`) and the CLI's
+built-in read-only commands inside its clone (each part of a pipe is judged on its own, so `cat <file in the clone> | chat
+reply --body-file -` runs, and a here-document runs under any quoted word unless its body has a `{` followed by a quote;
+`chat act` reads the plugin's plain `name: value` form since 0.15.0, and since 0.16.0 each here-document ends with a
+marker the `chat` script printed: see ADR 0011 "As built (slice 2c)"),
+and has only the Bash
 and Read tools (`--tools Bash,Read`): no subagents, no web, no messages to other sessions, no schedules. It loads no user settings either
 (`--setting-sources ''`), because a permission rule there would add to that list. The job's `--settings` file (effort,
 prompt caching) and the managed settings still apply. Every other kind starts without a permission mode, so a CLI with no rules in
 that user's `~/.claude/settings.json` refuses its Bash commands ("This command requires approval").
 
+**Which plugin may use `chat act` (#1553).** The runner allows `chat act --body-file -` only when the plugin the job
+runs makes its own end marker (0.16.0 or later). Before the launch it reads `.claude/product-team/MANIFEST.json` from
+the commit it copied the plugin from, as a git object of at most 256 KB, and checks that the job's clone holds that
+commit's plugin and skill (tree ids, the skill's blob, nothing modified, untracked or ignored there by `git status`),
+regular files only. Anything else keeps every other chat command and withholds `chat act` alone: the PM still answers, and its
+actions wait until the plugin is updated. The job's events carry one notice: `{chatAct: 'allowed'}`, or `{chatAct:
+'withheld', reason}` with `reason` one of `manifest-missing`, `manifest-too-large`, `manifest-invalid`,
+`version-not-semver`, `version-below` (a pre-release of 0.16.0 included), `not-regular-files`, `clone-differs`,
+`unreadable` (the runner's log names the error). The fix for
+each is the same: vendor plugin 0.16.0 or later on the project's default branch. A version number proves nothing
+about the code: the check keeps an old plugin from running with a command it was not written for, not a hostile
+repository, which can write any number into its manifest.
+
 **Git config allow-list (#645, #694).** Besides planted hooks, the runner refuses a mirror or clone that has an
-`objects/info/alternates` file, or whose effective config (every scope except `system`, read with the job's `HOME`)
+`objects/info/alternates` file, or whose effective config (read with the job's `HOME` and without the host's own
+file, `GIT_CONFIG_NOSYSTEM=1`, so every scope listed is judged, #1613)
 holds any key outside what the runner's own git commands write: `core.repositoryformatversion`, `core.bare`,
 `core.filemode`, `core.logallrefupdates`, `core.ignorecase`, `core.precomposeunicode`, `core.symlinks`,
 `extensions.objectFormat`, `extensions.refStorage`, `remote.origin.{url,fetch,mirror,tagOpt}` and
@@ -754,6 +784,20 @@ On `container` the watcher only reports: a silent session gets its `silent` noti
 notice at the stall, and is never killed; a turn without its line escalates at once, since it cannot be resumed
 (owner decision D6).
 
+## A console with Cloudflare Access in front (#1616)
+
+The runner and its jobs need one path open without a sign-in: `/api/v1/runner/*`. The runner's key and the job's token
+guard it; keep every other path behind Access. From 0.3.1 the runner sends a job's project calls there too, as
+`/api/v1/runner/jobs/<job>/project/…`. Runner 0.3.0 and earlier send them to `/api/v1/projects/…`, which Access answers
+with a redirect, so a chat job ends without a reply.
+
+- **A new runner with an older console** falls back to `/api/v1/projects/…` by itself. With Access in front the runner's
+  log then says `the console is too old`: update the console first.
+- **A redirected call** reaches the job as 502 `proxy-console-redirected`. If the job's last project call ended so, the
+  job fails with `metrics.reason` `console-blocked`, and the chat says what to open.
+- **The runner check** on Settings › Runners makes one such call without credentials. If it does not reach the console the
+  check fails with `host-not-ready`, and the runner's log names what answered.
+
 ## Update (decision 10, RR13)
 
 `config.json` → `update.policy` decides what the runner does about new releases. The default is `notify`.
@@ -876,6 +920,9 @@ the right step 3 for its version, each step one copyable block. The steps below 
   switching the project's access source to an API key in the console (Settings › Team), or by re-enrolling that
   runner with a subscription credential (`setup-token` or `claude-config-dir`) instead. The message never names the
   credential's value, only its kind and the project's source.
+
+- **0.3.1 checks the way to the console** (#1616). A runner check that passed on 0.3.0 can fail with `host-not-ready` when
+  the console's protection turns a job's calls away: see "A console with Cloudflare Access in front".
 
 - **`team-config-invalid`**: the job's claim carried a resolved team configuration (console `team-config/v1` view)
   that the runner's own guard rejects before launch — the view's shape does not match `team-config/v1`, or it names a

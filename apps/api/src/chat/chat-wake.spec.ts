@@ -18,7 +18,12 @@ const input = (over: Partial<ChatStatusInput> = {}): ChatStatusInput => ({
   ...over,
 });
 
-const job = (state: JobState, createdAt = AFTER) => ({ id: JOB, state, createdAt });
+const job = (state: JobState, createdAt = AFTER, reason: string | null = null) => ({
+  id: JOB,
+  state,
+  createdAt,
+  reason,
+});
 
 describe('chatStatusOf (ADR 0011 decision 4)', () => {
   it.each<[string, Partial<ChatStatusInput>, string]>([
@@ -65,12 +70,32 @@ describe('chatStatusOf (ADR 0011 decision 4)', () => {
   it('carries the job, the pending count and the newest message as read', () => {
     expect(chatStatusOf(input({ pending: 3, lastJob: job('queued') }))).toEqual({
       wake: 'queued',
+      failure: null,
       pending: 3,
       job: { id: JOB, state: 'queued' },
       runnerAvailability: 'ready',
       pausedBy: null,
       latestMessageId: '01M6YSNJ0000000000000CHAT1',
     });
+  });
+
+  // #1616: the reason is the runner's text, so only a known one becomes the owner's words.
+  it.each<[string, Partial<ChatStatusInput>, string | null]>([
+    [
+      'a turn the perimeter turned away',
+      { lastJob: job('failed', AFTER, 'console-blocked') },
+      'console-blocked',
+    ],
+    ['any other reason', { lastJob: job('failed', AFTER, '<b>exit</b>') }, null],
+    ['no reason', { lastJob: job('failed') }, null],
+    ['a turn before these messages', { lastJob: job('failed', BEFORE, 'console-blocked') }, null],
+    [
+      'an answered chat',
+      { pending: 0, oldestPendingAt: null, lastJob: job('failed', AFTER, 'console-blocked') },
+      null,
+    ],
+  ])('names why the turn failed: %s', (_name, over, failure) => {
+    expect(chatStatusOf(input(over)).failure).toBe(failure);
   });
 
   it.each([

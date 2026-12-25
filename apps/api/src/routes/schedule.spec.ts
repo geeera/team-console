@@ -5,6 +5,7 @@ import { SchedulesRepo } from '@worker/db';
 import type { ApiEnv } from '../env';
 import { ApiGitHub } from '../github';
 import { sweepSchedules } from '../jobs/schedule-sweep';
+import { resumeAccounts, stopAccount } from '../testing/account-stop-kit';
 import { localEnv } from '../testing/github-kit';
 import { runnerOf, startRun } from '../testing/orchestration-kit';
 import { cancelJobsInFlight, setProjectAccessSource } from '../testing/runner-kit';
@@ -263,6 +264,20 @@ describe('the Cron’s scheduled starts', () => {
       .bind(slug)
       .first<{ paused_at: string | null }>();
     expect(state?.paused_at).not.toBeNull();
+  });
+
+  it('skips a slot while the account is stopped (#1559)', async () => {
+    const now = new Date();
+    const slug = await scheduledProject(now);
+    await readyRunner(slug);
+    await stopAccount(OWNER_ACCOUNT_ID)();
+    try {
+      await sweep(now);
+    } finally {
+      await resumeAccounts();
+    }
+    expect((await scheduleOf(slug)).last?.outcome).toBe('paused');
+    expect(await env.DB.prepare(`SELECT 1 FROM jobs WHERE project_slug = ?1`).bind(slug).first()).toBeNull();
   });
 
   it('skips a slot when no runner is ready to take it', async () => {

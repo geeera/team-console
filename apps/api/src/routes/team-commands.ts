@@ -6,6 +6,7 @@ import {
   TEAM_SLOTS,
   isTeamSlot,
   slotSecretNames,
+  type RunLogProblem,
   type RunResponse,
   type SlotLock,
   type SlotStatusDto,
@@ -29,6 +30,7 @@ import {
   ProjectsRepo,
   SlotRequestsRepo,
   TeamStateRepo,
+  isTeamStatePaused,
   snoozeOf,
   type NewAuditEvent,
   type OwnWrite,
@@ -65,6 +67,7 @@ import {
 } from '../projects/lookup';
 import { freezeDaysOfFile, ProjectReads, type SprintStatus } from '../read-models/project-reads';
 import {
+  NO_RUN_LOG,
   RunLogIncompleteError,
   RunLogUnavailableError,
   readRunLog,
@@ -72,12 +75,7 @@ import {
 } from '../team/run-log-reader';
 import { routinesFetch } from '../team/routines';
 import { missingSlotsOf, slotTriggerOf } from '../team/slot-secrets';
-import {
-  budgetMonthOf,
-  consoleTeamReadOf,
-  consoleTeamStateOf,
-  type ConsoleTeamState,
-} from '../team/console-team-state';
+import { budgetMonthOf, consoleTeamReadOf, consoleTeamStateOf, pausesOf } from '../team/console-team-state';
 import { trackerSprintReadOf, trackerSprintStatusOf } from '../team/tracker-sprint';
 import { readsRows } from '../read-models/tracker-reads';
 import { sprintToday } from '@worker/read-models';
@@ -86,17 +84,17 @@ import { wakeAfter } from '@worker/orchestration';
 type Context = WorkerContext<ApiEnv>;
 
 /**
- * Pause and resume on the console's tracker (#467): `team_state` is the record the claim statement reads, so a paused
- * project hands out no job until resumed; resuming also clears the failure streak. 409 when already in that state.
+ * Pause or resume in `team_state`, with its audit row: the record the claim statement reads, so a paused project hands
+ * out no job until resumed; resuming also clears the failure streak. `false` when already in that state.
  * `waiveBudget` (#684) also waives the month's budget when the month has reached it; that alone is a resume that took
  * effect, since the claim refuses an unpaused team at its budget just the same.
  */
-async function consoleTeamCommand(
+async function writeTeamState(
   c: Context,
   project: ProjectRow,
   kind: 'pause' | 'resume',
-  waiveBudget = false,
-): Promise<Response> {
+  waiveBudget: boolean,
+): Promise<boolean> {
   const repo = new TeamStateRepo(c.env.DB);
   // Read for the audit details only: the write below is conditional on the state, so a racing request decides nothing.
   // The details are context, not the record (#522): whether the row exists, and its kind, actor, target and time,
@@ -116,21 +114,32 @@ async function consoleTeamCommand(
     details: { previousPausedBy: state.pausedBy, failedStreak: state.failedStreak },
     ipCountry: c.req.header('CF-IPCountry') ?? null,
   };
-  // #492: 409 when the state was already the target, including when a concurrent request got there first.
-  let tookEffect: boolean;
+  // #492: conditional on the state, so a concurrent request that got there first makes this one `false`.
   if (kind === 'pause') {
-    tookEffect = await repo.pause(project.slug, actor.actor, now, audit);
-  } else if (waiveBudget) {
+    return repo.pause(project.slug, actor.actor, now, audit);
+  }
+  if (waiveBudget) {
     const outcome = await repo.resumeThisMonth(project.slug, now, audit, {
       ...audit,
       kind: 'team.budget-waived',
       details: {},
     });
-    tookEffect = outcome.resumed || outcome.waivedMonth !== null;
-  } else {
-    tookEffect = await repo.resume(project.slug, now, audit);
+    return outcome.resumed || outcome.waivedMonth !== null;
   }
-  if (!tookEffect) {
+  return repo.resume(project.slug, now, audit);
+}
+
+/**
+ * Pause and resume on the console's tracker (#467), and the resume of a GitHub-tracker project whose only pause is in
+ * `team_state` (#1614). 409 when already in that state.
+ */
+async function consoleTeamCommand(
+  c: Context,
+  project: ProjectRow,
+  kind: 'pause' | 'resume',
+  waiveBudget = false,
+): Promise<Response> {
+  if (!(await writeTeamState(c, project, kind, waiveBudget))) {
     return kind === 'pause'
       ? problem(c, { type: 'team-already-paused', title: 'The team is already paused', status: 409 })
       : problem(c, { type: 'team-not-paused', title: 'The team is not paused', status: 409 });
@@ -140,7 +149,7 @@ async function consoleTeamCommand(
     // #1035: resume releases a console run held by the pause or waiting for the owner, whatever the reason.
     await wakeAfter(c.env.DB, c.get('logger'), project.slug, 'resume', new Date());
   }
-  const after = await repo.get(project.slug);
+  const after = await new TeamStateRepo(c.env.DB).get(project.slug);
   const body: TeamStateDto = {
     paused: after.pausedAt !== null,
     pausedAt: after.pausedAt,
@@ -281,7 +290,7 @@ function lastRunOf(runs: readonly Run[], slot: TeamSlot, nowMs: number): SlotSta
   return null;
 }
 
-function runLogMissing(c: Context, reason: 'none' | 'untrusted' | 'ambiguous'): Response {
+function runLogMissing(c: Context, reason: 'none' | RunLogProblem): Response {
   return problem(c, {
     type: 'run-log-missing',
     title: 'The team has no usable run log',
@@ -311,17 +320,17 @@ function runLogIncomplete(c: Context, reason: RunLogIncompleteError['reason']): 
   });
 }
 
-/** The run log, or the problem that says why it cannot be used (409 none, 503 not read in full). */
-async function runLogOrProblem(
+/** The run log, or why it cannot be used until it is put right on GitHub; one not read in full answers 503. */
+async function runLogRead(
   c: Context,
   installation: GitHubConnection,
   repo: RepoName,
-): Promise<RunLogView | Response> {
+): Promise<{ readonly view: RunLogView } | { readonly unusable: RunLogProblem } | Response> {
   try {
-    return await readRunLog(installation, repo);
+    return { view: await readRunLog(installation, repo) };
   } catch (error: unknown) {
     if (error instanceof RunLogUnavailableError) {
-      return runLogMissing(c, error.reason);
+      return { unusable: error.reason };
     }
     if (error instanceof RunLogIncompleteError) {
       c.get('logger').warn('run log not read in full', { reason: error.reason });
@@ -445,10 +454,24 @@ export function createTeamCommandsRoutes(
       return repo;
     }
     const installation = await github.connect(c.env);
-    const view = await runLogOrProblem(c, installation, repo);
-    if (view instanceof Response) {
-      return view;
+    const read = await runLogRead(c, installation, repo);
+    if (read instanceof Response) {
+      return read;
     }
+    // #1614: `team_state` holds this project's jobs too (the failure streak, the budget), so resume lifts it as well as
+    // the run log's pause. Alone it needs neither a run log nor the owner's GitHub connection. This also finishes a
+    // resume that lifted the run log's pause and then failed here, so it comes before the replay below.
+    const hasConsolePause =
+      kind === 'resume' &&
+      (waiveBudget || isTeamStatePaused(await new TeamStateRepo(c.env.DB).get(project.slug)));
+    // #1627: a log that cannot be used does not keep this pause on; nothing is written to GitHub.
+    if (hasConsolePause && ('unusable' in read || !read.view.paused)) {
+      return consoleTeamCommand(c, project, kind, waiveBudget);
+    }
+    if ('unusable' in read) {
+      return runLogMissing(c, read.unusable);
+    }
+    const { view } = read;
     if (view.issue === null) {
       return runLogMissing(c, 'none');
     }
@@ -576,6 +599,10 @@ export function createTeamCommandsRoutes(
     } catch (error: unknown) {
       logger.error('team command written but not recorded', { ...fields, error: errorFieldsOf(error) });
     }
+    if (hasConsolePause) {
+      // After the run log's: a GitHub refusal above leaves both pauses on, never a half-resumed team.
+      await writeTeamState(c, project, 'resume', waiveBudget);
+    }
     await refreshTeamReads(c, project);
     if (kind === 'resume') {
       await wakeAfter(c.env.DB, logger, project.slug, 'resume', new Date());
@@ -595,10 +622,24 @@ export function createTeamCommandsRoutes(
         return repo;
       }
       const nowMs = github.now();
-      const view = await runLogOrProblem(c, await github.connect(c.env), repo);
-      if (view instanceof Response) {
-        return view;
+      const read = await runLogRead(c, await github.connect(c.env), repo);
+      if (read instanceof Response) {
+        return read;
       }
+      // #738: a console-tracker team pauses in `team_state`, and a pause there always holds (the claim reads it).
+      // #1545: with what the team is doing and whether a runner could take its work, as the board says them.
+      const consoleRead =
+        project.tracker === 'console'
+          ? await consoleTeamReadOf(c.env.DB, project.slug, new Date(nowMs))
+          : null;
+      const isTracker = consoleRead !== null;
+      // #1614: `team_state` holds the jobs of a GitHub-tracker project too; there the run log can hold a pause beside it.
+      const consoleState = consoleRead?.state ?? (await consoleTeamStateOf(c.env.DB, project.slug));
+      // #1627: an unusable log may hold a pause nobody can read, so alone it is never answered as a running team.
+      if ('unusable' in read && (isTracker || consoleState.state === 'running')) {
+        return runLogMissing(c, read.unusable);
+      }
+      const view: RunLogView = 'unusable' in read ? { ...NO_RUN_LOG, consolePauseHolds: false } : read.view;
       const requests = new SlotRequestsRepo(c.env.DB);
       const slots: SlotStatusDto[] = [];
       for (const slot of TEAM_SLOTS) {
@@ -628,18 +669,20 @@ export function createTeamCommandsRoutes(
         readsRows(trackerProjectOf(project)) ? project.slug : null,
         nowMs,
       );
-      // #738: a console-tracker team pauses in `team_state`, and a pause there always holds (the claim reads it).
-      // #1545: with what the team is doing and whether a runner could take its work, as the board says them.
-      const consoleRead =
-        project.tracker === 'console'
-          ? await consoleTeamReadOf(c.env.DB, project.slug, new Date(nowMs))
-          : null;
-      const consoleState: ConsoleTeamState | null = consoleRead?.state ?? null;
-      const runLogPausedAt = view.state === 'paused-by-owner' ? (view.ownerPause?.pausedAt ?? null) : null;
+      const runLogState = {
+        state: view.state,
+        pausedAt: view.state === 'paused-by-owner' ? (view.ownerPause?.pausedAt ?? null) : null,
+      };
+      const pauses = [
+        ...pausesOf('console', consoleState),
+        ...(isTracker ? [] : pausesOf('run-log', runLogState)),
+      ];
       const body: TeamStatusDto = {
-        state: consoleState?.state ?? view.state,
-        pausedAt: consoleState === null ? runLogPausedAt : consoleState.pausedAt,
+        state: pauses[0]?.state ?? 'running',
+        pausedAt: pauses[0]?.pausedAt ?? null,
+        pauses,
         runLogUrl: view.issue?.htmlUrl ?? null,
+        ...('unusable' in read ? { runLogProblem: read.unusable } : {}),
         ownerConnected: (await owners.current(c.env, c.get('logger'))) !== null,
         environment: c.env.ENVIRONMENT,
         slots,
@@ -649,12 +692,11 @@ export function createTeamCommandsRoutes(
         progress: sprint?.progress ?? null,
         calendar: sprint?.calendar ?? null,
         pendingRequests: await new OwnerRequestsRepo(c.env.DB).countPending(project.slug),
-        pauseHolds: consoleState !== null || view.consolePauseHolds,
-        pauseLiftsAtNextRun: consoleState === null && view.liftedAtNextRun,
-        budget:
-          consoleState === null
-            ? null
-            : await budgetMonthOf(c.env.DB, project.slug, iso(nowMs), canManageProject(c, project)),
+        pauseHolds: isTracker || view.consolePauseHolds,
+        pauseLiftsAtNextRun: !isTracker && view.liftedAtNextRun,
+        budget: isTracker
+          ? await budgetMonthOf(c.env.DB, project.slug, iso(nowMs), canManageProject(c, project))
+          : null,
         ...(consoleRead === null ? {} : { consoleTeam: consoleRead.consoleTeam }),
       };
       c.header('Cache-Control', 'no-store');
@@ -692,11 +734,8 @@ export function createTeamCommandsRoutes(
         return invalid(c, request);
       }
       const { slot } = request;
-      // #731: a console-tracker team pauses in `team_state` (owner, failure streak, budget); nothing starts while it holds.
-      if (
-        project.tracker === 'console' &&
-        (await consoleTeamStateOf(c.env.DB, project.slug)).state !== 'running'
-      ) {
+      // #731, #1614: nothing starts while `team_state` holds a pause (owner, failure streak, budget), on either tracker.
+      if ((await consoleTeamStateOf(c.env.DB, project.slug)).state !== 'running') {
         return runPaused(c);
       }
       const trigger = slotTriggerOf(c.env, project.slug, slot);
@@ -706,10 +745,14 @@ export function createTeamCommandsRoutes(
 
       // 1–2: the run log, read fresh: paused, or a run of the slot inside the overlap window.
       const nowMs = github.now();
-      const view = await runLogOrProblem(c, await github.connect(c.env), repo);
-      if (view instanceof Response) {
-        return view;
+      const read = await runLogRead(c, await github.connect(c.env), repo);
+      if (read instanceof Response) {
+        return read;
       }
+      if ('unusable' in read) {
+        return runLogMissing(c, read.unusable);
+      }
+      const { view } = read;
       if (view.paused) {
         return runPaused(c);
       }

@@ -7,6 +7,7 @@ import {
   problemSlugOf,
   type JobPushTokenDto,
 } from '@shared/contracts';
+import { newUlid } from '@worker/core';
 import type { FetchLike } from '@worker/github';
 import { ApiGitHub } from '../github';
 import { fetchApi } from '../testing/access-kit';
@@ -37,6 +38,9 @@ beforeEach(async () => {
   // Each case starts with no stop and no live job of an earlier case holding the account's concurrency.
   await env.DB.batch([
     env.DB.prepare(`DELETE FROM operator_stops`),
+    env.DB.prepare(
+      `UPDATE account_stops SET resumed_at = ?1, resumed_by = 'owner-1' WHERE resumed_at IS NULL`,
+    ).bind(new Date().toISOString()),
     env.DB.prepare(
       `UPDATE jobs SET state = 'cancelled', finished_at = ?1, token_hash = NULL, lease_until = NULL
        WHERE state IN ('queued', 'claimed', 'running')`,
@@ -91,6 +95,15 @@ function scriptedGitHub(
   return { github: new ApiGitHub({ fetch }), mints, revoked, calls: () => calls };
 }
 
+/** An open stop of the owner's account (#1559), as `AccountStopsRepo` writes it. */
+async function stopAccount(): Promise<void> {
+  await env.DB.prepare(
+    `INSERT INTO account_stops (id, account_id, stopped_at, stopped_by) VALUES (?1, ?2, ?3, 'owner-1')`,
+  )
+    .bind(newUlid(Date.now()), OWNER_ACCOUNT_ID, new Date().toISOString())
+    .run();
+}
+
 interface TaskWorld {
   readonly slug: string;
   readonly runner: TestRunner;
@@ -105,7 +118,6 @@ async function seedTask(
   options: {
     readonly base?: string;
     readonly branchPrefix?: string;
-    readonly pr?: number | null;
     readonly isolation?: 'container' | 'user';
   } = {},
 ): Promise<TaskWorld> {
@@ -127,7 +139,7 @@ async function seedTask(
     items: [item],
     base: options.base ?? 'dev',
     branchPrefix: options.branchPrefix ?? 'feature',
-    pr: options.pr ?? null,
+    pr: null,
   });
   if (made.status !== 201) {
     throw new Error(`minting the child answered ${String(made.status)}: ${await made.text()}`);
@@ -328,6 +340,17 @@ describe('POST /runner/jobs/:id/vcs-token: refusals', () => {
     expect(github.calls()).toBe(0);
   });
 
+  it('answers 409 vcs-token-account-stopped while the account is stopped, and asks GitHub nothing', async () => {
+    const world = await seedTask();
+    await stopAccount();
+    const github = scriptedGitHub();
+    const response = await askToken(world.runner, world.jobId, github);
+    expect(response.status).toBe(409);
+    expect(await slugOfProblem(response)).toBe('vcs-token-account-stopped');
+    expect(github.calls()).toBe(0);
+    expect(await tokenRows(world.jobId)).toEqual([]);
+  });
+
   it('refuses a body that names anything with 422 vcs-token-invalid', async () => {
     const world = await seedTask();
     const response = await askToken(world.runner, world.jobId, scriptedGitHub(), {
@@ -411,7 +434,10 @@ describe('POST /runner/jobs/:id/vcs-token: refusals', () => {
   });
 
   it('refuses a rework job with 409 vcs-token-rework: the console has no record of the PRs it opened yet', async () => {
-    const world = await seedTask({ pr: 5 });
+    const world = await seedTask();
+    await env.DB.prepare(`UPDATE jobs SET payload = json_set(payload, '$.pr', 5) WHERE id = ?1`)
+      .bind(world.jobId)
+      .run();
     const response = await askToken(world.runner, world.jobId, scriptedGitHub());
     expect(response.status).toBe(409);
     expect(await slugOfProblem(response)).toBe('vcs-token-rework');
@@ -422,7 +448,13 @@ describe('POST /runner/jobs/:id/vcs-token: refusals', () => {
     ['a chore', 'dev', 'chore'],
     ['a hotfix from dev', 'dev', 'hotfix'],
   ])('refuses %s with 409 vcs-token-branch', async (_case, base, branchPrefix) => {
-    const world = await seedTask({ base, branchPrefix });
+    const world = await seedTask();
+    // The children route refuses some of these pairs itself; the token judges the stored job whatever wrote it.
+    await env.DB.prepare(
+      `UPDATE jobs SET payload = json_set(payload, '$.base', ?2, '$.branchPrefix', ?3) WHERE id = ?1`,
+    )
+      .bind(world.jobId, base, branchPrefix)
+      .run();
     const response = await askToken(world.runner, world.jobId, scriptedGitHub());
     expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({ reason: 'prefix-of-base' });
@@ -544,6 +576,44 @@ describe('POST /runner/jobs/:id/vcs-token: refusals', () => {
     expect(await withheldAudits(world.jobId)).toEqual([
       expect.objectContaining({ failure: 'stopped', revoke: 'revoked' }),
     ]);
+  });
+
+  it.each([
+    ['leaves the job live', false],
+    ['cancels the job, as the owner’s stop does', true],
+  ])('revokes and withholds a token minted while a stop of the account %s', async (_case, cancels) => {
+    const world = await seedTask();
+    const github = scriptedGitHub({
+      beforeMint: async () => {
+        await stopAccount();
+        if (cancels) {
+          await env.DB.prepare(
+            `UPDATE jobs SET state = 'cancelled', finished_at = ?2, token_hash = NULL, lease_until = NULL WHERE id = ?1`,
+          )
+            .bind(world.jobId, new Date().toISOString())
+            .run();
+        }
+      },
+    });
+    const response = await askToken(world.runner, world.jobId, github);
+    expect(response.status).toBe(409);
+    expect(await slugOfProblem(response)).toBe('vcs-token-account-stopped');
+    expect(github.revoked).toEqual([`Bearer ${TOKEN_SENTINEL}1`]);
+    expect(await tokenRows(world.jobId)).toEqual([{ status: 'withheld', failure: 'account-stopped' }]);
+    expect(await withheldAudits(world.jobId)).toEqual([
+      expect.objectContaining({ failure: 'account-stopped', revoke: 'revoked' }),
+    ]);
+  });
+
+  it('takes the report of a token handed out before the account was stopped', async () => {
+    const world = await seedTask();
+    const issued = await tokenOf(await askToken(world.runner, world.jobId, scriptedGitHub()));
+    await stopAccount();
+    const response = await settle(world.runner, world.jobId, issued.tokenId, {
+      outcome: 'unused',
+      revoked: true,
+    });
+    expect(response.status).toBe(201);
   });
 
   it('records a revoke GitHub refused in the withheld audit row', async () => {

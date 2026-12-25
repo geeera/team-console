@@ -368,6 +368,31 @@ describe('a Tier-A action runs at once only when the owner asked for exactly tha
     expect((await itemOf(project, item.number)).sprint).toBe(2);
   });
 
+  it.each(['Перенеси KEY в спринт 1, точнее во 2', 'Move KEY to sprint 1, no, 2'])(
+    'runs no self-corrected plan at once in %j: the first value waits on a card (SECURITY Low residual 1, #1590)',
+    async (message) => {
+      const project = await seedTrackerProject();
+      const dueOn = (days: number) =>
+        new Date(Date.now() + days * 24 * 60 * MINUTE).toISOString().slice(0, 10);
+      expect((await send('POST', `${P}/${project.slug}/sprints`, { dueOn: dueOn(30) })).status).toBe(201);
+      expect((await send('POST', `${P}/${project.slug}/sprints`, { dueOn: dueOn(44) })).status).toBe(201);
+      const item = await seededItem(project);
+      const turn = await seedChatTurn(project, message.replace('KEY', item.key));
+      const action = await written(
+        project,
+        turn,
+        actionBody(turn, {
+          kind: 'item.plan',
+          target: { item: item.number },
+          binding: { version: item.version },
+          change: { sprint: 1 },
+        }),
+      );
+      expect(action).toMatchObject({ state: 'proposed', matchedWord: null });
+      expect((await itemOf(project, item.number)).sprint).toBeNull();
+    },
+  );
+
   it('runs an edit only of the field the owner named; another text member or a change member is a card (#1590)', async () => {
     const project = await seedTrackerProject();
     const item = await seededItem(project);

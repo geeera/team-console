@@ -20,6 +20,7 @@ import {
   ACCOUNT_IN_FLIGHT_SQL,
   ROLE_ADMITTED_SQL,
   accountInFlightBelowSql,
+  accountNotStoppedSql,
   budgetAdmittedSql,
   entitledConcurrencyAdmittedSql,
   entitledConcurrencyOf,
@@ -298,7 +299,19 @@ export interface JobTokenHold {
 
 /** The `EXISTS` body of a `JobTokenHold`, its three placeholders numbered from `first` (hash, job id, time). */
 export function jobTokenHoldsSql(first: number): string {
-  const [hash, id, at] = [first, first + 1, first + 2].map((n) => `?${String(n)}`);
+  return tokenHoldsSql(`?${String(first)}`, `?${String(first + 1)}`, `?${String(first + 2)}`);
+}
+
+/** `jobTokenHoldsSql` for a statement of plain `?` placeholders, bound in the order of `jobTokenHoldParams`. */
+export const JOB_TOKEN_HOLDS_PLAIN_SQL = tokenHoldsSql('?', '?', '?');
+
+export const jobTokenHoldParams = (hold: JobTokenHold): readonly [string, string, string] => [
+  hold.tokenHash,
+  hold.jobId,
+  hold.at,
+];
+
+function tokenHoldsSql(hash: string, id: string, at: string): string {
   return `SELECT 1 FROM jobs WHERE jobs.token_hash = ${hash} AND jobs.id = ${id}
     AND jobs.state IN ('claimed', 'running') AND jobs.lease_until >= ${at} AND ${RUNNER_STILL_ALLOWS_SQL}`;
 }
@@ -322,7 +335,7 @@ export interface JobInsertCondition {
 export function jobTokenHoldCondition(hold: JobTokenHold): JobInsertCondition {
   return {
     sql: (first) => `EXISTS (${jobTokenHoldsSql(first)})`,
-    extra: [hold.tokenHash, hold.jobId, hold.at],
+    extra: jobTokenHoldParams(hold),
   };
 }
 
@@ -359,14 +372,16 @@ const UNDISPATCHED_SQL = `j.state = 'queued' AND j.dispatch = 'actions' AND j.di
   AND j.runner_id IS NULL AND j.needs_local = 0`;
 
 /**
- * The exchange's admission, judged before a run is started for `j` (#722, #716): a live account and project, the team
+ * The exchange's admission, judged before a run is started for `j` (#722, #716): a live account and project, no stop of
+ * the account (#1559), the team
  * not paused (any pauser, `system:budget` among them), an API-key project (ADR 0009 d.3), the role on and under its
  * `max_parallel` counting the runs already dispatched, the month's budget not used up, and the account under its
  * entitled concurrency (`concurrency`, a term of `claim-admission.ts`, #746). The exchange still judges its own terms in
  * its own write; this keeps a run that would be refused from being started at all.
  */
 function dispatchAdmittedSql(presets: string, top: string, now: string, concurrency: string): string {
-  return `a.suspended_at IS NULL AND p.archived_at IS NULL AND t.paused_at IS NULL AND p.access_source = 'api_key'
+  return `a.suspended_at IS NULL AND ${accountNotStoppedSql('a.id')} AND p.archived_at IS NULL
+    AND t.paused_at IS NULL AND p.access_source = 'api_key'
     AND ${roleAdmittedSql(presets, top, { countDispatched: true })} AND ${budgetAdmittedSql(now)} AND ${concurrency}`;
 }
 
@@ -794,7 +809,7 @@ export class JobsRepo {
   /**
    * The atomic claim (ADR 0006 "Claim", ADR 0008 decision 12). Inside the one statement: the job is queued and
    * pulled, of the runner's account, of a project in the runner's allow-list, not of a suspended account, an
-   * archived or paused project, not `needs_local` for a remote runner, and the placement policy admits this runner
+   * archived or paused project, not of an account whose work is stopped (#1559), not `needs_local` for a remote runner, and the placement policy admits this runner
    * now — `any`; `pinned` to it; `failover` as the preferred, or as a fallback while the preferred is revoked or
    * silent past `offline_after_seconds`. Highest priority, then oldest. The runner itself must not be paused (#571)
    * and must hold fewer live jobs than its `capabilities.maxConcurrency`, judged in this same statement so two polls
@@ -840,6 +855,7 @@ export class JobsRepo {
            WHERE j.state = 'queued' AND j.dispatch = 'pull'
              AND j.account_id = ?5
              AND a.suspended_at IS NULL AND p.archived_at IS NULL
+             AND ${accountNotStoppedSql('a.id')}
              AND EXISTS (
                SELECT 1 FROM runners r
                WHERE r.id = ?1 AND r.account_id = ?5 AND r.revoked_at IS NULL AND ${runnerServesSql('r', 'j.project_slug')})
@@ -912,7 +928,8 @@ export class JobsRepo {
     const { results } = await this.db
       .prepare(
         `SELECT j.id, j.role, j.needs_local, a.plan, a.entitlements,
-           (a.suspended_at IS NULL AND p.archived_at IS NULL AND t.paused_at IS NULL AND ${budgetAdmittedSql('?3')})
+           (a.suspended_at IS NULL AND ${accountNotStoppedSql('a.id')} AND p.archived_at IS NULL AND t.paused_at IS NULL
+             AND ${budgetAdmittedSql('?3')})
              AS admitted,
            ${ROLE_ENABLED_SQL} AS role_enabled,
            ${roleLiveCountSql({ countDispatched: true })} AS role_live,
@@ -1226,7 +1243,7 @@ export class JobsRepo {
     ): string => `j.id = ?1
       AND j.state = 'queued' AND j.dispatch = 'actions' AND j.runner_id IS NULL AND j.claimed_at IS NULL
       AND j.actions_run_id = ${runId} AND j.needs_local = 0 AND j.dispatched_at IS NOT NULL
-      AND a.suspended_at IS NULL AND p.archived_at IS NULL AND t.paused_at IS NULL
+      AND a.suspended_at IS NULL AND ${accountNotStoppedSql('a.id')} AND p.archived_at IS NULL AND t.paused_at IS NULL
       AND p.access_source = 'api_key'
       AND ${roleAdmittedSql(presets, top)}
       AND ${budgetAdmittedSql(now)}

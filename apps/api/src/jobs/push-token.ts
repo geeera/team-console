@@ -41,7 +41,7 @@ import { jobPushOf, type ApiGitHub } from '../github';
  * GitHub. Everything the answer names — repository, branch, expected remote state — comes from the console's rows.
  *
  * The order keeps every refusal that needs no GitHub call ahead of the mint: the switch and the operator's stop, the
- * job's kind, the runner's isolation, the run, the repository, the item, the rework case, the branch; then the
+ * job's kind, the runner's isolation, the account's stop, the run, the repository, the item, the rework case, the branch; then the
  * `pending` row, whose INSERT judges again every rule a race could break and adds one live token per job and the
  * hourly cap. Only then is GitHub asked. A refusal by GitHub settles the row as `withheld`, so the job is not blocked.
  */
@@ -75,6 +75,8 @@ export type JobPushOutcome =
   | { readonly kind: 'not-admitted' }
   /** The operator's stop was set while GitHub minted: the token was revoked and never handed out. */
   | { readonly kind: 'stopped' }
+  /** The owner stopped all work of the account (#1559), before the request or while GitHub minted. */
+  | { readonly kind: 'account-stopped' }
   | { readonly kind: 'github'; readonly failure: JobPushFailure; readonly githubStatus: number | null };
 
 /**
@@ -164,6 +166,9 @@ async function changedUnder(
   if (facts === null) {
     return { kind: 'repository' };
   }
+  if (facts.accountStopped) {
+    return { kind: 'account-stopped' };
+  }
   const runRefusal = runRefusalOf(run, facts);
   if (runRefusal !== null) {
     return { kind: 'run-stopped', reason: runRefusal };
@@ -197,6 +202,9 @@ export async function issueJobPushToken(
   const facts = await repo.factsOf({ id: job.id, projectSlug: job.projectSlug, itemNumber: item });
   if (facts === null) {
     return { kind: 'repository' };
+  }
+  if (facts.accountStopped) {
+    return { kind: 'account-stopped' };
   }
   const run = job.payload['run'];
   const runRefusal = runRefusalOf(run, facts);
@@ -306,8 +314,8 @@ export async function issueJobPushToken(
       deps.audit('job.push-token-minted', { ...mintFacts, expectedHead: requested.expectedHead, expiresAt }),
     ));
   if (!issued) {
-    // The job ended (a cancel, a lapse, a revoke), the operator's stop was set while GitHub minted, or the mint outran
-    // its deadline: the token is revoked here and never handed out.
+    // The job ended (a cancel, a lapse, a revoke), the operator's stop or the account's was set while GitHub minted, or
+    // the mint outran its deadline: the token is revoked here and never handed out.
     const revoke = await connection.auth.revokeScoped(token);
     if (expiresAt === null) {
       await withhold('internal', null, revoke);
@@ -316,6 +324,11 @@ export async function issueJobPushToken(
     if (await new OperatorStopsRepo(env.DB).isStopped('job-push-token')) {
       await withhold('stopped', null, revoke);
       return { kind: 'stopped' };
+    }
+    const facts = await repo.factsOf({ id: job.id, projectSlug: job.projectSlug, itemNumber: item });
+    if (facts?.accountStopped === true) {
+      await withhold('account-stopped', null, revoke);
+      return { kind: 'account-stopped' };
     }
     await withhold('job-ended', null, revoke);
     return { kind: 'not-admitted' };

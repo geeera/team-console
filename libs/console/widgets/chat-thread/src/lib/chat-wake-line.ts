@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { chatFailureKeyOf, type ChatFailure } from '@console/entities/chat';
 import { TranslocoPipe } from '@console/shared/i18n';
 import { Button, Spinner } from '@console/shared/ui';
-import type { ChatStatusDto } from '@shared/contracts';
+import { isChatTurnFailure, type ChatStatusDto } from '@shared/contracts';
 
 /** The runners' pause as the owner's line words it (#571): the reason and a local time; `null` when not known. */
 export interface ChatPauseLine {
@@ -22,6 +22,7 @@ export const CHAT_RUNNERS_URL = '/settings/runners';
  * - `runner-limited` — every eligible runner waits for a Claude limit to reset (#1326 §4.4);
  * - `team-paused` | `budget` | `failure-streak` — the team is paused, the message waits;
  * - `no-answer` — the last turn ended without a reply, or the wake did not take: Retry wakes it again;
+ * - `console-blocked` — the PM's calls got a sign-in page instead of the console (#1616): what to open, and Retry;
  * - `role-disabled` — the team configuration has the PM switched off;
  * - `wake-failed` — the wake itself was refused (a 429, no network), worded by its failure;
  * - `none` — nothing to say.
@@ -38,6 +39,7 @@ export type ChatWakeView =
   | 'budget'
   | 'failure-streak'
   | 'no-answer'
+  | 'console-blocked'
   | 'role-disabled'
   | 'wake-failed';
 
@@ -65,7 +67,10 @@ export function chatWakeViewOf(
     case 'role-disabled':
       return 'role-disabled';
     case 'failed':
-      return isWaking ? 'none' : 'no-answer';
+      if (isWaking) {
+        return 'none';
+      }
+      return isChatTurnFailure(status.failure) ? status.failure : 'no-answer';
     case 'stale':
     case 'stalled':
       return isWaking ? 'none' : 'no-answer';

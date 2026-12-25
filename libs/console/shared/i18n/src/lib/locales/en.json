@@ -70,6 +70,7 @@
     "typing": "PM is typing",
     "paused": "{{name}} is paused. The team does not run; your messages wait.",
     "noAnswer": "The PM did not answer. Your message is saved — try again.",
+    "consoleBlocked": "The PM could not answer: its requests got a sign-in page instead of the console. Let /api/v1/runner/* through without sign-in in the protection in front of the console (for example, Cloudflare Access), then try again. Your message is saved.",
     "sent": "Sent",
     "notSent": "Not sent. Retry",
     "emptyTitle": "Nothing here yet",
@@ -1759,8 +1760,11 @@
       "loading": "Loading status…",
       "errT": "Couldn’t load the status",
       "errB": "GitHub didn’t answer. Commands are off until the status is known — otherwise you might, say, pause a project that is already paused.",
+      "logAmbiguous": "The project has several run logs, so the console can’t tell which one counts. Pin one as team.run_log_issue in .product-team/project.yml. Until then Pause and Run now are off.",
+      "logUntrusted": "The pinned run log wasn’t opened by the team or by the repository owner, so the console doesn’t use it. Pin the team’s own log as team.run_log_issue in .product-team/project.yml. Until then Pause and Run now are off.",
       "noLog": "The team hasn’t opened its run log yet, so there is nothing to pause or start. It appears after the first scheduled run.",
       "offline": "You’re offline. Status as of {{time}}. Commands work only online.",
+      "nopermResume": "GitHub isn’t connected: the sprint commands, batch approval and requests to the PM are off. Resume works.",
       "noperm": "GitHub isn’t connected: Pause, Resume, the sprint commands, batch approval and requests to the PM are off. Run now still works.",
       "sprint": "Sprint",
       "sprintVal": "{{sprint}} · demo {{date}}",
@@ -1821,6 +1825,7 @@
     "why": {
       "offline": "Offline",
       "noperm": "Connect GitHub first",
+      "runLog": "The run log can’t be used",
       "paused": "Resume development first",
       "notoken": "Not set up: this routine has no trigger token",
       "status": "Status not loaded",
@@ -4509,7 +4514,11 @@
         "open": "Open",
         "merged": "Merged",
         "closed": "Closed"
-      }
+      },
+      "into": "into {{base}}",
+      "checkedAt": "checked at {{time}}",
+      "refresh": "Refresh",
+      "devDetails": "Developer details"
     },
     "switch": {
       "title": "Gate source",
@@ -4562,6 +4571,106 @@
         "error": "Could not switch the gate source. Please try again.",
         "offline": "No connection. The gate source did not change."
       }
+    },
+    "readiness": {
+      "title": "Ready to merge?",
+      "loading": "Checking readiness",
+      "chip": {
+        "ready": "Ready",
+        "not-ready": "Not ready",
+        "ci-running": "Checks",
+        "unchecked": "Unknown",
+        "conflict": "Not ready",
+        "draft": "Draft",
+        "fork": "Fork",
+        "merged": "Merged",
+        "closed": "Closed"
+      },
+      "ready": {
+        "status": "Ready to merge.",
+        "body": "Checks passed and the review approved the latest version."
+      },
+      "not-ready": {
+        "status": "Not ready yet.",
+        "body": "What's missing:"
+      },
+      "ci-running": {
+        "status": "Automated checks are running.",
+        "body": "Usually 5–10 minutes. We'll update this.",
+        "over": "Press “Refresh” to check again."
+      },
+      "unchecked": {
+        "status": "Couldn't check readiness.",
+        "body": "GitHub didn't answer or the project settings couldn't be read. You can't merge until the check works."
+      },
+      "conflict": {
+        "status": "This PR conflicts with {{base}}.",
+        "body": "The developer needs to update the branch; the console can't fix this."
+      },
+      "draft": {
+        "status": "This is a draft.",
+        "body": "It can be merged once the author marks it ready."
+      },
+      "fork": {
+        "status": "This PR comes from a fork.",
+        "body": "Fork PRs can only be merged on GitHub."
+      },
+      "merged": {
+        "status": "This PR is already merged."
+      },
+      "closed": {
+        "status": "This PR was closed without merging."
+      },
+      "reason": {
+        "qa-none": "Testing hasn't been done yet. The team will start it.",
+        "qa-changes": "Testing found problems. The developer will fix them, then the PR is tested again.",
+        "qa-older": "An earlier version passed testing. The new one will be tested again automatically.",
+        "review-none": "The code review hasn't run yet. The team will start it.",
+        "review-changes": "The review asked for changes. The developer will make them, then it's reviewed again.",
+        "review-older": "The review approved an earlier version. The new one will be checked again automatically.",
+        "security-none": "A security check is needed because the PR changes access or dependencies. The team will start it.",
+        "security-changes": "The security check asked for changes. The developer will make them, then it runs again.",
+        "security-older": "An earlier version passed the security check. The new one will be checked again automatically.",
+        "ci-fail": "Automated checks failed. The developer will fix them; details are on GitHub.",
+        "ci-pending": "Automated checks are still running.",
+        "ci-unknown": "The result of the automated checks couldn't be read. Press “Refresh” a little later.",
+        "no-item": "This PR isn't linked to a task. The team needs to link one.",
+        "head-unknown": "GitHub hasn't said yet where the PR's branch comes from. Press “Refresh” a little later.",
+        "qa-unchecked": "The testing result can't be confirmed. The team will post it again.",
+        "review-unchecked": "The code review result can't be confirmed. The team will post it again.",
+        "security-unchecked": "The security check result can't be confirmed. The team will post it again.",
+        "other": "There's another reason. See the developer details.",
+        "other-alone": "Something still stands in the way. See the developer details."
+      },
+      "checks": {
+        "title": "Checks",
+        "name": {
+          "QA": "Testing",
+          "REVIEW": "Code review",
+          "SECURITY": "Security",
+          "CI": "Automated checks"
+        },
+        "status": {
+          "passed": "Passed",
+          "changes": "Changes needed",
+          "older": "Earlier version judged",
+          "waiting": "Not yet",
+          "not-needed": "Not needed",
+          "failed": "Failed",
+          "running": "Running",
+          "unknown": "Unknown",
+          "unconfirmed": "Can't be confirmed"
+        }
+      },
+      "reasonsChanged": "The list of what's missing changed."
+    },
+    "summary": {
+      "title": "What changes for you",
+      "source": "In the PR author’s words",
+      "missing": "The author didn’t describe what changes for you.",
+      "cut": "The text is longer than 1,000 characters; this is the beginning.",
+      "failed": "Couldn’t read the author’s text. This doesn’t affect merging.",
+      "loading": "Loading the author’s text"
     }
   },
   "schedule": {

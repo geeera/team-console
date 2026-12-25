@@ -52,14 +52,14 @@
         "OWNER_GITHUB_LOGIN": "",
         "VAPID_PUBLIC_KEY": "",
         "VAPID_SUBJECT": "https://github.com/geeera/team-console",
-        "RUNNER_RELEASE_VERSION": "0.3.0",
+        "RUNNER_RELEASE_VERSION": "0.3.1",
         "RUNNER_MINIMUM_VERSION": "0.2.0",
         // #634 PR 5 (S1): the release's SHA256SUMS text, set with RUNNER_RELEASE_VERSION; deploy.yml checks it against
         // the attested file before deploying. Empty with an empty version: no install one-liner is offered.
-        "RUNNER_RELEASE_SHA256SUMS": "9b5752445a0770e4f08163f05e0e1576cb003dd297a706d1e723dd3d70438b75  team-console-runner-0.3.0-darwin-arm64.tar.gz\na106a22d145a574b0b7520cd4df7156498a42d5655696143d3979aa7b4280915  team-console-runner-0.3.0-darwin-x64.tar.gz\n9aa8d40309a11ebda36b664c0f3a7337060d9e848784defcc67d3fe55267eedb  team-console-runner-0.3.0-linux-arm64.tar.gz\n5342e0b8e47b5bd8d150f4601d8651e19347d20435765ba8469b06a0851a102b  team-console-runner-0.3.0-linux-x64.tar.gz\n",
+        "RUNNER_RELEASE_SHA256SUMS": "27f7f236a0d8478c379ffc551f7da178aaa7d34e7c5b20590ff18938bd5f7171  team-console-runner-0.3.1-darwin-arm64.tar.gz\n53cd4b9371cf5ed935e132dd7eab1ea35310194e6e2629bf5c72aee460c52976  team-console-runner-0.3.1-darwin-x64.tar.gz\n4582964590d55525991c4a9e23f48fd6ffb53358f14354e108df2180c8c6506b  team-console-runner-0.3.1-linux-arm64.tar.gz\n9ad9d2712297ff24375aacdbf9ed28028704019437158731a56b588a61c77928  team-console-runner-0.3.1-linux-x64.tar.gz\n",
         // #634 PR 7 (R-LNX): the runner image digest (sha256:…) of RUNNER_RELEASE_VERSION; deploy.yml verifies its attestation.
         // Empty: the console offers no Linux command.
-        "RUNNER_RELEASE_IMAGE_DIGEST": "sha256:250f73c452b3643c328ea07771842ec75d8c44080b8b9b3493b8e3ec6d990710",
+        "RUNNER_RELEASE_IMAGE_DIGEST": "sha256:b946c3887b12a849ba1595cc438314798e420aabac3d6dcddf7b1aedde165eb1",
         // #759 kill switch of the Actions setup's write path: on for dev (owner decision 1 on #759), off on stage and
         // production until the write route passes its security review.
         "ALLOW_ACTIONS_SETUP_WRITE": "true",
@@ -67,6 +67,8 @@
         "ALLOW_JOB_PUSH_TOKENS": "false",
         // #759: the origin baked into the rendered runner workflow; must equal the origin requests arrive on.
         "CONSOLE_PUBLIC_ORIGIN": "https://team-console-dev.geeera.workers.dev",
+        // #1556: whose link records the GitHub-tracker merge judgement trusts, by repository id (env.ts).
+        "LINK_RECORDERS": "{\"1395026456\":\"team-console-team[bot]\"}",
       },
       "d1_databases": [
         {
@@ -107,6 +109,8 @@
         "ALLOW_JOB_PUSH_TOKENS": "false",
         // #759: the origin baked into the rendered runner workflow; must equal the origin requests arrive on.
         "CONSOLE_PUBLIC_ORIGIN": "https://team-console-stage.geeera.workers.dev",
+        // #1556: whose link records the GitHub-tracker merge judgement trusts, by repository id (env.ts).
+        "LINK_RECORDERS": "{\"1395026456\":\"team-console-team[bot]\"}",
       },
       "d1_databases": [
         {
@@ -144,6 +148,8 @@
         "ALLOW_JOB_PUSH_TOKENS": "false",
         // #759: the workers.dev origin, deterministic from the name above; a custom domain changes it here.
         "CONSOLE_PUBLIC_ORIGIN": "https://team-console-production.geeera.workers.dev",
+        // #1556: whose link records the GitHub-tracker merge judgement trusts, by repository id (env.ts).
+        "LINK_RECORDERS": "{\"1395026456\":\"team-console-team[bot]\"}",
       },
       "d1_databases": [
         {

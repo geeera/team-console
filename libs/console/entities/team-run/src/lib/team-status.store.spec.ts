@@ -2,7 +2,14 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { PROBLEM_TYPE_PREFIX, type TeamStatusDto } from '@shared/contracts';
-import { activeLock, isTeamStatusDto, missingSlots } from './team-status.model';
+import {
+  activeLock,
+  isLiftedAtNextRun,
+  isResumeBlockedByGitHub,
+  isTeamStatusDto,
+  missingSlots,
+  shownPausesOf,
+} from './team-status.model';
 import { TeamStatusStore } from './team-status.store';
 
 function teamStatus(overrides: Partial<TeamStatusDto> = {}): TeamStatusDto {
@@ -52,6 +59,41 @@ describe('team status model', () => {
         slots: badLock.slots.map((slot) => ({ ...slot, lock: { kind: 'started' } })),
       }),
     ).toBe(false);
+  });
+
+  it('lists the pauses in force, and needs GitHub only to lift the run log’s (#1614)', () => {
+    const jobs = { source: 'console', state: 'paused-by-team', pausedAt: null } as const;
+    const runLog = { source: 'run-log', state: 'paused-by-owner', pausedAt: null } as const;
+    const both = teamStatus({
+      state: 'paused-by-team',
+      ownerConnected: false,
+      pauseLiftsAtNextRun: true,
+      pauses: [jobs, runLog],
+    });
+    expect(isTeamStatusDto(both)).toBe(true);
+    expect(isTeamStatusDto({ ...both, pauses: [{ ...jobs, state: 'running' }] })).toBe(false);
+    expect(isTeamStatusDto({ ...both, pauses: [{ ...jobs, source: 'else' }] })).toBe(false);
+    expect(shownPausesOf(both)).toEqual([jobs, runLog]);
+    expect(isLiftedAtNextRun(both, jobs)).toBe(false);
+    expect(isLiftedAtNextRun(both, runLog)).toBe(true);
+    expect(isResumeBlockedByGitHub(both)).toBe(true);
+    expect(isResumeBlockedByGitHub({ ...both, pauses: [jobs] })).toBe(false);
+    // Two pauses of one kind are worded once.
+    expect(shownPausesOf({ ...both, pauses: [jobs, { ...runLog, state: 'paused-by-team' }] })).toEqual([
+      jobs,
+    ]);
+  });
+
+  it('takes the reason a run log cannot be used, and refuses one it does not know (#1627)', () => {
+    expect(isTeamStatusDto(teamStatus({ runLogProblem: 'ambiguous' }))).toBe(true);
+    expect(isTeamStatusDto({ ...teamStatus(), runLogProblem: 'lost' })).toBe(false);
+  });
+
+  it('reads the one pause an older Worker names as the run log’s (#1614)', () => {
+    const old = teamStatus({ state: 'paused-by-owner', pausedAt: null, ownerConnected: false });
+    expect(shownPausesOf(old)).toEqual([{ source: 'run-log', state: 'paused-by-owner', pausedAt: null }]);
+    expect(isResumeBlockedByGitHub(old)).toBe(true);
+    expect(shownPausesOf(teamStatus())).toEqual([]);
   });
 
   it('accepts the budget stop and the month’s budget of a console-tracker team (#738, #737), and refuses malformed ones', () => {

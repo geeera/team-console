@@ -153,6 +153,24 @@ async function count(sql: string, ...params: unknown[]): Promise<number> {
   return row?.n ?? 0;
 }
 
+/** Runs `body` under an open stop of the job's account (#1559), with the job itself left live. */
+async function withAccountStopped(jobId: string, body: () => Promise<void>): Promise<void> {
+  const stop = ulid('ST');
+  await env.DB.prepare(
+    `INSERT INTO account_stops (id, account_id, stopped_at, stopped_by)
+     SELECT ?2, account_id, ?3, 'owner-1' FROM jobs WHERE id = ?1`,
+  )
+    .bind(jobId, stop, NOW)
+    .run();
+  try {
+    await body();
+  } finally {
+    await env.DB.prepare(`UPDATE account_stops SET resumed_at = ?2, resumed_by = 'owner-1' WHERE id = ?1`)
+      .bind(stop, NOW)
+      .run();
+  }
+}
+
 describe('request', () => {
   it('stores the branch once and a pending row whose expiry is the mint deadline', async () => {
     const w = await world();
@@ -263,6 +281,21 @@ describe('request', () => {
     expect(await count(`SELECT COUNT(*) AS n FROM job_push_tokens WHERE job_id = ?1`, w.jobId)).toBe(0);
   });
 
+  it('writes nothing while the account is stopped, and admits the job again once the stop is closed', async () => {
+    const w = await world();
+    await withAccountStopped(w.jobId, async () => {
+      expect(await repo.request(requestOf(w))).toEqual({ kind: 'not-admitted' });
+      expect((await repo.factsOf({ id: w.jobId, projectSlug: w.slug, itemNumber: 1 }))?.accountStopped).toBe(
+        true,
+      );
+    });
+    expect(await count(`SELECT COUNT(*) AS n FROM job_push_tokens WHERE job_id = ?1`, w.jobId)).toBe(0);
+    expect((await repo.factsOf({ id: w.jobId, projectSlug: w.slug, itemNumber: 1 }))?.accountStopped).toBe(
+      false,
+    );
+    expect((await repo.request(requestOf(w))).kind).toBe('pending');
+  });
+
   it('refuses another runner, even of the same account', async () => {
     const w = await world();
     const other = await world();
@@ -286,6 +319,29 @@ describe('request', () => {
 });
 
 describe('markIssued', () => {
+  it('refuses while the account is stopped, though the job is still live, and the row can be withheld', async () => {
+    const w = await world();
+    const request = requestOf(w);
+    await repo.request(request);
+    await withAccountStopped(w.jobId, async () => {
+      expect(
+        await repo.markIssued(request.tokenId, plus(NOW, 3600), NOW, audit('job.push-token-minted', w.jobId)),
+      ).toBe(false);
+      expect(
+        await repo.withhold(
+          request.tokenId,
+          'account-stopped',
+          NOW,
+          audit('job.push-token-withheld', w.jobId),
+        ),
+      ).toBe(true);
+    });
+    expect(await repo.findToken(request.tokenId)).toMatchObject({
+      status: 'withheld',
+      failure: 'account-stopped',
+    });
+  });
+
   it('refuses while the operator stop is set, and writes no audit row', async () => {
     const w = await world();
     const request = requestOf(w);
