@@ -100,8 +100,10 @@ async function refusalOf(
         reason: outcome.reason,
       });
     case 'live':
+      // The id only for the runner's own issued token: it settles a hand-over it never received as `unused`.
       return refused(c, 'vcs-token-live', 409, 'A push token of this job is still live', {
         until: outcome.until,
+        ...(outcome.tokenId === null ? {} : { tokenId: outcome.tokenId }),
       });
     case 'rate':
       return refused(
@@ -114,6 +116,8 @@ async function refusalOf(
       );
     case 'not-admitted':
       return lostOrChanged(c, runner, jobId, now);
+    case 'stopped':
+      return refused(c, 'vcs-token-stopped', 503, 'The operator has stopped push tokens for jobs');
     case 'github':
       if (outcome.failure === 'permission-missing') {
         return refused(

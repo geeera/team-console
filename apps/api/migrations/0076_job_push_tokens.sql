@@ -99,7 +99,7 @@ CREATE TABLE job_push_tokens (
   failure         TEXT CHECK (
     failure IS NULL OR failure IN (
       'write-disabled', 'permission-missing', 'installation-missing', 'scope-mismatch', 'github-auth',
-      'github-unavailable', 'github-error', 'internal', 'job-ended'
+      'github-unavailable', 'github-error', 'internal', 'job-ended', 'stopped'
     )
   ),
   outcome         TEXT CHECK (outcome IS NULL OR outcome IN ('pushed', 'refused', 'unused')),

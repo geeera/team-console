@@ -115,7 +115,10 @@ export function jobPushBranchOf(prefix: JobPushBranchPrefix, item: number, jobId
 export const isPushCommitSha = (value: unknown): value is string =>
   typeof value === 'string' && /^[0-9a-f]{40}$/.test(value);
 
-/** What the remote branch must be before the push: `absent` for new work, else the commit it must point at. */
+/**
+ * What the remote branch must be before the push: the sha of this job's latest reported push to its branch, else
+ * `absent`. The console computes it; a push whose report never arrived keeps the earlier expectation.
+ */
 export type JobPushExpectedHead = 'absent' | string;
 
 const isExpectedHead = (value: unknown): value is JobPushExpectedHead =>
@@ -237,6 +240,7 @@ export const JOB_PUSH_TOKEN_PROBLEM_TYPES = [
   'vcs-token-item',
   'vcs-token-rework',
   'vcs-token-branch',
+  /** `until`; and `tokenId` when the live token was issued to the asking runner, so it can settle a lost hand-over. */
   'vcs-token-live',
   'vcs-token-rate',
   'vcs-token-permission-missing',
@@ -245,7 +249,7 @@ export const JOB_PUSH_TOKEN_PROBLEM_TYPES = [
 ] as const;
 export type JobPushTokenProblemType = (typeof JOB_PUSH_TOKEN_PROBLEM_TYPES)[number];
 
-/** Why `POST …/vcs-token/:tokenId/settle` took no report. */
+/** Why `POST …/vcs-token/:token/settle` took no report. */
 export const JOB_PUSH_SETTLE_PROBLEM_TYPES = [
   'vcs-token-not-found',
   'vcs-token-settle-invalid',

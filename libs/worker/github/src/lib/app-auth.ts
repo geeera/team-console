@@ -25,6 +25,7 @@ import {
   type ScopedMintFacts,
   type ScopedMintKind,
   type ScopedMintTarget,
+  type ScopedRevokeOutcome,
 } from './scoped-mint';
 import type { InstallationListTokenSource, InstallationTokenSource } from './token-source';
 import {
@@ -740,8 +741,9 @@ export class GitHubAppAuth {
    * answered, so it does not stay live at GitHub for the rest of its hour. Never throws: a failure is only logged,
    * with GitHub's status or the error type, never the token.
    */
-  async revokeScoped(token: ScopedInstallationToken): Promise<void> {
-    await this.revoke(token.bearer(), token.installationId, SCOPED_REVOKE_FAILURE[token.kind]);
+  /** Never throws; a failure is logged. The result is for callers that must record it (#1371's withheld audit). */
+  async revokeScoped(token: ScopedInstallationToken): Promise<ScopedRevokeOutcome> {
+    return this.revoke(token.bearer(), token.installationId, SCOPED_REVOKE_FAILURE[token.kind]);
   }
 
   private async auditFailure(audit: ScopedMintAudit, facts: ScopedMintFacts, error: unknown): Promise<void> {
@@ -800,7 +802,7 @@ export class GitHubAppAuth {
    * would otherwise stay live at GitHub for up to an hour. A failure is only logged — with GitHub's status or the
    * error type, never the token — and never replaces the refusal the caller is about to throw.
    */
-  private async revoke(token: string, installationId: number, failure: string): Promise<void> {
+  private async revoke(token: string, installationId: number, failure: string): Promise<ScopedRevokeOutcome> {
     try {
       const response = await this.request({
         method: 'DELETE',
@@ -813,12 +815,15 @@ export class GitHubAppAuth {
           installationId,
           githubStatus: response.status,
         });
+        return 'failed';
       }
+      return 'revoked';
     } catch (error: unknown) {
       this.logger.warn(failure, {
         installationId,
         reason: error instanceof GitHubError ? error.problem.type : 'unexpected-error',
       });
+      return 'failed';
     }
   }
 

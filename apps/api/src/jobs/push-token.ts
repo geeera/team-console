@@ -22,7 +22,12 @@ import {
   type JobRecord,
   type NewAuditEvent,
 } from '@worker/db';
-import { GitHubError, scopedMintFailureOf, type ScopedInstallationToken } from '@worker/github';
+import {
+  GitHubError,
+  scopedMintFailureOf,
+  type ScopedInstallationToken,
+  type ScopedRevokeOutcome,
+} from '@worker/github';
 import type { ApiEnv } from '../env';
 import { jobPushOf, type ApiGitHub } from '../github';
 
@@ -63,10 +68,13 @@ export type JobPushOutcome =
   | { readonly kind: 'item'; readonly reason: JobPushItemRefusal }
   | { readonly kind: 'rework' }
   | { readonly kind: 'branch'; readonly reason: JobPushBranchProblemReason }
-  | { readonly kind: 'live'; readonly until: string }
+  /** `tokenId` only for this runner's own issued token: a hand-over it never received, to settle as `unused`. */
+  | { readonly kind: 'live'; readonly until: string; readonly tokenId: string | null }
   | { readonly kind: 'rate'; readonly retryAfterSeconds: number }
   /** The job is no longer the runner's live job (it ended between the reads and the insert, or before the hand-over). */
   | { readonly kind: 'not-admitted' }
+  /** The operator's stop was set while GitHub minted: the token was revoked and never handed out. */
+  | { readonly kind: 'stopped' }
   | { readonly kind: 'github'; readonly failure: JobPushFailure; readonly githubStatus: number | null };
 
 /**
@@ -233,7 +241,7 @@ export async function issueJobPushToken(
     case 'pending':
       break;
     case 'live':
-      return { kind: 'live', until: requested.until };
+      return { kind: 'live', until: requested.until, tokenId: requested.tokenId };
     case 'rate':
       return { kind: 'rate', retryAfterSeconds: secondsUntil(requested.retryAt, now) };
     case 'branch-conflict':
@@ -245,13 +253,18 @@ export async function issueJobPushToken(
   const repositoryId = facts.repoId;
   // `grantId`: audit and log redaction mask any key that names a token, the row id included.
   const mintFacts = { grantId: tokenId, repositoryId, installationId, branch: requested.branch };
-  const withhold = async (failure: JobPushFailure, githubStatus: number | null): Promise<void> => {
+  // `revoke`: whether GitHub took the revoke of a token that was minted but not handed out; `null` when none was minted.
+  const withhold = async (
+    failure: JobPushFailure,
+    githubStatus: number | null,
+    revoke: ScopedRevokeOutcome | null = null,
+  ): Promise<void> => {
     const at = new Date().toISOString();
     const written = await repo.withhold(
       tokenId,
       failure,
       at,
-      deps.audit('job.push-token-withheld', { ...mintFacts, failure, githubStatus }),
+      deps.audit('job.push-token-withheld', { ...mintFacts, failure, githubStatus, revoke }),
     );
     if (!written) {
       logger.error('push token row not withheld', { jobId: job.id, grantId: tokenId, failure });
@@ -293,10 +306,18 @@ export async function issueJobPushToken(
       deps.audit('job.push-token-minted', { ...mintFacts, expectedHead: requested.expectedHead, expiresAt }),
     ));
   if (!issued) {
-    // The job ended (a cancel, a lapse, a revoke) while GitHub minted, or the mint outran its deadline: the token is
-    // revoked here and never handed out.
-    await connection.auth.revokeScoped(token);
-    await withhold(expiresAt === null ? 'internal' : 'job-ended', null);
+    // The job ended (a cancel, a lapse, a revoke), the operator's stop was set while GitHub minted, or the mint outran
+    // its deadline: the token is revoked here and never handed out.
+    const revoke = await connection.auth.revokeScoped(token);
+    if (expiresAt === null) {
+      await withhold('internal', null, revoke);
+      return { kind: 'not-admitted' };
+    }
+    if (await new OperatorStopsRepo(env.DB).isStopped('job-push-token')) {
+      await withhold('stopped', null, revoke);
+      return { kind: 'stopped' };
+    }
+    await withhold('job-ended', null, revoke);
     return { kind: 'not-admitted' };
   }
   logger.info('job push token issued', { jobId: job.id, grantId: tokenId, repositoryId });

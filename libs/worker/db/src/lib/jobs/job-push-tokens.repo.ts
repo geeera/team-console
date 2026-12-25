@@ -8,6 +8,7 @@ import {
   type TrackerMode,
 } from '@shared/contracts';
 import { auditedWrite, type NewAuditEvent } from '../accounts/audit.repo';
+import { operatorStopSelectSql } from '../operator-stops.repo';
 import { RUNNER_STILL_ALLOWS_SQL } from './jobs.repo';
 
 /**
@@ -24,7 +25,10 @@ import { RUNNER_STILL_ALLOWS_SQL } from './jobs.repo';
 /** The item statuses a push may be made for: worked on, approved by the owner, open. Not `blocked`, not `done`. */
 export const PUSH_WORKABLE_STATUSES: readonly ItemStatus[] = Object.freeze(['approved', 'in-progress', 'qa']);
 
-/** Why a token row withheld its token: the scoped mint's failure, or the job ended before it was handed out. */
+/**
+ * Why a token row withheld its token: the scoped mint's failure, the job ended before it was handed out, or the
+ * operator's `job-push-token` stop was set while GitHub minted.
+ */
 export type JobPushFailure =
   | 'write-disabled'
   | 'permission-missing'
@@ -34,7 +38,8 @@ export type JobPushFailure =
   | 'github-unavailable'
   | 'github-error'
   | 'internal'
-  | 'job-ended';
+  | 'job-ended'
+  | 'stopped';
 
 /** What the route judges before the insert, read in one statement from the console's own rows. */
 export interface JobPushFactsRecord {
@@ -72,9 +77,13 @@ export interface JobPushRequest {
 }
 
 export type JobPushRequestOutcome =
-  | { readonly kind: 'pending'; readonly branch: string; readonly expectedHead: 'absent' }
-  /** A token of the job is still live (asked for, neither settled nor expired). */
-  | { readonly kind: 'live'; readonly until: string }
+  /** `expectedHead` as the insert stored it: `absent`, or the sha of the job's latest reported push to its branch. */
+  | { readonly kind: 'pending'; readonly branch: string; readonly expectedHead: string }
+  /**
+   * A token of the job is still live (asked for, neither settled nor expired). `tokenId` names it only when it was
+   * issued to this same runner, which holds the job: a hand-over it never received can then be settled `unused`.
+   */
+  | { readonly kind: 'live'; readonly until: string; readonly tokenId: string | null }
   /** The job asked for `JOB_PUSH_TOKENS_PER_HOUR` tokens in the last hour; `retryAt` is when the oldest leaves it. */
   | { readonly kind: 'rate'; readonly retryAt: string }
   /** The stored branch is another repository's (the project moved) or another job holds the branch name. */
@@ -180,6 +189,19 @@ const ADMITTED_SQL = `EXISTS (
     WHERE i.project_slug = ?4 AND i.number = ?6 AND i.closed_at IS NULL AND i.approved_at IS NOT NULL
       AND i.status IN (${WORKABLE_LIST}))`;
 
+/**
+ * The head the next push of a job expects, over the branch row `b`: the sha of the job's latest settled `pushed` row on
+ * its stored branch and repository, else `absent`. Only this job's own reports count. A push whose report never arrived
+ * leaves the earlier expectation in place, so GitHub's lease refuses the next push instead of overwriting it.
+ */
+const EXPECTED_HEAD_SQL = `COALESCE((
+    SELECT p.pushed_sha FROM job_push_tokens p
+    WHERE p.job_id = b.job_id AND p.repo_id = b.repo_id AND p.branch = b.branch AND p.outcome = 'pushed'
+    ORDER BY p.requested_at DESC, p.id DESC LIMIT 1), 'absent')`;
+
+/** The operator's stop of this path (migration 0076 admits the name); re-judged where a token is handed out. */
+const NOT_STOPPED_SQL = `NOT EXISTS (${operatorStopSelectSql('job-push-token')})`;
+
 export class JobPushTokensRepo {
   constructor(private readonly db: D1Database) {}
 
@@ -273,7 +295,7 @@ export class JobPushTokensRepo {
           .prepare(
             `INSERT INTO job_push_tokens (id, job_id, account_id, runner_id, installation_id, repo_id, branch,
                expected_head, requested_at, status, expires_at)
-             SELECT ?7, b.job_id, ?8, ?2, ?9, b.repo_id, b.branch, 'absent', ?3, 'pending', ?10
+             SELECT ?7, b.job_id, ?8, ?2, ?9, b.repo_id, b.branch, ${EXPECTED_HEAD_SQL}, ?3, 'pending', ?10
              FROM job_push_branches b
              WHERE b.job_id = ?1 AND b.repo_id = ?11 AND b.account_id = ?8 AND ${ADMITTED_SQL}
                AND NOT EXISTS (
@@ -296,7 +318,7 @@ export class JobPushTokensRepo {
         if (stored === null) {
           throw new Error('the inserted push token row is missing');
         }
-        return { kind: 'pending', branch: stored.branch, expectedHead: 'absent' };
+        return { kind: 'pending', branch: stored.branch, expectedHead: stored.expectedHead };
       }
     } catch (error: unknown) {
       // Another job holds this branch name in the repository (0076's unique index): nothing was written.
@@ -317,6 +339,8 @@ export class JobPushTokensRepo {
            (SELECT repo_id FROM job_push_branches WHERE job_id = ?1) AS stored_repo_id,
            (SELECT MAX(expires_at) FROM job_push_tokens t WHERE t.job_id = ?1 AND t.settled_at IS NULL
               AND t.expires_at > ?3) AS live_until,
+           (SELECT t.id FROM job_push_tokens t WHERE t.job_id = ?1 AND t.runner_id = ?2 AND t.status = 'issued'
+              AND t.settled_at IS NULL AND t.expires_at > ?3 ORDER BY t.requested_at DESC LIMIT 1) AS live_issued_id,
            (SELECT COUNT(*) FROM job_push_tokens t WHERE t.job_id = ?1 AND t.requested_at > ?7) AS recent,
            (SELECT MIN(requested_at) FROM job_push_tokens t WHERE t.job_id = ?1 AND t.requested_at > ?7) AS oldest`,
       )
@@ -333,6 +357,7 @@ export class JobPushTokensRepo {
         admitted: number;
         stored_repo_id: number | null;
         live_until: string | null;
+        live_issued_id: string | null;
         recent: number;
         oldest: string | null;
       }>();
@@ -343,7 +368,8 @@ export class JobPushTokensRepo {
       return { kind: 'branch-conflict' };
     }
     if (row.live_until !== null) {
-      return { kind: 'live', until: row.live_until };
+      // `admitted` above: the asking runner holds the job now, so naming its own issued token reveals nothing new.
+      return { kind: 'live', until: row.live_until, tokenId: row.live_issued_id };
     }
     if (row.recent >= JOB_PUSH_TOKENS_PER_HOUR && row.oldest !== null) {
       return { kind: 'rate', retryAt: plusSeconds(row.oldest, 3600) };
@@ -353,8 +379,8 @@ export class JobPushTokensRepo {
 
   /**
    * The pending row becomes `issued` with GitHub's expiry, and its audit row lands with it, only while the job is
-   * still the runner's live `task` job and the mint's deadline has not passed. `false`: the caller revokes the token
-   * and withholds it.
+   * still the runner's live `task` job, the mint's deadline has not passed and the operator's stop is not set. `false`:
+   * the caller revokes the token and withholds it.
    */
   async markIssued(tokenId: string, expiresAt: string, now: string, audit: NewAuditEvent): Promise<boolean> {
     const [update] = await this.db.batch([
@@ -367,7 +393,8 @@ export class JobPushTokensRepo {
                AND EXISTS (
                  SELECT 1 FROM jobs
                  WHERE jobs.id = job_push_tokens.job_id AND jobs.runner_id = job_push_tokens.runner_id
-                   AND jobs.state IN ('claimed', 'running') AND jobs.lease_until >= ?3 AND ${RUNNER_STILL_ALLOWS_SQL})`,
+                   AND jobs.state IN ('claimed', 'running') AND jobs.lease_until >= ?3 AND ${RUNNER_STILL_ALLOWS_SQL})
+               AND ${NOT_STOPPED_SQL}`,
           )
           .bind(tokenId, expiresAt, now),
         audit,

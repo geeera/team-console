@@ -86,6 +86,9 @@ export type ScopedMintFailure =
   | 'github-error'
   | 'internal';
 
+/** Whether GitHub took a scoped token's revoke (`DELETE /installation/token`); never its text. */
+export type ScopedRevokeOutcome = 'revoked' | 'failed';
+
 /** What the audit hook hears: ids and enums only, never the token (the `audit_events.details` rule). */
 export type ScopedMintEvent =
   | (ScopedMintFacts & { readonly outcome: 'attempted' | 'minted' })

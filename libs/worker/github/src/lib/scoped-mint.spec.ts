@@ -348,10 +348,10 @@ describe('mintScoped (#759 named kinds)', () => {
     const logger = recordingLogger();
     const auth = authWith({ logger });
     const token = await auth.mintScoped('environment-read', TEAM_CONSOLE, recordingAudit().audit);
-    await auth.revokeScoped(token);
+    await expect(auth.revokeScoped(token)).resolves.toBe('revoked');
     expect(calls.at(-1)).toMatchObject({ method: 'DELETE', path: '/installation/token' });
     // The mock answers 401 to a token it no longer knows, so a second revoke is the failed one.
-    await expect(auth.revokeScoped(token)).resolves.toBeUndefined();
+    await expect(auth.revokeScoped(token)).resolves.toBe('failed');
     expect(logger.entries).toEqual([
       {
         level: 'warn',

@@ -280,9 +280,18 @@ every environment**; nothing calls it until the runner slice lands.
   stored once per job (`job_push_branches`, migration 0076) and never changes. It is never a long-lived or default
   branch and never under `chore/product-team-`. A rework job (one carrying a pull request) is refused until the
   console keeps its own record of the pull requests it opened.
+- **The expected head (`expectedHead`).** The remote state the push must find: the sha of this job's latest settled
+  `pushed` report for its stored branch and repository, else `absent`. It is computed inside the same insert as the
+  token row and answered as stored; only the job's own reports count. A push whose report never arrived leaves the
+  earlier expectation in place, so the remote's lease refuses the next push rather than overwrite it: a lost report
+  costs a retry, never work. The runner's reported sha is a hint; which job a branch belongs to is read from
+  `job_push_branches`, and later slices compare the head with GitHub.
 - **How many.** One live token per job, and at most `JOB_PUSH_TOKENS_PER_HOUR` requests per job per hour; both are
   judged inside the D1 insert, so concurrent requests cannot pass them together. A token minted while the job ended
-  is revoked and never handed out.
+  or the operator's stop was set is revoked and never handed out; its withheld audit row records whether GitHub took
+  the revoke. When a live token is refused, the answer names its id only to the runner it was issued to, while that
+  runner holds the job, so a hand-over the runner never received can be settled `unused` and asked for again; the
+  hourly count still bounds it.
 - **The record.** The runner settles each token once: pushed (with the full commit sha), refused or unused, and
   whether it revoked the token; a second, different report is refused. A settle is taken until the token's expiry
   plus `JOB_PUSH_SETTLE_GRACE_SECONDS`, from the same runner, even after the job finished, because the token can push
@@ -292,7 +301,8 @@ every environment**; nothing calls it until the runner slice lands.
   of `operator_stops` (runbook: deploy-and-rollback, "Job push tokens").
 - **Within these rules, what a runner host can do.** A runner host can obtain push tokens only for the jobs it holds,
   each bounded to one repository, Contents write, its console-decided branch, the job's lease and the hourly count.
-  Long-lived branches stay protected by the repository's own rules (R1); the console's gate decides merges.
+  Long-lived branches stay protected by the repository's own rules (R1). Merges are the owner's, through the
+  console's gate (#1556).
 
 ## Delivery
 

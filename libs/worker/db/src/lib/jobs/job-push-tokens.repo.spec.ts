@@ -286,6 +286,26 @@ describe('request', () => {
 });
 
 describe('markIssued', () => {
+  it('refuses while the operator stop is set, and writes no audit row', async () => {
+    const w = await world();
+    const request = requestOf(w);
+    await repo.request(request);
+    await env.DB.prepare(
+      `INSERT INTO operator_stops (name, stopped_at, reason) VALUES ('job-push-token', '2026-12-25T10:00:00Z', 'drill')`,
+    ).run();
+    try {
+      expect(
+        await repo.markIssued(request.tokenId, plus(NOW, 3600), NOW, audit('job.push-token-minted', w.jobId)),
+      ).toBe(false);
+      expect(
+        await repo.withhold(request.tokenId, 'stopped', NOW, audit('job.push-token-withheld', w.jobId)),
+      ).toBe(true);
+      expect(await repo.findToken(request.tokenId)).toMatchObject({ status: 'withheld', failure: 'stopped' });
+    } finally {
+      await env.DB.prepare(`DELETE FROM operator_stops`).run();
+    }
+  });
+
   it('issues the pending row with GitHub expiry and writes its audit row with it', async () => {
     const w = await world();
     const tokenId = await issued(w);
@@ -411,6 +431,138 @@ describe('settle', () => {
     await repo.request(request);
     await repo.withhold(request.tokenId, 'github-error', NOW, audit('job.push-token-withheld', other.jobId));
     expect(await settleOf(other, request.tokenId)).toEqual({ kind: 'not-issued' });
+  });
+});
+
+describe('the expected head of a later push', () => {
+  const OTHER_SHA = 'd'.repeat(40);
+
+  async function report(
+    w: World,
+    tokenId: string,
+    outcome: 'pushed' | 'refused' | 'unused',
+    at: string,
+    sha: string | null = outcome === 'pushed' ? SHA : null,
+  ): Promise<void> {
+    const settled = await repo.settle({
+      tokenId,
+      jobId: w.jobId,
+      runnerId: w.runnerId,
+      outcome,
+      sha,
+      revoked: true,
+      now: at,
+      audit: audit('job.push-token-settled', w.jobId),
+    });
+    expect(settled.kind).toBe('settled');
+  }
+
+  it("names the sha of the job's latest reported push, stored in the row as the insert computed it", async () => {
+    const w = await world();
+    await report(w, await issued(w), 'pushed', plus(NOW, 60));
+    const second = requestOf(w, { now: plus(NOW, 120) });
+    expect(await repo.request(second)).toMatchObject({ kind: 'pending', expectedHead: SHA });
+    expect(await repo.findToken(second.tokenId)).toMatchObject({ expectedHead: SHA });
+    expect(
+      await repo.markIssued(
+        second.tokenId,
+        plus(NOW, 3720),
+        plus(NOW, 121),
+        audit('job.push-token-minted', w.jobId),
+      ),
+    ).toBe(true);
+    await report(w, second.tokenId, 'pushed', plus(NOW, 180), OTHER_SHA);
+    expect(await repo.request(requestOf(w, { now: plus(NOW, 240) }))).toMatchObject({
+      expectedHead: OTHER_SHA,
+    });
+  });
+
+  it('keeps the expectation through refused, unused and withheld rows', async () => {
+    const w = await world();
+    await report(w, await issued(w), 'pushed', plus(NOW, 10));
+    await report(w, await issued(w, plus(NOW, 20)), 'refused', plus(NOW, 30));
+    await report(w, await issued(w, plus(NOW, 40)), 'unused', plus(NOW, 50));
+    const withheld = requestOf(w, { now: plus(NOW, 60) });
+    await repo.request(withheld);
+    await repo.withhold(
+      withheld.tokenId,
+      'github-unavailable',
+      plus(NOW, 61),
+      audit('job.push-token-withheld', w.jobId),
+    );
+    expect(await repo.request(requestOf(w, { now: plus(NOW, 70) }))).toMatchObject({ expectedHead: SHA });
+  });
+
+  it('keeps it too when a push was never reported, so the remote lease refuses the next push', async () => {
+    const w = await world();
+    await report(w, await issued(w), 'pushed', plus(NOW, 10));
+    // Issued, never settled, expired: whatever it did, the next token still expects the last reported sha.
+    await issued(w, plus(NOW, 20));
+    expect(await repo.request(requestOf(w, { now: plus(NOW, 20 + 3601) }))).toMatchObject({
+      expectedHead: SHA,
+    });
+  });
+
+  it("never counts another job's pushes", async () => {
+    const pushed = await world();
+    await report(pushed, await issued(pushed), 'pushed', plus(NOW, 10));
+    const fresh = await world();
+    expect(await repo.request(requestOf(fresh, { now: plus(NOW, 20) }))).toMatchObject({
+      expectedHead: 'absent',
+    });
+  });
+});
+
+describe('a live token the runner never received', () => {
+  it('names the issued token to the runner that holds the job and owns it', async () => {
+    const w = await world();
+    const tokenId = await issued(w);
+    expect(await repo.request(requestOf(w, { now: plus(NOW, 10) }))).toEqual({
+      kind: 'live',
+      until: plus(NOW, 3600),
+      tokenId,
+    });
+  });
+
+  it('does not name a pending row: it clears by itself at its deadline', async () => {
+    const w = await world();
+    await repo.request(requestOf(w));
+    expect(await repo.request(requestOf(w, { now: plus(NOW, 10) }))).toMatchObject({
+      kind: 'live',
+      tokenId: null,
+    });
+  });
+
+  it('never names the token to another runner, even one that holds the job now', async () => {
+    const w = await world();
+    await issued(w);
+    const other = await world();
+    await env.DB.prepare(`UPDATE jobs SET runner_id = ?2 WHERE id = ?1`).bind(w.jobId, other.runnerId).run();
+    await env.DB.prepare(`UPDATE runners SET allowed_projects = ?2 WHERE id = ?1`)
+      .bind(other.runnerId, JSON.stringify([other.slug, w.slug]))
+      .run();
+    expect(await repo.request(requestOf(w, { runnerId: other.runnerId, now: plus(NOW, 10) }))).toMatchObject({
+      kind: 'live',
+      tokenId: null,
+    });
+    expect(await repo.request(requestOf(w, { now: plus(NOW, 10) }))).toEqual({ kind: 'not-admitted' });
+  });
+
+  it('frees the job once the runner settles that token unused and unrevoked', async () => {
+    const w = await world();
+    const tokenId = await issued(w);
+    const settled = await repo.settle({
+      tokenId,
+      jobId: w.jobId,
+      runnerId: w.runnerId,
+      outcome: 'unused',
+      sha: null,
+      revoked: false,
+      now: plus(NOW, 20),
+      audit: audit('job.push-token-settled', w.jobId),
+    });
+    expect(settled.kind).toBe('settled');
+    expect((await repo.request(requestOf(w, { now: plus(NOW, 30) }))).kind).toBe('pending');
   });
 });
 

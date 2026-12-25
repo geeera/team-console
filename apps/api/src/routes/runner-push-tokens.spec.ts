@@ -60,6 +60,8 @@ function scriptedGitHub(
   options: {
     readonly mint?: () => Response | Promise<Response>;
     readonly beforeMint?: () => Promise<void>;
+    /** The status GitHub answers a revoke with (204 by default). */
+    readonly revokeStatus?: number;
   } = {},
 ): ScriptedGitHub {
   const revoked: string[] = [];
@@ -67,7 +69,9 @@ function scriptedGitHub(
   const stub = stubGitHub((call) => {
     if (call.method === 'DELETE' && call.url.pathname === '/installation/token') {
       revoked.push(call.headers.get('authorization') ?? '');
-      return new Response(null, { status: 204 });
+      return options.revokeStatus === undefined || options.revokeStatus === 204
+        ? new Response(null, { status: 204 })
+        : json(options.revokeStatus, { message: 'refused' });
     }
     return json(404, { message: 'Not Found' });
   });
@@ -186,6 +190,16 @@ async function tokenOf(response: Response): Promise<JobPushTokenDto> {
 async function slugOfProblem(response: Response): Promise<string | null> {
   const body = (await response.json()) as { type?: string };
   return problemSlugOf(body.type ?? '');
+}
+
+/** The details of the job's `job.push-token-withheld` audit rows, oldest first. */
+async function withheldAudits(jobId: string): Promise<Record<string, unknown>[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT details FROM audit_events WHERE kind = 'job.push-token-withheld' AND target = ?1 ORDER BY at, id`,
+  )
+    .bind(jobId)
+    .all<{ details: string }>();
+  return results.map((row) => JSON.parse(row.details) as Record<string, unknown>);
 }
 
 async function tokenRows(jobId: string): Promise<{ status: string; failure: string | null }[]> {
@@ -425,6 +439,46 @@ describe('POST /runner/jobs/:id/vcs-token: refusals', () => {
     expect((await askToken(world.runner, world.jobId, github)).status).toBe(201);
   });
 
+  it('recovers a hand-over the runner never received: the 409 names its token, settled unused, then a new one', async () => {
+    const world = await seedTask();
+    const github = scriptedGitHub();
+    // The 201 is lost on the way: the runner holds no token, the row is issued and live.
+    const lost = await tokenOf(await askToken(world.runner, world.jobId, github));
+    const live = await askToken(world.runner, world.jobId, github);
+    expect(live.status).toBe(409);
+    expect(await live.json()).toMatchObject({ until: lost.expiresAt, tokenId: lost.tokenId });
+    const settled = await settle(world.runner, world.jobId, lost.tokenId, {
+      outcome: 'unused',
+      revoked: false,
+    });
+    expect(settled.status).toBe(201);
+    const next = await tokenOf(await askToken(world.runner, world.jobId, github));
+    expect(next.tokenId).not.toBe(lost.tokenId);
+    expect(next.branch).toBe(lost.branch);
+    expect(github.mints).toHaveLength(2);
+  });
+
+  it('never names the live token to a runner other than its own', async () => {
+    const world = await seedTask();
+    await tokenOf(await askToken(world.runner, world.jobId, scriptedGitHub()));
+    const other = await enrolRunner(OWNER_ACCOUNT_ID, { allowedProjects: [world.slug] });
+    const foreign = await askToken(other, world.jobId, scriptedGitHub());
+    expect(foreign.status).toBe(404);
+    expect(await foreign.text()).not.toMatch(/tokenId|[0-9A-HJKMNP-TV-Z]{26}/);
+  });
+
+  it("names the job's last reported push as the expected head of its next token", async () => {
+    const world = await seedTask();
+    const github = scriptedGitHub();
+    const first = await tokenOf(await askToken(world.runner, world.jobId, github));
+    expect(first.expectedHead).toBe('absent');
+    await settle(world.runner, world.jobId, first.tokenId, { outcome: 'pushed', sha: SHA, revoked: true });
+    const second = await tokenOf(await askToken(world.runner, world.jobId, github));
+    expect(second.expectedHead).toBe(SHA);
+    await settle(world.runner, world.jobId, second.tokenId, { outcome: 'refused', revoked: true });
+    expect((await tokenOf(await askToken(world.runner, world.jobId, github))).expectedHead).toBe(SHA);
+  });
+
   it('lets one of two concurrent requests through and refuses the other as live', async () => {
     const world = await seedTask();
     const github = scriptedGitHub();
@@ -468,6 +522,46 @@ describe('POST /runner/jobs/:id/vcs-token: refusals', () => {
     expect(await slugOfProblem(response)).toBe('job-finished');
     expect(github.revoked).toEqual([`Bearer ${TOKEN_SENTINEL}1`]);
     expect(await tokenRows(world.jobId)).toEqual([{ status: 'withheld', failure: 'job-ended' }]);
+    expect(await withheldAudits(world.jobId)).toEqual([
+      expect.objectContaining({ failure: 'job-ended', revoke: 'revoked' }),
+    ]);
+  });
+
+  it('revokes and withholds a token minted while the operator stop was set, answering 503 vcs-token-stopped', async () => {
+    const world = await seedTask();
+    const github = scriptedGitHub({
+      beforeMint: async () => {
+        await env.DB.prepare(
+          `INSERT INTO operator_stops (name, stopped_at, reason) VALUES ('job-push-token', '2026-12-25T10:00:00Z', 'drill')`,
+        ).run();
+      },
+    });
+    const response = await askToken(world.runner, world.jobId, github);
+    expect(response.status).toBe(503);
+    expect(await slugOfProblem(response)).toBe('vcs-token-stopped');
+    expect(github.revoked).toEqual([`Bearer ${TOKEN_SENTINEL}1`]);
+    expect(await tokenRows(world.jobId)).toEqual([{ status: 'withheld', failure: 'stopped' }]);
+    expect(await withheldAudits(world.jobId)).toEqual([
+      expect.objectContaining({ failure: 'stopped', revoke: 'revoked' }),
+    ]);
+  });
+
+  it('records a revoke GitHub refused in the withheld audit row', async () => {
+    const world = await seedTask();
+    const github = scriptedGitHub({
+      revokeStatus: 500,
+      beforeMint: async () => {
+        await env.DB.prepare(
+          `UPDATE jobs SET state = 'cancelled', finished_at = ?2, token_hash = NULL, lease_until = NULL WHERE id = ?1`,
+        )
+          .bind(world.jobId, new Date().toISOString())
+          .run();
+      },
+    });
+    expect((await askToken(world.runner, world.jobId, github)).status).toBe(409);
+    expect(await withheldAudits(world.jobId)).toEqual([
+      expect.objectContaining({ failure: 'job-ended', revoke: 'failed' }),
+    ]);
   });
 });
 
@@ -521,6 +615,7 @@ describe('POST /runner/jobs/:id/vcs-token: GitHub refuses', () => {
       expect(response.status).toBe(status);
       expect(await slugOfProblem(response)).toBe(type);
       expect(await tokenRows(world.jobId)).toEqual([{ status: 'withheld', failure }]);
+      expect(await withheldAudits(world.jobId)).toEqual([expect.objectContaining({ failure, revoke: null })]);
       expect(logs.join('\n')).not.toContain(TOKEN_SENTINEL);
       // The job is not blocked by the refused row: the next request asks GitHub again.
       expect((await askToken(world.runner, world.jobId, scriptedGitHub())).status).toBe(201);

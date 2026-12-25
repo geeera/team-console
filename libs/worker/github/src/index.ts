@@ -53,6 +53,7 @@ export type {
   ScopedMintFailure,
   ScopedMintKind,
   ScopedMintTarget,
+  ScopedRevokeOutcome,
 } from './lib/scoped-mint';
 export {
   GitHubAppAuth,
