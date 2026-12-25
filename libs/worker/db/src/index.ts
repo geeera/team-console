@@ -274,6 +274,8 @@ export type {
 } from './lib/jobs/team-state.repo';
 export { OrchestrationRepo } from './lib/jobs/orchestration.repo';
 export type {
+  ChildItemRefused,
+  ChildItemsCheck,
   ChildrenFilter,
   JobCancelReason,
   OrchestrationChildTally,
