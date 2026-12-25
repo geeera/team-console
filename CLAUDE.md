@@ -229,7 +229,13 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   row, and `jobScopeMiddleware` refuses it every write but `POST …/chat/replies` (403 `chat-kind`;
   `isRefusedToJobKind` in `auth/tracker-matrix.ts`, an allow-list, so a new write row stays closed to it). The runner
   launches it with `--permission-mode dontAsk` and Bash allowed for exactly the skill's own commands
-  (`CHAT_COMMANDS` in `apps/runner/src/claude/prompts.ts`; a skill change that needs another command changes that list),
+  (`CHAT_COMMANDS` in `apps/runner/src/claude/prompts.ts`; a skill change that needs another command changes that list;
+  the CLI judges each part of a pipe on its own, so text from a read-only command in the clone or a here-document under
+  any quoted word reaches them, but never a here-document whose body has a `{` then a quote, so `chat act` reads the
+  plugin's plain `name: value` form (0.15.0); the PM makes up each here-document's marker, which no code can check,
+  and the owner's words are stored as sent: `launch-argv.spec.ts` replays the vendored skill's examples, as printed and
+  with a made-up marker, and the fixed-marker attack on the real CLI where one is installed, `prompts.spec.ts` against
+  its model),
   no setting source (a user-settings rule would add to the list) and `--tools Bash,Read` as the whole tool set (`dontAsk`
   never refuses a tool that asks for no permission, such as `SendMessage`), and names the skill's file
   in the prompt, since the session loads no project skill. `KindLaunch.commands` is required, so a new kind decides it;
@@ -240,9 +246,11 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   item.plan|comment.note`, the `chat_action_kinds` lookup table, an unclassified kind console-confirm-only). It cites an
   `owner` message of the project ≤ 30 min old (3 actions per message, 5 per job, counted inside the INSERT by triggers)
   and writes the card's `reply` in the same batch. A Tier-A kind runs at once as the job actor through the item routes'
-  planning and transition code only when the cited message's first line is an order of exactly that kind
-  (`workWordOf`: verb + object, for edit and plan the item's own key, then only a closed list of followers; never a
-  question, a retraction or delay («нет, не надо», «не сейчас») or a second order in a later clause; and the action's
+  planning and transition code only when the whole cited message is one order of exactly that kind
+  (`workWordOf`: one line and one clause, so a self-correction («в спринт 2, точнее в 3», «в спринт 2.5») is a card,
+  slice 2c; verb + object, for edit and plan the item's own key, then only a closed list of followers, and nothing after
+  a plan's place but closing punctuation; never a question, a retraction or delay («не сейчас»), or a second order —
+  after a full stop or comma, or joined by «и»/"and" with an order verb or a Russian imperative ending; and the action's
   own `change`/`text` must be exactly what the order names — a plan's sprint number, out of the sprint or queue move,
   an edit's named text field with no `kind`/`severity`, PR #1590; a new verb or follower needs negative cases in
   `chat-actions.spec.ts`), on an item without `approved_at`;
@@ -257,7 +265,10 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   taps through `tap(id, confirm|dismiss)`; `ChatActionCard` (projected under the PM reply) words every field from kind,
   target and enums (`chatActionFieldsOf`), shows the PM's text by `textContent` with `dir="auto"`, folds a long one with
   its length, offers a yes naming the action only for `confirmWith: 'word'` and the owner, and moves focus to its state
-  line after an answer; `SendMessage` attaches the «Подтверждаю: … «title»» chip by itself only over an empty field to
+  line after an answer; its 600 ms tap guard holds back every click whose pointer went down while the card was unsettled,
+  unless the button had focus before the card last moved, and never a click with `detail` 0 (Enter, Space, a screen
+  reader's click; slice 2c);
+  `SendMessage` attaches the «Подтверждаю: … «title»» chip by itself only over an empty field to
   the newest open word card it understands and only until a chip has gone (then only `attachChip` from the card's own
   «Ответить «да» в поле сообщения», PR #1590), never retargets it, re-checks it at send, and sends `confirms` only when
   `isChatConfirmBody` holds; a refused confirmation keeps the text and leaves no "not sent" row. The problem slugs are mapped once in `chatFailureOf`. `ChatThread` follows a

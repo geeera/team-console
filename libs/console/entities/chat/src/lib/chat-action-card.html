@@ -114,7 +114,8 @@
     [loading]="tap() === 'confirm'"
     [off]="isBusy()"
     [attr.aria-disabled]="isBusy() ? 'true' : null"
-    (click)="give('confirm')"
+    (pointerdown)="notePointer($event)"
+    (click)="give('confirm', $event)"
   >
     {{ yes().key | transloco: yes().params }}
   </button>
@@ -127,7 +128,8 @@
     [loading]="tap() === 'dismiss'"
     [off]="isBusy()"
     [attr.aria-disabled]="isBusy() ? 'true' : null"
-    (click)="give('dismiss')"
+    (pointerdown)="notePointer($event)"
+    (click)="give('dismiss', $event)"
   >
     {{ 'chat.action.no' | transloco }}
   </button>

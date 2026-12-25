@@ -17,8 +17,10 @@ import { SESSION_ID } from './stream-json';
  * - A kind that names its commands (#1553) gets `--permission-mode dontAsk` with `--allowedTools`, and no setting source
  *   at all: rules of every source add up, so a rule in the operator's own user settings would widen the list. Beside
  *   those commands only the CLI's built-in read-only ones run, inside the clone. Checked on CLI 2.1.325 (the pinned one)
- *   and 2.1.322: a redirect, `$(…)`, an extra flag, `env`, `curl`, Write and a read outside the clone are refused. In a
- *   pipe or a chain every part is judged on its own, so allowed commands may be combined and `| sh` is refused. With
+ *   and 2.1.322: a redirect to a file, `$(…)`, an extra flag, `env`, `curl`, Write and a read outside the clone are
+ *   refused. In a pipe or a chain every part is judged on its own, so allowed and read-only commands may be combined
+ *   (`cat <file in the clone> | <allowed>`, `< <file in the clone>`) and `| sh` is refused. A here-document runs under
+ *   any quoted word, but not when its body has a `{` followed by a quote (PR #1600), so JSON cannot come through one. With
  *   `--setting-sources user` a user-settings rule for `env` did let it run. `--tools` leaves the session Bash and Read
  *   alone: without it SendMessage, ListAgents, CronCreate and ScheduleWakeup ran unasked under `dontAsk` on 2.1.325.
  *
