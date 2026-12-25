@@ -13,6 +13,7 @@ import type {
   PullRequest,
   PullRequestDetail,
   PullRequestReview,
+  PullRequestReviewEdit,
   Repository,
 } from '@worker/vcs';
 
@@ -285,6 +286,75 @@ function userOf(raw: JsonRecord): { readonly login: string | null; readonly type
   const login = nullableStringAt(user, 'login');
   const type = nullableStringAt(user, 'type');
   return login === undefined || type === undefined ? null : { login, type };
+}
+
+// GraphQL's `fullDatabaseId` is a BigInt sent as a decimal string; REST's review id is a number.
+const DATABASE_ID = /^[1-9][0-9]{0,15}$/;
+
+/** A review's REST id from GraphQL's `fullDatabaseId`: `null` when absent, `undefined` for another shape. */
+function databaseIdOf(value: unknown): number | null | undefined {
+  if (value === undefined || value === null) {
+    return null;
+  }
+  if (typeof value !== 'string' || !DATABASE_ID.test(value)) {
+    return undefined;
+  }
+  const id = Number(value);
+  return Number.isSafeInteger(id) ? id : undefined;
+}
+
+/** GraphQL names a GitHub App's bot `slug`; REST calls it `slug[bot]`. `null` for a deleted account. */
+function graphqlLoginOf(author: unknown): string | null | undefined {
+  if (author === undefined || author === null) {
+    return null;
+  }
+  if (!isRecord(author)) {
+    return undefined;
+  }
+  const login = nullableStringAt(author, 'login');
+  const typename = nullableStringAt(author, '__typename');
+  if (login === undefined || typename === undefined) {
+    return undefined;
+  }
+  if (login === null || login === '') {
+    return null;
+  }
+  return typename === 'Bot' && !login.endsWith('[bot]') ? `${login}[bot]` : login;
+}
+
+/**
+ * One node of GraphQL's `PullRequest.reviews` (#1556): its id, author, state, submission time and whether it was
+ * edited. Any one of `lastEditedAt`, `includesCreatedEdit` or a non-zero `userContentEdits.totalCount` is an edit,
+ * and a node that cannot say (no count, or no node at all) is taken as edited.
+ */
+export function reviewEditOf(raw: unknown): PullRequestReviewEdit | null {
+  if (raw === null) {
+    return { id: null, login: null, state: null, submittedAt: null, edited: true };
+  }
+  if (!isRecord(raw)) {
+    return null;
+  }
+  const id = databaseIdOf(raw['fullDatabaseId']);
+  const login = graphqlLoginOf(raw['author']);
+  const state = nullableStringAt(raw, 'state');
+  const submittedAt = nullableStringAt(raw, 'submittedAt');
+  const lastEditedAt = nullableStringAt(raw, 'lastEditedAt');
+  const createdEdit = raw['includesCreatedEdit'];
+  const edits = raw['userContentEdits'];
+  if (
+    id === undefined ||
+    login === undefined ||
+    state === undefined ||
+    submittedAt === undefined ||
+    lastEditedAt === undefined ||
+    (createdEdit !== undefined && createdEdit !== null && typeof createdEdit !== 'boolean') ||
+    (edits !== undefined && edits !== null && !isRecord(edits))
+  ) {
+    return null;
+  }
+  const total = isRecord(edits) ? countAt(edits, 'totalCount') : null;
+  const edited = (lastEditedAt !== null && lastEditedAt !== '') || createdEdit === true || total !== 0;
+  return { id, login, state, submittedAt, edited };
 }
 
 /** Label names of an issue or a pull request; `null` for a list of another shape. */

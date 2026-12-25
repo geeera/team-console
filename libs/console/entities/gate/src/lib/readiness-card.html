@@ -88,6 +88,7 @@
   }
 
   <p class="tc-sr-only" role="status" data-testid="readiness-announcement">
-    @if (announced(); as kind) { {{ 'gate.readiness.' + kind + '.status' | transloco: { base: base() } }} }
+    @if (announced(); as kind) { @if (kind === 'reasons') { {{ 'gate.readiness.reasonsChanged' | transloco }}
+    } @else { {{ 'gate.readiness.' + kind + '.status' | transloco: { base: base() } }} } }
   </p>
 </section>

@@ -96,6 +96,8 @@ describe('ownerSummaryStateOf and isPullRequestSummaryDto', () => {
 
   it('accepts the contract’s answer and refuses another shape or an over-long text', () => {
     expect(isPullRequestSummaryDto({ number: 3, text: null, truncated: false })).toBe(true);
+    // A newer API may add keys; the read still holds.
+    expect(isPullRequestSummaryDto({ number: 3, text: 'x', truncated: false, language: 'ru' })).toBe(true);
     expect(isPullRequestSummaryDto({ number: 3, text: '😀'.repeat(1000), truncated: true })).toBe(true);
     expect(isPullRequestSummaryDto({ number: 3, text: 'a'.repeat(1001), truncated: true })).toBe(false);
     expect(isPullRequestSummaryDto({ number: 3, text: '', truncated: false })).toBe(false);

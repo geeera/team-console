@@ -35,7 +35,7 @@ const ALLOWED: readonly string[] = [
   'libs/console/entities/gate/src/lib/gate.api.ts',
   'libs/console/entities/gate/src/lib/gate.guards.ts',
   'libs/console/entities/gate/src/lib/owner-summary.ts',
-  'libs/console/pages/project-space/src/lib/pr-section.page.ts',
+  'libs/console/entities/gate/src/lib/pr-summary.store.ts',
 ];
 /** The gate, the merge judgement and what writes outward: never one of the names. */
 const GATE_AND_OUTBOUND: readonly string[] = [

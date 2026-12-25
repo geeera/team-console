@@ -70,6 +70,7 @@
     "typing": "PM is typing",
     "paused": "{{name}} is paused. The team does not run; your messages wait.",
     "noAnswer": "The PM did not answer. Your message is saved — try again.",
+    "consoleBlocked": "The PM could not answer: its requests got a sign-in page instead of the console. Let /api/v1/runner/* through without sign-in in the protection in front of the console (for example, Cloudflare Access), then try again. Your message is saved.",
     "sent": "Sent",
     "notSent": "Not sent. Retry",
     "emptyTitle": "Nothing here yet",
@@ -4631,7 +4632,11 @@
         "ci-unknown": "The result of the automated checks couldn't be read. Press “Refresh” a little later.",
         "no-item": "This PR isn't linked to a task. The team needs to link one.",
         "head-unknown": "GitHub hasn't said yet where the PR's branch comes from. Press “Refresh” a little later.",
-        "other": "There's another reason. See the developer details."
+        "qa-unchecked": "The testing result can't be confirmed. The team will post it again.",
+        "review-unchecked": "The code review result can't be confirmed. The team will post it again.",
+        "security-unchecked": "The security check result can't be confirmed. The team will post it again.",
+        "other": "There's another reason. See the developer details.",
+        "other-alone": "Something still stands in the way. See the developer details."
       },
       "checks": {
         "title": "Checks",
@@ -4649,9 +4654,11 @@
           "not-needed": "Not needed",
           "failed": "Failed",
           "running": "Running",
-          "unknown": "Unknown"
+          "unknown": "Unknown",
+          "unconfirmed": "Can't be confirmed"
         }
-      }
+      },
+      "reasonsChanged": "The list of what's missing changed."
     },
     "summary": {
       "title": "What changes for you",

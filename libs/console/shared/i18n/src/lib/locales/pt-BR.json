@@ -70,6 +70,7 @@
     "typing": "O PM está digitando",
     "paused": "{{name}} está em pausa. A equipe não está trabalhando; suas mensagens ficam na espera.",
     "noAnswer": "O PM não respondeu. A mensagem foi salva — tente novamente.",
+    "consoleBlocked": "O PM não conseguiu responder: suas solicitações chegaram a uma página de login em vez do console. Libere /api/v1/runner/* sem login na proteção do console (por exemplo, Cloudflare Access) e tente novamente. A mensagem foi salva.",
     "sent": "Enviada",
     "notSent": "Não enviada. Tentar de novo",
     "emptyTitle": "Nada aqui ainda",
@@ -4631,7 +4632,11 @@
         "ci-unknown": "Não foi possível ler o resultado das verificações automáticas. Toque em “Atualizar” um pouco mais tarde.",
         "no-item": "Este PR não está vinculado a nenhuma tarefa. A equipe precisa indicar uma.",
         "head-unknown": "O GitHub ainda não informou de onde vem a branch do PR. Toque em “Atualizar” um pouco mais tarde.",
-        "other": "Há outro motivo. Veja os detalhes para desenvolvedores."
+        "qa-unchecked": "Não é possível confirmar o resultado dos testes. A equipe vai publicá-lo de novo.",
+        "review-unchecked": "Não é possível confirmar o resultado da revisão de código. A equipe vai publicá-lo de novo.",
+        "security-unchecked": "Não é possível confirmar o resultado da verificação de segurança. A equipe vai publicá-lo de novo.",
+        "other": "Há outro motivo. Veja os detalhes para desenvolvedores.",
+        "other-alone": "Ainda há algo impedindo. Veja os detalhes para desenvolvedores."
       },
       "checks": {
         "title": "Verificações",
@@ -4649,9 +4654,11 @@
           "not-needed": "Não necessário",
           "failed": "Falharam",
           "running": "Em andamento",
-          "unknown": "Desconhecido"
+          "unknown": "Desconhecido",
+          "unconfirmed": "Não é possível confirmar"
         }
-      }
+      },
+      "reasonsChanged": "A lista do que falta mudou."
     },
     "summary": {
       "title": "O que muda para você",

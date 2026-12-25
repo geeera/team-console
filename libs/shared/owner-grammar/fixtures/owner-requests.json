@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "0.13.0",
+    "version": "0.15.0",
     "sources": {
-      "scripts/backlog": "9547e2f0e3ac4535e1601d702c12266188c079906fc900c1e81d36bf53b5f91a",
+      "scripts/backlog": "720f72a59de0034e8bb34db9b2cfc34818f23235d9ee12d597089e3fb3f9be9b",
       "scripts/ptlib/brief.py": "636bef55eaaf0891d1e4d44a7964ca1e59eb0195c1feaea00d62360734864a61",
       "scripts/ptlib/commands.py": "3df2ed46e68b12283b58e2f34a7988c8699d7d3e93d6bee2a583f0a3ef1500bc",
       "scripts/ptlib/inbox.py": "034b312cdb9ea6e2a562a0fb142f1610ce8a0b92eaead65bfc1d93fc4e2d2668",

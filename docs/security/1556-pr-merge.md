@@ -11,7 +11,7 @@ one row of ADR 0013's permission table (who merges), which needs the owner's ans
 | --- | --- | --- |
 | Policy | team config in D1 | `project.yml` at the base branch's commit, never the PR's own copy |
 | Trusted reviewers | signed verdict rows | `team.reviewer_logins` of that file, GitHub App bots only, never the console's own app or the PR's author; none left = refuse |
-| Verdicts | newest row per role | submitted reviews on the exact head; a dismissed review counts as changes requested; up to 3 pages, more = refuse |
+| Verdicts | newest row per role | submitted reviews on the exact head; a dismissed review counts as changes requested; up to 3 pages, more = refuse; a verdict counts only as it was posted (edit history read through GraphQL; none counts up to a counted review that is not, none at all when it cannot be read) |
 | Labels and links | linked items | the PR's labels and the team app's link records (the recorder is known to the server), never the title, body or branch name; anything edited, missing or unknown = SECURITY required |
 | Changed files | first 100, a longer list = SECURITY required | the same |
 | CI | check runs, commit statuses and Actions check suites of the head, up to 3 pages; none, unfinished or unread = not passed | the same |

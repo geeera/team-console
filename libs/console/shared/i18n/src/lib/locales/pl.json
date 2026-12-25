@@ -70,6 +70,7 @@
     "typing": "PM pisze",
     "paused": "{{name}}: wstrzymano. Zespół nie pracuje, wiadomości poczekają.",
     "noAnswer": "PM nie odpowiedział. Wiadomość zapisano — można wysłać ją ponownie.",
+    "consoleBlocked": "PM nie mógł odpowiedzieć: jego żądania trafiły na stronę logowania zamiast do konsoli. Należy przepuścić /api/v1/runner/* bez logowania w ochronie konsoli (np. Cloudflare Access) i spróbować ponownie. Wiadomość zapisano.",
     "sent": "Wysłano",
     "notSent": "Nie wysłano. Ponów",
     "emptyTitle": "Na razie pusto",
@@ -4631,7 +4632,11 @@
         "ci-unknown": "Nie udało się odczytać wyniku automatycznych testów. Naciśnij „Odśwież” nieco później.",
         "no-item": "Ten PR nie jest powiązany z żadnym zadaniem. Zespół musi je wskazać.",
         "head-unknown": "GitHub jeszcze nie podał, skąd pochodzi gałąź PR. Naciśnij „Odśwież” nieco później.",
-        "other": "Jest jeszcze jeden powód. Szczegóły w sekcji dla programistów."
+        "qa-unchecked": "Nie można potwierdzić wyniku testów. Zespół opublikuje go ponownie.",
+        "review-unchecked": "Nie można potwierdzić wyniku recenzji kodu. Zespół opublikuje go ponownie.",
+        "security-unchecked": "Nie można potwierdzić wyniku kontroli bezpieczeństwa. Zespół opublikuje go ponownie.",
+        "other": "Jest jeszcze jeden powód. Szczegóły w sekcji dla programistów.",
+        "other-alone": "Coś jeszcze stoi na przeszkodzie. Szczegóły w sekcji dla programistów."
       },
       "checks": {
         "title": "Sprawdzenia",
@@ -4649,9 +4654,11 @@
           "not-needed": "Niepotrzebne",
           "failed": "Nie przeszły",
           "running": "Trwają",
-          "unknown": "Nieznane"
+          "unknown": "Nieznane",
+          "unconfirmed": "Nie można potwierdzić"
         }
-      }
+      },
+      "reasonsChanged": "Lista tego, czego brakuje, się zmieniła."
     },
     "summary": {
       "title": "Co się zmieni dla Ciebie",

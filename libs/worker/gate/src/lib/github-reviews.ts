@@ -4,7 +4,6 @@ import { latestVerdicts, verdictOf, type GitHubReview, type VerdictMap } from '.
 
 /** A pull request review as `GET …/pulls/{n}/reviews` lists it, with the reviewer's account type and the review id. */
 export interface GitHubReviewFact extends GitHubReview {
-  readonly id?: number | null;
   readonly user?: { readonly login?: string | null; readonly type?: string | null } | null;
 }
 
@@ -84,12 +83,14 @@ function bySubmittedThenId(a: GitHubReviewFact, b: GitHubReviewFact): number {
  * The newest verdict per role among a GitHub-tracker PR's reviews (#1556 T7): only reviews by `logins` whose account
  * GitHub types `Bot`, ordered by `submitted_at` then id. A dismissed review that carried a verdict line counts as
  * CHANGES REQUESTED for its role (the plugin skips it, so an older approval would show through); a pending one is
- * ignored. `logins` must not be empty: to `latestVerdicts` an empty list means "anyone".
+ * ignored. `logins` must not be empty: to `latestVerdicts` an empty list means "anyone". `cutoff` (`voidCutoff`):
+ * verdicts submitted up to it do not count, whatever their role or commit.
  */
 export function githubVerdicts(
   reviews: readonly GitHubReviewFact[],
   headSha: string,
   logins: readonly string[],
+  cutoff: string | null = null,
 ): VerdictMap {
   if (logins.length === 0) {
     throw new RangeError('githubVerdicts needs at least one counted login');
@@ -106,5 +107,5 @@ export function githubVerdicts(
         : { ...review, state: 'CHANGES_REQUESTED', body: `${verdict[0]}: CHANGES REQUESTED` };
     })
     .sort(bySubmittedThenId);
-  return latestVerdicts(counted, headSha, logins);
+  return latestVerdicts(counted, headSha, logins, cutoff);
 }

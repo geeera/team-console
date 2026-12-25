@@ -70,6 +70,7 @@
     "typing": "El PM está escribiendo",
     "paused": "{{name}} está en pausa. El equipo no trabaja y sus mensajes esperarán.",
     "noAnswer": "El PM no ha respondido. El mensaje está guardado: inténtelo de nuevo.",
+    "consoleBlocked": "El PM no ha podido responder: sus peticiones llegaron a una página de inicio de sesión en lugar de a la consola. Permita /api/v1/runner/* sin inicio de sesión en la protección de la consola (por ejemplo, Cloudflare Access) e inténtelo de nuevo. El mensaje está guardado.",
     "sent": "Enviado",
     "notSent": "No enviado. Reintentar",
     "emptyTitle": "Aún no hay nada",
@@ -4631,7 +4632,11 @@
         "ci-unknown": "No se pudo leer el resultado de las comprobaciones automáticas. Pulse «Actualizar» un poco más tarde.",
         "no-item": "Este PR no está vinculado a ninguna tarea. El equipo debe indicar una.",
         "head-unknown": "GitHub aún no ha indicado de dónde viene la rama del PR. Pulse «Actualizar» un poco más tarde.",
-        "other": "Hay otro motivo. Consulte los detalles para desarrolladores."
+        "qa-unchecked": "No se puede confirmar el resultado de las pruebas. El equipo lo publicará de nuevo.",
+        "review-unchecked": "No se puede confirmar el resultado de la revisión de código. El equipo lo publicará de nuevo.",
+        "security-unchecked": "No se puede confirmar el resultado de la revisión de seguridad. El equipo lo publicará de nuevo.",
+        "other": "Hay otro motivo. Consulte los detalles para desarrolladores.",
+        "other-alone": "Todavía hay algo que lo impide. Consulte los detalles para desarrolladores."
       },
       "checks": {
         "title": "Comprobaciones",
@@ -4649,9 +4654,11 @@
           "not-needed": "No hace falta",
           "failed": "Fallaron",
           "running": "En curso",
-          "unknown": "Desconocido"
+          "unknown": "Desconocido",
+          "unconfirmed": "No se puede confirmar"
         }
-      }
+      },
+      "reasonsChanged": "La lista de lo que falta ha cambiado."
     },
     "summary": {
       "title": "Qué cambia para usted",

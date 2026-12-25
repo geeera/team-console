@@ -1,6 +1,7 @@
 import {
   PULL_REQUEST_SUMMARY_MAX_CODE_POINTS,
   SPRINT_CI_STATES,
+  isGateJudge,
   isGateMergeable,
   isGateMergeBlocker,
   isGateMissingCode,
@@ -110,11 +111,20 @@ function isStringList(value: unknown): value is readonly string[] {
  * The gate's answer as it arrives (#1556): its machine codes are any strings here, so a code a newer API added is let
  * through and read as `unknown` by `gateAnswerOf`, instead of failing the whole read.
  */
-export type GateWireDto = Omit<GateDto, 'missing_codes' | 'security_codes' | 'merge_blockers'> & {
+export type GateWireDto = Omit<
+  GateDto,
+  'missing_codes' | 'security_codes' | 'merge_blockers' | 'source' | 'mergeable'
+> & {
+  readonly source: string;
+  readonly mergeable: string;
   readonly missing_codes: readonly string[];
   readonly security_codes: readonly string[];
   readonly merge_blockers: readonly string[];
 };
+
+/** A short machine word; a value a newer API added is read by `gateAnswerOf`, never shown. */
+const isWord = (value: unknown): value is string =>
+  typeof value === 'string' && /^[a-z][a-z-]{0,31}$/.test(value);
 
 /** One code per entry, in the same order: a list of another length cannot be matched to its reasons. */
 const isCodeListFor = (codes: unknown, entries: readonly string[]): codes is readonly string[] =>
@@ -153,9 +163,9 @@ export function isGateDto(value: unknown): value is GateWireDto {
     typeof value['base'] === 'string' &&
     typeof value['head_sha'] === 'string' &&
     isStringList(value['security_reasons']) &&
-    (value['source'] === 'console' || value['source'] === 'github') &&
+    isWord(value['source']) &&
     isGateSource(value['gate_source']) &&
-    isGateMergeable(value['mergeable']) &&
+    isWord(value['mergeable']) &&
     typeof value['draft'] === 'boolean' &&
     isTimestamp(value['judged_at']) &&
     (value['base_sha'] === null ||
@@ -175,6 +185,8 @@ const knownOr =
 export function gateAnswerOf(wire: GateWireDto): GateAnswer {
   return {
     ...wire,
+    source: isGateJudge(wire.source) ? wire.source : 'unknown',
+    mergeable: isGateMergeable(wire.mergeable) ? wire.mergeable : 'unrecognized',
     missing_codes: wire.missing_codes.map(knownOr(isGateMissingCode)),
     security_codes: wire.security_codes.map(knownOr(isGateSecurityCode)),
     merge_blockers: wire.merge_blockers.map(knownOr(isGateMergeBlocker)),

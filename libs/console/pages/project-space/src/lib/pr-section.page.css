@@ -75,7 +75,7 @@
 .pr-section__bone {
   display: block;
   border-radius: var(--r-sm);
-  background: var(--bg-sunken);
+  background: var(--skeleton);
 }
 
 .pr-section__bone--title {
@@ -115,10 +115,10 @@
   .pr-section__aside {
     grid-column: 2;
     grid-row: 1;
+    /* Sticky but never a scroll box of its own (no focusable scroll region): a card taller than the screen shows its
+       end as the page reaches its own. */
     position: sticky;
     top: var(--space-4);
-    max-height: var(--tc-pinned-max-h, 100dvh);
-    overflow-y: auto;
   }
 
   .pr-section__main {

@@ -121,6 +121,10 @@ describe('the loop and runner checks', () => {
       if (request.url.includes('/api/v1/runner/checks/')) {
         return problem(404, 'runner-check-not-found');
       }
+      // The check's own call to a project path (#1616): an older console's refusal counts as open.
+      if (request.url.endsWith('/chat/status')) {
+        return problem(401, 'runner-jwt-invalid');
+      }
       return json(200, {});
     });
     const client = new RunnerClient({

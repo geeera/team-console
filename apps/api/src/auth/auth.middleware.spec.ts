@@ -646,6 +646,16 @@ describe('route inventory (row 6)', () => {
     }
   });
 
+  // #1616: what answers before the seam must authenticate by itself, so a second such mount is a decision made here.
+  it('has one middleware under /api before the seam: the job project door', async () => {
+    const paths = createApiApp().routes.map((route) => route.path);
+    const beforeSeam = paths.slice(0, paths.indexOf('/api/*')).filter((path) => path.startsWith('/api'));
+    expect(beforeSeam).toEqual(['/api/v1/runner/jobs/:id/project/*']);
+    // Behind the seam it would answer `runner-jwt-missing`, as an older console does.
+    const door = '/api/v1/runner/jobs/01ARZ3NDEKTSV4RRFFQ69G5FAV/project/items';
+    await expectProblem(await fetchApi(door, accessEnv(teamDomain)), 'job-token-missing');
+  });
+
   it.each(['/api', '/api/', '/api/v1', '/api/v1/', '/api/v1/nope', '/api/v2/x', '/api/v1/healthz/'])(
     'GET %s answers 401 without a JWT, known route or not',
     async (path) => {

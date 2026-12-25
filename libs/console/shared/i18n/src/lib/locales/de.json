@@ -70,6 +70,7 @@
     "typing": "PM schreibt",
     "paused": "{{name}} ist pausiert. Das Team arbeitet nicht, Ihre Nachrichten warten.",
     "noAnswer": "Der PM hat nicht geantwortet. Ihre Nachricht ist gespeichert — versuchen Sie es erneut.",
+    "consoleBlocked": "Der PM konnte nicht antworten: Seine Anfragen landeten auf einer Anmeldeseite statt in der Konsole. Geben Sie /api/v1/runner/* im Schutz vor der Konsole (z. B. Cloudflare Access) ohne Anmeldung frei und versuchen Sie es erneut. Ihre Nachricht ist gespeichert.",
     "sent": "Gesendet",
     "notSent": "Nicht gesendet. Wiederholen",
     "emptyTitle": "Hier ist noch nichts",
@@ -4631,7 +4632,11 @@
         "ci-unknown": "Das Ergebnis der automatischen Prüfungen ließ sich nicht lesen. Tippen Sie etwas später auf „Aktualisieren“.",
         "no-item": "Dieser PR ist mit keiner Aufgabe verknüpft. Das Team muss eine angeben.",
         "head-unknown": "GitHub hat noch nicht gemeldet, woher der Branch des PR kommt. Tippen Sie etwas später auf „Aktualisieren“.",
-        "other": "Es gibt noch einen Grund. Siehe Details für Entwickler."
+        "qa-unchecked": "Das Testergebnis lässt sich nicht bestätigen. Das Team veröffentlicht es erneut.",
+        "review-unchecked": "Das Ergebnis des Code-Reviews lässt sich nicht bestätigen. Das Team veröffentlicht es erneut.",
+        "security-unchecked": "Das Ergebnis der Sicherheitsprüfung lässt sich nicht bestätigen. Das Team veröffentlicht es erneut.",
+        "other": "Es gibt noch einen Grund. Siehe Details für Entwickler.",
+        "other-alone": "Etwas steht dem Merge noch im Weg. Siehe Details für Entwickler."
       },
       "checks": {
         "title": "Prüfungen",
@@ -4649,9 +4654,11 @@
           "not-needed": "Nicht nötig",
           "failed": "Fehlgeschlagen",
           "running": "Laufen",
-          "unknown": "Unbekannt"
+          "unknown": "Unbekannt",
+          "unconfirmed": "Nicht bestätigt"
         }
-      }
+      },
+      "reasonsChanged": "Die Liste dessen, was fehlt, hat sich geändert."
     },
     "summary": {
       "title": "Was sich für Sie ändert",
