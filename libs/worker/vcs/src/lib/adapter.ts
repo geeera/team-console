@@ -1,4 +1,5 @@
 import type {
+  BoundedList,
   Branch,
   ChangedFile,
   CiChecks,
@@ -14,6 +15,7 @@ import type {
   PullRequest,
   PullRequestDetail,
   PullRequestReview,
+  PullRequestReviewEdit,
   RepoRef,
   Repository,
   ScopedToken,
@@ -72,6 +74,11 @@ export interface VcsAdapter {
     detail(ref: RepoRef, number: number): Promise<PullRequestDetail | null>;
     /** One page of its reviews, oldest first. */
     reviews(ref: RepoRef, number: number, opts?: PageOpts): Promise<Page<PullRequestReview>>;
+    /**
+     * Whether each review was edited since it was submitted (#1556), up to `maxPages` pages of 100, saying whether the
+     * provider had more. Read it after `reviews`, so an edit made in between shows here.
+     */
+    reviewEdits(ref: RepoRef, number: number, maxPages: number): Promise<BoundedList<PullRequestReviewEdit>>;
     list(
       ref: RepoRef,
       filter: { readonly state: PullRequestListState; readonly base?: string },

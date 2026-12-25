@@ -38,6 +38,14 @@ export interface JudgedGate {
   readonly securityCodes: GateSecurityCode[];
 }
 
+/**
+ * Whether the verdicts could be checked as posted (#1556, GitHub tracker): `voided` when a counted review up to the
+ * newest verdicts is no longer as it was posted (`why`: `uncheckedWhy`), so a role without a later verdict cannot be
+ * checked; `unread` when the reviews' edit history could not be read (`why`: the failure), so no verdict counts.
+ */
+export type VerdictCheck =
+  { readonly kind: 'voided'; readonly why: string } | { readonly kind: 'unread'; readonly why: string };
+
 export interface GateFacts {
   readonly number: number;
   readonly base: string;
@@ -56,6 +64,8 @@ export interface GateFacts {
   readonly unlistedFiles?: string;
   /** What blocks the merge besides CI and the verdicts (a fork head, a draft): never a pass. */
   readonly blockers?: readonly MissingReason[];
+  /** Absent: every verdict is taken as posted (the console tracker's signed rows). */
+  readonly verdictCheck?: VerdictCheck;
 }
 
 /**
@@ -133,6 +143,40 @@ const SHORTFALL_CODES: Readonly<Record<GateRole, Readonly<Record<RoleShortfall, 
   SECURITY: { none: 'security-none', changes: 'security-changes', older: 'security-older' },
 };
 
+const UNCHECKED_CODES: Readonly<Record<GateRole, Readonly<Record<VerdictCheck['kind'], GateMissingCode>>>> = {
+  QA: { voided: 'qa-unchecked', unread: 'qa-history-unread' },
+  REVIEW: { voided: 'review-unchecked', unread: 'review-history-unread' },
+  SECURITY: { voided: 'security-unchecked', unread: 'security-history-unread' },
+};
+
+const SHORTFALL_TEXT: Readonly<Record<RoleShortfall, string>> = {
+  none: 'no verdict',
+  changes: 'changes requested',
+  older: 'approved an older commit',
+};
+
+/** One required role's shortfall in the plugin's words (`review.gate`) with its code. */
+function roleReason(
+  role: GateRole,
+  shortfall: RoleShortfall,
+  check: VerdictCheck | undefined,
+): MissingReason {
+  if (check?.kind === 'unread') {
+    return coded(
+      UNCHECKED_CODES[role].unread,
+      `${role}: no verdict that can be checked as posted (the reviews' edit history could not be read: ` +
+        `${clip(check.why, 200)}): run the gate where GitHub's GraphQL API is reachable`,
+    );
+  }
+  if (check?.kind === 'voided' && shortfall === 'none') {
+    return coded(
+      UNCHECKED_CODES[role].voided,
+      `${role}: no verdict that can be checked as posted (${check.why}): post it again`,
+    );
+  }
+  return coded(SHORTFALL_CODES[role][shortfall], `${role}: ${SHORTFALL_TEXT[shortfall]}`);
+}
+
 function ciCodeOf(state: string): GateMissingCode {
   return state === 'fail' ? 'ci-fail' : state === 'pending' ? 'ci-pending' : 'ci-unknown';
 }
@@ -169,7 +213,12 @@ export function judgeGate(input: GateInput, what = 'pr gate'): JudgedGate {
     throw error;
   }
   const roles = requiredRoles(required.roles, reasons.length > 0);
-  const judged = judgeVerdicts(roles, input.verdicts);
+  // An edit history that could not be read leaves no verdict that counts, whatever the caller passed.
+  const verdicts = input.verdictCheck?.kind === 'unread' ? {} : input.verdicts;
+  const judged = judgeVerdicts(roles, verdicts);
+  const roleReasons = roleShortfalls(roles, verdicts).map(({ role, shortfall }) =>
+    roleReason(role, shortfall, input.verdictCheck),
+  );
   const blockers: MissingReason[] = [
     ...(input.ci.state === 'pass' ? [] : [coded(ciCodeOf(input.ci.state), `CI: ${input.ci.state}`)]),
     ...(input.blockers ?? []),
@@ -178,7 +227,7 @@ export function judgeGate(input: GateInput, what = 'pr gate'): JudgedGate {
   return {
     report: {
       ...judged,
-      missing: [...blockers.map((blocker) => blocker.text), ...judged.missing],
+      missing: [...blockers.map((blocker) => blocker.text), ...roleReasons.map((reason) => reason.text)],
       passed: judged.passed && blockers.length === 0,
       why: required.why,
       base: input.base,
@@ -187,10 +236,7 @@ export function judgeGate(input: GateInput, what = 'pr gate'): JudgedGate {
       ci: input.ci,
       security_reasons: shown.map((reason) => reason.text),
     },
-    missingCodes: [
-      ...blockers.map((blocker) => blocker.code),
-      ...roleShortfalls(roles, input.verdicts).map(({ role, shortfall }) => SHORTFALL_CODES[role][shortfall]),
-    ],
+    missingCodes: [...blockers.map((blocker) => blocker.code), ...roleReasons.map((reason) => reason.code)],
     securityCodes: shown.map((reason) => reason.code),
   };
 }

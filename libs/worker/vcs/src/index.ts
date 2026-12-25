@@ -25,6 +25,7 @@ export type {
   PullRequestDetail,
   PullRequestEventKind,
   PullRequestReview,
+  PullRequestReviewEdit,
   PullRequestState,
   RepoRef,
   Repository,
