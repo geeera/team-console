@@ -163,7 +163,7 @@ export function mount(root, state) {
   const seg = (name, items, value, label, cls = '') => `<div class="seg ${cls}" role="group" aria-label="${label}">${items.map(([v, t, ic]) => `<button type="button" data-act="${name}" data-arg="${v}" aria-pressed="${v === value}">${ic ? icon(ic) : ''}<span>${t}</span></button>`).join('')}</div>`;
   const live = (on = true, cls = '') => `<i class="live${on && moving() ? ' on' : ''}${on ? '' : ' idle'} ${cls}" aria-hidden="true"></i>`;
   const facts = (items) => `<ul class="facts">${items.map(([k, v]) => `<li><span>${k}</span><span>${v}</span></li>`).join('')}</ul>`;
-  const resources = () => facts([['Раннер', esc(project.runner)], ['Лимит', `<span class="num">${esc(project.limit)}</span>`], ['Расходы', `<span class="num">${esc(project.cost)}</span>`]]);
+  const resources = () => (cur.scene === 'empty' ? '<p class="none">Появятся после первого задания команды.</p>' : facts([['Раннер', esc(project.runner)], ['Лимит', `<span class="num">${esc(project.limit)}</span>`], ['Расходы', `<span class="num">${esc(project.cost)}</span>`]]));
 
   /** The receipt replaces the action bar: what was recorded, undo while the window is open, then the way on. */
   function receipt(id, nextLabel, nextAct) {
@@ -251,7 +251,7 @@ export function mount(root, state) {
   const meter = (label, part, text) => `<div class="meter"><p><span>${label}</span><span class="num">${text}</span></p><div class="prog" role="img" aria-label="${label}: ${text}"><i style="--p:${part}"></i></div></div>`;
   function layerHtml() {
     const l = shell.layer; const phone = narrow();
-    if (l.kind === 'switcher') return `<div class="${phone ? 'sheet' : 'pop'} sw" role="dialog" aria-label="Проекты">
+    if (l.kind === 'switcher') return `<div class="${phone ? 'sheet' : 'pop'} projs" role="dialog" aria-label="Проекты">
       <label class="find">${icon('search')}<span class="vh">Найти проект</span><input type="search" placeholder="Найти проект" data-in="sw-find" role="combobox" aria-expanded="true" aria-controls="d-sw-list" aria-autocomplete="list" autocomplete="off" value="${esc(l.find ?? '')}"></label>
       <ul id="d-sw-list" role="listbox" aria-label="Проекты">${swList()}</ul>
       <div class="pop-foot"><button type="button" class="mi" data-act="all-projects">${icon('projects')}<span>Все проекты</span></button><button type="button" class="mi" data-act="dialog" data-arg="add-project">${icon('plus')}<span>Добавить проект</span></button></div></div>`;
@@ -270,6 +270,8 @@ export function mount(root, state) {
       <div class="dlg-act">${btn('close-layer', 'Отмена')}<button type="submit" class="btn danger-fill"><span>Архивировать</span></button></div></form>`;
     return '';
   }
+  /** What opened the layer, found again after a repaint of the bar. */
+  const opener = (l) => (l.sel ? [...app.querySelectorAll(l.sel)].find((el) => el.offsetParent && !layer.contains(el)) : null) ?? (l.from?.isConnected ? l.from : null);
   function paintLayer(focus) {
     const l = shell.layer;
     layer.hidden = !l;
@@ -279,7 +281,7 @@ export function mount(root, state) {
     layer.innerHTML = `<div class="scrim" data-act="close-layer"></div>${layerHtml()}`;
     const box = layer.lastElementChild;
     if (layer.dataset.kind === 'pop') {
-      const k = scale(); const a = l.from?.getBoundingClientRect(); const host = app.getBoundingClientRect();
+      const k = scale(); const a = opener(l)?.getBoundingClientRect(); const host = app.getBoundingClientRect();
       if (a) { const x = (a.left - host.left) / k; box.style.top = `${(a.bottom - host.top) / k + 6}px`; if (box.classList.contains('right')) box.style.right = `${Math.max(8, app.clientWidth - (a.right - host.left) / k)}px`; else box.style.left = `${Math.max(8, Math.min(x, app.clientWidth - box.offsetWidth - 8))}px`; }
     }
     if (!focus) return;
@@ -289,7 +291,7 @@ export function mount(root, state) {
   }
   function openLayer(kind, more = {}) {
     const from = shell.layer?.from ?? root.activeElement;
-    shell.layer = { kind, from, sel: from?.dataset?.act ? `[data-act="${from.dataset.act}"]${from.dataset.arg ? `[data-arg="${CSS.escape(from.dataset.arg)}"]` : ''}` : null, ...more };
+    shell.layer = { kind, from, sel: shell.layer?.sel ?? (from?.dataset?.act ? `[data-act="${from.dataset.act}"]${from.dataset.arg ? `[data-arg="${CSS.escape(from.dataset.arg)}"]` : ''}` : null), ...more };
     paintTop(); paintLayer(true);
   }
   /** Closing gives the focus back to what opened the layer, even if the page was repainted meanwhile. */
@@ -297,8 +299,7 @@ export function mount(root, state) {
     const l = shell.layer; if (!l) return;
     shell.layer = null; paintLayer(); paintTop();
     if (!refocus) return;
-    const back = (l.sel ? [...app.querySelectorAll(l.sel)].find((el) => el.offsetParent && !layer.contains(el)) : null) ?? (l.from?.isConnected ? l.from : null);
-    back?.focus();
+    opener(l)?.focus();
   }
   /** Keys inside a layer: Esc closes, Tab stays inside, arrows walk a menu or the project list. */
   function layerKey(e) {
@@ -849,10 +850,10 @@ export function mount(root, state) {
   const repoRows = () => { const f = ui.repoFind.trim().toLowerCase(); const found = settingsData.repos.filter((r) => r.includes(f)); return found.length ? found.map((r) => `<li>${switchIn(`repos.${r}`, r)}</li>`).join('') : `<li class="none">Репозитория «${esc(ui.repoFind)}» в example-org нет.</li>`; };
   function setupSec() {
     const steps = setupSteps(); const todo = steps.filter((s) => s.open); const total = steps.length; const [next, ...rest] = todo;
-    const go = (s, kind) => (s.q ? btn('open-q', kind === 'main' ? 'Открыть, что нужно сделать' : 'Открыть', { arg: s.q, kind, ic: kind === 'main' ? 'right' : '' }) : btn('dialog', kind === 'main' ? s.title : 'Открыть', { arg: 'connect', kind, ic: kind === 'main' ? 'right' : '' }));
+    const go = (s, kind) => (s.q && cur.scene !== 'empty' ? btn('open-q', kind === 'main' ? 'Открыть, что нужно сделать' : 'Открыть', { arg: s.q, kind, ic: kind === 'main' ? 'right' : '' }) : btn('dialog', kind === 'main' ? s.title : 'Открыть', { arg: 'connect', kind, ic: kind === 'main' ? 'right' : '' }));
     return `<header class="set-h"><h1 tabindex="-1">Подключение</h1><p class="lead">${todo.length ? `${plural(todo.length, ['Остался', 'Осталось', 'Осталось'])} ${todo.length} ${plural(todo.length, ['шаг', 'шага', 'шагов'])} из ${total}. ${cur.scene === 'empty' ? 'Начните с GitHub: без него команде негде работать.' : 'Без них команда не сможет открыть оплату.'}` : 'Всё подключено, команда может работать.'}</p></header>
-      ${next ? `<section class="setup-next"><p class="kicker">Шаг ${next.n} из ${total}${next.q ? ' · нужны вы' : ''}</p><h2>${esc(next.title)}</h2>${next.note && next.q ? `<p>${esc(next.note)}</p>` : ''}<div class="state-act flat">${go(next, 'main')}</div></section>` : ''}
-      <ul class="setup">${rest.map((s) => `<li><span class="setup-m"><i class="ring"></i></span><span class="setup-t"><strong>${esc(s.title)}</strong>${s.q ? `<span>${esc(s.note)}</span>` : ''}</span>${go(s, 'quiet')}</li>`).join('')}${steps.filter((s) => !s.open).map((s) => `<li class="ok"><span class="setup-m">${icon('check')}</span><span class="setup-t"><strong>${esc(s.done ?? `${s.title}: готово`)}</strong><span>${esc(s.missing ? 'Вы ответили сегодня' : s.note)}</span></span></li>`).join('')}</ul>
+      ${next ? `<section class="setup-next"><p class="kicker">Шаг ${next.n} из ${total}${next.q ? ' · нужны вы' : ''}</p><h2>${esc(next.title)}</h2>${next.note && next.q && cur.scene !== 'empty' ? `<p>${esc(next.note)}</p>` : ''}<div class="state-act flat">${go(next, 'main')}</div></section>` : ''}
+      <ul class="setup">${rest.map((s) => `<li><span class="setup-m"><i class="ring"></i></span><span class="setup-t"><strong>${esc(s.title)}</strong>${s.q && cur.scene !== 'empty' ? `<span>${esc(s.note)}</span>` : ''}</span>${go(s, 'quiet')}</li>`).join('')}${steps.filter((s) => !s.open).map((s) => `<li class="ok"><span class="setup-m">${icon('check')}</span><span class="setup-t"><strong>${esc(s.done ?? `${s.title}: готово`)}</strong><span>${esc(s.missing ? 'Вы ответили сегодня' : s.note)}</span></span></li>`).join('')}</ul>
       ${cur.scene === 'empty' ? '' : `<section class="set-sec"><h2>Репозитории</h2><p class="sec-lead">Команда открывает PR только в отмеченных репозиториях.</p>
         <label class="find">${icon('search')}<span class="vh">Найти репозиторий</span><input type="search" placeholder="Найти репозиторий" data-in="repo-find" value="${esc(ui.repoFind)}" autocomplete="off"></label><ul class="switches" data-repos>${repoRows()}</ul></section>
       <section class="set-sec"><h2>Стейдж</h2>${field('stage', 'Адрес стейджа', textIn('stage', 'url', true, 'inputmode="url" autocomplete="off" spellcheck="false"'), 'Сюда команда выкладывает каждую влитую задачу. Этот же адрес вы показываете на демо.')}</section>`}`;
@@ -975,11 +976,11 @@ export function mount(root, state) {
   }
   /** What is measured after the markup is in place. */
   function fit() { fitNav(); fitAxis(); drawCharts(); }
-  const focusFirst = (...sels) => { for (const s of sels) { const el = s && [...app.querySelectorAll(s)].find((x) => x.offsetParent); if (el) { el.focus(); return el; } } return null; };
+  const focusFirst = (...sels) => { for (const s of sels) { const el = s && [...app.querySelectorAll(s)].find((x) => x.offsetParent); if (el) { el.focus({ preventScroll: el.matches('h1, h2') }); return el; } } return null; };
   /** Repaints everything and keeps what the hand holds: focus, typed text, scroll. `how` names the pane's entrance. */
   function paint(how, focusSel, threadHow) {
     const active = root.activeElement;
-    const keep = active && app.contains(active) && !layer.contains(active) ? { act: active.dataset.act, arg: active.dataset.arg, id: active.id, at: active.selectionStart } : null;
+    const keep = active && app.contains(active) && !layer.contains(active) ? { act: active.dataset.act, arg: active.dataset.arg, id: active.id, at: active.selectionStart, head: pane.contains(active) && active.matches('h1') } : null;
     const scrolls = how ? [] : [...pane.querySelectorAll('.scroll')].map((s) => s.scrollTop);
     const oldThread = pane.querySelector('.thread'); const was = oldThread ? { top: oldThread.scrollTop, end: nearEnd(oldThread) } : null;
     defaults(); layout(); paintTop();
@@ -992,7 +993,7 @@ export function mount(root, state) {
     if (how) anim(pane.querySelector('[data-enter]'), ...ENTER[how]);
     paintToast();
     if (focusSel) { focusFirst(focusSel); return; }
-    const target = keep?.id ? root.getElementById(keep.id) : keep?.act ? app.querySelector(`[data-act="${keep.act}"]${keep.arg != null ? `[data-arg="${CSS.escape(keep.arg)}"]` : ''}`) : null;
+    const target = keep?.id ? root.getElementById(keep.id) : keep?.act ? app.querySelector(`[data-act="${keep.act}"]${keep.arg != null ? `[data-arg="${CSS.escape(keep.arg)}"]` : ''}`) : keep?.head ? pane.querySelector('h1[tabindex]') : null;
     if (target) { target.focus({ preventScroll: true }); if (keep.at != null && target.setSelectionRange && target.type !== 'email' && target.type !== 'time' && target.type !== 'url') target.setSelectionRange(keep.at, keep.at); }
   }
   const grow = () => { const f = pane.querySelector('#d-msg'); if (f) { f.style.height = 'auto'; f.style.height = `${Math.min(f.scrollHeight, 168)}px`; } };
@@ -1085,7 +1086,7 @@ export function mount(root, state) {
       paintThread(!away, away ? 'keep' : 'reply'); return;
     }
     ui.wait = { ...steps[i], since: Date.now() }; if (i > 0 && mine) mine.sending = false;
-    paintThread(i === 0, i === 0 ? 'sent' : undefined);
+    paintThread(i === 0, i === 0 ? 'sent' : 'keep');
     later(() => waitStep(i + 1), steps[i].ms);
   }
   function send(text) {
@@ -1196,7 +1197,7 @@ export function mount(root, state) {
     if (kind === 'settings') { if (changed().length && !invalid().length) acts.save(); return; }
     if (kind === 'archive') {
       const l = shell.layer;
-      if ((l.text ?? '').trim() !== HOME) { l.error = true; paintLayer(true); return; }
+      if ((l.text ?? '').trim() !== HOME) { l.error = true; const f = e.target.querySelector('.f'); f.classList.add('bad'); f.querySelector('.f-err').hidden = false; f.querySelector('.in').setAttribute('aria-invalid', 'true'); say(`Имя не совпадает. Введите ${HOME}.`); return; }
       ui.archived = true; ui.paused = true; closeLayer(false); paint(undefined, '.pane h1'); say('Проект в архиве.'); return;
     }
     if (kind === 'add') {
