@@ -1,12 +1,13 @@
-import type { TeamGates } from '@shared/contracts';
+import type { GateMissingCode, GateSecurityCode, TeamGates } from '@shared/contracts';
 import { GateConfigError } from './errors';
-import { securityReasons } from './paths';
+import { codedSecurityReasons } from './paths';
 import { policyFromGates, requiredVerdicts } from './policy';
 import type { ConsoleReviewPolicy, GateRole, RequirementWhy } from './policy';
-import { securityPathsFromText } from './project-yml';
+import { securityPathsFromText, type ProjectReviewPolicy } from './project-yml';
 import { codePoints } from './python-text';
-import { judgeVerdicts, requiredRoles } from './verdicts';
-import type { VerdictMap } from './verdicts';
+import { coded, type MissingReason, type SecurityReason } from './reasons';
+import { judgeVerdicts, requiredRoles, roleShortfalls } from './verdicts';
+import type { RoleShortfall, VerdictMap } from './verdicts';
 
 /** The CI summary `pr gate` reports (`checks.summarise`): `pass` lets the verdicts decide, anything else blocks. */
 export interface GateCi {
@@ -25,39 +26,58 @@ export interface GateReport {
   readonly ci: GateCi | Record<string, never>;
   readonly security_reasons: string[];
   readonly why?: RequirementWhy;
-  readonly policy?: ConsoleReviewPolicy;
+  readonly policy?: ConsoleReviewPolicy | ProjectReviewPolicy;
   readonly base?: string;
   readonly head_sha?: string;
 }
 
-export interface GateInput {
+/** A report with the code of each `missing` and `security_reasons` entry, index for index (#1556). */
+export interface JudgedGate {
+  readonly report: GateReport;
+  readonly missingCodes: GateMissingCode[];
+  readonly securityCodes: GateSecurityCode[];
+}
+
+interface GateFacts {
   readonly number: number;
   readonly base: string;
   readonly headSha: string;
-  /** `gates` of the resolved team config: the policy a PR cannot touch. */
-  readonly gates: TeamGates;
-  readonly revision: number;
   /** Changed paths, a renamed file's old path included. */
   readonly paths: readonly string[];
   /** The PR's own labels, then each linked item's. */
   readonly labels: readonly string[];
   /** What the gate could not tell, each making SECURITY required (`linkedItemReasons`, an unread file, …). */
-  readonly unknownReasons: readonly string[];
+  readonly unknownReasons: readonly SecurityReason[];
   /** project.yml on the PR's base branch ('' when it has none). */
   readonly baseProjectYml: string;
   readonly verdicts: VerdictMap;
   readonly ci: GateCi;
   /** Why `paths` may be short of the PR's real list; the rest is then taken for code (`requiredVerdicts`). */
   readonly unlistedFiles?: string;
-  /** What blocks the merge besides CI and the verdicts (a fork head, a branch naming no linked item): never a pass. */
-  readonly blockers?: readonly string[];
+  /** What blocks the merge besides CI and the verdicts (a fork head, a draft): never a pass. */
+  readonly blockers?: readonly MissingReason[];
 }
+
+/**
+ * The gate's inputs. The policy is the console's `gates` (a console-tracker project, a PR cannot touch it), or on a
+ * project still on GitHub Issues the `review:` block of `project.yml` at the base commit (`reviewPolicyFromText`).
+ */
+export type GateInput = GateFacts &
+  (
+    | { readonly gates: TeamGates; readonly revision: number; readonly reviewPolicy?: never }
+    | { readonly reviewPolicy: ProjectReviewPolicy; readonly gates?: never; readonly revision?: never }
+  );
 
 const SECURITY_REASONS_SHOWN = 10;
 
 /** `pr gate`'s answer when it cannot judge: never a pass. */
 export function refusedGate(reason: string): GateReport {
   return { passed: false, missing: [reason], required: [], verdicts: {}, ci: {}, security_reasons: [] };
+}
+
+/** `refusedGate` with its code. */
+export function refusedJudgement(code: GateMissingCode, reason: string): JudgedGate {
+  return { report: refusedGate(reason), missingCodes: [code], securityCodes: [] };
 }
 
 function teamConfigRefusal(error: Error, what: string): string {
@@ -68,15 +88,18 @@ function teamConfigRefusal(error: Error, what: string): string {
 }
 
 /** Python's `str(exc)[:200]`: code points, not UTF-16 units. */
-function clip(text: string, length: number): string {
+export function clip(text: string, length: number): string {
   return codePoints(text).slice(0, length).join('');
 }
 
 /** Why SECURITY is required because of the links: a PR linked to no item cannot be judged by its items. */
-export function linkedItemReasons(number: number, linkedItems: number): string[] {
+export function linkedItemReasons(number: number, linkedItems: number): SecurityReason[] {
   return linkedItems === 0
     ? [
-        `PR #${String(number)} is linked to no item in the console (pr link-pr ${String(number)}): review required`,
+        coded(
+          'no-linked-item',
+          `PR #${String(number)} is linked to no item in the console (pr link-pr ${String(number)}): review required`,
+        ),
       ]
     : [];
 }
@@ -84,7 +107,7 @@ export function linkedItemReasons(number: number, linkedItems: number): string[]
 /** The base branch's `security_paths`, and why SECURITY is required when they cannot be read (fails closed). */
 export function baseSecurityPaths(baseProjectYml: string): {
   readonly globs: string[];
-  readonly reasons: string[];
+  readonly reasons: SecurityReason[];
 } {
   try {
     return { globs: securityPathsFromText(baseProjectYml), reasons: [] };
@@ -94,51 +117,85 @@ export function baseSecurityPaths(baseProjectYml: string): {
     }
     return {
       globs: [],
-      reasons: [`project.yml on the base branch: ${clip(error.message, 200)}: review required`],
+      reasons: [
+        coded(
+          'security-paths-unreadable',
+          `project.yml on the base branch: ${clip(error.message, 200)}: review required`,
+        ),
+      ],
     };
   }
 }
 
-/** `pr gate` inside a console job, over inputs already read: the policy, the security check, verdicts and CI. */
-export function composeGate(input: GateInput, what = 'pr gate'): GateReport {
-  let policy: ConsoleReviewPolicy;
+const SHORTFALL_CODES: Readonly<Record<GateRole, Readonly<Record<RoleShortfall, GateMissingCode>>>> = {
+  QA: { none: 'qa-none', changes: 'qa-changes', older: 'qa-older' },
+  REVIEW: { none: 'review-none', changes: 'review-changes', older: 'review-older' },
+  SECURITY: { none: 'security-none', changes: 'security-changes', older: 'security-older' },
+};
+
+function ciCodeOf(state: string): GateMissingCode {
+  return state === 'fail' ? 'ci-fail' : state === 'pending' ? 'ci-pending' : 'ci-unknown';
+}
+
+function policyOf(input: GateInput): ConsoleReviewPolicy | ProjectReviewPolicy {
+  return input.reviewPolicy ?? policyFromGates(input.gates, input.revision);
+}
+
+/** `pr gate` over inputs already read, with the code of every reason: the policy, the security check, verdicts, CI. */
+export function judgeGate(input: GateInput, what = 'pr gate'): JudgedGate {
+  let policy: ConsoleReviewPolicy | ProjectReviewPolicy;
   try {
-    policy = policyFromGates(input.gates, input.revision);
+    policy = policyOf(input);
   } catch (error) {
     if (error instanceof GateConfigError) {
-      return refusedGate(teamConfigRefusal(error, what));
+      return refusedJudgement('refused-team-config', teamConfigRefusal(error, what));
     }
     throw error;
   }
   const project = baseSecurityPaths(input.baseProjectYml);
   const reasons = [
-    ...securityReasons(input.paths, input.labels, project.globs),
+    ...codedSecurityReasons(input.paths, input.labels, project.globs),
     ...input.unknownReasons,
     ...project.reasons,
   ];
+  const texts = reasons.map((reason) => reason.text);
   let required: ReturnType<typeof requiredVerdicts>;
   try {
-    required = requiredVerdicts(policy, input.paths, reasons, input.unlistedFiles);
+    required = requiredVerdicts(policy, input.paths, texts, input.unlistedFiles);
   } catch (error) {
     if (error instanceof GateConfigError) {
-      return refusedGate(error.message);
+      return refusedJudgement('refused-policy-invalid', error.message);
     }
     throw error;
   }
-  const judged = judgeVerdicts(requiredRoles(required.roles, reasons.length > 0), input.verdicts);
-  const blockers = [
-    ...(input.ci.state === 'pass' ? [] : [`CI: ${input.ci.state}`]),
+  const roles = requiredRoles(required.roles, reasons.length > 0);
+  const judged = judgeVerdicts(roles, input.verdicts);
+  const blockers: MissingReason[] = [
+    ...(input.ci.state === 'pass' ? [] : [coded(ciCodeOf(input.ci.state), `CI: ${input.ci.state}`)]),
     ...(input.blockers ?? []),
   ];
+  const shown = reasons.slice(0, SECURITY_REASONS_SHOWN);
   return {
-    ...judged,
-    missing: [...blockers, ...judged.missing],
-    passed: judged.passed && blockers.length === 0,
-    why: required.why,
-    base: input.base,
-    head_sha: input.headSha,
-    policy,
-    ci: input.ci,
-    security_reasons: reasons.slice(0, SECURITY_REASONS_SHOWN),
+    report: {
+      ...judged,
+      missing: [...blockers.map((blocker) => blocker.text), ...judged.missing],
+      passed: judged.passed && blockers.length === 0,
+      why: required.why,
+      base: input.base,
+      head_sha: input.headSha,
+      policy,
+      ci: input.ci,
+      security_reasons: shown.map((reason) => reason.text),
+    },
+    missingCodes: [
+      ...blockers.map((blocker) => blocker.code),
+      ...roleShortfalls(roles, input.verdicts).map(({ role, shortfall }) => SHORTFALL_CODES[role][shortfall]),
+    ],
+    securityCodes: shown.map((reason) => reason.code),
   };
+}
+
+/** `pr gate` inside a console job, over inputs already read: the policy, the security check, verdicts and CI. */
+export function composeGate(input: GateInput, what = 'pr gate'): GateReport {
+  return judgeGate(input, what).report;
 }

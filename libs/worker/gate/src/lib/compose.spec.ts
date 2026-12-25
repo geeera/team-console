@@ -1,5 +1,6 @@
 import type { TeamGates } from '@shared/contracts';
-import { composeGate, type GateInput } from './compose';
+import { composeGate, judgeGate, linkedItemReasons, type GateInput } from './compose';
+import { coded } from './reasons';
 
 // The console's own inputs on top of the golden port (pr-gate.json pins the rest).
 
@@ -42,8 +43,111 @@ describe('composeGate, console inputs', () => {
   });
 
   it('never passes with a blocker, which follows CI in missing', () => {
-    const report = composeGate(input({ blockers: ['fork head'], ci: { state: 'pending' } }));
+    const report = composeGate(
+      input({ blockers: [coded('fork-head', 'fork head')], ci: { state: 'pending' } }),
+    );
     expect(report.passed).toBe(false);
     expect(report.missing).toEqual(['CI: pending', 'fork head']);
+  });
+});
+
+describe('judgeGate codes (#1556)', () => {
+  it('gives each missing entry and each security reason its code, index for index', () => {
+    const judged = judgeGate(
+      input({
+        paths: ['apps/api/src/auth/login.ts', 'package.json'],
+        labels: ['security'],
+        unknownReasons: linkedItemReasons(7, 0),
+        verdicts: {
+          QA: { ...APPROVED, current: false },
+          REVIEW: { ...APPROVED, verdict: 'CHANGES REQUESTED' },
+        },
+        ci: { state: 'fail' },
+        blockers: [coded('pr-draft', 'pull request: draft')],
+      }),
+    );
+    expect(judged.report.missing).toEqual([
+      'CI: fail',
+      'pull request: draft',
+      'QA: approved an older commit',
+      'REVIEW: changes requested',
+      'SECURITY: no verdict',
+    ]);
+    expect(judged.missingCodes).toEqual([
+      'ci-fail',
+      'pr-draft',
+      'qa-older',
+      'review-changes',
+      'security-none',
+    ]);
+    expect(judged.report.security_reasons).toEqual([
+      'issue labelled security',
+      'sensitive path: apps/api/src/auth/login.ts',
+      'dependencies or CI: package.json',
+      'PR #7 is linked to no item in the console (pr link-pr 7): review required',
+    ]);
+    expect(judged.securityCodes).toEqual([
+      'security-label',
+      'sensitive-path',
+      'dependencies-or-ci',
+      'no-linked-item',
+    ]);
+  });
+
+  it.each([
+    ['pending', 'ci-pending'],
+    ['unknown', 'ci-unknown'],
+    ['anything else', 'ci-unknown'],
+  ])('codes CI %s as %s', (state, code) => {
+    expect(judgeGate(input({ ci: { state } })).missingCodes).toEqual([code]);
+  });
+
+  it('clips the codes with the reasons, and codes an unreadable security_paths', () => {
+    const judged = judgeGate(
+      input({
+        paths: Array.from({ length: 12 }, (_, i) => `apps/api/src/auth/${String(i)}.ts`),
+        baseProjectYml: 'security_paths: apps/**\n',
+      }),
+    );
+    expect(judged.report.security_reasons).toHaveLength(10);
+    expect(judged.securityCodes).toEqual(Array<string>(10).fill('sensitive-path'));
+    const unreadable = judgeGate(input({ baseProjectYml: 'security_paths: apps/**\n' }));
+    expect(unreadable.securityCodes).toEqual(['security-paths-unreadable']);
+  });
+
+  it('codes a refusal alone', () => {
+    const judged = judgeGate(input({ gates: { ...GATES, code_paths: ['apps/{a,b}/**'] } }));
+    expect(judged.report.passed).toBe(false);
+    expect(judged.missingCodes).toEqual(['refused-team-config']);
+    expect(judged.report.missing).toHaveLength(1);
+  });
+
+  it('judges a review policy from project.yml when one is given instead of gates', () => {
+    const judged = judgeGate({
+      number: 7,
+      base: 'dev',
+      headSha: 'abc',
+      reviewPolicy: {
+        configured: true,
+        qa: 'never',
+        reviewer: 'always',
+        code_paths: [],
+        max_rework_rounds: 1,
+      },
+      paths: ['docs/a.md'],
+      labels: [],
+      unknownReasons: [],
+      baseProjectYml: '',
+      verdicts: { REVIEW: APPROVED },
+      ci: { state: 'pass' },
+    });
+    expect(judged.report).toMatchObject({ passed: true, required: ['REVIEW'] });
+    expect(judged.report.policy).toEqual({
+      configured: true,
+      qa: 'never',
+      reviewer: 'always',
+      code_paths: [],
+      max_rework_rounds: 1,
+    });
   });
 });

@@ -1,5 +1,6 @@
 import { GateConfigError } from './errors';
 import { PY_END as END, pyRepr, pyStrip } from './python-text';
+import { coded, type SecurityReason } from './reasons';
 
 // The three tables of the plugin's `ptlib/review.py`, kept textually close to the Python so a diff of the two reads
 // line by line. `END` is Python's `$` (it also matches before a final newline); the golden fixtures pin both.
@@ -100,24 +101,33 @@ export function securityReasons(
   labels: readonly string[] = [],
   securityPaths: readonly string[] = [],
 ): string[] {
+  return codedSecurityReasons(paths, labels, securityPaths).map((reason) => reason.text);
+}
+
+/** `securityReasons` with each reason's code (#1556), in the same order and words. */
+export function codedSecurityReasons(
+  paths: readonly string[],
+  labels: readonly string[] = [],
+  securityPaths: readonly string[] = [],
+): SecurityReason[] {
   const projectPaths = securityPaths
     .filter((p) => pyStrip(p) !== '')
     .map((p) => [p, globRegex(p, 'security_paths')] as const);
-  const reasons: string[] = [];
+  const reasons: SecurityReason[] = [];
   if (labels.includes('security')) {
-    reasons.push('issue labelled security');
+    reasons.push(coded('security-label', 'issue labelled security'));
   }
   for (const path of paths) {
     if (AGENT_TOOLING.test(path)) {
-      reasons.push(`agent tooling or gate config: ${path}`);
+      reasons.push(coded('agent-tooling', `agent tooling or gate config: ${path}`));
     } else if (SENSITIVE.test(path)) {
-      reasons.push(`sensitive path: ${path}`);
+      reasons.push(coded('sensitive-path', `sensitive path: ${path}`));
     } else if (DEPENDENCY_FILES.test(path)) {
-      reasons.push(`dependencies or CI: ${path}`);
+      reasons.push(coded('dependencies-or-ci', `dependencies or CI: ${path}`));
     } else {
       const glob = projectPaths.find(([, rx]) => rx.test(path));
       if (glob !== undefined) {
-        reasons.push(`project security path (${glob[0]}): ${path}`);
+        reasons.push(coded('project-security-path', `project security path (${glob[0]}): ${path}`));
       }
     }
   }

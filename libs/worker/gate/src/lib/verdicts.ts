@@ -90,19 +90,39 @@ export function requiredRoles(roles: readonly GateRole[], securityRequired: bool
   ];
 }
 
-/** The gate over verdicts already reduced to the newest per role, whatever channel they came from. */
-export function judgeVerdicts(required: readonly GateRole[], verdicts: VerdictMap): GateJudgement {
-  const missing: string[] = [];
+/** What one required role still lacks: no verdict, changes requested, or an approval of an older commit. */
+export type RoleShortfall = 'none' | 'changes' | 'older';
+
+/** Each required role that blocks, in `required`'s order, and what it lacks. */
+export function roleShortfalls(
+  required: readonly GateRole[],
+  verdicts: VerdictMap,
+): { readonly role: GateRole; readonly shortfall: RoleShortfall }[] {
+  const shortfalls: { role: GateRole; shortfall: RoleShortfall }[] = [];
   for (const role of required) {
     const verdict = verdicts[role];
     if (!verdict) {
-      missing.push(`${role}: no verdict`);
+      shortfalls.push({ role, shortfall: 'none' });
     } else if (verdict.verdict !== 'APPROVED') {
-      missing.push(`${role}: changes requested`);
+      shortfalls.push({ role, shortfall: 'changes' });
     } else if (!verdict.current) {
-      missing.push(`${role}: approved an older commit`);
+      shortfalls.push({ role, shortfall: 'older' });
     }
   }
+  return shortfalls;
+}
+
+const SHORTFALL_TEXT: Readonly<Record<RoleShortfall, string>> = {
+  none: 'no verdict',
+  changes: 'changes requested',
+  older: 'approved an older commit',
+};
+
+/** The gate over verdicts already reduced to the newest per role, whatever channel they came from. */
+export function judgeVerdicts(required: readonly GateRole[], verdicts: VerdictMap): GateJudgement {
+  const missing = roleShortfalls(required, verdicts).map(
+    ({ role, shortfall }) => `${role}: ${SHORTFALL_TEXT[shortfall]}`,
+  );
   return { required: [...required], verdicts, missing, passed: missing.length === 0 };
 }
 
