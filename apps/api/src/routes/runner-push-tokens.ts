@@ -156,7 +156,7 @@ function settlementOf(record: JobPushTokenRecord): JobPushSettlementDto {
 }
 
 /**
- * `POST /api/v1/runner/jobs/:id/vcs-token` and `POST …/vcs-token/:tokenId/settle` (#1371 token slice 1, ADR 0008
+ * `POST /api/v1/runner/jobs/:id/vcs-token` and `POST …/vcs-token/:token/settle` (#1371 token slice 1, ADR 0008
  * "Amendment (#1371)"), on the runner's own JWT. The first hands the runner that holds the job's live lease a GitHub
  * token for one push (`jobs/push-token.ts` judges who may have one); the second takes the runner's report of what that
  * token did, the console's record of the push. Neither body names a repository, branch or commit to push to.
@@ -210,11 +210,11 @@ export function createRunnerPushTokenRoutes(github: ApiGitHub): Hono<WorkerHonoE
       return c.json(outcome.dto, 201);
     })
 
-    .post('/jobs/:id/vcs-token/:tokenId/settle', writeLimit(SMALL_WRITE_MAX_BYTES), async (c) => {
+    .post('/jobs/:id/vcs-token/:token/settle', writeLimit(SMALL_WRITE_MAX_BYTES), async (c) => {
       noStore(c);
       const runner = runnerOf(c);
       const jobId = c.req.param('id');
-      const tokenId = c.req.param('tokenId');
+      const tokenId = c.req.param('token');
       if (!isUlid(jobId) || !isUlid(tokenId)) {
         return refused(c, 'vcs-token-not-found', 404, 'No push token of this runner has that id');
       }
@@ -257,7 +257,7 @@ export function createRunnerPushTokenRoutes(github: ApiGitHub): Hono<WorkerHonoE
           kind: 'job.push-token-settled',
           target: jobId,
           details: {
-            tokenId,
+            grantId: tokenId,
             repositoryId: stored.repoId,
             branch: stored.branch,
             outcome: input.value.outcome,
@@ -271,7 +271,7 @@ export function createRunnerPushTokenRoutes(github: ApiGitHub): Hono<WorkerHonoE
         case 'settled':
           c.get('logger').info('job push token settled', {
             jobId,
-            tokenId,
+            grantId: tokenId,
             outcome: settled.record.outcome,
             revoked: settled.record.revoked,
           });

@@ -243,7 +243,8 @@ export async function issueJobPushToken(
   }
 
   const repositoryId = facts.repoId;
-  const mintFacts = { tokenId, repositoryId, installationId, branch: requested.branch };
+  // `grantId`: audit and log redaction mask any key that names a token, the row id included.
+  const mintFacts = { grantId: tokenId, repositoryId, installationId, branch: requested.branch };
   const withhold = async (failure: JobPushFailure, githubStatus: number | null): Promise<void> => {
     const at = new Date().toISOString();
     const written = await repo.withhold(
@@ -253,7 +254,7 @@ export async function issueJobPushToken(
       deps.audit('job.push-token-withheld', { ...mintFacts, failure, githubStatus }),
     );
     if (!written) {
-      logger.error('push token row not withheld', { jobId: job.id, tokenId, failure });
+      logger.error('push token row not withheld', { jobId: job.id, grantId: tokenId, failure });
     }
   };
 
@@ -265,7 +266,7 @@ export async function issueJobPushToken(
       if (event.outcome === 'failed') {
         logger.warn('job push token', {
           jobId: job.id,
-          tokenId,
+          grantId: tokenId,
           outcome: 'failed',
           failure: event.failure,
           githubStatus: event.githubStatus,
@@ -298,7 +299,7 @@ export async function issueJobPushToken(
     await withhold(expiresAt === null ? 'internal' : 'job-ended', null);
     return { kind: 'not-admitted' };
   }
-  logger.info('job push token issued', { jobId: job.id, tokenId, repositoryId });
+  logger.info('job push token issued', { jobId: job.id, grantId: tokenId, repositoryId });
   return {
     kind: 'issued',
     dto: {
