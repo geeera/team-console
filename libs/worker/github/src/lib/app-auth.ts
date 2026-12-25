@@ -393,6 +393,8 @@ export class GitHubAppAuth {
   private readonly tokens = new Map<string, CachedToken>();
   /** Concurrent requests for one token share a mint instead of each spending two subrequests. */
   private readonly minting = new Map<string, Promise<CachedToken>>();
+  /** `<slug>[bot]` once `appBotLogin` has read it: an app's slug never changes. */
+  private botLogin: string | undefined;
 
   constructor(
     private readonly credentials: GitHubAppCredentials,
@@ -532,6 +534,37 @@ export class GitHubAppAuth {
       throw githubUnexpectedError('GitHub returned an installation of an unexpected shape', response.status);
     }
     return granted;
+  }
+
+  /**
+   * The app's own bot login, `<slug>[bot]` (#1556: its reviews never count for the team), from `GET /app` with the
+   * JWT on the first call of this instance; one subrequest then, none after (`hasAppBotLogin`). A slug GitHub does not
+   * send in its usual shape is `github-unexpected`, never a guess.
+   */
+  async appBotLogin(): Promise<string> {
+    if (this.botLogin !== undefined) {
+      return this.botLogin;
+    }
+    const response = await this.request({ method: 'GET', path: githubPath`/app`, bearer: await this.jwt() });
+    if (!response.ok) {
+      await discardBody(response);
+      throw response.status === 404 || response.status === 401
+        ? githubAuthError('GitHub knows no app with this GITHUB_APP_ID and key', response.status)
+        : mapGitHubResponse(response, this.now());
+    }
+    const body = await readGitHubJson(response);
+    const slug =
+      typeof body === 'object' && body !== null ? (body as Record<string, unknown>)['slug'] : undefined;
+    if (typeof slug !== 'string' || !APP_SLUG.test(slug)) {
+      throw githubUnexpectedError('GitHub returned an app without a usable slug', response.status);
+    }
+    this.botLogin = `${slug}[bot]`;
+    return this.botLogin;
+  }
+
+  /** Whether `appBotLogin` answers without a request. */
+  hasAppBotLogin(): boolean {
+    return this.botLogin !== undefined;
   }
 
   /** Read-only token source for one repository, for `new GitHubClient(fetch, source)`. */

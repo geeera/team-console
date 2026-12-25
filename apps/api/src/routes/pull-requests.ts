@@ -69,7 +69,7 @@ function pullRequestDtoOf(row: PullRequestRecord): PullRequestDto {
 }
 
 /** `?fresh=1` or nothing; anything else is a 400 rather than silently a cached read. */
-function freshOf(c: Context): boolean | Response {
+export function freshOf(c: Context): boolean | Response {
   const fresh = c.req.query('fresh');
   if (fresh === undefined) {
     return false;

@@ -114,7 +114,9 @@ export const CHILD_OWNER_WAIT_LABEL = 'needs:owner';
  * Why an item takes no child: `unknown` the project has no such item (422 `child-item-unknown`); `closed`; `status`
  * a status a step does not dispatch, or no recorded approval; `needs-owner` it waits for the owner; `rework-without-pr`
  * an item in progress named without its pull request (these four 409 `child-item-not-approved`); `pr-not-linked` the
- * request's `pr` is not linked to the item (409 `child-pr-not-linked`).
+ * request's `pr` is not linked to the item (409 `child-pr-not-linked`); `pr-not-open` the console's row of that pull
+ * request is missing, merged or closed, or its head is not in the project's own repository (409 `child-pr-not-open`);
+ * `pr-not-item` its head branch does not name the item (409 `child-pr-not-item`, `branchNamesItem`).
  */
 export const CHILD_ITEM_REFUSALS = [
   'unknown',
@@ -123,6 +125,8 @@ export const CHILD_ITEM_REFUSALS = [
   'needs-owner',
   'rework-without-pr',
   'pr-not-linked',
+  'pr-not-open',
+  'pr-not-item',
 ] as const;
 export type ChildItemRefusal = (typeof CHILD_ITEM_REFUSALS)[number];
 export const isChildItemRefusal = (value: unknown): value is ChildItemRefusal =>
@@ -271,8 +275,8 @@ export const isStepNext = (value: unknown): value is StepNext =>
  * than `orchestrate`, #1035), `child-not-own-job` (a step mints children of itself only), `orchestration-stopping` (a graceful stop is on: no
  * new child), `run-children-cap` (the request would take the run past `ORCHESTRATE_RUN_CHILDREN_MAX`, #1127),
  * `child-base-prefix` (a base the branch prefix does not take), `child-item-unknown`, `child-item-not-approved` and
- * `child-pr-not-linked` (an item that takes no child, `CHILD_ITEM_REFUSALS`, #1567), `job-not-cancellable` (the job
- * already ended).
+ * `child-pr-not-linked`, `child-pr-not-open` and `child-pr-not-item` (an item that takes no child,
+ * `CHILD_ITEM_REFUSALS`, #1567), `job-not-cancellable` (the job already ended).
  */
 export const ORCHESTRATION_PROBLEMS = [
   'orchestration-active',
@@ -287,6 +291,8 @@ export const ORCHESTRATION_PROBLEMS = [
   'child-item-unknown',
   'child-item-not-approved',
   'child-pr-not-linked',
+  'child-pr-not-open',
+  'child-pr-not-item',
   'job-not-cancellable',
 ] as const;
 export type OrchestrationProblemType = (typeof ORCHESTRATION_PROBLEMS)[number];

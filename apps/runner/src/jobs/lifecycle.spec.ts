@@ -4,7 +4,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import type { IsolationBackend } from '../backends/backend';
 import { NoneBackend } from '../backends/none';
 import { loadRunnerState, saveRunnerState } from '../budget/state';
-import { RunnerClient } from '../client/runner-client';
+import { ConsoleRedirectedError, RunnerClient } from '../client/runner-client';
 import type { RunnerConfig } from '../config/config';
 import { JobRegistry } from '../proxy/job-registry';
 import {
@@ -16,7 +16,13 @@ import {
   json,
   sentinels,
 } from '../testing/fake-console';
-import { SCENARIO, makeRunnerHome, recordingConsole, runnerConfigFor } from '../testing/job-fixture';
+import {
+  SCENARIO,
+  fixtureGit,
+  makeRunnerHome,
+  recordingConsole,
+  runnerConfigFor,
+} from '../testing/job-fixture';
 import { runLoop } from './loop';
 import { runJob, type JobConsole, type JobRunDeps } from './run-job';
 
@@ -34,6 +40,9 @@ const isAlive = (pid: number): boolean => {
     return false;
   }
 };
+
+/** `claude-fake.mjs`'s `CHAT_TWO_READS` (#1616). */
+const TWO_READS = 26;
 
 describe('job lifecycle', () => {
   let fixture: Awaited<ReturnType<typeof makeRunnerHome>>;
@@ -108,6 +117,112 @@ describe('job lifecycle', () => {
       },
     ]);
     expect(await readdir(join(fixture.home, 'jobs'))).toEqual([]);
+  });
+
+  describe('a console that answers the job with a redirect (#1616)', () => {
+    const chatJob = () => jobFixture({ kind: 'chat', role: 'pm', items: [] });
+
+    it('finishes failed with console-blocked although the CLI exited 0', async () => {
+      const client = recordingConsole();
+      client.forwardForProject = async () => {
+        throw new ConsoleRedirectedError(302, false);
+      };
+      const report = await runJob(chatJob(), sentinels.jobToken, depsFor(client));
+
+      expect(report).toEqual({ result: 'failed', reason: 'console-blocked', limit: null });
+      expect(client.finished).toHaveLength(1);
+      expect(client.finished[0]).toMatchObject({
+        result: 'failed',
+        summary: 'The console address answered the job with a redirect to a sign-in page.',
+        metrics: { reason: 'console-blocked', exitCode: 0, total_cost_usd: 0.0123 },
+      });
+      expect(client.sent.map((event) => event.payload)).toContainEqual({
+        proxy: 'refused',
+        method: 'GET',
+        pathClass: 'project',
+        status: 502,
+        reason: 'console-redirected',
+      });
+    });
+
+    it('keeps the result of a job whose later calls got through', async () => {
+      const client = recordingConsole();
+      let calls = 0;
+      client.forwardForProject = async () => {
+        calls += 1;
+        if (calls === 1) {
+          throw new ConsoleRedirectedError(302, false);
+        }
+        return { status: 200, headers: {}, body: Buffer.from('{"messages":[]}') };
+      };
+      const report = await runJob(
+        jobFixture({ kind: 'chat', role: 'pm', items: [TWO_READS] }),
+        sentinels.jobToken,
+        depsFor(client),
+      );
+      expect(calls).toBe(2);
+      expect(report).toEqual({ result: 'finished', reason: null, limit: null });
+    });
+  });
+
+  describe('chat act only with a plugin that makes its own end marker (#1553)', () => {
+    const CHAT_ACT = 'Bash(.claude/product-team/scripts/chat act --body-file -)';
+    const CHAT_REPLY = 'Bash(.claude/product-team/scripts/chat reply --body-file -)';
+
+    async function runChat(
+      manifest: string | null,
+    ): Promise<{ argv: string[]; client: ReturnType<typeof recordingConsole> }> {
+      if (manifest !== null) {
+        await mkdir(join(fixture.repo, '.claude', 'skills', 'pm-chat'), { recursive: true });
+        await writeFile(join(fixture.repo, '.claude', 'product-team', 'MANIFEST.json'), manifest);
+        await writeFile(join(fixture.repo, '.claude', 'skills', 'pm-chat', 'SKILL.md'), 'skill\n');
+        fixtureGit(['add', '-A', '.'], fixture.repo);
+        fixtureGit(['commit', '-q', '-m', 'plugin'], fixture.repo);
+      }
+      const argvs: string[][] = [];
+      class Recording extends NoneBackend {
+        override async launch(...args: Parameters<NoneBackend['launch']>): ReturnType<NoneBackend['launch']> {
+          argvs.push([...args[1].argv]);
+          return await super.launch(...args);
+        }
+      }
+      const client = recordingConsole();
+      // The fake CLI's default scenario; only the launch is judged here, never refused for the plugin.
+      const report = await runJob(
+        jobFixture({ kind: 'chat', role: 'pm', items: [SCENARIO.ok] }),
+        sentinels.jobToken,
+        depsFor(client, { backend: new Recording(fixture.home) }),
+      );
+      expect(report.reason).not.toBe('launch-refused');
+      expect(argvs).toHaveLength(1);
+      return { argv: argvs[0] ?? [], client };
+    }
+
+    it('allows it with plugin 0.16.0 and says so once', async () => {
+      const { argv, client } = await runChat(JSON.stringify({ version: '0.16.0' }));
+      expect(argv).toContain(CHAT_ACT);
+      expect(client.sent.filter((event) => 'chatAct' in event.payload).map((event) => event.payload)).toEqual(
+        [{ chatAct: 'allowed' }],
+      );
+    });
+
+    it.each([
+      ['0.15.0', JSON.stringify({ version: '0.15.0' }), 'version-below'],
+      ['no manifest', null, 'manifest-missing'],
+    ])('withholds it with %s and still answers', async (_what, manifest, reason) => {
+      const { argv, client } = await runChat(manifest);
+      expect(argv).not.toContain(CHAT_ACT);
+      expect(argv).toContain(CHAT_REPLY);
+      expect(client.sent.filter((event) => 'chatAct' in event.payload).map((event) => event.payload)).toEqual(
+        [{ chatAct: 'withheld', reason }],
+      );
+    });
+
+    it('judges no other kind', async () => {
+      const client = recordingConsole();
+      await runJob(job(SCENARIO.ok), sentinels.jobToken, depsFor(client));
+      expect(client.sent.some((event) => 'chatAct' in event.payload)).toBe(false);
+    });
   });
 
   it('drops the job token only after finish', async () => {

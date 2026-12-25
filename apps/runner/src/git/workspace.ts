@@ -209,19 +209,33 @@ function untar(archive: string, into: string): Promise<void> {
   });
 }
 
+/** What `vendorPluginSource` extracted: the read-only copy, the default branch's commit and its plugin tree. */
+export interface PluginSource {
+  readonly root: string;
+  readonly commit: string;
+  readonly tree: string;
+}
+
+const COMMIT_ID = /^[0-9a-f]{40,64}$/;
+
 /**
  * Extracts `.claude/product-team` of the default branch into `plugin/<tree>/`, re-extracted on every job so a
- * tampered copy never survives, and makes it read-only. Returns its path.
+ * tampered copy never survives, and makes it read-only. The commit is resolved once, so the tree and anything read
+ * later for the same job (`chatActDecisionOf`) come from one commit even if the mirror moves in between.
  */
-export async function vendorPlugin(
+export async function vendorPluginSource(
   home: string,
   mirror: string,
   env: Readonly<Record<string, string>>,
   dirMode: 0o700 | 0o750 | undefined = 0o700,
-): Promise<string> {
+): Promise<PluginSource> {
+  const commit = (await runGit(['--git-dir', mirror, 'rev-parse', '--verify', 'HEAD^{commit}'], env)).trim();
+  if (!COMMIT_ID.test(commit)) {
+    throw new LaunchRefusal('plugin-missing', 'the default branch names no commit');
+  }
   // `<mode> tree <id>\t<path>` for a directory; nothing when the default branch has no such tree.
   const listing = await runGit(
-    ['--git-dir', mirror, 'ls-tree', '-d', 'HEAD', '--', PLUGIN_PATH_IN_REPO],
+    ['--git-dir', mirror, 'ls-tree', '-d', commit, '--', PLUGIN_PATH_IN_REPO],
     env,
   );
   const tree = /^040000 tree ([0-9a-f]+)\t/.exec(listing)?.[1] ?? '';
@@ -242,5 +256,15 @@ export async function vendorPlugin(
     await rm(archive, { force: true });
   }
   await setTreeMode(target, false);
-  return target;
+  return { root: target, commit, tree };
+}
+
+/** `vendorPluginSource`'s read-only copy alone. */
+export async function vendorPlugin(
+  home: string,
+  mirror: string,
+  env: Readonly<Record<string, string>>,
+  dirMode: 0o700 | 0o750 | undefined = 0o700,
+): Promise<string> {
+  return (await vendorPluginSource(home, mirror, env, dirMode)).root;
 }

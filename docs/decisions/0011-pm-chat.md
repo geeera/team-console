@@ -243,15 +243,24 @@ design more strictly, or a condition of the approval adds to it:
 - **`chat act` reads a plain form, not JSON** (plugin 0.15.0, vendored in this slice): `name: value` lines, then a
   `reply:` block and an optional `body:` block, every block line indented by two spaces. The script turns it into the
   same request as before, so the Worker's checks are unchanged; the CLI admits it on 2.1.322, 2.1.325 and 2.1.326.
-- **Each here-document ends with a marker the PM makes up for that command** (`ACTION_` or `REPLY_` plus 8 or more
-  random letters and digits; the skill prints the template `ACTION_XXXXXXXX`). Under a fixed marker, text in the body
-  that is a line holding only the marker ends the here-document, and a following line that opens a second allowed
-  command under the same marker runs it (SECURITY on geeera/product-team-plugin#98; replayed by both specs below).
-  Neither the script nor the allow-list can check the marker, since the shell consumes it before `chat` runs, so it is
-  a rule only the model keeps: a PM that copies the template or a marker it read reopens the case, and the impact is
-  RR30's (a planted reply in the thread, or an action that still needs a real owner message id). QA repeats the
-  attack on every CLI the runner allows: `prompts.spec.ts` against the model in CI, `launch-argv.spec.ts` on the real
-  CLI, each example as printed and with a made-up marker. A marker the script makes comes with slice 3.
+- **Each here-document ends with a marker the `chat` script made** (plugin 0.16.0, vendored in this slice): every
+  answer of `chat` ends with `marker`, `TC_END_` and 20 random letters and digits, and the next `reply` or `act` ends
+  its here-document with it, once; the skill prints the template `TC_END_XXXXXXXXXXXXXXXXXXXX`. Any other `TC_END_…` in
+  what the script prints reaches the model as `TC_END_[hidden]`, and a reply, action or log text holding a marker or
+  that mask is refused. Before 0.16.0 the PM made up each marker (`ACTION_` or `REPLY_` plus letters and digits), a
+  rule only the model kept: real runs used short markers and repeated them, so a text in the thread could hold the
+  next marker. Under a known marker a line in the body that is only the marker ends the here-document, and a following
+  line that opens a second allowed command runs it (SECURITY on geeera/product-team-plugin#98). Such an escaped `chat
+  act` could look up a real owner message id with `chat thread` and cite it, so it was judged by the Worker like any
+  other action, within RR30, not always refused. The shell still consumes the marker before `chat` runs, so the script
+  cannot see the end line; what changed is that the model no longer chooses it and cannot read the next one in any
+  text. QA repeats the attack on every CLI the runner allows (`prompts.spec.ts` against the model in CI,
+  `launch-argv.spec.ts` on the real CLI): an old marker still splits into two commands, a fresh one does not.
+- **The runner allows `chat act` only with 0.16.0 or later.** It reads the plugin's `MANIFEST.json` version from the
+  commit it copied the plugin from and checks that the job's clone holds that commit's plugin and skill unchanged;
+  an older, missing, malformed or pre-release version, or a clone that differs, withholds `chat act` alone (one
+  notice, enums only; runbook › "Which plugin may use `chat act`"). A version proves nothing about the code: the check
+  keeps an old plugin from running with a command it was not written for, not a hostile repository.
 - **The owner's words are stored as sent** (0.15.0's skill): a note's body is the owner's text without the order, a new
   task's body the owner's text under «Со слов владельца:» and then the PM's acceptance criteria; only text in curly
   braces is put into words. A text the owner pastes into an order therefore lands in the item as it was pasted: orders

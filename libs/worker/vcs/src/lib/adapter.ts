@@ -1,13 +1,21 @@
 import type {
+  BoundedList,
   Branch,
   ChangedFile,
+  CiChecks,
   CiState,
   FileContent,
+  IssueComment,
+  IssueEvent,
+  IssueSummary,
   MergeMethod,
   MergeResult,
   Page,
   PageOpts,
   PullRequest,
+  PullRequestDetail,
+  PullRequestReview,
+  PullRequestReviewEdit,
   RepoRef,
   Repository,
   ScopedToken,
@@ -62,6 +70,15 @@ export interface VcsAdapter {
   };
   readonly pullRequests: {
     get(ref: RepoRef, number: number): Promise<PullRequest | null>;
+    /** The pull request with its body, labels, mergeability and head repository id (#1556); `null` when missing. */
+    detail(ref: RepoRef, number: number): Promise<PullRequestDetail | null>;
+    /** One page of its reviews, oldest first. */
+    reviews(ref: RepoRef, number: number, opts?: PageOpts): Promise<Page<PullRequestReview>>;
+    /**
+     * Whether each review was edited since it was submitted (#1556), up to `maxPages` pages of 100, saying whether the
+     * provider had more. Read it after `reviews`, so an edit made in between shows here.
+     */
+    reviewEdits(ref: RepoRef, number: number, maxPages: number): Promise<BoundedList<PullRequestReviewEdit>>;
     list(
       ref: RepoRef,
       filter: { readonly state: PullRequestListState; readonly base?: string },
@@ -87,8 +104,21 @@ export interface VcsAdapter {
       input: { readonly method: MergeMethod; readonly expectedHeadSha: string; readonly title?: string },
     ): Promise<MergeResult>;
   };
+  readonly issues: {
+    /** An issue or a pull request by number; `null` when there is none. */
+    get(ref: RepoRef, number: number): Promise<IssueSummary | null>;
+    /** One page of its conversation's comments, oldest first. */
+    comments(ref: RepoRef, number: number, opts?: PageOpts): Promise<Page<IssueComment>>;
+    /** One page of its events, oldest first. */
+    events(ref: RepoRef, number: number, opts?: PageOpts): Promise<Page<IssueEvent>>;
+  };
   readonly ci: {
     status(ref: RepoRef, sha: string): Promise<CiState>;
+    /**
+     * The commit's latest check runs, commit statuses and check suites, each up to `maxPages` pages of 100 (#1556),
+     * saying for each whether the provider had more.
+     */
+    checks(ref: RepoRef, sha: string, maxPages: number): Promise<CiChecks>;
   };
   readonly webhooks: VcsWebhooks;
   readonly credentials: {
