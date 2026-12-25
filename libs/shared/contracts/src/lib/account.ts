@@ -180,6 +180,9 @@ export const AUDIT_EVENT_KINDS = [
   'account.stopped',
   // #1559: an owner resumed the work a stop held. Details hold the id of the stop it closed.
   'account.resumed',
+  // #1559: the runner of a job a stop cancelled reported that the job ended. Details hold the stop's id, the job's kind
+  // and project, and whether a cost came with it.
+  'job.stop-reported',
 ] as const;
 export type AuditEventKind = (typeof AUDIT_EVENT_KINDS)[number];
 export const isAuditEventKind = (value: unknown): value is AuditEventKind =>

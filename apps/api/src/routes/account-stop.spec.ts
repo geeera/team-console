@@ -1,9 +1,11 @@
 import { env } from 'cloudflare:test';
 import {
   OWNER_ACCOUNT_ID,
+  TEAM_CONFIG_SCHEMA,
   jobProjectDoorPathOf,
   type AccountResumeDto,
   type AccountStopDto,
+  type TeamConfigDto,
   type ClaimResponse,
 } from '@shared/contracts';
 import { newUlid } from '@worker/core';
@@ -56,6 +58,7 @@ import {
   seedItem,
   seedPullRequest,
   seedTrackerProject,
+  seedWorkItems,
   send,
   sendAsService,
   slugOf,
@@ -96,6 +99,8 @@ const openStops = async (accountId: string): Promise<number> =>
 
 beforeEach(async () => {
   await cancelJobsInFlight();
+  // The cases share the owner's account and so its presses per minute; the limits have their own cases.
+  await env.DB.prepare(`DELETE FROM rate_limits WHERE key LIKE 'account-%'`).run();
 });
 
 afterEach(async () => {
@@ -328,6 +333,19 @@ describe('a resume wakes each held run by what the stop did to it', () => {
     expect(await wakeCausesOf(slug)).toEqual(['account-resume']);
   });
 
+  it('plans again when the stop cancelled the children of a finished step', async () => {
+    const { slug } = await seedTrackerProject();
+    await seedWorkItems(slug, [4]);
+    const { runner, stepId, children } = await runningStep(slug);
+    const asked = await children({ role: 'dev', items: [4] });
+    expect(asked.status).toBe(201);
+    expect((await finish(runner, stepId, 'children')).status).toBe(200);
+    expect((await claim(runner)).job.kind).toBe('task');
+    await resumeOwnAccount(await stopOwnAccount());
+    expect((await stepsOf(slug)).map((step) => step.state)).toEqual(['finished', 'queued']);
+    expect(await wakeCausesOf(slug)).toEqual(['account-resume']);
+  });
+
   it('leaves a run that waits for the owner waiting', async () => {
     const { slug } = await seedTrackerProject();
     await finishedStep(slug, 'owner');
@@ -384,6 +402,114 @@ describe('a resume wakes each held run by what the stop did to it', () => {
     const { job } = await claim(runner);
     expect((await finish(runner, job.id, 'children')).status).toBe(200);
     expect(await stepsOf(slug)).toHaveLength(2);
+  });
+});
+
+describe('the end of a job the stop cancelled', () => {
+  const report = (runner: TestRunner, jobId: string, metrics: Record<string, unknown> = {}) =>
+    sendAsRunner(runner, 'POST', `/api/v1/runner/jobs/${jobId}/finish`, {
+      result: 'failed',
+      summary: 'the words of a stopped job',
+      metrics,
+    });
+  const rowOf = (id: string) =>
+    env.DB.prepare(`SELECT state, stop_confirmed_at, result FROM jobs WHERE id = ?1`)
+      .bind(id)
+      .first<{ state: string; stop_confirmed_at: string | null; result: string }>();
+  const spendOf = (slug: string) =>
+    env.DB.prepare(`SELECT spent_usd, jobs FROM project_spend WHERE project_slug = ?1`)
+      .bind(slug)
+      .first<{ spent_usd: number; jobs: number }>();
+  const reportsOf = async (id: string) =>
+    (
+      await env.DB.prepare(
+        `SELECT actor_kind, actor, details FROM audit_events WHERE kind = 'job.stop-reported' AND target = ?1`,
+      )
+        .bind(id)
+        .all<{ actor_kind: string; actor: string; details: string }>()
+    ).results;
+
+  it('is its own runner’s report: refused, recorded once with its cost, and nothing else of it kept', async () => {
+    const { slug } = await seedTrackerProject();
+    const { runner, stepId } = await runningStep(slug);
+    const stopId = await stopOwnAccount();
+    expect((await rowOf(stepId))?.stop_confirmed_at).toBeNull();
+
+    for (let press = 0; press < 2; press += 1) {
+      const answer = await report(runner, stepId, { total_cost_usd: 1.5, next: 'done' });
+      expect({ status: answer.status, slug: await slugOf(answer) }).toEqual({
+        status: 409,
+        slug: 'job-finished',
+      });
+    }
+    const row = await rowOf(stepId);
+    expect(row).toMatchObject({ state: 'cancelled', stop_confirmed_at: expect.any(String) });
+    expect(JSON.parse(row?.result ?? '')).toEqual({
+      reason: 'account-stopped',
+      metrics: { total_cost_usd: 1.5 },
+    });
+    expect(await spendOf(slug)).toEqual({ spent_usd: 1.5, jobs: 1 });
+    expect(await reportsOf(stepId)).toEqual([
+      {
+        actor_kind: 'runner',
+        actor: runner.id,
+        details: JSON.stringify({ stopId, kind: 'orchestrate', slug, costKnown: true }),
+      },
+    ]);
+  });
+
+  it('keeps an unknown cost unknown, and still counts a report that comes after the resume', async () => {
+    const { slug } = await seedTrackerProject();
+    const { runner, stepId } = await runningStep(slug);
+    await resumeOwnAccount(await stopOwnAccount());
+    expect((await report(runner, stepId)).status).toBe(409);
+    const row = await rowOf(stepId);
+    expect(row?.stop_confirmed_at).not.toBeNull();
+    expect(JSON.parse(row?.result ?? '')).toEqual({ reason: 'account-stopped' });
+    expect(await spendOf(slug)).toBeNull();
+  });
+
+  it('is never taken from a heartbeat, another runner, or a job no stop cancelled', async () => {
+    const { slug } = await seedTrackerProject();
+    const { runner, stepId } = await runningStep(slug);
+    await stopOwnAccount();
+    const beat = await sendAsRunner(runner, 'POST', `/api/v1/runner/jobs/${stepId}/heartbeat`, {});
+    expect(beat.status).toBe(409);
+    const other = await runnerOf(slug);
+    expect((await report(other, stepId, { total_cost_usd: 9 })).status).toBe(404);
+    expect((await rowOf(stepId))?.stop_confirmed_at).toBeNull();
+    expect(await spendOf(slug)).toBeNull();
+
+    await resumeAccounts();
+    const { slug: second } = await seedTrackerProject();
+    const cancelled = await runningStep(second);
+    await cancelJobsInFlight();
+    expect((await report(cancelled.runner, cancelled.stepId, { total_cost_usd: 9 })).status).toBe(409);
+    expect((await rowOf(cancelled.stepId))?.stop_confirmed_at).toBeNull();
+    expect(await spendOf(second)).toBeNull();
+  });
+
+  it('stops the team on its budget when the reported cost reaches it, as any finish does', async () => {
+    const { slug } = await seedTrackerProject();
+    const { runner, stepId } = await runningStep(slug);
+    const config = (await (await send('GET', `${P}/${slug}/team-config`)).json()) as TeamConfigDto;
+    const saved = await send(
+      'PUT',
+      `${P}/${slug}/team-config`,
+      { config: { schema: TEAM_CONFIG_SCHEMA, budget: { monthly_usd: 1 } } },
+      { ifMatch: `"${String(config.revision)}"` },
+    );
+    expect(saved.status).toBe(200);
+    const stopId = await stopOwnAccount();
+    await report(runner, stepId, { total_cost_usd: 1.5 });
+    const pausedBy = () =>
+      env.DB.prepare(`SELECT paused_by FROM team_state WHERE project_slug = ?1`)
+        .bind(slug)
+        .first<string>('paused_by');
+    expect(await pausedBy()).toBe('system:budget');
+    await resumeOwnAccount(stopId);
+    expect(await pausedBy(), 'the account’s resume lifts no budget stop').toBe('system:budget');
+    expect(await stepsOf(slug)).toHaveLength(1);
   });
 });
 

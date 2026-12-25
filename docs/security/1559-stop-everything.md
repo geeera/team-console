@@ -55,6 +55,8 @@ message to the PM is stored and answered after the resume.
 Never from a heartbeat, a later claim or time. The report is the runner's word: a computer that is itself suspect has to be
 switched off or disconnected, and the page offers that.
 
+The report has its own audit row, `job.stop-reported`. Of its body only the time and the cost are kept.
+
 If the runner reports a cost with that `finish`, it is added to the month's spend once. Otherwise the cost is unknown,
 shown as such, and the month's spend reads "at least".
 
@@ -70,6 +72,8 @@ shown as such, and the month's spend reads "at least".
 - The resume of a project's own pause follows the same rule from slice 2: a run waiting for the owner's answer keeps waiting
   and goes on once the owner answers. Today that resume makes the run take a step anyway (ADR 0010 is amended).
 - Cancelled jobs do not return to the queue.
+- A step the stop cancelled still counts towards the run's 20 steps, a safety limit: a run stopped on its last step ends
+  there and is started again by the owner.
 - `GET /api/v1/accounts/:id/stop` lists beforehand what will start: queued jobs, runs, waiting PM messages.
 
 ## Rights

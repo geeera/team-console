@@ -210,9 +210,64 @@ async function lostWriteRefusal(
     : problem(c, { type: 'job-lease-expired', title: 'Conflict', status: 409 });
 }
 
+/**
+ * A finish refused because "Stop everything" (#1559) cancelled the job is still its runner's word that the job ended:
+ * recorded once, with its cost, whatever the answer. Only that runner's own job; nothing else of the body is kept.
+ */
+async function noteStoppedEnd(c: Context, runner: RunnerIdentity, at: Date): Promise<void> {
+  const id = c.req.param('id') ?? '';
+  const jobs = new JobsRepo(c.env.DB);
+  const job = isUlid(id) ? await jobs.findStoppedUnreported(id, runner.runnerId) : null;
+  if (job === null) {
+    return;
+  }
+  const input = checkFinishJobInput(await jsonBody(c));
+  if (!input.ok) {
+    c.get('logger').warn('end of a stopped job not recorded', { jobId: job.id, field: input.field });
+    return;
+  }
+  const now = at.toISOString();
+  const costUsd = finishCostOf(input.value.metrics);
+  const recorded = await jobs.reportStopped(
+    job.id,
+    runner.runnerId,
+    now,
+    costUsd,
+    auditOf(
+      runner,
+      job,
+      now,
+      'job.stop-reported',
+      { stopId: job.stopId, kind: job.kind, slug: job.projectSlug, costKnown: costUsd !== null },
+      c.req.header('CF-IPCountry') ?? null,
+    ),
+    budgetPauseAuditOf(job, now),
+  );
+  if (recorded) {
+    c.get('logger').info('stopped job reported ended', { jobId: job.id, stopId: job.stopId });
+  }
+}
+
+/** The `team.paused` row of the finish that reaches the project's monthly budget (#684). */
+function budgetPauseAuditOf(
+  job: Pick<JobRecord, 'id' | 'accountId' | 'projectSlug'>,
+  at: string,
+): NewAuditEvent {
+  return {
+    accountId: job.accountId,
+    at,
+    actorKind: 'system',
+    actor: 'budget',
+    kind: 'team.paused',
+    target: job.projectSlug,
+    details: { reason: 'budget', jobId: job.id },
+    ipCountry: null,
+  };
+}
+
 function auditOf(
   runner: RunnerIdentity,
-  job: JobRecord,
+  job: Pick<JobRecord, 'id' | 'accountId'>,
   at: string,
   kind: NewAuditEvent['kind'],
   details: Readonly<Record<string, unknown>>,
@@ -470,6 +525,7 @@ export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
       const now = new Date().toISOString();
       const job = await heldJobOf(c, runner, now);
       if (job instanceof Response) {
+        await noteStoppedEnd(c, runner, new Date(now));
         return job;
       }
       const input = checkFinishJobInput(await jsonBody(c));
@@ -499,20 +555,12 @@ export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
         ),
         {
           costUsd: costUsd ?? 0,
-          pauseAudit: {
-            accountId: job.accountId,
-            at: now,
-            actorKind: 'system',
-            actor: 'budget',
-            kind: 'team.paused',
-            target: job.projectSlug,
-            details: { reason: 'budget', jobId: job.id },
-            ipCountry: null,
-          },
+          pauseAudit: budgetPauseAuditOf(job, now),
         },
         limitShare,
       );
       if (!finished) {
+        await noteStoppedEnd(c, runner, new Date());
         return lostWriteRefusal(c, runner, job.id, now);
       }
       // A usage or rate limit (#571) is the runner's quota, not the project's fault: the streak leaves it out, but only
