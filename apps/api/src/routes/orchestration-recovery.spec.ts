@@ -20,7 +20,7 @@ import {
 } from '../testing/orchestration-kit';
 import { cancelJobsInFlight, seedClaimedJob, sendAsJob } from '../testing/runner-kit';
 import { seedMembership, seedSessionUser, sendAsSession } from '../testing/session-kit';
-import { seedItem, seedTrackerProject, send, slugOf } from '../testing/tracker-kit';
+import { seedItem, seedTrackerProject, seedWorkItems, send, slugOf } from '../testing/tracker-kit';
 
 // #1035 (#633 slice 2, ADR 0010 amendment): what wakes a console run besides a finish — an owner decision, resume,
 // Continue, a cancel and the recovery sweep — and the waits a run holds for the owner, on local D1 through the whole app.
@@ -220,6 +220,7 @@ describe('POST …/orchestration/continue', () => {
 describe('the owner’s cancel', () => {
   it('of the last live child wakes the next step at once (cause cancel)', async () => {
     const { slug } = await seedTrackerProject();
+    await seedWorkItems(slug, [4]);
     const { runner, stepId, children } = await runningStep(slug);
     const created = (await (await children({ role: 'dev', items: [4] })).json()) as {
       jobs: { id: string }[];
@@ -264,6 +265,7 @@ describe('the recovery sweep', () => {
 
   it('steps once the last child was lost', async () => {
     const { slug } = await seedTrackerProject();
+    await seedWorkItems(slug, [9]);
     const { runner, stepId, children } = await runningStep(slug);
     expect((await children({ role: 'dev', items: [9] })).status).toBe(201);
     expect((await finish(runner, stepId, 'children')).status).toBe(200);
@@ -367,6 +369,7 @@ describe('POST …/jobs/:id/children from an orchestrator job of another kind', 
 
   it('still lets a run’s step mint children', async () => {
     const { slug } = await seedTrackerProject();
+    await seedWorkItems(slug, [2]);
     await startRun(slug);
     const { children } = await claimStep(slug, await runnerOf(slug));
     expect((await children({ role: 'dev', items: [2] })).status).toBe(201);
@@ -398,6 +401,7 @@ describe('the graceful stop (#1035)', () => {
 
   it('cancels queued children at once, keeps running ones, and refuses new children (409 orchestration-stopping)', async () => {
     const { slug } = await seedTrackerProject();
+    await seedWorkItems(slug, [1, 2, 3]);
     const { stepId, children } = await runningStep(slug);
     const created = (await (await children({ role: 'dev', items: [1, 2] })).json()) as {
       jobs: { id: string }[];

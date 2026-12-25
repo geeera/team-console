@@ -16,6 +16,7 @@ import {
   seedAsk,
   seedItem,
   seedTrackerProject,
+  seedWorkItems,
   send,
   sendAsService,
   sendWithoutIdentity,
@@ -319,6 +320,7 @@ const ROWS: readonly Row[] = [
       // #1035: a console run's step; any other orchestrator kind is refused past the matrix (child-parent-kind), and
       // so is a step without a run (#1131).
       const { jobId } = await seedClaimedRunStep(project.slug);
+      await seedWorkItems(project.slug, [1]);
       return {
         method: 'POST',
         path: `${P}/${project.slug}/jobs/${jobId}/children`,
