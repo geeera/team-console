@@ -36,6 +36,7 @@
 
 .tc-readiness__reasons {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   margin: 0;
   padding: 0;
@@ -65,6 +66,7 @@
 
 .tc-readiness__checks {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
 }
 
@@ -74,6 +76,7 @@
 
 .tc-readiness__check-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1);
   margin: 0;
 }
@@ -81,7 +84,7 @@
 .tc-readiness__check {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 0 var(--space-3);
   font-size: var(--fs-sm);
@@ -120,6 +123,7 @@
 /* Still bones: a skeleton that does not shimmer, under any motion setting. */
 .tc-readiness__skeleton {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
 }
 

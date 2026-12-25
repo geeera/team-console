@@ -110,6 +110,17 @@ export class PrSectionPage {
     const pr = this.view()?.pr;
     return pr?.state === 'ok' ? pr.value.baseRef : '';
   });
+  /**
+   * The commit the details name: the one the gate judged whenever there is a judgement, since the gate reads GitHub
+   * live and the mirror's head can lag behind it; the mirror's only when the gate could not be read.
+   */
+  protected readonly headLine = computed((): { readonly sha: string; readonly base: string } | null => {
+    const view = this.view();
+    if (view?.gate.state === 'ok') {
+      return { sha: view.gate.value.head_sha, base: view.gate.value.base };
+    }
+    return view?.pr.state === 'ok' ? { sha: view.pr.value.headSha, base: view.pr.value.baseRef } : null;
+  });
   protected readonly judgedAt = computed(() => {
     const gate = this.view()?.gate;
     return gate?.state === 'ok' ? gate.value.judged_at : null;

@@ -312,3 +312,16 @@ test('a closed PR says it was closed without merging', async ({ page, stack }, t
   await expect(status(page)).toHaveText(ru('gate.readiness.closed.status'));
   await expect(page.getByTestId('pr-refresh')).toBeVisible();
 });
+
+test('when the gate judged a newer commit than the mirror holds, the details name the judged one', async ({
+  page,
+  stack,
+}, testInfo) => {
+  await prepared(stack, testInfo.workerIndex);
+  const newer = 'e'.repeat(40);
+  await answerGate(page, [gate({ head_sha: newer })]);
+  await openPr(page);
+  await page.getByTestId('pr-dev-details').locator('summary').click();
+  await expect(page.getByTestId('pr-head-line')).toContainText(newer.slice(0, 7));
+  await expect(page.getByTestId('pr-head-line')).not.toContainText(HEAD.slice(0, 7));
+});

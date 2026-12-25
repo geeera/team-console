@@ -86,9 +86,9 @@
           <tc-icon class="pr-section__chevron" name="chevron-down" size="sm" />
         </summary>
         <div class="pr-section__dev-body">
-          @if (view.pr.state === 'ok') {
+          @if (headLine(); as line) {
           <p class="pr-section__sha" data-testid="pr-head-line">
-            {{ shortSha(view.pr.value.headSha) }} → <span dir="auto">{{ view.pr.value.baseRef }}</span>
+            {{ shortSha(line.sha) }} → <span dir="auto">{{ line.base }}</span>
           </p>
           } @if (view.gate.state === 'ok') {
           <tc-gate-card
