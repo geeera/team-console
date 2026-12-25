@@ -6,6 +6,7 @@ import {
   type ClaimResponse,
 } from '@shared/contracts';
 import { newUlid } from '@worker/core';
+import { AttachmentsRepo } from '@worker/db';
 import { resumeAccounts, stopAccount } from '../testing/account-stop-kit';
 import {
   actionsToken,
@@ -196,19 +197,60 @@ describe('a stopped account starts nothing', () => {
     });
   });
 
-  it('refuses the exchange of a run GitHub started just before', async () => {
-    const issuer = await createTestIssuer();
-    const project = await seedActionsProject();
-    const jobId = await seedActionsJob(project);
-    const { body } = await exchangeBodyOf(
-      jobId,
-      await actionsToken(issuer, runClaimsOf(project, dispatchedRunOf(jobId))),
-    );
-    await stopAccount(OWNER_ACCOUNT_ID)();
-    const response = await postExchange(body, issuer.bindings);
-    expect(response.status).toBeGreaterThanOrEqual(400);
-    const job = await env.DB.prepare(`SELECT state, runner_id FROM jobs WHERE id = ?1`).bind(jobId).first();
-    expect(job).toEqual({ state: 'cancelled', runner_id: null });
+  describe('the exchange of a run GitHub started', () => {
+    async function dispatched() {
+      const issuer = await createTestIssuer();
+      const project = await seedActionsProject();
+      const jobId = await seedActionsJob(project);
+      const exchange = async (): Promise<{ status: number; slug: string | null }> => {
+        const token = await actionsToken(issuer, runClaimsOf(project, dispatchedRunOf(jobId)));
+        const response = await postExchange((await exchangeBodyOf(token, jobId)).body, issuer.bindings);
+        return { status: response.status, slug: await slugOf(response) };
+      };
+      return { jobId, exchange };
+    }
+
+    it('is refused once the stop cancelled its job', async () => {
+      const { jobId, exchange } = await dispatched();
+      await stopAccount(OWNER_ACCOUNT_ID)();
+      expect(await exchange()).toEqual({ status: 409, slug: 'oidc-exchange-refused' });
+      const job = await env.DB.prepare(`SELECT state, runner_id FROM jobs WHERE id = ?1`).bind(jobId).first();
+      expect(job).toEqual({ state: 'cancelled', runner_id: null });
+    });
+
+    it('is refused for a job still queued under a stop, and accepted after the resume', async () => {
+      // No write of the product leaves a dispatched job under a stop; the exchange must not rely on that.
+      await stopAccount(OWNER_ACCOUNT_ID)();
+      const { exchange } = await dispatched();
+      expect(await exchange()).toEqual({ status: 409, slug: 'oidc-exchange-refused' });
+      await resumeAccounts();
+      expect(await exchange()).toEqual({ status: 200, slug: null });
+    });
+  });
+});
+
+describe('a file’s link judges the job inside its own batch', () => {
+  // The route reads the job's files again before it writes, so the stop has to land after that read.
+  it.each(['a first link', 'a repeated link, which would add nothing'])('%s', async (which) => {
+    const { write, rows } = await fileLinkWriter();
+    if (which !== 'a first link') {
+      expect((await write()).status).toBe(200);
+    }
+    const before = await rows();
+    const linkToItem = AttachmentsRepo.prototype.linkToItem;
+    vi.spyOn(AttachmentsRepo.prototype, 'linkToItem').mockImplementationOnce(async function (
+      this: AttachmentsRepo,
+      ...args
+    ) {
+      await stopAccount(OWNER_ACCOUNT_ID)();
+      return linkToItem.apply(this, args);
+    });
+    const response = await write();
+    expect({ status: response.status, slug: await slugOf(response) }).toEqual({
+      status: 401,
+      slug: 'job-token-invalid',
+    });
+    expect(await rows()).toBe(before);
   });
 });
 
@@ -223,6 +265,25 @@ const countOf = async (sql: string, slug: string): Promise<number> =>
 
 const rowsIn = (table: string, slug: string) => () =>
   countOf(`SELECT COUNT(*) AS n FROM ${table} WHERE project_slug = ?1`, slug);
+
+async function fileLinkWriter(): Promise<Writer> {
+  await resetFileCounters();
+  const project = await seedTrackerProject();
+  const { path } = await seedItem(project);
+  const file = await uploadFile(project.slug, pngOf());
+  const { runner, jobToken } = await seedClaimedJob(project.slug, 'digest');
+  // The job may link only a file already on an item it reads.
+  const { path: other } = await seedItem(project);
+  expect((await send('POST', `${other}/attachments`, { ids: [file.id] })).status).toBe(200);
+  return {
+    write: () => sendAsJob(runner, jobToken, 'POST', `${path}/attachments`, { ids: [file.id] }),
+    rows: () =>
+      countOf(
+        `SELECT COUNT(*) AS n FROM attachment_links l JOIN attachments a ON a.id = l.attachment_id WHERE a.project_slug = ?1`,
+        project.slug,
+      ),
+  };
+}
 
 const WRITERS: Readonly<Record<string, () => Promise<Writer>>> = {
   'a comment': async () => {
@@ -276,24 +337,7 @@ const WRITERS: Readonly<Record<string, () => Promise<Writer>>> = {
     const submission = await signedSubmission(world);
     return { write: () => submitVerdict(world, submission), rows: rowsIn('verdicts', world.project.slug) };
   },
-  'a file’s link to an item': async () => {
-    await resetFileCounters();
-    const project = await seedTrackerProject();
-    const { path } = await seedItem(project);
-    const file = await uploadFile(project.slug, pngOf());
-    const { runner, jobToken } = await seedClaimedJob(project.slug, 'digest');
-    // The job may link only a file already on an item it reads.
-    const { path: other } = await seedItem(project);
-    expect((await send('POST', `${other}/attachments`, { ids: [file.id] })).status).toBe(200);
-    return {
-      write: () => sendAsJob(runner, jobToken, 'POST', `${path}/attachments`, { ids: [file.id] }),
-      rows: () =>
-        countOf(
-          `SELECT COUNT(*) AS n FROM attachment_links l JOIN attachments a ON a.id = l.attachment_id WHERE a.project_slug = ?1`,
-          project.slug,
-        ),
-    };
-  },
+  'a file’s link to an item': fileLinkWriter,
   'a chat reply': async () => {
     const project = await seedTrackerProject();
     const turn = await seedChatTurn(project, 'What is left?');
