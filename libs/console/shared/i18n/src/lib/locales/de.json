@@ -4659,6 +4659,14 @@
         }
       },
       "reasonsChanged": "Die Liste dessen, was fehlt, hat sich geändert."
+    },
+    "summary": {
+      "title": "Was sich für Sie ändert",
+      "source": "Laut Autor des PR",
+      "missing": "Der Autor hat nicht beschrieben, was sich für Sie ändert.",
+      "cut": "Der Text ist länger als 1.000 Zeichen; hier steht der Anfang.",
+      "failed": "Der Text des Autors konnte nicht gelesen werden. Auf das Mergen hat das keinen Einfluss.",
+      "loading": "Text des Autors wird geladen"
     }
   },
   "schedule": {
