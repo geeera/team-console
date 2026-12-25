@@ -8,6 +8,7 @@ import {
   type JobEventInput,
 } from '@shared/contracts';
 import { expect } from './fixtures';
+import { localD1, seedApprovedItems, sqlText } from './tracker-seed';
 
 /**
  * A real runner for the console-tracker specs: enrolled through the owner's one-time code with its own Ed25519 key,
@@ -123,9 +124,25 @@ export async function finishCheck(
   });
 }
 
+/** The items a run's step mints developer tasks for in these specs. */
+const DEVELOPER_ITEMS = [1, 2] as const;
+
+/**
+ * Items #1 and #2 approved on a console-tracker project, so {@link orchestrateDevelopers} may mint their tasks: a child
+ * is accepted only for an approved item (#1567). A project still on GitHub Issues holds no item rows and needs none.
+ */
+export async function seedDeveloperItems(workerIndex: number, slug: string): Promise<void> {
+  await seedApprovedItems(
+    workerIndex,
+    slug,
+    DEVELOPER_ITEMS.map((number) => ({ number, title: `Developer task ${String(number)}` })),
+  );
+}
+
 /**
  * The runner claims the orchestrate step the owner started, mints developer tasks for items #1 and #2 with the step's
- * own token, and finishes asking for them. Answers the first minted task, the one the next claim hands out.
+ * own token, and finishes asking for them. Answers the first minted task, the one the next claim hands out. On a
+ * console-tracker project the items come from {@link seedDeveloperItems} first.
  */
 export async function orchestrateDevelopers(
   api: APIRequestContext,
@@ -136,7 +153,7 @@ export async function orchestrateDevelopers(
   const step = (await asRunner(api, runner, '/jobs/claim', {})) as ClaimResponse;
   expect(step.job.kind).toBe('orchestrate');
   const minted = await api.post(`/api/v1/projects/${slug}/jobs/${step.job.id}/children`, {
-    data: { role: 'dev', items: [1, 2] },
+    data: { role: 'dev', items: DEVELOPER_ITEMS },
     headers: { Authorization: `Bearer ${step.jobToken}`, 'X-Runner-Jwt': runnerJwt(runner) },
   });
   expect(minted.status(), await minted.text()).toBe(201);
@@ -165,16 +182,24 @@ export async function claimDeveloper(
 }
 
 /**
- * The owner starts the team, then {@link orchestrateDevelopers} and {@link claimDeveloper}: one developer working,
- * one queued.
+ * On console-tracker project `slug` (of Playwright worker `workerIndex`), the owner starts the team, then
+ * {@link orchestrateDevelopers} and {@link claimDeveloper}: one developer working, one queued.
  */
 export async function runWithDeveloper(
   api: APIRequestContext,
   runner: E2eRunner,
   slug: string,
+  workerIndex: number,
 ): Promise<void> {
+  await seedDeveloperItems(workerIndex, slug);
   const started = await api.post(`/api/v1/projects/${slug}/orchestration/start`, { data: {} });
   expect(started.status(), await started.text()).toBe(201);
   const first = await orchestrateDevelopers(api, runner, slug, 'Two tasks for the developers.');
+  // As the step does once each child exists (`backlog move N in-progress`): the queue no longer holds them.
+  await localD1(
+    workerIndex,
+    `UPDATE items SET status = 'in-progress' WHERE project_slug = ${sqlText(slug)}
+       AND number IN (${DEVELOPER_ITEMS.join(', ')})`,
+  );
   await claimDeveloper(api, runner, first, [{ level: 'info', kind: 'started', payload: { skill: 'dev' } }]);
 }

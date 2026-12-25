@@ -73,7 +73,10 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   this: the one-orchestrator-per-project rule is the existing dedupe index, not a claim term. `ORCHESTRATE_MAX_STEPS`
   (20) ends a run that would loop; `ORCHESTRATE_RUN_CHILDREN_MAX` (100, #1127) caps the `task` children a run mints,
   judged inside the children insert batch (409 `run-children-cap`; the count seeks `jobs_project_payload_run`,
-  migration 0061, so keep the expression `json_extract(payload, '$.run')` exactly). A run is woken only through `wakeAfter` (`@worker/orchestration`; #1035: a finish, an owner answer, resume,
+  migration 0061, so keep the expression `json_extract(payload, '$.run')` exactly). On a console-tracker project a child
+  is accepted only for an open `approved` item, or an open `in-progress` one with the request's `pr` linked to it, judged
+  in the same batch (409 `child-item-not-approved`/`child-pr-not-linked`, 422 `child-item-unknown`; ADR 0010 amendment
+  #1567); `base: main` takes `hotfix` only and `stage` `fix` only (422 `child-base-prefix`). A run is woken only through `wakeAfter` (`@worker/orchestration`; #1035: a finish, an owner answer, resume,
   the owner's Continue or cancel, the Cron's recovery sweep, a graceful stop; #1128: the hooks Worker on a new
   GitHub comment whose author id is the connected owner's, on an owner-account project; #1131: that comment is also
   kept as `team_state.owner_commented_at`, migration 0061, so one written while a step ran counts at its finish),

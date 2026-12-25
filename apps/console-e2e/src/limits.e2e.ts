@@ -6,7 +6,7 @@ import { ru } from './support/i18n';
 import { enrolRunner } from './support/runner';
 import { seedSessionMember, signIn } from './support/session-owners';
 import { apiClient, type Stack } from './support/stack';
-import { localD1, sqlText } from './support/tracker-seed';
+import { approvedItemSql, localD1, sqlText } from './support/tracker-seed';
 import { observeRoute } from './support/route-body';
 
 /**
@@ -69,11 +69,7 @@ async function seedLimits(stack: Stack, workerIndex: number): Promise<string> {
          (runner_id, account_id, limit_window, status, utilization, resets_at, limiting, observed_at, received_at)
        VALUES (${sqlText(runnerId)}, ${sqlText(OWNER_ACCOUNT_ID)}, 'five_hour', 'allowed', 0.62,
          ${sqlText(RESET_AT.toISOString())}, 1, ${sqlText(iso(-60_000))}, ${sqlText(iso(-60_000))});`,
-      `INSERT INTO items (project_slug, number, kind, status, tier, title, created_by_kind, created_by, created_at,
-         updated_at, approved_at)
-       VALUES (${sqlText(SLUG)}, 1, ${['feature', 'approved', 'standard', 'Canvas grid', 'owner', 'owner']
-         .map(sqlText)
-         .join(', ')}, ${sqlText(iso(-DAY_MS))}, ${sqlText(iso(-DAY_MS))}, ${sqlText(iso(-DAY_MS))});`,
+      approvedItemSql(SLUG, { number: 1, title: 'Canvas grid' }, iso(-DAY_MS)),
       job('01E2E1326JB000000000000001', 'dev', 3),
       job('01E2E1326JB000000000000002', 'qa', 0.4),
     ].join('\n'),
