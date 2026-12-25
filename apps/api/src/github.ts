@@ -68,6 +68,8 @@ const ISSUE_THREAD_PATH = /^\/repos\/[^/]+\/[^/]+\/issues\/(?:[0-9]+(?:\/comment
 const MILESTONES_PATH = /^\/repos\/[^/]+\/[^/]+\/milestones$/;
 // #277: a seeded pull request list, so an e2e can move a design's head commit after the console loaded its list.
 const PULLS_PATH = /^\/repos\/[^/]+\/[^/]+\/pulls$/;
+// #1556 slice 2: one seeded pull request, its body included, so an e2e reads the author's text through the Worker.
+const PULL_PATH = /^\/repos\/[^/]+\/[^/]+\/pulls\/[0-9]+$/;
 // #1173: a commit an e2e job pushed — the fake serves only the files it changed, laid over the mock's snapshot.
 const TREE_PATH = /^\/repos\/[^/]+\/[^/]+\/git\/trees\/[0-9a-f]{40}$/;
 const BLOB_PATH = /^\/repos\/[^/]+\/[^/]+\/git\/blobs\/[0-9a-f]{40}$/;
@@ -124,6 +126,9 @@ export function localIssueThreads(env: ApiEnv, mockFetch: FetchLike, base: Fetch
     if (isGet && (TREE_PATH.test(path) || BLOB_PATH.test(path))) {
       return commitRead(path, input, init, mocked, mockFetch, fake);
     }
+    if (isGet && PULL_PATH.test(path)) {
+      return pullRead(input, init, mocked, mockFetch, fake);
+    }
     const isServedByFake =
       ISSUE_THREAD_PATH.test(path) || MILESTONES_PATH.test(path) || PULLS_PATH.test(path);
     if ((init.method ?? 'GET') !== 'GET' || !isServedByFake || !mocked.ok) {
@@ -153,6 +158,30 @@ async function tokenReadsRepository(
   const answer = await mockFetch(repository, { ...init, method: 'GET' });
   await answer.body?.cancel();
   return answer.ok;
+}
+
+/**
+ * One pull request on a local run with the fake (#1556 slice 2): the fake's seeded one wins, once the mock let the
+ * token read the repository (its 404 for a pull request it lacks looks like its 404 for another repository's token);
+ * a pull request the fake was not given keeps the mock's answer.
+ */
+async function pullRead(
+  input: string,
+  init: RequestInit,
+  mocked: Response,
+  mockFetch: FetchLike,
+  fake: FetchLike,
+): Promise<Response> {
+  if (!mocked.ok && (mocked.status !== 404 || !(await tokenReadsRepository(input, init, mockFetch)))) {
+    return mocked;
+  }
+  const faked = await fake(input, { method: 'GET', headers: { Accept: 'application/json' } });
+  if (faked.status === 404) {
+    await faked.body?.cancel();
+    return mocked;
+  }
+  await mocked.body?.cancel();
+  return faked;
 }
 
 /**

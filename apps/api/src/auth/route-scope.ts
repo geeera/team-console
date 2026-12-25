@@ -141,6 +141,8 @@ export const ROUTE_SCOPES = {
   // #1103 (2-C): the merge gate and its source, read and written within the project.
   [`GET ${P}/prs/:number/gate`]: PROJECT,
   [`GET ${P}/prs/:number/verdicts`]: PROJECT,
+  // #1556 slice 2: the author's text for the owner, read live by repository id.
+  [`GET ${P}/prs/:number/summary`]: PROJECT,
   [`GET ${P}/gate-source`]: PROJECT,
   [`PUT ${P}/gate-source`]: PROJECT,
   // #1037: the project's scheduled start.
@@ -259,6 +261,8 @@ export const ROUTE_SCOPES = {
   // #1326 S2: «Лимиты» and the account's limit policy, owner-of-account.
   'GET /api/v1/accounts/:id/limits': 'account',
   'PUT /api/v1/accounts/:id/limit-policy': 'account',
+  // #1559: "Stop everything", owner-of-account.
+  'POST /api/v1/accounts/:id/stop': 'account',
   // The runner's own door: the JWT alone (`runner-auth.ts`); enrolment by the one-time code.
   'POST /api/v1/runner/enrol': 'enrolment',
   // #668: a GitHub Actions run's OIDC token in the body; it creates the identity, so none exists yet.

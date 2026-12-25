@@ -564,6 +564,17 @@ its target (every claim since #1102) as an unexpected answer: the job lapses bac
 the second lapse. Until a release with #1104 is the console's `RUNNER_MINIMUM_VERSION`, keep review jobs to runners
 that run it.
 
+**The GitHub-era gate in a console job (plugin 0.16.0, #1553).** Since 0.16.0 `pr gate` counts a GitHub review as a
+verdict only when its edit history, read through GitHub's GraphQL API, shows it was never edited. Nothing in the
+runner's network blocks that API, but a console job gets no GitHub credential, so the read fails: `pr gate` then
+answers `passed: false` with `unchecked_reviews.error` set and every required role missing as `<ROLE>: no verdict that
+can be checked as posted (…)`. On a project whose `gate_source` is still `github`, a console job therefore counts no
+verdict and merges nothing. Plugin 0.16.0's run step may read that as a missing review and ask for the same reviews
+again on a later step or in a new run, so do not start console runs there with it: see the plugin's changelog for the
+release after it, whose step stops with `next: owner`. Merge such a PR from a local session (the owner's machine, with
+its own GitHub sign-in), or switch the project's gate to the console (Settings › Team) once it is ready. Do not hand a
+job a GitHub token, pass one through the job's environment or open a network path for it: that is not the fix.
+
 ## Credentials: a location or a token, and how to revoke each (RR11, decision 5)
 
 The runner never posts a credential to the console. The console does not know which kind is configured. A Claude
@@ -589,8 +600,8 @@ commands its skill uses (`chat unanswered|thread|progress`, `chat reply --body-f
 `backlog show|list`) and the CLI's
 built-in read-only commands inside its clone (each part of a pipe is judged on its own, so `cat <file in the clone> | chat
 reply --body-file -` runs, and a here-document runs under any quoted word unless its body has a `{` followed by a quote;
-`chat act` reads the plugin's plain `name: value` form since 0.15.0, and the skill ends each here-document with a marker it
-makes up, which nothing on the machine can check: see ADR 0011 "As built (slice 2c)"),
+`chat act` reads the plugin's plain `name: value` form since 0.15.0, and since 0.16.0 each here-document ends with a
+marker the `chat` script printed: see ADR 0011 "As built (slice 2c)"),
 and has only the Bash
 and Read tools (`--tools Bash,Read`): no subagents, no web, no messages to other sessions, no schedules. It loads no user settings either
 (`--setting-sources ''`), because a permission rule there would add to that list. The job's `--settings` file (effort,
@@ -615,12 +626,26 @@ Before every session of a kind with a list, fresh, resumed or restarted, the run
   Anything else is `managed-settings-refused`: managed rules apply to every job and outrank its list. The `container`
   backend's CLI reads the image's folder, which the Dockerfile pins, so the host's is not judged there.
 
-Once per job, after the clone, it checks **the clone's plugin** for a kind that names a minimum:
-`.claude/product-team/MANIFEST.json` `version` must be that release or later (`plugin-too-old`). No kind names one yet.
+Once per job, after the clone, it checks **the clone's plugin** for a kind that names a minimum: by the same rules as for
+`chat act`, `.claude/product-team/MANIFEST.json` `version` must be that release or later and the clone must match the
+runner's copy (`plugin-too-old`, with the check's reason). No kind names one yet.
 
 What the plugin relies on of a job (pinned by `jobs/plugin-contract.spec.ts`): `<runner home>/jobs/<job id>/{home,tmp,
 clone,sock}`, the socket at `sock/tc.sock`, `TC_API_URL=http://tc/api/v1`, and chat's commands spelled relative to the
 clone, the session's working directory.
+
+**Which plugin may use `chat act` (#1553).** The runner allows `chat act --body-file -` only when the plugin the job
+runs makes its own end marker (0.16.0 or later). Before the launch it reads `.claude/product-team/MANIFEST.json` from
+the commit it copied the plugin from, as a git object of at most 256 KB, and checks that the job's clone holds that
+commit's plugin and skill (tree ids, the skill's blob, nothing modified, untracked or ignored there by `git status`),
+regular files only. Anything else keeps every other chat command and withholds `chat act` alone: the PM still answers, and its
+actions wait until the plugin is updated. The job's events carry one notice: `{chatAct: 'allowed'}`, or `{chatAct:
+'withheld', reason}` with `reason` one of `manifest-missing`, `manifest-too-large`, `manifest-invalid`,
+`version-not-semver`, `version-below` (a pre-release of 0.16.0 included), `not-regular-files`, `clone-differs`,
+`unreadable` (the runner's log names the error). The fix for
+each is the same: vendor plugin 0.16.0 or later on the project's default branch. A version number proves nothing
+about the code: the check keeps an old plugin from running with a command it was not written for, not a hostile
+repository, which can write any number into its manifest.
 
 **Git config allow-list (#645, #694).** Besides planted hooks, the runner refuses a mirror or clone that has an
 `objects/info/alternates` file, or whose effective config (read with the job's `HOME` and without the host's own

@@ -23,6 +23,16 @@ function accountNotFound(c: Context): Response {
   return problem(c, { type: 'account-not-found', title: 'Account not found', status: 404 });
 }
 
+/** Work of the account is stopped (#1559): nothing starts until an owner resumes it. */
+export function accountStopped(c: Context): Response {
+  return problem(c, {
+    type: 'account-stopped',
+    title: 'All work is stopped',
+    status: 409,
+    detail: 'An owner stopped all work of this account; resume it first',
+  });
+}
+
 /**
  * The account behind `:id` for an **owner** of it (ADR 0008 "Identity, routes and the matrix": account routes are
  * owner-of-account only). A non-member gets the same 404 as an id that does not exist, so no account is enumerable;

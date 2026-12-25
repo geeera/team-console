@@ -138,6 +138,12 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   catches up and never lifts a pause. Switching it on under `subscription` needs `acceptUnattendedRisk`, judged inside
   the write. The Team settings save switches off an unconsented schedule when the project moves to `subscription`
   (`SchedulesRepo.accessSourceStatements` in its batch). `GET …/schedule` is the account's; `PUT` is the owner's.
+- Stop everything (#1559, migration 0075, `docs/security/1559-stop-everything.md`; `AccountStopsRepo` the only writer
+  of `account_stops`): `POST /api/v1/accounts/:id/stop` (account owner; 404 until the resume route exists, option
+  `accountStop` of `createApiApp`) cancels the account's work under way in one batch and holds the rest. Every statement
+  that hands out a job, starts a run, takes a step or looks for stalled runs carries `accountNotStoppedSql`
+  (`claim-admission.ts`); `account-stop-term.spec.ts` fails without it. A new job write takes the job's hold
+  (`withJobTokenHold`) and gets a case in `account-stop.spec.ts`.
 - Runner checks (#1059, migration 0049, `RunnerChecksRepo` the only reader and writer of `runner_checks`): a check is
   never a job. It is delivered in the claim handler before `jobs.claim`, only to a poll whose body declares the kind
   (`capabilities.checks` stored by `json_set` gates the enqueue alone), as exactly `{check: {id, kind,
@@ -219,7 +225,8 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   `CHAT_REPLIES_PER_JOB` (5) replies per job, judged inside the INSERT; a send's `clientKey` is the replay guard.
   Rows are append-only but for the `[scrubbed]` marker, and audit rows carry ids only.
   Routes (`routes/chat.ts`, matrix rows): `GET …/chat[?before|after&limit]` (account + `pm` job), `GET …/chat/status`
-  (account; `ChatStatusDto.wake` derived by the pure `chatStatusOf`, never stored), `GET …/chat/unanswered` (owner +
+  (account; `ChatStatusDto.wake` derived by the pure `chatStatusOf`, never stored; `failure` names a cause from the
+  closed `CHAT_FAILURES`, matched against the job's `metrics.reason`, whose text is never shown, #1616), `GET …/chat/unanswered` (owner +
   `pm` job), `POST …/chat {body, clientKey}` (owner; stores the row, then `enqueueChatJob`; 20/min and 100/hour per
   project), `POST …/chat/wake` (owner; Retry and a `stale` status; a `stalled` job — queued over `CHAT_QUEUE_STALL_MINUTES` with a runner ready — is cancelled and replaced), `POST …/chat/replies` (the `pm` job whose row is
   `kind = 'chat'`; `body-secret` judged; the push to the account's owners in `waitUntil`, 30/account/hour, tap
@@ -233,10 +240,12 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   (`CHAT_COMMANDS` in `apps/runner/src/claude/prompts.ts`; a skill change that needs another command changes that list;
   the CLI judges each part of a pipe on its own, so text from a read-only command in the clone or a here-document under
   any quoted word reaches them, but never a here-document whose body has a `{` then a quote, so `chat act` reads the
-  plugin's plain `name: value` form (0.15.0); the PM makes up each here-document's marker, which no code can check,
-  and the owner's words are stored as sent: `launch-argv.spec.ts` replays the vendored skill's examples, as printed and
-  with a made-up marker, and the fixed-marker attack on the real CLI where one is installed, `prompts.spec.ts` against
-  its model),
+  plugin's plain `name: value` form (0.15.0); since 0.16.0 the `chat` script makes each here-document's marker
+  (`TC_END_` + 20, template `TC_END_XXXXXXXXXXXXXXXXXXXX`), and the owner's words are stored as sent:
+  `launch-argv.spec.ts` replays the vendored skill's examples and the attack with an old and a fresh marker on the real
+  CLI where one is installed, `prompts.spec.ts` against its model; `chat act` alone is withheld unless the copied
+  commit's `MANIFEST.json` says 0.16.0+ and the clone holds that commit's plugin and skill unchanged,
+  `git/plugin-version.ts`, one `chatAct` notice — a version proves nothing, it keeps out an old plugin only),
   no setting source (a user-settings rule would add to the list) and `--tools Bash,Read` as the whole tool set (`dontAsk`
   never refuses a tool that asks for no permission, such as `SendMessage`), and names the skill's file
   in the prompt, since the session loads no project skill. `KindLaunch.commands` is required, so a new kind decides it;
@@ -713,6 +722,23 @@ counts), a head never judged and a head branch naming no linked item are in `mis
 queries, and 3 provider reads (4 with stale CI) plus the token mint. `PUT gate-source {gateSource}` is owner-only,
 audits `project.gate-source-changed {from, to}` on a change only (`GateSourceRepo`), and is 422
 `gate-source-invalid` otherwise. Fixtures: `gate.not-found|not-cut-over.json`.
+GitHub-tracker judgement (#1556 slice 1): on a project still on GitHub Issues the same route answers account people
+with `source: 'github'` (`gate/github-judgement.ts`), the plugin's `pr gate` outside a job ported in `@worker/gate`
+(`githubGatePolicy`, `judgeGitHubGate`, `githubLinkedItems`, `summariseChecks`), golden-tested against
+`fixtures/pr-gate-github.json` from `fixtures/generate_github.py` with a listed set of stricter-only divergences. Read
+live by repository id: the PR, project.yml at the base branch's commit, reviews and CI up to 3 pages, the team app's
+link records REST-only, trusted only from the `LINK_RECORDERS` var (repo id → bot login; else SECURITY always). A
+verdict counts only as it was posted: after the reviews (only when a counted login submitted one) their edit history
+is read through GraphQL (`reviewEdits` of `@worker/vcs`, `GitHubClient.graphql`, up to 3 pages); a counted review
+edited, without a record or with another author voids every verdict submitted up to it (`screenReviews`,
+`{qa,review,security}-unchecked`), and an unreadable history counts none (`…-history-unread`, never cached). Page
+cache 60 s per project, PR, head and base; `?fresh=1` skips it; a judgement on a failed read is never cached. Budget
+`GITHUB_GATE_BUDGET`. A job keeps the 409 `tracker-not-cut-over` the plugin relies on. Both trackers add `mergeable`,
+`draft`, `judged_at`, `base_sha`, `missing_codes`/`security_codes` (index for index with the texts) and
+`merge_blockers` (`['off']` until the console merges).
+Plugin 0.16.0's GitHub-era `pr gate` counts a review only after reading its edit history through GraphQL; a console
+job has no GitHub credential, so on `gate_source: github` it counts no verdict and merges nothing (runbook › "The
+GitHub-era gate in a console job"; never fixed by giving a job a token).
 
 Console gate UI (#1106, 2-C S5; UX spec and owner decisions Q1–Q3 (a) on the issue): two reads beside S2's routes in
 `routes/pr-gate.ts`. `GET prs/:number/verdicts` (matrix `ACCOUNT_READ`: no job reads another role's text) answers

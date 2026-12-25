@@ -91,6 +91,12 @@ const MIRRORED: readonly MirroredTerm[] = [
       /\(t\.paused_at IS NULL\) AS team_running[\s\S]*LEFT JOIN team_state t ON t\.project_slug = p\.slug[\s\S]*row\.team_running !== 1/u,
   },
   {
+    name: "no open stop of the account's work (#1559; the tile reports it as `team-paused`)",
+    inClaim: /AND \$\{accountNotStoppedSql\('a\.id'\)\}/u,
+    inAvailability:
+      /\$\{accountNotStoppedSql\('a\.id'\)\} AS account_running[\s\S]*row\.account_running !== 1/u,
+  },
+  {
     // ?6 is `request.local`: the claiming runner's stored `capabilities.local` (pinned by its own case below).
     name: 'needs_local only for a local runner (#810)',
     inClaim: /\(j\.needs_local = 0 OR \?6 = 1\)/u,
@@ -140,6 +146,7 @@ const MIRRORED_INTERPOLATIONS = new Set([
   'runnerServesSql',
   'runnerFitsAccessSourceSql',
   'claimPlacementAdmitsSql',
+  'accountNotStoppedSql',
 ]);
 
 describe('the claim and availabilityOf agree on every runner term', () => {

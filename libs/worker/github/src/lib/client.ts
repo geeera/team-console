@@ -9,6 +9,7 @@ import {
   permissionNotAcceptedError,
 } from './errors';
 import { githubPath, githubPathOf, type GitHubPath } from './github-path';
+import type { GitHubGraphqlDocument, GitHubGraphqlVariables } from './graphql';
 import type { InstallationListTokenSource, RequestTokenSource, TokenSource } from './token-source';
 import { discardBody, githubRequest, onGitHubApi, readGitHubJson, type FetchLike } from './transport';
 
@@ -56,6 +57,11 @@ export interface InstallationRepositoriesOptions {
 }
 
 const DEFAULT_MAX_PAGES = 5;
+/**
+ * A GraphQL answer past this is not buffered: the read stops and fails as `github-unexpected`. A page of 100 pull
+ * request reviews with their edit marks is a few tens of KB.
+ */
+export const GITHUB_GRAPHQL_MAX_BYTES = 1024 * 1024;
 const INSTALLATION_REPOSITORIES_PATH = '/installation/repositories';
 const INSTALLATION_PAGE_QUERY: ReadonlySet<string> = new Set(['per_page', 'page']);
 
@@ -162,8 +168,19 @@ async function authorizedGet(
   path: GitHubPath,
   accept?: string,
 ): Promise<Response> {
-  const request = (bearer: string) =>
-    githubRequest(fetcher, { method: 'GET', path, bearer, ...(accept === undefined ? {} : { accept }) });
+  return authorizedRead(tokens, (bearer) =>
+    githubRequest(fetcher, { method: 'GET', path, bearer, ...(accept === undefined ? {} : { accept }) }),
+  );
+}
+
+/**
+ * A read (a GET, or a GraphQL query, which writes nothing) with one retry after a 401 on a cached token; non-2xx →
+ * `GitHubError`.
+ */
+async function authorizedRead(
+  tokens: TokenSource,
+  request: (bearer: string) => Promise<Response>,
+): Promise<Response> {
   let token = await tokens.getToken();
   let response = await request(token);
   if (response.status === 401) {
@@ -409,6 +426,61 @@ export class GitHubClient {
       throw await failureOf(response);
     }
     return response;
+  }
+
+  /**
+   * One GraphQL query (`POST /graphql`) with the request's token: a fixed document (`githubGraphql`) and its variables,
+   * never a string built from values. It writes nothing, so a 401 refreshes the token once and asks again, as a GET
+   * does. Non-2xx → `GitHubError`; an answer over `GITHUB_GRAPHQL_MAX_BYTES`, not JSON, carrying `errors` (GitHub
+   * answers 200 with them), or whose `data` the guard rejects → 502 `github-unexpected`. GitHub's error texts are
+   * never quoted.
+   */
+  async graphql<T>(
+    document: GitHubGraphqlDocument,
+    variables: GitHubGraphqlVariables,
+    guard: JsonGuard<T>,
+  ): Promise<T> {
+    assertRequestSource(this.tokens);
+    const path = githubPath`/graphql`;
+    const body = { query: document, variables };
+    const response = await authorizedRead(this.tokens, (bearer) =>
+      githubRequest(this.fetcher, { method: 'POST', path, bearer, body }),
+    );
+    const declared = Number(response.headers.get('content-length'));
+    if (Number.isFinite(declared) && declared > GITHUB_GRAPHQL_MAX_BYTES) {
+      await discardBody(response);
+      throw githubUnexpectedError('GitHub returned a GraphQL answer over the size limit', response.status);
+    }
+    let read: BytesResult;
+    try {
+      read = await readBytesUpTo(response, GITHUB_GRAPHQL_MAX_BYTES);
+    } catch {
+      // A body cut off mid-stream (the deadline, a dropped connection): no answer, like a body that is not JSON.
+      throw githubUnexpectedError('GitHub returned a GraphQL answer that could not be read', response.status);
+    }
+    if (read.kind === 'too-large') {
+      throw githubUnexpectedError('GitHub returned a GraphQL answer over the size limit', response.status);
+    }
+    let answer: unknown;
+    try {
+      answer = JSON.parse(new TextDecoder().decode(read.bytes)) as unknown;
+    } catch {
+      // The parser's message may quote the body: the status and a fixed text say enough.
+      throw githubUnexpectedError('GitHub returned a body that is not JSON', response.status);
+    }
+    if (!isRecord(answer)) {
+      throw githubUnexpectedError('GitHub returned a GraphQL answer of an unexpected shape', response.status);
+    }
+    const errors = answer['errors'];
+    if (errors !== undefined && errors !== null && !(Array.isArray(errors) && errors.length === 0)) {
+      // A 200 with `errors` is a failed query, even when part of `data` came back.
+      throw githubUnexpectedError('GitHub answered the GraphQL query with errors', response.status);
+    }
+    const data = answer['data'];
+    if (!guard(data)) {
+      throw githubUnexpectedError('GitHub returned GraphQL data of an unexpected shape', response.status);
+    }
+    return data;
   }
 
   private async get(path: GitHubPath): Promise<Response> {

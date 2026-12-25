@@ -1,5 +1,32 @@
 import type { TeamGlyphName } from '@console/shared/ui';
-import type { GateDto, GateVerdictRole, ReviewJobRole, VerdictDto } from '@shared/contracts';
+import type {
+  GateDto,
+  GateJudge,
+  GateMergeable,
+  GateMergeBlocker,
+  GateMissingCode,
+  GateSecurityCode,
+  GateVerdictRole,
+  ReviewJobRole,
+  VerdictDto,
+} from '@shared/contracts';
+
+/** A machine code this console knows, or `unknown` for one a newer API added (#1556): worded generally, never raw. */
+export type KnownCode<T extends string> = T | 'unknown';
+
+/** The gate as the console holds it after its guard (#1556): `GateDto` with unknown codes read as `unknown`. */
+export type GateAnswer = Omit<
+  GateDto,
+  'missing_codes' | 'security_codes' | 'merge_blockers' | 'source' | 'mergeable'
+> & {
+  /** `unknown`: a judge a newer API added; such an answer is read but never ready. */
+  readonly source: KnownCode<GateJudge>;
+  /** `unrecognized`: a value a newer API added (GitHub's own `unknown` stays `unknown`); never ready. */
+  readonly mergeable: GateMergeable | 'unrecognized';
+  readonly missing_codes: readonly KnownCode<GateMissingCode>[];
+  readonly security_codes: readonly KnownCode<GateSecurityCode>[];
+  readonly merge_blockers: readonly KnownCode<GateMergeBlocker>[];
+};
 
 export const GATE_ROLE_ORDER: readonly GateVerdictRole[] = ['QA', 'REVIEW', 'SECURITY'];
 
@@ -28,7 +55,7 @@ export function shortShaOf(sha: string): string {
 /** The gate's outcome as the badge says it: passed, blocked, or not judged (no policy it could read). */
 export type GateOutcome = 'passed' | 'blocked' | 'unjudged';
 
-export function gateOutcomeOf(gate: GateDto): GateOutcome {
+export function gateOutcomeOf(gate: GateAnswer): GateOutcome {
   if (gate.why === null) {
     return 'unjudged';
   }
@@ -43,7 +70,7 @@ export interface GateRequirementRow {
 }
 
 /** The roles in a fixed order, the required ones first; nothing when the gate refused to judge. */
-export function requirementRowsOf(gate: GateDto): GateRequirementRow[] {
+export function requirementRowsOf(gate: GateAnswer): GateRequirementRow[] {
   const why = gate.why;
   if (why === null) {
     return [];

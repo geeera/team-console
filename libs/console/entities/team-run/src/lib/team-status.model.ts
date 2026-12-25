@@ -3,6 +3,7 @@ import {
   isSnoozeDto,
   isCalendarDate,
   isOptionalConsoleTeamDto,
+  isRunLogProblem,
   isTeamSlot,
   isTeamState,
   type SprintCalendarDto,
@@ -152,6 +153,7 @@ export function isTeamStatusDto(value: unknown): value is TeamStatusDto {
     isTextOrNull(value['pausedAt']) &&
     isOptionalPauses(value['pauses']) &&
     isTextOrNull(value['runLogUrl']) &&
+    (value['runLogProblem'] === undefined || isRunLogProblem(value['runLogProblem'])) &&
     typeof value['ownerConnected'] === 'boolean' &&
     isText(value['environment']) &&
     isText(value['checkedAt']) &&

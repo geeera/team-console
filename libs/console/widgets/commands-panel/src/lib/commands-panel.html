@@ -61,7 +61,7 @@
   <div tc-banner tone="warning" class="cp-note" data-testid="cp-not-connected">
     <tc-icon tc-banner-icon name="lock" size="sm" />
     <p tc-banner-text>
-      {{ 'commands.status.noperm' | transloco }} @if (connectRefused(); as refused) {
+      {{ notConnectedKey() | transloco }} @if (connectRefused(); as refused) {
       <span role="alert" data-testid="cp-connect-refused"
         >{{ 'settings.gh.error.' + refused | transloco }}</span
       >
@@ -70,6 +70,11 @@
     <div tc-banner-actions>
       <tc-connect-github-button variant="secondary" (refused)="connectRefused.set($event)" />
     </div>
+  </div>
+  } @if (runLogProblemKey(); as problemKey) {
+  <div tc-banner tone="warning" class="cp-note" data-testid="cp-run-log-problem">
+    <tc-icon tc-banner-icon name="alert" size="sm" />
+    <p tc-banner-text>{{ problemKey | transloco }}</p>
   </div>
   }
 
@@ -366,7 +371,7 @@
   <tc-state-block
     kind="empty"
     [title]="'commands.status.h' | transloco"
-    [description]="'commands.status.noLog' | transloco"
+    [description]="(runLogProblemKey() ?? 'commands.status.noLog') | transloco"
   />
   } @else if (loadProblem()) {
   <tc-state-block

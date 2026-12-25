@@ -158,6 +158,8 @@ export interface TrackerRequest {
   readonly job?: TestJob;
   /** The GitHub the app reads through (`pullRequestsGitHub` for a pr link). */
   readonly github?: ApiGitHub;
+  /** Switches the account stop route on (#1559). */
+  readonly accountStop?: boolean;
 }
 
 /** A request as the owner's console sends it: same-origin, JSON, a fresh `Idempotency-Key` on writes. */
@@ -182,6 +184,7 @@ export async function send(
   return fetchApi(path, localEnv(), {
     method,
     ...(options.github === undefined ? {} : { github: options.github }),
+    ...(options.accountStop === undefined ? {} : { accountStop: options.accountStop }),
     headers: { ...headers, ...options.headers },
     ...(body === undefined ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) }),
   });
@@ -193,7 +196,12 @@ export async function slugOf(response: Response): Promise<string | null> {
 }
 
 /** The same request as the dev/stage CI service token: it passes Access, never the owner-only gate. */
-export async function sendAsService(method: string, path: string, body?: unknown): Promise<Response> {
+export async function sendAsService(
+  method: string,
+  path: string,
+  body?: unknown,
+  options: Pick<TrackerRequest, 'accountStop'> = {},
+): Promise<Response> {
   const jwks = stubJwksServer();
   const teamDomain = uniqueTeamDomain();
   const key = await createSigningKey();
@@ -210,6 +218,7 @@ export async function sendAsService(method: string, path: string, body?: unknown
       'Idempotency-Key': newKey(),
     },
     ...(body === undefined || method === 'GET' ? {} : { body: JSON.stringify(body) }),
+    ...(options.accountStop === undefined ? {} : { accountStop: options.accountStop }),
   });
 }
 

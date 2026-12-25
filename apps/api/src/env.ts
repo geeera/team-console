@@ -91,6 +91,12 @@ export interface ApiEnv extends WorkerBaseEnv {
    */
   readonly CONSOLE_PUBLIC_ORIGIN?: string;
   /**
+   * Non-secret var (#1556 T10): whose link records the GitHub-tracker merge judgement trusts, a JSON object of a
+   * repository's numeric GitHub id to the team app's bot login (`{"123": "acme-team[bot]"}`), set in wrangler.jsonc.
+   * Absent, malformed or without the repository: SECURITY is always required there (`gate/link-recorders.ts`).
+   */
+  readonly LINK_RECORDERS?: string;
+  /**
    * An `https` origin (no port) a local stack stands in as its public origin (#800): the rendered runner workflow
    * names it and a loopback request counts as arriving on it, so the Actions readiness check can pass on localhost.
    * Honoured only with ENVIRONMENT=local, passed only as `--var` (tools/workspace-checks keeps it out of every

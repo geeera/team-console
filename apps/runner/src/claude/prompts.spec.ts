@@ -5,13 +5,22 @@ import {
   commandsRunByCli,
   hereDocExamplesOf,
   isAdmittedByCli,
-  madeUpMarkerOf,
+  freshMarker,
+  MARKER_TEMPLATE,
+  OLD_MARKER,
   plantedSecondCommand,
   scriptOf,
 } from '../testing/chat-skill-commands';
 import { claudeLaunchArgv } from './launch-argv';
 import { listedLaunchOf } from './listed-launch';
-import { kindLaunchOf, promptOf, toolControlsOf } from './prompts';
+import {
+  allowsChatAct,
+  CHAT_ACT_COMMAND,
+  kindLaunchOf,
+  promptOf,
+  toolControlsOf,
+  withoutChatAct,
+} from './prompts';
 
 /**
  * The launch prompt (ADR 0008 decision 8, ADR 0010 decision 6, threat model C1/C8): one fixed template for every
@@ -210,8 +219,8 @@ describe('the vendored pm-chat skill against the chat allow-list (#1553)', () =>
     for (const { command } of allowed) {
       expect(named.some((used) => used.startsWith(command))).toBe(true);
     }
-    expect(named).toContain(".claude/product-team/scripts/chat reply --body-file - <<'REPLY_XXXXXXXX'");
-    expect(named).toContain(".claude/product-team/scripts/chat act --body-file - <<'ACTION_XXXXXXXX'");
+    expect(named).toContain(`.claude/product-team/scripts/chat reply --body-file - <<'${MARKER_TEMPLATE}'`);
+    expect(named).toContain(`.claude/product-team/scripts/chat act --body-file - <<'${MARKER_TEMPLATE}'`);
   });
 });
 
@@ -220,37 +229,57 @@ describe("the vendored pm-chat skill's here-document examples (#1553, QA on PR #
   const allowed = toolControlsOf(listedLaunchOf('chat')).allowedCommands;
   const examples = hereDocExamplesOf(skill);
 
-  it('finds them, each with a marker template the PM replaces, never a fixed marker', () => {
+  it('finds them, each with the template of the marker the chat script printed, never a marker of its own', () => {
     expect(examples.length).toBeGreaterThan(0);
     for (const { marker } of examples) {
-      expect(marker).toMatch(/^(?:ACTION|REPLY)_X{8,}$/u);
+      expect(marker).toMatch(/^TC_END_X{20}$/u);
     }
   });
 
   // The real CLI's verdict on the same examples is the real-CLI block of launch-argv.spec.ts.
   it.each(examples.map((example) => [example.command, example] as const))(
-    'admits the example of %s as printed and with a made-up marker, as one command',
+    'admits the example of %s as printed and with a marker the script printed, as one command',
     (_command, example) => {
       expect(commandsRunByCli(allowed, example.script)).toBe(1);
-      expect(
-        commandsRunByCli(allowed, scriptOf(example.command, madeUpMarkerOf(example), example.body)),
-      ).toBe(1);
+      expect(commandsRunByCli(allowed, scriptOf(example.command, freshMarker(), example.body))).toBe(1);
     },
   );
 
   // SECURITY on geeera/product-team-plugin#98, without a CLI: the real CLI agrees in launch-argv.spec.ts.
-  it('runs planted text as a second command under a fixed marker and keeps it text under a made-up one', () => {
+  it('runs planted text as a second command under an old marker and keeps it text under a fresh one', () => {
     const act = examples.find(({ command }) => command.endsWith('/chat act --body-file -'));
     expect(act).toBeDefined();
     if (act === undefined) {
       return;
     }
-    const planted = plantedSecondCommand('.claude/product-team/scripts/chat reply --body-file -', 'ACTION');
-    expect(commandsRunByCli(allowed, scriptOf(act.command, 'ACTION', planted))).toBe(2);
-    expect(commandsRunByCli(allowed, scriptOf(act.command, madeUpMarkerOf(act), planted))).toBe(1);
-    // The template copied as printed is a fixed marker too.
+    const planted = plantedSecondCommand('.claude/product-team/scripts/chat reply --body-file -', OLD_MARKER);
+    expect(commandsRunByCli(allowed, scriptOf(act.command, OLD_MARKER, planted))).toBe(2);
+    expect(commandsRunByCli(allowed, scriptOf(act.command, freshMarker(), planted))).toBe(1);
+    // The template copied as printed is a marker the text can know too.
     const copied = plantedSecondCommand('.claude/product-team/scripts/chat reply --body-file -', act.marker);
     expect(commandsRunByCli(allowed, scriptOf(act.command, act.marker, copied))).toBe(2);
+  });
+});
+
+describe('chat act alone held back (#1553, plugin-version.ts)', () => {
+  const chat = listedLaunchOf('chat');
+
+  it('drops only chat act, so every answer still runs', () => {
+    expect(allowsChatAct(chat)).toBe(true);
+    const held = withoutChatAct(chat);
+    expect(allowsChatAct(held)).toBe(false);
+    const commands = held.commands.map(({ command }) => command);
+    const all = chat.commands.map(({ command }) => command);
+    expect(commands).toEqual(all.filter((command) => command !== CHAT_ACT_COMMAND));
+    expect(commands).toContain('.claude/product-team/scripts/chat reply --body-file -');
+    expect(
+      promptOf({ job: { kind: 'chat', role: 'pm', items: [], projectSlug: 'p' }, pluginRoot: PLUGIN_ROOT }),
+    ).toContain('pm-chat/SKILL.md');
+  });
+
+  it('leaves a launch without chat act as it is', () => {
+    const held = withoutChatAct(chat);
+    expect(withoutChatAct(held)).toEqual(held);
   });
 });
 

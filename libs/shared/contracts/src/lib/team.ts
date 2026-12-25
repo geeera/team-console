@@ -100,6 +100,14 @@ export interface TeamPauseDto {
   readonly pausedAt: string | null;
 }
 
+/** Why a run log that exists is not used: not opened by the team or the owner, or several of them and none pinned. */
+export const RUN_LOG_PROBLEMS = ['untrusted', 'ambiguous'] as const;
+export type RunLogProblem = (typeof RUN_LOG_PROBLEMS)[number];
+
+export function isRunLogProblem(value: unknown): value is RunLogProblem {
+  return RUN_LOG_PROBLEMS.some((problem) => problem === value);
+}
+
 /** `GET /api/v1/projects/:slug/team/status`: read fresh from the run log on every call. */
 export interface TeamStatusDto {
   readonly state: TeamState;
@@ -115,6 +123,12 @@ export interface TeamStatusDto {
   readonly pauses?: readonly TeamPauseDto[];
   /** The run-log issue on GitHub; `null` while the project has none. */
   readonly runLogUrl: string | null;
+  /**
+   * The run log cannot be used (#1627) while `team_state` holds a pause: resume lifts that pause, everything that needs
+   * the log is off, and `state` says nothing about a pause in the log. Without such a pause the answer is 409
+   * `run-log-missing` with the same `reason`.
+   */
+  readonly runLogProblem?: RunLogProblem;
   /** Pause and resume write as the owner; Run now does not need this. */
   readonly ownerConnected: boolean;
   /** The Worker's environment, for the setup card's `--env`. */

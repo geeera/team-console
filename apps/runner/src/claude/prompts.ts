@@ -43,6 +43,9 @@ export type ListedKindLaunch = KindLaunch & { readonly commands: readonly Allowe
 
 const SCRIPTS = '.claude/product-team/scripts';
 
+/** The one chat command that changes items: allowed only with a plugin that makes its own end marker (`plugin-version.ts`). */
+export const CHAT_ACT_COMMAND = `${SCRIPTS}/chat act --body-file -`;
+
 /**
  * What a chat turn runs: the skill's own commands, spelled as the vendored skill spells them, relative to the clone. A
  * reply comes on standard input only, so the turn cannot send a file it could not read.
@@ -52,7 +55,7 @@ const CHAT_COMMANDS: readonly AllowedCommand[] = [
   { command: `${SCRIPTS}/chat thread`, anyArguments: true },
   { command: `${SCRIPTS}/chat progress` },
   { command: `${SCRIPTS}/chat reply --body-file -` },
-  { command: `${SCRIPTS}/chat act --body-file -` },
+  { command: CHAT_ACT_COMMAND },
   { command: `${SCRIPTS}/backlog show`, anyArguments: true },
   { command: `${SCRIPTS}/backlog list`, anyArguments: true },
 ];
@@ -92,6 +95,16 @@ export function kindLaunchOf(kind: string): KindLaunch {
     );
   }
   return KIND_LAUNCH[kind as JobKind];
+}
+
+/** Whether a kind's launch allows `chat act`. */
+export function allowsChatAct({ commands }: ListedKindLaunch): boolean {
+  return commands.some((allowed) => allowed.command === CHAT_ACT_COMMAND);
+}
+
+/** The same launch without `chat act`: every other command, and so every answer, still runs. */
+export function withoutChatAct(launch: ListedKindLaunch): ListedKindLaunch {
+  return { ...launch, commands: launch.commands.filter(({ command }) => command !== CHAT_ACT_COMMAND) };
 }
 
 /** The tool controls of a kind's launch, for `claudeLaunchArgv`. */
