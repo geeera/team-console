@@ -131,11 +131,14 @@ describe('isChatStatusDto', () => {
     latestMessageId: null,
   };
 
-  it.each([undefined, null, 'console-blocked'])('admits the failure %s (#1616)', (failure) => {
-    expect(isChatStatusDto(failure === undefined ? STATUS : { ...STATUS, failure })).toBe(true);
-  });
+  it.each([undefined, null, 'console-blocked', 'a-newer-cause'])(
+    'admits the failure %s (#1616)',
+    (failure) => {
+      expect(isChatStatusDto(failure === undefined ? STATUS : { ...STATUS, failure })).toBe(true);
+    },
+  );
 
-  it.each(['exit', '', 7])('refuses the failure %j: only the closed list', (failure) => {
+  it.each([7, true, {}])('refuses the failure %j: not a string', (failure) => {
     expect(isChatStatusDto({ ...STATUS, failure })).toBe(false);
   });
 });

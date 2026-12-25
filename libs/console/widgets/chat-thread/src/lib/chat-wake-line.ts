@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { chatFailureKeyOf, type ChatFailure } from '@console/entities/chat';
 import { TranslocoPipe } from '@console/shared/i18n';
 import { Button, Spinner } from '@console/shared/ui';
-import type { ChatStatusDto } from '@shared/contracts';
+import { isChatTurnFailure, type ChatStatusDto } from '@shared/contracts';
 
 /** The runners' pause as the owner's line words it (#571): the reason and a local time; `null` when not known. */
 export interface ChatPauseLine {
@@ -67,7 +67,10 @@ export function chatWakeViewOf(
     case 'role-disabled':
       return 'role-disabled';
     case 'failed':
-      return isWaking ? 'none' : (status.failure ?? 'no-answer');
+      if (isWaking) {
+        return 'none';
+      }
+      return isChatTurnFailure(status.failure) ? status.failure : 'no-answer';
     case 'stale':
     case 'stalled':
       return isWaking ? 'none' : 'no-answer';

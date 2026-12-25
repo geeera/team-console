@@ -193,8 +193,11 @@ export const isChatTurnFailure = (value: unknown): value is ChatTurnFailure =>
 
 export interface ChatStatusDto {
   readonly wake: ChatWakeState;
-  /** Beside `wake: 'failed'` only; `null` when the cause has no words of its own, absent from an older API. */
-  readonly failure?: ChatTurnFailure | null;
+  /**
+   * Beside `wake: 'failed'` only; `null` when the cause has no words of its own, absent from an older API. The API
+   * sends `CHAT_FAILURES`; any string is admitted, so a cause a newer API adds costs an open tab only its words.
+   */
+  readonly failure?: string | null;
   /** Owner messages after the PM's last reply. */
   readonly pending: number;
   /** The live `chat` job, else the newest one; `null` when the project never had one. */
@@ -216,7 +219,7 @@ export function isChatStatusDto(value: unknown): value is ChatStatusDto {
   const job = value['job'];
   return (
     isChatWakeState(value['wake']) &&
-    (value['failure'] === undefined || isNullable(value['failure'], isChatTurnFailure)) &&
+    (value['failure'] === undefined || isNullable(value['failure'], isString)) &&
     typeof value['pending'] === 'number' &&
     Number.isSafeInteger(value['pending']) &&
     value['pending'] >= 0 &&

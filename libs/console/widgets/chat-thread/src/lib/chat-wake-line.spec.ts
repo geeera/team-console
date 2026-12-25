@@ -144,6 +144,7 @@ describe('ChatWakeLine', () => {
       'вместо консоли его запросы попали на страницу входа',
     ],
     [{ wake: 'failed', failure: null, pending: 1 }, 'no-answer', 'PM не ответил.'],
+    [{ wake: 'failed', failure: 'a-newer-cause', pending: 1 }, 'no-answer', 'PM не ответил.'],
     [{ wake: 'role-disabled', pending: 1 }, 'role-disabled', 'Выключена: задачи для неё не создаются.'],
   ])('renders %j as %s', (status, view, copy) => {
     const { root } = render((host) => host.status.set(chatStatusFixture(status)));
