@@ -416,7 +416,7 @@ export function mount(root, state) {
   function paintToast() {
     const p = ui.pending;
     const shown = p && !pane.querySelector(`[data-receipt="${p.id}"]`) && !pane.querySelector('.card [data-act="undo"]');
-    const html = shown ? `<div class="toast-in"><p>${icon('check')}Ответ на <span class="num">#${p.id}</span> записан</p>${btn('undo', 'Отменить', { ic: 'undo' })}<i class="drain" style="--el:${Date.now() - p.at}ms"></i></div>` : '';
+    const html = shown ? `<div class="toast-in"><p>${icon('check')}<span><span class="t-long">Ответ на </span><span class="num">#${p.id}</span> записан</span></p>${btn('undo', 'Отменить', { ic: 'undo' })}<i class="drain" style="--el:${Date.now() - p.at}ms"></i></div>` : '';
     if (Boolean(html) !== Boolean(toast.firstChild) || !shown) toast.innerHTML = html;
   }
   /** Repaints everything and keeps what the hand holds: focus, typed text, scroll. `how` names the pane's entrance. */
