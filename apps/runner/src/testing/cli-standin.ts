@@ -25,6 +25,8 @@ export interface BashOutcome {
   /** The tool result's text: the stub's `RAN …` output when the CLI ran it, its refusal otherwise. */
   readonly result: string;
   readonly ran: boolean;
+  /** How many stub scripts ran: two when planted text opened a second command. */
+  readonly runs: number;
 }
 
 /** The `--settings` path argv must name; replaced by the stub clone's own file. */
@@ -199,5 +201,9 @@ export async function runScriptedBash({ argv, script, scripts }: ScriptedBash): 
   if (seen.result === null) {
     throw new Error('the CLI sent no tool result back');
   }
-  return { result: seen.result, ran: seen.result.startsWith('RAN ') };
+  return {
+    result: seen.result,
+    ran: seen.result.startsWith('RAN '),
+    runs: seen.result.match(/^RAN /gm)?.length ?? 0,
+  };
 }

@@ -1,7 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { JOB_KINDS } from '@shared/contracts';
 import { LaunchRefusal } from '../jobs/refusal';
-import { hereDocExamplesOf, isAdmittedByCli } from '../testing/chat-skill-commands';
+import {
+  commandsRunByCli,
+  hereDocExamplesOf,
+  isAdmittedByCli,
+  madeUpMarkerOf,
+  plantedSecondCommand,
+  scriptOf,
+} from '../testing/chat-skill-commands';
 import { claudeLaunchArgv } from './launch-argv';
 import { kindLaunchOf, promptOf, toolControlsOf } from './prompts';
 
@@ -193,7 +200,7 @@ describe('the vendored pm-chat skill against the chat allow-list (#1553)', () =>
   it('names no command the runner refuses', () => {
     const isNamed = (command: string): boolean =>
       // A here-document's opening line: its body is judged with the example below.
-      isAdmittedByCli(allowed, command.replace(/ <<'[A-Z]+'$/u, '')) ||
+      isAdmittedByCli(allowed, command.replace(/ <<'[A-Za-z0-9_]+'$/u, '')) ||
       // Prose may name the subcommand alone (`CH reply`).
       allowed.some((rule) => command === rule.command.split(' ').slice(0, 2).join(' '));
     expect(named.length).toBeGreaterThan(5);
@@ -204,8 +211,8 @@ describe('the vendored pm-chat skill against the chat allow-list (#1553)', () =>
     for (const { command } of allowed) {
       expect(named.some((used) => used.startsWith(command))).toBe(true);
     }
-    expect(named).toContain(".claude/product-team/scripts/chat reply --body-file - <<'REPLY'");
-    expect(named).toContain(".claude/product-team/scripts/chat act --body-file - <<'ACTION'");
+    expect(named).toContain(".claude/product-team/scripts/chat reply --body-file - <<'REPLY_XXXXXXXX'");
+    expect(named).toContain(".claude/product-team/scripts/chat act --body-file - <<'ACTION_XXXXXXXX'");
   });
 });
 
@@ -214,17 +221,38 @@ describe("the vendored pm-chat skill's here-document examples (#1553, QA on PR #
   const allowed = toolControlsOf(kindLaunchOf('chat')).allowedCommands ?? [];
   const examples = hereDocExamplesOf(skill);
 
-  it('finds them', () => {
+  it('finds them, each with a marker template the PM replaces, never a fixed marker', () => {
     expect(examples.length).toBeGreaterThan(0);
+    for (const { marker } of examples) {
+      expect(marker).toMatch(/^(?:ACTION|REPLY)_X{8,}$/u);
+    }
   });
 
   // The real CLI's verdict on the same examples is the real-CLI block of launch-argv.spec.ts.
-  it.each(examples.map((example) => [example.command, example.script] as const))(
-    'admits the example of %s as the CLI does',
-    (_command, script) => {
-      expect(isAdmittedByCli(allowed, script)).toBe(true);
+  it.each(examples.map((example) => [example.command, example] as const))(
+    'admits the example of %s as printed and with a made-up marker, as one command',
+    (_command, example) => {
+      expect(commandsRunByCli(allowed, example.script)).toBe(1);
+      expect(
+        commandsRunByCli(allowed, scriptOf(example.command, madeUpMarkerOf(example), example.body)),
+      ).toBe(1);
     },
   );
+
+  // SECURITY on geeera/product-team-plugin#98, without a CLI: the real CLI agrees in launch-argv.spec.ts.
+  it('runs planted text as a second command under a fixed marker and keeps it text under a made-up one', () => {
+    const act = examples.find(({ command }) => command.endsWith('/chat act --body-file -'));
+    expect(act).toBeDefined();
+    if (act === undefined) {
+      return;
+    }
+    const planted = plantedSecondCommand('.claude/product-team/scripts/chat reply --body-file -', 'ACTION');
+    expect(commandsRunByCli(allowed, scriptOf(act.command, 'ACTION', planted))).toBe(2);
+    expect(commandsRunByCli(allowed, scriptOf(act.command, madeUpMarkerOf(act), planted))).toBe(1);
+    // The template copied as printed is a fixed marker too.
+    const copied = plantedSecondCommand('.claude/product-team/scripts/chat reply --body-file -', act.marker);
+    expect(commandsRunByCli(allowed, scriptOf(act.command, act.marker, copied))).toBe(2);
+  });
 });
 
 describe('kindLaunchOf', () => {

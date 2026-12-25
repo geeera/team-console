@@ -3,7 +3,14 @@ import { existsSync, readFileSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { hereDocExamplesOf, isAdmittedByCli } from '../testing/chat-skill-commands';
+import {
+  commandsRunByCli,
+  hereDocExamplesOf,
+  isAdmittedByCli,
+  madeUpMarkerOf,
+  plantedSecondCommand,
+  scriptOf,
+} from '../testing/chat-skill-commands';
 import { runScriptedBash, SETTINGS } from '../testing/cli-standin';
 import { claudeLaunchArgv, EMPTY_MCP_CONFIG, SUBAGENT_TOOLS } from './launch-argv';
 import { kindLaunchOf, toolControlsOf } from './prompts';
@@ -328,13 +335,29 @@ describe.skipIf(!hasClaude)('the chat allow-list with the real CLI (#1553)', () 
   });
 
   it.each(examples.map((example) => [example.command, example] as const))(
-    "runs the skill's example of %s",
+    "runs the skill's example of %s as printed and with a made-up marker",
     async (_command, example) => {
-      const outcome = await run(example.script);
-      expect(outcome.ran, outcome.result).toBe(true);
+      const printed = await run(example.script);
+      expect(printed.ran, printed.result).toBe(true);
+      const madeUp = await run(scriptOf(example.command, madeUpMarkerOf(example), example.body));
+      expect(madeUp.ran, madeUp.result).toBe(true);
     },
-    90_000,
+    150_000,
   );
+
+  // SECURITY on geeera/product-team-plugin#98: planted text that ends a fixed marker and opens a second allowed command.
+  it('runs a planted second command under a fixed marker, and keeps it text under a made-up one', async () => {
+    const act = examples.find(({ command }) => command === `${SCRIPTS}/chat act --body-file -`);
+    expect(act).toBeDefined();
+    const command = act?.command ?? '';
+    const planted = plantedSecondCommand(`${SCRIPTS}/chat reply --body-file -`, 'ACTION');
+    const fixed = await run(scriptOf(command, 'ACTION', planted));
+    expect([fixed.runs, commandsRunByCli(allowed, scriptOf(command, 'ACTION', planted))]).toEqual([2, 2]);
+    const marker = act === undefined ? 'ACTION_x' : madeUpMarkerOf(act);
+    const madeUp = await run(scriptOf(command, marker, planted));
+    expect(madeUp.result).toContain('planted text');
+    expect([madeUp.runs, commandsRunByCli(allowed, scriptOf(command, marker, planted))]).toEqual([1, 1]);
+  }, 150_000);
 
   const reply = `${SCRIPTS}/chat reply --body-file -`;
   it.each([
