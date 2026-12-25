@@ -18,6 +18,7 @@ export * from './lib/runner-check';
 export * from './lib/enrolment-intent';
 export * from './lib/runner-release';
 export * from './lib/runner-linux';
+export * from './lib/job-door';
 export * from './lib/job.public';
 export * from './lib/job-models';
 export * from './lib/job-usage';

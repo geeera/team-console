@@ -25,8 +25,10 @@ import {
   jobActor,
   seedGitHubProject,
   seedTrackerProject,
+  seedWorkItems,
   send,
   slugOf,
+  type WorkItemSeed,
 } from '../testing/tracker-kit';
 
 // #1039 (#633 slice 1a, ADR 0010): the console's orchestration routes on local D1, through the whole app — the run
@@ -243,6 +245,7 @@ describe('POST …/orchestration/start', () => {
 describe('POST …/orchestration/stop', () => {
   it('cancels the step and its queued, claimed and running children in one batch and clears the run', async () => {
     const { slug } = await seedTrackerProject();
+    await seedWorkItems(slug, [1, 2, 3, 4]);
     const { stepId, children, asStep } = await runningStep(slug);
     const created = await children({ role: 'dev', items: [1, 2, 3, 4] });
     expect(created.status).toBe(201);
@@ -292,6 +295,7 @@ describe('POST …/orchestration/stop', () => {
 describe('GET …/orchestration', () => {
   it('reads idle, then the running run with its child counts, for the owner and a job alike', async () => {
     const { slug } = await seedTrackerProject();
+    await seedWorkItems(slug, [7, 8]);
     expect(await orchestrationOf(slug)).toEqual({
       runId: null,
       steps: 0,
@@ -316,6 +320,7 @@ describe('GET …/orchestration', () => {
 describe('POST …/jobs/:id/children', () => {
   it('mints a task job per item for the step itself, from the parent row and the role’s configuration', async () => {
     const { slug } = await seedTrackerProject();
+    await seedWorkItems(slug, [12, 13], { status: 'in-progress', prs: [40] });
     await configure(slug, { roles: { dev: { max_minutes: 30 } } });
     const { stepId, children } = await runningStep(slug);
     const runId = (await orchestrationOf(slug)).runId;
@@ -368,6 +373,7 @@ describe('POST …/jobs/:id/children', () => {
 
   it('inherits needsLocal from the parent row', async () => {
     const { slug } = await seedTrackerProject();
+    await seedWorkItems(slug, [5]);
     const { stepId, children } = await runningStep(slug);
     await env.DB.prepare('UPDATE jobs SET needs_local = 1 WHERE id = ?1').bind(stepId).run();
     const response = await children({ role: 'dev-heavy', items: [5] });
@@ -400,6 +406,7 @@ describe('POST …/jobs/:id/children', () => {
 
   it('refuses a developer job with 403 child-role, writing nothing', async () => {
     const { slug } = await seedTrackerProject();
+    await seedWorkItems(slug, [1, 2]);
     const { children } = await runningStep(slug);
     const created = (await (await children({ role: 'dev', items: [1] })).json()) as ChildJobListDto;
     const worker = await runnerOf(slug);
@@ -465,6 +472,7 @@ describe('POST …/jobs/:id/children', () => {
 
   it('refuses an item with a live child with 409 job-exists, writing none of the request', async () => {
     const { slug } = await seedTrackerProject();
+    await seedWorkItems(slug, [3, 4]);
     const { children } = await runningStep(slug);
     expect((await children({ role: 'dev', items: [3] })).status).toBe(201);
     const response = await children({ role: 'dev', items: [4, 3] });
@@ -476,6 +484,11 @@ describe('POST …/jobs/:id/children', () => {
   // #1127 (gap 2 of ADR 0010): the dedupe bounds one live child per item, not what a whole run mints.
   it('refuses a request past the run-wide cap with 409 run-children-cap, all of it, counting every state', async () => {
     const { slug } = await seedTrackerProject();
+    await seedWorkItems(slug, [
+      ...Array.from({ length: ORCHESTRATE_RUN_CHILDREN_MAX - 1 }, (_, i) => 1 + i),
+      500,
+      501,
+    ]);
     const { children } = await runningStep(slug);
     const items = (from: number, count: number) => Array.from({ length: count }, (_, i) => from + i);
     expect((await children({ role: 'dev', items: items(1, ORCHESTRATE_RUN_CHILDREN_MAX - 1) })).status).toBe(
@@ -506,8 +519,16 @@ describe('POST …/jobs/:id/children', () => {
 
   it('lets only as many of two racing requests through as fit under the cap', async () => {
     const { slug } = await seedTrackerProject();
-    const { children } = await runningStep(slug);
     const half = ORCHESTRATE_RUN_CHILDREN_MAX / 2 + 10;
+    await seedWorkItems(
+      slug,
+      Array.from({ length: half }, (_, i) => 1 + i),
+    );
+    await seedWorkItems(
+      slug,
+      Array.from({ length: half }, (_, i) => 1000 + i),
+    );
+    const { children } = await runningStep(slug);
     const answers = await Promise.all([
       children({ role: 'dev', items: Array.from({ length: half }, (_, i) => 1 + i) }),
       children({ role: 'dev', items: Array.from({ length: half }, (_, i) => 1000 + i) }),
@@ -542,9 +563,160 @@ describe('POST …/jobs/:id/children', () => {
   });
 });
 
+// #1567: a child is accepted only for an approved item: new work for an open approved item, rework for an item in
+// progress with the pull request linked to it; `main` takes the hotfix prefix only and `stage` the fix prefix only.
+describe('POST …/jobs/:id/children: the items and the base', () => {
+  it.each<[string, WorkItemSeed, Record<string, unknown>]>([
+    ['new work for an approved item', {}, {}],
+    ['an approved item with its linked pull request', { prs: [40] }, { pr: 40 }],
+    [
+      'rework of an item in progress with its linked pull request',
+      { status: 'in-progress', prs: [40] },
+      { base: 'stage', branchPrefix: 'fix', pr: 40 },
+    ],
+    ['a hotfix of an approved item on main', {}, { base: 'main', branchPrefix: 'hotfix' }],
+  ])('accepts %s', async (_, seed, body) => {
+    const { slug } = await seedTrackerProject();
+    await seedWorkItems(slug, [5], seed);
+    const { children } = await runningStep(slug);
+    const response = await children({ role: 'dev', items: [5], ...body });
+    expect(response.status).toBe(201);
+    expect(await rowsOf(slug, 'task')).toHaveLength(1);
+  });
+
+  it.each<[string, WorkItemSeed, Record<string, unknown>, string, string]>([
+    ['a proposed item', { status: 'proposed' }, {}, 'status', 'proposed'],
+    ['an item in qa', { status: 'qa', prs: [40] }, { pr: 40 }, 'status', 'qa'],
+    ['a blocked item', { status: 'blocked' }, {}, 'status', 'blocked'],
+    ['a done item', { status: 'done' }, {}, 'closed', 'done'],
+    ['an approved item closed as not planned', { closed: true }, {}, 'closed', 'approved'],
+    ['an approved item that waits for the owner', { labels: ['needs:owner'] }, {}, 'needs-owner', 'approved'],
+    [
+      'an item in progress without its pull request',
+      { status: 'in-progress', prs: [40] },
+      {},
+      'rework-without-pr',
+      'in-progress',
+    ],
+  ])(
+    'refuses %s with 409 child-item-not-approved, writing nothing',
+    async (_, seed, body, reason, status) => {
+      const { slug } = await seedTrackerProject();
+      await seedWorkItems(slug, [5], seed);
+      const { children } = await runningStep(slug);
+      const response = await children({ role: 'dev', items: [5], ...body });
+      expect(response.status).toBe(409);
+      // The item by number and enums only, never its text.
+      expect(await response.json()).toEqual({
+        type: expect.stringMatching(/\/child-item-not-approved$/) as unknown,
+        title: 'Conflict',
+        status: 409,
+        instance: expect.any(String) as unknown,
+        detail:
+          'Item 5 is not approved for work: a child takes an open approved item, or an item in progress with its linked pull request',
+        item: 5,
+        reason,
+        itemStatus: status,
+      });
+      expect(await rowsOf(slug, 'task')).toHaveLength(0);
+    },
+  );
+
+  it('refuses an item the project does not have with 422 child-item-unknown, writing nothing', async () => {
+    const { slug } = await seedTrackerProject();
+    const other = await seedTrackerProject();
+    await seedWorkItems(other.slug, [5]);
+    const { children } = await runningStep(slug);
+    const response = await children({ role: 'dev', items: [5] });
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({
+      type: expect.stringMatching(/\/child-item-unknown$/) as unknown,
+      field: 'items',
+      item: 5,
+    });
+    expect(await rowsOf(slug, 'task')).toHaveLength(0);
+  });
+
+  it.each<[string, WorkItemSeed]>([
+    ['an approved item', { prs: [41] }],
+    ['an item in progress', { status: 'in-progress', prs: [41] }],
+  ])('refuses a pull request not linked to %s with 409 child-pr-not-linked', async (_, seed) => {
+    const { slug } = await seedTrackerProject();
+    await seedWorkItems(slug, [5], seed);
+    const { children } = await runningStep(slug);
+    const response = await children({ role: 'dev', items: [5], pr: 40 });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      type: expect.stringMatching(/\/child-pr-not-linked$/) as unknown,
+      detail: 'Pull request 40 is not linked to item 5',
+      item: 5,
+      pr: 40,
+    });
+    expect(await rowsOf(slug, 'task')).toHaveLength(0);
+  });
+
+  it('refuses the whole request for one refused item, naming the first in request order', async () => {
+    const { slug } = await seedTrackerProject();
+    await seedWorkItems(slug, [1, 2]);
+    await seedWorkItems(slug, [3], { status: 'proposed' });
+    await seedWorkItems(slug, [4], { status: 'blocked' });
+    const { children } = await runningStep(slug);
+    const response = await children({ role: 'dev', items: [1, 3, 2, 4] });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ item: 3, reason: 'status', itemStatus: 'proposed' });
+    expect(await rowsOf(slug, 'task')).toHaveLength(0);
+    expect((await children({ role: 'dev', items: [1, 2] })).status).toBe(201);
+  });
+
+  it('asks every item of a request with a pull request to be linked to it', async () => {
+    const { slug } = await seedTrackerProject();
+    await seedWorkItems(slug, [1, 2], { status: 'in-progress', prs: [40] });
+    await seedWorkItems(slug, [3], { status: 'in-progress', prs: [41] });
+    const { children } = await runningStep(slug);
+    const refused = await children({ role: 'dev', items: [1, 3, 2], pr: 40 });
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({ item: 3, pr: 40 });
+    expect(await rowsOf(slug, 'task')).toHaveLength(0);
+    expect((await children({ role: 'dev', items: [1, 2], pr: 40 })).status).toBe(201);
+  });
+
+  it.each([
+    ['main', 'feature'],
+    ['main', 'fix'],
+    ['stage', 'feature'],
+    ['stage', 'hotfix'],
+  ])(
+    'refuses base %s with prefix %s with 422 child-base-prefix, writing nothing',
+    async (base, branchPrefix) => {
+      const { slug } = await seedTrackerProject();
+      await seedWorkItems(slug, [5]);
+      const { children } = await runningStep(slug);
+      const response = await children({ role: 'dev', items: [5], base, branchPrefix });
+      expect(response.status).toBe(422);
+      expect(await response.json()).toMatchObject({
+        type: expect.stringMatching(/\/child-base-prefix$/) as unknown,
+        field: 'base',
+        base,
+        branchPrefix,
+      });
+      expect(await rowsOf(slug, 'task')).toHaveLength(0);
+    },
+  );
+
+  it('judges no item rows on a project still on GitHub Issues, where items are issues; the base still', async () => {
+    const slug = await seedGitHubProject();
+    const { children } = await runningStep(slug);
+    expect((await children({ role: 'dev', items: [5] })).status).toBe(201);
+    const response = await children({ role: 'dev', items: [6], base: 'main', branchPrefix: 'feature' });
+    expect(response.status).toBe(422);
+    expect(await slugOf(response)).toBe('child-base-prefix');
+  });
+});
+
 describe('GET …/jobs/:id/children', () => {
   it('lists a job’s children oldest first, by state, for the owner and the job', async () => {
     const { slug } = await seedTrackerProject();
+    await seedWorkItems(slug, [1, 2]);
     const { stepId, children, asStep } = await runningStep(slug);
     const created = (await (await children({ role: 'dev', items: [1, 2] })).json()) as ChildJobListDto;
     const asOwner = await send('GET', `${P}/${slug}/jobs/${stepId}/children`);
@@ -568,6 +740,7 @@ describe('GET …/jobs/:id/children', () => {
 describe('POST …/jobs/:id/cancel', () => {
   it('cancels a claimed job and its queued children; the job’s token is dead at once', async () => {
     const { slug } = await seedTrackerProject();
+    await seedWorkItems(slug, [1, 2]);
     const { stepId, children, asStep } = await runningStep(slug);
     const created = (await (await children({ role: 'dev', items: [1] })).json()) as ChildJobListDto;
     const response = await send('POST', `${P}/${slug}/jobs/${stepId}/cancel`, {});
@@ -629,6 +802,7 @@ describe('POST …/jobs/:id/cancel', () => {
 describe('the wake on finish', () => {
   it('queues exactly one next step once the step and every child have finished', async () => {
     const { slug } = await seedTrackerProject();
+    await seedWorkItems(slug, [1, 2]);
     const { runner, stepId, children } = await runningStep(slug);
     expect((await children({ role: 'dev', items: [1, 2] })).status).toBe(201);
     expect((await finish(runner, stepId, 'children')).status).toBe(200);
@@ -655,6 +829,7 @@ describe('the wake on finish', () => {
 
   it('queues one step when two children finish at once (the dedupe index)', async () => {
     const { slug } = await seedTrackerProject();
+    await seedWorkItems(slug, [1, 2]);
     const { runner, stepId, children } = await runningStep(slug);
     expect((await children({ role: 'dev', items: [1, 2] })).status).toBe(201);
     expect((await finish(runner, stepId, 'children')).status).toBe(200);

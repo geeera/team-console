@@ -151,7 +151,7 @@ and the release files are root's alone. L3 checks 5–7 need a running job: see 
 
 An already enrolled Mac (the owner's «Mac»): `sudo … setup --only toolchain,credential,service,check`.
 
-**Runner check (#1059).** Every claim declares `checks: ["smoke"]`; a «Проверить» on the console is picked up by the next poll (never beside a job) and runs `toolchain.claude --version` through the backend in a fresh sandbox (`container`: no mount, `--network none`) with only `PATH`, `HOME`, `TMPDIR`, `DISABLE_AUTOUPDATER=1` and `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, 30 s at most; the credential is checked for presence only and never reaches the process, and only the version or a reason code is sent back. `logs/runner.log` shows `check <id> smoke: passed (claude 2.x.y, 840 ms)` or `failed (<reason>, …)` with the cause on the line before; the console's fix lines for a Mac (`setup --only credential,check`, `setup --only toolchain,check`) need no `--url`.
+**Runner check (#1059).** Every claim declares `checks: ["smoke"]`; a «Проверить» on the console is picked up by the next poll (never beside a job) and runs `toolchain.claude --version` through the backend in a fresh sandbox (`container`: no mount, `--network none`) with only `PATH`, `HOME`, `TMPDIR`, `DISABLE_AUTOUPDATER=1` and `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, 30 s at most; the credential is checked for presence only and never reaches the process, and only the version or a reason code is sent back. `logs/runner.log` shows `check <id> smoke: passed (claude 2.x.y, 840 ms)` or `failed (<reason>, …)` with the cause on the line before. Before Claude Code runs, the check makes an empty bare repository with the host's `git` (the runner's own `PATH`) and judges its config as a job's mirror is judged (#1613); a git whose config every job would be refused on fails the check as `host-not-ready`, and the log line before names the refused keys and their scope; the console's fix lines for a Mac (`setup --only credential,check`, `setup --only toolchain,check`) need no `--url`.
 
 **First install from the console (#634 PR 5).** When the environment names a release that ships node, Add runner
 offers one line per processor (Apple silicon `darwin-arm64`, Intel `darwin-x64`). It downloads the release from
@@ -598,7 +598,8 @@ prompt caching) and the managed settings still apply. Every other kind starts wi
 that user's `~/.claude/settings.json` refuses its Bash commands ("This command requires approval").
 
 **Git config allow-list (#645, #694).** Besides planted hooks, the runner refuses a mirror or clone that has an
-`objects/info/alternates` file, or whose effective config (every scope except `system`, read with the job's `HOME`)
+`objects/info/alternates` file, or whose effective config (read with the job's `HOME` and without the host's own
+file, `GIT_CONFIG_NOSYSTEM=1`, so every scope listed is judged, #1613)
 holds any key outside what the runner's own git commands write: `core.repositoryformatversion`, `core.bare`,
 `core.filemode`, `core.logallrefupdates`, `core.ignorecase`, `core.precomposeunicode`, `core.symlinks`,
 `extensions.objectFormat`, `extensions.refStorage`, `remote.origin.{url,fetch,mirror,tagOpt}` and

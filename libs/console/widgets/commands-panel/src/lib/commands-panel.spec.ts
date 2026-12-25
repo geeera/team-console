@@ -417,6 +417,55 @@ describe('CommandsPanel', () => {
     expect(commands.pause).not.toHaveBeenCalled();
   });
 
+  it('#1614: a jobs pause on GitHub’s tracker is said, and Resume works without the GitHub connection', async () => {
+    const pausedAt = new Date().toISOString();
+    const { fixture, root } = await render(
+      status({
+        state: 'paused-by-team',
+        pausedAt,
+        ownerConnected: false,
+        pauses: [{ source: 'console', state: 'paused-by-team', pausedAt }],
+      }),
+    );
+    expect(text(root.querySelector('[data-testid="team-state"]'))).toBe(
+      'Остановилась сама: три прогона подряд упали',
+    );
+    const resume = root.querySelector('[data-testid="team-command"]') as HTMLButtonElement;
+    expect(resume.getAttribute('aria-disabled')).toBeNull();
+    resume.click();
+    await fixture.whenStable();
+    expect(commands.resume).toHaveBeenCalledTimes(1);
+
+    const banner = root.querySelector('[data-testid="banner-resume"]') as HTMLButtonElement;
+    expect(banner.getAttribute('aria-disabled')).toBeNull();
+    banner.click();
+    await fixture.whenStable();
+    expect(commands.resume).toHaveBeenCalledTimes(2);
+  });
+
+  it('#1614: a run-log pause and a jobs pause are both said, and lifting the run log’s needs GitHub', async () => {
+    const pausedAt = new Date().toISOString();
+    const { root } = await render(
+      status({
+        state: 'paused-by-team',
+        pausedAt,
+        ownerConnected: false,
+        pauses: [
+          { source: 'console', state: 'paused-by-team', pausedAt },
+          { source: 'run-log', state: 'paused-by-owner', pausedAt },
+        ],
+      }),
+    );
+    const state = text(root.querySelector('[data-testid="team-state"]'));
+    expect(state).toContain('Остановилась сама: три прогона подряд упали. На паузе по вашей просьбе с');
+    const banner = text(root.querySelector('[data-testid="paused-banner"]'));
+    expect(banner).toContain('команда остановилась сама');
+    expect(banner).toContain('на паузе с');
+    for (const id of ['team-command', 'banner-resume']) {
+      expect(root.querySelector(`[data-testid="${id}"]`)?.getAttribute('aria-disabled')).toBe('true');
+    }
+  });
+
   it('offline: every command is off and says so', async () => {
     const { fixture, root } = await render(status());
     online.set(false);

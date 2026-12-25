@@ -78,7 +78,9 @@ export class TeamStatusStore {
   applyState(state: TeamState, pausedAt: string | null): void {
     const status = this.status();
     if (status !== null) {
-      this.status.set({ ...status, state, pausedAt: state === 'paused-by-owner' ? pausedAt : null });
+      // The old `pauses` no longer hold; the read that follows brings the new ones.
+      const { pauses: _stale, ...rest } = status;
+      this.status.set({ ...rest, state, pausedAt: state === 'paused-by-owner' ? pausedAt : null });
     }
   }
 
