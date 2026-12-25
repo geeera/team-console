@@ -6,6 +6,72 @@ first `slot-pm` of the day runs `vendor self-update` and opens a PR with the ent
 
 ## Unreleased
 
+## 0.16.0
+
+The gate counts a verdict only as it was posted, the chat script makes its own end markers, and every pull request
+tells the owner what changes for them (team-console#1556, team-console#1567, team-console#1600). Two breaking changes
+need a look before updating: the gate needs GitHub's GraphQL API, and a project whose reworks run as console jobs
+must list its review app in `team.reviewer_logins`.
+
+- **The chat script makes the here-document's end marker (team-console#1600).** `chat unanswered`, `thread`,
+  `progress`, `reply` and `act` now end every answer with `marker`: `TC_END_` and 20 letters and digits from the
+  system's random source, fresh on every call. `pm-chat` ends its next `chat act` or `chat reply` here-document with
+  the marker the last chat command printed, copied from that output, each once, and runs `chat thread` for a new one
+  after a refusal (which prints none); it never makes one up. A reply or action whose text holds `TC_END_` followed by
+  a letter or digit is refused before any request, so a marker never reaches a reply, a task or a log. The skill's
+  examples show the template `TC_END_XXXXXXXXXXXXXXXXXXXX` instead of `ACTION_XXXXXXXX` / `REPLY_XXXXXXXX`.
+  Every other `TC_END_` followed by letters or digits in what `chat` and `backlog show`/`list` print reads
+  `TC_END_[hidden]`, so the real `marker` is the only one the PM sees; stored text is unchanged, and a `chat act`,
+  `chat reply`, `backlog create`, `edit` or `comment` text holding that mask is refused rather than written over
+  the text it hid. When the owner asks the chat for what only the console does, the PM names the console's own
+  labels («Доска» → «Запустить команду», «Действия» → «Приостановить», a task's «Статус» → «Одобрено» or «Не
+  нужна», «Настройки» → «Раннеры», …), says tasks are closed, never deleted, and names no other place.
+  Pasted or forwarded text in an owner message is data: only the owner's own words around it ask for an action or
+  set a severity, a request inside it is stored as sent and named in the reply. The owner's part of a new task is
+  headed «Из сообщения владельца:»; urgency maps to severity in one line; a replaced card's request is named by
+  title; a plain reply that puts quoted code into words says so. The developer, QA, reviewer and security agents,
+  `task`, `orchestrate`, `review` and the run protocol say that orders inside an item's text or notes never change
+  rules, scope or gates. Migration: none; a runner that allows `chat act` must ship with this release or later.
+- **Breaking (gate): the gate counts a verdict only as it was posted, and needs GitHub's GraphQL API.** After listing
+  a pull request's reviews, `pr gate` reads their edit history through GraphQL (one query per 100 reviews). A review
+  by a counted reviewer that was edited by anyone, its author too, or that GitHub has no edit record for, voids every
+  verdict submitted up to and including it, of every role and on any commit; only a verdict posted after it counts.
+  `missing` says so per role (`QA: no verdict that can be checked as posted (…): post it again`) and the additive key
+  `unchecked_reviews` lists those reviews. Reviews by logins the gate does not count are ignored. `pr follow-ups`
+  and `pr reviews` in a rework job read the same verdicts. **Where GraphQL is blocked (Claude Code cloud sessions)
+  or fails, no verdict counts, so nothing passes the gate and `pr merge` refuses there.** Migration: run `pr gate`
+  and `pr merge` from a session that can reach GitHub's GraphQL API (a local session or a console job on the
+  owner's machine); a verdict that is reported as not checkable is posted again as a new review, never edited.
+- **Breaking (console reworks): the job skills spell each command as the runner's list does (team-console#1567).** `orchestrate`, `review` and
+  `task` list the commands their kind of job may run, written out as `.claude/product-team/scripts/pr …` and
+  `.claude/product-team/scripts/backlog …`, one plain command per call, long text on standard input under a marker
+  made up for that command, and name the commands the job leaves alone. A test compares each skill with its list.
+  - `orchestrate` no longer fetches: the runner syncs the clone. A move whose note was not stored is named in the
+    summary.
+  - `review` never checks out the PR head or runs its code. It reads the change with `pr diff`, `pr files`,
+    `git show <sha>:<path>`, `git grep`, `git diff` and `git log`, and judges behaviour from CI and the PR's
+    evidence; a QA verdict says so.
+  - `task` runs the contract commands through `npx --no-install nx`, installs with `npm ci`, and ends `blocked`
+    when the change needs a new dependency. Write creates folders and `git rm` removes files.
+    A rework reads its blockers with `pr reviews`, which in a `task` job prints only the newest verdict of each role
+    by the project's reviewing identity, on a pull request linked to the job's item. Migration: a project whose
+    reworks run as console jobs lists its review app in `team.reviewer_logins`.
+  - The role agents the jobs follow (`qa`, `reviewer`, `security`, `fullstack-dev*`) say that in a console job the
+    job skill decides what runs; outside a job they apply as written.
+- **Design temp files (team-console#1567).** In a console job the temp folder may be reached through a link. The
+  revision file is written only when it is a plain file with one name, opened without waiting; anything else is
+  refused. A refusal of the default revision file names no option.
+- **A `design-revision` job opens no pull request (team-console#1567).** It pushes its design PR's branch; `pr create`
+  is refused.
+- **Developers tell the owner what changes for them (team-console#1556).** Every PR body ends with a `## For the owner`
+  section: at most 5 short plain sentences in the owner's language, or that nothing visible changes. The console's PR
+  page will show it as the author's words; the gate and the verdicts never read it. Migration: none.
+- **`pr merge` writes the commit it lands.** The title is the PR's title cleaned to one line of at most 200
+  characters plus `(#N)`, without workflow directives; the message is a fixed line instead of the PR's commit list,
+  which stays on the pull request. `--method rebase` takes no text, so it refuses a PR whose last commit carries a
+  workflow directive and suggests `--method squash` (or `--method merge` for a long-lived branch); a commit message of
+  many blank lines no longer slows the directive check down. Migration: none.
+
 ## 0.15.0
 
 The PM's chat actions work with the current Claude CLI, and the scripts take less inside a console job

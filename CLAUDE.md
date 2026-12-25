@@ -234,10 +234,12 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   (`CHAT_COMMANDS` in `apps/runner/src/claude/prompts.ts`; a skill change that needs another command changes that list;
   the CLI judges each part of a pipe on its own, so text from a read-only command in the clone or a here-document under
   any quoted word reaches them, but never a here-document whose body has a `{` then a quote, so `chat act` reads the
-  plugin's plain `name: value` form (0.15.0); the PM makes up each here-document's marker, which no code can check,
-  and the owner's words are stored as sent: `launch-argv.spec.ts` replays the vendored skill's examples, as printed and
-  with a made-up marker, and the fixed-marker attack on the real CLI where one is installed, `prompts.spec.ts` against
-  its model),
+  plugin's plain `name: value` form (0.15.0); since 0.16.0 the `chat` script makes each here-document's marker
+  (`TC_END_` + 20, template `TC_END_XXXXXXXXXXXXXXXXXXXX`), and the owner's words are stored as sent:
+  `launch-argv.spec.ts` replays the vendored skill's examples and the attack with an old and a fresh marker on the real
+  CLI where one is installed, `prompts.spec.ts` against its model; `chat act` alone is withheld unless the copied
+  commit's `MANIFEST.json` says 0.16.0+ and the clone holds that commit's plugin and skill unchanged,
+  `git/plugin-version.ts`, one `chatAct` notice — a version proves nothing, it keeps out an old plugin only),
   no setting source (a user-settings rule would add to the list) and `--tools Bash,Read` as the whole tool set (`dontAsk`
   never refuses a tool that asks for no permission, such as `SendMessage`), and names the skill's file
   in the prompt, since the session loads no project skill. `KindLaunch.commands` is required, so a new kind decides it;
@@ -728,6 +730,9 @@ cache 60 s per project, PR, head and base; `?fresh=1` skips it; a judgement on a
 `GITHUB_GATE_BUDGET`. A job keeps the 409 `tracker-not-cut-over` the plugin relies on. Both trackers add `mergeable`,
 `draft`, `judged_at`, `base_sha`, `missing_codes`/`security_codes` (index for index with the texts) and
 `merge_blockers` (`['off']` until the console merges).
+Plugin 0.16.0's GitHub-era `pr gate` counts a review only after reading its edit history through GraphQL; a console
+job has no GitHub credential, so on `gate_source: github` it counts no verdict and merges nothing (runbook › "The
+GitHub-era gate in a console job"; never fixed by giving a job a token).
 
 Console gate UI (#1106, 2-C S5; UX spec and owner decisions Q1–Q3 (a) on the issue): two reads beside S2's routes in
 `routes/pr-gate.ts`. `GET prs/:number/verdicts` (matrix `ACCOUNT_READ`: no job reads another role's text) answers
