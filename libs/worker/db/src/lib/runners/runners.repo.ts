@@ -18,6 +18,7 @@ import {
 } from '@shared/contracts';
 import { auditEventStatement, auditedWrite, type NewAuditEvent } from '../accounts/audit.repo';
 import { isConstraintError } from '../tracker/constraint-error';
+import { accountNotStoppedSql } from '../team-config/claim-admission';
 import { RunnerLimitsRepo } from './runner-limits.repo';
 import {
   claimPlacementAdmitsSql,
@@ -951,7 +952,7 @@ export class RunnersRepo {
     const row = await this.db
       .prepare(
         `SELECT p.dispatch, (a.suspended_at IS NULL AND p.archived_at IS NULL) AS live,
-           (t.paused_at IS NULL) AS team_running,
+           (t.paused_at IS NULL) AS team_running, ${accountNotStoppedSql('a.id')} AS account_running,
            MAX(CASE
                  WHEN r.id IS NULL THEN 0
                  WHEN r.last_seen_at IS NULL OR (julianday(?2) - julianday(r.last_seen_at)) * 86400.0 > ?3 THEN 1
@@ -976,15 +977,23 @@ export class RunnersRepo {
         RUNNER_POLICY_OFFLINE_DEFAULT_SECONDS,
         needsLocal ? 1 : 0,
       )
-      .first<{ dispatch: string; live: number; team_running: number; level: number }>();
+      .first<{
+        dispatch: string;
+        live: number;
+        team_running: number;
+        account_running: number;
+        level: number;
+      }>();
     if (row === null || row.live !== 1) {
       return { availability: 'none', viaActions: false };
     }
     // A `needs_local` job of an Actions project stays `pull` (#695), so a runner takes it.
     const viaActions = row.dispatch === 'actions' && !needsLocal;
     const availability = viaActions ? 'ready' : (AVAILABILITY_BY_LEVEL[row.level] ?? 'none');
+    // A stopped account (#1559) holds the job as a paused team does; the console's own wording for it comes with its UI.
+    const held = row.team_running !== 1 || row.account_running !== 1;
     return {
-      availability: availability === 'ready' && row.team_running !== 1 ? 'team-paused' : availability,
+      availability: availability === 'ready' && held ? 'team-paused' : availability,
       viaActions,
     };
   }

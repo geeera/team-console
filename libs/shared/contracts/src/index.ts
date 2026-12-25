@@ -11,6 +11,7 @@ export * from './lib/snooze';
 export * from './lib/repo-name';
 export * from './lib/account';
 export * from './lib/account-notice';
+export * from './lib/account-stop';
 export * from './lib/guards.public';
 export * from './lib/runner.public';
 export * from './lib/verdict';
