@@ -33,7 +33,7 @@ describe('ChatMessageRow', () => {
     return { fixture, root: fixture.nativeElement as HTMLElement };
   }
 
-  it('renders the PM reply as sanitised markdown in its bubble, with the avatar and the time', async () => {
+  it('renders the PM reply as sanitised markdown, plain on the page with the name and the time (#1643)', async () => {
     const { root } = await render((host) =>
       host.message.set(
         pmMessageFixture({
@@ -43,9 +43,11 @@ describe('ChatMessageRow', () => {
     );
     const row = root.querySelector('tc-chat-message') as HTMLElement;
     expect(row.getAttribute('data-author')).toBe('pm');
-    expect(row.querySelector('.chat-msg__avatar')?.getAttribute('aria-hidden')).toBe('true');
+    // No avatar, no bubble: the words stand on the page under the name line.
+    expect(row.querySelector('.chat-msg__avatar, .chat-msg__bubble')).toBeNull();
     expect(row.querySelector('.chat-msg__meta b')?.textContent).toBe('PM');
     const body = row.querySelector('[data-testid="chat-body"]') as HTMLElement;
+    expect(body.querySelector('tc-markdown .tc-markdown--reply')).not.toBeNull();
     expect(body.querySelector('strong')?.textContent).toBe('Done.');
     expect(body.querySelector('img')).toBeNull();
     expect(body.querySelector('a[href^="javascript"]')).toBeNull();

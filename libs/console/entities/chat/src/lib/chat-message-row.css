@@ -1,28 +1,14 @@
-/* Paper Desk `.msg` (#17): the PM's letter on the left with its avatar, the owner's bubble on the right. */
+/*
+ * A message of the thread (#17; #1643, design 1618 §Chat): the PM's reply is plain text on the page at the reading
+ * size, no bubble, no serif; the owner's words sit on the sunken colour at the end of the line.
+ */
 :host {
   display: flex;
-  gap: var(--space-3);
   align-items: flex-start;
 }
 
 :host(.tc-chat-message--owner) {
   justify-content: flex-end;
-}
-
-.chat-msg__avatar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: var(--avatar-size);
-  height: var(--avatar-size);
-  border: var(--border-w) solid var(--border-strong);
-  border-radius: var(--r-round);
-  color: var(--text-2);
-  font-family: var(--font-display);
-  font-size: var(--fs-2xs);
-  font-style: italic;
-  font-weight: var(--fw-semibold);
 }
 
 .chat-msg__body {
@@ -32,7 +18,7 @@
 
 :host(.tc-chat-message--owner) .chat-msg__body {
   flex: 0 1 auto;
-  max-width: 82%;
+  max-width: 88%;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -56,27 +42,25 @@
   margin: var(--space-1) var(--space-1) 0;
 }
 
-.chat-msg__bubble {
+.chat-msg__text {
   margin: 0;
   overflow-wrap: anywhere;
 }
 
-/* The PM writes like a letter: the display face, the reading leading, full ink. The prose is rendered unencapsulated
-   by `tc-markdown`, hence the pierce (the kit's pattern for projected parts). */
-:host(.tc-chat-message--pm) .chat-msg__bubble ::ng-deep .tc-markdown {
+/* The PM's prose is rendered unencapsulated by `tc-markdown`, hence the pierce (the kit's pattern for projected parts). */
+:host(.tc-chat-message--pm) .chat-msg__text ::ng-deep .tc-markdown {
   color: var(--text);
-  font-family: var(--font-display);
   font-size: var(--fs-md);
   line-height: var(--lh-prose);
 }
 
-:host(.tc-chat-message--owner) .chat-msg__bubble {
+:host(.tc-chat-message--owner) .chat-msg__text {
   padding: var(--space-2) var(--space-4);
-  border-radius: var(--r-lg);
-  background: var(--owner-bubble);
-  color: var(--owner-text);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+  color: var(--text);
   font-size: var(--fs-md);
-  line-height: var(--lh-snug);
+  line-height: var(--lh-body);
   white-space: pre-wrap;
 }
 
@@ -90,7 +74,7 @@
   margin-inline-start: var(--space-1);
 }
 
-/* #1553 slice 3: why a command word ran nothing, under the owner's bubble. */
+/* #1553 slice 3: why a command word ran nothing, under the owner's words. */
 .chat-msg__refusal {
   display: flex;
   gap: var(--space-2);

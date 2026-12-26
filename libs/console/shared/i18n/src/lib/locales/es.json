@@ -242,7 +242,22 @@
         "account-stopped": "Todo el trabajo de la cuenta está detenido. Solo la consola puede reanudarlo; después inicie el equipo."
       }
     },
-    "pluginUpdate": "Por ahora el PM solo puede responder: el plugin del equipo en este proyecto está desactualizado, así que la consola no deja que el PM cambie nada desde el chat. Actualice el plugin del equipo para recuperar las acciones del chat."
+    "pluginUpdate": "Por ahora el PM solo puede responder: el plugin del equipo en este proyecto está desactualizado, así que la consola no deja que el PM cambie nada desde el chat. Actualice el plugin del equipo para recuperar las acciones del chat.",
+    "rail": {
+      "waits": {
+        "title": "Esperan su decisión",
+        "empty": "Nada espera su decisión.",
+        "all": "Todas las preguntas: {{n}}",
+        "failed": "No se pudieron cargar las preguntas."
+      },
+      "work": {
+        "title": "En curso",
+        "empty": "Ahora mismo no hay nada en curso.",
+        "board": "Abrir el tablero",
+        "failed": "No se pudo saber qué está en curso."
+      },
+      "offline": "Sin conexión. Se muestra lo que se cargó antes."
+    }
   },
   "notFound": {
     "projectTitle": "Proyecto no encontrado",
@@ -2204,7 +2219,15 @@
       "refusedHint": "Solo se puede abrir en una pestaña nueva."
     },
     "markdown": {
-      "image": "imagen"
+      "image": "imagen",
+      "showMore": "Mostrar {{n}} más",
+      "showMoreLinks": {
+        "one": "Mostrar {{n}} enlace más",
+        "few": "Mostrar {{n}} enlaces más",
+        "many": "Mostrar {{n}} enlaces más",
+        "other": "Mostrar {{n}} enlaces más"
+      },
+      "table": "Tabla {{n}}"
     },
     "datePicker": {
       "open": "Abrir calendario",

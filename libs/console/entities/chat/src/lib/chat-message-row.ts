@@ -17,11 +17,12 @@ export interface ChatMessageView {
 export type ChatSendState = 'sent' | 'sending' | 'failed';
 
 /**
- * One message of the thread (#17, Paper Desk `.msg--pm` / `.msg--owner`): the PM writes like a letter — avatar,
- * name and time, the body as sanitised markdown in the display font through `<tc-markdown>` (team-authored text, the
- * renderer lazy) — and the owner's reply sits on the right as plain text, interpolated with `dir="auto"`, with its
- * time and a sent / sending / not-sent marker. No raw HTML anywhere: a hostile body is text or sanitised prose. A PM
- * reply's action card is projected under its body, and so is the receipt of the owner's own command word.
+ * One message of the thread (#17; #1643, design 1618 §Chat): the PM's reply is plain text on the page — the name and
+ * time over it, the body as sanitised markdown laid out as a reply through `<tc-markdown reply>` (team-authored
+ * text, the renderer lazy) — and the owner's words sit at the end of the line on the sunken colour as plain text,
+ * interpolated with `dir="auto"`, with their time and a sent / sending / not-sent marker under them. No raw HTML
+ * anywhere: a hostile body is text or sanitised prose. A PM reply's action card is projected under its body, and so is
+ * the receipt of the owner's own command word.
  */
 @Component({
   selector: 'tc-chat-message',

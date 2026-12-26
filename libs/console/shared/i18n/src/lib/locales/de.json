@@ -242,7 +242,22 @@
         "account-stopped": "Die gesamte Arbeit des Kontos ist gestoppt. Nur die Konsole kann sie fortsetzen; starten Sie das Team danach."
       }
     },
-    "pluginUpdate": "Der PM kann gerade nur antworten: Das Team-Plugin in diesem Projekt ist veraltet, daher lässt die Konsole den PM aus dem Chat nichts ändern. Aktualisieren Sie das Team-Plugin, dann gibt es die Chat-Aktionen wieder."
+    "pluginUpdate": "Der PM kann gerade nur antworten: Das Team-Plugin in diesem Projekt ist veraltet, daher lässt die Konsole den PM aus dem Chat nichts ändern. Aktualisieren Sie das Team-Plugin, dann gibt es die Chat-Aktionen wieder.",
+    "rail": {
+      "waits": {
+        "title": "Warten auf Ihre Entscheidung",
+        "empty": "Nichts wartet auf Ihre Entscheidung.",
+        "all": "Alle Fragen: {{n}}",
+        "failed": "Die Fragen konnten nicht geladen werden."
+      },
+      "work": {
+        "title": "In Arbeit",
+        "empty": "Gerade ist nichts in Arbeit.",
+        "board": "Board öffnen",
+        "failed": "Es ließ sich nicht feststellen, was in Arbeit ist."
+      },
+      "offline": "Offline. Angezeigt wird, was zuvor geladen wurde."
+    }
   },
   "notFound": {
     "projectTitle": "Projekt nicht gefunden",
@@ -2204,7 +2219,15 @@
       "refusedHint": "Sie lässt sich nur in einem neuen Tab öffnen."
     },
     "markdown": {
-      "image": "Bild"
+      "image": "Bild",
+      "showMore": "{{n}} weitere anzeigen",
+      "showMoreLinks": {
+        "one": "{{n}} weiteren Link anzeigen",
+        "few": "{{n}} weitere Links anzeigen",
+        "many": "{{n}} weitere Links anzeigen",
+        "other": "{{n}} weitere Links anzeigen"
+      },
+      "table": "Tabelle {{n}}"
     },
     "datePicker": {
       "open": "Kalender öffnen",

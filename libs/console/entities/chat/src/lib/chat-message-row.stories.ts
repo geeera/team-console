@@ -25,8 +25,64 @@ const meta: Meta<Args> = {
 export default meta;
 type Story = StoryObj<Args>;
 
-/** The PM's letter: avatar, name and time, the body as markdown in the display face (#17, Paper Desk). */
+/** The PM's reply: name and time, the body as plain prose on the page, no bubble (#1643, design 1618). */
 export const Pm: Story = {};
+
+/** A reply with a heading at the reading size — never a page title — and a short list. */
+export const PmHeading: Story = {
+  args: {
+    message: pmMessageFixture({
+      body: [
+        '### What changed since yesterday',
+        '',
+        'The board folders are done and the runner card is in review.',
+        '',
+        '- #88 waits for QA',
+        '- #91 needs your go on the design',
+      ].join('\n'),
+    }),
+  },
+};
+
+/** Nine links with descriptions: five rows and «Показать ещё 4», a real button that opens the rest. */
+export const PmNineLinks: Story = {
+  args: {
+    message: pmMessageFixture({
+      body: [
+        'Where I read about it:',
+        '',
+        ...Array.from(
+          { length: 9 },
+          (_, i) =>
+            `- [Source ${String(i + 1)}](https://example.org/notes/${String(i + 1)}) — what the page says, in one line`,
+        ),
+      ].join('\n'),
+    }),
+  },
+};
+
+/** A table scrolls in its own named box; code wraps on the phone instead of pushing the page sideways. */
+export const PmTableAndCode: Story = {
+  args: {
+    message: pmMessageFixture({
+      body: [
+        'The runs of the week:',
+        '',
+        '| Day | Runs | Finished | Failed | Longest step | Runner | Notes on what happened that day |',
+        '| --- | ---: | -------: | -----: | -----------: | ------ | ------------------------------- |',
+        '| Monday | 4 | 4 | 0 | 12 min | mac-mini | Sprint start |',
+        '| Tuesday | 6 | 5 | 1 | 31 min | mac-mini | One lost lease |',
+        '| Wednesday | 3 | 3 | 0 | 9 min | actions | — |',
+        '',
+        'The command that reproduces it:',
+        '',
+        '```',
+        'npx nx run-many -t lint test build -p console,api --parallel=1 --output-style=static --skip-nx-cache',
+        '```',
+      ].join('\n'),
+    }),
+  },
+};
 
 /** A long reply with headings, a list and a link — the renderer's allow-list at work. */
 export const PmLongMarkdown: Story = {
@@ -49,12 +105,12 @@ export const PmLongMarkdown: Story = {
   },
 };
 
-/** The owner's bubble on the right, plain text. */
+/** The owner's words at the end of the line on the sunken colour, plain text. */
 export const Owner: Story = {
   args: { message: ownerMessageFixture() },
 };
 
-/** Right-to-left text keeps its direction inside the bubble (`dir="auto"`). */
+/** Right-to-left text keeps its direction (`dir="auto"`). */
 export const OwnerRtl: Story = {
   args: { message: ownerMessageFixture({ body: 'מה חדש בספרינט? #91' }) },
 };

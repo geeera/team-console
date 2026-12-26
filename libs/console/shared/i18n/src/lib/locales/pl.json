@@ -242,7 +242,22 @@
         "account-stopped": "Cała praca konta jest zatrzymana. Wznowić ją może tylko konsola; potem uruchom zespół."
       }
     },
-    "pluginUpdate": "PM może teraz tylko odpowiadać: wtyczka zespołu w tym projekcie jest nieaktualna, więc konsola nie pozwala PM niczego zmieniać z czatu. Zaktualizuj wtyczkę zespołu, aby przywrócić działania z czatu."
+    "pluginUpdate": "PM może teraz tylko odpowiadać: wtyczka zespołu w tym projekcie jest nieaktualna, więc konsola nie pozwala PM niczego zmieniać z czatu. Zaktualizuj wtyczkę zespołu, aby przywrócić działania z czatu.",
+    "rail": {
+      "waits": {
+        "title": "Czekają na Twoją decyzję",
+        "empty": "Nic nie czeka na Twoją decyzję.",
+        "all": "Wszystkie pytania: {{n}}",
+        "failed": "Nie udało się wczytać pytań."
+      },
+      "work": {
+        "title": "W toku",
+        "empty": "Teraz nic nie jest w toku.",
+        "board": "Otwórz tablicę",
+        "failed": "Nie udało się sprawdzić, co jest w toku."
+      },
+      "offline": "Brak sieci. Pokazano to, co wczytało się wcześniej."
+    }
   },
   "notFound": {
     "projectTitle": "Nie znaleziono projektu",
@@ -2204,7 +2219,15 @@
       "refusedHint": "Można ją otworzyć tylko w nowej karcie."
     },
     "markdown": {
-      "image": "obraz"
+      "image": "obraz",
+      "showMore": "Pokaż jeszcze {{n}}",
+      "showMoreLinks": {
+        "one": "Pokaż jeszcze {{n}} link",
+        "few": "Pokaż jeszcze {{n}} linki",
+        "many": "Pokaż jeszcze {{n}} linków",
+        "other": "Pokaż jeszcze {{n}} linku"
+      },
+      "table": "Tabela {{n}}"
     },
     "datePicker": {
       "open": "Otwórz kalendarz",

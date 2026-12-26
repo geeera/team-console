@@ -1,21 +1,21 @@
 <!-- One projection slot for both kinds of row: a card under a PM reply, a command's receipt under the owner's. -->
 <ng-template #projected><ng-content /></ng-template>
 @if (isPm()) {
-<span class="chat-msg__avatar" aria-hidden="true">{{ 'item.who.pm' | transloco }}</span>
 <div class="chat-msg__body">
   <p class="chat-msg__meta">
     <b>{{ 'item.who.pm' | transloco }}</b>
     <time [attr.datetime]="message().createdAt">{{ message().createdAt | localTime }}</time>
   </p>
-  <div class="chat-msg__bubble" data-testid="chat-body">
-    <tc-markdown [text]="message().body" />
+  <!-- #1643: the PM's words are plain text on the page, laid out as a reply (link rows, boxed tables). -->
+  <div class="chat-msg__text" data-testid="chat-body">
+    <tc-markdown reply [text]="message().body" />
   </div>
   <!-- The action card this reply carries (#1553), under the reply it belongs to. -->
   <ng-container [ngTemplateOutlet]="projected" />
 </div>
 } @else {
 <div class="chat-msg__body">
-  <p class="chat-msg__bubble" dir="auto" data-testid="chat-body">{{ message().body }}</p>
+  <p class="chat-msg__text" dir="auto" data-testid="chat-body">{{ message().body }}</p>
   <p class="chat-msg__meta">
     <span class="tc-sr-only">{{ 'chat.you' | transloco }}</span>
     <time [attr.datetime]="message().createdAt">{{ message().createdAt | localTime }}</time>

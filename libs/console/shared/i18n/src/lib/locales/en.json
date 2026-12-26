@@ -242,7 +242,22 @@
         "account-stopped": "All work of the account is stopped. Only the console can resume it; start the team after that."
       }
     },
-    "pluginUpdate": "The PM can only answer for now: the team’s plugin in this project is out of date, so the console lets the PM change nothing from the chat. Update the team’s plugin to bring the chat’s actions back."
+    "pluginUpdate": "The PM can only answer for now: the team’s plugin in this project is out of date, so the console lets the PM change nothing from the chat. Update the team’s plugin to bring the chat’s actions back.",
+    "rail": {
+      "waits": {
+        "title": "Waiting for your decision",
+        "empty": "Nothing is waiting for your decision.",
+        "all": "All questions: {{n}}",
+        "failed": "The questions could not be loaded."
+      },
+      "work": {
+        "title": "In progress",
+        "empty": "Nothing is in progress right now.",
+        "board": "Open the board",
+        "failed": "Could not find out what is in progress."
+      },
+      "offline": "Offline. Showing what loaded earlier."
+    }
   },
   "notFound": {
     "projectTitle": "Project not found",
@@ -2204,7 +2219,15 @@
       "refusedHint": "It can only be opened in a new tab."
     },
     "markdown": {
-      "image": "image"
+      "image": "image",
+      "showMore": "Show {{n}} more",
+      "showMoreLinks": {
+        "one": "Show {{n}} more link",
+        "few": "Show {{n}} more links",
+        "many": "Show {{n}} more links",
+        "other": "Show {{n}} more links"
+      },
+      "table": "Table {{n}}"
     },
     "datePicker": {
       "open": "Open calendar",
