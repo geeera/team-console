@@ -103,11 +103,11 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "::notice title=Nx scope::nx ${mode} (${why}; base ${NX_BASE}, head ${NX_HEAD})"
 
-  # #992: the work of `lint-test-build`, as three jobs side by side. `static` runs lint, typecheck-spec, build
-  # and the migrations (~6 min of the 19m24s run above); `test-1` and `test-2` each run half of the `test`
-  # target (~6 min each), split by tools/ci/shard-projects.mjs. Each job pays its own checkout + `npm ci`
-  # (~1-2 min), so the slowest run-many now lands around 8 min, and the timeout comes DOWN from 20 to 15: a hung
-  # job is cut sooner, and 15 still leaves the worst case measured so far roughly half unused.
+  # #992: the work of `lint-test-build`, as jobs side by side. `static` runs lint, typecheck-spec, build and the
+  # migrations; the `test-*` jobs each run one part of the `test` target, split by tools/ci/shard-projects.mjs.
+  # Each job pays its own checkout + `npm ci` (~1-2 min). The target for a test shard is 10 minutes or less in a
+  # full run, so that a slow machine still ends inside the 15; two shards had grown to 12-14 (#1663). Past the
+  # target, add a shard or level the weights rather than raise the timeout.
   # Sharded, not cached (owner direction on #992 was "shard or cache"): an Nx cache restored from dev would
   # answer exactly the runs this was slow for with cache hits. Run-many exists for changes Nx cannot see in a
   # project's inputs (this workflow, the composite action, tools/ci/, #983) — to Nx nothing changed, so every
@@ -124,10 +124,13 @@ jobs:
             kind: static
           - name: test-1
             kind: test
-            shard: '1/2'
+            shard: '1/3'
           - name: test-2
             kind: test
-            shard: '2/2'
+            shard: '2/3'
+          - name: test-3
+            kind: test
+            shard: '3/3'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -178,9 +181,10 @@ jobs:
       # #71: workspace-checks specs read other projects' files (wrangler.jsonc, env.ts, worker-db) and root files
       # (Dockerfile, .product-team/) at runtime. Its implicitDependencies ["*"] make any project change affect it,
       # but a file no project owns affects nothing, so `--always` puts it in the list whatever the scope.
-      # The weights level the two shards. The unit is one ordinary project (~7 s of the step in run
-      # 45598018931, where runner took ~100 s, api ~90 s, workspace-checks ~35 s, console ~30 s, hooks ~25 s);
-      # every project without a weight counts 1. A stale or missing weight changes the balance, never the cover;
+      # The weights level the shards. The unit is one ordinary project (~7 s of the step). Nx starts runner and
+      # api last, nothing being built on them, so each runs alone at the end of its shard for its whole length:
+      # ~230-260 s and ~260-310 s in runs 51884458736 and 51893099378 (#1663). When a shard nears 10 minutes,
+      # measure them again; every project without a weight counts 1. A stale or missing weight changes the balance, never the cover;
       # ci-scope.spec.ts fails on a weight whose project is gone or has no `test` target (#999).
       # #999, when a shard may be empty: only in an affected run, where a change can leave a shard (or, without
       # `--always`, the whole run) nothing to test. A full run always has tests, so there an empty list from
@@ -190,7 +194,7 @@ jobs:
         if: matrix.kind == 'test'
         env:
           SHARD: ${{ matrix.shard }}
-          TEST_WEIGHTS: runner=14,api=13,workspace-checks=5,console=4,hooks=4
+          TEST_WEIGHTS: runner=35,api=41,workspace-checks=5,console=4,hooks=4
         run: |
           set -euo pipefail
           if [ "${NX_MODE}" = "affected" ]; then

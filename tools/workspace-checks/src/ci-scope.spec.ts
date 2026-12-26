@@ -1,7 +1,8 @@
 import { createProjectGraphAsync, workspaceRoot } from '@nx/devkit';
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 import { parse } from 'yaml';
 import { reachableFrom } from './support/import-graph';
 
@@ -1032,13 +1033,13 @@ describe('ci.yml scope decisions', () => {
       // stack — `--list` never reaches globalSetup): cheap enough to run here instead of only finding out from
       // a lopsided CI run. An even split despite non-even weights means a @playwright/test bump silently
       // stopped reading PWTEST_SHARD_WEIGHTS; recheck the source above whenever that happens.
-      it('skews the desktop project away from an even split, the way its weights imply', () => {
+      it('skews the desktop project away from an even split, the way its weights imply', async () => {
         const rows = rowsByProject.get('desktop') ?? [];
         const weights = rows[0]?.['weights'] ?? '';
         expect(weights).not.toBe('');
         const total = rows.length;
-        const countOf = (shard: string, shardWeights: string): number => {
-          const output = execFileSync(
+        const countOf = async (shard: string, shardWeights: string): Promise<number> => {
+          const { stdout } = await promisify(execFile)(
             process.execPath,
             [
               join(workspaceRoot, 'node_modules/playwright/cli.js'),
@@ -1053,20 +1054,24 @@ describe('ci.yml scope decisions', () => {
             {
               cwd: workspaceRoot,
               env: { ...process.env, PWTEST_SHARD_WEIGHTS: shardWeights, E2E_PORT_BASE: '10900' },
-              stdio: 'pipe',
+              // The listing is one JSON document, well past the 1 MiB default as the suite grows.
+              maxBuffer: 64 * 1024 * 1024,
             },
-          ).toString('utf8');
-          return (JSON.parse(output) as { stats: { skipped: number } }).stats.skipped;
+          );
+          return (JSON.parse(stdout) as { stats: { skipped: number } }).stats.skipped;
         };
         const lastShard = `${total}/${total}`;
-        const weightedLast = countOf(lastShard, weights);
-        const evenLast = countOf(lastShard, '');
-        const weightedFirst = countOf(`1/${total}`, weights);
+        // At once: one after another they passed this test's time limit on a busy CI machine (#1663).
+        const [weightedLast, evenLast, weightedFirst] = await Promise.all([
+          countOf(lastShard, weights),
+          countOf(lastShard, ''),
+          countOf(`1/${total}`, weights),
+        ]);
         expect(weightedLast, 'the weighted last shard against an even split').toBeLessThan(evenLast);
         expect(weightedLast, 'the weighted last shard against the weighted first shard').toBeLessThan(
           weightedFirst,
         );
-      }, 30_000);
+      });
     });
   });
 
