@@ -151,12 +151,13 @@ let nextFieldId = 0;
       @if (items.length > 0) {
         <ul class="tc-confirm__items">
           @for (item of items; track $index) {
-            <li>
-              @if (item.lead) {
-                <b>{{ item.lead }}</b>
-              }
-              {{ item.text }}
-            </li>
+            @if (item.lead) {
+              <li>
+                <b>{{ item.lead }}</b> {{ item.text }}
+              </li>
+            } @else {
+              <li>{{ item.text }}</li>
+            }
           }
         </ul>
       }
