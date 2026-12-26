@@ -137,6 +137,13 @@ async function resumeAccount(c: Context, push: NoticePushOptions): Promise<Respo
         detail: 'The work was stopped again since; read the new stop before resuming',
       });
     case 'already-resumed':
+      // Writes the notice only if the resume that lifted the stop could not.
+      await noticeOwnersOfAccountStop(noticeDepsOf(c, push), {
+        accountId: account.id,
+        stopId: input.value.stopId,
+        trigger: 'resumed',
+        at: outcome.resumedAt,
+      });
       return problem(c, {
         type: 'already-resumed',
         title: 'Conflict',

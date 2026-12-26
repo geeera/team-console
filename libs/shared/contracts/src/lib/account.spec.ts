@@ -7,6 +7,7 @@ import {
   entitlementsOf,
   isAccountDto,
   isAccountMemberDto,
+  isAccountMembershipListDto,
   isAuditEventDto,
   isAuditEventKind,
   isAuditEventListDto,
@@ -154,6 +155,18 @@ describe('DTO guards', () => {
     };
     expect(isAccountMemberDto(member)).toBe(true);
     expect(isAccountMemberDto({ ...member, role: 'admin' })).toBe(false);
+  });
+
+  it('accepts memberships with and without what is known of a stop (#1559), and nothing malformed', () => {
+    const account = { id: OWNER_ACCOUNT_ID, slug: 'owner', name: 'Owner', role: 'owner' };
+    expect(isAccountMembershipListDto({ accounts: [account] })).toBe(true);
+    for (const stoppedAt of [null, '2026-12-25T12:05:00.000Z']) {
+      expect(isAccountMembershipListDto({ accounts: [{ ...account, stoppedAt }], isStopOffered: true })).toBe(
+        true,
+      );
+    }
+    expect(isAccountMembershipListDto({ accounts: [{ ...account, stoppedAt: 5 }] })).toBe(false);
+    expect(isAccountMembershipListDto({ accounts: [account], isStopOffered: 'true' })).toBe(false);
   });
 
   it('accepts an audit page and refuses an event of an unknown kind', () => {

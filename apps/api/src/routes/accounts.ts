@@ -93,15 +93,28 @@ export function createAccountRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
         const repo = new AccountsRepo(c.env.DB);
         const memberships = membershipsOf(c.get('identity'), c.env);
         // One batched lookup instead of one `findById` per membership (#525): memberships stay the order of record.
-        const byId = await repo.findByIds(memberships.map((membership) => membership.accountId));
+        const ids = memberships.map((membership) => membership.accountId);
+        const [byId, stoppedSince] = await Promise.all([
+          repo.findByIds(ids),
+          new AccountStopsRepo(c.env.DB).openSinceOf(ids),
+        ]);
         const accounts: AccountMembershipDto[] = [];
         for (const membership of memberships) {
           const account = byId.get(membership.accountId);
           if (account !== undefined) {
-            accounts.push({ id: account.id, slug: account.slug, name: account.name, role: membership.role });
+            accounts.push({
+              id: account.id,
+              slug: account.slug,
+              name: account.name,
+              role: membership.role,
+              stoppedAt: stoppedSince.get(account.id) ?? null,
+            });
           }
         }
-        const body: AccountMembershipListDto = { accounts };
+        const body: AccountMembershipListDto = {
+          accounts,
+          isStopOffered: c.env.ACCOUNT_STOP_OFFERED === 'true',
+        };
         return c.json(body);
       })
 

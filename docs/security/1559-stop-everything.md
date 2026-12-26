@@ -91,6 +91,9 @@ shown as such, and the month's spend reads "at least".
 | Another account | 404 | 404 | 404 |
 | CI identity, job, runner | refused | refused | refused |
 
+The button shows only where `ACCOUNT_STOP_OFFERED` is `true`, and that is `false` in every environment until a reviewed
+change turns one on. The switch closes neither route, so a stopped account can always be resumed.
+
 The PM chat gets no action for either. Every owner of the account gets a notice of both (`account.stop`, one per stop and
 per resume, under the account's cap of pushes an hour; past it the push waits for the digest, the notice does not). The audit row names the person, or
 the sign-in door when no person is linked, never a substitute. Both routes have their own rate limit.
