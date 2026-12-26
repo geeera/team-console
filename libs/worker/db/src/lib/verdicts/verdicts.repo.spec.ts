@@ -3,7 +3,7 @@ import { OWNER_ACCOUNT_ID, OWNER_USER_ID } from '@shared/contracts';
 import type { NewAuditEvent } from '../accounts/audit.repo';
 import { RoleKeysRepo } from '../runners/role-keys.repo';
 import { AT, seedGitHubProject } from '../../testing/tracker-kit';
-import { VerdictsRepo, type NewVerdict } from './verdicts.repo';
+import { VerdictsRepo, isVerdictCurrent, type NewVerdict } from './verdicts.repo';
 
 // #1102 (2-C S1): migration 0055's guards on `verdicts`, `role_keys.thumbprint`, `projects.gate_source` and
 // `pull_requests.head_fork` against a fresh D1, and `VerdictsRepo.record`'s in-batch judgements.
@@ -143,6 +143,7 @@ function verdictOf(w: World, overrides: Partial<NewVerdict> = {}): NewVerdict {
     pullRequestId: w.pullRequestId,
     prNumber: 5,
     headSha: HEAD,
+    baseRef: 'dev',
     role: 'reviewer',
     verdict: 'approved',
     body: 'Looks right.',
@@ -198,12 +199,32 @@ describe('VerdictsRepo.record', () => {
     expect(await repo.record(first, TOKENS.get(first.jobId) ?? '', { ...audit, target: first.id })).toBe(
       'recorded',
     );
-    const again = verdictOf(w, { nonce: first.nonce });
+    const again = verdictOf(w, { nonce: first.nonce, jobId: await job(w.slug, 'review', w.runnerId) });
     expect(await repo.record(again, TOKENS.get(again.jobId) ?? '', { ...audit, target: again.id })).toBe(
       'replay',
     );
     expect(await verdictCount(w.slug)).toBe(1);
     expect(await auditCount(again.id)).toBe(0);
+  });
+
+  it('answers given for a second verdict of the same job, writing nothing', async () => {
+    const w = await world();
+    const first = verdictOf(w);
+    expect(await repo.record(first, w.tokenHash, { ...audit, target: first.id })).toBe('recorded');
+    const second = verdictOf(w, { verdict: 'changes-requested' });
+    expect(await repo.record(second, w.tokenHash, { ...audit, target: second.id })).toBe('given');
+    expect(await verdictCount(w.slug)).toBe(1);
+    expect(await auditCount(second.id)).toBe(0);
+    expect(await repo.findByJob(w.jobId)).toMatchObject({ id: first.id, baseRef: 'dev' });
+    expect(await repo.findByJob(await job(w.slug, 'review', w.runnerId))).toBeNull();
+  });
+
+  it('answers stale when the pull request has another base than the review was given', async () => {
+    const w = await world();
+    const verdict = verdictOf(w, { baseRef: 'main' });
+    expect(await repo.record(verdict, w.tokenHash, { ...audit, target: verdict.id })).toBe('stale');
+    expect(await verdictCount(w.slug)).toBe(0);
+    expect(await auditCount(verdict.id)).toBe(0);
   });
 
   it('answers key for a key rotated before the insert', async () => {
@@ -266,9 +287,15 @@ describe('VerdictsRepo.latestPerRole', () => {
   it('answers the newest verdict of each role, an older one of the same role left out', async () => {
     const w = await world();
     const older = verdictOf(w, { createdAt: '2026-11-04T10:00:00.000Z' });
-    const newer = verdictOf(w, { verdict: 'changes-requested', createdAt: '2026-11-04T10:05:00.000Z' });
+    const newer = verdictOf(w, {
+      jobId: await job(w.slug, 'review', w.runnerId),
+      verdict: 'changes-requested',
+      createdAt: '2026-11-04T10:05:00.000Z',
+    });
     for (const verdict of [older, newer]) {
-      expect(await repo.record(verdict, w.tokenHash, { ...audit, target: verdict.id })).toBe('recorded');
+      expect(
+        await repo.record(verdict, TOKENS.get(verdict.jobId) ?? '', { ...audit, target: verdict.id }),
+      ).toBe('recorded');
     }
     const qaKey = await roleKey(w.runnerId, 'qa');
     const qaJob = await job(w.slug, 'review', w.runnerId, null, 'qa');
@@ -285,6 +312,32 @@ describe('VerdictsRepo.latestPerRole', () => {
   it('answers nothing for a pull request without verdicts', async () => {
     const w = await world();
     expect(await repo.latestPerRole(w.pullRequestId)).toEqual([]);
+  });
+});
+
+describe('VerdictsRepo.latestPerRoleOfProject', () => {
+  it('counts a verdict as current on the head and the base it was given for', async () => {
+    const w = await world();
+    const verdict = verdictOf(w);
+    await repo.record(verdict, w.tokenHash, { ...audit, target: verdict.id });
+    const current = async () =>
+      (await repo.latestPerRoleOfProject(w.slug, AT)).flatMap((pull) => pull.verdicts.map((v) => v.current));
+    expect(await current()).toEqual([true]);
+    await env.DB.prepare(`UPDATE pull_requests SET base_ref = 'main' WHERE id = ?1`)
+      .bind(w.pullRequestId)
+      .run();
+    expect(await current()).toEqual([false]);
+  });
+});
+
+describe('isVerdictCurrent', () => {
+  it.each([
+    ['the head and the base', { headSha: HEAD, baseRef: 'dev' }, true],
+    ['another head', { headSha: 'd'.repeat(40), baseRef: 'dev' }, false],
+    ['another base', { headSha: HEAD, baseRef: 'main' }, false],
+    ['no recorded base (a row before 0080)', { headSha: HEAD, baseRef: null }, false],
+  ])('judges a verdict given for %s', (_name, given, expected) => {
+    expect(isVerdictCurrent(given, { headSha: HEAD, baseRef: 'dev' })).toBe(expected);
   });
 });
 
@@ -320,7 +373,7 @@ describe('0055 guards', () => {
       env.DB.prepare(`INSERT OR REPLACE INTO verdicts SELECT * FROM verdicts WHERE id = ?1`)
         .bind(verdict.id)
         .run(),
-    ).rejects.toThrow(/append-only|used once/);
+    ).rejects.toThrow(/append-only|used once|gives one verdict/);
     expect(await verdictCount(w.slug)).toBe(1);
   });
 
@@ -332,7 +385,8 @@ describe('0055 guards', () => {
     await expect(insert(verdictOf(w, { body: 'é'.repeat(8193) }))).rejects.toThrow(/CHECK/);
     expect(await insert(verdictOf(w, { body: 'x'.repeat(16384) }))).toBe('recorded');
     // `dev` is no verdict role: no key of it can be live, so the 0055 key trigger refuses it ahead of the CHECK.
-    expect(await insert(verdictOf(w, { role: 'dev' as 'qa' }))).toBe('key');
+    const next = await job(w.slug, 'review', w.runnerId);
+    expect(await insert(verdictOf(w, { jobId: next, role: 'dev' as 'qa' }))).toBe('key');
   });
 
   it('holds gate_source to github or console, github by default, and head_fork to 0, 1 or unknown', async () => {

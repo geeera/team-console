@@ -179,6 +179,7 @@ describe('migrations on a fresh D1', () => {
       '0077_chat_run_kinds.sql',
       '0078_account_stop_notices.sql',
       '0079_job_push_outcome_unknown.sql',
+      '0080_verdict_base_once_per_job.sql',
     ]);
   });
 
@@ -2149,6 +2150,82 @@ describe('the 0045 job kinds and jobs rebuild', () => {
     await expect(update(job(4), unknown.replace('revoked = 0', 'revoked = 1'))).rejects.toThrow(/CHECK/);
     await update(job(4), unknown);
     await expect(update(job(4), `revoked = 1`)).rejects.toThrow(/only moves forward/);
+  });
+
+  it('0080 keeps every verdict, two of one job included, without a base, then takes one per job', async () => {
+    const db = env.MIGRATION_DB_0080;
+    await applyD1Migrations(
+      db,
+      env.TEST_MIGRATIONS.filter((migration) => migration.name < '0080'),
+    );
+    const KEY = 1;
+    await db.batch([
+      db
+        .prepare(
+          `INSERT INTO projects (slug, repo, display_name, cache_epoch, added_at, account_id)
+           VALUES ('m45', 'acme/m45', 'm45', 0, ?1, ?2)`,
+        )
+        .bind(T0, OWNER_ACCOUNT_ID),
+      db
+        .prepare(
+          `INSERT INTO runners (id, account_id, name, public_key_jwk, isolation, version, enrolled_at)
+           VALUES (?1, ?2, 'mac', '{"kty":"OKP","crv":"Ed25519","x":"abc"}', 'user', '0.1.0', ?3)`,
+        )
+        .bind(RUNNER, OWNER_ACCOUNT_ID, T0),
+      db
+        .prepare(
+          `INSERT INTO role_keys (id, runner_id, role, public_key_jwk, created_at)
+           VALUES (?1, ?2, 'qa', '{"kty":"OKP","crv":"Ed25519","x":"abc"}', ?3)`,
+        )
+        .bind(KEY, RUNNER, T0),
+      db
+        .prepare(
+          `INSERT INTO pull_requests (id, project_slug, external_id, number, title, head_ref, head_sha, base_ref, state,
+             url, updated_at, synced_at)
+           VALUES (1, 'm45', '5', 5, 't', 'feature/x', ?1, 'dev', 'open', 'https://github.com/acme/m45/pull/5', ?2, ?2)`,
+        )
+        .bind('a'.repeat(40), T0),
+    ]);
+    for (const n of [1, 2]) {
+      await insertJob(db, job(n), 'review');
+    }
+    const insertVerdict = (n: number, jobId: string, base?: string) =>
+      db
+        .prepare(
+          `INSERT INTO verdicts (id, account_id, project_slug, pull_request_id, pr_number, head_sha, role, verdict, body,
+             body_sha256, job_id, runner_id, role_key_id, payload, signature, nonce, env, issued_at,
+             created_at${base === undefined ? '' : ', base_ref'})
+           VALUES (?1, ?2, 'm45', 1, 5, ?3, 'qa', 'approved', '', ?4, ?5, ?6, ?7, '{}', ?8, ?9, 'x', ?10,
+             ?10${base === undefined ? '' : `, '${base}'`})`,
+        )
+        .bind(
+          job(n),
+          OWNER_ACCOUNT_ID,
+          'a'.repeat(40),
+          'c'.repeat(64),
+          jobId,
+          RUNNER,
+          KEY,
+          'A'.repeat(86),
+          String(n).padStart(22, 'n'),
+          T0,
+        )
+        .run();
+    await insertVerdict(11, job(1));
+    await insertVerdict(12, job(1));
+
+    await applyD1Migrations(db, env.TEST_MIGRATIONS);
+
+    const { results } = await db.prepare('SELECT id, job_id, base_ref FROM verdicts ORDER BY id').all();
+    expect(results).toEqual([
+      { id: job(11), job_id: job(1), base_ref: null },
+      { id: job(12), job_id: job(1), base_ref: null },
+    ]);
+    await insertVerdict(13, job(2), 'dev');
+    await expect(insertVerdict(14, job(2), 'dev')).rejects.toThrow(/gives one verdict/);
+    await expect(
+      db.prepare(`UPDATE verdicts SET base_ref = 'dev' WHERE id = ?1`).bind(job(11)).run(),
+    ).rejects.toThrow(/append-only/);
   });
 
   it('keeps every job, event and lineage through the rebuild, then refuses an unknown kind', async () => {

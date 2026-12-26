@@ -192,6 +192,7 @@ async function recordVerdict(
       pullRequestId: pr?.id ?? 0,
       prNumber: NUMBER,
       headSha,
+      baseRef: 'dev',
       role,
       verdict,
       body: 'Checked.',
@@ -381,6 +382,42 @@ describe('GET …/prs/:number/gate', () => {
 
     await recordVerdict(gate, 'qa', 'approved', { createdAt: '2026-12-02T10:10:00.000Z' });
     expect((await gateOf(gate)).passed).toBe(true);
+  });
+
+  it('counts no verdict given for another base, or recorded before verdicts named one', async () => {
+    const gate = await gateWorld();
+    await recordVerdict(gate, 'qa', 'approved');
+    expect((await gateOf(gate)).passed).toBe(true);
+    const retarget = (base: string | null) =>
+      env.DB.prepare(`UPDATE pull_requests SET base_ref = ?2 WHERE project_slug = ?1`)
+        .bind(gate.project.slug, base)
+        .run();
+    await retarget('main');
+    const moved = await gateOf(gate);
+    expect(moved.passed).toBe(false);
+    expect(moved.verdicts.QA).toMatchObject({ verdict: 'APPROVED', current: false });
+    const listed = await send('GET', `${P}/${gate.project.slug}/prs/${String(NUMBER)}/verdicts`);
+    expect(((await listed.json()) as VerdictListDto).verdicts.map((row) => row.current)).toEqual([false]);
+    await retarget('dev');
+    expect((await gateOf(gate)).passed).toBe(true);
+
+    const OLD_JOB = '01M6YSNJ0000000000JB900001';
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO jobs (id, account_id, project_slug, kind, role, requested_by, state, created_at, finished_at)
+         VALUES (?1, ?2, ?3, 'review', 'qa', 'owner', 'finished', ?4, ?4)`,
+      ).bind(OLD_JOB, OWNER_ACCOUNT_ID, gate.project.slug, AT),
+      env.DB.prepare(
+        `INSERT INTO verdicts (id, account_id, project_slug, pull_request_id, pr_number, head_sha, role, verdict, body,
+           body_sha256, job_id, runner_id, role_key_id, payload, signature, nonce, env, issued_at, created_at)
+         SELECT ?2, account_id, project_slug, pull_request_id, pr_number, head_sha, role, verdict, body, body_sha256, ?2,
+           runner_id, role_key_id, payload, signature, ?3, env, issued_at, '2026-12-02T23:00:00.000Z'
+         FROM verdicts WHERE project_slug = ?1`,
+      ).bind(gate.project.slug, OLD_JOB, 'o'.repeat(22)),
+    ]);
+    const old = await gateOf(gate);
+    expect(old.verdicts.QA).toMatchObject({ at: '2026-12-02T23:00:00.000Z', current: false });
+    expect(old.passed).toBe(false);
   });
 
   it('never passes a fork head, or a head the console never judged', async () => {
@@ -708,9 +745,9 @@ describe('GET …/prs/:number/verdicts', () => {
     const body = (await response.json()) as VerdictListDto;
     expect(body.number).toBe(NUMBER);
     expect(body.headSha).toBe(HEAD);
-    expect(body.verdicts.map((row) => [row.role, row.verdict, row.headSha])).toEqual([
-      ['qa', 'approved', HEAD],
-      ['qa', 'changes-requested', OLD_HEAD],
+    expect(body.verdicts.map((row) => [row.role, row.verdict, row.headSha, row.current])).toEqual([
+      ['qa', 'approved', HEAD, true],
+      ['qa', 'changes-requested', OLD_HEAD, false],
     ]);
     expect(body.verdicts[0]?.body).toBe('Checked.');
     expect(body.shadow).toBeNull();

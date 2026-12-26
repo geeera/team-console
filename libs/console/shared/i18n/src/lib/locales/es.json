@@ -4556,7 +4556,7 @@
       "approved": "Aprobado",
       "changes-requested": "Cambios solicitados",
       "current": "commit actual",
-      "stale": "commit anterior",
+      "stale": "desactualizado",
       "earlier": "Veredictos anteriores: {{n}}",
       "unfold": "Mostrar todos",
       "fold": "Mostrar menos",

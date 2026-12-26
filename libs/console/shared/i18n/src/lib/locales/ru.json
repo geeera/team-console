@@ -4556,7 +4556,7 @@
       "approved": "Одобрено",
       "changes-requested": "Нужны изменения",
       "current": "текущий head",
-      "stale": "старый head",
+      "stale": "устарел",
       "earlier": "Ранние вердикты: {{n}}",
       "unfold": "Показать полностью",
       "fold": "Свернуть",

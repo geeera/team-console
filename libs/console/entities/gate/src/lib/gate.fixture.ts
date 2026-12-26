@@ -1,4 +1,4 @@
-import type { GateDto, GateSourceStatusDto, VerdictDto, VerdictListDto } from '@shared/contracts';
+import type { GateDto, GateSourceStatusDto, ListedVerdictDto, VerdictListDto } from '@shared/contracts';
 
 export const GATE_HEAD = 'c'.repeat(40);
 
@@ -31,7 +31,7 @@ export function gateFixture(over: Partial<GateDto> = {}): GateDto {
   };
 }
 
-export function verdictFixture(over: Partial<VerdictDto> = {}): VerdictDto {
+export function verdictFixture(over: Partial<ListedVerdictDto> = {}): ListedVerdictDto {
   return {
     id: '01M6YSNJ0000000000VD000001',
     number: 7,
@@ -45,6 +45,7 @@ export function verdictFixture(over: Partial<VerdictDto> = {}): VerdictDto {
     roleKeyId: 1,
     issuedAt: '2026-12-02T10:00:00.000Z',
     createdAt: '2026-12-02T10:00:00.000Z',
+    current: true,
     ...over,
   };
 }

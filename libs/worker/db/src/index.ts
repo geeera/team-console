@@ -183,7 +183,7 @@ export type {
 } from './lib/runners/runners.repo';
 export { RoleKeysRepo } from './lib/runners/role-keys.repo';
 export type { NewRoleKey, RoleKeyRecord, RoleKeyRegistration } from './lib/runners/role-keys.repo';
-export { JOB_LINEAGE_MAX_DEPTH, VerdictsRepo } from './lib/verdicts/verdicts.repo';
+export { JOB_LINEAGE_MAX_DEPTH, VerdictsRepo, isVerdictCurrent } from './lib/verdicts/verdicts.repo';
 export type {
   GraphPullRequestRecord,
   JobAncestorRecord,
@@ -283,6 +283,7 @@ export type {
   OrchestrationRunRecord,
   TeamStateRecord,
 } from './lib/jobs/team-state.repo';
+export { ReviewJobsRepo } from './lib/jobs/review-jobs.repo';
 export { OrchestrationRepo } from './lib/jobs/orchestration.repo';
 export type {
   ChildItemRefused,

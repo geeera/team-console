@@ -9,6 +9,7 @@ import {
   type RepoRef,
   type VcsAdapter,
 } from '@worker/vcs';
+import { cancelMovedReviews } from '@worker/orchestration';
 import { GitHubVcsAdapter, vcsErrorOf } from '@worker/vcs-github';
 import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
@@ -138,6 +139,7 @@ async function adapterFor(
 export function syncPullRequests(
   github: ApiGitHub,
   env: ApiEnv,
+  logger: Logger,
   project: ProjectRow,
   repo: RepoName,
   repoId: number,
@@ -214,6 +216,8 @@ export function syncPullRequests(
       }
     }
 
+    await cancelMovedReviews(env.DB, logger, project.slug, new Date(now()));
+
     for (const pull of open) {
       const row = await rows.find(project.slug, pull.number);
       if (row === null || !row.ciStale || row.headSha !== pull.headSha) {
@@ -244,6 +248,7 @@ export function syncPullRequests(
 export function syncPullRequest(
   github: ApiGitHub,
   env: ApiEnv,
+  logger: Logger,
   project: ProjectRow,
   repo: RepoName,
   repoId: number,
@@ -257,7 +262,7 @@ export function syncPullRequest(
     type: `pull-request-${String(number)}`,
   });
   return cachedRead(github, key, READ_TTL_SECONDS, () =>
-    readPullRequest(github, env, project, repo, repoId, number, now),
+    readPullRequest(github, env, logger, project, repo, repoId, number, now),
   );
 }
 
@@ -285,6 +290,7 @@ export async function findPullRequest(
 async function readPullRequest(
   github: ApiGitHub,
   env: ApiEnv,
+  logger: Logger,
   project: ProjectRow,
   repo: RepoName,
   repoId: number,
@@ -313,5 +319,6 @@ async function readPullRequest(
     syncedAt: new Date(now()).toISOString(),
     ...(ci === undefined ? {} : { ci }),
   });
+  await cancelMovedReviews(env.DB, logger, project.slug, new Date(now()));
   return true;
 }

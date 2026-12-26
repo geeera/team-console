@@ -10,10 +10,13 @@ import verdictsEnv from '../../fixtures/tracker/verdicts.env.json';
 import verdictsExpired from '../../fixtures/tracker/verdicts.expired.json';
 import verdictsKey from '../../fixtures/tracker/verdicts.key.json';
 import verdictsSignature from '../../fixtures/tracker/verdicts.signature.json';
+import verdictsGiven from '../../fixtures/tracker/verdicts.given.json';
+import verdictsResent from '../../fixtures/tracker/verdicts.resent.json';
 import verdictsReplay from '../../fixtures/tracker/verdicts.replay.json';
 import verdictsStaleHead from '../../fixtures/tracker/verdicts.stale-head.json';
 import { env } from 'cloudflare:test';
 import { runnerAudienceOf, type JobDto, type VerdictDto } from '@shared/contracts';
+import { newUlid } from '@worker/core';
 import { cancelJobsInFlight, sendAsJob } from '../testing/runner-kit';
 import { send, slugOf } from '../testing/tracker-kit';
 import {
@@ -26,6 +29,7 @@ import {
   submitVerdict,
   verdictCount,
   type ReviewWorld,
+  type Submission,
 } from '../testing/verdict-kit';
 
 // #1102 (2-C S1, architect note on #446 §3): `POST …/prs/:number/verdicts` — one case per problem slug, in the order
@@ -40,6 +44,38 @@ beforeEach(async () => {
   // Each case claims two jobs; the account's entitled concurrency (#746) is counted across the file's cases.
   await cancelJobsInFlight();
 });
+
+/** The submission's row as another review job of the pull request would have left it, with the same nonce. */
+async function recordUnderAnotherJob(world: ReviewWorld, submission: Submission): Promise<void> {
+  const jobId = newUlid(Date.now());
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO jobs (id, account_id, project_slug, kind, role, requested_by, state, created_at, finished_at)
+       SELECT ?1, account_id, project_slug, kind, role, requested_by, 'finished', created_at, created_at
+       FROM jobs WHERE id = ?2`,
+    ).bind(jobId, world.reviewJobId),
+    env.DB.prepare(
+      `INSERT INTO verdicts (id, account_id, project_slug, pull_request_id, pr_number, head_sha, role, verdict, body,
+         body_sha256, job_id, runner_id, role_key_id, payload, signature, nonce, env, issued_at, created_at, base_ref)
+       SELECT ?1, account_id, project_slug, id, number, head_sha, ?2, 'approved', ?3, ?4, ?1, ?5, ?6, ?7, ?8, ?9, 'x',
+         ?10, ?10, base_ref
+       FROM (SELECT p.*, r.account_id FROM pull_requests p JOIN projects r ON r.slug = p.project_slug)
+       WHERE project_slug = ?11`,
+    ).bind(
+      jobId,
+      world.role,
+      submission.body,
+      'c'.repeat(64),
+      world.reviewer.id,
+      world.roleKey.id,
+      submission.payload,
+      submission.signature,
+      (JSON.parse(submission.payload) as { nonce: string }).nonce,
+      new Date().toISOString(),
+      world.project.slug,
+    ),
+  ]);
+}
 
 async function expectRefused(
   world: ReviewWorld,
@@ -253,6 +289,19 @@ describe('POST /api/v1/projects/:slug/prs/:number/verdicts', () => {
       );
     });
 
+    it('refuses a review job the console gave no base', async () => {
+      const world = await seedReviewWorld();
+      await env.DB.prepare(`UPDATE jobs SET payload = json_remove(payload, '$.base_ref') WHERE id = ?1`)
+        .bind(world.reviewJobId)
+        .run();
+      await expectRefused(
+        world,
+        await submitVerdict(world, await signedSubmission(world)),
+        409,
+        'verdict-binding',
+      );
+    });
+
     it('refuses a review job that was claimed but not started', async () => {
       const world = await seedReviewWorld({ start: false });
       await expectRefused(
@@ -261,6 +310,68 @@ describe('POST /api/v1/projects/:slug/prs/:number/verdicts', () => {
         409,
         'verdict-binding',
       );
+    });
+  });
+
+  describe('one verdict per job', () => {
+    it('answers the same submission again with the recorded row (200), even once its age or key would refuse it', async () => {
+      const world = await seedReviewWorld();
+      const submission = await signedSubmission(world, {
+        payload: { issued_at: new Date(Date.now() - 9.9 * 60_000).toISOString() },
+      });
+      const first = await submitVerdict(world, submission);
+      expect(first.status).toBe(201);
+      await registerRoleKey(world.reviewer, world.role, await generateRoleKey(), true);
+      const again = await submitVerdict(world, submission);
+      expect(again.status).toBe(200);
+      expect(await again.json()).toEqual(await first.json());
+      expect(await verdictCount(world.project.slug)).toBe(1);
+      const audits = await env.DB.prepare(
+        `SELECT count(*) AS n FROM audit_events WHERE kind = 'verdict.recorded' AND actor = ?1`,
+      )
+        .bind(world.reviewJobId)
+        .first<{ n: number }>();
+      expect(audits?.n).toBe(1);
+    });
+
+    it.each<[string, Parameters<typeof signedSubmission>[1]]>([
+      ['the other verdict', { verdict: 'changes-requested' }],
+      ['the same verdict signed anew', {}],
+    ])('answers 409 verdict-given for %s, keeping the first', async (_label, options) => {
+      const world = await seedReviewWorld();
+      const first = (await (await submitVerdict(world, await signedSubmission(world))).json()) as VerdictDto;
+      const second = await submitVerdict(world, await signedSubmission(world, options));
+      expect({ status: second.status, slug: await slugOf(second) }).toEqual({
+        status: 409,
+        slug: 'verdict-given',
+      });
+      const { results } = await env.DB.prepare(`SELECT id, verdict, base_ref FROM verdicts WHERE job_id = ?1`)
+        .bind(world.reviewJobId)
+        .all();
+      expect(results).toEqual([{ id: first.id, verdict: 'approved', base_ref: 'dev' }]);
+    });
+
+    it('answers a submission sent twice at the same time with one row', async () => {
+      const world = await seedReviewWorld();
+      const submission = await signedSubmission(world);
+      const answers = await Promise.all([1, 2].map(() => submitVerdict(world, submission)));
+      expect(answers.map((answer) => answer.status).sort()).toEqual([200, 201]);
+      const [one, other] = await Promise.all(answers.map((answer) => answer.json()));
+      expect(one).toEqual(other);
+      expect(await verdictCount(world.project.slug)).toBe(1);
+    });
+
+    it('records one of two submissions sent at the same time', async () => {
+      const world = await seedReviewWorld();
+      const submissions = [
+        await signedSubmission(world),
+        await signedSubmission(world, { verdict: 'changes-requested' }),
+      ];
+      const statuses = await Promise.all(
+        submissions.map(async (submission) => (await submitVerdict(world, submission)).status),
+      );
+      expect(statuses.sort()).toEqual([201, 409]);
+      expect(await verdictCount(world.project.slug)).toBe(1);
     });
   });
 
@@ -351,16 +462,29 @@ describe('POST /api/v1/projects/:slug/prs/:number/verdicts', () => {
   });
 
   describe('9. judged inside the write', () => {
-    it('answers 409 verdict-replay for a signature recorded before', async () => {
+    it('answers 409 verdict-replay for a nonce another job used', async () => {
       const world = await seedReviewWorld();
       const submission = await signedSubmission(world);
-      expect((await submitVerdict(world, submission)).status).toBe(201);
-      const again = await submitVerdict(world, submission);
-      expect({ status: again.status, slug: await slugOf(again) }).toEqual({
+      await recordUnderAnotherJob(world, submission);
+      const response = await submitVerdict(world, submission);
+      expect({ status: response.status, slug: await slugOf(response) }).toEqual({
         status: 409,
         slug: 'verdict-replay',
       });
       expect(await verdictCount(world.project.slug)).toBe(1);
+    });
+
+    it('answers 409 verdict-stale-head when the pull request got another base', async () => {
+      const world = await seedReviewWorld();
+      await env.DB.prepare(`UPDATE pull_requests SET base_ref = 'main' WHERE project_slug = ?1`)
+        .bind(world.project.slug)
+        .run();
+      await expectRefused(
+        world,
+        await submitVerdict(world, await signedSubmission(world)),
+        409,
+        'verdict-stale-head',
+      );
     });
 
     it('answers 409 verdict-stale-head when the pull request moved past the reviewed head', async () => {
@@ -379,14 +503,18 @@ describe('POST /api/v1/projects/:slug/prs/:number/verdicts', () => {
     const logSink = (line: string): void => void lines.push(line);
     const submission = await signedSubmission(world, { body: 'A body the log must not hold.' });
     expect((await submitVerdict(world, submission, { logSink })).status).toBe(201);
-    expect((await submitVerdict(world, submission, { logSink })).status).toBe(409);
-    const forged = await signedSubmission(world, { key: await generateRoleKey() });
-    expect((await submitVerdict(world, forged, { logSink })).status).toBe(403);
+    expect((await submitVerdict(world, submission, { logSink })).status).toBe(200);
+    const second = await signedSubmission(world);
+    expect((await submitVerdict(world, second, { logSink })).status).toBe(409);
+    const other = await seedReviewWorld();
+    const forged = await signedSubmission(other, { key: await generateRoleKey() });
+    expect((await submitVerdict(other, forged, { logSink })).status).toBe(403);
     const text = lines.join('\n');
     expect(lines.length).toBeGreaterThan(0);
     for (const secret of [
       world.reviewToken,
       submission.signature,
+      second.signature,
       forged.signature,
       submission.payload,
       submission.body,
@@ -488,6 +616,21 @@ const FIXTURE_SCENARIOS: Readonly<
     'reviewer',
     async (world) => {
       const submission = await signedSubmission(world);
+      await recordUnderAnotherJob(world, submission);
+      return submitVerdict(world, submission);
+    },
+  ],
+  given: [
+    'reviewer',
+    async (world) => {
+      await submitVerdict(world, await signedSubmission(world));
+      return submitVerdict(world, await signedSubmission(world, { verdict: 'changes-requested' }));
+    },
+  ],
+  resent: [
+    'reviewer',
+    async (world) => {
+      const submission = await signedSubmission(world);
       await submitVerdict(world, submission);
       return submitVerdict(world, submission);
     },
@@ -531,6 +674,8 @@ describe('the verdict contract fixtures (#1102)', () => {
     key: verdictsKey,
     signature: verdictsSignature,
     replay: verdictsReplay,
+    given: verdictsGiven,
+    resent: verdictsResent,
     'stale-head': verdictsStaleHead,
   };
   const signed = Object.keys(FIXTURE_SCENARIOS);

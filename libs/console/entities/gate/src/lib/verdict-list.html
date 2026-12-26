@@ -60,8 +60,8 @@
       }
       <span class="tc-gate-block__meta">
         <span class="tc-gate-block__sha">{{ shortSha(verdict.headSha) }}</span>
-        ({{ (verdict.headSha === headSha() ? 'gate.verdicts.current' : 'gate.verdicts.stale') | transloco }})
-        · <time [attr.datetime]="verdict.createdAt">{{ verdict.createdAt | localTime }}</time>
+        ({{ (verdict.current ? 'gate.verdicts.current' : 'gate.verdicts.stale') | transloco }}) ·
+        <time [attr.datetime]="verdict.createdAt">{{ verdict.createdAt | localTime }}</time>
       </span>
     </div>
     @if (verdict.body.length > 0) {

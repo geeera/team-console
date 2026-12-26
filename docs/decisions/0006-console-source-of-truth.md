@@ -180,7 +180,7 @@ environment and filesystem. That is why verdict-capable roles are never children
 needs a review enqueues `review` jobs and ends; the next slot run reads the gate. A job reads only its own
 project (`project_slug` of the job) and, for a project-less job (`audit`, `digest`), the projects the job's
 payload lists explicitly. Problems added: `tracker-not-cut-over`, `transition-owner-only`, `item-version`,
-`item-key`, `verdict-role`, `verdict-signature`, `verdict-stale-head`, `verdict-replay`, `verdict-binding`,
+`item-key`, `verdict-role`, `verdict-signature`, `verdict-stale-head`, `verdict-replay`, `verdict-binding`, `verdict-given`,
 `verdict-lineage`, `gate-blocked`, `job-lease-expired`, `job-runner-mismatch`, `runner-revoked`.
 
 ## VCS adapter
@@ -349,6 +349,21 @@ Amendment (#1102, Phase 2-C S1, migration `0055_verdicts`; architect note on #44
 - **Trust boundary.** A verdict proves that a `review` job of role R the console enqueued for (PR, head), running on
   runner X, signed body B at T. It does not prove the host honest: the host's owner (or root on it) can sign for every
   role. On a customer-owned runner the gate bounds the agents, never the account owner (threat model RR16).
+
+Amendment (#1567, migration `0080_verdict_base_once_per_job`):
+
+- **A verdict is given for a head and a base.** The console writes the pull request's base branch into the review job's
+  payload (`base_ref`) and copies it into the row; the INSERT requires the pull request to have that base still, and the
+  gate counts a verdict only on the same head and base. The signed payload and `JobDto.review` are unchanged: the base is
+  the console's own record, so neither the job nor the runner states it. A row from before the migration names no base
+  and never counts; its pull request is reviewed again.
+- **One verdict per review job**, by trigger. A submission sent again after a lost answer (the same signed text, signature
+  and key) is answered 200 with the stored row, looked up right after `verdict-binding`; any other second submission is
+  409 `verdict-given`. A changed mind is a new review.
+- **A review request carries roles only.** `POST …/prs/:number/reviews` takes no `note`; a reviewer reads the pull request
+  and its item.
+- **A review of an earlier head or base is cancelled** (`review-target-moved`) when the pull request moves, whether queued
+  or running, and the run is woken to ask for a new one.
 
 ## Runner and job queue
 

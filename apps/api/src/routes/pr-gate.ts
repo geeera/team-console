@@ -28,6 +28,7 @@ import {
   VerdictsRepo,
   type PullRequestGateTarget,
   type VerdictRecord,
+  isVerdictCurrent,
 } from '@worker/db';
 import {
   coded,
@@ -120,12 +121,15 @@ export function createGateRoutes(
     );
 }
 
-function verdictMapOf(rows: readonly VerdictRecord[], headSha: string): VerdictMap {
+function verdictMapOf(
+  rows: readonly VerdictRecord[],
+  target: Pick<PullRequestGateTarget, 'headSha' | 'baseRef'>,
+): VerdictMap {
   const map: Partial<Record<GateRole, VerdictState>> = {};
   for (const row of rows) {
     map[ROLE_OF_VERDICT[row.role]] = {
       verdict: row.verdict === 'approved' ? 'APPROVED' : 'CHANGES REQUESTED',
-      current: row.headSha === headSha,
+      current: isVerdictCurrent(row, target),
       at: row.createdAt,
     };
   }
@@ -330,7 +334,7 @@ async function readConsoleGate(
     0,
     LINKED_ITEMS_PAGE,
   );
-  const verdicts = verdictMapOf(await new VerdictsRepo(c.env.DB).latestPerRole(target.id), target.headSha);
+  const verdicts = verdictMapOf(await new VerdictsRepo(c.env.DB).latestPerRole(target.id), target);
 
   const repo = repoOf(c, project);
   if (repo instanceof Response) {
@@ -468,7 +472,7 @@ async function heldSwitchOf(c: Context, slug: string): Promise<Response | null> 
   });
 }
 
-function verdictDtoOf(row: VerdictRecord): VerdictDto {
+export function verdictDtoOf(row: Omit<VerdictRecord, 'pullRequestId'>): VerdictDto {
   return {
     id: row.id,
     number: row.prNumber,
@@ -513,7 +517,7 @@ async function listVerdicts(c: Context): Promise<Response> {
   const body: VerdictListDto = {
     number,
     headSha: target.headSha,
-    verdicts: rows.map(verdictDtoOf),
+    verdicts: rows.map((row) => ({ ...verdictDtoOf(row), current: isVerdictCurrent(row, target) })),
     shadow: shadow === null ? null : { agree: shadow.agree, keys: shadow.keys, at: shadow.at },
   };
   c.header('Cache-Control', 'no-store');

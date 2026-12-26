@@ -186,7 +186,12 @@ const childItemsFit = (check: ChildItemsCheck): JobInsertCondition => ({
 
 /** Why a job ended without its runner's finish, as `result.reason` records it. */
 export type JobCancelReason =
-  'orchestration-stopped' | 'owner-cancelled' | 'parent-cancelled' | 'revision-withdrawn' | 'account-stopped';
+  | 'orchestration-stopped'
+  | 'owner-cancelled'
+  | 'parent-cancelled'
+  | 'revision-withdrawn'
+  | 'account-stopped'
+  | 'review-target-moved';
 
 export const cancelledResult = (reason: JobCancelReason): string => JSON.stringify({ reason });
 

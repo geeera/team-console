@@ -11,6 +11,7 @@ import {
   isSnoozedAt,
   type ProjectRow,
 } from '@worker/db';
+import { cancelMovedReviews } from '@worker/orchestration';
 import { handledRequestOf } from '@worker/read-models';
 import { isForkHead } from '@worker/vcs';
 import { githubWebhooks } from '@worker/vcs-github/webhooks';
@@ -293,7 +294,7 @@ async function projectOf(
  * `pull_requests` (#463, ADR 0006: the hooks Worker writes `pull_requests`, `ci_state` and `cache_epoch`, and since #1128 a run's
  * step through the shared wake): a
  * pull request delivery upserts its row — unless the row holds a later change or the delivery's repository id is not
- * the project's — and a finished workflow run marks its head's CI stale. The delivery is signed, its text still
+ * the project's, and reviews of an earlier head or base are cancelled (#1567) — and a finished workflow run marks its head's CI stale. The delivery is signed, its text still
  * untrusted: the adapter's parse keeps only validated fields and builds the URL itself.
  */
 async function syncPullRequests(
@@ -301,7 +302,8 @@ async function syncPullRequests(
   slug: string,
   event: string,
   payload: JsonObject,
-  receivedAt: string,
+  receivedAt: Date,
+  logger: Logger,
 ): Promise<void> {
   const parsed = githubWebhooks.parse({ event, payload });
   if (parsed === null) {
@@ -312,9 +314,10 @@ async function syncPullRequests(
   if ('pullRequest' in parsed) {
     await pulls.upsert(slug, parsed.pullRequest, {
       repositoryId,
-      syncedAt: receivedAt,
+      syncedAt: receivedAt.toISOString(),
       headFork: isForkHead(parsed.pullRequest.headRepository, parsed.repository.fullName),
     });
+    await cancelMovedReviews(db, logger, slug, receivedAt);
   } else if (parsed.kind === 'ci.completed') {
     await pulls.markCiStale(slug, parsed.sha, repositoryId);
   }
@@ -356,7 +359,7 @@ async function handleRepositoryEvent(
     await projects.bumpCacheEpoch(row.slug);
   }
   if (event === 'pull_request' || event === 'workflow_run') {
-    await syncPullRequests(db, row.slug, event, payload, new Date(nowMs).toISOString());
+    await syncPullRequests(db, row.slug, event, payload, new Date(nowMs), logger);
   }
   if (event === 'issue_comment') {
     const comment = commentOf(payload);

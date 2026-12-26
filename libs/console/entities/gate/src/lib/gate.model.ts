@@ -8,7 +8,7 @@ import type {
   GateSecurityCode,
   GateVerdictRole,
   ReviewJobRole,
-  VerdictDto,
+  ListedVerdictDto,
 } from '@shared/contracts';
 
 /** A machine code this console knows, or `unknown` for one a newer API added (#1556): worded generally, never raw. */
@@ -81,15 +81,15 @@ export function requirementRowsOf(gate: GateAnswer): GateRequirementRow[] {
 
 export interface VerdictRows {
   /** The newest verdict of each role, in role order. */
-  readonly latest: readonly VerdictDto[];
+  readonly latest: readonly ListedVerdictDto[];
   /** Every other verdict, newest first. */
-  readonly earlier: readonly VerdictDto[];
+  readonly earlier: readonly ListedVerdictDto[];
 }
 
 /** `verdicts` newest first, as the list route answers them. */
-export function verdictRowsOf(verdicts: readonly VerdictDto[]): VerdictRows {
-  const latestByRole = new Map<GateVerdictRole, VerdictDto>();
-  const earlier: VerdictDto[] = [];
+export function verdictRowsOf(verdicts: readonly ListedVerdictDto[]): VerdictRows {
+  const latestByRole = new Map<GateVerdictRole, ListedVerdictDto>();
+  const earlier: ListedVerdictDto[] = [];
   for (const verdict of verdicts) {
     const role = gateRoleOf(verdict.role);
     if (latestByRole.has(role)) {
