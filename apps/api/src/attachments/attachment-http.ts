@@ -9,6 +9,7 @@ import {
   attachmentEnvironmentLimitsOf,
   isInlineAttachmentMediaType,
   type AttachmentDto,
+  type AttachmentWithFramesDto,
 } from '@shared/contracts';
 import { problem, type ProblemExtensionValue, type WorkerContext } from '@worker/core';
 import type {
@@ -87,6 +88,13 @@ export function attachmentDtoOf(record: AttachmentRecord): AttachmentDto {
     readyAt: record.readyAt,
     deletedAt: record.deletedAt,
   };
+}
+
+export function attachmentWithFramesDtoOf(
+  record: AttachmentRecord,
+  frames: ReadonlyMap<string, readonly AttachmentRecord[]>,
+): AttachmentWithFramesDto {
+  return { ...attachmentDtoOf(record), frames: (frames.get(record.id) ?? []).map(attachmentDtoOf) };
 }
 
 /** Unknown, foreign, unsent-to-you and deleted are one answer (threat model F1). */

@@ -12,19 +12,25 @@ import {
   type ChatPageDto,
   type ChatSendDto,
   type ChatUnansweredDto,
+  type AttachmentWithFramesDto,
 } from '@shared/contracts';
 import { errorFieldsOf, newUlid, problem, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
 import {
+  AttachmentsRepo,
   ChatMessagesRepo,
   JobsRepo,
   OrchestrationRepo,
   RateLimitsRepo,
+  isAttachmentLinkRefusal,
   rateWindowOf,
   retryAfterOf,
   type ChatMessageRecord,
+  type ChatWriteOutcome,
   type NewAuditEvent,
 } from '@worker/db';
 import { dispatchActionsJob } from '../actions/dispatch';
+import { attachmentWithFramesDtoOf, linkerOf, viewerOf } from '../attachments/attachment-http';
+import { linkRaceProblem, messageAttachmentsOf } from '../attachments/attachment-links';
 import {
   policyActorOfContext,
   trackerAccess,
@@ -51,7 +57,29 @@ const CHAT_WRITE_MAX_BYTES = 48 * 1024;
 const MINUTE = 60;
 const HOUR = 3600;
 
-function dtoOf(record: ChatMessageRecord, action?: ChatActionDto): ChatMessageDto {
+type MessageFiles = ReadonlyMap<string, readonly AttachmentWithFramesDto[]>;
+
+/**
+ * The files of the owner's messages as the caller reads them (#1555): a person, or the project's `chat` job, which
+ * alone reads a file sent only to the chat. Empty where files are switched off.
+ */
+async function filesOfMessages(c: Context, records: readonly ChatMessageRecord[]): Promise<MessageFiles> {
+  const ids = records.filter((record) => record.authorKind === 'owner').map((record) => record.id);
+  if (c.env.FILES === undefined || ids.length === 0) {
+    return new Map();
+  }
+  const { byMessage, frames } = await new AttachmentsRepo(c.env.DB).listForChat(
+    trackerProjectOfContext(c).slug,
+    ids,
+    viewerOf(c),
+  );
+  return new Map(
+    [...byMessage].map(([id, files]) => [id, files.map((file) => attachmentWithFramesDtoOf(file, frames))]),
+  );
+}
+
+function dtoOf(record: ChatMessageRecord, action?: ChatActionDto, files?: MessageFiles): ChatMessageDto {
+  const attachments = files?.get(record.id);
   return {
     id: record.id,
     authorKind: record.authorKind,
@@ -60,6 +88,7 @@ function dtoOf(record: ChatMessageRecord, action?: ChatActionDto): ChatMessageDt
     body: record.body,
     createdAt: record.createdAt,
     ...(action === undefined ? {} : { action }),
+    ...(attachments === undefined ? {} : { attachments }),
   };
 }
 
@@ -159,9 +188,10 @@ export function createChatRoutes(
         row.key_prefix ?? '#',
         page.messages.map((message) => message.id),
       );
+      const files = await filesOfMessages(c, page.messages);
       c.header('Cache-Control', 'no-store');
       return c.json({
-        messages: page.messages.map((message) => dtoOf(message, cards.get(message.id))),
+        messages: page.messages.map((message) => dtoOf(message, cards.get(message.id), files)),
         nextCursor: page.nextCursor,
       } satisfies ChatPageDto);
     })
@@ -171,9 +201,10 @@ export function createChatRoutes(
     })
     .get('/:slug/chat/unanswered', trackerAccess(`GET ${P}/chat/unanswered`), async (c) => {
       const unanswered = await new ChatMessagesRepo(c.env.DB).unansweredOf(trackerProjectOfContext(c).slug);
+      const files = await filesOfMessages(c, unanswered.messages);
       c.header('Cache-Control', 'no-store');
       return c.json({
-        messages: unanswered.messages.map((message) => dtoOf(message)),
+        messages: unanswered.messages.map((message) => dtoOf(message, undefined, files)),
         lastReplyId: unanswered.lastReplyId,
       } satisfies ChatUnansweredDto);
     })
@@ -227,6 +258,12 @@ async function wakeChat(
   return outcome;
 }
 
+/** Whether a stored message has exactly these files: the same key with others is another message, not a repeat. */
+async function carriesFiles(c: Context, messageId: string, ids: readonly string[]): Promise<boolean> {
+  const linked = new Set(await new AttachmentsRepo(c.env.DB).linkedToChatMessage(messageId));
+  return linked.size === ids.length && ids.every((id) => linked.has(id));
+}
+
 async function sendMessage(c: Context, github: ApiGitHub): Promise<Response> {
   const row = trackerProjectOfContext(c);
   const input = checkChatSendInput(await jsonBody(c));
@@ -239,13 +276,17 @@ async function sendMessage(c: Context, github: ApiGitHub): Promise<Response> {
   const repo = new ChatMessagesRepo(c.env.DB);
   const earlier = await repo.findByClientKey(row.slug, input.value.clientKey);
   if (earlier !== null) {
-    if (earlier.authorKind !== 'owner' || earlier.body !== input.value.body) {
+    if (
+      earlier.authorKind !== 'owner' ||
+      earlier.body !== input.value.body ||
+      !(await carriesFiles(c, earlier.id, input.value.attachments ?? []))
+    ) {
       return keyReused(c);
     }
     // A confirming send's or a command word's replay answers the action it ran; it never runs anything again.
     const confirmed = await confirmedActionOf(c, earlier.id);
     return replayed(c, {
-      message: dtoOf(earlier),
+      message: dtoOf(earlier, undefined, await filesOfMessages(c, [earlier])),
       status: await readChatStatus(c.env.DB, row, new Date()),
       ...(confirmed === null ? {} : { action: confirmed }),
     } satisfies ChatSendDto);
@@ -255,11 +296,16 @@ async function sendMessage(c: Context, github: ApiGitHub): Promise<Response> {
   if (limited !== null) {
     return limited;
   }
+  const attachments = await messageAttachmentsOf(c, row.slug, input.value.attachments);
+  if (attachments instanceof Response) {
+    return attachments;
+  }
   const id = newUlid(now.getTime());
   const at = now.toISOString();
   const audit: NewAuditEvent = jobAuditOf(c, row.account_id, at, 'chat.sent', id, {
     message: id,
     slug: row.slug,
+    ...(attachments.length === 0 ? {} : { attachments: [...attachments] }),
   });
   const message = {
     id,
@@ -274,18 +320,46 @@ async function sendMessage(c: Context, github: ApiGitHub): Promise<Response> {
   if (confirms !== undefined) {
     return sendConfirmation(c, github, { ...input.value, confirms }, message, audit);
   }
-  const command = chatCommandOf(input.value.body);
+  // A word with files beside it is a message for the PM, never a command.
+  const command = attachments.length === 0 ? chatCommandOf(input.value.body) : null;
   if (command !== null) {
     return sendCommand(c, github, command, message, audit);
   }
-  const outcome = await repo.insertOwner(message, audit);
-  if (outcome.kind === 'key-reused') {
+  const links = new AttachmentsRepo(c.env.DB).linkStatements(
+    row.slug,
+    attachments,
+    { column: 'chat_message_id', sql: '?', params: [id] },
+    linkerOf(c),
+    at,
+  );
+  let outcome: ChatWriteOutcome;
+  try {
+    outcome = await repo.insertOwner(message, audit, links);
+  } catch (error: unknown) {
+    if (!isAttachmentLinkRefusal(error)) {
+      throw error;
+    }
+    // Nothing was written: a concurrent send of the same key left the links no message, or a file stopped being linkable.
+    const first = await repo.findByClientKey(row.slug, message.clientKey);
+    if (first === null) {
+      return linkRaceProblem(c);
+    }
+    outcome =
+      first.authorKind === 'owner' && first.authorUserId === authorUserId && first.body === message.body
+        ? { kind: 'replayed', message: first }
+        : { kind: 'key-reused' };
+  }
+  if (
+    outcome.kind === 'key-reused' ||
+    (outcome.kind === 'replayed' && !(await carriesFiles(c, outcome.message.id, attachments)))
+  ) {
     return keyReused(c);
   }
+  const files = await filesOfMessages(c, [outcome.message]);
   if (outcome.kind === 'replayed') {
     // A concurrent send of the same key won the INSERT.
     return replayed(c, {
-      message: dtoOf(outcome.message),
+      message: dtoOf(outcome.message, undefined, files),
       status: await readChatStatus(c.env.DB, row, new Date()),
     } satisfies ChatSendDto);
   }
@@ -299,7 +373,7 @@ async function sendMessage(c: Context, github: ApiGitHub): Promise<Response> {
   }
   return c.json(
     {
-      message: dtoOf(outcome.message),
+      message: dtoOf(outcome.message, undefined, files),
       status: await readChatStatus(c.env.DB, row, new Date()),
     } satisfies ChatSendDto,
     201,

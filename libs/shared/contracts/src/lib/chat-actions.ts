@@ -762,6 +762,8 @@ export interface ChatSendInput {
   readonly body: string;
   readonly clientKey: string;
   readonly confirms?: string;
+  /** #1555: the ids of the files the message carries; never beside `confirms`. */
+  readonly attachments?: readonly string[];
 }
 
 /** A link built from ids alone: the item the action made or names. */

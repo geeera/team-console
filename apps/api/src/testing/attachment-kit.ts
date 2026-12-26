@@ -155,7 +155,7 @@ export function pngOf(width = 4, height = 4, size = 64): Uint8Array {
 
 export const textOf = (text: string): Uint8Array => new TextEncoder().encode(text);
 
-/** Links a file to a chat message by SQL: the chat's own link batch is #1553's, after this slice. */
+/** Links a file to a chat message by SQL: for a case about reading, without a send and its job. */
 export async function linkToChat(slug: string, attachmentId: string): Promise<void> {
   const project = await env.DB.prepare(`SELECT account_id FROM projects WHERE slug = ?1`)
     .bind(slug)
@@ -210,6 +210,18 @@ export async function claimJobOf(
   kind: string,
 ): Promise<{ runner: TestRunner; jobId: string; jobToken: string }> {
   const jobId = await enqueueJob(slug, { kind }, owner);
+  const claimed = await claimNextJobOf(owner, slug);
+  if (claimed.jobId !== jobId) {
+    throw new Error('the claim took another job than the seeded one');
+  }
+  return claimed;
+}
+
+/** The project's next queued job (a chat message queues its own), claimed the same way. */
+export async function claimNextJobOf(
+  owner: SessionUser,
+  slug: string,
+): Promise<{ runner: TestRunner; jobId: string; jobToken: string }> {
   const runner = await enrolRunner(owner.account.id, {
     allowedProjects: [slug],
     projectScope: 'selected',
@@ -220,8 +232,5 @@ export async function claimJobOf(
     throw new Error(`claiming answered ${String(response.status)}: ${await response.text()}`);
   }
   const claim = (await response.json()) as { job: { id: string }; jobToken: string };
-  if (claim.job.id !== jobId) {
-    throw new Error('the claim took another job than the seeded one');
-  }
-  return { runner, jobId, jobToken: claim.jobToken };
+  return { runner, jobId: claim.job.id, jobToken: claim.jobToken };
 }

@@ -1,5 +1,10 @@
 import { env } from 'cloudflare:test';
-import { RUNNER_PROXY_HEADER, RUNNER_PROXY_STREAM, type AttachmentPartDto } from '@shared/contracts';
+import {
+  RUNNER_PROXY_HEADER,
+  RUNNER_PROXY_STREAM,
+  type AttachmentPartDto,
+  type ChatSendDto,
+} from '@shared/contracts';
 import { AttachmentsRepo, ulidFloorOf } from '@worker/db';
 import type { ApiEnv } from '../env';
 import {
@@ -13,7 +18,7 @@ import {
   setUsage,
   uploadFile,
 } from '../testing/attachment-kit';
-import { cancelJobsInFlight, sendAsJob } from '../testing/runner-kit';
+import { cancelJob, cancelJobsInFlight, sendAsJob } from '../testing/runner-kit';
 
 // #1555 (ADR 0016 "Limits", threat model F20): the daily budgets are sized by D1's 100,000 rows written a day, on the
 // estimate of about 5 written rows per counted write over a small file's upload (its row and indexes, the counter,
@@ -217,6 +222,16 @@ describe('D1 rows read per request (#1577)', () => {
       .run();
   }
 
+  /** Links every ready history file `tag` to one old task or chat message, as years of sent files leave them. */
+  async function linkHistory(column: 'item_id' | 'chat_message_id', target: string | number, tag: string) {
+    await env.DB.prepare(
+      `INSERT INTO attachment_links (attachment_id, ${column}, created_at)
+       SELECT id, ?1, '2025-06-01T00:00:00.000Z' FROM attachments WHERE client_key LIKE 'history-' || ?2 || '%'`,
+    )
+      .bind(target, tag)
+      .run();
+  }
+
   /** `count` outbox entries of `accountId` that R2 has refused `attempts` times. */
   async function seedPurges(accountId: string, count: number, attempts: number, tag: string) {
     await env.DB.prepare(
@@ -243,7 +258,24 @@ describe('D1 rows read per request (#1577)', () => {
         )
       ).status,
     ).toBe(200);
+    const message = await call(
+      'POST',
+      `${P}/${slug}/chat`,
+      { clientKey: 'chat-0001', attachments: [sent.id] },
+      { as: owner },
+    );
+    expect(message.status).toBe(201);
+    // The message queued its own job, which the claim below would take first.
+    await cancelJob(((await message.json()) as ChatSendDto).status.job?.id ?? '')();
     const full = await seedFileOwner();
+    const oldItem = await call('POST', `${P}/${slug}/items`, { kind: 'chore', title: 'old' }, { as: owner });
+    const oldItemNumber = ((await oldItem.json()) as { number: number }).number;
+    const oldMessage = await call(
+      'POST',
+      `${P}/${full.slug}/chat`,
+      { body: 'old', clientKey: 'chat-0002' },
+      { as: full.owner },
+    );
     // The account is full by its counter: ten 200 MB files of last year.
     const fullPrefix = ulidFloorOf(new Date('2025-07-01T00:00:00.000Z')).slice(0, 10);
     for (let index = 0; index < 10; index += 1) {
@@ -261,17 +293,30 @@ describe('D1 rows read per request (#1577)', () => {
         )
         .run();
     }
+    // An index seek also reads the entry next to the last match, so the old task and message have a file from the start.
+    const oldMessageId = ((await oldMessage.json()) as ChatSendDto).message.id;
+    await seedHistory(full.owner.account.id, full.slug, 1, 'ready', 'B');
+    await linkHistory('chat_message_id', oldMessageId, 'B');
+    const oldItemRow = await env.DB.prepare('SELECT id FROM items WHERE project_slug = ?1 AND number = ?2')
+      .bind(slug, oldItemNumber)
+      .first<{ id: number }>();
+    const oldItemId = oldItemRow?.id ?? 0;
+    await seedHistory(owner.account.id, slug, 1, 'ready', 'A');
+    await linkHistory('item_id', oldItemId, 'A');
     const job = await claimJobOf(owner, slug, 'slot-dev');
     // More entries due than one tick takes, so the drain reads a full tick both times.
     await seedPurges(full.owner.account.id, 25, 0, 'P');
     // The Cron's passes catch up first; from then on each starts where the last stopped.
     const repo = new AttachmentsRepo(env.DB);
+    const catchUpExpiry = async () => {
+      while ((await repo.sweepExpired(AT, 200)).holders > 0) {
+        /* catching up */
+      }
+    };
     while ((await repo.sweepAbandoned(AT, 200)).examined > 0) {
       /* catching up */
     }
-    while ((await repo.sweepExpired(AT, 200)).holders > 0) {
-      /* catching up */
-    }
+    await catchUpExpiry();
 
     const measureAll = async () => {
       const bytes = pngOf();
@@ -355,6 +400,10 @@ describe('D1 rows read per request (#1577)', () => {
         });
         expect(response.status).toBe(200);
       });
+      const chat = await measured(async (bindings) => {
+        const response = await call('GET', `${P}/${slug}/chat`, undefined, { as: owner, bindings });
+        expect(response.status).toBe(200);
+      });
       const abandoned = await measured(async (bindings) => {
         // The file this round sent is the only one new since the last pass: judged, and kept.
         expect(await new AttachmentsRepo(bindings.DB).sweepAbandoned(AT, 200)).toEqual({
@@ -380,6 +429,7 @@ describe('D1 rows read per request (#1577)', () => {
         personRead,
         jobRead,
         itemList,
+        chat,
         abandoned,
         expired,
       };
@@ -393,10 +443,16 @@ describe('D1 rows read per request (#1577)', () => {
     await seedHistory(owner.account.id, slug, HISTORY, 'deleted', 'D');
     await seedHistory(owner.account.id, slug, HISTORY / 3, 'ready', 'R');
     await seedHistory(full.owner.account.id, full.slug, HISTORY, 'deleted', 'E');
+    // Sent files of the same project's other task, and of a chat message elsewhere.
+    await seedHistory(owner.account.id, slug, HISTORY / 3, 'ready', 'T');
+    await linkHistory('item_id', oldItemId, 'T');
+    await seedHistory(full.owner.account.id, full.slug, HISTORY / 3, 'ready', 'C');
+    await linkHistory('chat_message_id', oldMessageId, 'C');
+    await catchUpExpiry();
     // A backlog R2 keeps refusing.
     await seedPurges(full.owner.account.id, HISTORY, 9, 'Q');
     const withHistory = await measureAll();
-    console.info('attachment rows_read', JSON.stringify({ history: (HISTORY * 10) / 3, fresh, withHistory }));
+    console.info('attachment rows_read', JSON.stringify({ history: HISTORY * 4, fresh, withHistory }));
     // Each round leaves one more upload in the account's last hour, which the hourly count and bytes read (two rows,
     // bounded by `ATTACHMENT_UPLOADS_PER_HOUR`), and one more file on the item, which its list reads (the link route
     // answers the same list); the history adds nothing anywhere.

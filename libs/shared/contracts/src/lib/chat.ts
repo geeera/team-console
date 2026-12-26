@@ -1,9 +1,19 @@
 import { withoutInvisibles } from '@shared/plain-text';
 import { isUlid } from './account';
+import { isAttachmentWithFramesDto, type AttachmentWithFramesDto } from './attachments';
 import { isNullable, isString, isTimestamp } from './guards';
 import { isJobState, isRunnerAvailability, type JobState, type RunnerAvailability } from './job';
 import { CONSOLE_BLOCKED_REASON } from './job-door';
-import { InputError, checked, isRecord, record, text, type InputCheck } from './tracker/inputs';
+import {
+  ATTACHMENT_ONLY_BODY,
+  InputError,
+  attachmentIdsOf,
+  checked,
+  isRecord,
+  record,
+  text,
+  type InputCheck,
+} from './tracker/inputs';
 import {
   isChatActionDto,
   isChatCommandRefusedDto,
@@ -54,6 +64,12 @@ export interface ChatMessageDto {
    * owner's own command. Absent on every other message. Its state is read now, so a page shows the card as it is.
    */
   readonly action?: ChatActionDto;
+  /**
+   * The files of an owner's message (#1555), in the order they were attached, frames under their video, as the reader
+   * may see them; absent when there are none. A deleted file stays, marked. A message of files alone has the body
+   * `ATTACHMENT_ONLY_BODY`.
+   */
+  readonly attachments?: readonly AttachmentWithFramesDto[];
 }
 
 /** `GET …/chat`: newest first; `nextCursor` is the id to pass as `before` for older messages, `null` at the start. */
@@ -83,6 +99,8 @@ export function isChatMessageDto(value: unknown): value is ChatMessageDto {
     isString(value['body']) &&
     isTimestamp(value['createdAt']) &&
     (value['action'] === undefined || isChatActionDto(value['action'])) &&
+    (value['attachments'] === undefined ||
+      (Array.isArray(value['attachments']) && value['attachments'].every(isAttachmentWithFramesDto))) &&
     (value['commandRefused'] === undefined || isChatCommandRefusedDto(value['commandRefused']))
   );
 }
@@ -132,20 +150,38 @@ export function checkChatWriteInput(body: unknown): InputCheck<ChatWriteInput> {
 
 /**
  * `POST …/chat` (owner): the two members of a message and, when the send answers a proposal card, `confirms` — the
- * card's action id (ADR 0011 d.9). The judgement of `confirms` is the Worker's, in the same request.
+ * card's action id (ADR 0011 d.9). The judgement of `confirms` is the Worker's, in the same request. `attachments`
+ * (#1555) are enough to send: such a message stores the constant body. They never ride with a confirmation, which is
+ * one word and nothing else.
  */
 export function checkChatSendInput(body: unknown): InputCheck<ChatSendInput> {
   return checked(() => {
-    const input = record(body, ['body', 'clientKey', 'confirms'], { nameServerMembers: true });
+    const input = record(body, ['body', 'clientKey', 'confirms', 'attachments'], { nameServerMembers: true });
     const confirms = input['confirms'];
     if (confirms !== undefined && !isUlid(confirms)) {
       throw new InputError('confirms', 'confirms is the id of a proposal card');
     }
-    const message = checkChatWriteInput({ body: input['body'], clientKey: input['clientKey'] });
+    const attachments =
+      input['attachments'] === undefined ? undefined : attachmentIdsOf(input['attachments']);
+    if (attachments !== undefined && confirms !== undefined) {
+      throw new InputError('attachments', 'a confirmation carries no files');
+    }
+    const typed = input['body'];
+    const isFileOnly =
+      attachments !== undefined &&
+      (typed === undefined || (typeof typed === 'string' && withoutInvisibles(typed).trim() === ''));
+    const message = checkChatWriteInput({
+      body: isFileOnly ? ATTACHMENT_ONLY_BODY : typed,
+      clientKey: input['clientKey'],
+    });
     if (!message.ok) {
       throw new InputError(message.field, message.detail);
     }
-    return { ...message.value, ...(confirms === undefined ? {} : { confirms }) };
+    return {
+      ...message.value,
+      ...(confirms === undefined ? {} : { confirms }),
+      ...(attachments === undefined ? {} : { attachments }),
+    };
   });
 }
 

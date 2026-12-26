@@ -27,6 +27,7 @@ import {
 import { sniffFile } from '@worker/read-models';
 import {
   attachmentDtoOf,
+  attachmentWithFramesDtoOf,
   attachmentInvalid,
   attachmentNotFound,
   budgetOf,
@@ -405,10 +406,7 @@ async function itemAttachmentsOf(
 ): Promise<AttachmentListDto> {
   const listed = await new AttachmentsRepo(c.env.DB).listForItem(projectSlug, itemId, viewerOf(c));
   return {
-    attachments: listed.records.map((record) => ({
-      ...attachmentDtoOf(record),
-      frames: (listed.frames.get(record.id) ?? []).map(attachmentDtoOf),
-    })),
+    attachments: listed.records.map((record) => attachmentWithFramesDtoOf(record, listed.frames)),
     placements: listed.placements,
   };
 }
