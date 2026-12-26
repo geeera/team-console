@@ -31,6 +31,7 @@ import {
   type ChatSuggestionAction,
 } from './chat-suggestions';
 import { ChatWakeLine, chatResumeHintOf, type ChatPauseLine } from './chat-wake-line';
+import { openingScrollTopOf, opensAtFirstLine, type ThreadOpening } from './thread-opening';
 
 /** The element whose `scrollTop` moves `element`: the nearest scrolling ancestor, else the document's. */
 function scrollParentOf(element: HTMLElement): Element {
@@ -52,8 +53,9 @@ interface ScrollAnchor {
 }
 
 /**
- * The project's PM chat (#17): the thread oldest to newest with the newest at the bottom on open, older pages when
- * the top comes into view (the scroll position kept), the one wake line under the last message, and the composer.
+ * The project's PM chat (#17): the thread oldest to newest with the newest at the bottom on open (a long newest reply
+ * opens at its first line, #1643), older pages when the top comes into view (the scroll position kept), the one wake
+ * line under the last message, and the composer.
  * Composes `ChatStore`, `ChatMessageRow`, `ChatWakeLine` and `SendMessage`; the store is provided here, so the
  * composer and the rows share one thread. A member reads and never writes: the composer is hidden by `canWrite` or
  * after the Worker's 403. An empty thread offers suggested first messages over the composer (#1532). A PM reply's
@@ -177,7 +179,7 @@ export class ChatThread {
         if (this.scrolledFor !== slug) {
           this.scrolledFor = slug;
           this.newestKey = newestKeyOf(messages, pending);
-          this.scrollToEnd();
+          this.open(pending.length === 0 && messages.at(-1)?.authorKind === 'pm');
           this.observeTop();
           return;
         }
@@ -294,6 +296,37 @@ export class ChatThread {
       this.store.olderStatus() === 'idle'
     ) {
       void this.loadOlder();
+    }
+  }
+
+  /**
+   * Where the thread opens (#1643): at its end, or at the first line of a newest reply taller than the window, so the
+   * owner reads it from its start. Measured against the element that really scrolls, the window or a pinned column.
+   */
+  private open(newestIsReply: boolean): void {
+    const end = this.end()?.nativeElement;
+    const newest = Array.from(
+      this.list()?.nativeElement.querySelectorAll<HTMLElement>('[data-message-id]') ?? [],
+    ).at(-1);
+    if (end === undefined || newest === undefined || !newestIsReply) {
+      this.scrollToEnd();
+      return;
+    }
+    const scroller = scrollParentOf(end);
+    const opening: ThreadOpening = {
+      newestIsReply,
+      rowTop: newest.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop,
+      rowHeight: newest.offsetHeight,
+      viewportHeight: scroller.clientHeight,
+      scrollHeight: scroller.scrollHeight,
+    };
+    if (!opensAtFirstLine(opening)) {
+      this.scrollToEnd();
+      return;
+    }
+    this.scrollEpoch.update((epoch) => epoch + 1);
+    if (typeof scroller.scrollTo === 'function') {
+      scroller.scrollTo({ top: openingScrollTopOf(opening) });
     }
   }
 

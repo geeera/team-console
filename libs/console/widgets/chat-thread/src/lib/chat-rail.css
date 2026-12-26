@@ -1,0 +1,48 @@
+/*
+ * A rail beside the conversation (#1643, design 1618 §Layout «Page with a rail»): a quiet column, its title a kicker,
+ * rows from the kit, one line where there is nothing. The page decides where the rail stands and how wide it is.
+ */
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.rail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  align-content: start;
+}
+
+.rail__title {
+  margin: 0;
+}
+
+.rail__none,
+.rail__line {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-body);
+}
+
+.rail__line tc-icon {
+  flex: none;
+  margin-top: var(--space-px);
+}
+
+.rail__list {
+  margin-inline: calc(-1 * var(--space-2));
+}
+
+.rail__more {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+  color: var(--accent-text);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}

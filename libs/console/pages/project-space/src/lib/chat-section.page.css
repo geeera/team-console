@@ -1,0 +1,82 @@
+/*
+ * The chat's page (#1643, design 1618 §Layout «Page with a rail»): the conversation in the middle, what waits for the
+ * owner and what is being worked on in the rails. One column on the phone and the tablet; the first rail once the body
+ * has room for it beside a 68-character column, the second from the design's 1500 px (the sidebar's 256 px taken off).
+ * `--cq-rail-min` / `--cq-rails-min`: custom properties cannot drive @container, so the numbers are written out.
+ */
+:host {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+.chat-page {
+  display: grid;
+  flex: 1 0 auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'thread';
+  column-gap: var(--space-8);
+}
+
+tc-chat-thread {
+  grid-area: thread;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+tc-chat-rail-waits {
+  grid-area: waits;
+}
+
+tc-chat-rail-work {
+  grid-area: work;
+}
+
+tc-chat-rail-waits,
+tc-chat-rail-work {
+  display: none;
+}
+
+@container space-body (min-width: 800px) {
+  .chat-page {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      'waits thread'
+      'work thread';
+  }
+
+  /* Both rails in the one column, standing while the conversation scrolls. */
+  tc-chat-rail-waits,
+  tc-chat-rail-work {
+    display: block;
+    position: sticky;
+    top: var(--space-4);
+    align-self: start;
+    width: 100%;
+    max-width: var(--pane-w);
+  }
+
+  tc-chat-rail-work {
+    margin-top: var(--space-8);
+  }
+}
+
+@container space-body (min-width: 1180px) {
+  .chat-page {
+    grid-template-columns: minmax(0, 1fr) minmax(0, var(--measure-chat)) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: 'waits thread work';
+  }
+
+  /* Each rail stands next to the column, not at the page's far edge. */
+  tc-chat-rail-waits {
+    justify-self: end;
+  }
+
+  tc-chat-rail-work {
+    justify-self: start;
+    margin-top: 0;
+  }
+}
