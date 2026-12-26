@@ -6,6 +6,7 @@
   aria-haspopup="listbox"
   [id]="controlId()"
   [class.tc-select__trigger--placeholder]="isPlaceholder()"
+  [class.tc-field-edge]="!isChip()"
   [class.tc-chip-pill]="isChip()"
   [class.tc-chip-pill--on]="isChip() && on()"
   [attr.data-testid]="testId"

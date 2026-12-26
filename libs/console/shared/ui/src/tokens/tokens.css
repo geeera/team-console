@@ -417,6 +417,8 @@
 .tc-night,
 [data-skin='pult'] .tc-monitor--plain {
   --hover: color-mix(in oklab, var(--text) 6%, transparent);
+  /* #1642: the edge of a focused text input */
+  --field-focus-edge: var(--text);
   --hover-solid: color-mix(in oklab, var(--surface) 93%, var(--text) 7%);
   --pressed: color-mix(in oklab, var(--text) 10%, transparent);
   --pressed-solid: color-mix(in oklab, var(--surface) 90%, var(--text) 10%);
@@ -704,6 +706,7 @@
  * remapped values live; the copies on :root in 11 would otherwise stay resolved against Paper Desk. */
 [data-skin='pult'] {
   --hover: color-mix(in oklab, var(--text) 6%, transparent);
+  --field-focus-edge: var(--text);
   --hover-solid: color-mix(in oklab, var(--surface) 93%, var(--text) 7%);
   --pressed: color-mix(in oklab, var(--text) 10%, transparent);
   --pressed-solid: color-mix(in oklab, var(--surface) 90%, var(--text) 10%);
