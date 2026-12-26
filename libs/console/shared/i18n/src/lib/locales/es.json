@@ -6240,7 +6240,7 @@
       "notStarted": "Sin empezar",
       "outside": "La consola no puede detener",
       "held": "Mientras el trabajo está detenido",
-      "resume": "Reanudar el trabajo"
+      "resume": "Después de reanudar"
     },
     "chip": {
       "waiting": "Esperando",

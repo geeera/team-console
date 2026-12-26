@@ -2,8 +2,50 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
-  max-inline-size: var(--measure);
   min-inline-size: 0;
+  container-type: inline-size;
+}
+
+.stop__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
+}
+
+/* The text takes the free width, so the action keeps the right edge and wraps under it only on a phone. */
+.stop__head > :first-child {
+  flex: 1 1 var(--page-w-read);
+  min-inline-size: min(100%, var(--grid-min-card));
+}
+
+.stop__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6) var(--space-8);
+  align-items: start;
+}
+
+.stop__jobs,
+.stop__side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+/* `--cq-grid-min`: custom properties cannot drive @container, so the number is repeated (breakpoints.ts). */
+@container (min-width: 880px) {
+  .stop__columns:has(.stop__jobs):has(.stop__side > section) {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+
+  /* Nothing ran: what is held and the resume stand side by side instead of beside an empty column. */
+  .stop__columns:not(:has(.stop__jobs)) .stop__side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-8);
+  }
 }
 
 .stop__title {
@@ -22,6 +64,7 @@
 .stop__who,
 .stop__summary,
 .stop__note {
+  max-inline-size: var(--measure);
   margin: var(--space-1) 0 0;
   color: var(--text-2);
 }
@@ -39,6 +82,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  max-inline-size: var(--measure);
   margin: 0;
   padding-inline-start: var(--space-5);
   color: var(--text-2);
@@ -50,15 +94,4 @@
   gap: var(--space-1);
   min-block-size: var(--control-h);
   color: var(--accent-text);
-}
-
-.stop__resume {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-3);
-}
-
-.stop__resume .stop__section {
-  margin: 0;
 }

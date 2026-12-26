@@ -24,10 +24,10 @@ interface RowState {
   template: `
     <tc-list-row align="start">
       <span tc-row-title class="job__state">{{ state().text }}</span>
-      <span tc-row-subtitle>{{ what() }}</span>
       <div tc-row-detail class="job__detail">
+        <span class="job__meta">{{ what() }}</span>
         @if (cost(); as cost) {
-          <span class="job__cost">{{ cost }}</span>
+          <span class="job__meta">{{ cost }}</span>
         }
         @if (runUrl(); as url) {
           <a
@@ -53,7 +53,9 @@ interface RowState {
               <li>{{ 'stop.help.turnOff' | transloco }}</li>
               <li>
                 {{ 'stop.help.disconnect' | transloco }}
-                <a class="job__link" routerLink="/settings/runners">{{ 'stop.help.runners' | transloco }}</a>
+                <a class="job__inline" routerLink="/settings/runners">{{
+                  'stop.help.runners' | transloco
+                }}</a>
               </li>
             </ol>
           </details>

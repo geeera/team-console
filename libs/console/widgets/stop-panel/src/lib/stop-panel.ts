@@ -142,7 +142,11 @@ export class StopPanel {
     return `${answered} ${rest}`;
   });
 
-  protected readonly isStopOffered = this.stops.isOffered;
+  /** The page's one action stands by the title; a resume needs the stop it lifts, so it waits for the first read. */
+  protected readonly canResume = computed(() => this.view() === 'stopped' && this.shown() !== null);
+  protected readonly canStop = computed(
+    () => this.view() === 'running' && this.stops.isOffered() && this.reader.status() === 'ready',
+  );
   protected readonly hasStopFailed = computed(() => this.stops.stopFailures().has(this.accountId()));
 
   constructor() {

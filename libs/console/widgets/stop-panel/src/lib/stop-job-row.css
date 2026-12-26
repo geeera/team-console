@@ -9,7 +9,7 @@
   gap: var(--space-1);
 }
 
-.job__cost {
+.job__meta {
   color: var(--text-3);
   font: var(--type-meta);
 }
@@ -19,6 +19,12 @@
   align-items: center;
   gap: var(--space-1);
   min-block-size: var(--control-h);
+  color: var(--accent-text);
+}
+
+/* Part of a sentence: the padding widens the target and leaves the line's height alone. */
+.job__inline {
+  padding-block: var(--space-2);
   color: var(--accent-text);
 }
 

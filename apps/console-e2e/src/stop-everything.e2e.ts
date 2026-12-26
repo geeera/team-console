@@ -61,6 +61,8 @@ test('the owner stops everything, sees who answered, and resumes', async ({ page
     /\/actions\/runs\/1234567890$/,
   );
   await expect(page.getByTestId('stop-outside')).toContainText(OUTSIDE_PROJECT);
+  // The way back is by the title: in view without scrolling, on the phone too.
+  await expect(page.getByTestId('stop-resume')).toBeInViewport({ ratio: 1 });
   await expectAccessible(page, 'stop page');
 
   // The page asks again by itself while a computer is awaited.
