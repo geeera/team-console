@@ -99,7 +99,9 @@ describe('chatStatusOf (ADR 0011 decision 4)', () => {
   });
 
   it.each([
-    ['owner', 'owner'],
+    ['01J0000000000000000000USER', 'owner'],
+    ['access-owner', 'owner'],
+    ['local-owner', 'owner'],
     ['system:budget', 'system:budget'],
     ['system:failure-streak', 'system:failure-streak'],
     ['system:something-new', 'other'],

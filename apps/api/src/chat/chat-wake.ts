@@ -52,12 +52,17 @@ export interface ChatStatusInput {
 
 const STALL_MS = CHAT_QUEUE_STALL_MINUTES * 60_000;
 
-const pauserOf = (pausedBy: string | null): ChatTeamPauser | null =>
-  pausedBy === null
-    ? null
-    : pausedBy === 'owner' || pausedBy === BUDGET_PAUSER || pausedBy === FAILURE_STREAK_PAUSER
-      ? (pausedBy as ChatTeamPauser)
-      : 'other';
+/**
+ * Who paused, as the console may say it: the closed list, never a login; `null` while not paused. `paused_by` holds the
+ * request's audit actor (a user id, or on dev and stage the service identity's name), and only an owner-grade request may
+ * pause, so any pauser but a `system:` one reads as the owner.
+ */
+export function chatTeamPauserOf(pausedBy: string | null): ChatTeamPauser | null {
+  if (pausedBy === null || pausedBy === BUDGET_PAUSER || pausedBy === FAILURE_STREAK_PAUSER) {
+    return pausedBy;
+  }
+  return pausedBy.startsWith('system:') ? 'other' : 'owner';
+}
 
 function wakeOf(input: ChatStatusInput): ChatWakeState {
   const { lastJob } = input;
@@ -97,7 +102,7 @@ export function chatStatusOf(input: ChatStatusInput): ChatStatusDto {
     pending: input.pending,
     job: input.lastJob === null ? null : { id: input.lastJob.id, state: input.lastJob.state },
     runnerAvailability: input.runnerAvailability,
-    pausedBy: pauserOf(input.pausedBy),
+    pausedBy: chatTeamPauserOf(input.pausedBy),
     latestMessageId: input.latestMessageId,
   };
 }
