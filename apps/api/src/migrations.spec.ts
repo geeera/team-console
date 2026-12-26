@@ -2119,7 +2119,7 @@ describe('the 0045 job kinds and jobs rebuild', () => {
         .run();
     const update = (id: string, set: string) =>
       db.prepare(`UPDATE job_push_tokens SET ${set} WHERE id = ?1`).bind(id).run();
-    for (const n of [2, 3, 4, 5]) {
+    for (const n of [2, 3, 4, 5, 6, 7]) {
       await insertToken(job(n));
     }
     await update(job(2), `status = 'issued'`);
@@ -2129,6 +2129,13 @@ describe('the 0045 job kinds and jobs rebuild', () => {
     );
     await update(job(3), `status = 'withheld', failure = 'internal', settled_at = '${T0}'`);
     await update(job(4), `status = 'issued'`);
+    for (const [n, outcome, revoked] of [
+      [6, 'refused', 1],
+      [7, 'unused', 0],
+    ] as const) {
+      await update(job(n), `status = 'issued'`);
+      await update(job(n), `outcome = '${outcome}', revoked = ${String(revoked)}, settled_at = '${T0}'`);
+    }
     const unknown = `outcome = 'unknown', revoked = 0, settled_at = '${T0}'`;
     await expect(update(job(4), unknown)).rejects.toThrow(/CHECK/);
     const rows = () => db.prepare('SELECT * FROM job_push_tokens ORDER BY id').all();
@@ -2144,7 +2151,7 @@ describe('the 0045 job kinds and jobs rebuild', () => {
 
     await applyD1Migrations(db, env.TEST_MIGRATIONS);
 
-    expect(rowsBefore.results).toHaveLength(4);
+    expect(rowsBefore.results).toHaveLength(6);
     expect((await rows()).results).toEqual(rowsBefore.results);
     expect((await guards()).results).toEqual(guardsBefore.results);
     await expect(update(job(4), unknown.replace('revoked = 0', 'revoked = 1'))).rejects.toThrow(/CHECK/);

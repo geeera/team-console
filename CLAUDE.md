@@ -74,8 +74,8 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   secret or a dashboard edit) and no `job-push-token` row of `operator_stops` stops it; `accountNotStoppedSql` holds the request and the hand-over
   (#1559). The runner's side: a job asks `/ops/push` with no member and never sees a token; `JobPusher`
   (`apps/runner/src/jobs/job-pusher.ts`) takes the commits in as data (`git/job-pack.ts`), pushes with config from
-  `git/push-remote.ts` alone, revokes and settles on every path. Whoever starts a job's socket with a pusher calls its
-  `close()` when the job ends.
+  `git/push-remote.ts` alone, revokes and settles on every path. `run-job.ts` gives a pusher to a `task` job on the `user`
+  backend only, and closes it at every stop and end of the job.
 - Console-driven orchestration (#1039, ADR 0010, migration 0045): a run is a chain of short `orchestrate` step jobs,
   never one long one; the run lock is `team_state.orchestrate_run_id`, cleared by a hard-cancel Stop. A step mints
   `task` children only through `POST …/jobs/:id/children`, for `TASK_ROLES` (`dev`/`dev-light`/`dev-heavy`) only —

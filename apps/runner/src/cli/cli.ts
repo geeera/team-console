@@ -6,6 +6,7 @@ import { ContainerBackend } from '../backends/container';
 import { NoneBackend } from '../backends/none';
 import { SYSTEM_MANAGED_SETTINGS_PATH, UserBackend } from '../backends/user';
 import { ActionsRunError } from '../client/actions-oidc';
+import { gitHubPushApi } from '../client/github-push-api';
 import { RunnerApiError, RunnerClient, type FetchLike } from '../client/runner-client';
 import {
   CONTAINER_RUNTIMES,
@@ -533,6 +534,7 @@ async function runJobs(mode: 'once' | 'loop', deps: CliDeps): Promise<number> {
         keyring: new RoleKeyring(await openRoleKeyStore(home), client),
         audience: config.audience,
       },
+      pushing: { console: client, github: gitHubPushApi(deps.fetch) },
       sourceEnv: deps.env,
       log: deps.stdout,
       now,

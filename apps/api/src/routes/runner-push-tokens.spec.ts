@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test';
 import {
   JOB_PUSH_TOKENS_PER_HOUR,
+  JOB_PUSH_UNKNOWN_TOKENS_MAX,
   OWNER_ACCOUNT_ID,
   isJobPushSettlementDto,
   isJobPushTokenDto,
@@ -508,6 +509,23 @@ describe('POST /runner/jobs/:id/vcs-token: refusals', () => {
     },
   );
 
+  it('waits for a lost token to expire once two of a job are lost', async () => {
+    const world = await seedTask();
+    const github = scriptedGitHub();
+    const lost: { tokenId: string; expiresAt: string }[] = [];
+    for (let n = 0; n < JOB_PUSH_UNKNOWN_TOKENS_MAX; n += 1) {
+      const token = await tokenOf(await askToken(world.runner, world.jobId, github));
+      lost.push(token);
+      await settle(world.runner, world.jobId, token.tokenId, { outcome: 'unknown', revoked: false });
+    }
+    const refused = await askToken(world.runner, world.jobId, github);
+    expect(refused.status).toBe(409);
+    const body = (await refused.json()) as Record<string, unknown>;
+    expect(body).toMatchObject({ until: lost[0]?.expiresAt });
+    expect(body).not.toHaveProperty('tokenId');
+    expect(github.mints).toHaveLength(JOB_PUSH_UNKNOWN_TOKENS_MAX);
+  });
+
   it('never names the live token to a runner other than its own', async () => {
     const world = await seedTask();
     await tokenOf(await askToken(world.runner, world.jobId, scriptedGitHub()));
@@ -526,6 +544,10 @@ describe('POST /runner/jobs/:id/vcs-token: refusals', () => {
     const second = await tokenOf(await askToken(world.runner, world.jobId, github));
     expect(second.expectedHead).toBe(SHA);
     await settle(world.runner, world.jobId, second.tokenId, { outcome: 'refused', revoked: true });
+    const third = await tokenOf(await askToken(world.runner, world.jobId, github));
+    expect(third.expectedHead).toBe(SHA);
+    // Possibly used, and not known to have moved the branch: the earlier report stands.
+    await settle(world.runner, world.jobId, third.tokenId, { outcome: 'unknown', revoked: false });
     expect((await tokenOf(await askToken(world.runner, world.jobId, github))).expectedHead).toBe(SHA);
   });
 
@@ -545,9 +567,9 @@ describe('POST /runner/jobs/:id/vcs-token: refusals', () => {
     const github = scriptedGitHub();
     for (let n = 0; n < JOB_PUSH_TOKENS_PER_HOUR; n += 1) {
       const token = await tokenOf(await askToken(world.runner, world.jobId, github));
-      expect(
-        (await settle(world.runner, world.jobId, token.tokenId, { outcome: 'unused', revoked: true })).status,
-      ).toBe(201);
+      // A lost token counts as much as any other.
+      const report = n === 0 ? { outcome: 'unknown', revoked: false } : { outcome: 'unused', revoked: true };
+      expect((await settle(world.runner, world.jobId, token.tokenId, report)).status).toBe(201);
     }
     const capped = await askToken(world.runner, world.jobId, github);
     expect(capped.status).toBe(429);
@@ -765,6 +787,24 @@ describe('POST /runner/jobs/:id/vcs-token/:tokenId/settle', () => {
     expect(await slugOfProblem(other)).toBe('vcs-token-settled');
   });
 
+  it('takes an unknown report once, and no other after it', async () => {
+    const world = await seedTask();
+    const token = await tokenOf(await askToken(world.runner, world.jobId, scriptedGitHub()));
+    const body = { outcome: 'unknown', revoked: false };
+    const first = await settle(world.runner, world.jobId, token.tokenId, body);
+    expect(first.status).toBe(201);
+    const again = await settle(world.runner, world.jobId, token.tokenId, body);
+    expect(again.status).toBe(200);
+    expect(await again.json()).toEqual(await first.json());
+    const other = await settle(world.runner, world.jobId, token.tokenId, {
+      outcome: 'pushed',
+      sha: SHA,
+      revoked: true,
+    });
+    expect(other.status).toBe(409);
+    expect(await other.json()).toMatchObject({ outcome: 'unknown' });
+  });
+
   it('takes the report after the job finished: the push may end at the edge of the lease', async () => {
     const world = await seedTask();
     const token = await tokenOf(await askToken(world.runner, world.jobId, scriptedGitHub()));
@@ -809,6 +849,8 @@ describe('POST /runner/jobs/:id/vcs-token/:tokenId/settle', () => {
     [{ outcome: 'pushed', revoked: true }, 'sha'],
     [{ outcome: 'pushed', sha: SHA.slice(0, 12), revoked: true }, 'sha'],
     [{ outcome: 'pushed', sha: SHA }, 'revoked'],
+    [{ outcome: 'unknown', sha: SHA, revoked: false }, 'sha'],
+    [{ outcome: 'unknown', revoked: true }, 'revoked'],
     [{ outcome: 'pushed', sha: SHA, revoked: true, branch: 'main' }, 'body'],
   ])('refuses %j with 422 vcs-token-settle-invalid', async (body, field) => {
     const world = await seedTask();
