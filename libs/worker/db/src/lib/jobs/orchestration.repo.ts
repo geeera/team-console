@@ -320,9 +320,11 @@ export class OrchestrationRepo {
   }
 
   /**
-   * The graceful stop (#1035, owner decision 2026-11-30): marks the run stopping and, only when that took, cancels its
+   * The graceful stop (#1035, owner decision 2026-11-30): marks the run stopping and, only when that takes, cancels its
    * queued jobs in the same batch; claimed and running ones finish, and the wake ends the run once nothing is live.
-   * A run already stopping writes nothing (`stopping: false`), so a second press is not a second audit row.
+   * A run already stopping writes nothing (`stopping: false`), so a second press is not a second audit row. The cancel
+   * comes first, on the mark's own terms, so the audit row is the batch's last statement and a statement after it reads
+   * through `changes()` whether this stop's own write took (a chat receipt, #1553).
    */
   gracefulStopStatements(
     projectSlug: string,
@@ -331,6 +333,13 @@ export class OrchestrationRepo {
     audit: NewAuditEvent,
   ): D1PreparedStatement[] {
     return [
+      this.cancelQueuedStatement(
+        projectSlug,
+        runId,
+        now,
+        `EXISTS (SELECT 1 FROM team_state WHERE project_slug = ?1 AND orchestrate_run_id = ?2
+           AND orchestrate_stopping_at IS NULL)`,
+      ),
       ...auditedWrite(
         this.db,
         this.db
@@ -341,7 +350,6 @@ export class OrchestrationRepo {
           .bind(projectSlug, runId, now),
         audit,
       ),
-      this.cancelQueuedStatement(projectSlug, runId, now, AUDITED_WRITE_HAPPENED_SQL),
     ];
   }
 
@@ -352,7 +360,7 @@ export class OrchestrationRepo {
     audit: NewAuditEvent,
     wrap: BatchWrap = NO_WRAP,
   ): Promise<{ readonly stopping: boolean; readonly cancelled: number }> {
-    const [marked, , cancel] = await batchWrapped(
+    const [cancel, marked] = await batchWrapped(
       this.db,
       this.gracefulStopStatements(projectSlug, runId, now, audit),
       wrap,

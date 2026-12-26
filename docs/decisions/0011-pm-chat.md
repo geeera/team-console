@@ -281,7 +281,7 @@ design more strictly, or a condition of the approval adds to it:
   own command word. Each passes `projectOwnerRefusal` and runs through the buttons' own code — `startOrchestrationRun`,
   the graceful stop, the team-state pause and resume — never a second start path. The owner message, the effect and
   the receipt row are one batch; the receipt row's state is `executed` only when the batch's own effect is proven by
-  the row it wrote (the step, the stopping mark, the pause or its lift; for pause and resume, also that this request's
+  the row it wrote (the step, the stopping mark, the pause or its lift; for pause, resume and stop, also that this request's
   own write changed the row), else the batch aborts and nothing is written.
   A replayed `clientKey` answers the stored receipt. The receipt is a job-less `chat_actions` row naming the message,
   audited `chat.action-executed` with `via: word` and the matched word, or `chat.action-confirmed {via: card|tap}`

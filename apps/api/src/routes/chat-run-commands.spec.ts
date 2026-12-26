@@ -224,6 +224,34 @@ describe('the owner’s command word runs through the buttons’ code', () => {
   });
 });
 
+describe('two stops at the same instant', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('give one receipt and one audit row; the other is refused `run-stopping`', async () => {
+    const { project, runner } = await readyProject();
+    expect((await startRun(project.slug)).status).toBe(201);
+    // A claimed step keeps the run stopping, so the second request judges a live run too.
+    expect((await claim(runner)).job.kind).toBe('orchestrate');
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() });
+    const [a, b] = await Promise.all([say(project, 'стоп'), say(project, 'stop')]);
+    const bodies = [await sent(a), await sent(b)];
+    vi.useRealTimers();
+    expect(bodies.filter((body) => body.action?.state === 'executed')).toHaveLength(1);
+    expect(bodies.filter((body) => body.commandRefused?.reason === 'run-stopping')).toHaveLength(1);
+    expect((await actionRows(project.slug)).filter((row) => row.state === 'executed')).toHaveLength(1);
+    const executed = await env.DB.prepare(
+      `SELECT count(*) AS n FROM audit_events WHERE kind = 'chat.action-executed' AND json_extract(details, '$.slug') = ?1`,
+    )
+      .bind(project.slug)
+      .first<{ n: number }>();
+    expect(executed?.n).toBe(1);
+    expect(await teamAudits(project.slug, 'orchestration.stopping')).toBe(1);
+    expect((await orchestrationOf(project.slug)).state).toBe('stopping');
+  });
+});
+
 describe('a command the team’s state refuses stores the message and says why', () => {
   async function refusedWith(
     project: SeededProject,
