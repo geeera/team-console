@@ -47,7 +47,7 @@ describe('StopPage', () => {
     const harness = await RouterTestingHarness.create();
     element = harness.fixture.nativeElement as HTMLElement;
     document.body.append(element);
-    await TestBed.inject(Router).navigateByUrl('/stop', { state });
+    await TestBed.inject(Router).navigateByUrl('/stop', state === undefined ? {} : { state });
     await harness.fixture.whenStable();
   }
 

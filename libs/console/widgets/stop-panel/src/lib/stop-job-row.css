@@ -25,9 +25,24 @@
 .job__help summary {
   display: flex;
   align-items: center;
+  gap: var(--space-1);
   min-block-size: var(--control-h);
+  list-style: none;
   color: var(--accent-text);
   cursor: pointer;
+}
+
+.job__help summary::-webkit-details-marker {
+  display: none;
+}
+
+.job__help summary .job__open,
+.job__help[open] summary .job__closed {
+  display: none;
+}
+
+.job__help[open] summary .job__open {
+  display: inline-flex;
 }
 
 .job__steps {

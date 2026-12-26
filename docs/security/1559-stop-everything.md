@@ -136,7 +136,8 @@ The three routes answer since the end of slice 2. The console's button waits for
 5. With an open stop no run starts and no step is taken, by a wake, the recovery sweep or a schedule.
 6. A second press cancels a job that became live meanwhile; two first presses at once answer the same stop.
 7. A run that waited for the owner still waits after the resume; one answered while work was stopped takes one step; a run whose step the stop cancelled takes one next step.
-8. A stale or repeated resume writes nothing; a resume lifts no pause, budget stop or schedule switch and requeues no
+8. A stale or repeated resume writes nothing but the owners' notice the first one could not (never past the notices'
+   retention); a resume lifts no pause, budget stop or schedule switch and requeues no
    cancelled job.
 9. Only the job's own runner's `finish` marks it ended, once; its cost is counted once.
 10. A failing batch leaves neither a stop nor an audit row.

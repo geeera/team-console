@@ -6222,11 +6222,11 @@
       "forbidden": "Só os proprietários da conta veem a parada do trabalho"
     },
     "summary": {
-      "cancelled": "Jobs cancelados: {{n}}.",
-      "ended": "Encerrados: {{n}}.",
-      "waiting": "Aguardando resposta: {{n}}.",
-      "actions": "No GitHub Actions: {{n}}.",
-      "notStarted": "Não chegaram a começar: {{n}}."
+      "cancelled": "Jobs cancelados: {{n}}.",
+      "ended": "Encerrados: {{n}}.",
+      "waiting": "Aguardando resposta: {{n}}.",
+      "actions": "No GitHub Actions: {{n}}.",
+      "notStarted": "Não chegaram a começar: {{n}}."
     },
     "news": {
       "ended": "{{runners}}: jobs encerrados: {{n}}.",

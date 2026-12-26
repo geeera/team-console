@@ -6222,11 +6222,11 @@
       "forbidden": "Only account owners can see stopped work"
     },
     "summary": {
-      "cancelled": "Jobs cancelled: {{n}}.",
-      "ended": "Ended: {{n}}.",
-      "waiting": "Waiting for an answer: {{n}}.",
-      "actions": "In GitHub Actions: {{n}}.",
-      "notStarted": "Hadn't started: {{n}}."
+      "cancelled": "Jobs cancelled: {{n}}.",
+      "ended": "Ended: {{n}}.",
+      "waiting": "Waiting for an answer: {{n}}.",
+      "actions": "In GitHub Actions: {{n}}.",
+      "notStarted": "Hadn't started: {{n}}."
     },
     "news": {
       "ended": "{{runners}}: jobs ended: {{n}}.",

@@ -43,7 +43,11 @@ interface RowState {
         }
         @if (state().chip === 'offline') {
           <details class="job__help" data-testid="stop-help">
-            <summary>{{ 'stop.help.title' | transloco }}</summary>
+            <summary>
+              <tc-icon class="job__closed" name="chevron-right" size="sm" />
+              <tc-icon class="job__open" name="chevron-down" size="sm" />
+              {{ 'stop.help.title' | transloco }}
+            </summary>
             <ol class="job__steps">
               <li>{{ 'stop.help.wait' | transloco }}</li>
               <li>{{ 'stop.help.turnOff' | transloco }}</li>

@@ -6222,11 +6222,11 @@
       "forbidden": "Nur Kontoinhaber sehen angehaltene Arbeit"
     },
     "summary": {
-      "cancelled": "Abgebrochene Aufträge: {{n}}.",
-      "ended": "Beendet: {{n}}.",
-      "waiting": "Warten auf Antwort: {{n}}.",
-      "actions": "In GitHub Actions: {{n}}.",
-      "notStarted": "Noch nicht gestartet: {{n}}."
+      "cancelled": "Abgebrochene Aufträge: {{n}}.",
+      "ended": "Beendet: {{n}}.",
+      "waiting": "Warten auf Antwort: {{n}}.",
+      "actions": "In GitHub Actions: {{n}}.",
+      "notStarted": "Noch nicht gestartet: {{n}}."
     },
     "news": {
       "ended": "{{runners}}: beendete Aufträge: {{n}}.",

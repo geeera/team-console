@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:test';
 import {
+  ACCOUNT_NOTICE_RETENTION_DAYS,
   OWNER_ACCOUNT_ID,
   TEAM_CONFIG_SCHEMA,
   jobProjectDoorPathOf,
@@ -198,6 +199,21 @@ describe('the owners’ notice of a stop and a resume', () => {
       dedupe_key: `resumed:${stop.id.toLowerCase()}`,
       created_at: resumed.resumedAt,
     });
+  });
+
+  it('of a resume older than the kept notices is not written again by a stale tab', async () => {
+    const owner = await seedSessionUser('owner');
+    const stop = (await (await press(owner)).json()) as AccountStopDto;
+    const old = new Date(Date.now() - (ACCOUNT_NOTICE_RETENTION_DAYS + 1) * 86_400_000).toISOString();
+    await env.DB.batch([
+      env.DB.prepare(`UPDATE account_stops SET resumed_at = ?2, resumed_by = 'spec' WHERE id = ?1`).bind(
+        stop.id,
+        old,
+      ),
+      env.DB.prepare('DELETE FROM account_notices WHERE account_id = ?1').bind(owner.account.id),
+    ]);
+    expect((await lift(owner, stop.id)).status).toBe(409);
+    expect(await noticesOf(owner.account.id)).toEqual([]);
   });
 });
 

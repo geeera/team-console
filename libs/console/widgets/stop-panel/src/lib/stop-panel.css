@@ -26,6 +26,10 @@
   color: var(--text-2);
 }
 
+.stop__note + tc-list {
+  margin-block-start: var(--space-3);
+}
+
 .stop__section {
   margin: 0 0 var(--space-3);
   font: var(--type-section-title);
