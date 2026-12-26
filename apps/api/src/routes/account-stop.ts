@@ -24,6 +24,7 @@ import {
 } from '@worker/db';
 import { runContinuesOnResume, wakeAfter } from '@worker/orchestration';
 import { auditActorOf, roleIn } from '../auth/scope';
+import { wakeChatsAfterResume } from '../chat/chat-wake';
 import type { ApiEnv } from '../env';
 import { jsonBody } from '../json-body';
 import { SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
@@ -145,6 +146,7 @@ async function resumeAccount(c: Context): Promise<Response> {
   )) {
     await wakeAfter(c.env.DB, logger, slug, 'account-resume', now);
   }
+  await wakeChatsAfterResume(c.env.DB, logger, { accountId: account.id, stopId: outcome.stop.id }, now);
   const body: AccountResumeDto = { id: outcome.stop.id, stoppedAt: outcome.stop.stoppedAt, resumedAt: at };
   return c.json(body);
 }
@@ -233,7 +235,7 @@ async function readStop(c: Context): Promise<Response> {
   }
   const [cancelled, held, names] = await Promise.all([
     repo.jobsOf(account.id, stop.id, ACCOUNT_STOP_JOBS_MAX),
-    repo.heldProjectsOf(account.id),
+    repo.heldProjectsOf(account.id, stop.id),
     new AccountsRepo(c.env.DB).ownerDisplayNamesOf(account.id),
   ]);
   const reader = auditActorOf(c.get('identity')).actor;

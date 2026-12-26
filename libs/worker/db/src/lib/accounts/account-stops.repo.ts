@@ -56,9 +56,15 @@ export interface HeldProjectRecord {
   /** `null` without a schedule. */
   readonly isScheduleOn: boolean | null;
   readonly queuedJobs: number;
+  /** Unanswered owner messages whose PM turn waits in the queue or was cut off by the stop. */
   readonly pmMessages: number;
   /** The newest claude.ai session Run now started there, while `slot_requests` keeps it. */
   readonly lastRoutineAt: string | null;
+}
+
+export interface CutOffChatRecord {
+  readonly slug: string;
+  readonly jobId: string;
 }
 
 /** `already-resumed`: that stop is closed and none is open; `stop-superseded`: another stop is the open one. */
@@ -142,6 +148,13 @@ const toStoppedJob = (row: StoppedJobRow): StoppedJobDetailRecord => ({
 const UNDER_WAY = `(state IN ('claimed', 'running')
   OR (state = 'queued' AND dispatch = 'actions' AND dispatched_at IS NOT NULL))`;
 
+/** Owner messages of project `p` after the PM's last reply. */
+const UNANSWERED_SQL = `(SELECT COUNT(*) FROM chat_messages m WHERE m.project_slug = p.slug AND m.author_kind = 'owner'
+  AND m.id > COALESCE((SELECT MAX(id) FROM chat_messages WHERE project_slug = p.slug AND author_kind = 'pm'), ''))`;
+
+/** The newest PM turn of project `p`: an older one says nothing about whether its messages get an answer. */
+const NEWEST_CHAT_JOB_SQL = `(SELECT MAX(id) FROM jobs WHERE project_slug = p.slug AND kind = 'chat')`;
+
 /** A resume between the two statements of `stop` lets the next round open a new stop; more rounds than this is a bug. */
 const STOP_ROUNDS = 3;
 
@@ -193,22 +206,25 @@ export class AccountStopsRepo {
     return { count: results[0]?.total ?? 0, jobs: results.map(toStoppedJob) };
   }
 
-  /** The account's active projects by slug, with what each holds: the facts behind the preview of a resume. */
-  async heldProjectsOf(accountId: string): Promise<HeldProjectRecord[]> {
+  /**
+   * The account's active projects by slug, with what each holds under the stop: the facts behind the preview of a resume.
+   * Messages of a PM turn that failed before the stop are left out: they wait for the owner's own Retry.
+   */
+  async heldProjectsOf(accountId: string, stopId: string): Promise<HeldProjectRecord[]> {
     const { results } = await this.db
       .prepare(
         `SELECT p.slug, p.tracker, t.paused_at IS NOT NULL AS paused, s.enabled AS schedule_on,
            (SELECT COUNT(*) FROM jobs j WHERE j.project_slug = p.slug AND j.state = 'queued') AS queued_jobs,
-           (SELECT COUNT(*) FROM chat_messages m WHERE m.project_slug = p.slug AND m.author_kind = 'owner'
-              AND m.id > COALESCE((SELECT MAX(id) FROM chat_messages
-                                   WHERE project_slug = p.slug AND author_kind = 'pm'), '')) AS pm_messages,
+           CASE WHEN EXISTS (SELECT 1 FROM jobs c WHERE c.id = ${NEWEST_CHAT_JOB_SQL}
+               AND (c.state = 'queued' OR c.stop_id = ?2))
+             THEN ${UNANSWERED_SQL} ELSE 0 END AS pm_messages,
            (SELECT MAX(q.requested_at) FROM slot_requests q WHERE q.slug = p.slug) AS last_routine_at
          FROM projects p
          LEFT JOIN team_state t ON t.project_slug = p.slug
          LEFT JOIN schedules s ON s.project_slug = p.slug
          WHERE p.account_id = ?1 AND p.archived_at IS NULL ORDER BY p.slug`,
       )
-      .bind(accountId)
+      .bind(accountId, stopId)
       .all<HeldProjectRow>();
     return results.map((row) => ({
       slug: row.slug,
@@ -219,6 +235,19 @@ export class AccountStopsRepo {
       pmMessages: row.pm_messages,
       lastRoutineAt: row.last_routine_at,
     }));
+  }
+
+  /** The PM turns the stop cut off that still owe an answer: the newest `chat` job of each such active project. */
+  async chatsCutOffBy(accountId: string, stopId: string, limit: number): Promise<CutOffChatRecord[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT p.slug, c.id AS job_id FROM projects p JOIN jobs c ON c.id = ${NEWEST_CHAT_JOB_SQL}
+         WHERE p.account_id = ?1 AND p.archived_at IS NULL AND c.stop_id = ?2 AND ${UNANSWERED_SQL} > 0
+         ORDER BY p.slug LIMIT ?3`,
+      )
+      .bind(accountId, stopId, limit)
+      .all<{ readonly slug: string; readonly job_id: string }>();
+    return results.map((row) => ({ slug: row.slug, jobId: row.job_id }));
   }
 
   /**

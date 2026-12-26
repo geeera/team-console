@@ -79,6 +79,7 @@ export interface AccountResumePreviewDto {
   readonly queuedJobs: number;
   /** Projects whose run goes on by itself. */
   readonly runs: readonly string[];
+  /** Owner messages the PM answers after the resume: their turn waits in the queue or was cut off by the stop. */
   readonly pmMessages: number;
   readonly pausedProjects: readonly string[];
   readonly budgetStoppedProjects: readonly string[];
@@ -88,7 +89,7 @@ export interface AccountResumePreviewDto {
 /** A project whose work runs as claude.ai sessions, which the console starts but cannot stop. */
 export interface AccountStopOutsideDto {
   readonly projectSlug: string;
-  /** The newest session the console started there and still remembers, also one started just as the stop landed. */
+  /** When the console last asked for a session there, also just as the stop landed; whether it started may be unknown. */
   readonly startedAt: string | null;
 }
 
