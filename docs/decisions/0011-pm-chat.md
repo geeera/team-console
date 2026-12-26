@@ -289,7 +289,8 @@ design more strictly, or a condition of the approval adds to it:
 - **A card binds the team as the PM saw it**: `{run}` for start and stop, `{pausedAt}` for pause and resume. The PM
   reads both from `GET …/orchestration`: `runId`, and `pausedAt` with `pausedBy` (`team_state.paused_at`, and who
   paused as `ChatStatusDto` names it from `CHAT_TEAM_PAUSERS`; both `null` while not paused). A card
-  whose binding no longer holds ends `stale`, and a PM card that could not run now is refused when proposed.
+  whose binding no longer holds ends `stale`, and a PM card that could not run now is refused when proposed. A
+  confirmation reads the team once and runs on the state it judged, so a resume lifts exactly the pause the card bound.
 - **Refusals** answer 409 `chat-command-refused` with `reason` from `CHAT_COMMAND_REFUSALS` (for a word, the send's
   `commandRefused`), worded by the console under the message with what to do next. The order of judging: the start
   switch, then the tracker (`not-console-tracker` off the console tracker), then per kind — start: `account-stopped`,

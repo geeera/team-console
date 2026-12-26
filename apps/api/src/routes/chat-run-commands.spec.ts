@@ -10,8 +10,8 @@ import {
   type ChatSendDto,
   type OrchestrationDto,
 } from '@shared/contracts';
-import { ChatActionsRepo } from '@worker/db';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { ChatActionsRepo, TeamStateRepo } from '@worker/db';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resumeAccounts, stopAccount } from '../testing/account-stop-kit';
 import { setChatRunStartForSpecs } from '../chat/chat-run-switch';
 import { actionBody, seedChatTurn, sendAction, type ChatTurn } from '../testing/chat-action-kit';
@@ -685,6 +685,39 @@ describe('what a resume lifted', () => {
       expect(await teamOf(project.slug)).toEqual({ paused_at: later, paused_by: 'system:failure-streak' });
       expect(await teamAudits(project.slug, 'team.resumed')).toBe(0);
     });
+  });
+
+  it('lifts the pause a card was judged against, even when a later read would see another', async () => {
+    const project = await seedTrackerProject();
+    const bound = new Date(Date.now() - 60_000).toISOString();
+    const turn = await seedChatTurn(project, 'продолжай');
+    await seedPause(project.slug, 'owner', bound);
+    const card = await proposed(
+      project,
+      turn,
+      actionBody(turn, { kind: 'team.resume', target: {}, binding: { pausedAt: bound } }),
+    );
+    // A second read of the team's run row (as `chatRunStateOf` makes) after the judgement sees a newer pause.
+    const original = TeamStateRepo.prototype.orchestrationOf;
+    let reads = 0;
+    vi.spyOn(TeamStateRepo.prototype, 'orchestrationOf').mockImplementation(async function (
+      this: TeamStateRepo,
+      slug,
+    ) {
+      reads += 1;
+      if (reads === 2) {
+        await seedPause(project.slug, 'system:failure-streak');
+      }
+      return original.call(this, slug);
+    });
+    try {
+      const response = await tap(project, card.id);
+      expect(response.status, await response.clone().text()).toBe(200);
+      expect(await response.json()).toMatchObject({ state: 'executed', liftedPause: 'owner' });
+    } finally {
+      vi.restoreAllMocks();
+    }
+    expect(await teamAudits(project.slug, 'team.resumed')).toBe(1);
   });
 
   it('of two pauses sent together, one runs with one receipt and one audit row', async () => {
