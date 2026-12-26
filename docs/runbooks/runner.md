@@ -647,6 +647,11 @@ each is the same: vendor plugin 0.16.0 or later on the project's default branch.
 about the code: the check keeps an old plugin from running with a command it was not written for, not a hostile
 repository, which can write any number into its manifest.
 
+**When `chat act` is withheld (#1553 slice 3).** The clone's skill must be a regular file too, not only the same object.
+For `manifest-missing`, `version-below` and `version-not-semver` the chat status carries `pluginUpdate`, and the
+thread tells the owner that updating the team's plugin brings the chat's actions back; the other reasons say nothing
+there, as they are not cured by an update.
+
 **Git config allow-list (#645, #694).** Besides planted hooks, the runner refuses a mirror or clone that has an
 `objects/info/alternates` file, or whose effective config (read with the job's `HOME` and without the host's own
 file, `GIT_CONFIG_NOSYSTEM=1`, so every scope listed is judged, #1613)

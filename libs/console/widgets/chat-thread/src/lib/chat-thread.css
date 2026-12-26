@@ -82,3 +82,10 @@
   padding: var(--space-2) 0 var(--space-3);
   background: var(--bg);
 }
+
+/* #1553: a standing note under the wake line, as quiet as it. */
+.thread__notice {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}

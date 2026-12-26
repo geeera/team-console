@@ -453,3 +453,99 @@ test('a card the item outran: the tap runs nothing, and the card says it is out 
     await api.dispose();
   }
 });
+
+test('the owner’s command words: «пауза» and «возобнови» run with a receipt and move the space’s banner; «стоп» while idle and «запускай» say why not (#1553 slice 3)', async ({
+  page,
+  stack,
+}, testInfo) => {
+  test.setTimeout(90_000);
+  const { api } = await trackerChat(stack, testInfo.workerIndex);
+  try {
+    await page.goto(`/p/${SLUG}/chat`);
+    const field = page.getByTestId('chat-field');
+    const say = async (body: string): Promise<Locator> => {
+      const before = await messages(page).count();
+      await field.fill(body);
+      await page.getByTestId('chat-send').click();
+      await expect(messages(page)).toHaveCount(before + 1);
+      const row = messages(page).last();
+      await expect(row).toHaveAttribute('data-state', 'sent');
+      return row;
+    };
+
+    // 1. «пауза» is the whole message: it runs at once, and its receipt sits under it with the run page's link.
+    const paused = await say('пауза');
+    const receipt = paused.getByTestId('chat-action');
+    await expect(receipt.getByTestId('chat-action-title')).toHaveText(ru('chat.action.title.pause'));
+    await expect(receipt.getByTestId('chat-action-state')).toHaveText(ru('chat.action.state.executed'));
+    await expect(receipt.getByTestId('chat-action-run-link')).toHaveAttribute('href', `/p/${SLUG}/run`);
+    await expect(receipt.getByRole('button')).toHaveCount(0);
+    const team = await api.get(`/api/v1/projects/${SLUG}/team/status`);
+    expect(((await team.json()) as { state: string }).state).toBe('paused-by-owner');
+    // The space's banner follows without a reload, and «Доска» shows it too.
+    await expect(page.getByTestId('paused-banner')).toBeVisible();
+    await expectAccessible(page, 'Chat, a command receipt');
+    const shown = await messages(page).count();
+    const tabs = page.getByRole('navigation', { name: ru('space.sections') });
+    await tabs.getByRole('link', { name: ru('space.board') }).click();
+    await expect(page.locator('tc-board-section-page')).toBeVisible();
+    await expect(page.getByTestId('paused-banner')).toBeVisible();
+    await tabs.getByRole('link', { name: ru('space.chat') }).click();
+    await expect(page.getByTestId('chat-thread')).toBeVisible();
+    await expect(messages(page)).toHaveCount(shown);
+
+    // 2. «стоп» with no run: nothing runs, one line says why.
+    const stop = await say('стоп');
+    await expect(stop.getByTestId('chat-command-refused')).toHaveText(ru('chat.command.refused.run-idle'));
+    await expect(stop.getByTestId('chat-action')).toHaveCount(0);
+
+    // 3. «запускай»: starting from the chat ships switched off; the line names the board's button.
+    const start = await say('запускай');
+    await expect(start.getByTestId('chat-command-refused')).toHaveAttribute('data-reason', 'start-off');
+    await expect(start.getByTestId('chat-command-refused')).toHaveText(ru('chat.command.refused.start-off'));
+    const run = await api.get(`/api/v1/projects/${SLUG}/orchestration`);
+    expect(((await run.json()) as { runId: string | null }).runId).toBeNull();
+    await expectAccessible(page, 'Chat, a refused command');
+
+    // 4. «возобнови», the board's own word, lifts the owner's pause; the receipt keeps whose pause it was.
+    const resumed = await say('возобнови');
+    await expect(resumed.getByTestId('chat-action').getByTestId('chat-action-state')).toHaveText(
+      ru('chat.action.state.executed'),
+    );
+    await expect(resumed.getByTestId('chat-action-lifted')).toHaveText(ru('chat.action.lifted.works'));
+    await expect(page.getByTestId('paused-banner')).toHaveCount(0);
+    await page.reload();
+    await expect(messages(page).last().getByTestId('chat-action-lifted')).toHaveText(
+      ru('chat.action.lifted.works'),
+    );
+    const after = await api.get(`/api/v1/projects/${SLUG}/team/status`);
+    expect(((await after.json()) as { state: string }).state).not.toBe('paused-by-owner');
+  } finally {
+    await api.dispose();
+  }
+});
+
+test('a pause sent from another tab moves this tab’s banner once the chat learns of it, without a reload (#1553 slice 3)', async ({
+  page,
+  stack,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  const { api } = await trackerChat(stack, testInfo.workerIndex);
+  try {
+    await page.goto(`/p/${SLUG}/chat`);
+    await expect(page.getByTestId('chat-thread')).toBeVisible();
+    await expect(page.getByTestId('paused-banner')).toHaveCount(0);
+    // Another tab: the owner's «пауза» sent through the API, never through this page.
+    const sent = await api.post(CHAT, { data: { body: 'пауза', clientKey: `owner-${crypto.randomUUID()}` } });
+    expect(sent.status(), await sent.text()).toBe(201);
+    expect(((await sent.json()) as ChatSendDto).action?.state).toBe('executed');
+    // The thread's poll brings the receipt (at most the idle cadence), and the banner follows it.
+    await expect(messages(page).last().getByTestId('chat-action')).toBeVisible({ timeout: 75_000 });
+    await expect(page.getByTestId('paused-banner')).toBeVisible();
+    const tabs = page.getByRole('navigation', { name: ru('space.sections') });
+    await tabs.getByRole('link', { name: ru('space.board') }).click();
+    await expect(page.getByTestId('paused-banner')).toBeVisible();
+  } finally {
+    await api.dispose();
+  }
+});

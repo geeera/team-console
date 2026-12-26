@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { ProjectsStore } from '@console/entities/project';
 import { injectCanWriteProject, projectPauseOf, RunnersStore } from '@console/entities/runner';
+import { TeamStatusStore } from '@console/entities/team-run';
 import { localTimeOf, TranslocoService } from '@console/shared/i18n';
 import { ChatThread, type ChatPauseLine } from '@console/widgets/chat-thread';
 import { map } from 'rxjs';
@@ -24,6 +25,8 @@ import { map } from 'rxjs';
         [name]="project.name"
         [canWrite]="canWrite()"
         [pause]="pauseLine()"
+        [takesCommandWords]="project.takesCommandWords"
+        (teamChanged)="refreshTeam(project.slug)"
       />
     }
   `,
@@ -46,6 +49,7 @@ export class ChatSectionPage {
   private readonly runners = inject(RunnersStore);
   private readonly route = inject(ActivatedRoute);
   private readonly transloco = inject(TranslocoService);
+  private readonly teamStatus = inject(TeamStatusStore);
 
   private readonly slug = toSignal(
     (this.route.parent ?? this.route).paramMap.pipe(map((params) => params.get('slug'))),
@@ -62,9 +66,21 @@ export class ChatSectionPage {
       const found = slug === null ? undefined : this.projects.bySlug(slug);
       return found === undefined
         ? null
-        : { slug: found.slug, name: found.displayName, accountId: found.accountId ?? undefined };
+        : {
+            slug: found.slug,
+            name: found.displayName,
+            accountId: found.accountId ?? undefined,
+            // The Worker runs a command word on `tracker = 'console'` alone; a cut-over project refuses it.
+            takesCommandWords: found.tracker === 'console',
+          };
     },
-    { equal: (a, b) => a?.slug === b?.slug && a?.name === b?.name && a?.accountId === b?.accountId },
+    {
+      equal: (a, b) =>
+        a?.slug === b?.slug &&
+        a?.name === b?.name &&
+        a?.accountId === b?.accountId &&
+        a?.takesCommandWords === b?.takesCommandWords,
+    },
   );
 
   // Also reads the runners the paused line below comes from.
@@ -79,4 +95,9 @@ export class ChatSectionPage {
     const pause = projectPauseOf(this.runners.runnersOfAccount(project.accountId), project.slug);
     return pause === null ? null : { reason: pause.reason, time: localTimeOf(pause.until, this.lang()) };
   });
+
+  /** The space's banner and the board read the team's state from this store; the chat changed it (a failed read stays quiet). */
+  protected refreshTeam(slug: string): void {
+    void this.teamStatus.load(slug);
+  }
 }

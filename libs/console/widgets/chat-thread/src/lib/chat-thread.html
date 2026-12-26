@@ -35,7 +35,7 @@
     <ol #list class="thread__list" data-testid="chat-messages">
       @for (message of store.messages(); track message.id) {
       <li class="thread__row" [attr.data-message-id]="message.id">
-        <tc-chat-message [message]="message">
+        <tc-chat-message [message]="message" [commandRefused]="store.commandRefusalOf(message.id)">
           @if (message.action; as action) {
           <tc-chat-action-card
             [action]="action"
@@ -47,6 +47,7 @@
             [hasChip]="composer()?.chipActionId() === action.id"
             [offersField]="composer()?.canAttachChipTo(action) ?? false"
             [rearm]="scrollEpoch()"
+            [livePause]="store.wake()?.pausedBy ?? null"
             (answer)="store.tap(action.id, $event)"
             (useField)="composer()?.attachChip(action)"
           />
@@ -69,8 +70,13 @@
       [isWaking]="store.isWaking()"
       [name]="name()"
       [pause]="pause()"
+      [resumeHint]="resumeHint()"
       (retry)="store.wakePm()"
     />
+    @if (store.wake()?.pluginUpdate && showsComposer()) {
+    <!-- #1553: the runner held the PM's actions back for an old plugin; the cure is the owner's update. -->
+    <p class="thread__notice" data-testid="chat-plugin-update">{{ 'chat.pluginUpdate' | transloco }}</p>
+    }
     <div #end class="thread__end" aria-hidden="true"></div>
     }
   </div>

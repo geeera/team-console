@@ -5,6 +5,8 @@ import {
   chatActionStateAt,
   chatActionTitleOf,
   chatActionYesOf,
+  chatResumeLinesOf,
+  isChatRunCard,
   isLongChatActionText,
   chatActionChipSubjectOf,
   CHAT_CHIP_SUBJECT_CHARS,
@@ -114,10 +116,15 @@ describe('chat action cards, pure parts', () => {
       params: { key: '' },
     });
     expect(chatActionChipOf(edit)).toEqual({ key: 'chat.chip.do.edit', params: { key: 'TC-12' } });
-    expect(chatActionTitleOf(chatActionFixture({ kind: 'run.start' }))).toEqual({
+    expect(chatActionTitleOf(chatActionFixture({ kind: 'run.cancel' }))).toEqual({
       key: 'chat.action.title.unknown',
-      params: { kind: 'run.start' },
+      params: { kind: 'run.cancel' },
     });
+    // #1553 slice 3: the run and team kinds have their own words and link to the run page.
+    expect(chatActionTitleOf(chatActionFixture({ kind: 'run.start' })).key).toBe('chat.action.title.start');
+    expect(chatActionChipOf(chatActionFixture({ kind: 'team.resume' })).key).toBe('chat.chip.do.resume');
+    expect(isChatRunCard(chatActionFixture({ kind: 'run.stop' }))).toBe(true);
+    expect(isChatRunCard(chatActionFixture())).toBe(false);
   });
 
   it('folds a PM text that is long by characters or by lines', () => {
@@ -138,5 +145,52 @@ describe('chatActionChipSubjectOf (#1590)', () => {
     );
     expect(chatActionChipSubjectOf(chatActionFixture({ text: null }))).toBeNull();
     expect(chatActionChipSubjectOf(chatActionFixture({ text: { body: 'only a body' } }))).toBeNull();
+  });
+});
+
+describe('chatResumeLinesOf (#1553 slice 3)', () => {
+  const resume = (overrides: Parameters<typeof chatActionFixture>[0] = {}) =>
+    chatActionFixture({
+      kind: 'team.resume',
+      target: {},
+      text: null,
+      ...overrides,
+    });
+
+  it('names the team’s own stop on an open card before the owner answers, from the live pause', () => {
+    expect(chatResumeLinesOf(resume(), 'proposed', 'system:failure-streak')).toEqual([
+      { key: 'chat.action.lifted.before', params: { n: 3 } },
+    ]);
+    expect(chatResumeLinesOf(resume(), 'proposed', 'owner')).toEqual([]);
+  });
+
+  it('words the receipt from what the action itself lifted, never from the live status', () => {
+    const lifted = resume({ state: 'executed', liftedPause: 'failure-streak' });
+    expect(chatResumeLinesOf(lifted, 'executed', null)).toEqual([
+      { key: 'chat.action.lifted.works' },
+      { key: 'chat.action.lifted.streak', params: { n: 3 } },
+    ]);
+    expect(
+      chatResumeLinesOf(resume({ state: 'executed', liftedPause: 'owner' }), 'executed', 'system:budget'),
+    ).toEqual([{ key: 'chat.action.lifted.works' }]);
+  });
+
+  it('says the pause is lifted, not that the team works, on a stopped account', () => {
+    const lifted = resume({
+      state: 'executed',
+      liftedPause: 'failure-streak',
+      liftedWhileAccountStopped: true,
+    });
+    expect(chatResumeLinesOf(lifted, 'executed', null)).toEqual([
+      { key: 'chat.action.lifted.accountStopped' },
+      { key: 'chat.action.lifted.streakTeam', params: { n: 3 } },
+    ]);
+  });
+
+  it('says nothing for another kind, or a receipt from a Worker that stored no lift', () => {
+    expect(
+      chatResumeLinesOf(chatActionFixture({ kind: 'team.pause' }), 'proposed', 'system:failure-streak'),
+    ).toEqual([]);
+    expect(chatResumeLinesOf(resume({ state: 'executed' }), 'executed', 'system:failure-streak')).toEqual([]);
   });
 });

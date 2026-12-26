@@ -61,3 +61,17 @@ describe('every console language', () => {
     expect(unsupportedPluralCategoriesOf(intlLocaleOf(lang))).toEqual([]);
   });
 });
+
+// A refusal that sends the owner to another screen names it as the shell's own navigation does.
+describe('screen names inside the copy', () => {
+  it.each([...CONSOLE_LANGS])(
+    'the budget-stop refusal names the needs-you screen by its title: %s',
+    async (lang) => {
+      const copy = (await firstValueFrom(loadCatalogue(lang))) as {
+        shell: { needsYou: string };
+        chat: { command: { refused: { 'budget-stop': string } } };
+      };
+      expect(copy.chat.command.refused['budget-stop']).toContain(copy.shell.needsYou);
+    },
+  );
+});

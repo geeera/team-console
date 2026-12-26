@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { chatFailureKeyOf, type ChatFailure } from '@console/entities/chat';
 import { TranslocoPipe } from '@console/shared/i18n';
 import { Button, Spinner } from '@console/shared/ui';
-import { isChatTurnFailure, type ChatStatusDto } from '@shared/contracts';
+import { isChatTurnFailure, TEAM_FAILURE_STREAK_PAUSE, type ChatStatusDto } from '@shared/contracts';
 
 /** The runners' pause as the owner's line words it (#571): the reason and a local time; `null` when not known. */
 export interface ChatPauseLine {
@@ -42,6 +42,25 @@ export type ChatWakeView =
   | 'console-blocked'
   | 'role-disabled'
   | 'wake-failed';
+
+/**
+ * How a paused line tells the reader to resume (#1553 slice 3): `word` where the chat's «продолжай» runs (`tracker =
+ * 'console'`, a reader who may write), `actions` where it would be refused (GitHub Issues, or a cut-over project: the
+ * commands panel's Возобновить), `none` for a member and while the account is stopped, where lifting the project's
+ * pause alone would not set the team working.
+ */
+export type ChatResumeHint = 'word' | 'actions' | 'none';
+
+export function chatResumeHintOf(
+  canWrite: boolean,
+  takesCommandWords: boolean,
+  status: ChatStatusDto | null,
+): ChatResumeHint {
+  if (!canWrite || status === null || status.accountStopped === true) {
+    return 'none';
+  }
+  return takesCommandWords ? 'word' : 'actions';
+}
 
 /** The status to its line; a `stale` status being woken right now says nothing until the wake answered. */
 export function chatWakeViewOf(
@@ -132,9 +151,12 @@ export class ChatWakeLine {
   readonly name = input.required<string>();
   /** When the paused runners claim again; only the account's owner reads runners, so a member gets the plain line. */
   readonly pause = input<ChatPauseLine | null>(null);
+  /** What the owner's and the team's own pause lines add about resuming; a budget pause has its own way. */
+  readonly resumeHint = input<ChatResumeHint>('none');
   readonly retry = output<void>();
 
   protected readonly runnersUrl = CHAT_RUNNERS_URL;
+  protected readonly failureStreak = TEAM_FAILURE_STREAK_PAUSE;
   protected readonly view = computed(() =>
     chatWakeViewOf(this.status(), this.wakeFailure(), this.isWaking()),
   );

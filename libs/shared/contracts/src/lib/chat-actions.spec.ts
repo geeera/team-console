@@ -1,8 +1,13 @@
 import {
+  CHAT_COMMAND_WORDS,
+  CHAT_CONFIRM_WORDS,
   CHAT_NOTE_MAX_LENGTH,
+  CHAT_WORK_WORDS,
   chatActionConfirmPathOf,
   chatActionTierOf,
+  chatCommandOf,
   checkChatActionInput,
+  isChatCommandRefusedDto,
   firstWordOf,
   isChatActionDto,
   isChatActionUnderstood,
@@ -11,7 +16,7 @@ import {
   type ChatActionDto,
   type ChatActionOrdered,
 } from './chat-actions';
-import { checkChatSendInput } from './chat';
+import { checkChatSendInput, isChatSendDto } from './chat';
 
 const MESSAGE = '01M6YSNJ0000000000000CHAT1';
 const base = { authorisedBy: MESSAGE, clientKey: 'job-1:a1', reply: 'Заведу задачу.' };
@@ -23,7 +28,8 @@ describe('chat action kinds and tiers (#1553)', () => {
     expect(chatActionTierOf('item.plan')).toBe('tier-a');
     expect(chatActionTierOf('comment.note')).toBe('owner');
     expect(chatActionTierOf('item.close')).toBe('console');
-    expect(chatActionTierOf('run.start')).toBe('console');
+    expect(chatActionTierOf('run.cancel')).toBe('console');
+    expect(chatActionTierOf('team.waive')).toBe('console');
     expect(chatActionConfirmPathOf('item.close')).toBe('console');
     expect(chatActionConfirmPathOf('comment.note')).toBe('word');
   });
@@ -323,6 +329,135 @@ describe('the work word judge (d.8)', () => {
   });
 });
 
+describe('the run and team kinds (#1553 slice 3)', () => {
+  it.each(['run.start', 'run.stop', 'team.pause', 'team.resume'])(
+    'classifies %s as the owner’s, confirmed by word or tap',
+    (kind) => {
+      expect(chatActionTierOf(kind)).toBe('owner');
+      expect(chatActionConfirmPathOf(kind)).toBe('word');
+    },
+  );
+
+  it('keeps a hard stop, a waiver and a budget lift out of the chat: no such kind exists', () => {
+    for (const kind of ['run.cancel', 'run.stop-now', 'team.resume-month', 'budget.waive']) {
+      expect(chatActionTierOf(kind)).toBe('console');
+      expect(checkChatActionInput({ ...base, kind, target: {}, binding: {} }).ok).toBe(false);
+    }
+  });
+});
+
+describe('the owner’s command words (d.9, slice 3)', () => {
+  it.each([
+    ['запускай', 'run.start'],
+    ['Старт', 'run.start'],
+    ['start', 'run.start'],
+    ['START!', 'run.start'],
+    ['стоп', 'run.stop'],
+    ['Stop.', 'run.stop'],
+    ['пауза', 'team.pause'],
+    [' Pause ', 'team.pause'],
+    ['продолжай…', 'team.resume'],
+    ['resume', 'team.resume'],
+    ['\u200bпауза', 'team.pause'],
+    // The board's own words (Возобновить / Приостановить), so a paused team's owner hits one at once.
+    ['возобнови', 'team.resume'],
+    ['Возобновить', 'team.resume'],
+    ['продолжить.', 'team.resume'],
+    ['приостанови', 'team.pause'],
+    ['Приостановить!', 'team.pause'],
+  ])('runs %j as %s', (body, kind) => {
+    expect(chatCommandOf(body)?.kind).toBe(kind);
+  });
+
+  it.each([
+    'не запускай',
+    'запускай?',
+    'старт?',
+    'стоп, паузу не надо',
+    'пауза до завтра',
+    'поставь на паузу',
+    'поставь на паузу до завтра',
+    'запускай команду',
+    'запусти',
+    'запустить',
+    'продолжай работу',
+    'не возобнови',
+    'возобнови?',
+    'возобнови завтра',
+    'возобновить работу',
+    'не приостанавливай',
+    'приостанови до завтра',
+    'приостановить?',
+    'продолжить позже',
+    '«пауза»',
+    '> пауза',
+    'пауза\nстоп',
+    'пауза пауза',
+    'стоп-кран',
+    'don’t start',
+    'start the team',
+    'stop!?',
+    'pause please',
+    'resume?',
+    'please resume',
+    'stopp',
+    'да',
+    'go',
+    '',
+  ])('runs nothing for %j', (body) => {
+    expect(chatCommandOf(body)).toBeNull();
+  });
+});
+
+describe('checkChatActionInput for the run and team kinds', () => {
+  const run = '01M6YSNJ0000000000000RXN01';
+  it('takes each kind with the binding it starts from', () => {
+    expect(checkChatActionInput({ ...base, kind: 'run.start', target: {}, binding: { run: null } })).toEqual({
+      ok: true,
+      value: { ...base, kind: 'run.start', target: {}, binding: { run: null }, text: null, change: {} },
+    });
+    expect(checkChatActionInput({ ...base, kind: 'run.stop', target: {}, binding: { run } }).ok).toBe(true);
+    expect(
+      checkChatActionInput({ ...base, kind: 'team.pause', target: {}, binding: { pausedAt: null } }).ok,
+    ).toBe(true);
+    expect(
+      checkChatActionInput({
+        ...base,
+        kind: 'team.resume',
+        target: {},
+        binding: { pausedAt: '2026-12-25T10:00:00.000Z' },
+      }).ok,
+    ).toBe(true);
+  });
+
+  it.each([
+    [{ kind: 'run.start', target: {}, binding: { run } }, 'binding'],
+    [{ kind: 'run.start', target: {}, binding: {} }, 'binding'],
+    [{ kind: 'run.stop', target: {}, binding: { run: null } }, 'binding'],
+    [{ kind: 'run.stop', target: {}, binding: { run: 'x' } }, 'binding'],
+    [{ kind: 'team.pause', target: {}, binding: { pausedAt: '2026-12-25T10:00:00.000Z' } }, 'binding'],
+    [{ kind: 'team.resume', target: {}, binding: { pausedAt: null } }, 'binding'],
+    [{ kind: 'team.resume', target: {}, binding: { pausedAt: 'yesterday' } }, 'binding'],
+    [{ kind: 'team.pause', target: {}, binding: { pausedAt: null, run: null } }, 'body'],
+    [{ kind: 'run.start', target: { item: 3 }, binding: { run: null } }, 'target'],
+    [{ kind: 'run.start', target: {}, binding: { run: null }, text: { title: 'x' } }, 'text'],
+    [{ kind: 'team.pause', target: {}, binding: { pausedAt: null }, change: { mode: 'hard' } }, 'change'],
+  ])('refuses %j at %s', (input, field) => {
+    const checked = checkChatActionInput({ ...base, ...input });
+    expect(checked.ok).toBe(false);
+    expect(checked.ok ? null : checked.field).toBe(field);
+  });
+});
+
+describe('the command refusal on a send', () => {
+  it('guards the kind and the reason', () => {
+    expect(isChatCommandRefusedDto({ kind: 'team.pause', reason: 'team-already-paused' })).toBe(true);
+    expect(isChatCommandRefusedDto({ kind: 'item.create', reason: 'team-paused' })).toBe(false);
+    expect(isChatCommandRefusedDto({ kind: 'run.start', reason: 'later' })).toBe(false);
+    expect(isChatSendDto({ message: null, status: null, commandRefused: {} })).toBe(false);
+  });
+});
+
 describe('the confirm word (d.9)', () => {
   it.each(['да', 'Да!', ' ok. ', 'Подтверждаю', 'yes'])('confirms with %j', (body) => {
     expect(isChatConfirmBody(body)).toBe(true);
@@ -489,5 +624,22 @@ describe('isChatActionDto', () => {
     // A member it knows still has to have its type.
     expect(isChatActionDto({ ...dto, text: { title: 7 } })).toBe(false);
     expect(isChatActionDto({ ...dto, target: { item: 0 } })).toBe(false);
+  });
+});
+
+describe('the command words stay apart from every other word the chat judges', () => {
+  const words = Object.values(CHAT_COMMAND_WORDS).flat();
+
+  it('holds each word once, in one kind', () => {
+    expect(new Set(words).size).toBe(words.length);
+  });
+
+  it('shares no word with the confirm words or the work verbs', () => {
+    const others = new Set<string>([...CHAT_CONFIRM_WORDS, ...Object.values(CHAT_WORK_WORDS).flat()]);
+    expect(words.filter((word) => others.has(word))).toEqual([]);
+  });
+
+  it('is never a confirming body', () => {
+    expect(words.filter((word) => isChatConfirmBody(word))).toEqual([]);
   });
 });

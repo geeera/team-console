@@ -6,6 +6,7 @@ import {
   isRunnerLimitReason,
   type OrchestrationEndReason,
 } from '@shared/contracts';
+import { NO_WRAP, batchWrapped, type BatchWrap } from '../batch-wrap';
 import { AccountsRepo } from '../accounts/accounts.repo';
 import { auditEventStatement, auditedWrite, type NewAuditEvent } from '../accounts/audit.repo';
 
@@ -56,6 +57,12 @@ export interface OrchestrationLastRunRecord {
 }
 
 /** Who paused on the failure streak, as `paused_by` records it. */
+/** The pause a conditional resume expects to lift: exactly this one, still in force. */
+export interface ExpectedPause {
+  readonly pausedAt: string;
+  readonly pausedBy: string | null;
+}
+
 export const FAILURE_STREAK_PAUSER = 'system:failure-streak';
 
 /**
@@ -203,21 +210,31 @@ export class TeamStateRepo {
    * `false` when the project was already paused. The write is conditional on the state it changes (#492), so two
    * racing pauses cannot both pass a read-then-write check, and only the one that took effect writes its audit row.
    */
-  async pause(projectSlug: string, by: string, now: string, audit: NewAuditEvent): Promise<boolean> {
-    const [write] = await this.db.batch([
-      ...auditedWrite(
-        this.db,
-        this.db
-          .prepare(
-            `INSERT INTO team_state (project_slug, paused_at, paused_by, failed_streak, updated_at) VALUES (?1, ?2, ?3, 0, ?2)
+  async pause(
+    projectSlug: string,
+    by: string,
+    now: string,
+    audit: NewAuditEvent,
+    wrap: BatchWrap = NO_WRAP,
+  ): Promise<boolean> {
+    const [write] = await batchWrapped(
+      this.db,
+      [
+        ...auditedWrite(
+          this.db,
+          this.db
+            .prepare(
+              `INSERT INTO team_state (project_slug, paused_at, paused_by, failed_streak, updated_at) VALUES (?1, ?2, ?3, 0, ?2)
              ON CONFLICT (project_slug) DO UPDATE SET paused_at = excluded.paused_at, paused_by = excluded.paused_by,
                updated_at = excluded.updated_at
              WHERE team_state.paused_at IS NULL`,
-          )
-          .bind(projectSlug, now, by),
-        audit,
-      ),
-    ]);
+            )
+            .bind(projectSlug, now, by),
+          audit,
+        ),
+      ],
+      wrap,
+    );
     return (write?.meta.changes ?? 0) === 1;
   }
 
@@ -226,8 +243,14 @@ export class TeamStateRepo {
    * resume never waives the budget (#733): a `system:budget` pause is lifted, but while the month's spend is at the
    * budget the claim still refuses and Needs you keeps the budget row, whose "Resume this month" asks first.
    */
-  async resume(projectSlug: string, now: string, audit: NewAuditEvent): Promise<boolean> {
-    const [write] = await this.db.batch([...this.resumeStatements(projectSlug, now, audit)]);
+  async resume(
+    projectSlug: string,
+    now: string,
+    audit: NewAuditEvent,
+    wrap: BatchWrap = NO_WRAP,
+    expect?: ExpectedPause,
+  ): Promise<boolean> {
+    const [write] = await batchWrapped(this.db, this.resumeStatements(projectSlug, now, audit, expect), wrap);
     return (write?.meta.changes ?? 0) === 1;
   }
 
@@ -269,15 +292,21 @@ export class TeamStateRepo {
     projectSlug: string,
     now: string,
     audit: NewAuditEvent,
+    expect?: ExpectedPause,
   ): readonly D1PreparedStatement[] {
+    // A resume from the chat lifts only the pause it judged, and never a budget pause (#1553 slice 3).
+    const expected =
+      expect === undefined
+        ? ''
+        : ` AND paused_at = ?3 AND paused_by IS ?4 AND paused_by IS NOT '${BUDGET_PAUSER}'`;
     return auditedWrite(
       this.db,
       this.db
         .prepare(
           `UPDATE team_state SET paused_at = NULL, paused_by = NULL, failed_streak = 0, updated_at = ?2
-           WHERE project_slug = ?1 AND paused_at IS NOT NULL`,
+           WHERE project_slug = ?1 AND paused_at IS NOT NULL${expected}`,
         )
-        .bind(projectSlug, now),
+        .bind(projectSlug, now, ...(expect === undefined ? [] : [expect.pausedAt, expect.pausedBy])),
       audit,
     );
   }
