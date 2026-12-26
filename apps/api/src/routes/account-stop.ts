@@ -38,6 +38,8 @@ export const ACCOUNT_STOPS_PER_WINDOW = 10;
 const WINDOW_SECONDS = 60;
 /** Runs one resume wakes itself; the recovery sweep, which judges a run the same way, wakes the rest. */
 export const RESUME_WAKES_MAX = 25;
+/** Runs one preview judges, a few reads each: keeps a very large account inside D1's queries per request. */
+const PREVIEW_RUNS_MAX = 100;
 
 async function rateRefusal(
   c: Context,
@@ -197,6 +199,7 @@ function stoppedJobOf(job: StoppedJobDetailRecord): AccountStopJobDto {
 
 async function previewOf(
   c: Context,
+  accountId: string,
   held: readonly HeldProjectRecord[],
   now: string,
 ): Promise<AccountResumePreviewDto> {
@@ -205,8 +208,13 @@ async function previewOf(
     (await new TeamStateRepo(c.env.DB).budgetStopsOf(slugs, now)).map((stop) => stop.projectSlug),
   );
   const free = held.filter((project) => !project.isPaused && !budgetStopped.has(project.slug));
+  const withRun = new Set(
+    await new OrchestrationRepo(c.env.DB).runProjectsOfAccount(accountId, PREVIEW_RUNS_MAX),
+  );
   const continuing = await Promise.all(
-    free.map(async ({ slug }) => ((await runContinuesOnResume(c.env.DB, slug)) ? [slug] : [])),
+    free
+      .filter(({ slug }) => withRun.has(slug))
+      .map(async ({ slug }) => ((await runContinuesOnResume(c.env.DB, slug)) ? [slug] : [])),
   );
   const slugsWhere = (test: (project: HeldProjectRecord) => boolean): string[] =>
     held.filter(test).map((project) => project.slug);
@@ -262,7 +270,8 @@ async function readStop(c: Context): Promise<Response> {
       outside: held
         .filter((project) => project.tracker === 'github' || project.lastRoutineAt !== null)
         .map((project) => ({ projectSlug: project.slug, startedAt: project.lastRoutineAt })),
-      preview: stop.resumedAt === null ? await previewOf(c, held, new Date().toISOString()) : null,
+      preview:
+        stop.resumedAt === null ? await previewOf(c, account.id, held, new Date().toISOString()) : null,
     },
   };
   return c.json(body);
