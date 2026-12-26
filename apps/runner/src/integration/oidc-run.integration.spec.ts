@@ -212,6 +212,9 @@ describe('integration: run-once --oidc against the local stack', () => {
   }, 180_000);
 
   afterAll(async () => {
+    if (stack === undefined) {
+      return;
+    }
     await stack.stop();
     await tokens.close();
     await git.close();

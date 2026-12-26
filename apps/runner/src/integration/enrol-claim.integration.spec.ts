@@ -30,6 +30,9 @@ describe('integration: enrol against the local stack, then claim', () => {
   }, 150_000);
 
   afterAll(async () => {
+    if (stack === undefined) {
+      return;
+    }
     await stack.stop();
   }, 30_000);
 

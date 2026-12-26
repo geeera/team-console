@@ -106,6 +106,9 @@ describe('integration: Run now → runner → fake CLI → events and finish', (
   }, 180_000);
 
   afterAll(async () => {
+    if (stack === undefined) {
+      return;
+    }
     await stack.stop();
     await removeTree(home);
     await rm(repoDir, { recursive: true, force: true });

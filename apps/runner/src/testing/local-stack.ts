@@ -1,9 +1,9 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { closeSync, openSync, readFileSync } from 'node:fs';
+import { closeSync, openSync, readFileSync, statSync } from 'node:fs';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
-import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { freePort, PortTakenError, startOnFreePort } from './free-port';
 
 /**
  * The api Worker as the e2e local stack runs it, for the runner's integration specs (architect note on #468,
@@ -66,23 +66,14 @@ function rowsOf(answer: unknown): Record<string, unknown>[] {
   return results as Record<string, unknown>[];
 }
 
-async function freePort(offset: number): Promise<number> {
+/** The first port: `offset` beside the e2e stacks' (three per worker from the base) when a base is named. */
+async function stackPort(offset: number, attempt: number): Promise<number> {
   const base = Number(process.env['E2E_PORT_BASE'] ?? '');
-  if (Number.isInteger(base) && base > 1024) {
-    // Beside the e2e stacks (three ports per worker from the base), so nothing else on the machine collides.
-    return base + offset;
-  }
-  return new Promise((done, fail) => {
-    const probe = createServer();
-    probe.once('error', fail);
-    probe.listen(0, '127.0.0.1', () => {
-      const address = probe.address();
-      probe.close(() =>
-        typeof address === 'object' && address !== null ? done(address.port) : fail(new Error('no port')),
-      );
-    });
-  });
+  // A taken port is not asked for again: the system names the next one.
+  return attempt === 1 && Number.isInteger(base) && base > 1024 ? base + offset : freePort();
 }
+
+const originOf = (port: number): string => `http://127.0.0.1:${String(port)}`;
 
 function runWrangler(args: readonly string[], logPath: string): Promise<void> {
   const log = openSync(logPath, 'a');
@@ -108,11 +99,17 @@ function runWrangler(args: readonly string[], logPath: string): Promise<void> {
   });
 }
 
-async function waitForHealth(origin: string, api: ChildProcess, logPath: string): Promise<void> {
+/** `ownLog` is what this start wrote: an earlier try's "already in use" must not read as this one's. */
+async function waitForHealth(port: number, api: ChildProcess, ownLog: () => string): Promise<void> {
+  const origin = originOf(port);
   const deadline = Date.now() + START_TIMEOUT_MS;
   while (Date.now() < deadline) {
     if (api.exitCode !== null) {
-      throw new Error(`the api exited during start: ${readFileSync(logPath, 'utf8').slice(-2000)}`);
+      const log = ownLog();
+      const message = `the api exited during start: ${log.slice(-2000)}`;
+      throw log.includes(`Address already in use (127.0.0.1:${String(port)})`)
+        ? new PortTakenError(message)
+        : new Error(message);
     }
     try {
       const response = await fetch(`${origin}/api/v1/healthz`, { signal: AbortSignal.timeout(2_000) });
@@ -127,9 +124,15 @@ async function waitForHealth(origin: string, api: ChildProcess, logPath: string)
     }
     await new Promise<void>((done) => setTimeout(done, 250));
   }
-  throw new Error(
-    `the api did not answer in ${String(START_TIMEOUT_MS)} ms: ${readFileSync(logPath, 'utf8').slice(-2000)}`,
-  );
+  throw new Error(`the api did not answer in ${String(START_TIMEOUT_MS)} ms: ${ownLog().slice(-2000)}`);
+}
+
+async function stopApi(api: ChildProcess): Promise<void> {
+  if (api.pid !== undefined && api.exitCode === null && api.signalCode === null) {
+    const exited = new Promise<void>((done) => api.once('exit', () => done()));
+    process.kill(-api.pid, 'SIGTERM');
+    await exited;
+  }
 }
 
 export interface LocalStackOptions {
@@ -137,7 +140,10 @@ export interface LocalStackOptions {
   readonly vars?: Readonly<Record<string, string>>;
 }
 
-/** `portOffset` keeps two integration files that run in parallel off each other's port. */
+/**
+ * `portOffset` keeps two integration files that run in parallel off each other's port. When it throws, it has cleaned up
+ * after itself: a spec whose stack never started has none to stop.
+ */
 export async function startLocalStack(
   portOffset: number,
   options: LocalStackOptions = {},
@@ -157,65 +163,73 @@ export async function startLocalStack(
     '--persist-to',
     state,
   ];
-  await runWrangler(['d1', 'migrations', 'apply', ...local], logPath);
-  const port = await freePort(portOffset);
-  const origin = `http://127.0.0.1:${String(port)}`;
-  const log = openSync(logPath, 'a');
-  const api = spawn(
-    WRANGLER,
-    [
-      'dev',
-      '--config',
-      API_CONFIG,
-      '--env',
-      'dev',
-      '--ip',
-      '127.0.0.1',
-      '--port',
-      String(port),
-      '--inspector-port',
-      '0',
-      '--persist-to',
-      state,
-      // The console's build is not this suite's input: an empty assets directory stands in for it.
-      '--assets',
-      assets,
-      '--show-interactive-dev-session=false',
-      '--var',
-      'ENVIRONMENT:local',
-      '--var',
-      'AUTH_MODE:local',
-      '--var',
-      'RUNNER_RELEASE_VERSION:0.3.0',
-      '--var',
-      'RUNNER_MINIMUM_VERSION:0.1.0',
-      ...Object.entries(options.vars ?? {}).flatMap(([name, value]) => ['--var', `${name}:${value}`]),
-    ],
-    {
-      cwd: WORKSPACE_ROOT,
-      detached: true,
-      stdio: ['ignore', log, log],
-      env: { ...process.env, WRANGLER_SEND_METRICS: 'false', NO_COLOR: '1' },
-    },
-  );
-  closeSync(log);
-  await waitForHealth(origin, api, logPath);
-
-  return {
-    origin,
-    dir,
-    logPath,
-    d1: (sql) => runWrangler(['d1', 'execute', ...local, '--command', sql], logPath),
-    d1Rows: async (sql) =>
-      rowsOf(await queryWrangler(['d1', 'execute', ...local, '--command', sql], logPath)),
-    stop: async () => {
-      const pid = api.pid;
-      if (pid !== undefined && api.exitCode === null) {
-        const exited = new Promise<void>((done) => api.once('exit', () => done()));
-        process.kill(-pid, 'SIGTERM');
-        await exited;
-      }
-      await rm(dir, { recursive: true, force: true });
-    },
+  const startApi = async (port: number): Promise<{ api: ChildProcess; origin: string }> => {
+    const ownLogFrom = statSync(logPath).size;
+    const log = openSync(logPath, 'a');
+    const api = spawn(
+      WRANGLER,
+      [
+        'dev',
+        '--config',
+        API_CONFIG,
+        '--env',
+        'dev',
+        '--ip',
+        '127.0.0.1',
+        '--port',
+        String(port),
+        '--inspector-port',
+        '0',
+        '--persist-to',
+        state,
+        // The console's build is not this suite's input: an empty assets directory stands in for it.
+        '--assets',
+        assets,
+        '--show-interactive-dev-session=false',
+        '--var',
+        'ENVIRONMENT:local',
+        '--var',
+        'AUTH_MODE:local',
+        '--var',
+        'RUNNER_RELEASE_VERSION:0.3.0',
+        '--var',
+        'RUNNER_MINIMUM_VERSION:0.1.0',
+        ...Object.entries(options.vars ?? {}).flatMap(([name, value]) => ['--var', `${name}:${value}`]),
+      ],
+      {
+        cwd: WORKSPACE_ROOT,
+        detached: true,
+        stdio: ['ignore', log, log],
+        env: { ...process.env, WRANGLER_SEND_METRICS: 'false', NO_COLOR: '1' },
+      },
+    );
+    closeSync(log);
+    try {
+      await waitForHealth(port, api, () => readFileSync(logPath).subarray(ownLogFrom).toString('utf8'));
+    } catch (error: unknown) {
+      await stopApi(api);
+      throw error;
+    }
+    return { api, origin: originOf(port) };
   };
+
+  try {
+    await runWrangler(['d1', 'migrations', 'apply', ...local], logPath);
+    const { api, origin } = await startOnFreePort((attempt) => stackPort(portOffset, attempt), startApi);
+    return {
+      origin,
+      dir,
+      logPath,
+      d1: (sql) => runWrangler(['d1', 'execute', ...local, '--command', sql], logPath),
+      d1Rows: async (sql) =>
+        rowsOf(await queryWrangler(['d1', 'execute', ...local, '--command', sql], logPath)),
+      stop: async () => {
+        await stopApi(api);
+        await rm(dir, { recursive: true, force: true });
+      },
+    };
+  } catch (error: unknown) {
+    await rm(dir, { recursive: true, force: true });
+    throw error;
+  }
 }
