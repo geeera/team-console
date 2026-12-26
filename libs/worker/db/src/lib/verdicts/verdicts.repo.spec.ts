@@ -328,6 +328,24 @@ describe('VerdictsRepo.latestPerRoleOfProject', () => {
       .run();
     expect(await current()).toEqual([false]);
   });
+
+  it('never counts a row without a base as current', async () => {
+    const w = await world();
+    const verdict = verdictOf(w);
+    await repo.record(verdict, w.tokenHash, { ...audit, target: verdict.id });
+    // A Worker from before 0080 writes the column's default.
+    await env.DB.prepare(
+      `INSERT INTO verdicts (id, account_id, project_slug, pull_request_id, pr_number, head_sha, role, verdict, body,
+         body_sha256, job_id, runner_id, role_key_id, payload, signature, nonce, env, issued_at, created_at)
+       SELECT ?2, account_id, project_slug, pull_request_id, pr_number, head_sha, role, verdict, body,
+         body_sha256, ?3, runner_id, role_key_id, payload, signature, ?4, env, issued_at, '2099-01-01T00:00:00.000Z'
+       FROM verdicts WHERE id = ?1`,
+    )
+      .bind(verdict.id, ulid('VD'), await job(w.slug, 'review', null), 'z'.repeat(22))
+      .run();
+    const [pull] = await repo.latestPerRoleOfProject(w.slug, AT);
+    expect(pull?.verdicts).toMatchObject([{ createdAt: '2099-01-01T00:00:00.000Z', current: false }]);
+  });
 });
 
 describe('isVerdictCurrent', () => {

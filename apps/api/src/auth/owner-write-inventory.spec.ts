@@ -182,7 +182,7 @@ const RULES: Readonly<Record<string, ServiceRule>> = {
   // #445: `backlog link-pr`, the developers and the orchestrator only (the owner gets 403 pr-link-role).
   'POST /api/v1/projects/:slug/items/:key/pr-links': 'job-only',
   // #612: review jobs on a pull request, the orchestrator job only (the owner gets 403 review-request-role).
-  'POST /api/v1/projects/:slug/prs/:number/reviews': 'job-only',
+  'POST /api/v1/projects/:slug/prs/:number/reviews': 'tracker-matrix',
   // #1102: a review job's signed verdict; the owner and every other identity are refused by the matrix row.
   'POST /api/v1/projects/:slug/prs/:number/verdicts': 'job-only',
   // #372: the registry is the owner's; rename and archive also reach an account owner's session (#482), so they
