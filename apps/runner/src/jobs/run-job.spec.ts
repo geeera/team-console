@@ -508,6 +508,7 @@ describe('runJob for a console run’s step and child (#1039)', () => {
         ? null
         : setTimeout(() => shutdown.abort(), options.shutdownAfterMs);
     const clock = options.clock ?? new FakeClock(BELOW_SILENCE_MS);
+    const startedAt = performance.now();
     const eventsOf = (): JobEventInput[] =>
       fake.requests
         .filter((request) => request.url.endsWith(`/jobs/${claimed.job.id}/events`))
@@ -526,14 +527,19 @@ describe('runJob for a console run’s step and child (#1039)', () => {
           registry: new JobRegistry(),
           sourceEnv: { PATH: process.env['PATH'], ANTHROPIC_API_KEY: sentinels.anthropicKey },
           log: (line) => logs.push(line),
-          now: clock.now,
+          // A spec about the lease needs a clock that runs; the others move theirs by hand.
+          now:
+            options.leaseMs === undefined
+              ? clock.now
+              : () => new Date(clock.at + performance.now() - startedAt),
           armWatchTimer: clock.arm,
           shutdown: shutdown.signal,
           limitStreak: 0,
           flushMs: 20,
           launchControls: specLaunchControls(fixture.root),
           ...(options.heartbeatMs === undefined ? {} : { heartbeatMs: options.heartbeatMs }),
-          ...(options.leaseMs === undefined ? {} : { leaseMs: options.leaseMs }),
+          // The clock here is moved by whole minutes; only a spec about the lease lets it run out.
+          leaseMs: options.leaseMs ?? 24 * 60 * 60_000,
         },
         claimed.teamConfig,
       ),
@@ -844,21 +850,22 @@ describe('runJob for a console run’s step and child (#1039)', () => {
       expect(report.reason).toBe('runner-shutdown');
     }, 30_000);
 
-    it('the first failed heartbeat after a long sleep of the host stops the job', async () => {
+    it('a sleep of the host longer than the lease stops the job without waiting for a heartbeat', async () => {
       const clock = new FakeClock();
       const { report } = await replay('task', {
         job: { items: [SCENARIO.hang] },
         clock,
-        // The host slept through the lease: its clock went on, the runner's timers did not.
-        heartbeat: () => {
+        leaseMs: 300_000,
+        // The host slept through the lease: its clock went on, the runner's timers did not. No heartbeat is due before
+        // the shutdown, a minute being the interval.
+        drive: async ({ backend }) => {
+          await until(() => backend.launches.length === 1, 20_000, 'the launch');
           clock.at += 15 * 60_000;
-          return problem(503, 'unavailable');
         },
-        heartbeatMs: 150,
-        shutdownAfterMs: 20_000,
+        shutdownAfterMs: 25_000,
       });
       expect(report.reason).toBe('console-unreachable');
-    }, 30_000);
+    }, 40_000);
   });
   const argvValue = (argv: readonly string[], name: string): string | undefined =>
     argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined;

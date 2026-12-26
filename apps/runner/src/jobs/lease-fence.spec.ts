@@ -21,10 +21,12 @@ describe('LeaseFence', () => {
     vi.useRealTimers();
   });
 
-  it('fires before the lease ends when no heartbeat was ever accepted', () => {
+  it('fires once before the lease ends when no heartbeat was ever accepted', () => {
     vi.advanceTimersByTime(269_999);
     expect(lapses).toBe(0);
     vi.advanceTimersByTime(1);
+    expect(lapses).toBe(1);
+    vi.advanceTimersByTime(600_000);
     expect(lapses).toBe(1);
   });
 
@@ -47,26 +49,23 @@ describe('LeaseFence', () => {
     expect(lapses).toBe(1);
   });
 
-  it('judges a failed heartbeat by the clock, which goes on while the host sleeps', () => {
-    fence.check();
-    expect(lapses).toBe(0);
+  it('fires within seconds of the host waking from a sleep longer than the lease', () => {
+    vi.advanceTimersByTime(60_000);
     vi.setSystemTime(Date.now() + 15 * 60_000);
-    fence.check();
+    vi.advanceTimersByTime(5_000);
     expect(lapses).toBe(1);
   });
 
-  it('is not stretched by a clock that was set back', () => {
+  it('is stretched by no more than one lease when the clock is set back', () => {
     vi.setSystemTime(Date.now() - 60 * 60_000);
-    fence.held(new Date());
-    vi.advanceTimersByTime(270_000);
+    vi.advanceTimersByTime(275_000);
     expect(lapses).toBe(1);
   });
 
-  it('stays quiet once disarmed, also after the job’s last heartbeat', () => {
+  it('stays quiet once disarmed, also after a late heartbeat', () => {
     fence.disarm();
     fence.held(new Date());
     vi.advanceTimersByTime(600_000);
-    fence.check();
     expect(lapses).toBe(0);
     expect(vi.getTimerCount()).toBe(0);
   });

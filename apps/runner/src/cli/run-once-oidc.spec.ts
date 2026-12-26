@@ -58,11 +58,11 @@ interface Wire {
   readonly finished: FinishJobInput[];
 }
 
-function exchangeAnswer(items: readonly number[]): Response {
+function exchangeAnswer(items: readonly number[], leaseSeconds = 300): Response {
   return json(200, {
     job: jobFixture({ items: [...items], dispatch: 'actions', maxMinutes: 5 }),
     jobToken: JOB_TOKEN,
-    leaseSeconds: 300,
+    leaseSeconds,
     teamConfig: resolveTeamConfig(null, { revision: 0, accessSource: 'api_key' }),
     teamConfigRevision: null,
     runner: { id: RUNNER_ID, audience: 'team-console:local' },
@@ -204,6 +204,22 @@ describe('run-once --oidc', () => {
       });
       expect(wire.finished).toEqual([
         expect.objectContaining({ result: 'finished', summary: 'Done: nothing to do' }),
+      ]);
+    },
+    E2E_TIMEOUT_MS,
+  );
+
+  it(
+    'holds the job no longer than the lease its exchange gave',
+    async () => {
+      // No heartbeat is due within two seconds, so only the exchange's lease can end this job.
+      const { exit, wire } = run({ exchange: () => exchangeAnswer([SCENARIO.hang], 2) });
+      await exit;
+      expect(wire.finished).toEqual([
+        expect.objectContaining({
+          result: 'failed',
+          metrics: expect.objectContaining({ reason: 'console-unreachable' }),
+        }),
       ]);
     },
     E2E_TIMEOUT_MS,

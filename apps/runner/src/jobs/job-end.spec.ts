@@ -41,6 +41,23 @@ describe('JobEnd', () => {
     expect(errors).toEqual(['stuck did not end within 20 ms']);
   });
 
+  it('waits for a step without a limit', async () => {
+    vi.useFakeTimers();
+    try {
+      let release = (): void => undefined;
+      end.add('settle', () => new Promise<void>((resolve) => (release = resolve)), null);
+      let isOver = false;
+      const over = end.run().then(() => (isOver = true));
+      await vi.advanceTimersByTimeAsync(60 * 60_000);
+      expect(isOver).toBe(false);
+      release();
+      await over;
+      expect(errors).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('refuses a step added after the end, which would never run', async () => {
     await end.run();
     expect(() => end.add('late', async () => undefined)).toThrow('late would never run');

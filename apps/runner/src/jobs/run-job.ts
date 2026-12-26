@@ -243,9 +243,7 @@ export async function runJob(
       if (input.limits !== undefined && isReportRefused(error)) {
         limits.flushed(input.limits);
         await sendBeat(input.watch === undefined ? {} : { watch: input.watch });
-        return;
       }
-      lease.check();
     }
   };
   const beat = (watch?: JobWatchDto): void => {
@@ -341,11 +339,16 @@ export async function runJob(
     await assertManagedSettings();
     const prepared = await backend.prepare({ jobId: job.id, projectSlug: job.projectSlug });
     sandbox = prepared;
-    end.add('settling the sandbox', async () => {
-      for (const payload of (await backend.settle?.(prepared)) ?? []) {
-        events.push({ level: 'warn', kind: 'notice', payload });
-      }
-    });
+    // No limit: a settle left running would sweep what the next job of this user is just writing.
+    end.add(
+      'settling the sandbox',
+      async () => {
+        for (const payload of (await backend.settle?.(prepared)) ?? []) {
+          events.push({ level: 'warn', kind: 'notice', payload });
+        }
+      },
+      null,
+    );
     const socketPath = jobSocketPathOf(sandbox);
     const toolchainPath = config.toolchain?.path ?? DEFAULT_TOOLCHAIN_PATH;
     const claudeCommand = config.toolchain?.claude ?? 'claude';
