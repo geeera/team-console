@@ -49,7 +49,8 @@
     "snoozed": "powiadomienia wyciszone",
     "analytics": "Analityka",
     "limits": "Limity",
-    "decisions": "Decyzje"
+    "decisions": "Decyzje",
+    "stop": "Zatrzymanie pracy"
   },
   "space": {
     "sections": "Sekcje",
@@ -319,10 +320,11 @@
       "bodyMore": "Obsługuje teraz projekty: {{projects}} i jeszcze {{more}}. Działa w imieniu właściciela runnera. Jeśli było to nieoczekiwane, należy sprawdzić listę runnerów."
     },
     "accountStop": {
-      "stopped": "Trwające joby zostały anulowane, a nowe nie zaczną się, dopóki właściciel konta nie wznowi pracy. Jeśli było to nieoczekiwane, należy zapytać innych właścicieli konta.",
-      "resumed": "Joby znów się uruchamiają. Anulowane przy zatrzymaniu nie wróciły do kolejki. Jeśli było to nieoczekiwane, należy zapytać innych właścicieli konta."
+      "stopped": "Trwające joby zostały anulowane, a nowe nie zaczną się, dopóki właściciel konta nie wznowi pracy. Jeśli było to nieoczekiwane, na stronie zatrzymania widać, kto i kiedy to zrobił.",
+      "resumed": "Joby znów się uruchamiają. Anulowane przy zatrzymaniu nie wróciły do kolejki. Jeśli było to nieoczekiwane, na stronie zatrzymania widać, kto i kiedy to zrobił."
     },
     "openRunners": "Otwórz runnery",
+    "openStop": "Otwórz stronę zatrzymania",
     "markRead": "Oznacz jako przeczytane",
     "markAllRead": "Oznacz wszystkie jako przeczytane",
     "markFailed": "Nie udało się oznaczyć komunikatu. Należy spróbować ponownie.",
@@ -6093,6 +6095,199 @@
       "position": "{{i}} z {{n}}",
       "loading": "Wczytujemy plik",
       "stage": "Podgląd pliku"
+    }
+  },
+  "stop": {
+    "title": "Zatrzymanie pracy",
+    "close": "Zamknij",
+    "entry": {
+      "stop": "Zatrzymaj wszystko",
+      "stopped": "Praca zatrzymana",
+      "chip": "Stop",
+      "stoppedAria": "Praca zatrzymana od {{time}}. Otwórz szczegóły"
+    },
+    "when": {
+      "today": "dzisiaj o {{time}}",
+      "yesterday": "wczoraj o {{time}}",
+      "day": "{{day}} o {{time}}",
+      "other": "{{day}}, {{time}}"
+    },
+    "confirm": {
+      "title": "Zatrzymać całą pracę?",
+      "titleMany": "Zatrzymać całą pracę na Państwa kontach?",
+      "accountsLead": "Konta:",
+      "accounts": "{{names}}.",
+      "stopsLead": "Zatrzyma się:",
+      "stops": "trwające joby zostaną anulowane i od razu stracą dostęp do konsoli. Na komputerach, które są online, zakończą się w ciągu minuty. Komputer bez połączenia może jeszcze pracować nad jobem, dopóki nie wróci do sieci lub nie minie limit czasu joba. Nowe joby się nie rozpoczną, harmonogramy pominą uruchomienia.",
+      "lostLead": "Może przepaść:",
+      "lost": "niezapisana praca trwających jobów. To, czego nie wysłano do GitHub, zostanie usunięte z komputera.",
+      "keptLead": "Zostanie zachowane:",
+      "kept": "zadania, komentarze, PR i wszystko, co już wysłano do GitHub. Zatwierdzanie, odpowiadanie i edycja zadań nadal działają.",
+      "outsideLead": "Nie zatrzyma się:",
+      "outside": "sesje claude.ai, które już trwają w projektach z trackerem GitHub: {{projects}}. Konsola nie uruchomi nowych.",
+      "members": "Kont, w których są Państwo członkiem, to nie dotyczy.",
+      "note": "Pracę można wznowić w każdej chwili osobnym przyciskiem na stronie zatrzymania.",
+      "ok": "Zatrzymaj wszystko",
+      "cancel": "Nie zatrzymuj",
+      "busy": "Zatrzymywanie…",
+      "checking": "Sprawdzamy, czy praca się zatrzymała…",
+      "err": {
+        "offline": "Brak sieci. Nic nie zostało zatrzymane. Proszę spróbować po powrocie połączenia lub zatrzymać z innego urządzenia.",
+        "notStopped": "Praca nie została zatrzymana: konsola nie przyjęła żądania. Proszę spróbować ponownie, to bezpieczne.",
+        "unknown": "Nie wiemy, czy praca się zatrzymała: połączenie zostało przerwane. Proszę nacisnąć jeszcze raz. Jeśli praca jest już zatrzymana, nic się nie zmieni.",
+        "forbidden": "Całą pracę może zatrzymać tylko właściciel konta. Nic się nie zmieniło.",
+        "session": "Sesja wygasła. Proszę zalogować się ponownie i powtórzyć."
+      }
+    },
+    "resume": {
+      "title": "Wznowić pracę na koncie „{{account}}”?",
+      "startsLead": "Rozpocznie się:",
+      "startsNothing": "Nowe joby znów będą mogły się rozpoczynać.",
+      "staysOffLead": "Pozostanie wyłączone:",
+      "paused": "Wstrzymane projekty: {{projects}}.",
+      "budget": "Zatrzymane przez budżet: {{projects}}.",
+      "schedules": "Wyłączone harmonogramy: {{projects}}.",
+      "silent": "Jeszcze bez odpowiedzi: {{runners}}. Joby na nich są anulowane i nie będą kontynuowane. Gdy komputer wróci do sieci, przerwie job i będzie mógł wziąć nowy.",
+      "ok": "Wznów",
+      "busy": "Wznawianie…",
+      "checking": "Sprawdzamy, czy praca została wznowiona…",
+      "refresh": "Odśwież stronę",
+      "queued": {
+        "one": "{{n}} job z kolejki.",
+        "few": "{{n}} joby z kolejki.",
+        "many": "{{n}} jobów z kolejki.",
+        "other": "{{n}} joby z kolejki."
+      },
+      "runs": {
+        "one": "Przebieg będzie kontynuowany: {{projects}}.",
+        "few": "Przebiegi będą kontynuowane: {{projects}}.",
+        "many": "Przebiegi będą kontynuowane: {{projects}}.",
+        "other": "Przebiegi będą kontynuowane: {{projects}}."
+      },
+      "pm": {
+        "one": "PM odpowie na {{n}} wiadomość.",
+        "few": "PM odpowie na {{n}} wiadomości.",
+        "many": "PM odpowie na {{n}} wiadomości.",
+        "other": "PM odpowie na {{n}} wiadomości."
+      },
+      "err": {
+        "offline": "Brak sieci. Nic się nie zmieniło, praca jest nadal zatrzymana.",
+        "forbidden": "Pracę może wznowić tylko właściciel konta.",
+        "unknown": "Nie wiemy, czy praca została wznowiona. Proszę odświeżyć stronę.",
+        "superseded": "Gdy ta strona była otwarta, praca została ponownie zatrzymana: {{when}}. Proszę odświeżyć stronę i sprawdzić, co teraz trwa.",
+        "notResumed": "Praca nie została wznowiona: konsola nie przyjęła żądania. Proszę spróbować ponownie, to bezpieczne.",
+        "already": "Praca została już wznowiona: {{when}}.",
+        "alreadyBy": "Praca została już wznowiona: {{when}}, {{name}}."
+      }
+    },
+    "page": {
+      "stopped": {
+        "title": "Praca zatrzymana",
+        "named": "{{account}}: praca zatrzymana"
+      },
+      "resumed": {
+        "title": "Praca wznowiona",
+        "named": "{{account}}: praca wznowiona"
+      },
+      "running": {
+        "title": "Praca trwa",
+        "named": "{{account}}: praca trwa"
+      },
+      "by": {
+        "stopped": {
+          "you": "Zatrzymane przez Państwa, {{when}}.",
+          "name": "Zatrzymane przez: {{name}}, {{when}}.",
+          "unknown": "Zatrzymane {{when}}."
+        },
+        "already": {
+          "you": "Praca była już zatrzymana: przez Państwa, {{when}}, z innego urządzenia lub karty.",
+          "name": "Praca była już zatrzymana: {{name}}, {{when}}.",
+          "unknown": "Praca była już zatrzymana {{when}}."
+        },
+        "resumed": {
+          "you": "Wznowione przez Państwa, {{when}}.",
+          "name": "Wznowione przez: {{name}}, {{when}}.",
+          "unknown": "Wznowione {{when}}."
+        }
+      },
+      "stoppedAt": "Zatrzymane {{when}}.",
+      "last": "Ostatnie zatrzymanie: {{when}}.",
+      "nothingRan": "Nic nie było wykonywane, więc nie było czego anulować. Nowe joby nie rozpoczną się, dopóki nie wznowią Państwo pracy.",
+      "more": "Pokazano {{shown}} z {{n}} anulowanych jobów.",
+      "accountFailed": "Nie udało się zatrzymać pracy na tym koncie. Proszę spróbować ponownie, to bezpieczne.",
+      "stale": "Nie udało się odświeżyć. Pokazano stan z {{time}}.",
+      "offline": "Brak sieci. Pokazano stan z {{time}}.",
+      "error": "Nie udało się odczytać stanu zatrzymania",
+      "loading": "Odczytujemy stan zatrzymania",
+      "forbidden": "Zatrzymanie pracy widzą tylko właściciele konta"
+    },
+    "summary": {
+      "cancelled": "Anulowane joby: {{n}}.",
+      "ended": "Zakończone: {{n}}.",
+      "waiting": "Czekamy na odpowiedź: {{n}}.",
+      "actions": "W GitHub Actions: {{n}}.",
+      "notStarted": "Nierozpoczęte: {{n}}."
+    },
+    "news": {
+      "ended": "{{runners}}: zakończone joby: {{n}}.",
+      "waiting": "Czekamy jeszcze na: {{n}}.",
+      "all": "Wszystkie komputery odpowiedziały."
+    },
+    "section": {
+      "waiting": "Czekamy na odpowiedź",
+      "actions": "W GitHub Actions",
+      "ended": "Zakończone",
+      "notStarted": "Nierozpoczęte",
+      "outside": "Konsola nie może zatrzymać",
+      "held": "Gdy praca jest zatrzymana",
+      "resume": "Wznów pracę"
+    },
+    "chip": {
+      "waiting": "Czekamy",
+      "offline": "Offline",
+      "actions": "GitHub",
+      "ended": "Zakończone",
+      "notStarted": "Anulowane"
+    },
+    "job": {
+      "online": "Job anulowany. Czekamy na odpowiedź od {{runner}}, zwykle do minuty.",
+      "offline": "{{runner}} jest offline od {{since}}.",
+      "neverSeen": "{{runner}} jest offline.",
+      "mayRun": "Job może tam jeszcze trwać. Gdy komputer wróci do sieci, job zakończy się w ciągu minuty: jego dostęp do konsoli jest już zamknięty.",
+      "deadline": "Nawet bez sieci runner powinien sam go przerwać najpóźniej o {{deadline}}.",
+      "overdue": "Limit czasu joba minął o {{deadline}}, ale komputer nie odpowiedział. Konsola nie wie, czy job się zakończył.",
+      "actions": "Uruchomienie w GitHub Actions: dostęp do konsoli jest zamknięty. Samego uruchomienia konsola nie widzi. Aby je przerwać, proszę anulować je w GitHub.",
+      "ended": "{{runner}} zgłosił o {{at}}: job zakończony.",
+      "notStarted": "Nie zdążył się rozpocząć: anulowany o {{at}}.",
+      "cost": "Koszt: {{cost}}",
+      "costUnknown": "Koszt nieznany",
+      "openRun": "Otwórz uruchomienie w GitHub"
+    },
+    "help": {
+      "title": "Co można zrobić",
+      "wait": "Poczekać. Gdy tylko komputer wróci do sieci, job zatrzyma się sam.",
+      "turnOff": "Wyłączyć komputer lub zatrzymać na nim runner. Job zakończy się razem z nim.",
+      "disconnect": "Odłączyć komputer od konta na stronie „Runnery”. Trzeba będzie podłączyć go ponownie.",
+      "runners": "Otwórz runnery"
+    },
+    "outside": {
+      "lead": "Sesji claude.ai, które już trwały w tych projektach, konsola nie może zatrzymać. Proszę zatrzymać je w claude.ai. Konsola nie uruchomi nowych.",
+      "asked": "Ostatnie uruchomienie z konsoli: {{when}}",
+      "open": "Otwórz claude.ai"
+    },
+    "held": {
+      "queue": "Joby w kolejce: {{n}}. Rozpoczną się po wznowieniu.",
+      "schedules": "Harmonogramy pomijają uruchomienia. Same harmonogramy nie są wyłączone.",
+      "starts": "Uruchamianie ręczne i start zespołu są wyłączone.",
+      "pm": "Wiadomości do PM są zachowywane. Odpowie po wznowieniu."
+    },
+    "resumes": {
+      "starts": "Wznowi się: joby z kolejki, przebiegi zespołu od następnego kroku, harmonogramy, uruchamianie ręczne, odpowiedzi PM.",
+      "stays": "Pozostanie bez zmian: wstrzymane projekty, zatrzymania przez budżet, wyłączone harmonogramy, przebiegi czekające na Państwa odpowiedź.",
+      "cancelled": "Anulowane joby nie uruchomią się ponownie. Jeśli są potrzebne, proszę uruchomić je od nowa.",
+      "offline": "Brak sieci: pracę można wznowić po powrocie połączenia.",
+      "open": "Wznów pracę…",
+      "openNamed": "Wznów pracę na koncie „{{account}}”…"
     }
   }
 }

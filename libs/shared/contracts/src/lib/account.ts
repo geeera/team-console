@@ -402,9 +402,7 @@ export function isAccountMembershipDto(value: unknown): value is AccountMembersh
     typeof value['slug'] === 'string' &&
     typeof value['name'] === 'string' &&
     isMemberRole(value['role']) &&
-    (value['stoppedAt'] === undefined ||
-      value['stoppedAt'] === null ||
-      typeof value['stoppedAt'] === 'string')
+    (value['stoppedAt'] === undefined || value['stoppedAt'] === null || isTime(value['stoppedAt']))
   );
 }
 

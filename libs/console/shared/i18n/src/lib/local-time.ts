@@ -34,6 +34,15 @@ export function localShortDayOf(value: string | Date | number): string {
   return `${day}.${month}`;
 }
 
+/**
+ * How many calendar days `value` lies after `from` in the reader's time zone: 0 today, -1 yesterday. Counted by local
+ * midnights, so a day with a clock change is still one day.
+ */
+export function localDaysBetween(from: Date | number, value: Date | string): number {
+  const midnight = (at: Date): number => Date.UTC(at.getFullYear(), at.getMonth(), at.getDate());
+  return (midnight(new Date(value)) - midnight(new Date(from))) / 86_400_000;
+}
+
 const CALENDAR_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** A `YYYY-MM-DD` calendar day as a UTC date, so formatting it in UTC never moves it to the day before or after. */

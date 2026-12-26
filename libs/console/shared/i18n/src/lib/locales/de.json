@@ -49,7 +49,8 @@
     "snoozed": "Mitteilungen stummgeschaltet",
     "analytics": "Analysen",
     "limits": "Limits",
-    "decisions": "Entscheidungen"
+    "decisions": "Entscheidungen",
+    "stop": "Arbeit anhalten"
   },
   "space": {
     "sections": "Bereiche",
@@ -319,10 +320,11 @@
       "bodyMore": "Er bedient jetzt diese Projekte: {{projects}} und {{more}} weitere. Er läuft unter der Anmeldung des Runner-Inhabers. Falls Sie das nicht erwartet haben, prüfen Sie die Runner."
     },
     "accountStop": {
-      "stopped": "Laufende Aufträge wurden abgebrochen, neue starten erst, wenn ein Kontoinhaber die Arbeit fortsetzt. Falls Sie das nicht erwartet haben, fragen Sie die anderen Kontoinhaber.",
-      "resumed": "Aufträge starten wieder. Die beim Stopp abgebrochenen sind nicht in die Warteschlange zurückgekehrt. Falls Sie das nicht erwartet haben, fragen Sie die anderen Kontoinhaber."
+      "stopped": "Laufende Aufträge wurden abgebrochen, neue starten erst, wenn ein Kontoinhaber die Arbeit fortsetzt. Falls Sie das nicht erwartet haben, sehen Sie auf der Stoppseite nach, wer es wann getan hat.",
+      "resumed": "Aufträge starten wieder. Die beim Stopp abgebrochenen sind nicht in die Warteschlange zurückgekehrt. Falls Sie das nicht erwartet haben, sehen Sie auf der Stoppseite nach, wer es wann getan hat."
     },
     "openRunners": "Runner öffnen",
+    "openStop": "Stoppseite öffnen",
     "markRead": "Gelesen markieren",
     "markAllRead": "Alle gelesen markieren",
     "markFailed": "Der Hinweis konnte nicht markiert werden. Versuchen Sie es erneut.",
@@ -6093,6 +6095,199 @@
       "position": "{{i}} von {{n}}",
       "loading": "Datei wird geladen",
       "stage": "Dateiansicht"
+    }
+  },
+  "stop": {
+    "title": "Arbeit anhalten",
+    "close": "Schließen",
+    "entry": {
+      "stop": "Alles anhalten",
+      "stopped": "Arbeit ist angehalten",
+      "chip": "Stopp",
+      "stoppedAria": "Arbeit ist angehalten seit {{time}}. Details öffnen"
+    },
+    "when": {
+      "today": "heute um {{time}}",
+      "yesterday": "gestern um {{time}}",
+      "day": "am {{day}} um {{time}}",
+      "other": "{{day}}, {{time}}"
+    },
+    "confirm": {
+      "title": "Alle Arbeit anhalten?",
+      "titleMany": "Alle Arbeit in Ihren Konten anhalten?",
+      "accountsLead": "Konten:",
+      "accounts": "{{names}}.",
+      "stopsLead": "Hält an:",
+      "stops": "Laufende Aufträge werden abgebrochen und verlieren sofort den Zugang zur Konsole. Auf Computern, die online sind, enden sie innerhalb einer Minute. Ein Computer ohne Verbindung kann noch an seinem Auftrag arbeiten, bis er wieder online ist oder das Zeitlimit des Auftrags abläuft. Neue Aufträge starten nicht, Zeitpläne überspringen ihre Läufe.",
+      "lostLead": "Kann verloren gehen:",
+      "lost": "nicht gespeicherte Arbeit laufender Aufträge. Was noch nicht an GitHub gesendet wurde, wird vom Computer gelöscht.",
+      "keptLead": "Bleibt erhalten:",
+      "kept": "Aufgaben, Kommentare, PRs und alles, was schon an GitHub gesendet wurde. Freigeben, Antworten und Bearbeiten von Aufgaben funktionieren weiter.",
+      "outsideLead": "Hält nicht an:",
+      "outside": "claude.ai-Sitzungen, die in Projekten mit GitHub-Tracker bereits laufen: {{projects}}. Neue startet die Konsole nicht.",
+      "members": "Konten, in denen Sie Mitglied sind, betrifft das nicht.",
+      "note": "Sie können die Arbeit jederzeit über eine eigene Schaltfläche auf der Stoppseite fortsetzen.",
+      "ok": "Alles anhalten",
+      "cancel": "Weiterarbeiten",
+      "busy": "Wird angehalten…",
+      "checking": "Wir prüfen, ob die Arbeit angehalten wurde…",
+      "err": {
+        "offline": "Keine Verbindung. Nichts wurde angehalten. Versuchen Sie es erneut, sobald Sie online sind, oder halten Sie von einem anderen Gerät aus an.",
+        "notStopped": "Die Arbeit wurde nicht angehalten: Die Konsole hat die Anfrage nicht angenommen. Versuchen Sie es erneut, das ist sicher.",
+        "unknown": "Wir wissen nicht, ob die Arbeit angehalten wurde: Die Verbindung ist abgebrochen. Drücken Sie erneut. Ist die Arbeit bereits angehalten, ändert sich nichts.",
+        "forbidden": "Nur der Kontoinhaber kann alle Arbeit anhalten. Nichts wurde geändert.",
+        "session": "Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an und wiederholen Sie es."
+      }
+    },
+    "resume": {
+      "title": "Arbeit im Konto „{{account}}“ fortsetzen?",
+      "startsLead": "Startet:",
+      "startsNothing": "Neue Aufträge können wieder starten.",
+      "staysOffLead": "Bleibt aus:",
+      "paused": "Pausierte Projekte: {{projects}}.",
+      "budget": "Budgetstopp: {{projects}}.",
+      "schedules": "Ausgeschaltete Zeitpläne: {{projects}}.",
+      "silent": "Noch keine Antwort von: {{runners}}. Die Aufträge dort sind abgebrochen und laufen nicht weiter. Sobald der Computer wieder online ist, beendet er den Auftrag und kann einen neuen annehmen.",
+      "ok": "Fortsetzen",
+      "busy": "Wird fortgesetzt…",
+      "checking": "Wir prüfen, ob die Arbeit fortgesetzt wurde…",
+      "refresh": "Seite aktualisieren",
+      "queued": {
+        "one": "{{n}} Auftrag aus der Warteschlange.",
+        "few": "{{n}} Aufträge aus der Warteschlange.",
+        "many": "{{n}} Aufträge aus der Warteschlange.",
+        "other": "{{n}} Aufträge aus der Warteschlange."
+      },
+      "runs": {
+        "one": "Ein Lauf geht weiter: {{projects}}.",
+        "few": "Läufe gehen weiter: {{projects}}.",
+        "many": "Läufe gehen weiter: {{projects}}.",
+        "other": "Läufe gehen weiter: {{projects}}."
+      },
+      "pm": {
+        "one": "Der PM beantwortet {{n}} Nachricht.",
+        "few": "Der PM beantwortet {{n}} Nachrichten.",
+        "many": "Der PM beantwortet {{n}} Nachrichten.",
+        "other": "Der PM beantwortet {{n}} Nachrichten."
+      },
+      "err": {
+        "offline": "Keine Verbindung. Nichts wurde geändert, die Arbeit ist weiterhin angehalten.",
+        "forbidden": "Nur der Kontoinhaber kann die Arbeit fortsetzen.",
+        "unknown": "Wir wissen nicht, ob die Arbeit fortgesetzt wurde. Aktualisieren Sie die Seite.",
+        "superseded": "Während diese Seite offen war, wurde die Arbeit erneut angehalten: {{when}}. Aktualisieren Sie die Seite und prüfen Sie, was gerade läuft.",
+        "notResumed": "Die Arbeit wurde nicht fortgesetzt: Die Konsole hat die Anfrage nicht angenommen. Versuchen Sie es erneut, das ist sicher.",
+        "already": "Die Arbeit wurde bereits fortgesetzt: {{when}}.",
+        "alreadyBy": "Die Arbeit wurde bereits fortgesetzt: {{when}}, {{name}}."
+      }
+    },
+    "page": {
+      "stopped": {
+        "title": "Arbeit ist angehalten",
+        "named": "{{account}}: Arbeit ist angehalten"
+      },
+      "resumed": {
+        "title": "Arbeit fortgesetzt",
+        "named": "{{account}}: Arbeit fortgesetzt"
+      },
+      "running": {
+        "title": "Arbeit läuft",
+        "named": "{{account}}: Arbeit läuft"
+      },
+      "by": {
+        "stopped": {
+          "you": "Von Ihnen angehalten, {{when}}.",
+          "name": "Angehalten von {{name}}, {{when}}.",
+          "unknown": "Angehalten {{when}}."
+        },
+        "already": {
+          "you": "Die Arbeit war bereits angehalten: von Ihnen, {{when}}, auf einem anderen Gerät oder in einem anderen Tab.",
+          "name": "Die Arbeit war bereits angehalten: von {{name}}, {{when}}.",
+          "unknown": "Die Arbeit war bereits angehalten, {{when}}."
+        },
+        "resumed": {
+          "you": "Von Ihnen fortgesetzt, {{when}}.",
+          "name": "Fortgesetzt von {{name}}, {{when}}.",
+          "unknown": "Fortgesetzt {{when}}."
+        }
+      },
+      "stoppedAt": "Angehalten {{when}}.",
+      "last": "Letzter Stopp: {{when}}.",
+      "nothingRan": "Es lief nichts, also wurde nichts abgebrochen. Neue Aufträge starten erst, wenn Sie die Arbeit fortsetzen.",
+      "more": "{{shown}} von {{n}} abgebrochenen Aufträgen werden angezeigt.",
+      "accountFailed": "Die Arbeit in diesem Konto konnte nicht angehalten werden. Versuchen Sie es erneut, das ist sicher.",
+      "stale": "Aktualisierung fehlgeschlagen. Angezeigt wird der Stand von {{time}}.",
+      "offline": "Keine Verbindung. Angezeigt wird der Stand von {{time}}.",
+      "error": "Der Stopp konnte nicht gelesen werden",
+      "loading": "Stopp wird gelesen",
+      "forbidden": "Nur Kontoinhaber sehen angehaltene Arbeit"
+    },
+    "summary": {
+      "cancelled": "Abgebrochene Aufträge: {{n}}.",
+      "ended": "Beendet: {{n}}.",
+      "waiting": "Warten auf Antwort: {{n}}.",
+      "actions": "In GitHub Actions: {{n}}.",
+      "notStarted": "Noch nicht gestartet: {{n}}."
+    },
+    "news": {
+      "ended": "{{runners}}: beendete Aufträge: {{n}}.",
+      "waiting": "Wir warten noch auf: {{n}}.",
+      "all": "Alle Computer haben geantwortet."
+    },
+    "section": {
+      "waiting": "Warten auf Antwort",
+      "actions": "In GitHub Actions",
+      "ended": "Beendet",
+      "notStarted": "Noch nicht gestartet",
+      "outside": "Kann die Konsole nicht anhalten",
+      "held": "Solange die Arbeit angehalten ist",
+      "resume": "Arbeit fortsetzen"
+    },
+    "chip": {
+      "waiting": "Wartet",
+      "offline": "Offline",
+      "actions": "GitHub",
+      "ended": "Beendet",
+      "notStarted": "Abgebrochen"
+    },
+    "job": {
+      "online": "Der Auftrag ist abgebrochen. Wir warten auf Antwort von {{runner}}, meist unter einer Minute.",
+      "offline": "{{runner}} ist offline seit {{since}}.",
+      "neverSeen": "{{runner}} ist offline.",
+      "mayRun": "Der Auftrag kann dort noch laufen. Sobald der Computer wieder online ist, endet der Auftrag innerhalb einer Minute: Sein Zugang zur Konsole ist bereits geschlossen.",
+      "deadline": "Auch ohne Verbindung sollte der Runner ihn spätestens um {{deadline}} selbst beenden.",
+      "overdue": "Das Zeitlimit des Auftrags ist um {{deadline}} abgelaufen, aber der Computer hat nicht geantwortet. Ob der Auftrag beendet ist, weiß die Konsole nicht.",
+      "actions": "GitHub-Actions-Lauf: Der Zugang zur Konsole ist geschlossen. Den Lauf selbst sieht die Konsole nicht. Um ihn zu beenden, brechen Sie ihn auf GitHub ab.",
+      "ended": "{{runner}} hat um {{at}} gemeldet, dass der Auftrag beendet ist.",
+      "notStarted": "Noch nicht gestartet: abgebrochen um {{at}}.",
+      "cost": "Kosten: {{cost}}",
+      "costUnknown": "Kosten unbekannt",
+      "openRun": "Lauf auf GitHub öffnen"
+    },
+    "help": {
+      "title": "Was Sie tun können",
+      "wait": "Warten. Sobald der Computer wieder online ist, endet der Auftrag von selbst.",
+      "turnOff": "Den Computer ausschalten oder seinen Runner anhalten. Der Auftrag endet damit.",
+      "disconnect": "Den Computer auf der Seite „Runner“ vom Konto trennen. Sie müssen ihn danach neu verbinden.",
+      "runners": "Runner öffnen"
+    },
+    "outside": {
+      "lead": "claude.ai-Sitzungen, die in diesen Projekten bereits liefen, kann die Konsole nicht anhalten. Halten Sie sie in claude.ai an. Neue startet die Konsole nicht.",
+      "asked": "Zuletzt von der Konsole gestartet: {{when}}",
+      "open": "claude.ai öffnen"
+    },
+    "held": {
+      "queue": "Aufträge in der Warteschlange: {{n}}. Sie starten nach dem Fortsetzen.",
+      "schedules": "Zeitpläne überspringen ihre Läufe. Die Zeitpläne selbst sind nicht ausgeschaltet.",
+      "starts": "Manueller Start und Teamstart sind ausgeschaltet.",
+      "pm": "Nachrichten an den PM bleiben erhalten. Er antwortet nach dem Fortsetzen."
+    },
+    "resumes": {
+      "starts": "Läuft weiter: Aufträge aus der Warteschlange, Teamläufe ab dem nächsten Schritt, Zeitpläne, manueller Start, Antworten des PM.",
+      "stays": "Bleibt unverändert: pausierte Projekte, Budgetstopps, ausgeschaltete Zeitpläne, Läufe, die auf Ihre Antwort warten.",
+      "cancelled": "Abgebrochene Aufträge starten nicht neu. Starten Sie sie erneut, wenn Sie sie brauchen.",
+      "offline": "Keine Verbindung: Sie können fortsetzen, sobald Sie wieder online sind.",
+      "open": "Arbeit fortsetzen…",
+      "openNamed": "Arbeit im Konto „{{account}}“ fortsetzen…"
     }
   }
 }

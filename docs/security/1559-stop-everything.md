@@ -64,7 +64,8 @@ shown as such, and the month's spend reads "at least".
 ## Resume
 
 `POST /api/v1/accounts/:id/resume { stopId }`: closes exactly the stop the owner saw (compare-and-set) with the audit row
-`account.resumed`. A newer open stop answers 409 `stop-superseded`; a closed one 409 `already-resumed`.
+`account.resumed`. A newer open stop answers 409 `stop-superseded`; a closed one 409 `already-resumed`, which first writes
+the owners' notice of that resume if the resume itself could not.
 
 - It lifts nothing else: project pauses, budget stops, runner pauses and switched-off schedules stay.
 - Each held run is woken by its own cause, `account-resume`, which releases only what the stop cancelled. A run that was

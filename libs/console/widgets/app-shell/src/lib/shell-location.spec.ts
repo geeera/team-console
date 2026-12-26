@@ -3,6 +3,7 @@ import { documentTitleOf, pageTitleSourceOf } from './shell-location';
 describe('pageTitleSourceOf (#1517)', () => {
   it('names a cross-project screen by its area', () => {
     expect(pageTitleSourceOf('/decisions?q=r2')).toEqual({ key: 'shell.decisions', slug: null, n: null });
+    expect(pageTitleSourceOf('/stop')).toEqual({ key: 'shell.stop', slug: null, n: null });
     expect(pageTitleSourceOf('/settings/runners')).toEqual({ key: 'shell.settings', slug: null, n: null });
     expect(pageTitleSourceOf('/admin/environment/dev')).toEqual({
       key: 'shell.settings',

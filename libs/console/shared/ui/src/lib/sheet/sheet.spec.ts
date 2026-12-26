@@ -402,6 +402,111 @@ describe('Sheet', () => {
       await expect(pending).resolves.toBe(false);
     });
 
+    it('#1559: points alone, a lead in bold, and no empty message', async () => {
+      const pending = sheet.confirm({
+        title: 'Stop?',
+        items: [{ lead: 'Kept:', text: 'tasks.' }, 'All of it.'],
+      });
+      await settle();
+      TestBed.tick();
+
+      expect(overlay().querySelector('.tc-confirm__message')).toBeNull();
+      const items = [...overlay().querySelectorAll('.tc-confirm__items li')];
+      expect(items.map((item) => item.textContent?.trim().replace(/\s+/g, ' '))).toEqual([
+        'Kept: tasks.',
+        'All of it.',
+      ]);
+      expect(items[0]?.querySelector('b')?.textContent).toBe('Kept:');
+
+      (overlay().querySelector('.tc-confirm__cancel') as HTMLButtonElement).click();
+      await expect(pending).resolves.toBe(false);
+    });
+
+    it('#1559: while the outcome is looked up Confirm gives way to the words and Cancel holds the focus', async () => {
+      const lookup = deferred();
+      const pending = sheet.confirm({
+        title: 'Stop?',
+        action: (_input, progress) => {
+          progress.checking('Checking…');
+          return lookup.promise;
+        },
+      });
+      await settle();
+      const ok = overlay().querySelector('.tc-confirm__ok') as HTMLButtonElement;
+      ok.focus();
+      ok.click();
+      await settle();
+      TestBed.tick();
+
+      expect(overlay().querySelector('.tc-confirm__checking')?.textContent).toBe('Checking…');
+      expect(overlay().querySelector('.tc-confirm__ok')).toBeNull();
+      const cancel = overlay().querySelector('.tc-confirm__cancel') as HTMLButtonElement;
+      expect(document.activeElement).toBe(cancel);
+      expect(cancel.getAttribute('aria-disabled')).toBe('true');
+
+      lookup.reject(new ConfirmFailure('Not stopped.'));
+      await settle();
+      TestBed.tick();
+      expect(overlay().querySelector('.tc-confirm__checking')?.textContent).toBe('');
+      expect(overlay().querySelector('[role="alert"]')?.textContent?.trim()).toBe('Not stopped.');
+      expect(overlay().querySelector('.tc-confirm__ok')?.textContent?.trim()).toBe('Повторить');
+
+      cancel.click();
+      await expect(pending).resolves.toBe(false);
+    });
+
+    it('#1559: a failure can leave only Cancel, under its own label', async () => {
+      const pending = sheet.confirm({
+        title: 'Stop?',
+        action: () =>
+          Promise.reject(
+            new ConfirmFailure('Owners only.', undefined, undefined, {
+              confirm: 'none',
+              cancelLabel: 'Close',
+            }),
+          ),
+      });
+      await settle();
+      const ok = overlay().querySelector('.tc-confirm__ok') as HTMLButtonElement;
+      ok.focus();
+      ok.click();
+      await settle();
+      TestBed.tick();
+
+      expect(overlay().querySelector('.tc-confirm__ok')).toBeNull();
+      const cancel = overlay().querySelector('.tc-confirm__cancel') as HTMLButtonElement;
+      expect(cancel.textContent?.trim()).toBe('Close');
+      expect(document.activeElement).toBe(cancel);
+      cancel.click();
+      await expect(pending).resolves.toBe(false);
+    });
+
+    it('#1559: a failure can turn Confirm into a button that only closes', async () => {
+      let runs = 0;
+      const pending = sheet.confirm({
+        title: 'Resume?',
+        action: () => {
+          runs += 1;
+          return Promise.reject(
+            new ConfirmFailure('Stopped again.', undefined, undefined, {
+              confirm: 'close',
+              confirmLabel: 'Refresh',
+            }),
+          );
+        },
+      });
+      await settle();
+      (overlay().querySelector('.tc-confirm__ok') as HTMLButtonElement).click();
+      await settle();
+      TestBed.tick();
+
+      const ok = overlay().querySelector('.tc-confirm__ok') as HTMLButtonElement;
+      expect(ok.textContent?.trim()).toBe('Refresh');
+      ok.click();
+      await expect(pending).resolves.toBe(false);
+      expect(runs).toBe(1);
+    });
+
     it('#114: shows the points and the field, passes the trimmed value, says why it failed and offers Try again', async () => {
       const seen: string[] = [];
       const pending = sheet.confirm({
