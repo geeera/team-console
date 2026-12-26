@@ -186,7 +186,7 @@ export const isChatWakeState = (value: unknown): value is ChatWakeState =>
 
 export const CHAT_TEAM_PAUSERS = ['owner', 'system:budget', 'system:failure-streak', 'other'] as const;
 export type ChatTeamPauser = (typeof CHAT_TEAM_PAUSERS)[number];
-const isChatTeamPauser = (value: unknown): value is ChatTeamPauser =>
+export const isChatTeamPauser = (value: unknown): value is ChatTeamPauser =>
   (CHAT_TEAM_PAUSERS as readonly unknown[]).includes(value);
 
 /**

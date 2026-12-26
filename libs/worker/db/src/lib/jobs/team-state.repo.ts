@@ -46,6 +46,9 @@ export interface OrchestrationRunRecord {
   readonly steps: number;
   /** Set while a graceful stop lets the run's running jobs finish (#1035, migration 0054). */
   readonly stoppingAt: string | null;
+  /** The team's pause, read from the same row (#1553 slice 3); `pausedBy` is `null` while not paused. */
+  readonly pausedAt: string | null;
+  readonly pausedBy: string | null;
 }
 
 /** How a project's last run ended (#1036, migration 0056). */
@@ -158,24 +161,29 @@ export class TeamStateRepo {
       : { projectSlug, pausedAt: row.paused_at, pausedBy: row.paused_by, failedStreak: row.failed_streak };
   }
 
-  /** The two run columns; a project without a `team_state` row is idle. */
+  /** The run columns and the pause of one row; a project without a `team_state` row is idle and not paused. */
   async orchestrationOf(projectSlug: string): Promise<OrchestrationRunRecord> {
     const row = await this.db
       .prepare(
-        `SELECT orchestrate_run_id, orchestrate_steps, orchestrate_stopping_at FROM team_state WHERE project_slug = ?1`,
+        `SELECT orchestrate_run_id, orchestrate_steps, orchestrate_stopping_at, paused_at, paused_by
+         FROM team_state WHERE project_slug = ?1`,
       )
       .bind(projectSlug)
       .first<{
         orchestrate_run_id: string | null;
         orchestrate_steps: number;
         orchestrate_stopping_at: string | null;
+        paused_at: string | null;
+        paused_by: string | null;
       }>();
     return row === null
-      ? { runId: null, steps: 0, stoppingAt: null }
+      ? { runId: null, steps: 0, stoppingAt: null, pausedAt: null, pausedBy: null }
       : {
           runId: row.orchestrate_run_id,
           steps: row.orchestrate_steps,
           stoppingAt: row.orchestrate_stopping_at,
+          pausedAt: row.paused_at,
+          pausedBy: row.paused_at === null ? null : row.paused_by,
         };
   }
 

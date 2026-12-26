@@ -103,9 +103,9 @@ export interface ChatActionExecution {
  * What a run or team effect leaves behind when it took (#1553 slice 3), read in the same batch right after it: the
  * run's first step, the stopping mark with this request's time, the pause with this request's time and actor, or the
  * resume's `updated_at`. Each names this request's own values, so another request's effect never proves this one's. A
- * pause and a resume are also tied to their own write: their last statement is the audit row written only when the
- * write changed a row, and the receipt's statement follows it directly, so `changes()` is that row's count; two
- * requests at the same instant cannot both prove one write.
+ * pause, a resume and a graceful stop are also tied to their own write: their last statement is the audit row written
+ * only when the write changed a row, and the receipt's statement follows it directly, so `changes()` is that row's
+ * count; two requests at the same instant cannot both prove one write.
  */
 export type ChatRunEffectProof =
   | { readonly kind: 'run-started'; readonly stepId: string }
@@ -128,8 +128,8 @@ function proofSqlOf(
       };
     case 'run-stopping':
       return {
-        sql: `EXISTS (SELECT 1 FROM team_state WHERE project_slug = ${p(0)} AND orchestrate_run_id = ${p(1)}
-          AND orchestrate_stopping_at = ${p(2)})`,
+        sql: `${AUDITED_WRITE_HAPPENED_SQL} AND EXISTS (SELECT 1 FROM team_state WHERE project_slug = ${p(0)}
+          AND orchestrate_run_id = ${p(1)} AND orchestrate_stopping_at = ${p(2)})`,
         params: [projectSlug, proof.runId, proof.at],
       };
     case 'team-paused':

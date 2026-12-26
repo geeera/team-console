@@ -319,7 +319,9 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   only override it); no hard-stop, waiver or account kind. A chat resume lifts only the pause it judged
   (`TeamStateRepo.resume` with `ExpectedPause`, never `system:budget`; else `pause-changed` or a `stale` card), and the
   receipt row keeps which pause it lifted (`lifted_pause`, `lifted_while_account_stopped`; `chatResumeLinesOf` words
-  it); the paused line offers «продолжай» only per `chatResumeHintOf`. `ChatStatusDto.pluginUpdate` and the PR refresh
+  it); the paused line offers «продолжай» only per `chatResumeHintOf`. A resume card binds `OrchestrationDto.pausedAt`
+  (`GET …/orchestration`, with `pausedBy` from `CHAT_TEAM_PAUSERS`, both read with the run's row; the guard takes an
+  answer without them). `ChatStatusDto.pluginUpdate` and the PR refresh
   on a queueing send (`chat-pr-refresh.ts`, `waitUntil`, 12 subrequests, its own cache key) sit beside it.
 - Verdicts and role keys (#1102, Phase 2-C S1, ADR 0006 "Amendment (#1102)", migration 0055; `VerdictsRepo` the only
   reader and writer of `verdicts`, `RoleKeysRepo` the only writer of `role_keys`): a verdict is a row only a

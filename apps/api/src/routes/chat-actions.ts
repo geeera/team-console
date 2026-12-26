@@ -63,6 +63,7 @@ import {
   chatRunStateOf,
   isChatRunBindingCurrent,
   runChatRunKind,
+  type ChatRunState,
 } from '../chat/chat-run-commands';
 import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
@@ -738,22 +739,27 @@ async function runRunConfirmation(
   if (forbidden !== null) {
     return { kind: 'refused', response: forbidden };
   }
-  const judged = async (): Promise<ConfirmOutcome | null> => {
-    const state = await chatRunStateOf(c.env.DB, trackerProjectOfContext(c), now);
+  // One read of the team per judgement: the run takes the state that was judged, so a resume lifts the bound pause.
+  const judged = async (): Promise<
+    { readonly outcome: ConfirmOutcome } | { readonly state: ChatRunState }
+  > => {
+    const state = await chatRunStateOf(c.env.DB, row, now);
     const refusal = chatRunRefusalOf(kind, row, state);
     if (refusal === 'start-off') {
-      return { kind: 'refused', response: chatCommandRefused(c, refusal) };
+      return { outcome: { kind: 'refused', response: chatCommandRefused(c, refusal) } };
     }
     if (!isChatRunBindingCurrent(kind, record.binding, state)) {
-      return staleOutcome(c, project, record);
+      return { outcome: await staleOutcome(c, project, record) };
     }
-    return refusal === null ? null : { kind: 'refused', response: chatCommandRefused(c, refusal) };
+    return refusal === null
+      ? { state }
+      : { outcome: { kind: 'refused', response: chatCommandRefused(c, refusal) } };
   };
   const early = await judged();
-  if (early !== null) {
-    return early;
+  if ('outcome' in early) {
+    return early.outcome;
   }
-  const state = await chatRunStateOf(c.env.DB, trackerProjectOfContext(c), now);
+  const { state } = early;
   const at = now.toISOString();
   const actions = new ChatActionsRepo(c.env.DB);
   const messages = new ChatMessagesRepo(c.env.DB);
@@ -790,7 +796,8 @@ async function runRunConfirmation(
       if (current?.state !== 'proposed') {
         return { kind: 'lost' };
       }
-      return (await judged()) ?? { kind: 'refused', response: chatActionConflict(c) };
+      const again = await judged();
+      return 'outcome' in again ? again.outcome : { kind: 'refused', response: chatActionConflict(c) };
     }
     case 'done':
       break;

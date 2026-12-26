@@ -50,6 +50,7 @@ import gateNotFound from '../../../fixtures/tracker/gate.not-found.json';
 import orchestrationActive from '../../../fixtures/tracker/orchestration.active.json';
 import orchestrationContinued from '../../../fixtures/tracker/orchestration.continued.json';
 import orchestrationGet from '../../../fixtures/tracker/orchestration.get.json';
+import orchestrationGetPaused from '../../../fixtures/tracker/orchestration.get-paused.json';
 import orchestrationIdle from '../../../fixtures/tracker/orchestration.idle.json';
 import orchestrationOwnerOnly from '../../../fixtures/tracker/orchestration.owner-only.json';
 import orchestrationPaused from '../../../fixtures/tracker/orchestration.paused.json';
@@ -655,6 +656,19 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
   'orchestration.idle': [orchestrationIdle, async () => undefined],
   'orchestration.continued': [orchestrationContinued, startRun],
   'orchestration.get': [orchestrationGet, startRun],
+  // #1553 slice 3: the PM's chat job reads who paused and since when, for a resume card's binding.
+  'orchestration.get-paused': [
+    orchestrationGetPaused,
+    async (project) => {
+      const seeded = await seedChatTurn(project);
+      await env.DB.prepare(
+        `INSERT INTO team_state (project_slug, paused_at, paused_by, failed_streak, updated_at) VALUES (?1, ?2, 'system:failure-streak', 3, ?2)`,
+      )
+        .bind(project.slug, '2026-11-12T10:00:00.000Z')
+        .run();
+      return seeded;
+    },
+  ],
   'chat.unanswered': [chatUnanswered, seedChatTurn],
   'chat.reply-created': [chatReplyCreated, seedChatTurn],
   'chat.reply-role': [chatReplyRole, seedChatTurn],

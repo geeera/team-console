@@ -11,6 +11,7 @@ import {
 } from '@shared/contracts';
 import { OrchestrationRepo, TeamStateRepo, type JobRecord } from '@worker/db';
 import { stepNextOf, stepOutcomeOf, waitReasonOf } from '@worker/orchestration';
+import { chatTeamPauserOf } from '../chat/chat-wake';
 import { heldOfJobs } from '../jobs/job-held';
 import { jobDtoOf } from './jobs';
 
@@ -32,11 +33,15 @@ const IDLE: OrchestrationDto = {
   waitReason: null,
 };
 
-/** The run as D1 holds it now: idle, waiting for the owner (nothing live and a wait reason), or running. */
+/**
+ * The run as D1 holds it now: idle, waiting for the owner (nothing live and a wait reason), or running; with the
+ * team's pause from the same row (#1553 slice 3), so a chat card binds exactly the instant a resume compares.
+ */
 export async function orchestrationDtoOf(db: D1Database, slug: string): Promise<OrchestrationDto> {
   const run = await new TeamStateRepo(db).orchestrationOf(slug);
+  const pause = { pausedAt: run.pausedAt, pausedBy: chatTeamPauserOf(run.pausedBy) };
   if (run.runId === null) {
-    return IDLE;
+    return { ...IDLE, ...pause };
   }
   const repo = new OrchestrationRepo(db);
   const [live, steps, children] = await Promise.all([
@@ -54,6 +59,7 @@ export async function orchestrationDtoOf(db: D1Database, slug: string): Promise<
     liveStepId: live.find((job) => job.kind === 'orchestrate')?.id ?? null,
     children,
     waitReason,
+    ...pause,
   };
 }
 
