@@ -113,7 +113,10 @@
       <h2 class="stop__section" [id]="'outside-' + account().id" [attr.aria-level]="named() ? 3 : null">
         {{ 'stop.section.outside' | transloco }}
       </h2>
-      <p class="stop__note">{{ 'stop.outside.lead' | transloco }}</p>
+      <p class="stop__note">
+        {{ 'stop.outside.lead' | transloco }} @if (view() === 'stopped') { {{ 'stop.outside.off' | transloco
+        }} }
+      </p>
       <tc-list [attr.aria-labelledby]="'outside-' + account().id" data-testid="stop-outside">
         @for (project of details.outside; track project.projectSlug) {
         <tc-list-row>

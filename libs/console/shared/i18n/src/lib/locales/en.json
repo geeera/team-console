@@ -6271,7 +6271,8 @@
       "runners": "Open Runners"
     },
     "outside": {
-      "lead": "The console can't stop claude.ai sessions that were already running in these projects. Stop them in claude.ai. The console won't start new ones.",
+      "lead": "The console can't stop claude.ai sessions that were already running in these projects. Stop them in claude.ai.",
+      "off": "The console won't start new ones.",
       "asked": "Last started from the console: {{when}}",
       "open": "Open claude.ai"
     },

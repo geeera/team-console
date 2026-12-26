@@ -6271,7 +6271,8 @@
       "runners": "Abrir runners"
     },
     "outside": {
-      "lead": "La consola no puede detener las sesiones de claude.ai que ya estaban en curso en estos proyectos. Deténgalas en claude.ai. La consola no iniciará otras nuevas.",
+      "lead": "La consola no puede detener las sesiones de claude.ai que ya estaban en curso en estos proyectos. Deténgalas en claude.ai.",
+      "off": "La consola no iniciará otras nuevas.",
       "asked": "Última iniciada desde la consola: {{when}}",
       "open": "Abrir claude.ai"
     },

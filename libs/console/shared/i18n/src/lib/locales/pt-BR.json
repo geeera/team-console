@@ -6271,7 +6271,8 @@
       "runners": "Abrir runners"
     },
     "outside": {
-      "lead": "O console não consegue parar sessões do claude.ai que já estavam em andamento nestes projetos. Pare-as no claude.ai. O console não iniciará novas.",
+      "lead": "O console não consegue parar sessões do claude.ai que já estavam em andamento nestes projetos. Pare-as no claude.ai.",
+      "off": "O console não iniciará novas.",
       "asked": "Última iniciada pelo console: {{when}}",
       "open": "Abrir claude.ai"
     },

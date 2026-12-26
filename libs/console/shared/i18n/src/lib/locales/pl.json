@@ -6271,7 +6271,8 @@
       "runners": "Otwórz runnery"
     },
     "outside": {
-      "lead": "Sesji claude.ai, które już trwały w tych projektach, konsola nie może zatrzymać. Proszę zatrzymać je w claude.ai. Konsola nie uruchomi nowych.",
+      "lead": "Sesji claude.ai, które już trwały w tych projektach, konsola nie może zatrzymać. Proszę zatrzymać je w claude.ai.",
+      "off": "Konsola nie uruchomi nowych.",
       "asked": "Ostatnie uruchomienie z konsoli: {{when}}",
       "open": "Otwórz claude.ai"
     },

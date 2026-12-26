@@ -157,10 +157,14 @@ describe('StopPanel', () => {
       fixture.componentRef.setInput('account', membershipFixture());
       return Promise.resolve(true);
     });
+    expect(element.textContent).toContain('Новые запуски из консоли выключены.');
     element.querySelector<HTMLButtonElement>('[data-testid="stop-resume"]')?.click();
     await vi.waitFor(() => expect(text('stop-who')).toMatch(/^Возобновили вы, /));
     expect(openResume).toHaveBeenCalledWith(membershipFixture({ stoppedAt }), status.details);
     expect(document.activeElement).toBe(element.querySelector('h1'));
+    // The work outside may still run, but new starts are on again.
+    expect(element.textContent).toContain('Остановите их в claude.ai.');
+    expect(element.textContent).not.toContain('Новые запуски из консоли выключены.');
     expect(element.querySelector('[data-testid="stop-resume"]')).toBeNull();
   });
 

@@ -6271,7 +6271,8 @@
       "runners": "Runner öffnen"
     },
     "outside": {
-      "lead": "claude.ai-Sitzungen, die in diesen Projekten bereits liefen, kann die Konsole nicht anhalten. Halten Sie sie in claude.ai an. Neue startet die Konsole nicht.",
+      "lead": "claude.ai-Sitzungen, die in diesen Projekten bereits liefen, kann die Konsole nicht anhalten. Halten Sie sie in claude.ai an.",
+      "off": "Neue startet die Konsole nicht.",
       "asked": "Zuletzt von der Konsole gestartet: {{when}}",
       "open": "claude.ai öffnen"
     },

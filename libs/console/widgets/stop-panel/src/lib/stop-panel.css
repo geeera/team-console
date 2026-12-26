@@ -16,8 +16,8 @@
 
 /* The text takes the free width, so the action keeps the right edge and wraps under it only on a phone. */
 .stop__head > :first-child {
-  flex: 1 1 var(--page-w-read);
-  min-inline-size: min(100%, var(--grid-min-card));
+  flex: 1 1 var(--grid-min-card);
+  min-inline-size: 0;
 }
 
 .stop__columns {
