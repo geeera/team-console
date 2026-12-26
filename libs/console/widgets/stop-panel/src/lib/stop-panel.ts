@@ -23,11 +23,7 @@ import { ResumeWork, StopEverything } from '@console/features/stop-account';
 import { NetworkStatus } from '@console/shared/api';
 import { LocalTimePipe, TranslocoPipe } from '@console/shared/i18n';
 import { Banner, Button, Icon, List, ListRow, StateBlock } from '@console/shared/ui';
-import {
-  ACCOUNT_STOP_JOBS_MAX,
-  type AccountMembershipDto,
-  type AccountStopPersonDto,
-} from '@shared/contracts';
+import { type AccountMembershipDto, type AccountStopPersonDto } from '@shared/contracts';
 import { StopJobRow } from './stop-job-row';
 
 /** claude.ai's own list of sessions: the only place such a session can be stopped. */
