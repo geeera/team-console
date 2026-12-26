@@ -132,9 +132,9 @@ describe('App', () => {
     http
       .match((request) => request.url.endsWith('/jobs') || request.url === '/api/v1/accounts')
       .forEach((request) => request.flush({}, { status: 503, statusText: 'Service Unavailable' }));
-    // The chat reads its thread and the PM's turn (#17); the routing tests do not look.
+    // The chat reads its thread and the PM's turn (#17), its rail the team's run (#1643); the routing tests do not look.
     http
-      .match((request) => /\/chat(\/status)?$/.test(request.url))
+      .match((request) => /\/(chat(\/status)?|orchestration\/run)$/.test(request.url))
       .forEach((request) => request.flush({}, { status: 503, statusText: 'Service Unavailable' }));
     // The shell reads the owner's notices for its bell (#793); the routing tests do not look.
     http

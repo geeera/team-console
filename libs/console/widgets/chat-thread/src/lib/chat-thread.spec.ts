@@ -189,6 +189,69 @@ describe('ChatThread', () => {
     });
   });
 
+  describe('where it opens (#1643)', () => {
+    const END = 5000;
+    let rowHeight = 0;
+    let scrollTo: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      rowHeight = 0;
+      scrollTo = vi.fn();
+      const page = document.documentElement;
+      Object.defineProperty(page, 'scrollTo', { value: scrollTo, configurable: true });
+      Object.defineProperty(page, 'scrollHeight', { value: END, configurable: true });
+      Object.defineProperty(page, 'clientHeight', { value: 900, configurable: true });
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+        return this.dataset['messageId'] === undefined ? 0 : rowHeight;
+      });
+    });
+
+    afterEach(() => {
+      for (const property of ['scrollTo', 'scrollHeight', 'clientHeight']) {
+        Reflect.deleteProperty(document.documentElement, property);
+      }
+    });
+
+    async function opened() {
+      const view = await render();
+      http
+        .expectOne((r) => r.url === CHAT)
+        .flush({ messages: [ownerMessageFixture(), pmMessageFixture()], nextCursor: null });
+      http.expectOne(STATUS).flush(chatStatusFixture());
+      await view.settle();
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: END });
+      /** The newest row's prose arrives and makes it `height` pixels tall. */
+      const proseArrives = async (height: number): Promise<void> => {
+        scrollTo.mockClear();
+        rowHeight = height;
+        view.fixture.debugElement.queryAll(By.css('tc-chat-message')).at(-1)?.triggerEventHandler('rendered');
+        await view.settle();
+      };
+      return { ...view, proseArrives };
+    }
+
+    it('starts a tall newest reply at its first line once its prose has a height', async () => {
+      const { proseArrives } = await opened();
+      await proseArrives(2000);
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 0 });
+      expect(scrollTo).not.toHaveBeenCalledWith({ top: END });
+    });
+
+    it('stays at the end for a reply that fits', async () => {
+      const { proseArrives } = await opened();
+      await proseArrives(200);
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('leaves the thread where the owner scrolled it, however soon the prose arrives', async () => {
+      const { root, proseArrives } = await opened();
+      document.body.append(root);
+      root.dispatchEvent(new Event('wheel', { bubbles: true }));
+      await proseArrives(2000);
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+  });
+
   it('shows the thread oldest to newest, the wake line and the composer', async () => {
     const { root, settle } = await render();
     expect(root.querySelector('[data-testid="chat-loading"]')).not.toBeNull();

@@ -1,11 +1,15 @@
+import { DOCUMENT } from '@angular/common';
 import {
+  afterNextRender,
   afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   ElementRef,
   inject,
+  Injector,
   input,
   output,
   signal,
@@ -31,6 +35,10 @@ import {
   type ChatSuggestionAction,
 } from './chat-suggestions';
 import { ChatWakeLine, chatResumeHintOf, type ChatPauseLine } from './chat-wake-line';
+import { openingScrollTopOf, opensAtFirstLine, type ThreadOpening } from './thread-opening';
+
+/** How long after the open a newest reply's render still counts as part of it (a lazy chunk on a slow line). */
+const OPENING_SETTLE_MS = 5_000;
 
 /** The element whose `scrollTop` moves `element`: the nearest scrolling ancestor, else the document's. */
 function scrollParentOf(element: HTMLElement): Element {
@@ -52,8 +60,9 @@ interface ScrollAnchor {
 }
 
 /**
- * The project's PM chat (#17): the thread oldest to newest with the newest at the bottom on open, older pages when
- * the top comes into view (the scroll position kept), the one wake line under the last message, and the composer.
+ * The project's PM chat (#17): the thread oldest to newest with the newest at the bottom on open (a long newest reply
+ * opens at its first line, #1643), older pages when the top comes into view (the scroll position kept), the one wake
+ * line under the last message, and the composer.
  * Composes `ChatStore`, `ChatMessageRow`, `ChatWakeLine` and `SendMessage`; the store is provided here, so the
  * composer and the rows share one thread. A member reads and never writes: the composer is hidden by `canWrite` or
  * after the Worker's 403. An empty thread offers suggested first messages over the composer (#1532). A PM reply's
@@ -90,6 +99,7 @@ export class ChatThread {
   protected readonly scrollEpoch = signal(0);
   private readonly composerBox = viewChild<ElementRef<HTMLElement>>('composerBox');
   private readonly transloco = inject(TranslocoService);
+  private readonly injector = inject(Injector);
 
   readonly slug = input.required<string>();
   /** The project's display name, for the composer's placeholder and the paused lines. */
@@ -130,6 +140,11 @@ export class ChatThread {
 
   /** The slug whose thread was scrolled to its end once it arrived. */
   private scrolledFor: string | null = null;
+  /**
+   * The newest row the thread was placed for on open, and when; its prose rendering within `OPENING_SETTLE_MS` places
+   * the thread again. `null` once the owner scrolls or types: from then on the position is theirs.
+   */
+  private opened: { readonly key: string | null; readonly at: number } | null = null;
   private anchor: ScrollAnchor | null = null;
   /** The newest row before a change, so a reply or a send scrolls the thread only when the reader was at its end. */
   private wasAtEnd = true;
@@ -145,6 +160,8 @@ export class ChatThread {
       });
       onCleanup(this.store.watch(slug));
     });
+
+    this.leaveOpeningToTheReader();
 
     let teamSeen = untracked(() => this.store.teamChanged());
     effect(() => {
@@ -177,7 +194,8 @@ export class ChatThread {
         if (this.scrolledFor !== slug) {
           this.scrolledFor = slug;
           this.newestKey = newestKeyOf(messages, pending);
-          this.scrollToEnd();
+          this.opened = { key: this.newestKey, at: Date.now() };
+          this.open(pending.length === 0 && messages.at(-1)?.authorKind === 'pm');
           this.observeTop();
           return;
         }
@@ -297,6 +315,97 @@ export class ChatThread {
     }
   }
 
+  /**
+   * A reply's prose arrived (the renderer is lazy, so the newest row had no height when the thread was placed): a
+   * newest reply rendering right after the open is placed once more, now that its height is known. A later render —
+   * a reply that arrives while the owner reads — leaves the reader where they are.
+   */
+  protected onRendered(messageId: string): void {
+    const opened = this.opened;
+    if (
+      opened === null ||
+      this.scrolledFor !== this.slug() ||
+      messageId !== opened.key ||
+      messageId !== this.newestKey ||
+      Date.now() - opened.at > OPENING_SETTLE_MS
+    ) {
+      return;
+    }
+    // The prose is in the row only after the next render; its height is read then.
+    afterNextRender(
+      () => {
+        if (this.opened !== null) {
+          this.open(true, 'settle');
+        }
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** The first gesture that can move the page ends the opening. Passive and outside Angular's bindings: no redraw. */
+  private leaveOpeningToTheReader(): void {
+    const page = inject(DOCUMENT);
+    const release = (): void => {
+      this.opened = null;
+    };
+    const gestures = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const;
+    for (const gesture of gestures) {
+      page.addEventListener(gesture, release, { passive: true, capture: true });
+    }
+    inject(DestroyRef).onDestroy(() => {
+      for (const gesture of gestures) {
+        page.removeEventListener(gesture, release, { capture: true });
+      }
+    });
+  }
+
+  /**
+   * Where the thread opens (#1643): at its end, or at the first line of a newest reply taller than the window, so the
+   * owner reads it from its start. Measured against the element that really scrolls, the window or a pinned column.
+   * `settle` (a reply's prose arrived after the open) moves the thread only to a first line, never to the end again:
+   * the end was reached on open, and a second scroll would re-arm every card's tap guard under the owner's finger.
+   */
+  private open(newestIsReply: boolean, mode: 'open' | 'settle' = 'open'): void {
+    const end = this.end()?.nativeElement;
+    const newest = Array.from(
+      this.list()?.nativeElement.querySelectorAll<HTMLElement>('[data-message-id]') ?? [],
+    ).at(-1);
+    if (end === undefined || newest === undefined || !newestIsReply) {
+      if (mode === 'open') {
+        this.scrollToEnd();
+      }
+      return;
+    }
+    const scroller = scrollParentOf(end);
+    // The document's own rect already moves with its scroll; an element scroller's does not.
+    const scrollerTop =
+      scroller === scroller.ownerDocument.scrollingElement ||
+      scroller === scroller.ownerDocument.documentElement
+        ? 0
+        : scroller.getBoundingClientRect().top;
+    const composer = this.composerBox()?.nativeElement;
+    const opening: ThreadOpening = {
+      newestIsReply,
+      rowTop: newest.getBoundingClientRect().top - scrollerTop + scroller.scrollTop,
+      rowHeight: newest.offsetHeight,
+      viewportHeight: scroller.clientHeight,
+      clearTop: pixelsOf(getComputedStyle(newest).scrollMarginTop),
+      coveredBottom:
+        composer === undefined ? 0 : composer.offsetHeight + pixelsOf(getComputedStyle(composer).bottom),
+      scrollHeight: scroller.scrollHeight,
+    };
+    if (!opensAtFirstLine(opening)) {
+      if (mode === 'open') {
+        this.scrollToEnd();
+      }
+      return;
+    }
+    this.scrollEpoch.update((epoch) => epoch + 1);
+    if (typeof scroller.scrollTo === 'function') {
+      scroller.scrollTo({ top: openingScrollTopOf(opening) });
+    }
+  }
+
   /** The scroller's own end, not `#end` aligned to the window's bottom, where the sticky composer covers it. */
   private scrollToEnd(): void {
     const end = this.end()?.nativeElement;
@@ -314,6 +423,12 @@ export class ChatThread {
 
 function viewOf(send: PendingSend): ChatMessageView {
   return { id: send.clientKey, authorKind: 'owner', body: send.body, createdAt: send.startedAt };
+}
+
+/** A computed length in pixels; 0 for `auto` or a layout that computes none (a spec). */
+function pixelsOf(length: string): number {
+  const pixels = Number.parseFloat(length);
+  return Number.isFinite(pixels) ? pixels : 0;
 }
 
 /** The key of the last row: a pending send after every stored message, else the newest message's id. */

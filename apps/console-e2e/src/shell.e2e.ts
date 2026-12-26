@@ -188,6 +188,9 @@ test.describe('with two active projects', () => {
       // account's runners (when a paused runner claims again, #17 / #571).
       'GET /api/v1/projects/team-console/chat',
       'GET /api/v1/projects/team-console/chat/status',
+      // The rails beside it (#1643): what waits for the owner, and the team's run.
+      'GET /api/v1/projects/team-console/questions',
+      'GET /api/v1/projects/team-console/orchestration/run',
       'GET /api/v1/accounts',
       `GET /api/v1/accounts/${OWNER_ACCOUNT_ID}/runners`,
       // The app's environment for the window title, the iOS Home Screen title and the shell mark (#237), once per load.
