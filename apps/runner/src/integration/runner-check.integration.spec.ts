@@ -70,11 +70,14 @@ describe('integration: «Проверить» → runner check → report', () =
   }
 
   beforeAll(async () => {
-    stack = await startLocalStack(94);
+    stack = await startLocalStack(92);
     home = await mkdtemp(join(tmpdir(), 'r-'));
   }, 180_000);
 
   afterAll(async () => {
+    if (stack === undefined) {
+      return;
+    }
     await stack.stop();
     await removeTree(home);
   }, 30_000);
