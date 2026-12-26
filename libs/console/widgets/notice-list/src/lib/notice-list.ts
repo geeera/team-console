@@ -141,9 +141,11 @@ export const NOTICE_RUNNERS_URL = '/settings/runners';
     <ng-template #row let-notice>
       <tc-notice-card [notice]="notice" [projectNames]="projectNamesOf(notice)">
         <span tc-notice-actions class="notice-list__row-actions">
-          <a tc-button size="sm" [routerLink]="runnersUrl" (click)="open(notice)">
-            {{ 'notices.openRunners' | transloco }}
-          </a>
+          @if (notice.kind !== 'account.stop') {
+            <a tc-button size="sm" [routerLink]="runnersUrl" (click)="open(notice)">
+              {{ 'notices.openRunners' | transloco }}
+            </a>
+          }
           @if (notice.readAt === null) {
             <button
               tc-button

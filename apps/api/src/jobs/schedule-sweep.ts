@@ -1,5 +1,6 @@
 import { dueSlotOf, type ScheduleOutcome } from '@shared/contracts';
 import {
+  AccountStopsRepo,
   RunnersRepo,
   SchedulesRepo,
   TeamStateRepo,
@@ -30,21 +31,26 @@ function systemAudit(
 }
 
 /**
- * Why the slot starts nothing, or `null` when it may start (Q3): never over a live run, never through a pause (a
+ * Why the slot starts nothing, or `null` when it may start (Q3): never over a live run, never through a stop of
+ * the account's work (#1559) or a pause (a
  * schedule never lifts one), and only with a runner online now (ready, or held by the limits policy until a reset),
  * so a sleeping Mac does not collect a stale run.
  */
 async function skipReasonOf(
   deps: DispatchDeps,
-  slug: string,
+  { projectSlug: slug, accountId }: ScheduleRecord,
   now: Date,
 ): Promise<Exclude<ScheduleOutcome, 'started'> | null> {
   const teamState = new TeamStateRepo(deps.env.DB);
-  const [state, run, availability] = await Promise.all([
+  const [stop, state, run, availability] = await Promise.all([
+    new AccountStopsRepo(deps.env.DB).openOf(accountId),
     teamState.get(slug),
     teamState.orchestrationOf(slug),
     new RunnersRepo(deps.env.DB).availabilityOf(slug, now.toISOString()),
   ]);
+  if (stop !== null) {
+    return 'account-stopped';
+  }
   if (state.pausedAt !== null || availability === 'team-paused') {
     return 'paused';
   }
@@ -65,7 +71,7 @@ async function fire(
   if (late) {
     return { outcome: 'late', runId: null };
   }
-  const skip = await skipReasonOf(deps, schedule.projectSlug, now);
+  const skip = await skipReasonOf(deps, schedule, now);
   if (skip !== null) {
     return { outcome: skip, runId: null };
   }
@@ -84,10 +90,11 @@ async function fire(
     case 'orchestration-active':
     case 'job-exists':
       return { outcome: 'run-active', runId: null };
-    // A pause or a stop of the account's work committed after `skipReasonOf` read them.
+    // Both below: committed after `skipReasonOf` read them.
     case 'team-paused':
-    case 'account-stopped':
       return { outcome: 'paused', runId: null };
+    case 'account-stopped':
+      return { outcome: 'account-stopped', runId: null };
     case 'access-source-hosted':
       return { outcome: 'access-source-hosted', runId: null };
   }

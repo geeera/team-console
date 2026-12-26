@@ -1,3 +1,4 @@
+export { noticeOwnersOfAccountStop, type AccountStopNoticeInput } from './lib/account-stop-notice';
 export {
   NOTICE_DIGESTS_PER_SWEEP,
   NOTICE_PUSH_CONCURRENCY,

@@ -266,7 +266,7 @@ its compare-and-set write exist without a route; the claim term, the held reason
 ### Amendment (#1371, 2026-12-25): push tokens for a runner's task job
 
 Design on #1371; threat model C5, the row marked #1371. Token slice 1 ships the console's half, **switched off in
-every environment**; nothing calls it until the runner slice lands.
+every environment**; nothing calls it until the runner's push (below) is connected to a job's launch.
 
 - **Who may get a token.** Only an enrolled runner, on its own runner JWT, for a `task` job it holds right now (claimed
   or running, inside its lease), on a runner whose isolation is `user`. The job's console run must be live and not
@@ -303,6 +303,21 @@ every environment**; nothing calls it until the runner slice lands.
 - **Switching.** On only when `ALLOW_JOB_PUSH_TOKENS` is exactly `true` in `apps/api/wrangler.jsonc` for that
   environment (never `--var`, a secret or a dashboard edit), and stopped without a deploy by the `job-push-token` row
   of `operator_stops` (runbook: deploy-and-rollback, "Job push tokens").
+- **The runner's push (token slice 2).** A job never holds a GitHub token: it asks its runner through the job socket,
+  `POST /ops/push`, and names nothing (the op replaces the `vcs-token` op planned in ADR 0006). `JobPusher`
+  (`apps/runner/src/jobs/job-pusher.ts`) does the rest, for a `task` job on the `user` backend only:
+  1. A process of the job's user writes the checked-out commit as a git bundle to a pipe. The runner opens no path of
+     the job's and runs no git in its clone. It caps the bytes, the objects and the time, and checks every object in a
+     fresh repository of its own that borrows only the project's mirror.
+  2. Only then does it ask the console for a token. It holds the answer to the shared branch rules, to this job's own
+     branch name and to the repository its mirror is of, by the name GitHub gives for the token's repository id.
+  3. It pushes that one branch under a lease on the expected head, always as a fast-forward: no tag, no delete, no
+     rewritten commit. Git runs with config from the runner's code alone, and the token is in its env config, never in
+     an argument, a URL or a file. What the remote then shows decides whether the push counts.
+  4. It revokes the token and settles it, whatever happened. At the job's end `JobPusher.close()` revokes a token in use
+     without waiting for git. A report the console did not take is sent again before the next token and at that end.
+
+  Until `run-job.ts` hands a job's socket its pusher, `/ops/push` answers 501. The plugin's commands use it with slice 3.
 - **Within these rules, what a runner host can do.** A runner host can obtain push tokens only for the jobs it holds,
   each bounded to one repository, Contents write, its console-decided branch, the job's lease and the hourly count.
   Long-lived branches stay protected by the repository's own rules (R1). Merges are the owner's, through the
