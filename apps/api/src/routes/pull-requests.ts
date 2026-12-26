@@ -403,6 +403,7 @@ async function requestReviews(c: Context, github: ApiGitHub): Promise<Response> 
     (await jobs.findLiveByDedupeKeys(row.slug, roles.map(keyOf))).map((job) => job.dedupeKey),
   );
   const wanted = roles.filter((role) => !live.has(keyOf(role)));
+  // The owner may ask for a repeat by hand, so their request is never refused as one.
   const repeats = parent === null ? [] : await repeatsOf(c, pull, wanted, keyOf);
   if (repeats.length > 0) {
     return reviewRepeated(c, number, repeats);
