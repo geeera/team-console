@@ -150,8 +150,9 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   (`SchedulesRepo.accessSourceStatements` in its batch). `GET …/schedule` is the account's; `PUT` is the owner's.
 - Stop everything (#1559, migrations 0075 and 0078, `docs/security/1559-stop-everything.md`; `AccountStopsRepo` the only writer
   of `account_stops`): `GET`/`POST /api/v1/accounts/:id/stop` and `…/resume {stopId}` (account owner; a member reads only since when; every
-  owner gets an `account.stop` notice of both, migration 0078). The stop cancels the account's work under way in one batch and holds
-  the rest; the resume closes exactly the stop named, lifts nothing else and wakes the held runs (`account-resume`). Run
+  owner gets an `account.stop` notice of both, migration 0078). `GET /accounts` says since when each account is stopped
+  and whether owners are offered the button (`ACCOUNT_STOP_OFFERED`, `false` everywhere; it closes no route). The stop
+  cancels the account's work under way in one batch and holds the rest; the resume closes exactly the stop named, lifts nothing else and wakes the held runs (`account-resume`). Run
   now, Continue, a routine and a runner check answer 409 `account-stopped` (`accountStopRefusal`). Every statement
   that hands out a job, starts a run, takes a step or looks for stalled runs carries `accountNotStoppedSql`
   (`claim-admission.ts`); `account-stop-term.spec.ts` fails without it. A new job write takes the job's hold

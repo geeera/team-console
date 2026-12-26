@@ -584,6 +584,32 @@ export const ENVIRONMENT_MANIFEST: EnvironmentManifest = {
       }
     },
     {
+      "name": "ACCOUNT_STOP_OFFERED",
+      "kind": "variable",
+      "origin": "generated",
+      "environments": [
+        "dev",
+        "stage",
+        "production"
+      ],
+      "locations": [
+        {
+          "place": "wrangler-var",
+          "app": "api"
+        }
+      ],
+      "neededBy": [
+        "apps/api (показывать ли владельцам кнопку «Остановить всё», #1559)"
+      ],
+      "purpose": "Выключатель кнопки: только точное значение `true` показывает владельцам аккаунта «Остановить всё». `false` во всех окружениях — фиксировано в wrangler.jsonc. Прячет только кнопку: маршруты остановки и возобновления сами проверяют владельца, а остановленный аккаунт можно возобновить всегда.",
+      "guide": {
+        "obtain": null,
+        "scopes": null,
+        "rotation": null,
+        "gotchas": "Включается только ревью-PR после решения владельца (#1559)."
+      }
+    },
+    {
       "name": "LINK_RECORDERS",
       "kind": "variable",
       "origin": "generated",

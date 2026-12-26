@@ -93,6 +93,12 @@ export interface ApiEnv extends WorkerBaseEnv {
    */
   readonly ALLOW_JOB_PUSH_TOKENS?: string;
   /**
+   * Non-secret var (#1559): only the exact value `true` makes the console show its owners the "Stop everything" button.
+   * It hides a button and closes no route: the stop and resume routes judge the owner themselves, and a stopped account
+   * can always be resumed. `false` in every environment until a reviewed change turns one on.
+   */
+  readonly ACCOUNT_STOP_OFFERED?: string;
+  /**
    * Non-secret var (#759): this console's public origin, baked into the rendered runner workflow as `TC_CONSOLE_URL`.
    * An `https` origin with no port or path (`isConsoleOrigin`), and it must equal the origin the request arrived on,
    * else `GET …/actions-setup/workflow` answers 503 `console-origin-misconfigured`. Never taken from a request.

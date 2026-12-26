@@ -4,6 +4,7 @@ import { createLogger } from '@worker/core';
 import { auditEventStatement } from '@worker/db';
 import { PushSender, type PushNotification, type VapidConfig } from '@worker/push';
 import { FakePushService, testVapidConfig, type FakePushHost } from '@worker/push/testing';
+import { noticeOwnersOfAccountStop } from './account-stop-notice';
 import {
   NOTICE_PUSH_CONCURRENCY,
   NOTICE_PUSH_DEVICES_MAX,
@@ -728,5 +729,50 @@ describe('noticeOwnersOfWidenedRunner (#1085)', () => {
         error: 'InvalidAccountNoticeError',
       }),
     ]);
+  });
+});
+
+describe('noticeOwnersOfAccountStop (#1559)', () => {
+  const STOP = '01M6YSNJ00000000000000ST01';
+  const stop = { accountId: ACME, stopId: STOP, trigger: 'stopped', at: T0 } as const;
+
+  it('writes one notice per stop and trigger and pushes it to every owner, in their language', async () => {
+    const h = await harness();
+    const ru = await seedDevice(h.service, OWNER_A, 'ru');
+    const en = await seedDevice(h.service, OWNER_B, 'en');
+    const member = await seedDevice(h.service, MEMBER, 'ru');
+
+    await expect(noticeOwnersOfAccountStop(h.deps, stop)).resolves.toBe('noticed');
+    await expect(noticeOwnersOfAccountStop(h.deps, stop)).resolves.toBe('duplicate');
+    await expect(
+      noticeOwnersOfAccountStop(h.deps, { ...stop, trigger: 'resumed', at: '2026-11-20T11:00:00.000Z' }),
+    ).resolves.toBe('noticed');
+    await Promise.all(h.tasks);
+
+    expect((await noticeRows()).map((row) => row.dedupe_key)).toEqual([
+      `stopped:${STOP.toLowerCase()}`,
+      `resumed:${STOP.toLowerCase()}`,
+    ]);
+    const titlesOf = (device: string) =>
+      h.service
+        .deliveriesTo(device)
+        .map((delivery) => titleOf(delivery.payload))
+        .sort();
+    expect(titlesOf(ru)).toEqual(['Вся работа остановлена', 'Работа возобновлена']);
+    expect(titlesOf(en)).toEqual(['All work is stopped', 'Work is resumed']);
+    expect(titlesOf(member)).toEqual([]);
+  });
+
+  it('answers not-written instead of failing the stop', async () => {
+    const h = await harness();
+    await env.DB.prepare(
+      `CREATE TRIGGER spec_block_notices BEFORE INSERT ON account_notices BEGIN SELECT RAISE(ABORT, 'spec: blocked'); END`,
+    ).run();
+    try {
+      await expect(noticeOwnersOfAccountStop(h.deps, stop)).resolves.toBe('not-written');
+    } finally {
+      await env.DB.prepare('DROP TRIGGER spec_block_notices').run();
+    }
+    expect(await noticeRows()).toEqual([]);
   });
 });
