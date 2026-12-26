@@ -32,7 +32,8 @@ tc-chat-thread {
 
 @container space-body (min-width: 800px) {
   .chat-page {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    grid-template-columns: var(--chat-rail-w) minmax(0, var(--measure-chat));
+    justify-content: center;
     grid-template-areas: 'rails thread';
   }
 
@@ -45,14 +46,12 @@ tc-chat-thread {
     position: sticky;
     top: var(--space-4);
     align-self: start;
-    width: 100%;
-    max-width: var(--pane-w);
   }
 }
 
 @container space-body (min-width: 1180px) {
   .chat-page {
-    grid-template-columns: minmax(0, 1fr) minmax(0, var(--measure-chat)) minmax(0, 1fr);
+    grid-template-columns: var(--chat-rail-w) minmax(0, var(--measure-chat)) var(--chat-rail-w);
     grid-template-areas: 'waits thread work';
   }
 
@@ -66,17 +65,13 @@ tc-chat-thread {
     position: sticky;
     top: var(--space-4);
     align-self: start;
-    width: 100%;
-    max-width: var(--pane-w);
   }
 
   tc-chat-rail-waits {
     grid-area: waits;
-    justify-self: end;
   }
 
   tc-chat-rail-work {
     grid-area: work;
-    justify-self: start;
   }
 }

@@ -107,8 +107,9 @@
   margin-top: 0;
 }
 
-/* Link rows: the title on its own line, the site at its end, the note under it, a hairline between rows. */
-.tc-markdown__links {
+/* Link rows: the title on its own line, the site at its end, the note under it, a hairline between rows. The parent
+   class outranks the prose rule for lists, whose indent would push the rows off the text's edge. */
+.tc-markdown--reply .tc-markdown__links {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -143,6 +144,8 @@
 
 .tc-markdown__more {
   margin-top: var(--space-2);
+  /* The quiet button's own padding, taken back: its words start where the rows do. */
+  margin-inline-start: calc(-1 * var(--space-3));
 }
 
 /* A table scrolls inside its own box; the box, not the page, is what the keyboard and a screen reader stop on. */

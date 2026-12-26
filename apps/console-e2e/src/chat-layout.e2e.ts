@@ -172,6 +172,8 @@ test('a reply is plain prose at 68 characters, nine links become five rows and �
   const rows = reply.getByTestId('markdown-links').locator('li');
   await expect(rows).toHaveCount(5);
   await expect(rows.first().locator('a')).toHaveText('Заметка 1: что читали в 1-й день');
+  // The rows start at the text's own edge, not at a list's indent.
+  expect(Math.abs((await boxOf(rows.first())).x - (await boxOf(replyBody)).x)).toBeLessThan(2);
   await expect(rows.first().locator('a')).toHaveAttribute('href', 'https://notes.example.org/day-1');
   await expect(rows.first().locator('a')).toHaveAttribute('rel', 'noopener noreferrer');
   await expect(rows.first()).toContainText('notes.example.org');
@@ -240,7 +242,9 @@ test('at 1440 and 1920 the conversation stands between its rails, which keep the
   let workBox = await boxOf(work);
   let threadBox = await boxOf(thread);
   expect(waitsBox.x + waitsBox.width).toBeLessThanOrEqual(threadBox.x);
-  expect(threadBox.x - (waitsBox.x + waitsBox.width)).toBeLessThanOrEqual(200);
+  expect(threadBox.x - (waitsBox.x + waitsBox.width)).toBeLessThanOrEqual(48);
+  // A box wider than its words would hide an empty field inside the rail.
+  expect(waitsBox.width).toBeLessThanOrEqual(280);
   expect(workBox.y).toBeGreaterThan(waitsBox.y + waitsBox.height);
   expect(Math.abs(workBox.x - waitsBox.x)).toBeLessThan(2);
   const body = await boxOf(page.locator('.space__body'));
@@ -267,8 +271,11 @@ test('at 1440 and 1920 the conversation stands between its rails, which keep the
   expect(waitsBox.x + waitsBox.width).toBeLessThanOrEqual(threadBox.x);
   expect(threadBox.x + threadBox.width).toBeLessThanOrEqual(workBox.x);
   expect(Math.abs(workBox.y - waitsBox.y)).toBeLessThan(2);
-  expect(threadBox.x - (waitsBox.x + waitsBox.width)).toBeLessThanOrEqual(200);
-  expect(workBox.x - (threadBox.x + threadBox.width)).toBeLessThanOrEqual(200);
+  expect(threadBox.x - (waitsBox.x + waitsBox.width)).toBeLessThanOrEqual(48);
+  // A box wider than its words would hide an empty field inside the rail.
+  expect(waitsBox.width).toBeLessThanOrEqual(280);
+  expect(workBox.x - (threadBox.x + threadBox.width)).toBeLessThanOrEqual(48);
+  expect(workBox.width).toBeLessThanOrEqual(280);
   const ch = await chWidthOf(thread);
   expect(threadBox.width).toBeLessThanOrEqual(68 * ch + 1);
   await expectAccessibleInBothThemes(page, 'Chat at 1920');
