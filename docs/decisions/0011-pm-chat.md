@@ -304,6 +304,10 @@ design more strictly, or a condition of the approval adds to it:
   `false` and the Worker answers every start — word, card, tap, confirming send — with `start-off`, which the PM relays
   («Запустить команду» on «Доска»). Pause, resume and stop do not depend on it. It is switched on, by changing the
   constant in a reviewed PR, only after a plugin release whose `pm-chat` skill stops on the console's answer is vendored.
+  Plugin 0.17.0 is the first such release and is vendored; the switch is still off and changes in a PR of its own.
+- **The PM makes run-control cards** (plugin 0.17.0): `chat act` takes the four kinds with no binding in the form; the
+  script reads the team from `GET …/orchestration` just before it posts and binds the card to what it read, a resume to
+  the pause in force.
 - **A stopped account** (#1559): a start answers `account-stopped`; a resume may lift the project's own pause, and no job
   is handed out and no step taken until the account is resumed in the console.
 - **Whose pause.** «продолжай» also lifts the team's own pause after failed runs in a row (`system:failure-streak`),
