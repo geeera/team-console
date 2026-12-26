@@ -12,6 +12,7 @@ import {
 } from '@shared/contracts';
 import { errorFieldsOf, newUlid, type Logger } from '@worker/core';
 import {
+  AccountStopsRepo,
   ChatActionsRepo,
   ChatMessagesRepo,
   FAILURE_STREAK_PAUSER,
@@ -191,6 +192,69 @@ export async function enqueueChatJob(
 /** Who asks for a re-wake after a finish: the console itself, never an identity. */
 export const CHAT_REWAKE_REQUESTER = 'system:chat';
 
+interface ChatRewake {
+  readonly accountId: string;
+  readonly slug: string;
+  /** The `chat` job whose messages the new one answers. */
+  readonly after: string;
+  readonly cause: 'finish' | 'account-resume';
+}
+
+async function rewakeChat(
+  db: D1Database,
+  logger: Logger,
+  { accountId, slug, after, cause }: ChatRewake,
+  now: Date,
+): Promise<ChatEnqueueOutcome> {
+  const outcome = await enqueueChatJob(db, {
+    accountId,
+    slug,
+    requestedBy: CHAT_REWAKE_REQUESTER,
+    now,
+    auditOf: (jobId, at) => ({
+      accountId,
+      at,
+      actorKind: 'system',
+      actor: CHAT_REWAKE_REQUESTER,
+      kind: 'chat.woken',
+      target: jobId,
+      details: { slug, job: jobId, after, cause },
+    }),
+  });
+  logger.info('chat re-woken', { slug, cause, outcome: outcome.kind });
+  return outcome;
+}
+
+/** PM turns one resume starts anew; the rest wait for the owner's Retry. */
+const RESUME_CHATS_MAX = 25;
+
+/**
+ * "Stop everything" (#1559): the PM turns `stopId` cut off start anew, since the preview promised their messages an
+ * answer. The resume has committed by then: a failure is logged, never thrown, and one project's never holds another's.
+ */
+export async function wakeChatsAfterResume(
+  db: D1Database,
+  logger: Logger,
+  { accountId, stopId }: { readonly accountId: string; readonly stopId: string },
+  now: Date,
+): Promise<void> {
+  try {
+    const chats = await new AccountStopsRepo(db).chatsCutOffBy(accountId, stopId, RESUME_CHATS_MAX);
+    if (chats.length === RESUME_CHATS_MAX) {
+      logger.warn('chat re-wakes after a resume reached their limit', { stopId });
+    }
+    for (const { slug, jobId } of chats) {
+      try {
+        await rewakeChat(db, logger, { accountId, slug, after: jobId, cause: 'account-resume' }, now);
+      } catch (error: unknown) {
+        logger.error('chat re-wake failed', { slug, error: errorFieldsOf(error) });
+      }
+    }
+  } catch (error: unknown) {
+    logger.error('chat re-wakes after a resume failed', { stopId, error: errorFieldsOf(error) });
+  }
+}
+
 /** The finished job as the runner's `finish` route holds it. */
 export interface FinishedChatJob {
   readonly id: string;
@@ -223,23 +287,12 @@ export async function wakeChatAfterFinish(
     if (!messages.some((message) => message.createdAt > claimedAt)) {
       return null;
     }
-    const outcome = await enqueueChatJob(db, {
-      accountId: job.accountId,
-      slug: job.projectSlug,
-      requestedBy: CHAT_REWAKE_REQUESTER,
+    return await rewakeChat(
+      db,
+      logger,
+      { accountId: job.accountId, slug: job.projectSlug, after: job.id, cause: 'finish' },
       now,
-      auditOf: (jobId, at) => ({
-        accountId: job.accountId,
-        at,
-        actorKind: 'system',
-        actor: CHAT_REWAKE_REQUESTER,
-        kind: 'chat.woken',
-        target: jobId,
-        details: { slug: job.projectSlug, job: jobId, after: job.id, cause: 'finish' },
-      }),
-    });
-    logger.info('chat re-woken after finish', { slug: job.projectSlug, outcome: outcome.kind });
-    return outcome;
+    );
   } catch (error: unknown) {
     logger.error('chat re-wake failed', { slug: job.projectSlug, error: errorFieldsOf(error) });
     return null;
