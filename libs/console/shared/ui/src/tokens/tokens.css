@@ -166,6 +166,7 @@
   --page-w-wide: 1280px; /* settings and forms, the decision log */
   --page-w-read: 720px; /* one reading column: the chat thread, a found item, the boot error */
   --measure: 72ch; /* #766: a paragraph of prose (lead, banner, callout) from 900 px — on text, never on a surface */
+  --measure-chat: 68ch; /* #1643, design 1618 §Chat: the conversation's column, the composer with it */
   /* Deprecated (#1423 S2): neither is a page width any more. Aliases until the stories that still read them move. */
   --log-max: var(--page-w-read);
   --cards-max: var(--page-w-wide);

@@ -5,7 +5,8 @@ import { ProjectsStore } from '@console/entities/project';
 import { injectCanWriteProject, projectPauseOf, RunnersStore } from '@console/entities/runner';
 import { TeamStatusStore } from '@console/entities/team-run';
 import { localTimeOf, TranslocoService } from '@console/shared/i18n';
-import { ChatThread, type ChatPauseLine } from '@console/widgets/chat-thread';
+import { isTabletSignal } from '@console/shared/ui';
+import { ChatRailWaits, ChatRailWork, ChatThread, type ChatPauseLine } from '@console/widgets/chat-thread';
 import { map } from 'rxjs';
 
 /**
@@ -13,35 +14,36 @@ import { map } from 'rxjs';
  * already checked it is an active project. A member of the project's account reads the thread and never writes it
  * (owner decision 2026-11-30): the caller's role in that account (`injectCanWriteProject`, #870) hides the composer up
  * front, and the Worker's 403 hides it for anyone the role read could not place. The owner's runner pause comes from
- * the same `RunnersStore` the board reads (#571), so the paused line says until when.
+ * the same `RunnersStore` the board reads (#571), so the paused line says until when. From the sidebar's width up the
+ * conversation gets its rails (#1643): what waits for the owner and what the team works on, each reading what the
+ * console already reads for Questions and the board.
  */
 @Component({
   selector: 'tc-chat-section-page',
-  imports: [ChatThread],
+  imports: [ChatRailWaits, ChatRailWork, ChatThread],
   template: `
     @if (project(); as project) {
-      <tc-chat-thread
-        [slug]="project.slug"
-        [name]="project.name"
-        [canWrite]="canWrite()"
-        [pause]="pauseLine()"
-        [takesCommandWords]="project.takesCommandWords"
-        (teamChanged)="refreshTeam(project.slug)"
-      />
+      <div class="chat-page" data-testid="chat-page">
+        <!-- #1643: the rails exist only where the layout has a place for them, so a phone makes none of their reads. -->
+        @if (showsRails()) {
+          <tc-chat-rail-waits [project]="project" />
+        }
+        <tc-chat-thread
+          [slug]="project.slug"
+          [name]="project.name"
+          [canWrite]="canWrite()"
+          [pause]="pauseLine()"
+          [takesCommandWords]="project.takesCommandWords"
+          (teamChanged)="refreshTeam(project.slug)"
+        />
+        @if (showsRails()) {
+          <tc-chat-rail-work [slug]="project.slug" />
+        }
+      </div>
     }
   `,
   // The body's height, handed on to the thread (#1518): its log sits on the composer at the bottom of the screen.
-  styles: `
-    :host {
-      display: flex;
-      flex: 1 0 auto;
-      flex-direction: column;
-    }
-
-    tc-chat-thread {
-      flex: 1 0 auto;
-    }
-  `,
+  styleUrl: './chat-section.page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChatSectionPage {
@@ -85,6 +87,10 @@ export class ChatSectionPage {
 
   // Also reads the runners the paused line below comes from.
   protected readonly canWrite = injectCanWriteProject(this.project);
+
+  /** Under the sidebar's width the page is one column: no rail, and no read for one. */
+  private readonly isTablet = isTabletSignal();
+  protected readonly showsRails = computed(() => !this.isTablet());
 
   /** The project's runners all paused on a limit: until when, in the reader's language. A member reads no runners. */
   protected readonly pauseLine = computed((): ChatPauseLine | null => {
