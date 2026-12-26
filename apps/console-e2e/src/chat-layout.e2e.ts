@@ -251,10 +251,21 @@ test('at 1440 and 1920 the conversation stands between its rails, which keep the
   expect(workBox.y).toBeGreaterThan(waitsBox.y + waitsBox.height);
   expect(Math.abs(workBox.x - waitsBox.x)).toBeLessThan(2);
   const body = await boxOf(page.locator('.space__body'));
-  expect(body.x + body.width - (threadBox.x + threadBox.width)).toBeLessThanOrEqual(200);
+  // The rail and the column are centred together: what is left over is shared, neither side takes all of it.
+  const left = waitsBox.x - body.x;
+  const right = body.x + body.width - (threadBox.x + threadBox.width);
+  expect(Math.abs(left - right)).toBeLessThan(2);
+  expect(right).toBeLessThan(body.width / 5);
   await expect(page.locator('tc-send-message')).toBeVisible();
   const composer = await boxOf(page.locator('tc-send-message'));
   expect(Math.abs(composer.width - threadBox.width)).toBeLessThan(2);
+
+  // Between the sidebar's width and the first rail's: one column, and no rail that reads unseen.
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await expect(page.locator('tc-chat-rail-waits, tc-chat-rail-work')).toHaveCount(0);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(waits).toHaveAttribute('data-state', 'ready');
+  await expect(work).toHaveAttribute('data-state', 'ready');
 
   // Offline: both rails say so over what they have; the thread stays as it is.
   await page.context().setOffline(true);

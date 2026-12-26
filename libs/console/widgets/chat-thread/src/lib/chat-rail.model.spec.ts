@@ -121,10 +121,9 @@ describe('railWorkOf', () => {
       link: ['/p', SLUG, 't', '415'],
     });
     expect(work.rows[1]?.prNumber).toBe(455);
-    expect(work.more).toBe(0);
   });
 
-  it('keeps the first five live children and counts the rest for the board link', () => {
+  it('keeps the first five live children; the board link has the rest', () => {
     const run = orchestrationRunFixture({
       orchestration: runningOrchestrationFixture({ liveStepId: null }),
       steps: [
@@ -139,7 +138,6 @@ describe('railWorkOf', () => {
     const work = railWorkOf(run, SLUG, NOW);
 
     expect(work.rows).toHaveLength(RAIL_WORK_ROWS_SHOWN);
-    expect(work.more).toBe(2);
   });
 
   it('speaks of the step while the step itself is live, and of the owner while the run waits', () => {
@@ -151,6 +149,18 @@ describe('railWorkOf', () => {
     });
     expect(railWorkOf(waiting, SLUG, NOW)).toMatchObject({ phase: 'waiting', isEmpty: false });
     expect(railWorkOf(waiting, SLUG, NOW).line?.key).toBe('run.state.waiting');
+  });
+
+  it('says nothing is in work for a stalled run with no live child, instead of a bare title', () => {
+    const run = orchestrationRunFixture({
+      orchestration: runningOrchestrationFixture({ liveStepId: null }),
+      steps: [runStepFixture({ children: [child('job-1', { state: 'finished', items: [412] })] })],
+    });
+
+    // A year on: whatever moment the fixture last moved, it has stalled since.
+    const work = railWorkOf(run, SLUG, NOW + 365 * 24 * 60 * 60 * 1000);
+
+    expect(work).toMatchObject({ phase: 'stalled', line: null, rows: [], isEmpty: true });
   });
 
   it('gives a review without an item no link, and a job with a blank role no role', () => {

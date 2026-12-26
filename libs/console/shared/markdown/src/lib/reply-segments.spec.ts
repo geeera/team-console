@@ -54,7 +54,7 @@ describe('replySegmentsOf', () => {
     expect(replySegmentsOf(html, document, options)).toEqual([{ kind: 'html', html }]);
   });
 
-  it('drops www. from the site and names no site for an in-page or mail link', () => {
+  it('drops www. from the site and names the address of a mail link and nothing for an in-page link', () => {
     const html = `<ul><li><a href="https://www.example.org/a">A</a></li><li><a href="#x">B</a>: заметка</li><li><a href="mailto:pm@example.org">C</a></li></ul>`;
 
     const [segment] = replySegmentsOf(html, document, options);
@@ -62,8 +62,23 @@ describe('replySegmentsOf', () => {
     expect(segment?.kind === 'links' && segment.rows).toEqual([
       { title: 'A', href: 'https://www.example.org/a', note: null, host: 'example.org' },
       { title: 'B', href: '#x', note: 'заметка', host: null },
-      { title: 'C', href: 'mailto:pm@example.org', note: null, host: null },
+      { title: 'C', href: 'mailto:pm@example.org', note: null, host: 'pm@example.org' },
     ]);
+  });
+
+  it('keeps a list as prose when an item holds more than its first link and plain words', () => {
+    const rest = `<li><a href="https://b.test/">B</a></li><li><a href="https://c.test/">C</a></li>`;
+    const items = [
+      `<li><a href="https://a.test/">PR</a> — закрывает <a href="https://d.test/">задачу</a></li>`,
+      `<li><a href="https://a.test/">PR</a> — <strong>см. <a href="https://d.test/">задачу</a></strong></li>`,
+      `<li><a href="https://a.test/">PR</a><ul><li>вложенный пункт</li></ul></li>`,
+      `<li><a href="https://a.test/">PR</a><pre><code>npm ci</code></pre></li>`,
+    ];
+
+    for (const item of items) {
+      const html = `<ul>${item}${rest}</ul>`;
+      expect(replySegmentsOf(html, document, options)).toEqual([{ kind: 'html', html }]);
+    }
   });
 
   it('reads a note as text, markup and all, so nothing of it is re-rendered as HTML', () => {

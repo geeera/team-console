@@ -1,9 +1,11 @@
+import { DOCUMENT } from '@angular/common';
 import {
   afterNextRender,
   afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   ElementRef,
   inject,
@@ -138,8 +140,11 @@ export class ChatThread {
 
   /** The slug whose thread was scrolled to its end once it arrived. */
   private scrolledFor: string | null = null;
-  /** When the thread was placed on open; a reply that renders within `OPENING_SETTLE_MS` of it is placed again. */
-  private openedAt: number | null = null;
+  /**
+   * The newest row the thread was placed for on open, and when; its prose rendering within `OPENING_SETTLE_MS` places
+   * the thread again. `null` once the owner scrolls or types: from then on the position is theirs.
+   */
+  private opened: { readonly key: string | null; readonly at: number } | null = null;
   private anchor: ScrollAnchor | null = null;
   /** The newest row before a change, so a reply or a send scrolls the thread only when the reader was at its end. */
   private wasAtEnd = true;
@@ -155,6 +160,8 @@ export class ChatThread {
       });
       onCleanup(this.store.watch(slug));
     });
+
+    this.leaveOpeningToTheReader();
 
     let teamSeen = untracked(() => this.store.teamChanged());
     effect(() => {
@@ -187,7 +194,7 @@ export class ChatThread {
         if (this.scrolledFor !== slug) {
           this.scrolledFor = slug;
           this.newestKey = newestKeyOf(messages, pending);
-          this.openedAt = Date.now();
+          this.opened = { key: this.newestKey, at: Date.now() };
           this.open(pending.length === 0 && messages.at(-1)?.authorKind === 'pm');
           this.observeTop();
           return;
@@ -314,17 +321,42 @@ export class ChatThread {
    * a reply that arrives while the owner reads — leaves the reader where they are.
    */
   protected onRendered(messageId: string): void {
-    const openedAt = this.openedAt;
+    const opened = this.opened;
     if (
-      openedAt === null ||
+      opened === null ||
       this.scrolledFor !== this.slug() ||
+      messageId !== opened.key ||
       messageId !== this.newestKey ||
-      Date.now() - openedAt > OPENING_SETTLE_MS
+      Date.now() - opened.at > OPENING_SETTLE_MS
     ) {
       return;
     }
     // The prose is in the row only after the next render; its height is read then.
-    afterNextRender(() => this.open(true, 'settle'), { injector: this.injector });
+    afterNextRender(
+      () => {
+        if (this.opened !== null) {
+          this.open(true, 'settle');
+        }
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** The first gesture that can move the page ends the opening. Passive and outside Angular's bindings: no redraw. */
+  private leaveOpeningToTheReader(): void {
+    const page = inject(DOCUMENT);
+    const release = (): void => {
+      this.opened = null;
+    };
+    const gestures = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const;
+    for (const gesture of gestures) {
+      page.addEventListener(gesture, release, { passive: true, capture: true });
+    }
+    inject(DestroyRef).onDestroy(() => {
+      for (const gesture of gestures) {
+        page.removeEventListener(gesture, release, { capture: true });
+      }
+    });
   }
 
   /**

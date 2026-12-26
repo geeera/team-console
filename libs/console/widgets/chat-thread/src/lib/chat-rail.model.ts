@@ -5,6 +5,7 @@ import {
   type NowLine,
   type RunPhase,
 } from '@console/entities/orchestration';
+import { itemRouteOf } from '@console/entities/item';
 import { projectQuestionsRouteOf } from '@console/entities/project';
 import type { QuestionItem } from '@console/entities/question';
 import { ORCHESTRATE_MAX_STEPS, type OrchestrationRunDto } from '@shared/contracts';
@@ -34,7 +35,7 @@ export function railQuestionsOf(items: readonly QuestionItem[], slug: string): r
     number: item.number,
     title: item.title,
     sectionKey: `questions.section.${item.section}`,
-    link: item.key ? ['/p', slug, 't', String(item.number)] : projectQuestionsRouteOf(slug),
+    link: item.key ? itemRouteOf(slug, item.number) : projectQuestionsRouteOf(slug),
   }));
 }
 
@@ -57,19 +58,17 @@ export interface RailWork {
   /** The run's one sentence, or `null` where there is nothing to say (no run, a stalled one). */
   readonly line: NowLine | null;
   readonly rows: readonly RailWorkRow[];
-  /** How many live children the rows leave out. */
-  readonly more: number;
-  /** Nothing is being worked on: no run, or one that ended. */
+  /** Nothing is being worked on: no run, one that ended, or one that stalled with no live child. */
   readonly isEmpty: boolean;
 }
 
 export function railWorkOf(run: OrchestrationRunDto | null, slug: string, nowMs: number): RailWork {
   if (run === null) {
-    return { phase: null, line: null, rows: [], more: 0, isEmpty: true };
+    return { phase: null, line: null, rows: [], isEmpty: true };
   }
   const phase = runPhaseOf(run, nowMs);
   if (phase === 'never' || phase === 'ended') {
-    return { phase, line: null, rows: [], more: 0, isEmpty: true };
+    return { phase, line: null, rows: [], isEmpty: true };
   }
   const seen = new Set<string>();
   const live: RailWorkRow[] = [];
@@ -88,16 +87,11 @@ export function railWorkOf(run: OrchestrationRunDto | null, slug: string, nowMs:
         roleKey: child.job.role === '' ? null : `teamConfig.role.name.${child.job.role}`,
         stateKey: `jobs.state.${child.job.state}`,
         prNumber: child.prNumber,
-        link: first === undefined ? null : ['/p', slug, 't', String(first)],
+        link: first === undefined ? null : itemRouteOf(slug, first),
       });
     }
   }
   const rows = live.slice(0, RAIL_WORK_ROWS_SHOWN);
-  return {
-    phase,
-    line: nowLineOf(run, phase, ORCHESTRATE_MAX_STEPS),
-    rows,
-    more: live.length - rows.length,
-    isEmpty: false,
-  };
+  const line = nowLineOf(run, phase, ORCHESTRATE_MAX_STEPS);
+  return { phase, line, rows, isEmpty: line === null && rows.length === 0 };
 }

@@ -53,13 +53,13 @@ import {
           } @else {
             <div class="tc-markdown__part" [attr.data-segment]="$index">
               <ul class="tc-markdown__links" data-testid="markdown-links">
-                @for (row of visibleRowsOf(segment.rows, $index); track row.href + row.title) {
+                @for (row of visibleRowsOf(segment.rows, $index); track $index) {
                   <li class="tc-markdown__row">
                     <a
                       class="tc-markdown__row-title"
                       [attr.href]="row.href"
-                      [attr.target]="isInPage(row.href) ? null : '_blank'"
-                      [attr.rel]="isInPage(row.href) ? null : 'noopener noreferrer'"
+                      [attr.target]="isOutside(row.href) ? '_blank' : null"
+                      [attr.rel]="isOutside(row.href) ? 'noopener noreferrer' : null"
                       >{{ row.title }}</a
                     >
                     @if (row.host; as host) {
@@ -159,8 +159,9 @@ export class Markdown {
     return hiddenLinkRowCount(rows, this.expanded().has(segment));
   }
 
-  protected isInPage(href: string): boolean {
-    return href.startsWith('#');
+  /** The renderer's own rule: an in-page link and a mail link open no tab. */
+  protected isOutside(href: string): boolean {
+    return href.startsWith('https:');
   }
 
   /** Opens the folded rows; focus moves to the first of them, since the button it was on is gone. */
