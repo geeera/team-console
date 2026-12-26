@@ -484,24 +484,29 @@ describe('POST /runner/jobs/:id/vcs-token: refusals', () => {
     expect((await askToken(world.runner, world.jobId, github)).status).toBe(201);
   });
 
-  it('recovers a hand-over the runner never received: the 409 names its token, settled unused, then a new one', async () => {
-    const world = await seedTask();
-    const github = scriptedGitHub();
-    // The 201 is lost on the way: the runner holds no token, the row is issued and live.
-    const lost = await tokenOf(await askToken(world.runner, world.jobId, github));
-    const live = await askToken(world.runner, world.jobId, github);
-    expect(live.status).toBe(409);
-    expect(await live.json()).toMatchObject({ until: lost.expiresAt, tokenId: lost.tokenId });
-    const settled = await settle(world.runner, world.jobId, lost.tokenId, {
-      outcome: 'unused',
-      revoked: false,
-    });
-    expect(settled.status).toBe(201);
-    const next = await tokenOf(await askToken(world.runner, world.jobId, github));
-    expect(next.tokenId).not.toBe(lost.tokenId);
-    expect(next.branch).toBe(lost.branch);
-    expect(github.mints).toHaveLength(2);
-  });
+  // `unused` is what a runner from before `unknown` reports here.
+  it.each(['unknown', 'unused'])(
+    'recovers a hand-over the runner never received: the 409 names its token, settled %s, then a new one',
+    async (outcome) => {
+      const world = await seedTask();
+      const github = scriptedGitHub();
+      // The 201 is lost on the way: the runner holds no token, the row is issued and live.
+      const lost = await tokenOf(await askToken(world.runner, world.jobId, github));
+      const live = await askToken(world.runner, world.jobId, github);
+      expect(live.status).toBe(409);
+      expect(await live.json()).toMatchObject({ until: lost.expiresAt, tokenId: lost.tokenId });
+      const settled = await settle(world.runner, world.jobId, lost.tokenId, {
+        outcome,
+        revoked: false,
+      });
+      expect(settled.status).toBe(201);
+      expect(await settled.json()).toMatchObject({ outcome, sha: null, revoked: false });
+      const next = await tokenOf(await askToken(world.runner, world.jobId, github));
+      expect(next.tokenId).not.toBe(lost.tokenId);
+      expect(next.branch).toBe(lost.branch);
+      expect(github.mints).toHaveLength(2);
+    },
+  );
 
   it('never names the live token to a runner other than its own', async () => {
     const world = await seedTask();

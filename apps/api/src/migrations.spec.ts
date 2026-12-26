@@ -177,6 +177,7 @@ describe('migrations on a fresh D1', () => {
       '0075_account_stops.sql',
       '0076_job_push_tokens.sql',
       '0077_chat_run_kinds.sql',
+      '0079_job_push_outcome_unknown.sql',
     ]);
   });
 
@@ -2076,6 +2077,77 @@ describe('the 0045 job kinds and jobs rebuild', () => {
       { table: 'runners', from: 'runner_id' },
       { table: 'account_stops', from: 'stop_id' },
     ]);
+  });
+
+  it('keep every push token row, index and guard through the 0079 rebuild, and admit an unknown outcome', async () => {
+    const db = env.MIGRATION_DB_0079;
+    await applyD1Migrations(
+      db,
+      env.TEST_MIGRATIONS.filter((migration) => migration.name < '0079'),
+    );
+    await db.batch([
+      db
+        .prepare(
+          `INSERT INTO projects (slug, repo, display_name, cache_epoch, added_at, account_id)
+           VALUES ('m45', 'acme/m45', 'm45', 0, ?1, ?2)`,
+        )
+        .bind(T0, OWNER_ACCOUNT_ID),
+      db
+        .prepare(
+          `INSERT INTO runners (id, account_id, name, public_key_jwk, isolation, version, enrolled_at)
+           VALUES (?1, ?2, 'mac', '{"kty":"OKP","crv":"Ed25519","x":"abc"}', 'user', '0.1.0', ?3)`,
+        )
+        .bind(RUNNER, OWNER_ACCOUNT_ID, T0),
+    ]);
+    await insertJob(db, job(1), 'task');
+    await db
+      .prepare(
+        `INSERT INTO job_push_branches (job_id, account_id, project_slug, repo_id, item_number, kind, base, branch, created_at)
+         VALUES (?1, ?2, 'm45', 79, 1, 'new', 'dev', 'feature/1-job', ?3)`,
+      )
+      .bind(job(1), OWNER_ACCOUNT_ID, T0)
+      .run();
+    const insertToken = (id: string) =>
+      db
+        .prepare(
+          `INSERT INTO job_push_tokens (id, job_id, account_id, runner_id, installation_id, repo_id, branch, expected_head,
+             requested_at, expires_at) VALUES (?1, ?2, ?3, ?4, 1, 79, 'feature/1-job', 'absent', ?5, ?5)`,
+        )
+        .bind(id, job(1), OWNER_ACCOUNT_ID, RUNNER, T0)
+        .run();
+    const update = (id: string, set: string) =>
+      db.prepare(`UPDATE job_push_tokens SET ${set} WHERE id = ?1`).bind(id).run();
+    for (const n of [2, 3, 4, 5]) {
+      await insertToken(job(n));
+    }
+    await update(job(2), `status = 'issued'`);
+    await update(
+      job(2),
+      `outcome = 'pushed', pushed_sha = '${'c'.repeat(40)}', revoked = 1, settled_at = '${T0}'`,
+    );
+    await update(job(3), `status = 'withheld', failure = 'internal', settled_at = '${T0}'`);
+    await update(job(4), `status = 'issued'`);
+    const unknown = `outcome = 'unknown', revoked = 0, settled_at = '${T0}'`;
+    await expect(update(job(4), unknown)).rejects.toThrow(/CHECK/);
+    const rows = () => db.prepare('SELECT * FROM job_push_tokens ORDER BY id').all();
+    const guards = () =>
+      db
+        .prepare(
+          `SELECT type, name, sql FROM sqlite_master WHERE tbl_name = 'job_push_tokens' AND type IN ('index', 'trigger')
+           ORDER BY type, name`,
+        )
+        .all();
+    const rowsBefore = await rows();
+    const guardsBefore = await guards();
+
+    await applyD1Migrations(db, env.TEST_MIGRATIONS);
+
+    expect(rowsBefore.results).toHaveLength(4);
+    expect((await rows()).results).toEqual(rowsBefore.results);
+    expect((await guards()).results).toEqual(guardsBefore.results);
+    await expect(update(job(4), unknown.replace('revoked = 0', 'revoked = 1'))).rejects.toThrow(/CHECK/);
+    await update(job(4), unknown);
+    await expect(update(job(4), `revoked = 1`)).rejects.toThrow(/only moves forward/);
   });
 
   it('keeps every job, event and lineage through the rebuild, then refuses an unknown kind', async () => {

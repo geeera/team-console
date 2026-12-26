@@ -115,6 +115,7 @@ export default defineConfig(async () => {
             MIGRATION_DB_0050: 'migration-steps-0050',
             MIGRATION_DB_0073: 'migration-steps-0073',
             MIGRATION_DB_0076: 'migration-steps-0076',
+            MIGRATION_DB_0079: 'migration-steps-0079',
             MIGRATION_DB_0050_NO_OWNER: 'migration-steps-0050-no-owner',
           },
           // #1555: the attachments bucket, in memory, instead of the one wrangler.jsonc names for dev.

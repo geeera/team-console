@@ -293,10 +293,13 @@ every environment**; nothing calls it until the runner slice lands.
   judged inside the D1 insert, so concurrent requests cannot pass them together. A token minted while the job ended,
   or while the operator's stop or the account's was set, is revoked and never handed out; its withheld audit row records whether GitHub took
   the revoke. When a live token is refused, the answer names its id only to the runner it was issued to, while that
-  runner holds the job, so a hand-over the runner never received can be settled `unused` and asked for again; the
+  runner holds the job, so a hand-over the runner never received can be settled `unknown` and asked for again; the
   hourly count still bounds it.
-- **The record.** The runner settles each token once: pushed (with the full commit sha), refused or unused, and
-  whether it revoked the token; a second, different report is refused. A settle is taken until the token's expiry
+- **The record.** The runner settles each token once: pushed (with the full commit sha), refused, unused or
+  unknown, and whether it revoked the token; a second, different report is refused. `unknown` (migration 0079) is a
+  token its runner does not hold, because the answer was lost or the runner restarted: the console treats it as
+  possibly used. It names no commit, is never reported as revoked, counts towards the hourly limit and leaves the
+  expected head as it was, so the remote's lease judges the next push. A settle is taken until the token's expiry
   plus `JOB_PUSH_SETTLE_GRACE_SECONDS`, from the same runner, even after the job finished, because the token can push
   until it expires. A token handed out, a token withheld after GitHub was asked and a settle each write an audit row
   (ids and enums only); a request refused before GitHub is asked is only logged, with its reason.
