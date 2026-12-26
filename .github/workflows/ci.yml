@@ -635,38 +635,20 @@ jobs:
   # bundle the Docker image runs, on Miniflare directly rather than `wrangler dev`, #957); nothing reaches GitHub
   # or Cloudflare.
   #
-  # One job per Playwright project (#404), each inside Microsoft's own Playwright image (#959: `playwright
-  # install-deps` on the bare runner hit an intermittent apt font-mirror flake). `iphone`/`desktop` carry the
-  # bulk of the suite and are sharded 1/4..4/4 (#1443); `iphone-webkit` (demo path only) and `desktop-firefox`
-  # (one Firefox test) stay unsharded. `fullyParallel` (playwright.config.ts, #1454) has `--shard` split by
-  # individual test rather than by file, but still evenly by test count, not duration: the slow tail
-  # (runner-check.e2e.ts, runners.e2e.ts, team-config*.e2e.ts) and any file kept serial with
-  # `test.describe.configure({ mode: 'serial' })` still land together, so 4/4 stays the long pole. Each shard is
-  # a full container — checkout, `npm ci`, `nx build api`, typecheck, Playwright global setup — roughly 2 min of
-  # fixed overhead before a single test runs. `timeout-minutes: 18` guards against that imbalance; it does not
-  # fix it.
-  # `project` and `shard` stay their own matrix fields rather than folding into `name`: the e2e step reads them
-  # straight into `--project=`/`--shard=`, so a rename of the display `name` can never desync the flags from the
-  # row, and neither flag has to be parsed back out of a string meant for a job list.
-  # #1488: `weights` carries PWTEST_SHARD_WEIGHTS (read by the step below) — a Playwright CLI env var with no public
-  # doc, confirmed by reading @playwright/test 1.63's own source: `resolveShardWeightsOption` (lib/cli/testActions.js)
-  # splits it on `:` into non-negative integers, one per `--shard` total, and `filterForShard` (lib/runner/index.js)
-  # uses them (instead of an even split) to size each shard's slice of the test count, heavier shards first, moving
-  # whole test groups — a file under `test.describe.configure({ mode: 'serial' })` lands as one block, at its first
-  # test's index. tools/workspace-checks/src/ci-scope.spec.ts holds the shape (one weight per shard, every one
-  # positive) and, since the variable is undocumented and could silently stop being read on a @playwright/test bump,
-  # checks that the weighted last shard still comes out smaller than both an even split's last shard and the weighted
-  # first shard — recheck the source above when bumping @playwright/test.
-  # `4:4:4:3` (derived in #1488 from the e2e-shard job logs of dev run 50084832525, PR #1486's run 50108824054 and dev
-  # run 50108671261 — see the PR body for the numbers) was tuned from each shard's step total; because
-  # `filterForShard` moves contiguous groups rather than spreading them, that concentrated the heavy block into shard
-  # 3 instead of breaking it up. Refresh from per-test durations instead: pull each e2e-shard job's per-test `✓ …
-  # (Ns)` lines in `npx playwright test --list` order, simulate `filterForShard`'s split per candidate weights, and
-  # rank candidates by test-seconds per shard — that sum is test-seconds, not wall time (`workers: 2`, plus
-  # serial-file overlap), so it only ranks relative balance. Check the 756 s line (70% of the 18 min timeout) against
-  # measured job wall time (`completed_at − started_at`, jobs API) on later green dev runs, never against the
-  # simulated total. The slowest shard now alternates (desktop-3 / iphone-3 / desktop-1) run to run; 4:4:3:3 is the
-  # next candidate if one goes over (#1499).
+  # Inside Microsoft's own Playwright image (#959: `playwright install-deps` on the bare runner hit an intermittent
+  # apt font-mirror flake). `iphone` and `desktop` carry the bulk of the suite, in five shards each (#1443, #1665);
+  # `iphone-webkit` and `desktop-firefox` are short and share the `other-browsers` machine. A row's `project` is
+  # one project name or several with a space between them. A shard costs about 2 min of setup and 1.5 min of stack
+  # starts before its first test ends, so more shards soon stop paying off. Target: 10 min per shard. The limit of
+  # 18 min leaves room for a slow machine: #1665 saw a checkout alone take 5.5 min.
+  #
+  # `weights` is PWTEST_SHARD_WEIGHTS, a Playwright variable with no public doc: `filterForShard` in @playwright/test
+  # 1.63 (lib/runner/index.js) cuts the list of tests into consecutive parts whose test counts follow the weights,
+  # keeping a serial file whole. tools/workspace-checks/src/ci-scope.spec.ts checks that it is still read; recheck
+  # the source when bumping @playwright/test. The weights come from the time each test took in four full runs of
+  # 2026-12-26 (#1665). To refresh them: take the `✓ … (Ns)` lines from the shard logs, put them in `npx playwright
+  # test --list` order, and choose the weights whose longest part is shortest in every run. Refresh when a shard
+  # passes 10 min in several runs.
   e2e-shard:
     name: e2e-shard (${{ matrix.name }})
     strategy:
@@ -675,40 +657,46 @@ jobs:
         include:
           - name: iphone-1
             project: iphone
-            shard: '1/4'
-            weights: '4:4:4:3'
+            shard: '1/5'
+            weights: '3:3:4:2:3'
           - name: iphone-2
             project: iphone
-            shard: '2/4'
-            weights: '4:4:4:3'
+            shard: '2/5'
+            weights: '3:3:4:2:3'
           - name: iphone-3
             project: iphone
-            shard: '3/4'
-            weights: '4:4:4:3'
+            shard: '3/5'
+            weights: '3:3:4:2:3'
           - name: iphone-4
             project: iphone
-            shard: '4/4'
-            weights: '4:4:4:3'
+            shard: '4/5'
+            weights: '3:3:4:2:3'
+          - name: iphone-5
+            project: iphone
+            shard: '5/5'
+            weights: '3:3:4:2:3'
           - name: desktop-1
             project: desktop
-            shard: '1/4'
-            weights: '4:4:4:3'
+            shard: '1/5'
+            weights: '4:3:4:2:3'
           - name: desktop-2
             project: desktop
-            shard: '2/4'
-            weights: '4:4:4:3'
+            shard: '2/5'
+            weights: '4:3:4:2:3'
           - name: desktop-3
             project: desktop
-            shard: '3/4'
-            weights: '4:4:4:3'
+            shard: '3/5'
+            weights: '4:3:4:2:3'
           - name: desktop-4
             project: desktop
-            shard: '4/4'
-            weights: '4:4:4:3'
-          - name: desktop-firefox
-            project: desktop-firefox
-          - name: iphone-webkit
-            project: iphone-webkit
+            shard: '4/5'
+            weights: '4:3:4:2:3'
+          - name: desktop-5
+            project: desktop
+            shard: '5/5'
+            weights: '4:3:4:2:3'
+          - name: other-browsers
+            project: iphone-webkit desktop-firefox
     runs-on: ubuntu-latest
     container:
       # Digest of mcr.microsoft.com/playwright:v1.63.0-noble, matching package.json's @playwright/test pin exactly
@@ -743,16 +731,16 @@ jobs:
           # The image runs as root while GitHub mounts HOME at /github/home (owned by pwuser): Firefox refuses to start
           # as root in another user's HOME, so it gets root's own, as Playwright's CI guide sets it.
           HOME: /root
-          # Empty (unset) for the unsharded rows, where Playwright never looks at it: no `--shard` means no
-          # shard to weigh.
+          # Empty for the unsharded row, where Playwright never looks at it.
           PWTEST_SHARD_WEIGHTS: ${{ matrix.weights }}
-        # `matrix.shard` is unset (empty string) for the unsharded projects.
+        # `matrix.shard` is unset (empty string) for the unsharded row.
         # `shell: bash` because the Playwright container defaults steps to `sh`, which has neither `pipefail` nor
         # array syntax.
         shell: bash
         run: |
           set -euo pipefail
-          args=(test --config apps/console-e2e/playwright.config.ts --project=${{ matrix.project }})
+          args=(test --config apps/console-e2e/playwright.config.ts)
+          for project in ${{ matrix.project }}; do args+=(--project="$project"); done
           shard='${{ matrix.shard }}'
           [ -n "$shard" ] && args+=(--shard="$shard")
           npx playwright "${args[@]}"

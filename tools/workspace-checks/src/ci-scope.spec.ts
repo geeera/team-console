@@ -944,6 +944,10 @@ describe('ci.yml scope decisions', () => {
   describe('e2e-shard matrix', () => {
     const include = ci.jobs['e2e-shard']?.strategy?.matrix?.include ?? [];
     const sharded = include.filter((entry) => entry['shard'] !== undefined);
+    // A row without a shard may run several projects, separated by a space.
+    const unshardedProjects = include
+      .filter((entry) => entry['shard'] === undefined)
+      .flatMap((entry) => (entry['project'] ?? '').split(' '));
 
     it('shards every project that has one as a complete 1/N..N/N set, one N per project', () => {
       expect(include.length).toBeGreaterThan(0);
@@ -957,25 +961,21 @@ describe('ci.yml scope decisions', () => {
       for (const [project, shards] of byProject) {
         expect(isCompleteShardSet(shards), project).toBe(true);
       }
-      // Every unsharded entry is its own project (e.g. iphone-webkit, desktop-firefox): no project mixes
-      // sharded and unsharded matrix rows.
-      const unshardedProjects = include
-        .filter((entry) => entry['shard'] === undefined)
-        .map((entry) => entry['project']);
-      for (const project of unshardedProjects) expect(byProject.has(project ?? '')).toBe(false);
+      // No project runs both sharded and whole.
+      for (const project of unshardedProjects) expect(byProject.has(project), project).toBe(false);
     });
 
     // #1455: the test above checks the shape of whichever sharded projects exist, not which ones they are — it
     // would still pass if every `desktop` row were deleted. Pin the projects the suite actually relies on.
-    it('keeps iphone and desktop sharded, and desktop-firefox/iphone-webkit as their own unsharded rows', () => {
-      const sharded = new Set(
-        include.filter((entry) => entry['shard'] !== undefined).map((entry) => entry['project']),
-      );
-      for (const project of ['iphone', 'desktop']) expect(sharded.has(project)).toBe(true);
-      const unsharded = new Set(
-        include.filter((entry) => entry['shard'] === undefined).map((entry) => entry['project']),
-      );
-      for (const project of ['desktop-firefox', 'iphone-webkit']) expect(unsharded.has(project)).toBe(true);
+    it('keeps iphone and desktop sharded, and runs desktop-firefox and iphone-webkit once each', () => {
+      const shardedProjects = new Set(sharded.map((entry) => entry['project']));
+      expect([...shardedProjects].sort()).toEqual(['desktop', 'iphone']);
+      expect([...unshardedProjects].sort()).toEqual(['desktop-firefox', 'iphone-webkit']);
+    });
+
+    it('hands every project of a row to Playwright', () => {
+      const run = stepsOf('e2e-shard').find((step) => step.name === 'e2e (${{ matrix.name }})')?.run ?? '';
+      expect(run).toContain('for project in ${{ matrix.project }}; do args+=(--project="$project"); done');
     });
 
     it('gives every matrix row its own display name', () => {
