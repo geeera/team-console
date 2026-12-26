@@ -1,18 +1,34 @@
 import { Hono } from 'hono';
-import { checkAccountResumeInput, type AccountResumeDto, type AccountStopDto } from '@shared/contracts';
+import {
+  ACCOUNT_STOP_JOBS_MAX,
+  checkAccountResumeInput,
+  type AccountResumeDto,
+  type AccountResumePreviewDto,
+  type AccountStopDto,
+  type AccountStopJobDto,
+  type AccountStopPersonDto,
+  type AccountStopStatusDto,
+} from '@shared/contracts';
 import { newUlid, problem, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
 import {
   AccountStopsRepo,
+  AccountsRepo,
   OrchestrationRepo,
   RateLimitsRepo,
+  TeamStateRepo,
   rateWindowOf,
   retryAfterOf,
   type AccountStopActor,
+  type HeldProjectRecord,
+  type StoppedJobDetailRecord,
 } from '@worker/db';
-import { wakeAfter } from '@worker/orchestration';
-import { auditActorOf } from '../auth/scope';
+import { noticeOwnersOfAccountStop } from '@worker/notices';
+import { runContinuesOnResume, wakeAfter } from '@worker/orchestration';
+import { auditActorOf, roleIn } from '../auth/scope';
+import { wakeChatsAfterResume } from '../chat/chat-wake';
 import type { ApiEnv } from '../env';
 import { jsonBody } from '../json-body';
+import { noticeDepsOf, type NoticePushOptions } from '../notices/notice-deps';
 import { SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
 import { ownedAccountOf } from './accounts';
 
@@ -23,6 +39,8 @@ export const ACCOUNT_STOPS_PER_WINDOW = 10;
 const WINDOW_SECONDS = 60;
 /** Runs one resume wakes itself; the recovery sweep, which judges a run the same way, wakes the rest. */
 export const RESUME_WAKES_MAX = 25;
+/** Runs one preview judges, a few reads each: keeps a very large account inside D1's queries per request. */
+const PREVIEW_RUNS_MAX = 100;
 
 async function rateRefusal(
   c: Context,
@@ -55,7 +73,7 @@ function pressedBy(c: Context): { readonly by: string; readonly actor: AccountSt
   };
 }
 
-async function stopAccount(c: Context): Promise<Response> {
+async function stopAccount(c: Context, push: NoticePushOptions): Promise<Response> {
   const account = await ownedAccountOf(c);
   if (account instanceof Response) {
     return account;
@@ -71,11 +89,18 @@ async function stopAccount(c: Context): Promise<Response> {
     actor,
   );
   c.get('logger').info('account stopped', { stopId: stop.id, opened, cancelled });
+  // Also on a repeat: it writes the notice only if the first press could not.
+  await noticeOwnersOfAccountStop(noticeDepsOf(c, push), {
+    accountId: account.id,
+    stopId: stop.id,
+    trigger: 'stopped',
+    at: stop.stoppedAt,
+  });
   const body: AccountStopDto = { id: stop.id, stoppedAt: stop.stoppedAt, cancelledJobs: cancelled };
   return c.json(body, opened ? 201 : 200);
 }
 
-async function resumeAccount(c: Context): Promise<Response> {
+async function resumeAccount(c: Context, push: NoticePushOptions): Promise<Response> {
   const account = await ownedAccountOf(c);
   if (account instanceof Response) {
     return account;
@@ -123,6 +148,12 @@ async function resumeAccount(c: Context): Promise<Response> {
   }
   const logger = c.get('logger');
   logger.info('account resumed', { stopId: outcome.stop.id });
+  await noticeOwnersOfAccountStop(noticeDepsOf(c, push), {
+    accountId: account.id,
+    stopId: outcome.stop.id,
+    trigger: 'resumed',
+    at,
+  });
   // The resume is committed: a wake never fails it, and a stop pressed again meanwhile holds each step in its own write.
   for (const slug of await new OrchestrationRepo(c.env.DB).runProjectsOfAccount(
     account.id,
@@ -130,21 +161,132 @@ async function resumeAccount(c: Context): Promise<Response> {
   )) {
     await wakeAfter(c.env.DB, logger, slug, 'account-resume', now);
   }
+  await wakeChatsAfterResume(c.env.DB, logger, { accountId: account.id, stopId: outcome.stop.id }, now);
   const body: AccountResumeDto = { id: outcome.stop.id, stoppedAt: outcome.stop.stoppedAt, resumedAt: at };
   return c.json(body);
 }
 
+const ACTIONS_RUN_ID = /^[1-9]\d{0,19}$/;
+
+function stoppedJobOf(job: StoppedJobDetailRecord): AccountStopJobDto {
+  const heldSince = job.startedAt ?? job.claimedAt;
+  const state =
+    job.confirmedAt !== null
+      ? 'ended'
+      : job.runner === null
+        ? 'not-started'
+        : job.dispatch === 'actions'
+          ? 'actions'
+          : 'waiting';
+  return {
+    id: job.id,
+    projectSlug: job.projectSlug,
+    kind: job.kind,
+    role: job.role,
+    items: job.items,
+    state,
+    runner: job.runner,
+    deadlineAt:
+      job.runner === null || heldSince === null
+        ? null
+        : new Date(Date.parse(heldSince) + job.maxMinutes * 60_000).toISOString(),
+    endedAt: job.confirmedAt,
+    costUsd: job.costUsd,
+    actionsRunUrl:
+      job.dispatch === 'actions' && job.actionsRunId !== null && ACTIONS_RUN_ID.test(job.actionsRunId)
+        ? `https://github.com/${job.repo}/actions/runs/${job.actionsRunId}`
+        : null,
+  };
+}
+
+async function previewOf(
+  c: Context,
+  accountId: string,
+  held: readonly HeldProjectRecord[],
+  now: string,
+): Promise<AccountResumePreviewDto> {
+  const slugs = held.map((project) => project.slug);
+  const budgetStopped = new Set(
+    (await new TeamStateRepo(c.env.DB).budgetStopsOf(slugs, now)).map((stop) => stop.projectSlug),
+  );
+  const free = held.filter((project) => !project.isPaused && !budgetStopped.has(project.slug));
+  const withRun = new Set(
+    await new OrchestrationRepo(c.env.DB).runProjectsOfAccount(accountId, PREVIEW_RUNS_MAX),
+  );
+  const continuing = await Promise.all(
+    free
+      .filter(({ slug }) => withRun.has(slug))
+      .map(async ({ slug }) => ((await runContinuesOnResume(c.env.DB, slug)) ? [slug] : [])),
+  );
+  const slugsWhere = (test: (project: HeldProjectRecord) => boolean): string[] =>
+    held.filter(test).map((project) => project.slug);
+  return {
+    queuedJobs: free.reduce((sum, project) => sum + project.queuedJobs, 0),
+    runs: continuing.flat(),
+    pmMessages: free.reduce((sum, project) => sum + project.pmMessages, 0),
+    pausedProjects: slugsWhere((project) => project.isPaused && !budgetStopped.has(project.slug)),
+    budgetStoppedProjects: slugsWhere((project) => budgetStopped.has(project.slug)),
+    switchedOffSchedules: slugsWhere((project) => project.isScheduleOn === false),
+  };
+}
+
+/** Whether and since when the account is stopped, for its people; the stop itself for its owners alone. */
+async function readStop(c: Context): Promise<Response> {
+  const accountId = c.req.param('id') ?? '';
+  const repo = new AccountStopsRepo(c.env.DB);
+  if (roleIn(c.get('identity'), c.env, accountId) === 'member') {
+    const open = await repo.openOf(accountId);
+    const body: AccountStopStatusDto = { stoppedAt: open?.stoppedAt ?? null, details: null };
+    return c.json(body);
+  }
+  const account = await ownedAccountOf(c);
+  if (account instanceof Response) {
+    return account;
+  }
+  const stop = await repo.latestOf(account.id);
+  if (stop === null) {
+    const body: AccountStopStatusDto = { stoppedAt: null, details: null };
+    return c.json(body);
+  }
+  const [cancelled, held, names] = await Promise.all([
+    repo.jobsOf(account.id, stop.id, ACCOUNT_STOP_JOBS_MAX),
+    repo.heldProjectsOf(account.id, stop.id),
+    new AccountsRepo(c.env.DB).ownerDisplayNamesOf(account.id),
+  ]);
+  const reader = auditActorOf(c.get('identity')).actor;
+  // Only a name leaves here: a user id or a sign-in door stays in the audit log.
+  const personOf = (by: string): AccountStopPersonDto => ({
+    you: by === reader,
+    name: names.get(by) ?? null,
+  });
+  const body: AccountStopStatusDto = {
+    stoppedAt: stop.resumedAt === null ? stop.stoppedAt : null,
+    details: {
+      id: stop.id,
+      stoppedAt: stop.stoppedAt,
+      stoppedBy: personOf(stop.stoppedBy),
+      resumedAt: stop.resumedAt,
+      resumedBy: stop.resumedBy === null ? null : personOf(stop.resumedBy),
+      jobCount: cancelled.count,
+      jobs: cancelled.jobs.map(stoppedJobOf),
+      outside: held
+        .filter((project) => project.tracker === 'github' || project.lastRoutineAt !== null)
+        .map((project) => ({ projectSlug: project.slug, startedAt: project.lastRoutineAt })),
+      preview:
+        stop.resumedAt === null ? await previewOf(c, account.id, held, new Date().toISOString()) : null,
+    },
+  };
+  return c.json(body);
+}
+
 /**
- * `POST /api/v1/accounts/:id/stop` and `…/resume {stopId}` (#1559, docs/security/1559-stop-everything.md): an owner of
- * the account cancels all its work under way and holds the rest, and lifts exactly the stop they saw. Both are 404
- * while `enabled` is off, which it stays until slice 2 is complete.
+ * `GET` and `POST /api/v1/accounts/:id/stop` and `…/resume {stopId}` (#1559, docs/security/1559-stop-everything.md): an owner of
+ * the account cancels all its work under way and holds the rest, reads what became of it, and lifts exactly the stop
+ * they saw; a member reads only since when. Every owner gets a notice of a stop and of a resume.
  */
-export function createAccountStopRoutes(options: { readonly enabled: boolean }): Hono<WorkerHonoEnv<ApiEnv>> {
-  const whenEnabled =
-    (handler: (c: Context) => Promise<Response>) =>
-    async (c: Context): Promise<Response> =>
-      options.enabled ? handler(c) : problem(c, { type: 'not-found', title: 'Not Found', status: 404 });
+export function createAccountStopRoutes(push: NoticePushOptions): Hono<WorkerHonoEnv<ApiEnv>> {
   return new Hono<WorkerHonoEnv<ApiEnv>>()
-    .post('/:id/stop', writeLimit(SMALL_WRITE_MAX_BYTES), whenEnabled(stopAccount))
-    .post('/:id/resume', writeLimit(SMALL_WRITE_MAX_BYTES), whenEnabled(resumeAccount));
+    .get('/:id/stop', readStop)
+    .post('/:id/stop', writeLimit(SMALL_WRITE_MAX_BYTES), (c) => stopAccount(c, push))
+    .post('/:id/resume', writeLimit(SMALL_WRITE_MAX_BYTES), (c) => resumeAccount(c, push));
 }

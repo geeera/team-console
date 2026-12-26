@@ -177,6 +177,7 @@ describe('migrations on a fresh D1', () => {
       '0075_account_stops.sql',
       '0076_job_push_tokens.sql',
       '0077_chat_run_kinds.sql',
+      '0078_account_stop_notices.sql',
       '0079_job_push_outcome_unknown.sql',
     ]);
   });
@@ -2586,6 +2587,93 @@ describe('the 0050 push device backfill', () => {
     expect(await devices(db)).toEqual([
       { endpoint: 'https://fcm.googleapis.com/fcm/send/m50-1', user_id: null, language: 'ru', failures: 2 },
     ]);
+  });
+});
+
+// #1559: 0078 rebuilds two tables to widen their CHECKs; nothing else about them may change.
+describe('the 0078 notices and schedules rebuild', () => {
+  const T0 = '2026-12-20T10:00:00.000Z';
+  const NOTICE = '01M6YSNJ00000000000078N001';
+  const schemaOf = async (db: D1Database) =>
+    (
+      await db
+        .prepare(
+          `SELECT name, sql FROM sqlite_master WHERE type IN ('index', 'trigger') AND sql IS NOT NULL
+             AND tbl_name IN ('account_notices', 'account_notice_reads', 'schedules') ORDER BY name`,
+        )
+        .all<{ name: string; sql: string }>()
+    ).results.map((row) => ({ name: row.name, sql: row.sql.replace(/\s+/g, ' ') }));
+  const rowsOf = async (db: D1Database) =>
+    Promise.all(
+      ['account_notices', 'account_notice_reads', 'schedules'].map(
+        async (table) => (await db.prepare(`SELECT * FROM ${table}`).all()).results,
+      ),
+    );
+
+  it('keeps every row, read mark, index and trigger, then takes the new kind and outcome', async () => {
+    const db = env.MIGRATION_DB_0078;
+    await applyD1Migrations(
+      db,
+      env.TEST_MIGRATIONS.filter((migration) => migration.name < '0078'),
+    );
+    await db.batch([
+      db
+        .prepare(
+          `INSERT INTO users (id, provider, provider_user_id, login, created_at, last_seen_at)
+           VALUES (?1, 'github', '78', 'owner', ?2, ?2)`,
+        )
+        .bind(OWNER_USER_ID, T0),
+      db
+        .prepare(
+          `INSERT INTO account_members (account_id, user_id, role, joined_at) VALUES (?1, ?2, 'owner', ?3)`,
+        )
+        .bind(OWNER_ACCOUNT_ID, OWNER_USER_ID, T0),
+      db
+        .prepare(
+          `INSERT INTO projects (slug, repo, display_name, cache_epoch, added_at) VALUES ('m78', 'acme/m78', 'm78', 0, ?1)`,
+        )
+        .bind(T0),
+      db
+        .prepare(
+          `INSERT INTO account_notices (id, account_id, kind, dedupe_key, payload, created_at)
+           VALUES (?1, ?2, 'runner.scope_serving', 'created:m78', ?3, ?4)`,
+        )
+        .bind(NOTICE, OWNER_ACCOUNT_ID, '{"projectSlug":"m78","trigger":"created","runnerCount":1}', T0),
+      db
+        .prepare(`INSERT INTO account_notice_reads (notice_id, user_id, read_at) VALUES (?1, ?2, ?3)`)
+        .bind(NOTICE, OWNER_USER_ID, T0),
+      db
+        .prepare(
+          `INSERT INTO schedules (project_slug, account_id, enabled, timezone, entries, accepted_risk_at, updated_at,
+             updated_by, last_slot_at, last_fired_at, last_outcome)
+           VALUES ('m78', ?1, 1, 'Europe/Warsaw', '[{"days":["mon"],"time":"23:15"}]', ?2, ?2, 'owner', ?2, ?2, 'late')`,
+        )
+        .bind(OWNER_ACCOUNT_ID, T0),
+    ]);
+    const before = { schema: await schemaOf(db), rows: await rowsOf(db) };
+    expect(before.rows.map((rows) => rows.length)).toEqual([1, 1, 1]);
+
+    await applyD1Migrations(db, env.TEST_MIGRATIONS);
+
+    expect({ schema: await schemaOf(db), rows: await rowsOf(db) }).toEqual(before);
+    expect((await db.prepare('PRAGMA foreign_key_check').all()).results).toEqual([]);
+    const notice = (id: string, key: string, payload: string) =>
+      db
+        .prepare(
+          `INSERT INTO account_notices (id, account_id, kind, dedupe_key, payload, created_at)
+           VALUES (?1, ?2, 'account.stop', ?3, ?4, ?5)`,
+        )
+        .bind(id, OWNER_ACCOUNT_ID, key, payload, T0)
+        .run();
+    await notice('01M6YSNJ00000000000078N002', 'stopped:s1', '{"trigger":"stopped"}');
+    await expect(notice('01M6YSNJ00000000000078N003', 'stopped:s2', '{"trigger":"created"}')).rejects.toThrow(
+      /CHECK/,
+    );
+    await expect(notice('01M6YSNJ00000000000078N004', 'stopped:s3', '{}')).rejects.toThrow(/CHECK/);
+    const outcome = (value: string) =>
+      db.prepare(`UPDATE schedules SET last_outcome = ?1 WHERE project_slug = 'm78'`).bind(value).run();
+    await outcome('account-stopped');
+    await expect(outcome('stopped')).rejects.toThrow(/CHECK/);
   });
 });
 

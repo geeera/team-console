@@ -305,12 +305,22 @@
       },
       "rescoped": {
         "title": "Runner otrzymał dostęp do wszystkich projektów"
+      },
+      "stopped": {
+        "title": "Cała praca jest zatrzymana"
+      },
+      "resumed": {
+        "title": "Praca została wznowiona"
       }
     },
     "body": "Projekt „{{project}}” obsługują teraz runnery z dostępem do wszystkich projektów konta: {{n}}. Działają w imieniu właściciela runnera. Jeśli było to nieoczekiwane, należy sprawdzić listę runnerów.",
     "widened": {
       "body": "Obsługuje teraz projekty: {{projects}}. Działa w imieniu właściciela runnera. Jeśli było to nieoczekiwane, należy sprawdzić listę runnerów.",
       "bodyMore": "Obsługuje teraz projekty: {{projects}} i jeszcze {{more}}. Działa w imieniu właściciela runnera. Jeśli było to nieoczekiwane, należy sprawdzić listę runnerów."
+    },
+    "accountStop": {
+      "stopped": "Trwające joby zostały anulowane, a nowe nie zaczną się, dopóki właściciel konta nie wznowi pracy. Jeśli było to nieoczekiwane, należy zapytać innych właścicieli konta.",
+      "resumed": "Joby znów się uruchamiają. Anulowane przy zatrzymaniu nie wróciły do kolejki. Jeśli było to nieoczekiwane, należy zapytać innych właścicieli konta."
     },
     "openRunners": "Otwórz runnery",
     "markRead": "Oznacz jako przeczytane",
@@ -322,7 +332,7 @@
       "many": "{{n}} komunikatów w ciągu minuty",
       "other": "{{n}} komunikatu w ciągu minuty"
     },
-    "emptyHint": "Tutaj pojawiają się komunikaty o runnerach obsługujących projekty."
+    "emptyHint": "Tutaj pojawiają się komunikaty o runnerach obsługujących projekty i o zatrzymaniu pracy."
   },
   "push": {
     "title": "Powiadomienia",
@@ -4777,6 +4787,7 @@
       "no-runner": "żaden runner nie był gotowy",
       "late": "czas startu minął ponad 30 minut wcześniej",
       "access-source-hosted": "subskrypcji nie można używać na tym runnerze",
+      "account-stopped": "cała praca była zatrzymana",
       "error": "start się nie powiódł"
     },
     "day": {

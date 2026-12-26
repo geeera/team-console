@@ -14,6 +14,7 @@ import {
   type JobCredential,
 } from '../client/runner-client';
 import { ensurePrivateDir, pathExists } from '../config/private-files';
+import { isPushRefusal, type JobPusher, type PushRefusal } from '../jobs/job-pusher';
 import type { JobRegistry } from './job-registry';
 import { isSignRefusal, signVerdict, type KeyAgentDeps, type SignRefusal } from './key-agent';
 import { pathClassOf, routeOf, type PathClass, type ProxyJob, type ProxyRefusal } from './router';
@@ -31,7 +32,7 @@ import { pathClassOf, routeOf, type PathClass, type ProxyJob, type ProxyRefusal 
 
 /** Architect note on #468, decision 6 — not ADR 0008, whose decision 6 is billing; see #584. */
 export const PROXY_BODY_MAX_BYTES = 256 * 1024;
-/** A sign request is five short members; a few hundred bytes. */
+/** A sign request is five short members; a few hundred bytes. A push request has none. */
 export const SIGN_VERDICT_BODY_MAX_BYTES = 4096;
 /** `sun_path` holds 104 bytes on macOS (108 on Linux), the terminating NUL included. */
 export const SOCKET_PATH_MAX_BYTES = 103;
@@ -53,6 +54,7 @@ const FORWARDED_FILE_REQUEST_HEADERS = ['accept', 'range'] as const;
 export type ProxyNoticeReason =
   | ProxyRefusal
   | SignRefusal
+  | PushRefusal
   | 'token-missing'
   | 'token-unknown'
   | 'token-foreign'
@@ -98,6 +100,9 @@ export interface JobSocketOptions {
   readonly keyAgent?: KeyAgentDeps | undefined;
   /** A verdict was signed: ids and enums only, for the job's own events. */
   readonly onSigned?: ((jobId: string, signed: { role: string; roleKeyId: number }) => void) | undefined;
+  /** Pushes the job's branch for it (#1371); without it `/ops/push` answers 501. */
+  readonly pusher?: Pick<JobPusher, 'push'> | undefined;
+  readonly onPushed?: ((jobId: string, pushed: { branch: string; sha: string }) => void) | undefined;
 }
 
 export interface JobSocket {
@@ -108,8 +113,19 @@ export interface JobSocket {
 
 class BodyTooLarge extends Error {}
 
-function sendProblem(response: ServerResponse, status: number, slug: string, title: string): void {
-  const body = JSON.stringify({ type: problemTypeOf(slug), title, status });
+function sendProblem(
+  response: ServerResponse,
+  status: number,
+  slug: string,
+  title: string,
+  detail?: string,
+): void {
+  const body = JSON.stringify({
+    type: problemTypeOf(slug),
+    title,
+    status,
+    ...(detail === undefined ? {} : { detail }),
+  });
   response.writeHead(status, {
     'Content-Type': 'application/problem+json',
     'Content-Length': Buffer.byteLength(body),
@@ -221,6 +237,9 @@ function jsonOf(raw: Buffer, contentType: string | undefined): unknown {
   }
 }
 
+const isEmptyObject = (value: unknown): boolean =>
+  typeof value === 'object' && value !== null && !Array.isArray(value) && Object.keys(value).length === 0;
+
 export async function startJobSocket(options: JobSocketOptions): Promise<JobSocket> {
   const { socketPath, job, registry, forwarder } = options;
   if (Buffer.byteLength(socketPath) > SOCKET_PATH_MAX_BYTES) {
@@ -242,13 +261,15 @@ export async function startJobSocket(options: JobSocketOptions): Promise<JobSock
     pathClass: PathClass,
     status: number,
     reason: ProxyNoticeReason,
+    detail?: string,
   ): Promise<void> => {
     sendProblem(
       response,
       status,
-      // The key agent's refusals carry their own slugs (`verdict-binding`, …), as the console's do.
-      pathClass === 'op' && isSignRefusal(reason) ? reason : `proxy-${reason}`,
+      // An op's refusals carry their own slugs (`verdict-binding`, `push-refused`, …), as the console's do.
+      pathClass === 'op' && (isSignRefusal(reason) || isPushRefusal(reason)) ? reason : `proxy-${reason}`,
       titleOf(status, reason),
+      detail,
     );
     try {
       await options.notice(job.id, { proxy: 'refused', method, pathClass, status, reason });
@@ -271,6 +292,55 @@ export async function startJobSocket(options: JobSocketOptions): Promise<JobSock
     sendProblem(response, 502, 'console-unreachable', 'Bad Gateway');
   };
 
+  /** An op's body, or `null` when it was too large and the answer is already sent. */
+  const opBodyOf = async (
+    request: IncomingMessage,
+    response: ServerResponse,
+    method: string,
+  ): Promise<Buffer | null> => {
+    try {
+      return await readBody(request, SIGN_VERDICT_BODY_MAX_BYTES);
+    } catch (error: unknown) {
+      if (error instanceof BodyTooLarge) {
+        response.setHeader('Connection', 'close');
+        await refuse(response, method, 'op', 413, 'body-too-large');
+        return null;
+      }
+      throw error;
+    }
+  };
+
+  /** `/ops/push` (#1371): "push my branch" and nothing more, so a body that says anything is refused. */
+  const pushOp = async (
+    request: IncomingMessage,
+    response: ServerResponse,
+    method: string,
+  ): Promise<void> => {
+    if (options.pusher === undefined) {
+      sendProblem(response, 501, 'not-yet', 'Not Implemented');
+      return;
+    }
+    const raw = await opBodyOf(request, response, method);
+    if (raw === null) {
+      return;
+    }
+    if (raw.length > 0 && !isEmptyObject(jsonOf(raw, request.headers['content-type']))) {
+      return refuse(response, method, 'op', 422, 'push-invalid', 'a push request takes no members');
+    }
+    const outcome = await options.pusher.push();
+    if (!outcome.ok) {
+      return refuse(response, method, 'op', outcome.status, outcome.reason, outcome.detail);
+    }
+    const pushed = { branch: outcome.branch, sha: outcome.sha };
+    const body = JSON.stringify(pushed);
+    response.writeHead(200, {
+      'Content-Type': 'application/json',
+      'Content-Length': Buffer.byteLength(body),
+    });
+    response.end(body);
+    options.onPushed?.(job.id, pushed);
+  };
+
   /** `/ops/sign-verdict`: never forwarded, never logged; the answer is the signed payload or one refusal slug. */
   const signOp = async (
     request: IncomingMessage,
@@ -278,15 +348,9 @@ export async function startJobSocket(options: JobSocketOptions): Promise<JobSock
     method: string,
     bearer: string,
   ): Promise<void> => {
-    let raw: Buffer;
-    try {
-      raw = await readBody(request, SIGN_VERDICT_BODY_MAX_BYTES);
-    } catch (error: unknown) {
-      if (error instanceof BodyTooLarge) {
-        response.setHeader('Connection', 'close');
-        return refuse(response, method, 'op', 413, 'body-too-large');
-      }
-      throw error;
+    const raw = await opBodyOf(request, response, method);
+    if (raw === null) {
+      return;
     }
     const input = jsonOf(raw, request.headers['content-type']);
     if (input === undefined) {
@@ -369,13 +433,10 @@ export async function startJobSocket(options: JobSocketOptions): Promise<JobSock
     if (route.kind === 'refused') {
       return refuse(response, method, route.pathClass, route.status, route.reason);
     }
-    if (route.kind === 'not-yet') {
-      // `vcs-token` arrives with 3b.
-      sendProblem(response, 501, 'not-yet', 'Not Implemented');
-      return;
-    }
     if (route.kind === 'op') {
-      return signOp(request, response, method, bearer);
+      return route.op === 'push'
+        ? pushOp(request, response, method)
+        : signOp(request, response, method, bearer);
     }
 
     if (route.kind === 'file') {

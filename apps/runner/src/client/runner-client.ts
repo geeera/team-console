@@ -12,6 +12,7 @@ import {
   checkHeartbeatInput,
   isJobDto,
   isJobKind,
+  isJobPushTokenDto,
   isProblemDetails,
   isRunnerCheckClaimResponse,
   isRoleKeyDto,
@@ -28,6 +29,7 @@ import {
   type HeartbeatResponse,
   type JobDto,
   type JobKind,
+  type JobPushTokenDto,
   type JobEventInput,
   type JobEventsResponse,
   type PauseRunnerInput,
@@ -37,6 +39,7 @@ import {
   type RunnerReleaseDto,
   type RunnerScopeDto,
   type RunnerSelfDto,
+  type SettleJobPushTokenInput,
 } from '@shared/contracts';
 import { redactedJsonBody } from './redact';
 import { mintRunnerJwt } from './runner-jwt';
@@ -152,6 +155,12 @@ export type ClaimOutcome =
    */
   | { readonly kind: 'check'; readonly check: RunnerCheckClaimDto }
   | { readonly kind: 'idle'; readonly retryAfterSeconds: number };
+
+/** The console's answer to a push-token request (#1371): a token, or the one it already gave this runner. */
+export type PushTokenAnswer =
+  | { readonly kind: 'token'; readonly grant: JobPushTokenDto }
+  /** The job's live token was issued to this runner: to be settled before another is asked for. */
+  | { readonly kind: 'live'; readonly tokenId: string };
 
 /** A job's request as the proxy forwards it: the path already routed, headers already narrowed, body redacted. */
 export interface ForwardRequest {
@@ -520,6 +529,49 @@ export class RunnerClient {
     const response = await this.send('POST', `/api/v1/runner/jobs/${jobId}/finish`, input);
     if (response.status !== 200) {
       throw await apiErrorOf(response, 'finish');
+    }
+    await response.body?.cancel();
+  }
+
+  /**
+   * Asks for a GitHub token that can push the job's branch once (#1371). Every refusal but a live token of this
+   * runner's own is a `RunnerApiError` with its slug; no error says anything of the answer's body, which can hold the
+   * token.
+   */
+  async pushToken(jobId: string): Promise<PushTokenAnswer> {
+    assertJobId(jobId);
+    const response = await this.send('POST', `/api/v1/runner/jobs/${jobId}/vcs-token`, undefined);
+    if (response.status === 201) {
+      const grant = await jsonOf(response);
+      if (!isJobPushTokenDto(grant)) {
+        throw new RunnerApiError(response.status, null, 'push token: unexpected answer');
+      }
+      return { kind: 'token', grant };
+    }
+    const refusal = response.clone();
+    const error = await apiErrorOf(response, 'push token');
+    if (error.problem === 'vcs-token-live') {
+      const body = await jsonOf(refusal);
+      if (isRecord(body) && isUlid(body['tokenId'])) {
+        return { kind: 'live', tokenId: body['tokenId'] };
+      }
+    }
+    throw error;
+  }
+
+  /** Reports what a push token did (#1371): 201, or 200 for the same report again. */
+  async settlePushToken(jobId: string, tokenId: string, input: SettleJobPushTokenInput): Promise<void> {
+    assertJobId(jobId);
+    if (!isUlid(tokenId)) {
+      throw new TypeError('not a push token id');
+    }
+    const response = await this.send(
+      'POST',
+      `/api/v1/runner/jobs/${jobId}/vcs-token/${tokenId}/settle`,
+      input,
+    );
+    if (response.status !== 200 && response.status !== 201) {
+      throw await apiErrorOf(response, 'push token settle');
     }
     await response.body?.cancel();
   }

@@ -117,6 +117,8 @@ export default defineConfig(async () => {
             MIGRATION_DB_0076: 'migration-steps-0076',
             MIGRATION_DB_0079: 'migration-steps-0079',
             MIGRATION_DB_0050_NO_OWNER: 'migration-steps-0050-no-owner',
+            // #1559: rows written before 0078 rebuilds the notices and the schedules.
+            MIGRATION_DB_0078: 'migration-steps-0078',
           },
           // #1555: the attachments bucket, in memory, instead of the one wrangler.jsonc names for dev.
           r2Buckets: { FILES: 'attachments-test' },

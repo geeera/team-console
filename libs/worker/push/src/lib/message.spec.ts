@@ -11,6 +11,7 @@ import {
   cleanPushText,
   forEnvironment,
   linkNotification,
+  accountStopNotification,
   noticeDigestNotification,
   questionNotification,
   questionPushUrl,
@@ -291,14 +292,38 @@ describe('runnerWidenedNotification (#1085)', () => {
   });
 });
 
+describe('accountStopNotification (#1559)', () => {
+  it.each([
+    ['ru', 'stopped', 'Вся работа остановлена', 'Подробности в консоли.'],
+    ['ru', 'resumed', 'Работа возобновлена', 'Подробности в консоли.'],
+    ['en', 'stopped', 'All work is stopped', 'Details in the console.'],
+    ['en', 'resumed', 'Work is resumed', 'Details in the console.'],
+  ] as const)(
+    'says in %s that work was %s, and nothing about who or what',
+    (language, trigger, title, body) => {
+      expect(accountStopNotification(language, trigger).notification).toMatchObject({
+        title,
+        body,
+        tag: 'account-notice',
+        lang: language,
+        data: {
+          onActionClick: {
+            default: { operation: 'navigateLastFocusedOrOpen', url: ACCOUNT_NOTICE_PUSH_URL },
+          },
+        },
+      });
+    },
+  );
+});
+
 describe('noticeDigestNotification (#793, decision 6a)', () => {
   it.each([
-    [1, '1 уведомление о раннерах'],
-    [2, '2 уведомления о раннерах'],
-    [5, '5 уведомлений о раннерах'],
-    [11, '11 уведомлений о раннерах'],
-    [21, '21 уведомление о раннерах'],
-    [104, '104 уведомления о раннерах'],
+    [1, '1 уведомление'],
+    [2, '2 уведомления'],
+    [5, '5 уведомлений'],
+    [11, '11 уведомлений'],
+    [21, '21 уведомление'],
+    [104, '104 уведомления'],
   ])('counts %i in Russian with the right plural', (count, title) => {
     expect(noticeDigestNotification('ru', count).notification).toMatchObject({
       title,
@@ -312,10 +337,10 @@ describe('noticeDigestNotification (#793, decision 6a)', () => {
   });
 
   it('counts in English and caps the number it names', () => {
-    expect(noticeDigestNotification('en', 1).notification.title).toBe('1 runner notice');
-    expect(noticeDigestNotification('en', 7).notification.title).toBe('7 runner notices');
+    expect(noticeDigestNotification('en', 1).notification.title).toBe('1 notice');
+    expect(noticeDigestNotification('en', 7).notification.title).toBe('7 notices');
     expect(noticeDigestNotification('en', NOTICE_DIGEST_COUNT_MAX + 50).notification.title).toBe(
-      `${String(NOTICE_DIGEST_COUNT_MAX)} runner notices`,
+      `${String(NOTICE_DIGEST_COUNT_MAX)} notices`,
     );
   });
 

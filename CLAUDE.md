@@ -72,7 +72,10 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   token is never cached, stored, logged or audited; `JobPushTokensRepo` is the only writer of `job_push_tokens` and
   `job_push_branches`. It runs only while `ALLOW_JOB_PUSH_TOKENS` is `true` in `wrangler.jsonc` (never `--var`, a
   secret or a dashboard edit) and no `job-push-token` row of `operator_stops` stops it; `accountNotStoppedSql` holds the request and the hand-over
-  (#1559).
+  (#1559). The runner's side: a job asks `/ops/push` with no member and never sees a token; `JobPusher`
+  (`apps/runner/src/jobs/job-pusher.ts`) takes the commits in as data (`git/job-pack.ts`), pushes with config from
+  `git/push-remote.ts` alone, revokes and settles on every path. Whoever starts a job's socket with a pusher calls its
+  `close()` when the job ends.
 - Console-driven orchestration (#1039, ADR 0010, migration 0045): a run is a chain of short `orchestrate` step jobs,
   never one long one; the run lock is `team_state.orchestrate_run_id`, cleared by a hard-cancel Stop. A step mints
   `task` children only through `POST …/jobs/:id/children`, for `TASK_ROLES` (`dev`/`dev-light`/`dev-heavy`) only —
@@ -145,9 +148,9 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   catches up and never lifts a pause. Switching it on under `subscription` needs `acceptUnattendedRisk`, judged inside
   the write. The Team settings save switches off an unconsented schedule when the project moves to `subscription`
   (`SchedulesRepo.accessSourceStatements` in its batch). `GET …/schedule` is the account's; `PUT` is the owner's.
-- Stop everything (#1559, migration 0075, `docs/security/1559-stop-everything.md`; `AccountStopsRepo` the only writer
-  of `account_stops`): `POST /api/v1/accounts/:id/stop` and `…/resume {stopId}` (account owner; 404 until slice 2 is
-  complete, option `accountStop` of `createApiApp`). The stop cancels the account's work under way in one batch and holds
+- Stop everything (#1559, migrations 0075 and 0078, `docs/security/1559-stop-everything.md`; `AccountStopsRepo` the only writer
+  of `account_stops`): `GET`/`POST /api/v1/accounts/:id/stop` and `…/resume {stopId}` (account owner; a member reads only since when; every
+  owner gets an `account.stop` notice of both, migration 0078). The stop cancels the account's work under way in one batch and holds
   the rest; the resume closes exactly the stop named, lifts nothing else and wakes the held runs (`account-resume`). Run
   now, Continue, a routine and a runner check answer 409 `account-stopped` (`accountStopRefusal`). Every statement
   that hands out a job, starts a run, takes a step or looks for stalled runs carries `accountNotStoppedSql`
@@ -337,8 +340,8 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   operator's). Stores in `config/role-key.ts`: the runner key's keychain/file choice (`role-key:<role>:<home>`,
   `keys/role-<role>.key` 0600), memory on `actions-ephemeral`. `JobRegistry` holds each job's `kind`/`role`/`review`
   and its one `SigningKey`; `/ops/sign-verdict` is `proxy/key-agent.ts` (`signVerdict`: the five request members only,
-  the local `verdict-binding`, identity members filled by the runner, `canonicalVerdictPayload`); `vcs-token` stays
-  501. The key, signature and token never reach a log or an event (`{keyAgent: signed, role, roleKeyId}` only).
+  the local `verdict-binding`, identity members filled by the runner, `canonicalVerdictPayload`). The key, signature and
+  token never reach a log or an event (`{keyAgent: signed, role, roleKeyId}` only).
 - Design renderer (#780 S3, threat model `docs/security/780-design-renderer.md`): live design frames render only in
   `apps/design-renderer`, framed by `DesignRendererFrame` (`@console/entities/design`) with static isolation — the
   constant `src` `/design-renderer/`, `sandbox="allow-scripts"` alone, `allow=""`, no referrer; never another iframe

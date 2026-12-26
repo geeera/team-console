@@ -271,7 +271,7 @@ describe('the Cron sweep: notice push digests (#793)', () => {
 
     expect(service.deliveriesTo(ru)).toHaveLength(1);
     expect((service.deliveriesTo(ru)[0]?.payload as PushNotification).notification).toMatchObject({
-      title: '[Local] 2 уведомления о раннерах',
+      title: '[Local] 2 уведомления',
       tag: 'account-notice-digest',
     });
     expect(lines).toContainEqual(

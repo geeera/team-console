@@ -1,0 +1,84 @@
+import { isRepoFullName } from '@shared/contracts';
+import type { FetchLike } from './runner-client';
+
+/**
+ * The two GitHub calls a push token makes besides the push (#1371): where its one repository is now, and its own
+ * revoke. Both carry the token, so neither follows a redirect and no error repeats anything of a request or answer.
+ */
+
+export const GITHUB_API_ORIGIN = 'https://api.github.com';
+const TIMEOUT_MS = 10_000;
+const REVOKE_ATTEMPTS = 3;
+
+export interface PushRepository {
+  readonly fullName: string;
+  readonly defaultBranch: string;
+}
+
+export interface GitHubPushApi {
+  /** The repository with this id, or `null` when GitHub did not answer with it. */
+  repository(id: number, token: string): Promise<PushRepository | null>;
+  /** Whether the token is dead: GitHub took the revoke, or no longer knows the token. */
+  revoke(token: string): Promise<boolean>;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+export function gitHubPushApi(
+  fetchImpl: FetchLike = (url, init) => fetch(url, init),
+  origin: string = GITHUB_API_ORIGIN,
+  retryDelayMs = 500,
+): GitHubPushApi {
+  const call = (method: 'GET' | 'DELETE', path: string, token: string): Promise<Response> =>
+    fetchImpl(`${origin}${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+        'User-Agent': 'team-console-runner',
+      },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  return {
+    async repository(id, token) {
+      let body: unknown;
+      try {
+        const response = await call('GET', `/repositories/${String(id)}`, token);
+        if (response.status !== 200) {
+          await response.body?.cancel();
+          return null;
+        }
+        body = await response.json();
+      } catch {
+        // GitHub unreachable or its answer unreadable: the caller refuses the push, and the reason holds nothing more.
+        return null;
+      }
+      return isRecord(body) &&
+        body['id'] === id &&
+        isRepoFullName(body['full_name']) &&
+        typeof body['default_branch'] === 'string'
+        ? { fullName: body['full_name'], defaultBranch: body['default_branch'] }
+        : null;
+    },
+    async revoke(token) {
+      for (let attempt = 1; attempt <= REVOKE_ATTEMPTS; attempt += 1) {
+        try {
+          const response = await call('DELETE', '/installation/token', token);
+          await response.body?.cancel();
+          if (response.status === 204 || response.status === 401) {
+            return true;
+          }
+        } catch {
+          // Tried again below; what is left after the last attempt is the caller's to report.
+        }
+        if (attempt < REVOKE_ATTEMPTS) {
+          await new Promise((resolve) => setTimeout(resolve, retryDelayMs * attempt));
+        }
+      }
+      return false;
+    },
+  };
+}
