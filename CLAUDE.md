@@ -72,7 +72,10 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   token is never cached, stored, logged or audited; `JobPushTokensRepo` is the only writer of `job_push_tokens` and
   `job_push_branches`. It runs only while `ALLOW_JOB_PUSH_TOKENS` is `true` in `wrangler.jsonc` (never `--var`, a
   secret or a dashboard edit) and no `job-push-token` row of `operator_stops` stops it; `accountNotStoppedSql` holds the request and the hand-over
-  (#1559).
+  (#1559). The runner's side: a job asks `/ops/push` with no member and never sees a token; `JobPusher`
+  (`apps/runner/src/jobs/job-pusher.ts`) takes the commits in as data (`git/job-pack.ts`), pushes with config from
+  `git/push-remote.ts` alone, revokes and settles on every path. Whoever starts a job's socket with a pusher calls its
+  `close()` when the job ends.
 - Console-driven orchestration (#1039, ADR 0010, migration 0045): a run is a chain of short `orchestrate` step jobs,
   never one long one; the run lock is `team_state.orchestrate_run_id`, cleared by a hard-cancel Stop. A step mints
   `task` children only through `POST …/jobs/:id/children`, for `TASK_ROLES` (`dev`/`dev-light`/`dev-heavy`) only —
@@ -326,8 +329,8 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   operator's). Stores in `config/role-key.ts`: the runner key's keychain/file choice (`role-key:<role>:<home>`,
   `keys/role-<role>.key` 0600), memory on `actions-ephemeral`. `JobRegistry` holds each job's `kind`/`role`/`review`
   and its one `SigningKey`; `/ops/sign-verdict` is `proxy/key-agent.ts` (`signVerdict`: the five request members only,
-  the local `verdict-binding`, identity members filled by the runner, `canonicalVerdictPayload`); `vcs-token` stays
-  501. The key, signature and token never reach a log or an event (`{keyAgent: signed, role, roleKeyId}` only).
+  the local `verdict-binding`, identity members filled by the runner, `canonicalVerdictPayload`). The key, signature and
+  token never reach a log or an event (`{keyAgent: signed, role, roleKeyId}` only).
 - Design renderer (#780 S3, threat model `docs/security/780-design-renderer.md`): live design frames render only in
   `apps/design-renderer`, framed by `DesignRendererFrame` (`@console/entities/design`) with static isolation — the
   constant `src` `/design-renderer/`, `sandbox="allow-scripts"` alone, `allow=""`, no referrer; never another iframe
