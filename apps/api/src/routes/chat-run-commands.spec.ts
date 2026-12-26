@@ -748,6 +748,30 @@ describe('what a resume lifted', () => {
     expect(await teamAudits(project.slug, 'team.resumed')).toBe(1);
   });
 
+  it('answers a word `pause-changed` and lifts nothing when the pause changed before the write', async () => {
+    const project = await seedTrackerProject();
+    await seedPause(project.slug, 'owner', new Date(Date.now() - 60_000).toISOString());
+    const later = new Date().toISOString();
+    const original = TeamStateRepo.prototype.resume;
+    vi.spyOn(TeamStateRepo.prototype, 'resume').mockImplementationOnce(async function (
+      this: TeamStateRepo,
+      ...args
+    ) {
+      await seedPause(project.slug, 'system:failure-streak', later);
+      return original.apply(this, args);
+    });
+    try {
+      const body = await sent(await say(project, 'продолжай'));
+      expect(body.commandRefused).toEqual({ kind: 'team.resume', reason: 'pause-changed' });
+      expect(body.action).toBeUndefined();
+    } finally {
+      vi.restoreAllMocks();
+    }
+    expect(await teamOf(project.slug)).toEqual({ paused_at: later, paused_by: 'system:failure-streak' });
+    expect(await teamAudits(project.slug, 'team.resumed')).toBe(0);
+    expect(await actionRows(project.slug)).toEqual([]);
+  });
+
   it('of two pauses sent together, one runs with one receipt and one audit row', async () => {
     const project = await seedTrackerProject();
     const [a, b] = await Promise.all([say(project, 'пауза'), say(project, 'приостанови')]);
