@@ -3,6 +3,7 @@ import {
   JOB_PUSH_PENDING_SECONDS,
   JOB_PUSH_SETTLE_GRACE_SECONDS,
   JOB_PUSH_TOKENS_PER_HOUR,
+  type JobPushOutcome,
 } from '@shared/contracts';
 import type { NewAuditEvent } from '../accounts/audit.repo';
 import { JobPushTokensRepo, type JobPushRequest } from './job-push-tokens.repo';
@@ -496,7 +497,7 @@ describe('the expected head of a later push', () => {
   async function report(
     w: World,
     tokenId: string,
-    outcome: 'pushed' | 'refused' | 'unused',
+    outcome: JobPushOutcome,
     at: string,
     sha: string | null = outcome === 'pushed' ? SHA : null,
   ): Promise<void> {
@@ -506,7 +507,7 @@ describe('the expected head of a later push', () => {
       runnerId: w.runnerId,
       outcome,
       sha,
-      revoked: true,
+      revoked: outcome !== 'unknown',
       now: at,
       audit: audit('job.push-token-settled', w.jobId),
     });
@@ -547,6 +548,28 @@ describe('the expected head of a later push', () => {
       audit('job.push-token-withheld', w.jobId),
     );
     expect(await repo.request(requestOf(w, { now: plus(NOW, 70) }))).toMatchObject({ expectedHead: SHA });
+  });
+
+  it('takes an unknown token as possibly used: the expectation stays, so the remote lease judges the next push', async () => {
+    const w = await world();
+    const first = await issued(w);
+    await report(w, first, 'unknown', plus(NOW, 10));
+    expect(await repo.findToken(first)).toMatchObject({
+      outcome: 'unknown',
+      pushedSha: null,
+      revoked: false,
+    });
+    await report(w, await issued(w, plus(NOW, 20)), 'pushed', plus(NOW, 30));
+    await report(w, await issued(w, plus(NOW, 40)), 'unknown', plus(NOW, 50));
+    expect(await repo.request(requestOf(w, { now: plus(NOW, 60) }))).toMatchObject({ expectedHead: SHA });
+  });
+
+  it('counts an unknown token towards the hourly cap', async () => {
+    const w = await world();
+    for (let n = 0; n < JOB_PUSH_TOKENS_PER_HOUR; n += 1) {
+      await report(w, await issued(w, plus(NOW, n * 20)), 'unknown', plus(NOW, n * 20 + 10));
+    }
+    expect((await repo.request(requestOf(w, { now: plus(NOW, 600) }))).kind).toBe('rate');
   });
 
   it('keeps it too when a push was never reported, so the remote lease refuses the next push', async () => {

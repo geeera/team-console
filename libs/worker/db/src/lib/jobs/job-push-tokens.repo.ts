@@ -13,7 +13,7 @@ import { accountNotStoppedSql } from '../team-config/claim-admission';
 import { RUNNER_STILL_ALLOWS_SQL } from './jobs.repo';
 
 /**
- * Push tokens of `task` jobs (#1371 token slice 1, migration 0076). The only reader and writer of `job_push_branches`
+ * Push tokens of `task` jobs (#1371 token slice 1, migrations 0076 and 0079). The only reader and writer of `job_push_branches`
  * and `job_push_tokens`. No token, hash or part of one is ever passed in: a row records the request, whether a token
  * was handed out, its expiry and its runner's report.
  *
@@ -85,7 +85,7 @@ export type JobPushRequestOutcome =
   | { readonly kind: 'pending'; readonly branch: string; readonly expectedHead: string }
   /**
    * A token of the job is still live (asked for, neither settled nor expired). `tokenId` names it only when it was
-   * issued to this same runner, which holds the job: a hand-over it never received can then be settled `unused`.
+   * issued to this same runner, which holds the job: a hand-over it never received can then be settled `unknown`.
    */
   | { readonly kind: 'live'; readonly until: string; readonly tokenId: string | null }
   /** The job asked for `JOB_PUSH_TOKENS_PER_HOUR` tokens in the last hour; `retryAt` is when the oldest leaves it. */
@@ -197,8 +197,9 @@ const ADMITTED_SQL = `EXISTS (
 
 /**
  * The head the next push of a job expects, over the branch row `b`: the sha of the job's latest settled `pushed` row on
- * its stored branch and repository, else `absent`. Only this job's own reports count. A push whose report never arrived
- * leaves the earlier expectation in place, so GitHub's lease refuses the next push instead of overwriting it.
+ * its stored branch and repository, else `absent`. Only this job's own reports count. A push whose report never arrived,
+ * or whose token was settled `unknown` (possibly used), leaves the earlier expectation in place, so GitHub's lease
+ * refuses the next push instead of overwriting it.
  */
 const EXPECTED_HEAD_SQL = `COALESCE((
     SELECT p.pushed_sha FROM job_push_tokens p

@@ -66,7 +66,7 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   created, the one workflow file, a pull request; never the default branch, never a `PATCH`/`DELETE` of a ref, never a
   merge, nothing from the request. It runs only while `ALLOW_ACTIONS_SETUP_WRITE` is `true` in `wrangler.jsonc` (never
   `--var`, a secret or a dashboard edit) and no `operator_stops` row stops it; no Worker code writes that table.
-- Job push tokens (#1371, ADR 0008 "Amendment (#1371)", migration 0076): `POST /api/v1/runner/jobs/:id/vcs-token`
+- Job push tokens (#1371, ADR 0008 "Amendment (#1371)", migrations 0076 and 0079): `POST /api/v1/runner/jobs/:id/vcs-token`
   and its settle are the runner JWT's only; `apps/api/src/jobs/push-token.ts` is the one caller of the `job-push`
   scoped mint (exactly `contents: write`, one repository id). The branch is the console's, never the request's; the
   token is never cached, stored, logged or audited; `JobPushTokensRepo` is the only writer of `job_push_tokens` and
