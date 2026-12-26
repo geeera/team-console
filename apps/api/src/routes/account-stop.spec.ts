@@ -67,6 +67,7 @@ import {
   send,
   sendAsService,
   slugOf,
+  type SeededProject,
 } from '../testing/tracker-kit';
 import { seedReviewWorld, signedSubmission, submitVerdict } from '../testing/verdict-kit';
 import { ACCOUNT_STOPS_PER_WINDOW } from './account-stop';
@@ -750,6 +751,18 @@ describe('GET /accounts/:id/stop', () => {
     });
   });
 
+  it('names a run whose step asked for jobs that still wait in the queue: it goes on once they end', async () => {
+    const project = await seedTrackerProject();
+    await seedApprovedItem(project);
+    const { runner, stepId, children } = await runningStep(project.slug);
+    expect((await children({ role: 'dev', items: [1] })).status).toBe(201);
+    expect((await finish(runner, stepId, 'children')).status).toBe(200);
+    const stopId = await stopOwnAccount();
+    expect((await own()).preview).toMatchObject({ queuedJobs: 1, runs: [project.slug] });
+    await resumeOwnAccount(stopId);
+    expect(await stepsOf(project.slug), 'its job comes first').toHaveLength(1);
+  });
+
   describe('the messages to the PM', () => {
     const chatJobsOf = async (slug: string) =>
       (
@@ -1003,6 +1016,15 @@ const countOf = async (sql: string, slug: string): Promise<number> =>
 const rowsIn = (table: string, slug: string) => () =>
   countOf(`SELECT COUNT(*) AS n FROM ${table} WHERE project_slug = ?1`, slug);
 
+async function seedApprovedItem(project: SeededProject): Promise<void> {
+  await seedItem(project);
+  await env.DB.prepare(
+    `UPDATE items SET status = 'approved', approved_at = created_at WHERE project_slug = ?1`,
+  )
+    .bind(project.slug)
+    .run();
+}
+
 async function fileLinkWriter(): Promise<Writer> {
   await resetFileCounters();
   const project = await seedTrackerProject();
@@ -1053,12 +1075,7 @@ const WRITERS: Readonly<Record<string, () => Promise<Writer>>> = {
   },
   'a step’s children': async () => {
     const project = await seedTrackerProject();
-    await seedItem(project);
-    await env.DB.prepare(
-      `UPDATE items SET status = 'approved', approved_at = created_at WHERE project_slug = ?1`,
-    )
-      .bind(project.slug)
-      .run();
+    await seedApprovedItem(project);
     const { children } = await runningStep(project.slug);
     return {
       write: () => children({ role: 'dev', items: [1] }),

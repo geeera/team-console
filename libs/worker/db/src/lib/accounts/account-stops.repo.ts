@@ -1,6 +1,7 @@
 import type { JobDispatch, JobKind, TrackerMode } from '@shared/contracts';
 import { CANCEL_SET, cancelledResult } from '../jobs/orchestration.repo';
 import { AUDITED_WRITE_HAPPENED_SQL, auditedWrite, type NewAuditEvent } from './audit.repo';
+import { unansweredSql } from '../chat/chat-messages.repo';
 
 export interface NewAccountStop {
   readonly id: string;
@@ -149,8 +150,7 @@ const UNDER_WAY = `(state IN ('claimed', 'running')
   OR (state = 'queued' AND dispatch = 'actions' AND dispatched_at IS NOT NULL))`;
 
 /** Owner messages of project `p` after the PM's last reply. */
-const UNANSWERED_SQL = `(SELECT COUNT(*) FROM chat_messages m WHERE m.project_slug = p.slug AND m.author_kind = 'owner'
-  AND m.id > COALESCE((SELECT MAX(id) FROM chat_messages WHERE project_slug = p.slug AND author_kind = 'pm'), ''))`;
+const UNANSWERED_SQL = `(SELECT COUNT(*) FROM chat_messages WHERE ${unansweredSql('p.slug')})`;
 
 /** The newest PM turn of project `p`: an older one says nothing about whether its messages get an answer. */
 const NEWEST_CHAT_JOB_SQL = `(SELECT MAX(id) FROM jobs WHERE project_slug = p.slug AND kind = 'chat')`;
