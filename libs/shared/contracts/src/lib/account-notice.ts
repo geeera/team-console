@@ -6,7 +6,7 @@ import { isValidSlug } from './project-slug';
  * are derived at read time (the account's owners who joined before the notice), never stored.
  */
 
-export const ACCOUNT_NOTICE_KINDS = ['runner.scope_serving', 'runner.scope_widened'] as const;
+export const ACCOUNT_NOTICE_KINDS = ['runner.scope_serving', 'runner.scope_widened', 'account.stop'] as const;
 export type AccountNoticeKind = (typeof ACCOUNT_NOTICE_KINDS)[number];
 
 export function isAccountNoticeKind(value: unknown): value is AccountNoticeKind {
@@ -49,14 +49,25 @@ export interface RunnerScopeWidenedPayload {
   readonly projectCount: number;
 }
 
-export type AccountNoticePayload = RunnerScopeServingPayload | RunnerScopeWidenedPayload;
+/** What happened to all work of the account at once (#1559, migration 0078). */
+export const ACCOUNT_STOP_TRIGGERS = ['stopped', 'resumed'] as const;
+export type AccountStopTrigger = (typeof ACCOUNT_STOP_TRIGGERS)[number];
+
+/** The payload of `account.stop`: only which of the two it was. Who pressed stays in the audit row and on the stop. */
+export interface AccountStopNoticePayload {
+  readonly trigger: AccountStopTrigger;
+}
+
+export type AccountNoticePayload =
+  RunnerScopeServingPayload | RunnerScopeWidenedPayload | AccountStopNoticePayload;
 
 /** The schema CHECKs the same bound; `RUNNER_ALLOWED_PROJECTS_MAX`-sized accounts never come near it. */
 export const ACCOUNT_NOTICE_RUNNER_COUNT_MAX = 10_000;
 
 /**
  * `account_notices.dedupe_key`: `created:<slug>` or `subscription:<slug>:<revision>` (architect note "Dedup"), and for
- * #1085 `enrolled:<runner id>` or `rescoped:<runner id>:<epoch ms>`, the runner id lower-cased.
+ * #1085 `enrolled:<runner id>` or `rescoped:<runner id>:<epoch ms>`; for #1559 `stopped:<stop id>` or
+ * `resumed:<stop id>`. Every id is lower-cased.
  */
 export const ACCOUNT_NOTICE_DEDUPE_KEY_MAX_LENGTH = 255;
 const DEDUPE_KEY = /^[a-z0-9][a-z0-9:._-]*$/;
@@ -136,9 +147,21 @@ export function isRunnerScopeWidenedPayload(value: unknown): value is RunnerScop
   );
 }
 
-/** The slugs a notice names, whatever its kind: what the console resolves to project names. */
+/** The fixed shape of `account.stop`: exactly the trigger. */
+export function isAccountStopNoticePayload(value: unknown): value is AccountStopNoticePayload {
+  return (
+    isRecord(value) &&
+    Object.keys(value).length === 1 &&
+    (ACCOUNT_STOP_TRIGGERS as readonly unknown[]).includes(value['trigger'])
+  );
+}
+
+/** The slugs a notice names, whatever its kind: what the console resolves to project names. A stop names none. */
 export function noticeProjectSlugsOf(payload: AccountNoticePayload): readonly string[] {
-  return 'projectSlugs' in payload ? payload.projectSlugs : [payload.projectSlug];
+  if ('projectSlugs' in payload) {
+    return payload.projectSlugs;
+  }
+  return 'projectSlug' in payload ? [payload.projectSlug] : [];
 }
 
 export function isAccountNoticePayload(
@@ -150,6 +173,8 @@ export function isAccountNoticePayload(
       return isRunnerScopeServingPayload(value);
     case 'runner.scope_widened':
       return isRunnerScopeWidenedPayload(value);
+    case 'account.stop':
+      return isAccountStopNoticePayload(value);
   }
 }
 

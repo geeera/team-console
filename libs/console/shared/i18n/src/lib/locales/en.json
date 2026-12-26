@@ -305,12 +305,22 @@
       },
       "rescoped": {
         "title": "A runner was given access to all projects"
+      },
+      "stopped": {
+        "title": "All work is stopped"
+      },
+      "resumed": {
+        "title": "Work is resumed"
       }
     },
     "body": "Project “{{project}}” is now served by runners with access to all of the account's projects: {{n}}. They run under the runner owner's sign-in. If you did not expect this, review the runners.",
     "widened": {
       "body": "It now serves these projects: {{projects}}. It runs under the runner owner's sign-in. If you did not expect this, review the runners.",
       "bodyMore": "It now serves these projects: {{projects}} and {{more}} more. It runs under the runner owner's sign-in. If you did not expect this, review the runners."
+    },
+    "accountStop": {
+      "stopped": "Running jobs were cancelled, and no new ones start until an account owner resumes work. If you did not expect this, ask the other account owners.",
+      "resumed": "Jobs are starting again. The ones cancelled by the stop did not return to the queue. If you did not expect this, ask the other account owners."
     },
     "openRunners": "Open runners",
     "markRead": "Mark as read",
@@ -322,7 +332,7 @@
       "many": "{{n}} notices within a minute",
       "other": "{{n}} notices within a minute"
     },
-    "emptyHint": "Notices about the runners that serve your projects appear here."
+    "emptyHint": "Notices about your projects’ runners and about stopped work appear here."
   },
   "push": {
     "title": "Notifications",
@@ -4777,6 +4787,7 @@
       "no-runner": "no runner was ready",
       "late": "the start time had passed by more than 30 minutes",
       "access-source-hosted": "the subscription can’t be used on this runner",
+      "account-stopped": "all work was stopped",
       "error": "the start failed"
     },
     "day": {

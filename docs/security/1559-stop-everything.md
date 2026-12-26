@@ -22,7 +22,7 @@ must not lift them.
 - `account_stops (id, account_id, stopped_at, stopped_by, resumed_at, resumed_by)`; a partial unique index allows one open
   row per account.
 - `jobs.stop_id` (which stop cancelled it) and `jobs.stop_confirmed_at` (when its runner reported the end).
-- A schedule outcome `account-stopped`.
+- A schedule outcome `account-stopped` (migration 0078).
 
 ## Stop
 
@@ -91,7 +91,8 @@ shown as such, and the month's spend reads "at least".
 | Another account | 404 | 404 | 404 |
 | CI identity, job, runner | refused | refused | refused |
 
-The PM chat gets no action for either. Every owner of the account gets a notice of both. The audit row names the person, or
+The PM chat gets no action for either. Every owner of the account gets a notice of both (`account.stop`, one per stop and
+per resume, under the account's cap of pushes an hour; past it the push waits for the digest, the notice does not). The audit row names the person, or
 the sign-in door when no person is linked, never a substitute. Both routes have their own rate limit.
 
 ## Threats
@@ -104,11 +105,11 @@ the sign-in door when no person is linked, never a substitute. Both routes have 
 | The stop itself fails | nothing is half done (one batch). The console shows "stopped" only after the server says so; on a lost answer it reads the state again, and a retry is safe |
 | A stale tab resumes a newer stop | compare-and-set on `stopId` |
 | Someone in the owner's open session presses resume | accepted by the owner on #1559 (question 3): a notice to every owner and the audit row; a fresh sign-in once the console has one |
-| A step after the batch fails (a notice, a GitHub call) | the stop holds; each such step has its own audit row |
+| A step after the batch fails (a notice, a GitHub call) | the stop holds; a failed notice is logged and a repeated stop writes it |
 
 **What a stop cannot do.** It closes the console to a job at once; the job's process ends when the runner hears of it. It
-does not undo what was already pushed. It does not end claude.ai sessions of projects on the older GitHub tracker. When jobs
-get their own repository tokens (#1567), the stop must revoke those too.
+does not undo what was already pushed. It does not end claude.ai sessions of projects on the older GitHub tracker. No push
+token is issued while work is stopped (ADR 0008); the console never stores one, so ending an issued one is the runner's part (#1567).
 
 ## Slices
 
@@ -120,8 +121,7 @@ get their own repository tokens (#1567), the stop must revoke those too.
 | 4 | Console: the banner and every start button, queue and chat wording | 3 |
 | 5 | GitHub Actions: ask GitHub to cancel the run and show its state | 2 |
 
-The stop route stays switched off (404) until slice 2 is in: an account could not be resumed before that, and no run can be
-woken by the wrong rule.
+The three routes answer since the end of slice 2. The console's button waits for slice 3.
 
 ## Acceptance tests for the server
 

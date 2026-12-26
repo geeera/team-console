@@ -361,7 +361,6 @@ export async function sendAsJob(
     headers?: Record<string, string>;
     bindings?: ApiEnv;
     logSink?: (line: string) => void;
-    accountStop?: boolean;
   } = {},
 ): Promise<Response> {
   const token = await runnerJwt(runner, options.jwt);
@@ -375,7 +374,6 @@ export async function sendAsJob(
     },
     ...(body === undefined ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) }),
     ...(options.logSink === undefined ? {} : { logSink: options.logSink }),
-    ...(options.accountStop === undefined ? {} : { accountStop: options.accountStop }),
   });
 }
 
@@ -412,7 +410,6 @@ export async function sendAsRunner(
     headers?: Record<string, string>;
     bindings?: ApiEnv;
     logSink?: (line: string) => void;
-    accountStop?: boolean;
   } = {},
 ): Promise<Response> {
   const token = await runnerJwt(runner, options.jwt);
@@ -425,7 +422,6 @@ export async function sendAsRunner(
     },
     ...(body === undefined ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) }),
     ...(options.logSink === undefined ? {} : { logSink: options.logSink }),
-    ...(options.accountStop === undefined ? {} : { accountStop: options.accountStop }),
   });
 }
 

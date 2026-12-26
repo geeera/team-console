@@ -22,11 +22,13 @@ import {
   type HeldProjectRecord,
   type StoppedJobDetailRecord,
 } from '@worker/db';
+import { noticeOwnersOfAccountStop } from '@worker/notices';
 import { runContinuesOnResume, wakeAfter } from '@worker/orchestration';
 import { auditActorOf, roleIn } from '../auth/scope';
 import { wakeChatsAfterResume } from '../chat/chat-wake';
 import type { ApiEnv } from '../env';
 import { jsonBody } from '../json-body';
+import { noticeDepsOf, type NoticePushOptions } from '../notices/notice-deps';
 import { SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
 import { ownedAccountOf } from './accounts';
 
@@ -71,7 +73,7 @@ function pressedBy(c: Context): { readonly by: string; readonly actor: AccountSt
   };
 }
 
-async function stopAccount(c: Context): Promise<Response> {
+async function stopAccount(c: Context, push: NoticePushOptions): Promise<Response> {
   const account = await ownedAccountOf(c);
   if (account instanceof Response) {
     return account;
@@ -87,11 +89,18 @@ async function stopAccount(c: Context): Promise<Response> {
     actor,
   );
   c.get('logger').info('account stopped', { stopId: stop.id, opened, cancelled });
+  // Also on a repeat: it writes the notice only if the first press could not.
+  await noticeOwnersOfAccountStop(noticeDepsOf(c, push), {
+    accountId: account.id,
+    stopId: stop.id,
+    trigger: 'stopped',
+    at: stop.stoppedAt,
+  });
   const body: AccountStopDto = { id: stop.id, stoppedAt: stop.stoppedAt, cancelledJobs: cancelled };
   return c.json(body, opened ? 201 : 200);
 }
 
-async function resumeAccount(c: Context): Promise<Response> {
+async function resumeAccount(c: Context, push: NoticePushOptions): Promise<Response> {
   const account = await ownedAccountOf(c);
   if (account instanceof Response) {
     return account;
@@ -139,6 +148,12 @@ async function resumeAccount(c: Context): Promise<Response> {
   }
   const logger = c.get('logger');
   logger.info('account resumed', { stopId: outcome.stop.id });
+  await noticeOwnersOfAccountStop(noticeDepsOf(c, push), {
+    accountId: account.id,
+    stopId: outcome.stop.id,
+    trigger: 'resumed',
+    at,
+  });
   // The resume is committed: a wake never fails it, and a stop pressed again meanwhile holds each step in its own write.
   for (const slug of await new OrchestrationRepo(c.env.DB).runProjectsOfAccount(
     account.id,
@@ -267,16 +282,11 @@ async function readStop(c: Context): Promise<Response> {
 /**
  * `GET` and `POST /api/v1/accounts/:id/stop` and `…/resume {stopId}` (#1559, docs/security/1559-stop-everything.md): an owner of
  * the account cancels all its work under way and holds the rest, reads what became of it, and lifts exactly the stop
- * they saw; a member reads only since when. All three are 404
- * while `enabled` is off, which it stays until slice 2 is complete.
+ * they saw; a member reads only since when. Every owner gets a notice of a stop and of a resume.
  */
-export function createAccountStopRoutes(options: { readonly enabled: boolean }): Hono<WorkerHonoEnv<ApiEnv>> {
-  const whenEnabled =
-    (handler: (c: Context) => Promise<Response>) =>
-    async (c: Context): Promise<Response> =>
-      options.enabled ? handler(c) : problem(c, { type: 'not-found', title: 'Not Found', status: 404 });
+export function createAccountStopRoutes(push: NoticePushOptions): Hono<WorkerHonoEnv<ApiEnv>> {
   return new Hono<WorkerHonoEnv<ApiEnv>>()
-    .get('/:id/stop', whenEnabled(readStop))
-    .post('/:id/stop', writeLimit(SMALL_WRITE_MAX_BYTES), whenEnabled(stopAccount))
-    .post('/:id/resume', writeLimit(SMALL_WRITE_MAX_BYTES), whenEnabled(resumeAccount));
+    .get('/:id/stop', readStop)
+    .post('/:id/stop', writeLimit(SMALL_WRITE_MAX_BYTES), (c) => stopAccount(c, push))
+    .post('/:id/resume', writeLimit(SMALL_WRITE_MAX_BYTES), (c) => resumeAccount(c, push));
 }

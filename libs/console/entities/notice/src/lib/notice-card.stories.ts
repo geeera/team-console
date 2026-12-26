@@ -30,7 +30,9 @@ const meta: Meta<Args> = {
         <tc-notice-card [notice]="notice" [projectNames]="projectNames">
           @if (withActions) {
             <span tc-notice-actions style="display: flex; gap: var(--space-2)">
-              <a tc-button size="sm" href="#">{{ 'notices.openRunners' | transloco }}</a>
+              @if (notice.kind !== 'account.stop') {
+                <a tc-button size="sm" href="#">{{ 'notices.openRunners' | transloco }}</a>
+              }
               @if (notice.readAt === null) {
                 <button tc-button size="sm" type="button" variant="quiet">{{ 'notices.markRead' | transloco }}</button>
               }
@@ -80,4 +82,12 @@ export const UnreadRescopedMany: Story = {
       payload: { trigger: 'rescoped', projectSlugs: ['storify', 'team-console'], projectCount: 14 },
     }),
   },
+};
+/** #1559: an owner stopped all work of the account. */
+export const UnreadWorkStopped: Story = {
+  args: { projectNames: [], notice: notice({ kind: 'account.stop', payload: { trigger: 'stopped' } }) },
+};
+/** #1559: an owner resumed it. */
+export const UnreadWorkResumed: Story = {
+  args: { projectNames: [], notice: notice({ kind: 'account.stop', payload: { trigger: 'resumed' } }) },
 };
