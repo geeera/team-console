@@ -52,7 +52,8 @@ export interface ChatStatusInput {
 
 const STALL_MS = CHAT_QUEUE_STALL_MINUTES * 60_000;
 
-const pauserOf = (pausedBy: string | null): ChatTeamPauser | null =>
+/** Who paused, as the console may say it: the closed list, never a login; `null` while not paused. */
+export const chatTeamPauserOf = (pausedBy: string | null): ChatTeamPauser | null =>
   pausedBy === null
     ? null
     : pausedBy === 'owner' || pausedBy === BUDGET_PAUSER || pausedBy === FAILURE_STREAK_PAUSER
@@ -97,7 +98,7 @@ export function chatStatusOf(input: ChatStatusInput): ChatStatusDto {
     pending: input.pending,
     job: input.lastJob === null ? null : { id: input.lastJob.id, state: input.lastJob.state },
     runnerAvailability: input.runnerAvailability,
-    pausedBy: pauserOf(input.pausedBy),
+    pausedBy: chatTeamPauserOf(input.pausedBy),
     latestMessageId: input.latestMessageId,
   };
 }

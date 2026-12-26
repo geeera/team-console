@@ -1,4 +1,5 @@
 import { isUlid } from './account';
+import { isChatTeamPauser, type ChatTeamPauser } from './chat';
 import { isNullable, isTimestamp } from './guards';
 import { JOB_ITEMS_MAX, isJobDto, type JobDto } from './job';
 import { InputError, checked, isRecord, oneOf, record, type InputCheck } from './tracker/inputs';
@@ -226,6 +227,13 @@ export interface OrchestrationDto {
   readonly children: OrchestrationChildCounts;
   /** Set exactly while `state` is `waiting-owner`. */
   readonly waitReason: OrchestrationWaitReason | null;
+  /**
+   * When the team's pause began (`team_state.paused_at`), `null` while not paused; a chat `team.resume` card binds it.
+   * Absent from a Worker older than #1553 slice 3, as is `pausedBy`.
+   */
+  readonly pausedAt?: string | null;
+  /** Who paused, from a closed list (never a login): set exactly while `pausedAt` is. */
+  readonly pausedBy?: ChatTeamPauser | null;
 }
 
 const isCount = (value: unknown): value is number =>
@@ -255,8 +263,19 @@ export function isOrchestrationDto(value: unknown): value is OrchestrationDto {
     isNullable(value['liveStepId'], isUlid) &&
     isChildCounts(value['children']) &&
     isNullable(value['waitReason'], isOrchestrationWaitReason) &&
-    (value['state'] === 'waiting-owner') === (value['waitReason'] !== null)
+    (value['state'] === 'waiting-owner') === (value['waitReason'] !== null) &&
+    isPauseOf(value)
   );
+}
+
+/** Both pause members absent (an older Worker), both `null`, or both set. */
+function isPauseOf(value: Record<string, unknown>): boolean {
+  const pausedAt = value['pausedAt'];
+  const pausedBy = value['pausedBy'];
+  if (pausedAt === undefined && pausedBy === undefined) {
+    return true;
+  }
+  return (pausedAt === null && pausedBy === null) || (isTimestamp(pausedAt) && isChatTeamPauser(pausedBy));
 }
 
 /**

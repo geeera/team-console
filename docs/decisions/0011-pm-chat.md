@@ -286,7 +286,9 @@ design more strictly, or a condition of the approval adds to it:
   A replayed `clientKey` answers the stored receipt. The receipt is a job-less `chat_actions` row naming the message,
   audited `chat.action-executed` with `via: word` and the matched word, or `chat.action-confirmed {via: card|tap}`
   (a confirming send is now `card`, slice 2a's `word`). Ids and enums only.
-- **A card binds the team as the PM saw it**: `{run}` for start and stop, `{pausedAt}` for pause and resume. A card
+- **A card binds the team as the PM saw it**: `{run}` for start and stop, `{pausedAt}` for pause and resume. The PM
+  reads both from `GET …/orchestration`: `runId`, and `pausedAt` with `pausedBy` (`team_state.paused_at`, and who
+  paused as `ChatStatusDto` names it from `CHAT_TEAM_PAUSERS`; both `null` while not paused). A card
   whose binding no longer holds ends `stale`, and a PM card that could not run now is refused when proposed.
 - **Refusals** answer 409 `chat-command-refused` with `reason` from `CHAT_COMMAND_REFUSALS` (for a word, the send's
   `commandRefused`), worded by the console under the message with what to do next. The order of judging: the start
