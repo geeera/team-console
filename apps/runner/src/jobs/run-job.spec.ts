@@ -445,6 +445,9 @@ describe('runJob for a console run’s step and child (#1039)', () => {
         body: Readonly<Record<string, unknown>>,
       ) => Response;
       readonly heartbeatMs?: number;
+      readonly leaseMs?: number;
+      /** What the backend does once the job's processes are gone. */
+      readonly settle?: IsolationBackend['settle'];
       readonly shutdownAfterMs?: number;
       /** Runs the job on a backend that reports this kind (#1320: `container` only reports). */
       readonly backendKind?: 'container';
@@ -462,6 +465,9 @@ describe('runJob for a console run’s step and child (#1039)', () => {
   ): Promise<Replayed> {
     const { body } = replayOf(name).response;
     const backend = new RecordingBackend(fixture.home);
+    if (options.settle !== undefined) {
+      Object.assign(backend, { settle: options.settle });
+    }
     const leaseHeld = (): Response => json(200, { leaseUntil: new Date(Date.now() + 300_000).toISOString() });
     const fake = fakeConsole((request) => {
       if (request.url.endsWith('/jobs/claim')) {
@@ -527,6 +533,7 @@ describe('runJob for a console run’s step and child (#1039)', () => {
           flushMs: 20,
           launchControls: specLaunchControls(fixture.root),
           ...(options.heartbeatMs === undefined ? {} : { heartbeatMs: options.heartbeatMs }),
+          ...(options.leaseMs === undefined ? {} : { leaseMs: options.leaseMs }),
         },
         claimed.teamConfig,
       ),
@@ -696,6 +703,49 @@ describe('runJob for a console run’s step and child (#1039)', () => {
     await expect(readdir(fixture.root)).resolves.not.toContain('cli-started');
   }, 30_000);
 
+  describe('the end of a job settles its sandbox once, before the finish', () => {
+    it.each<[string, Parameters<typeof replay>[1], string | null]>([
+      ['that finished', {}, null],
+      ['whose launch was refused', { job: { kind: 'no-such-kind' } }, 'kind-unknown'],
+      [
+        'that was cancelled',
+        {
+          job: { items: [SCENARIO.hang] },
+          heartbeat: () => problem(409, 'job-finished'),
+          heartbeatMs: 200,
+        },
+        'lease-lost',
+      ],
+      [
+        'that lost the console',
+        {
+          job: { items: [SCENARIO.hang] },
+          heartbeat: () => problem(503, 'unavailable'),
+          heartbeatMs: 150,
+          leaseMs: 1_500,
+        },
+        'console-unreachable',
+      ],
+    ])(
+      'of a job %s',
+      async (_label, options, reason) => {
+        let settled = 0;
+        const { report, events } = await replay('task', {
+          ...options,
+          settle: async () => {
+            settled += 1;
+            return [{ sweep: 'removed', count: 1 }];
+          },
+        });
+        expect(report.reason).toBe(reason);
+        // Refused before the sandbox was made, a job has nothing to settle.
+        expect(settled).toBe(reason === 'kind-unknown' ? 0 : 1);
+        expect(events.filter((event) => event.payload['sweep'] === 'removed')).toHaveLength(settled);
+      },
+      30_000,
+    );
+  });
+
   describe('a refused heartbeat is the cancel path', () => {
     it.each([
       [401, 'runner-revoked'],
@@ -749,6 +799,66 @@ describe('runJob for a console run’s step and child (#1039)', () => {
       },
       30_000,
     );
+
+    it.each<[string, () => Response]>([
+      ['a 503', () => problem(503, 'unavailable')],
+      [
+        'a network failure',
+        () => {
+          throw new TypeError('fetch failed');
+        },
+      ],
+    ])(
+      '%s on every heartbeat stops the job before its lease runs out',
+      async (_label, heartbeat) => {
+        const { report, backend, finish } = await replay('task', {
+          job: { items: [SCENARIO.hang] },
+          heartbeat,
+          heartbeatMs: 150,
+          leaseMs: 1_500,
+          shutdownAfterMs: 20_000,
+        });
+
+        expect(backend.launches).toHaveLength(1);
+        expect(report).toEqual({ result: 'failed', reason: 'console-unreachable', limit: null });
+        expect(finish.metrics).toMatchObject({ reason: 'console-unreachable', signal: 'SIGTERM' });
+      },
+      30_000,
+    );
+
+    it('a heartbeat accepted now and then keeps the job past many leases', async () => {
+      let beats = 0;
+      const { report, heartbeats } = await replay('task', {
+        job: { items: [SCENARIO.hang] },
+        heartbeat: () => {
+          beats += 1;
+          return beats % 3 === 0
+            ? json(200, { leaseUntil: new Date(Date.now() + 300_000).toISOString() })
+            : problem(503, 'unavailable');
+        },
+        heartbeatMs: 100,
+        leaseMs: 1_500,
+        shutdownAfterMs: 6_000,
+      });
+      expect(heartbeats).toBeGreaterThan(20);
+      expect(report.reason).toBe('runner-shutdown');
+    }, 30_000);
+
+    it('the first failed heartbeat after a long sleep of the host stops the job', async () => {
+      const clock = new FakeClock();
+      const { report } = await replay('task', {
+        job: { items: [SCENARIO.hang] },
+        clock,
+        // The host slept through the lease: its clock went on, the runner's timers did not.
+        heartbeat: () => {
+          clock.at += 15 * 60_000;
+          return problem(503, 'unavailable');
+        },
+        heartbeatMs: 150,
+        shutdownAfterMs: 20_000,
+      });
+      expect(report.reason).toBe('console-unreachable');
+    }, 30_000);
   });
   const argvValue = (argv: readonly string[], name: string): string | undefined =>
     argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined;

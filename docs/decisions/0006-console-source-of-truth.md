@@ -385,7 +385,8 @@ Amendment (#1102, Phase 2-C S1, migration `0055_verdicts`; architect note on #44
   after every job — so nothing a job leaves behind (a hook, a settings file, a detached process) runs under the
   next job's token. Concurrency per runner is `capabilities.max_concurrency` (1 on the Mac until per-slot job
   users exist — same-user processes can read each other's environment).
-  `heartbeat` every 60 s extends the lease (5 min); a lease that lapses marks the job `lost` and requeues it once
+  `heartbeat` every 60 s extends the lease (5 min); a runner whose heartbeats are not accepted for 90 % of the lease
+  stops the job itself (`console-unreachable`, #1559), so it has ended before the console hands it out again; a lease that lapses marks the job `lost` and requeues it once
   (`attempt ≤ 2`); a job `lost` twice is `failed` and the failure streak counts it.
 - **Report.** `events` (batched) and `finish { result: finished|failed, summary, metrics, acted }` pass through
   the runner's redactor before they leave the host and the console's on arrival (`TC_JOB_TOKEN`, `ghs_`,

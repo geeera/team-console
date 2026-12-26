@@ -101,7 +101,7 @@ the sign-in door when no person is linked, never a substitute. Both routes have 
 | --- | --- |
 | A write already in flight when the stop lands | job writes judge the job again inside their batch; a test covers each one |
 | A job claimed, dispatched or exchanged at that moment | the shared term, above |
-| An offline runner | its token is already refused; it ends the job when it reconnects, or at the job's time limit. The page shows it as waiting |
+| An offline runner | its token is already refused; it ends the job when it reconnects, or by itself after about 4.5 minutes without the console (releases before that change: at the job's time limit). The page shows it as waiting |
 | The stop itself fails | nothing is half done (one batch). The console shows "stopped" only after the server says so; on a lost answer it reads the state again, and a retry is safe |
 | A stale tab resumes a newer stop | compare-and-set on `stopId` |
 | Someone in the owner's open session presses resume | accepted by the owner on #1559 (question 3): a notice to every owner and the audit row; a fresh sign-in once the console has one |

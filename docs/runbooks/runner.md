@@ -826,6 +826,9 @@ with a redirect, so a chat job ends without a reply.
   log then says `the console is too old`: update the console first.
 - **A redirected call** reaches the job as 502 `proxy-console-redirected`. If the job's last project call ended so, the
   job fails with `metrics.reason` `console-blocked`, and the chat says what to open.
+- **No answer from the console at all** (network, 429, 5xx): the job goes on while heartbeats fail for up to 90 % of its
+  lease (about 4.5 minutes), then the runner stops it with `metrics.reason` `console-unreachable`. The console gives a job
+  whose lease ran out to another runner, so running on would do the work twice.
 - **The runner check** on Settings › Runners makes one such call without credentials. If it does not reach the console the
   check fails with `host-not-ready`, and the runner's log names what answered.
 
