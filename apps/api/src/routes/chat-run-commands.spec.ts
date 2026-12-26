@@ -685,7 +685,7 @@ describe('what a resume lifted', () => {
       // Named as the chat's own status names it: one mapping of `paused_by`.
       const status = await send('GET', `${P}/${project.slug}/chat/status`);
       expect(read.pausedBy).toBe(((await status.json()) as { pausedBy: unknown }).pausedBy);
-      expect(read.pausedBy).not.toBeNull();
+      expect(read.pausedBy).toBe('owner');
       expect(read.pausedAt).toBe((await teamOf(project.slug)).paused_at);
 
       const card = await proposeResume(turn, project.slug, read.pausedAt ?? null);
