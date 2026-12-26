@@ -4,12 +4,14 @@ import {
   TEAM_CONFIG_SCHEMA,
   jobProjectDoorPathOf,
   type AccountResumeDto,
+  type AccountStopDetailsDto,
   type AccountStopDto,
+  type AccountStopStatusDto,
   type TeamConfigDto,
   type ClaimResponse,
 } from '@shared/contracts';
 import { newUlid } from '@worker/core';
-import { AttachmentsRepo, JobsRepo } from '@worker/db';
+import { AccountStopsRepo, AttachmentsRepo, JobsRepo } from '@worker/db';
 import { resumeAccounts, stopAccount } from '../testing/account-stop-kit';
 import {
   actionsToken,
@@ -22,7 +24,7 @@ import {
   seedActionsProject,
 } from '../testing/actions-oidc-kit';
 import { pngOf, resetFileCounters, uploadFile } from '../testing/attachment-kit';
-import { createBody, seedChatTurn } from '../testing/chat-action-kit';
+import { createBody, seedChatTurn, sendOwnerMessage } from '../testing/chat-action-kit';
 import { seedDesignRevision } from '../testing/design-revision-kit';
 import {
   claim,
@@ -567,6 +569,299 @@ describe('the end of a job the stop cancelled', () => {
     await resumeOwnAccount(stopId);
     expect(await pausedBy(), 'the account’s resume lifts no budget stop').toBe('system:budget');
     expect(await stepsOf(slug)).toHaveLength(1);
+  });
+});
+
+describe('GET /accounts/:id/stop', () => {
+  const read = async (response: Response): Promise<AccountStopStatusDto> => {
+    expect(response.status).toBe(200);
+    return (await response.json()) as AccountStopStatusDto;
+  };
+  const statusOf = (user: SessionUser, accountId = user.account.id): Promise<Response> =>
+    sendAsSession(user, 'GET', pathOf(accountId), undefined, ON);
+  const own = async (): Promise<AccountStopDetailsDto> => {
+    const { details } = await read(await send('GET', pathOf(OWNER_ACCOUNT_ID), undefined, ON));
+    if (details === null) {
+      throw new Error('the owner’s account has no stop to read');
+    }
+    return details;
+  };
+
+  beforeEach(async () => {
+    // The preview names every active project of the owner's account: only the case's own stay.
+    await env.DB.prepare(`UPDATE projects SET archived_at = ?1 WHERE archived_at IS NULL`)
+      .bind(new Date().toISOString())
+      .run();
+  });
+
+  it('is 404 until it is switched on, and says nothing of an account never stopped', async () => {
+    const owner = await seedSessionUser('owner');
+    expect((await sendAsSession(owner, 'GET', pathOf(owner.account.id))).status).toBe(404);
+    expect(await read(await statusOf(owner))).toEqual({ stoppedAt: null, details: null });
+  });
+
+  it('tells a member only since when, and another account, a job, a runner and the service nothing', async () => {
+    const [owner, stranger] = [await seedSessionUser('owner'), await seedSessionUser('owner')];
+    expect((await press(owner)).status).toBe(201);
+    const userId = await seedUser('member');
+    await seedMembership(owner.account.id, userId, 'member');
+    const member = { userId, cookie: await seedSession(userId), account: owner.account };
+    expect(await read(await statusOf(member))).toEqual({ stoppedAt: expect.any(String), details: null });
+    expect((await statusOf(stranger, owner.account.id)).status).toBe(404);
+
+    const { slug } = await seedTrackerProject();
+    const { runner, jobToken } = await seedClaimedJob(slug);
+    const path = pathOf(OWNER_ACCOUNT_ID);
+    expect((await sendAsService('GET', path, undefined, ON)).status).toBe(404);
+    expect([401, 403, 404]).toContain((await sendAsJob(runner, jobToken, 'GET', path, undefined, ON)).status);
+    expect([401, 403, 404]).toContain((await sendAsRunner(runner, 'GET', path, undefined, ON)).status);
+  });
+
+  it('names the person who pressed by their name only, to them and to a co-owner', async () => {
+    const [owner, second] = [await seedSessionUser('owner'), await seedSessionUser('owner')];
+    await seedMembership(owner.account.id, second.userId, 'owner');
+    await env.DB.prepare(`UPDATE users SET display_name = 'Sam' WHERE id = ?1`).bind(owner.userId).run();
+    await press(owner);
+    const mine = await (await statusOf(owner)).text();
+    expect((JSON.parse(mine) as AccountStopStatusDto).details?.stoppedBy).toEqual({ you: true, name: 'Sam' });
+    expect(mine).not.toContain(owner.userId);
+    const theirs = await read(await statusOf(second, owner.account.id));
+    expect(theirs.details?.stoppedBy).toEqual({ you: false, name: 'Sam' });
+  });
+
+  it('shows each cancelled job as far as the console knows: waiting, then ended by its runner’s report', async () => {
+    const { slug } = await seedTrackerProject();
+    const { runner, stepId } = await runningStep(slug);
+    const stopId = await stopOwnAccount();
+    const waiting = await own();
+    expect(waiting).toMatchObject({ id: stopId, jobCount: 1, resumedAt: null, resumedBy: null });
+    expect(waiting.jobs).toEqual([
+      {
+        id: stepId,
+        projectSlug: slug,
+        kind: 'orchestrate',
+        role: 'orchestrator',
+        items: [],
+        state: 'waiting',
+        runner: { id: runner.id, name: expect.any(String), lastSeenAt: expect.any(String) },
+        deadlineAt: expect.any(String),
+        endedAt: null,
+        costUsd: null,
+        actionsRunUrl: null,
+      },
+    ]);
+    expect(Date.parse(waiting.jobs[0]?.deadlineAt ?? '')).toBeGreaterThan(Date.now());
+    await sendAsRunner(runner, 'POST', `/api/v1/runner/jobs/${stepId}/finish`, {
+      result: 'failed',
+      summary: 'stopped',
+      metrics: { total_cost_usd: 0.4 },
+    });
+    expect((await own()).jobs[0]).toMatchObject({
+      state: 'ended',
+      endedAt: expect.any(String),
+      costUsd: 0.4,
+    });
+  });
+
+  it('counts a job no computer had taken apart, and links a GitHub run the console cannot see', async () => {
+    const issuer = await createTestIssuer();
+    const [running, requested] = [await seedActionsProject(), await seedActionsProject()];
+    const startedId = await seedActionsJob(running);
+    const requestedId = await seedActionsJob(requested);
+    const token = await actionsToken(issuer, runClaimsOf(running, dispatchedRunOf(startedId)));
+    const exchanged = await postExchange((await exchangeBodyOf(token, startedId)).body, issuer.bindings);
+    expect(exchanged.status).toBe(200);
+    await stopOwnAccount();
+    const { jobs } = await own();
+    expect(jobs).toHaveLength(2);
+    expect(jobs.find((job) => job.id === startedId)).toMatchObject({
+      state: 'actions',
+      actionsRunUrl: `https://github.com/${running.repo}/actions/runs/${String(dispatchedRunOf(startedId))}`,
+    });
+    expect(jobs.find((job) => job.id === requestedId)).toMatchObject({
+      state: 'not-started',
+      runner: null,
+      deadlineAt: null,
+    });
+  });
+
+  it('previews exactly what a resume starts and leaves, and drops the preview once resumed', async () => {
+    const stoppedRun = await seedTrackerProject();
+    await runningStep(stoppedRun.slug);
+    const waiting = await seedTrackerProject();
+    await finishedStep(waiting.slug, 'owner');
+    const queued = await seedTrackerProject();
+    await enqueueJob(queued.slug, { kind: 'digest' });
+    const paused = await seedTrackerProject();
+    await enqueueJob(paused.slug, { kind: 'digest' });
+    expect((await send('POST', `${P}/${paused.slug}/team/pause`, {})).status).toBe(201);
+    const stopId = await stopOwnAccount();
+    expect((await own()).preview).toEqual({
+      queuedJobs: 1,
+      runs: [stoppedRun.slug],
+      pmMessages: 0,
+      pausedProjects: [paused.slug],
+      budgetStoppedProjects: [],
+      switchedOffSchedules: [],
+    });
+    await resumeOwnAccount(stopId);
+    expect(await stepsOf(stoppedRun.slug)).toHaveLength(2);
+    expect(await stepsOf(waiting.slug)).toHaveLength(1);
+    const status = await read(await send('GET', pathOf(OWNER_ACCOUNT_ID), undefined, ON));
+    expect(status.stoppedAt).toBeNull();
+    expect(status.details).toMatchObject({
+      id: stopId,
+      resumedAt: expect.any(String),
+      resumedBy: { you: true, name: null },
+      preview: null,
+      jobCount: 1,
+    });
+  });
+
+  describe('the messages to the PM', () => {
+    const chatJobsOf = async (slug: string) =>
+      (
+        await env.DB.prepare(
+          `SELECT id, state, requested_by FROM jobs WHERE project_slug = ?1 AND kind = 'chat' ORDER BY id`,
+        )
+          .bind(slug)
+          .all<{ id: string; state: string; requested_by: string }>()
+      ).results;
+    const promised = async (): Promise<number | undefined> => (await own()).preview?.pmMessages;
+
+    it('counts those of a PM turn the stop cut off, and the resume starts that turn anew', async () => {
+      const project = await seedTrackerProject();
+      const { slug } = project;
+      const turn = await seedChatTurn(project, 'What is left?');
+      const stopId = await stopOwnAccount();
+      expect(await promised()).toBe(1);
+      await resumeOwnAccount(stopId);
+      const [cut, next, ...more] = await chatJobsOf(slug);
+      expect(cut).toMatchObject({ id: turn.jobId, state: 'cancelled' });
+      expect(next).toMatchObject({ state: 'queued', requested_by: 'system:chat' });
+      expect(more).toEqual([]);
+      const details = await env.DB.prepare(
+        `SELECT details FROM audit_events WHERE kind = 'chat.woken' AND target = ?1`,
+      )
+        .bind(next?.id ?? '')
+        .first<string>('details');
+      expect(JSON.parse(details ?? '{}')).toEqual({
+        slug,
+        job: next?.id,
+        after: turn.jobId,
+        cause: 'account-resume',
+      });
+    });
+
+    it('counts one sent while work was stopped, whose turn waits in the queue, and adds no second turn', async () => {
+      const project = await seedTrackerProject();
+      await seedChatTurn(project, 'What is left?');
+      const stopId = await stopOwnAccount();
+      expect((await sendOwnerMessage(project, 'And the release?')).status).toBe(201);
+      expect(await promised()).toBe(2);
+      await resumeOwnAccount(stopId);
+      expect((await chatJobsOf(project.slug)).map((job) => job.state)).toEqual(['cancelled', 'queued']);
+    });
+
+    it('leaves out those of a turn that failed before the stop, which waits for the owner’s Retry', async () => {
+      const project = await seedTrackerProject();
+      const turn = await seedChatTurn(project, 'What is left?');
+      const failed = { result: 'failed', summary: 'crashed', metrics: {} };
+      const path = `/api/v1/runner/jobs/${turn.jobId}/finish`;
+      expect((await sendAsRunner(turn.runner, 'POST', path, failed)).status).toBe(200);
+      const stopId = await stopOwnAccount();
+      expect(await promised()).toBe(0);
+      await resumeOwnAccount(stopId);
+      expect((await chatJobsOf(project.slug)).map((job) => job.state)).toEqual(['failed']);
+    });
+
+    it('starts no turn when the one cut off had answered everything', async () => {
+      const project = await seedTrackerProject();
+      const turn = await seedChatTurn(project, 'What is left?');
+      const reply = { body: 'Two items.', clientKey: `${turn.jobId}:1` };
+      const path = `${P}/${project.slug}/chat/replies`;
+      expect((await sendAsJob(turn.runner, turn.jobToken, 'POST', path, reply)).status).toBe(201);
+      const stopId = await stopOwnAccount();
+      expect(await promised()).toBe(0);
+      await resumeOwnAccount(stopId);
+      expect(await chatJobsOf(project.slug)).toHaveLength(1);
+    });
+
+    it('leaves out those of a paused project, whose turn stays held by its pause', async () => {
+      const project = await seedTrackerProject();
+      await seedChatTurn(project, 'What is left?');
+      expect((await send('POST', `${P}/${project.slug}/team/pause`, {})).status).toBe(201);
+      await stopOwnAccount();
+      expect(await promised()).toBe(0);
+    });
+
+    it('never fails the resume when the turn cannot be started', async () => {
+      const project = await seedTrackerProject();
+      await seedChatTurn(project, 'What is left?');
+      const stopId = await stopOwnAccount();
+      const enqueue = vi.spyOn(JobsRepo.prototype, 'enqueue').mockRejectedValue(new Error('D1 is down'));
+      await resumeOwnAccount(stopId);
+      expect(enqueue).toHaveBeenCalledOnce();
+      expect(await openStops(OWNER_ACCOUNT_ID)).toBe(0);
+    });
+  });
+
+  it('previews a budget stop apart from a pause, and a schedule that is switched off', async () => {
+    const [spent, off, on] = [
+      await seedTrackerProject(),
+      await seedTrackerProject(),
+      await seedTrackerProject(),
+    ];
+    const at = new Date().toISOString();
+    await enqueueJob(spent.slug, { kind: 'digest' });
+    await env.DB.prepare(
+      `INSERT INTO team_state (project_slug, paused_at, paused_by, updated_at) VALUES (?1, ?2, 'system:budget', ?2)
+       ON CONFLICT (project_slug) DO UPDATE SET paused_at = excluded.paused_at, paused_by = excluded.paused_by`,
+    )
+      .bind(spent.slug, at)
+      .run();
+    for (const [slug, enabled] of [
+      [off.slug, 0],
+      [on.slug, 1],
+    ] as const) {
+      await env.DB.prepare(
+        `INSERT INTO schedules (project_slug, account_id, enabled, timezone, entries, updated_at, updated_by)
+         VALUES (?1, ?2, ?3, 'UTC', '[{"days":[1],"time":"09:00"}]', ?4, 'owner')`,
+      )
+        .bind(slug, OWNER_ACCOUNT_ID, enabled, at)
+        .run();
+    }
+    await stopOwnAccount();
+    expect((await own()).preview).toEqual({
+      queuedJobs: 0,
+      runs: [],
+      pmMessages: 0,
+      pausedProjects: [],
+      budgetStoppedProjects: [spent.slug],
+      switchedOffSchedules: [off.slug],
+    });
+  });
+
+  it('lists at most as many jobs as asked for and still counts them all', async () => {
+    const [first, second] = [await seedTrackerProject(), await seedTrackerProject()];
+    await runningStep(first.slug);
+    await runningStep(second.slug);
+    const stopId = await stopOwnAccount();
+    const { count, jobs } = await new AccountStopsRepo(env.DB).jobsOf(OWNER_ACCOUNT_ID, stopId, 1);
+    expect({ count, listed: jobs.length }).toEqual({ count: 2, listed: 1 });
+  });
+
+  it('names a claude.ai session it cannot stop, one started just as the stop landed included', async () => {
+    const { slug } = await seedTrackerProject();
+    await stopOwnAccount();
+    expect((await own()).outside).toEqual([]);
+    const at = new Date().toISOString();
+    await env.DB.prepare(
+      `INSERT INTO slot_requests (slug, slot, requested_at, state, session_id) VALUES (?1, 'dev', ?2, 'fired', NULL)`,
+    )
+      .bind(slug, at)
+      .run();
+    expect((await own()).outside).toEqual([{ projectSlug: slug, startedAt: at }]);
   });
 });
 

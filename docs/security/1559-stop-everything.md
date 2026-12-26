@@ -72,10 +72,15 @@ shown as such, and the month's spend reads "at least".
   `account-stopped` is its own step outcome, never a failure.
 - The resume of a project's own pause follows the same rule from slice 2: a run waiting for the owner's answer keeps waiting
   and goes on once the owner answers. Today that resume makes the run take a step anyway (ADR 0010 is amended).
-- Cancelled jobs do not return to the queue.
+- Cancelled jobs do not return to the queue. A PM turn the stop cut off while messages waited gets a new `chat` job
+  instead, requested by `system:chat` and audited `chat.woken` with the cause `account-resume`. A turn that failed before
+  the stop still waits for the owner's Retry, so its messages are neither promised nor answered by the resume.
 - A step the stop cancelled still counts towards the run's 20 steps, a safety limit: a run stopped on its last step ends
   there and is started again by the owner.
 - `GET /api/v1/accounts/:id/stop` lists beforehand what will start: queued jobs, runs, waiting PM messages.
+  A run is judged as the resume's own wake judges it. The same read lists each cancelled job with what is known of it, and
+  the projects whose claude.ai sessions the console cannot stop, with the newest one it started: one started just as the
+  stop landed shows there too.
 
 ## Rights
 
