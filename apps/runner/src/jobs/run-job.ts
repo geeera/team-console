@@ -13,7 +13,13 @@ import {
   type JobWatchDto,
 } from '@shared/contracts';
 import { redactSecrets } from '@shared/redaction';
-import type { ExitStatus, IsolationBackend, RunningJob, Sandbox } from '../backends/backend';
+import {
+  BackendError,
+  type ExitStatus,
+  type IsolationBackend,
+  type RunningJob,
+  type Sandbox,
+} from '../backends/backend';
 import { jobSocketPathOf } from '../backends/sandbox';
 import { detectOutcome, type LimitReason } from '../budget/detect';
 import type { RunnerPause } from '../budget/state';
@@ -31,6 +37,8 @@ import { jobCredentialOf, type CredentialConfig } from '../env/credential';
 import { scopeOfConfig, type RunnerScope } from './runner-scope';
 import { DEFAULT_TOOLCHAIN_PATH, buildJobEnv } from '../env/env-builder';
 import { jobGitEnvOf, runnerGitEnv, withReadToken } from '../git/git';
+import { bundleArgsOf } from '../git/job-pack';
+import { assertPatchedGit } from '../git/patched-git';
 import { assertPluginAtLeast, chatActDecisionOf, type PluginCheckInput } from '../git/plugin-version';
 import { cloneForJob, syncMirror, vendorPluginSource } from '../git/workspace';
 import { JobLimits, limitResetOf, shapeLoggerOnce, signInOf } from '../limits/limits-state';
@@ -40,6 +48,7 @@ import { startJobSocket, type JobSocket, type ProxyForwarder } from '../proxy/so
 import { assertCliFloor } from './claude-version';
 import { EventQueue } from './event-queue';
 import { JobEnd } from './job-end';
+import { JobPusher, type JobPusherDeps } from './job-pusher';
 import { runnerLaunchControls, type LaunchControls } from './launch-controls';
 import { LeaseFence } from './lease-fence';
 import { LaunchRefusal } from './refusal';
@@ -107,6 +116,11 @@ export interface JobRunDeps {
    * Without it `/ops/sign-verdict` refuses every request (503 `role-key-unavailable`).
    */
   readonly reviewSigning?: { readonly keyring: RoleKeyring; readonly audience: string };
+  /**
+   * The runner's push of a `task` job's branch (#1371), on the `user` backend only. Without it, and for every other job,
+   * `/ops/push` answers 501.
+   */
+  readonly pushing?: Pick<JobPusherDeps, 'console' | 'github' | 'gitOrigin'>;
   /** What the launch is judged against (#1567); the runner's own when absent. */
   readonly launchControls?: LaunchControls;
   readonly heartbeatMs?: number;
@@ -143,6 +157,8 @@ export interface JobReport {
 
 const HEARTBEAT_MS = 60_000;
 const FLUSH_MS = 2_000;
+/** A token request still in flight (30 s), then three tries to revoke what it brought (10 s each), and the report. */
+const PUSH_END_MS = 75_000;
 
 const clip = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 
@@ -335,6 +351,11 @@ export async function runJob(
       );
     }
     await readySigning(job, upstream, deps, events);
+    const runnerGit = runnerGitEnv(deps.sourceEnv);
+    const pushing = job.kind === 'task' && backend.kind === 'user' ? deps.pushing : undefined;
+    if (pushing !== undefined) {
+      await assertPatchedGit(runnerGit);
+    }
     const credential = await jobCredentialOf(deps.home, config.credential, config.backend, deps.sourceEnv);
     await assertManagedSettings();
     const prepared = await backend.prepare({ jobId: job.id, projectSlug: job.projectSlug });
@@ -369,7 +390,6 @@ export async function runJob(
       passthrough: config.env?.passthrough ?? [],
       source: deps.sourceEnv,
     });
-    const runnerGit = runnerGitEnv(deps.sourceEnv);
     const gitEnvs = {
       jobGit: backend.jobGit,
       dirMode: backend.sharedDirMode,
@@ -413,6 +433,26 @@ export async function runJob(
       events.push({ level: 'warn', kind: 'notice', payload: { passthrough: passedThrough } });
     }
     const projectCalls = watchProjectCalls(client);
+    let pusher: JobPusher | undefined;
+    if (pushing !== undefined) {
+      const connected = new JobPusher({
+        ...pushing,
+        home: deps.home,
+        job,
+        isolation: backend.kind,
+        mirror,
+        upstreamRepo: githubRepoOfUpstream(upstream),
+        bundle: () => bundleOfClone(backend, prepared, gitEnvs.job),
+        sourceEnv: deps.sourceEnv,
+        onError: reportError,
+      });
+      pusher = connected;
+      end.add('closing the push', () => connected.close(), PUSH_END_MS);
+      // A stop does not wait for the job's processes to die: the token is revoked at once.
+      stopping.signal.addEventListener('abort', () => {
+        connected.close().catch(reportError);
+      });
+    }
     socket = await startJobSocket({
       socketPath,
       job: { id: job.id, projectSlug: job.projectSlug },
@@ -428,6 +468,10 @@ export async function runJob(
           : { audience: deps.reviewSigning.audience, now: deps.now },
       onSigned: (_jobId, signed) => {
         events.push({ level: 'info', kind: 'notice', payload: { keyAgent: 'signed', ...signed } });
+      },
+      pusher,
+      onPushed: (_jobId, pushed) => {
+        events.push({ level: 'info', kind: 'notice', payload: { push: 'pushed', ...pushed } });
       },
       onError: reportError,
     });
@@ -588,6 +632,23 @@ function watchProjectCalls(client: ProxyForwarder): {
       forwardForRunnerJob: (request) => client.forwardForRunnerJob(request),
     },
   };
+}
+
+/** The job's user writes its clone's new commits to a pipe; the runner itself runs no git in the clone. */
+async function bundleOfClone(
+  backend: IsolationBackend,
+  sandbox: Sandbox,
+  env: Readonly<Record<string, string>>,
+): ReturnType<JobPusherDeps['bundle']> {
+  if (backend.launchCheck === undefined) {
+    throw new BackendError(`the ${backend.kind} backend cannot hand over a job's commits`);
+  }
+  return await backend.launchCheck(sandbox, {
+    command: 'git',
+    argv: bundleArgsOf(sandbox.clone),
+    env,
+    cwd: '/',
+  });
 }
 
 /** The CLI can exit 0 after telling nobody it could not answer, so the finish says it instead. */

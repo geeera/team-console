@@ -113,6 +113,8 @@ function serviceEntries(files: ServiceFiles, umask: number): string[] {
   ];
 }
 
+const STOP_TIMEOUT_SECONDS = 180;
+
 /**
  * The `user` backend's LaunchDaemon: the runner as `_tcrunner`, umask 027 so the mirror it fetches is readable by
  * the job group and by no one else.
@@ -120,6 +122,8 @@ function serviceEntries(files: ServiceFiles, umask: number): string[] {
 export function launchDaemonPlist(files: ServiceFiles): string {
   return plist([
     ...serviceEntries(files, 0o027),
+    // Between SIGTERM and SIGKILL: a stopped runner still ends its job, and revoking a push token alone may take 75 s.
+    `<key>ExitTimeOut</key><integer>${String(STOP_TIMEOUT_SECONDS)}</integer>`,
     `<key>UserName</key><string>${RUNNER_USER}</string>`,
     `<key>GroupName</key><string>${JOB_USER}</string>`,
   ]);

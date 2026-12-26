@@ -14,6 +14,7 @@ import type { RunnerConfig } from '../config/config';
 import { accessSourcesOf } from '../env/credential';
 import { JobRegistry } from '../proxy/job-registry';
 import { DECLARED_CHECKS, runCheck, type CheckConsole, type CheckRunDeps } from './run-check';
+import { sweepPushLeftovers } from './job-pusher';
 import { runJob, type JobConsole, type JobReport, type JobRunDeps } from './run-job';
 import { scopeOfClaim, scopeOfConfig, scopeOfSelf, type RunnerScope } from './runner-scope';
 
@@ -51,6 +52,8 @@ export interface LoopDeps {
   readonly beforeClaim?: () => Promise<boolean>;
   /** The role keys of `review` jobs (#1104); the CLI opens them on the home's key store. */
   readonly reviewSigning?: JobRunDeps['reviewSigning'];
+  /** The runner's push for `task` jobs (#1371); without it `/ops/push` answers 501. */
+  readonly pushing?: JobRunDeps['pushing'];
   /** A runner check's clock and time limit; specs only. */
   readonly checkTiming?: Pick<CheckRunDeps, 'clock' | 'armTimeout'>;
   /** What a job's launch is judged against (#1567); the runner's own when absent. */
@@ -158,6 +161,7 @@ export async function runLoop(mode: 'once' | 'loop', deps: LoopDeps): Promise<Lo
   const log = redactedLogOf(deps);
   const registry = new JobRegistry();
   let state = await loadRunnerState(deps.home);
+  await sweepPushLeftovers(deps.home);
   let scope = await startingScope(deps, log);
   const claimInput: ClaimRunnerInput = {
     accessSources: accessSourcesOf(deps.config.credential),
@@ -236,6 +240,7 @@ export async function runLoop(mode: 'once' | 'loop', deps: LoopDeps): Promise<Lo
         leaseMs: claim.leaseSeconds * 1000,
         scope,
         ...(deps.reviewSigning === undefined ? {} : { reviewSigning: deps.reviewSigning }),
+        ...(deps.pushing === undefined ? {} : { pushing: deps.pushing }),
         ...(deps.launchControls === undefined ? {} : { launchControls: deps.launchControls }),
         announcePause: async (limitPause) => {
           mirrored = await mirrorPause(deps, limitPause, mirrored);
