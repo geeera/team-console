@@ -140,11 +140,14 @@ test('a reply is plain prose at 68 characters, nine links become five rows and �
   await expect(reply.locator('h3')).toHaveText('Что изменилось за день');
   await expect
     .poll(
-      async () => {
-        const { y } = await boxOf(reply);
-        return y >= 0 && y < 200;
-      },
-      { message: 'the reply starts near the top of the window, its first line in view' },
+      () =>
+        // Hit-tested, not just inside the window: on the phone the sticky top bar could cover the first line.
+        reply.locator('time').evaluate((element) => {
+          const { left, top, width, height } = element.getBoundingClientRect();
+          const hit = document.elementFromPoint(left + width / 2, top + height / 2);
+          return top < 200 && hit !== null && element.contains(hit);
+        }),
+      { message: 'the reply starts near the top of the window, its first line in view and uncovered' },
     )
     .toBe(true);
   const viewport = page.viewportSize();

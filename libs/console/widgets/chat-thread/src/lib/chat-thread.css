@@ -70,6 +70,8 @@
 
 .thread__row {
   display: block;
+  /* #1643: where a long reply's first line stands on open: under the phone's top bar, a breath below it. */
+  scroll-margin-top: calc(var(--top-bar-cover, 0px) + var(--jump-margin));
 }
 
 .thread__end {

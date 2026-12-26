@@ -351,11 +351,15 @@ export class ChatThread {
       scroller === scroller.ownerDocument.documentElement
         ? 0
         : scroller.getBoundingClientRect().top;
+    const composer = this.composerBox()?.nativeElement;
     const opening: ThreadOpening = {
       newestIsReply,
       rowTop: newest.getBoundingClientRect().top - scrollerTop + scroller.scrollTop,
       rowHeight: newest.offsetHeight,
       viewportHeight: scroller.clientHeight,
+      clearTop: pixelsOf(getComputedStyle(newest).scrollMarginTop),
+      coveredBottom:
+        composer === undefined ? 0 : composer.offsetHeight + pixelsOf(getComputedStyle(composer).bottom),
       scrollHeight: scroller.scrollHeight,
     };
     if (!opensAtFirstLine(opening)) {
@@ -387,6 +391,12 @@ export class ChatThread {
 
 function viewOf(send: PendingSend): ChatMessageView {
   return { id: send.clientKey, authorKind: 'owner', body: send.body, createdAt: send.startedAt };
+}
+
+/** A computed length in pixels; 0 for `auto` or a layout that computes none (a spec). */
+function pixelsOf(length: string): number {
+  const pixels = Number.parseFloat(length);
+  return Number.isFinite(pixels) ? pixels : 0;
 }
 
 /** The key of the last row: a pending send after every stored message, else the newest message's id. */
