@@ -1,10 +1,8 @@
 import {
   emptyPersistedState,
   isPersistedStateV1,
-  DEFAULT_SKIN,
   DEFAULT_TEAM_VIEW,
   isQuickTaskDraft,
-  isSkin,
   isTeamView,
   parsePersistedState,
   PersistedStateV1,
@@ -131,29 +129,22 @@ describe('scrollKeyOf', () => {
   });
 });
 
-describe('skin (#1179)', () => {
-  it('defaults to «Пульт» (#1253) and stores no skin until one is chosen', () => {
-    expect(DEFAULT_SKIN).toBe('pult');
-    expect(emptyPersistedState().skin).toBeUndefined();
-  });
+// #1649: the console has one look; the per-device `skin` of #1179 is a retired key. Whatever a device still holds
+// there — the old looks, a value the console never knew — is dropped on read and the rest of the state is kept.
+describe('a stored skin (#1649)', () => {
+  it.each<[string, unknown]>([
+    ['the classic look', 'classic'],
+    ['«Пульт»', 'pult'],
+    ['a value the console never knew', 'neon'],
+    ['a wrong type', 1],
+  ])('is ignored (%s) and its key removed, the rest of the state kept', (_name, skin) => {
+    const stored = { ...valid, skin, teamView: 'steps' };
 
-  it('knows exactly the two looks', () => {
-    expect(isSkin('classic')).toBe(true);
-    expect(isSkin('pult')).toBe(true);
-    expect(isSkin('paper')).toBe(false);
-    expect(isSkin(undefined)).toBe(false);
-  });
+    expect(isPersistedStateV1(stored)).toBe(true);
+    const state = parsePersistedState(JSON.stringify(stored));
 
-  it('accepts a state with a skin or without one, and refuses an unknown skin', () => {
-    expect(isPersistedStateV1({ ...valid, skin: 'pult' })).toBe(true);
-    expect(isPersistedStateV1({ ...valid, skin: 'classic' })).toBe(true);
-    expect(isPersistedStateV1(valid)).toBe(true);
-    expect(isPersistedStateV1({ ...valid, skin: 'neon' })).toBe(false);
-    expect(isPersistedStateV1({ ...valid, skin: 1 })).toBe(false);
-  });
-
-  it('starts fresh when the stored skin is not one of the two', () => {
-    expect(parsePersistedState(JSON.stringify({ ...valid, skin: 'neon' }))).toEqual(emptyPersistedState());
+    expect(state).toEqual({ ...valid, teamView: 'steps' });
+    expect(state).not.toHaveProperty('skin');
   });
 });
 

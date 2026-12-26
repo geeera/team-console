@@ -26,8 +26,6 @@ const darkTheme = { globals: { theme: 'dark' } } satisfies Partial<StoryObj>;
 const phoneViewport = {
   globals: { viewport: { value: 'iphone', isRotated: false } },
 } satisfies Partial<StoryObj>;
-const pultDay = { globals: { skin: 'pult', theme: 'light' } } satisfies Partial<StoryObj>;
-const pultNight = { globals: { skin: 'pult', theme: 'dark' } } satisfies Partial<StoryObj>;
 
 const meta: Meta<Args> = {
   title: 'Widgets/Decision entry',
@@ -96,5 +94,4 @@ export const RoleUnknown: Story = { args: { viewer: 'unknown' } };
 export const EditedAfter: Story = { args: { entry: EDITED_DECISION } };
 export const Dark: Story = { ...darkTheme };
 export const Phone: Story = { ...phoneViewport };
-export const PultDay: Story = { ...pultDay };
-export const PultNightPhone: Story = { globals: { ...pultNight.globals, ...phoneViewport.globals } };
+export const DarkPhone: Story = { globals: { ...darkTheme.globals, ...phoneViewport.globals } };

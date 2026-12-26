@@ -17,7 +17,6 @@ import {
   memoryPersistedStateStorage,
   PERSISTED_STATE_STORAGE,
   PersistedStateStore,
-  type Skin,
 } from '@console/shared/persisted-state';
 import { Sheet } from '@console/shared/ui';
 import { deviceTimezoneOf } from '@console/shared/utils';
@@ -97,10 +96,7 @@ describe('OverviewPage', () => {
   let http: HttpTestingController;
   let sheet: { open: ReturnType<typeof vi.fn>; hasOpen: () => boolean };
 
-  async function render(
-    list: ProjectDto[],
-    { phone = false, skin = 'pult' }: { phone?: boolean; skin?: Skin } = {},
-  ) {
+  async function render(list: ProjectDto[], { phone = false }: { phone?: boolean } = {}) {
     sheet = { open: vi.fn(() => ({ closed: NEVER })), hasOpen: () => false };
     await TestBed.configureTestingModule({
       imports: [OverviewPage],
@@ -123,7 +119,6 @@ describe('OverviewPage', () => {
     const ready = TestBed.inject(ProjectsStore).ready();
     http.expectOne(PROJECTS_URL).flush(list);
     await ready;
-    TestBed.inject(PersistedStateStore).setSkin(skin);
     const fixture = TestBed.createComponent(OverviewPage);
     await fixture.whenStable();
     return { root: fixture.nativeElement as HTMLElement, fixture };
@@ -246,7 +241,7 @@ describe('OverviewPage', () => {
   const heroFigure = (root: HTMLElement, id: string): string | undefined =>
     root.querySelector(`[data-testid="${id}"] dd`)?.textContent?.trim();
 
-  it('sums the «Пульт» hero from the one overview read: at work, waiting, merged (#1182, #1257, #1299)', async () => {
+  it('sums the hero from the one overview read: at work, waiting, merged (#1182, #1257, #1299)', async () => {
     const { root, fixture } = await render([projectDto('alpha'), projectDto('quiet'), projectDto('broken')]);
     await answer(fixture, {
       projects: [alpha, quietOne, broken],
@@ -255,7 +250,6 @@ describe('OverviewPage', () => {
     });
 
     const hero = root.querySelector('[data-testid="overview-hero"]') as HTMLElement;
-    expect(hero.classList).toContain('tc-pult-only');
     const label = (id: string) => hero.querySelector(`[data-testid="${id}"] dt`)?.textContent?.trim();
     expect(heroFigure(hero, 'hero-running')).toBe('1');
     expect(heroFigure(hero, 'hero-waiting')).toBe('2');
@@ -328,8 +322,8 @@ describe('OverviewPage', () => {
   describe('the hero to a screen reader (#1299)', () => {
     let announce: ReturnType<typeof vi.spyOn>;
 
-    async function renderAnnounced(skin: Skin = 'pult') {
-      const rendered = await render([projectDto('alpha'), projectDto('quiet')], { skin });
+    async function renderAnnounced() {
+      const rendered = await render([projectDto('alpha'), projectDto('quiet')]);
       announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce').mockResolvedValue(undefined);
       return rendered;
     }
@@ -374,16 +368,6 @@ describe('OverviewPage', () => {
       await answer(fixture, { ...body, merged: { today: 3, month: 18 } });
       expect(announce).toHaveBeenCalledTimes(2);
       expect(announce).toHaveBeenLastCalledWith(expect.stringContaining('влито сегодня 3'), 'polite');
-    });
-
-    it('says nothing under Paper Desk, which has no hero', async () => {
-      const { fixture } = await renderAnnounced('classic');
-      await answer(fixture, {
-        projects: [alpha, quietOne],
-        merged: { today: 2, month: 17 },
-        checkedAt: '2026-10-01T12:00:00Z',
-      });
-      expect(announce).not.toHaveBeenCalled();
     });
   });
 

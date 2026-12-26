@@ -26,7 +26,7 @@ import {
 
 // #1323 slice 2b: the option card on the real `tc-question-card` + `tc-answer-question`, every state of the UX spec
 // §2, §3 and §6 (the design's «Design / 1323 Owner decisions» prototype, now shipped). Phone and Mac come from the
-// viewport (the kit Sheet is a bottom sheet under 520 px, a dialog above), theme, skin and language from the toolbar.
+// viewport (the kit Sheet is a bottom sheet under 520 px, a dialog above), theme and language from the toolbar.
 // The answer endpoint is scripted per story; nothing is sent.
 
 type Scene =

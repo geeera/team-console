@@ -72,7 +72,7 @@ a.questions__attention-row:hover [tc-banner-text] {
   list-style: none;
 }
 
-/* The verb slot holds the «Пульт» seal beside the status chip; without the skin it is the chip alone, as before. */
+/* The verb slot holds the ink seal beside the status chip. */
 .questions__receipt-verb {
   display: contents;
 }

@@ -28,9 +28,7 @@ import { GATE_ROLE_GLYPH, GATE_ROLE_ORDER, type GateAnswer } from './gate.model'
           >
             <div class="tc-gate-block__verdict-head">
               <span class="tc-gate-block__role"
-                ><tc-team-glyph class="tc-pult-only" size="sm" hued [name]="glyph[row.role]" />{{
-                  row.role
-                }}</span
+                ><tc-team-glyph size="sm" hued [name]="glyph[row.role]" />{{ row.role }}</span
               >
               @if (row.verdict; as verdict) {
                 <tc-chip

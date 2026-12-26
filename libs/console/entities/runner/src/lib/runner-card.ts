@@ -78,7 +78,7 @@ let nextCardId = 0;
           <p tc-status-card-meta class="runner-card__chips">
             <tc-chip class="runner-card__presence" [tone]="tone()" data-testid="runner-presence">
               @if (presence() === 'online') {
-                <tc-live-dot class="tc-pult-only" tone="success" data-testid="runner-live" />
+                <tc-live-dot tone="success" data-testid="runner-live" />
               }
               {{ 'runners.presence.' + presenceKey() | transloco }}</tc-chip
             >
@@ -224,14 +224,14 @@ let nextCardId = 0;
       display: none;
     }
 
-    /* «Пульт» (#1183): a runner that went away is drawn dashed, its presence in warning ink. Paper Desk keeps it plain. */
-    :host-context([data-skin='pult']) .runner-card--offline {
+    /* #1183: a runner that went away is drawn dashed, its presence in warning ink. */
+    .runner-card--offline {
       border-style: dashed;
       border-color: var(--warning-text);
     }
 
-    :host-context([data-skin='pult']) .runner-card--offline [tc-status-card-mark],
-    :host-context([data-skin='pult']) .runner-card--offline .runner-card__presence {
+    .runner-card--offline [tc-status-card-mark],
+    .runner-card--offline .runner-card__presence {
       color: var(--warning-text);
     }
   `,

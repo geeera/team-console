@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, signal } f
 import { TranslocoService } from '@console/shared/i18n';
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
-import { darkTheme, phoneViewport, pultDay, pultNight, reducedMotion } from '../../../.storybook/stories';
+import { darkTheme, phoneViewport, reducedMotion } from '../../../.storybook/stories';
 import { Icon } from '../icon/icon';
 import type { MenuSpec } from '../menu/menu';
 import { ToggleChip, ToggleChipGroup } from './toggle-chip';
@@ -111,8 +111,6 @@ export const MenuFilterActive: Story = { args: { initialProject: 'team-console' 
 /** #107: a chip that cannot be used now keeps its place and says why. */
 export const OffWithReason: Story = { args: { off: true } };
 export const Dark: Story = { ...darkTheme, args: { initialProject: 'team-console' } };
-export const PultDay: Story = { ...pultDay, args: { initialProject: 'team-console' } };
-export const PultNight: Story = { ...pultNight, args: { initialProject: 'team-console' } };
 /** On the phone the menu is a bottom sheet and every chip is 44 px high. */
 export const Phone: Story = { ...phoneViewport };
 export const ReducedMotion: Story = { ...reducedMotion };

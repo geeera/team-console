@@ -34,7 +34,7 @@ const meta: Meta<Args> = {
 export default meta;
 
 export const Known: Story = {};
-export const KnownNight: Story = { globals: { skin: 'pult', theme: 'dark' } };
+export const KnownDark: Story = { globals: { theme: 'dark' } };
 export const Warning: Story = {
   args: {
     runner: subscriptionRunnerFixture(NOW, {

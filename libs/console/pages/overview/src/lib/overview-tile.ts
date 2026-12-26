@@ -58,7 +58,7 @@ const KNOWN_PROBLEMS: ReadonlySet<string> = new Set([
  * notifications are snoozed says so under the rest with the struck bell (#222). Controls projected as
  * `[tc-tile-actions]` sit inside the card, outside the link (a link holds no button): on the footer line, which keeps
  * their width free (#1145 X8), or on a row of their own when the tile ends with a problem or a snooze line.
- * Under «Пульт» (#1182) the name has the project's hue dot and the team state its glyph; Paper Desk shows neither.
+ * The name carries the project's hue dot and the team state its glyph (#1182).
  * The project name and the sprint title are interpolated only, never bound as HTML.
  */
 @Component({
@@ -68,15 +68,10 @@ const KNOWN_PROBLEMS: ReadonlySet<string> = new Set([
     @let row = project();
     <a class="ov" [routerLink]="boardUrl()" data-testid="overview-row" [attr.data-project]="row.slug">
       <span class="ov__top" [style.--ov-hue]="hueColor()">
-        <span
-          class="ov__hue tc-pult-only"
-          aria-hidden="true"
-          data-testid="hue"
-          [attr.data-hue]="hue()"
-        ></span>
+        <span class="ov__hue" aria-hidden="true" data-testid="hue" [attr.data-hue]="hue()"></span>
         <span class="ov__name">{{ row.name }}</span>
         @if (row.kind === 'read') {
-          <tc-team-glyph class="ov__glyph tc-pult-only" name="orchestrator" size="sm" />
+          <tc-team-glyph class="ov__glyph" name="orchestrator" size="sm" />
           <!-- #1423 S9a (UX audit B4): the status chips stand together in the header; «В работе» gives way to the
                setup a project still needs, while a paused or failing team still says so beside it. -->
           @if (!(row.setup && team() === 'running')) {

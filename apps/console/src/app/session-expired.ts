@@ -12,10 +12,10 @@ import { Button, StateBlock } from '@console/shared/ui';
 
 /**
  * What the app shows instead of its screens once Cloudflare Access wants a new login (#284): every API call would
- * fail, so the screens' own "something went wrong" states would only mislead. One button, a full-page sign-in.
- * Under «Пульт» (#1182) it is a centred panel on the plain page; Paper Desk keeps the plain block. The panel is
- * drawn from the skin's surface tokens, not the Monitor: this screen is eager (once Access has expired, lazy chunks
- * fail to load), and the Monitor would sit in the initial bundle for this one screen (#1260).
+ * fail, so the screens' own "something went wrong" states would only mislead. One button, a full-page sign-in, as a
+ * centred panel on the plain page (#1182). The panel is drawn from the surface tokens, not the Monitor: this screen
+ * is eager (once Access has expired, lazy chunks fail to load), and the Monitor would sit in the initial bundle for
+ * this one screen (#1260).
  */
 @Component({
   selector: 'tc-session-expired',
@@ -53,12 +53,9 @@ import { Button, StateBlock } from '@console/shared/ui';
       padding: var(--space-4);
     }
 
+    /* A solid surface, so the text sits on a colour axe can measure (#146). */
     .tc-session-expired__panel {
       max-inline-size: 100%;
-    }
-
-    /* A solid surface, so the text sits on a colour axe can measure (#146). */
-    :host-context([data-skin='pult']) .tc-session-expired__panel {
       padding: var(--space-5) var(--space-6);
       border: var(--border-w) solid var(--border-strong);
       border-radius: var(--r-surface);
@@ -68,7 +65,7 @@ import { Button, StateBlock } from '@console/shared/ui';
 
     /* --bp-phone-max */
     @media (max-width: 519.98px) {
-      :host-context([data-skin='pult']) .tc-session-expired__panel {
+      .tc-session-expired__panel {
         padding: var(--space-4);
       }
     }

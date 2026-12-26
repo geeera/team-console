@@ -64,9 +64,9 @@
             <tc-push-settings-card (installGuideRequested)="openInstallGuide()" />
           </section>
 
-          <!-- Two short device preferences side by side where they fit (#1531), one under the other on a phone. -->
-          <div class="tc-grid tc-grid--tile" data-testid="look-row">
-            <!-- #1423 V8: seven languages are a Select; a segmented control holds four values at most. -->
+          <!-- #1423 V8: seven languages are a Select; a segmented control holds four values at most. A short field
+               keeps a tile's width (#1531) now that the choice of look is gone (#1649). -->
+          <div class="tc-grid tc-grid--tile">
             <tc-field [optionalHint]="false" [label]="'settings.languageChoose' | transloco">
               <tc-select
                 data-testid="interface-language"
@@ -75,7 +75,6 @@
                 (valueChange)="choose($event)"
               />
             </tc-field>
-            <tc-skin-setting data-testid="skin-section" describedBy="settings-device-lead" />
           </div>
         </div>
       </tc-split-section>

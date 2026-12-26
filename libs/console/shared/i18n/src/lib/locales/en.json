@@ -1483,11 +1483,6 @@
       "console": "Console upkeep"
     },
     "languageChoose": "Choose a language",
-    "skin": {
-      "choose": "Choose the console's look",
-      "classic": "Classic",
-      "pult": "Pult"
-    },
     "breadcrumb": "Breadcrumb",
     "gh": {
       "title": "GitHub",
@@ -2632,8 +2627,7 @@
       "lineMeta": "The developer is writing tests for #412",
       "open": "Open",
       "pageTitle": "All projects",
-      "pageNote": "The page is plain in both looks. The monitor is the dark screen in both.",
-      "plainNote": "A plain monitor: only its words in the Classic look, a dark line in the Pult look."
+      "pageNote": "The page is plain. The monitor is the dark screen in both themes."
     },
     "numberInput": {
       "sessions": "Sessions while busy",

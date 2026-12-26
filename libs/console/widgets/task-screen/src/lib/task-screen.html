@@ -167,13 +167,7 @@
       </div>
       <div tc-ledger-row [label]="'item.assignee' | transloco">
         @if (assignee(); as assignee) {
-        <tc-team-glyph
-          class="tc-pult-only"
-          size="sm"
-          hued
-          data-testid="task-assignee-glyph"
-          [name]="glyphOf(assignee.role)"
-        />
+        <tc-team-glyph size="sm" hued data-testid="task-assignee-glyph" [name]="glyphOf(assignee.role)" />
         <span data-testid="task-assignee">{{ 'teamConfig.role.name.' + assignee.role | transloco }}</span>
         <small class="tc-task-screen__small" data-testid="task-assignee-when"
           >{{ (assignee.isWorking ? 'item.assigneeNow' : 'item.assigneeLast') | transloco }}</small

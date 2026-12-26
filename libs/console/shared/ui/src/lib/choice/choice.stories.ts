@@ -1,7 +1,7 @@
 import { TranslocoPipe } from '@console/shared/i18n';
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
-import { darkTheme, phoneViewport, pultDay, pultNight, reducedMotion } from '../../../.storybook/stories';
+import { darkTheme, phoneViewport, reducedMotion } from '../../../.storybook/stories';
 import { Chip } from '../chip/chip';
 import { Choice, ChoiceGroup } from './choice';
 
@@ -55,8 +55,6 @@ export const LegendUnderHeading: Story = {
 };
 export const Disabled: Story = { render: () => ({ template: both(true) }) };
 export const Dark: Story = { ...darkTheme, render: () => ({ template: both(false) }) };
-export const PultDay: Story = { ...pultDay, render: () => ({ template: both(false) }) };
-export const PultNight: Story = { ...pultNight, render: () => ({ template: both(false) }) };
 export const Phone: Story = { ...phoneViewport, render: () => ({ template: both(false) }) };
 export const ReducedMotion: Story = { ...reducedMotion, render: () => ({ template: both(false) }) };
 
@@ -108,11 +106,6 @@ export const GlyphStatesDark: Story = {
   render: () => ({ template: glyphStates }),
   play: markIndeterminate,
 };
-export const GlyphStatesPultNight: Story = {
-  ...pultNight,
-  render: () => ({ template: glyphStates }),
-  play: markIndeterminate,
-};
 
 /** #107: an option unavailable with its reason — focusable, read with the reason, never checked, readable (AA). */
 const offWithReason = `
@@ -140,4 +133,9 @@ export const OffWithReasonDark: Story = {
   ...darkTheme,
   decorators: [withChip],
   render: () => ({ template: offWithReason }),
+};
+export const GlyphStatesDark: Story = {
+  ...darkTheme,
+  render: () => ({ template: glyphStates }),
+  play: markIndeterminate,
 };

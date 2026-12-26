@@ -1483,11 +1483,6 @@
       "console": "Wartung der Konsole"
     },
     "languageChoose": "Sprache wählen",
-    "skin": {
-      "choose": "Darstellung der Konsole wählen",
-      "classic": "Klassisch",
-      "pult": "Pult"
-    },
     "breadcrumb": "Pfad",
     "gh": {
       "title": "GitHub",
@@ -2632,8 +2627,7 @@
       "lineMeta": "Der Entwickler schreibt Tests für #412",
       "open": "Öffnen",
       "pageTitle": "Alle Projekte",
-      "pageNote": "Die Seite ist in beiden Ansichten eine ruhige Fläche. Der Monitor ist in beiden Ansichten der dunkle Bildschirm.",
-      "plainNote": "Ein schlichter Monitor: in „Klassisch“ nur der Text, in „Pult“ eine dunkle Zeile."
+      "pageNote": "Die Seite ist eine ruhige Fläche. Der Monitor ist in beiden Farbschemata der dunkle Bildschirm."
     },
     "numberInput": {
       "sessions": "Sitzungen bei Auslastung",

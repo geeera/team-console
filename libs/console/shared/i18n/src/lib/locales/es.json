@@ -1483,11 +1483,6 @@
       "console": "Mantenimiento de la consola"
     },
     "languageChoose": "Elija un idioma",
-    "skin": {
-      "choose": "Elija el aspecto de la consola",
-      "classic": "Clásico",
-      "pult": "Pult"
-    },
     "breadcrumb": "Ruta",
     "gh": {
       "title": "GitHub",
@@ -2632,8 +2627,7 @@
       "lineMeta": "El desarrollador está escribiendo pruebas para #412",
       "open": "Abrir",
       "pageTitle": "Todos los proyectos",
-      "pageNote": "La página es lisa en ambas vistas. El monitor es la pantalla oscura en ambas.",
-      "plainNote": "Un monitor sencillo: solo el texto en la vista Clásica, una línea oscura en la vista Pult."
+      "pageNote": "La página es lisa. El monitor es la pantalla oscura en ambos temas."
     },
     "numberInput": {
       "sessions": "Sesiones mientras está ocupado",

@@ -146,7 +146,6 @@ export class OverviewPage {
   /** A reload keeps the rows on screen; only the action shows it is busy. */
   protected readonly reloading = signal(false);
   private loadToken = 0;
-  private readonly isPult = computed(() => this.persisted.skin() === 'pult');
   /** «влито сегодня» and «за 30 дней» (#1257): the overview read's own summary (#1299), no read of their own. */
   private readonly merged = computed(() => {
     const state = this.state();
@@ -377,9 +376,6 @@ export class OverviewPage {
    * would not hear them: they are said once through the shared live announcer, politely, and again only when changed.
    */
   private announceHero(): void {
-    if (!this.isPult()) {
-      return;
-    }
     const unknown = this.transloco.translate('overview.hero.unknown');
     const { running, waiting } = this.pulse();
     const text = this.transloco.translate('overview.hero.announce', {

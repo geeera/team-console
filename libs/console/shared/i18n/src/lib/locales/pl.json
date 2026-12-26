@@ -1483,11 +1483,6 @@
       "console": "Utrzymanie konsoli"
     },
     "languageChoose": "Wybierz język",
-    "skin": {
-      "choose": "Wybierz wygląd konsoli",
-      "classic": "Klasyczny",
-      "pult": "Pult"
-    },
     "breadcrumb": "Ścieżka",
     "gh": {
       "title": "GitHub",
@@ -2632,8 +2627,7 @@
       "lineMeta": "Programista pisze testy do #412",
       "open": "Otwórz",
       "pageTitle": "Wszystkie projekty",
-      "pageNote": "Strona w obu widokach jest gładka. Monitor to ciemny ekran w obu widokach.",
-      "plainNote": "Prosty monitor: w widoku Klasycznym sam tekst, w widoku Pult ciemny wiersz."
+      "pageNote": "Strona jest gładka. Monitor to ciemny ekran w obu motywach."
     },
     "numberInput": {
       "sessions": "Sesje przy obciążeniu",

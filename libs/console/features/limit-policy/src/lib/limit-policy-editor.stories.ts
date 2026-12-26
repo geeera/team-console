@@ -58,5 +58,5 @@ const meta: Meta = {
 export default meta;
 
 export const Default: StoryObj = {};
-export const Night: StoryObj = { globals: { skin: 'pult', theme: 'dark' } };
+export const Dark: StoryObj = { globals: { theme: 'dark' } };
 export const Phone: StoryObj = { globals: { viewport: { value: 'iphone', isRotated: false } } };

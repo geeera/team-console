@@ -18,7 +18,6 @@ import { ADD_PROJECT_URL, projectSetupRouteOf, ProjectsStore } from '@console/en
 import { GitHubConnectionCard } from '@console/features/connect-github';
 import { InstallSettings } from '@console/features/install-app';
 import { FOCUS_APP_SETTINGS_STATE, PushSettingsCard } from '@console/features/push-subscribe';
-import { SkinSetting } from '@console/features/skin-setting';
 import {
   CONSOLE_LANGS,
   ConsoleLanguage,
@@ -66,7 +65,6 @@ export type SettingsGroupKey = 'connections' | 'device' | 'projects';
     NgTemplateOutlet,
     PushSettingsCard,
     Select,
-    SkinSetting,
     SplitSection,
     SrOnlyWithTopBar,
     StateBlock,

@@ -28,7 +28,7 @@
     @for (row of requirements(); track row.role) {
     <li class="tc-gate-block__row" [class.tc-gate-block__row--muted]="!row.required">
       <span class="tc-gate-block__role"
-        ><tc-team-glyph class="tc-pult-only" size="sm" hued [name]="glyph[row.role]" />{{ row.role }}</span
+        ><tc-team-glyph size="sm" hued [name]="glyph[row.role]" />{{ row.role }}</span
       >
       <span>
         {{ (row.required ? 'gate.required' : 'gate.notRequired') | transloco }}

@@ -1,7 +1,7 @@
 import { TranslocoPipe } from '@console/shared/i18n';
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
-import { darkTheme, phoneViewport, pultDay, pultNight } from '../../.storybook/stories';
+import { darkTheme, phoneViewport } from '../../.storybook/stories';
 import { Card } from './card/card';
 
 /**
@@ -110,5 +110,3 @@ export const FitSingle: Story = {
 export const Dark: Story = { ...darkTheme };
 /** The phone: the frame is the viewport less the gutters; every grid is one track. */
 export const Phone: Story = { ...phoneViewport };
-export const PultDay: Story = { ...pultDay };
-export const PultNight: Story = { ...pultNight };

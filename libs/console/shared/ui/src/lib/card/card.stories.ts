@@ -1,7 +1,7 @@
 import { TranslocoPipe } from '@console/shared/i18n';
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
-import { darkTheme, phoneViewport, pultDay, pultNight, reducedMotion } from '../../../.storybook/stories';
+import { darkTheme, phoneViewport, reducedMotion } from '../../../.storybook/stories';
 import { Button } from '../button/button';
 import { Chip } from '../chip/chip';
 import { LiveDot } from '../live-dot/live-dot';
@@ -99,10 +99,6 @@ export const SealedReducedMotion: Story = { ...reducedMotion, render: sealedRend
 export const SealedPhone: Story = { ...phoneViewport, render: sealedRender };
 export const Phone: Story = { ...phoneViewport, args: { stamp: null } };
 
-/** The radius a surface reads, --r-surface (#1181): --r-lg on paper, the crisper --r-md under «Пульт». */
-export const PultDay: Story = { ...pultDay, args: { stamp: 'positive' } };
-export const PultNight: Story = { ...pultNight, args: { stamp: 'positive' } };
-
 /**
  * #1181: running work — the accent edge and a soft glow beside an idle card. The words and the live dot carry the state;
  * the glow only decorates it.
@@ -128,11 +124,9 @@ const live = `
 const liveRender = () => ({ template: live });
 export const Live: Story = { render: liveRender };
 export const LiveDark: Story = { ...darkTheme, render: liveRender };
-export const LivePultDay: Story = { ...pultDay, render: liveRender };
-export const LivePultNight: Story = { ...pultNight, render: liveRender };
-/** The glow is static and simply appears; the live dot stops pulsing. */
+export const LivePhone: Story = { ...phoneViewport, render: liveRender };
+/** The live edge simply appears; the live dot stops pulsing. */
 export const LiveReducedMotion: Story = {
-  globals: { ...pultNight.globals, ...reducedMotion.globals },
+  globals: { ...darkTheme.globals, ...reducedMotion.globals },
   render: liveRender,
 };
-export const LivePhone: Story = { ...phoneViewport, render: liveRender };

@@ -1,7 +1,7 @@
 import { TranslocoPipe } from '@console/shared/i18n';
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
-import { darkTheme, phoneViewport, pultDay, pultNight } from '../../.storybook/stories';
+import { darkTheme, phoneViewport } from '../../.storybook/stories';
 
 /**
  * #1145 T3: the type roles, each a `font` shorthand that pairs a size with its line height. Components use
@@ -34,5 +34,3 @@ type Story = StoryObj;
 export const Roles: Story = {};
 export const Dark: Story = { ...darkTheme };
 export const Phone: Story = { ...phoneViewport };
-export const PultDay: Story = { ...pultDay };
-export const PultNight: Story = { ...pultNight };

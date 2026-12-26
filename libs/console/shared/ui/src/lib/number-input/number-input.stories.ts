@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { TranslocoPipe } from '@console/shared/i18n';
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
-import { darkTheme, phoneViewport, pultDay, pultNight, reducedMotion } from '../../../.storybook/stories';
+import { darkTheme, phoneViewport, reducedMotion } from '../../../.storybook/stories';
 import { Field } from '../field/field';
 import { NumberInput, type NumberInputProblem } from './number-input';
 
@@ -137,7 +137,5 @@ export const Invalid: Story = {
   },
 };
 export const Dark: Story = { ...darkTheme, args: { steppers: true } };
-export const PultDay: Story = { ...pultDay, args: { steppers: true } };
-export const PultNight: Story = { ...pultNight, args: { steppers: true } };
 export const Phone: Story = { ...phoneViewport, args: { steppers: true } };
 export const ReducedMotion: Story = { ...reducedMotion, args: { steppers: true } };

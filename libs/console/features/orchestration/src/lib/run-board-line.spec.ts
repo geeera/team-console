@@ -24,12 +24,11 @@ describe('RunBoardLine (#1036, #1182)', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('is a plain monitor with the team glyph only «Пульт» draws, linking to the run view', async () => {
+  it('is a one-line monitor with the team glyph, linking to the run view', async () => {
     const root = await render(null);
     const line = root.querySelector('[data-testid="run-board-line"]') as HTMLElement;
-    expect(line.classList).toContain('tc-monitor--plain');
-    expect(line.classList).not.toContain('tc-night');
-    expect(line.querySelector('tc-team-glyph')?.classList).toContain('tc-pult-only');
+    expect(line.classList).toContain('tc-night');
+    expect(line.querySelector('tc-team-glyph')).not.toBeNull();
     expect(line.querySelector('[data-testid="run-open"]')?.getAttribute('href')).toBe('/p/team-console/run');
     expect(line.querySelector('[data-testid="run-board-line-state"]')).toBeNull();
   });

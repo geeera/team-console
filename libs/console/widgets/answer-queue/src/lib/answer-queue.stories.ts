@@ -20,7 +20,7 @@ import type { AnswerQueueSource } from './answer-queue.model';
 
 // #1323 slice 3: «По очереди» on the real queue, cards and answers, every state of the UX spec §4 — the design's
 // «Design / 1323 Owner decisions» queue screens, now shipped. Phone and Mac come from the viewport (the full layer
-// under 520 px, the wide dialog above), theme, skin, motion and language from the toolbar. The answer endpoint is
+// under 520 px, the wide dialog above), theme, motion and language from the toolbar. The answer endpoint is
 // scripted (every answer is recorded); nothing is sent.
 
 // The kit Storybook's toolbar globals (`.storybook/stories.ts`); repeated here rather than imported across projects.

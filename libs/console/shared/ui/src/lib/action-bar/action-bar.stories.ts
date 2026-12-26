@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angu
 import { TranslocoService } from '@console/shared/i18n';
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
-import { darkTheme, phoneViewport, pultDay, pultNight, reducedMotion } from '../../../.storybook/stories';
+import { darkTheme, phoneViewport, reducedMotion } from '../../../.storybook/stories';
 import { Button } from '../button/button';
 import { Icon } from '../icon/icon';
 import { ActionBar, ActionBarItem } from './action-bar';
@@ -124,8 +124,6 @@ export const SomeCollapsed: Story = { args: { width: 'measure' } };
 /** `collapse=false`, the phone's pattern: the actions wrap onto a second row instead. */
 export const Wrapping: Story = { args: { width: 'pane', collapse: false } };
 export const Dark: Story = { ...darkTheme, args: { width: 'pane' } };
-export const PultDay: Story = { ...pultDay, args: { width: 'pane' } };
-export const PultNight: Story = { ...pultNight, args: { width: 'pane' } };
 /** On the phone «Ещё» opens a bottom sheet. */
 export const Phone: Story = { ...phoneViewport };
 /** #1423 S8: `compact`, the phone top bar's «Ещё» as an icon button beside icon actions. */

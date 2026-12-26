@@ -15,9 +15,6 @@ export const phoneViewport = {
 export const tabletViewport = {
   globals: { viewport: { value: 'ipad', isRotated: false } },
 } satisfies Partial<StoryObj>;
-/** The «Пульт» skin (#1160) in its day and night schemes; the scheme follows the theme toolbar. */
-export const pultDay = { globals: { skin: 'pult', theme: 'light' } } satisfies Partial<StoryObj>;
-export const pultNight = { globals: { skin: 'pult', theme: 'dark' } } satisfies Partial<StoryObj>;
 
 /**
  * A fullscreen story is a whole page, so axe expects exactly one `<main>` (`landmark-one-main`) and every block in a

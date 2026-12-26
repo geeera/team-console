@@ -9,20 +9,6 @@ import { isItemKind, SPRINT_TARGETS } from '@shared/contracts';
 export const PERSISTED_STATE_VERSION = 1;
 export const PERSISTED_STATE_KEY = `tc.state.v${PERSISTED_STATE_VERSION}`;
 
-/**
- * The console's look (#1160, ADR 0012), chosen per device in Settings › App. `pult` is the default since #1253 and
- * shows as `data-skin="pult"` on `<html>`; `classic` is Paper Desk, kept for a device that chose it. Only an explicit
- * choice is stored, so a device that never chose follows the default. The pre-paint script
- * `apps/console/public/skin-init.js` repeats the key and the value, and its spec keeps the two in step.
- */
-export const SKINS = ['classic', 'pult'] as const;
-export type Skin = (typeof SKINS)[number];
-export const DEFAULT_SKIN: Skin = 'pult';
-
-export function isSkin(value: unknown): value is Skin {
-  return (SKINS as readonly unknown[]).includes(value);
-}
-
 /** The run page's view (#781 S3): the team graph («Схема») or the run's steps («Шаги»), chosen per device. */
 export const TEAM_VIEWS = ['graph', 'steps'] as const;
 export type TeamView = (typeof TEAM_VIEWS)[number];
@@ -83,8 +69,6 @@ export interface PersistedStateV1 {
   readonly projects: Readonly<Record<string, ProjectUiState>>;
   /** One draft per device (#107): `undefined` once sent, cleared, or never started. */
   readonly quickTaskDraft?: QuickTaskDraft;
-  /** Absent means the default (`classic`): a state written before #1179 stays valid. */
-  readonly skin?: Skin;
   /** Absent means the default (`graph`): a state written before #1155 stays valid. */
   readonly teamView?: TeamView;
 }
@@ -186,7 +170,6 @@ export function isPersistedStateV1(value: unknown): value is PersistedStateV1 {
     isRecord(projects) &&
     Object.values(projects).every(isProjectUiState) &&
     (value['quickTaskDraft'] === undefined || isQuickTaskDraft(value['quickTaskDraft'])) &&
-    (value['skin'] === undefined || isSkin(value['skin'])) &&
     (value['teamView'] === undefined || isTeamView(value['teamView']))
   );
 }
@@ -207,20 +190,24 @@ export function parsePersistedState(raw: string | null): PersistedStateV1 {
 }
 
 /**
- * Project keys a device may still hold from an older console and nothing reads any more: `artifactFilter` went with
- * the Artifacts list (#1234). They are dropped on read, whatever their shape, so the next write leaves them behind and
- * an old value never resets the rest of the state.
+ * Keys a device may still hold from an older console and nothing reads any more: the per-device `skin` of #1179 went
+ * with the second look (#1649, ADR 0017), the project's `artifactFilter` with the Artifacts list (#1234). They are
+ * dropped on read, whatever their shape, so the next write leaves them behind and an old value never resets the rest
+ * of the state.
  */
+const RETIRED_KEYS: readonly string[] = ['skin'];
 const RETIRED_PROJECT_KEYS: readonly string[] = ['artifactFilter'];
+
+function without<T extends object>(value: T, keys: readonly string[]): T {
+  return Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key))) as T;
+}
 
 function withoutRetiredKeys(state: PersistedStateV1): PersistedStateV1 {
   const projects = Object.fromEntries(
-    Object.entries(state.projects).map(([slug, project]) => {
-      const kept = Object.fromEntries(
-        Object.entries(project).filter(([key]) => !RETIRED_PROJECT_KEYS.includes(key)),
-      ) as unknown as ProjectUiState;
-      return [slug, kept];
-    }),
+    Object.entries(state.projects).map(([slug, project]) => [
+      slug,
+      without(project as ProjectUiState, RETIRED_PROJECT_KEYS),
+    ]),
   );
-  return { ...state, projects };
+  return { ...without(state, RETIRED_KEYS), projects };
 }

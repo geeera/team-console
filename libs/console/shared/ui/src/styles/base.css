@@ -252,20 +252,6 @@ textarea {
 }
 
 /*
- * Skin-only marks (#1183, ADR 0012): a screen adopts «Пульт» by markup, so a role glyph or an ink stamp sits in the
- * template in both skins and the skin decides which one is drawn. Paper Desk keeps its look; `display: none` also takes
- * the hidden twin out of the accessibility tree, so a word is never read twice. `!important` for the same reason as
- * `.tc-tap-target` below: a component's own `display` would otherwise outrank a global class.
- */
-.tc-pult-only:not([data-skin='pult'] *) {
-  display: none !important;
-}
-
-[data-skin='pult'] .tc-paper-only {
-  display: none !important;
-}
-
-/*
  * A tappable inline element that is not a kit primitive (a plain link or bespoke button): the UX spec (§5)
  * asks for a 44px tap target on the phone. Add this alongside the element's own classes instead of a
  * per-page media query so every screen that needs it reads the same rule.
@@ -782,32 +768,12 @@ textarea {
 }
 
 /*
- * A plain monitor (`<… tc-monitor paper="plain">`, #1182) is a monitor under «Пульт» only: in Paper Desk it draws
- * nothing of its own (no ink, frame or colour field), so wrapping an existing line leaves that screen unchanged.
- * Specificity beats the component's :host rules on purpose.
+ * Running work (#1181, #1182): Card's and StatusCard's `live` — the accent edge and a soft glow; the card says
+ * "running" in words either way. Static on purpose: the card's live dot already pulses, and a breathing shadow
+ * repaints the board. The glow goes with the token values of «Разбор» (#1649).
  */
-.tc-monitor.tc-monitor--plain:not([data-skin='pult'] *) {
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  box-shadow: none;
-  overflow: visible;
-  isolation: auto;
-  /* The monitor's own focus (monitor.css :host) stays inside the skin: a focus ring keeps Paper's. */
-  --focus: inherit;
-}
-
-.tc-monitor.tc-monitor--plain:not([data-skin='pult'] *)::before {
-  content: none;
-}
-
-/*
- * Running work (#1181, #1182): Card's and StatusCard's `live` — the accent edge and a soft glow. A «Пульт» signature
- * (ADR 0012 decision 3), so Paper Desk keeps its plain edge; the card says "running" in words either way. Static on
- * purpose: the card's live dot already pulses, and a breathing shadow repaints the board.
- */
-[data-skin='pult'] .tc-card.tc-card--live,
-[data-skin='pult'] .tc-status-card.tc-status-card--live {
+.tc-card.tc-card--live,
+.tc-status-card.tc-status-card--live {
   border-color: var(--live-edge);
   box-shadow:
     var(--shadow-1),

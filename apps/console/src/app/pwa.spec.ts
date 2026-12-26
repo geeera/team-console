@@ -56,19 +56,24 @@ describe('index.html', () => {
     expect(html).toMatch(/<meta name="viewport" content="[^"]*viewport-fit=cover/);
   });
 
-  // #1184: `default` lets iOS paint the standalone status bar with theme-color, which follows skin × scheme at runtime
-  // (ThemeColorSync); `black-translucent` would keep light text over the day scheme.
+  // #1184: `default` lets iOS paint the standalone status bar with theme-color, which follows the scheme at runtime
+  // (ThemeColorSync); `black-translucent` would keep light text over the light scheme.
   it('lets theme-color paint the iOS status bar', () => {
     expect(html).toContain('<meta name="apple-mobile-web-app-status-bar-style" content="default"');
   });
 
-  // #1253: «Пульт» is the default skin, so the pre-boot theme-color is its page colour per scheme, the same tokens
-  // ThemeColorSync reads at runtime.
-  it('ships the default skin in the markup and starts theme-color from its page colours', () => {
+  // #1649: one look, so the pre-boot theme-color is the page colour of each scheme, the same `--bg` ThemeColorSync
+  // reads at runtime.
+  it('ships no skin in the markup and starts theme-color from the page colour of each scheme', () => {
     const tokens = readFileSync(join(appRoot, '../../libs/console/shared/ui/src/tokens/tokens.css'), 'utf8');
-    const token = (name: string) => new RegExp(`${name}: (#[0-9a-f]{6});`).exec(tokens)?.[1];
-    expect(html).toMatch(/<html [^>]*data-skin="pult"/);
-    const colours = { light: token('--pult-day-bg'), dark: token('--night-bg') };
+    const token = (selector: string, name: string) =>
+      new RegExp(`${name}: (#[0-9a-f]{6});`).exec(tokens.slice(tokens.indexOf(`${selector} {`)))?.[1];
+    expect(html).not.toContain('data-skin');
+    expect(html).not.toContain('skin-init');
+    const colours = {
+      light: token("[data-theme='light']", '--bg'),
+      dark: token("[data-theme='dark']", '--bg'),
+    };
     for (const [scheme, colour] of Object.entries(colours)) {
       expect(colour).toMatch(/^#[0-9a-f]{6}$/);
       expect(html).toContain(

@@ -1,7 +1,7 @@
 import { TranslocoPipe } from '@console/shared/i18n';
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
-import { darkTheme, phoneViewport, pultDay, pultNight, reducedMotion } from '../../../.storybook/stories';
+import { darkTheme, phoneViewport, reducedMotion } from '../../../.storybook/stories';
 import { Ledger, LedgerRow } from '../ledger/ledger';
 import { Menu } from '../menu/menu';
 import { PickerButton } from './picker-button';
@@ -47,5 +47,3 @@ export const Phone: Story = { ...phoneViewport };
 
 /** #1145 T5: an open picker is raised paper, not an ink block. */
 export const OpenDark: Story = { ...Open, globals: { ...Open.globals, ...darkTheme.globals } };
-export const OpenPultDay: Story = { ...Open, globals: { ...Open.globals, ...pultDay.globals } };
-export const OpenPultNight: Story = { ...Open, globals: { ...Open.globals, ...pultNight.globals } };

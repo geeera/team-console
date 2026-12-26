@@ -1,7 +1,7 @@
 import { TranslocoPipe } from '@console/shared/i18n';
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
-import { darkTheme, phoneViewport, pultDay, pultNight, reducedMotion } from '../../../.storybook/stories';
+import { darkTheme, phoneViewport, reducedMotion } from '../../../.storybook/stories';
 import { Chip } from './chip';
 
 const allTones = `
@@ -63,5 +63,3 @@ const demo = `
 `;
 export const Demo: Story = { render: () => ({ template: demo }) };
 export const DemoDark: Story = { ...darkTheme, render: () => ({ template: demo }) };
-export const DemoPultDay: Story = { ...pultDay, render: () => ({ template: demo }) };
-export const DemoPultNight: Story = { ...pultNight, render: () => ({ template: demo }) };

@@ -107,11 +107,11 @@ describe('TeamConfigEditor', () => {
     const { el } = await open(teamConfigViewOf(stored));
     const qa = testId(el, 'role-qa') as HTMLElement;
     expect(qa.style.getPropertyValue('--role-hue')).toBe('var(--role-check)');
-    expect(testId(qa, 'role-glyph')?.classList.contains('tc-pult-only')).toBe(true);
+    expect(testId(qa, 'role-glyph')).not.toBeNull();
     expect(qa.querySelector('[data-testid="role-model"] .role-row__hue')).not.toBeNull();
     const architect = testId(el, 'role-architect') as HTMLElement;
     expect(architect.style.getPropertyValue('--role-hue')).toBe('var(--role-plan)');
-    expect(testId(architect, 'role-glyph')?.classList.contains('tc-pult-only')).toBe(true);
+    expect(testId(architect, 'role-glyph')).not.toBeNull();
     expect(architect.querySelector('[data-testid="role-model"] .role-row__hue')).not.toBeNull();
   });
 

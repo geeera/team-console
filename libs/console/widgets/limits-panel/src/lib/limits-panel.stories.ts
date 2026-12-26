@@ -16,13 +16,10 @@ import { applicationConfig, componentWrapperDecorator, type Meta, type StoryObj 
 import { LimitsPanel } from './limits-panel';
 
 // «Лимиты» (#1326, UX spec §10) from fixed answers, so no request leaves Storybook: the page states at the Mac and
-// phone widths, day and night. Language, theme, skin and motion stay on the toolbar.
+// phone widths, light and dark. Language, theme and motion stay on the toolbar.
 
-const pult = { globals: { skin: 'pult', theme: 'light' } } satisfies Partial<Story>;
-const pultNight = { globals: { skin: 'pult', theme: 'dark' } } satisfies Partial<Story>;
-const phone = {
-  globals: { skin: 'pult', viewport: { value: 'iphone', isRotated: false } },
-} satisfies Partial<Story>;
+const darkTheme = { globals: { theme: 'dark' } } satisfies Partial<Story>;
+const phone = { globals: { viewport: { value: 'iphone', isRotated: false } } } satisfies Partial<Story>;
 
 const NOW = new Date();
 const inHours = (hours: number): string => new Date(NOW.getTime() + hours * 3_600_000).toISOString();
@@ -109,17 +106,15 @@ const meta: Meta<Args> = {
 export default meta;
 
 /** Windows with percentages, a status-only runner at its limit, an API-key runner's spend. */
-export const Ready: Story = { ...pult, ...panelWith({ ok: true, value: ready }) };
-export const ReadyNight: Story = { ...pultNight, ...panelWith({ ok: true, value: ready }) };
+export const Ready: Story = { ...panelWith({ ok: true, value: ready }) };
+export const ReadyDark: Story = { ...darkTheme, ...panelWith({ ok: true, value: ready }) };
 export const ReadyPhone: Story = { ...phone, ...panelWith({ ok: true, value: ready }) };
 /** No runner yet: the rule can still be set in advance. */
 export const NoRunners: Story = {
-  ...pult,
   ...panelWith({ ok: true, value: accountLimitsFixture(NOW, { runners: [] }) }),
 };
 /** A runner below the reporting release. */
 export const BelowVersion: Story = {
-  ...pult,
   ...panelWith({
     ok: true,
     value: accountLimitsFixture(NOW, {
@@ -129,12 +124,10 @@ export const BelowVersion: Story = {
     }),
   }),
 };
-export const Loading: Story = { ...pult, ...panelWith('pending') };
+export const Loading: Story = { ...panelWith('pending') };
 export const Forbidden: Story = {
-  ...pult,
   ...panelWith({ ok: false, failure: 'forbidden', retryAfterSeconds: null }),
 };
 export const Failed: Story = {
-  ...pult,
   ...panelWith({ ok: false, failure: 'error', retryAfterSeconds: null }),
 };

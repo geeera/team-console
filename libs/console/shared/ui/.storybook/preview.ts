@@ -19,7 +19,6 @@ import {
 import { applicationConfig, type Preview } from '@storybook/angular';
 
 const THEME_ATTRIBUTE = 'data-theme';
-const SKIN_ATTRIBUTE = 'data-skin';
 const MOTION_ATTRIBUTE = 'data-motion';
 const LANG_ATTRIBUTE = 'data-lang';
 
@@ -47,7 +46,7 @@ function syncLangFromToolbar(): void {
 const preview: Preview = {
   globalTypes: {
     theme: {
-      description: 'Paper Desk theme',
+      description: 'Colour scheme',
       toolbar: {
         title: 'Theme',
         icon: 'paintbrush',
@@ -55,18 +54,6 @@ const preview: Preview = {
           { value: 'auto', title: 'System' },
           { value: 'light', title: 'Light' },
           { value: 'dark', title: 'Dark' },
-        ],
-        dynamicTitle: true,
-      },
-    },
-    skin: {
-      description: 'Console skin (#1160): Paper Desk or «Пульт»',
-      toolbar: {
-        title: 'Skin',
-        icon: 'browser',
-        items: [
-          { value: 'paper', title: 'Skin: Paper' },
-          { value: 'pult', title: 'Skin: Пульт' },
         ],
         dynamicTitle: true,
       },
@@ -93,24 +80,17 @@ const preview: Preview = {
       },
     },
   },
-  initialGlobals: { theme: 'light', skin: 'paper', motion: 'system', lang: DEFAULT_LANG },
+  initialGlobals: { theme: 'light', motion: 'system', lang: DEFAULT_LANG },
   decorators: [
     (story, { globals }) => {
       const root = document.documentElement;
       const theme = globals['theme'];
-      const skin = globals['skin'];
       const motion = globals['motion'];
       const lang = globals['lang'];
       if (theme === 'light' || theme === 'dark') {
         root.setAttribute(THEME_ATTRIBUTE, theme);
       } else {
         root.removeAttribute(THEME_ATTRIBUTE);
-      }
-      // The scheme of the skin follows the theme toolbar; tokens.css has no forcing of its own.
-      if (skin === 'pult') {
-        root.setAttribute(SKIN_ATTRIBUTE, 'pult');
-      } else {
-        root.removeAttribute(SKIN_ATTRIBUTE);
       }
       if (motion === 'reduce') {
         root.setAttribute(MOTION_ATTRIBUTE, 'reduce');

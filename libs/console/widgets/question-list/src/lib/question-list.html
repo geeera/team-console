@@ -177,14 +177,9 @@
     </tc-question-card>
     } @else {
     <tc-receipt [tone]="toneOf(row.answer.command)" flush [hasGlyph]="false" [attr.data-receipt]="row.key">
-      <!-- #1182: the «Пульт» stamp on an answered item; Paper Desk keeps the chip alone. -->
+      <!-- #1182: the ink stamp on an answered item, beside the status chip. -->
       <span tc-receipt-verb class="questions__receipt-verb">
-        <tc-seal
-          class="tc-pult-only"
-          tone="ink"
-          data-testid="receipt-seal"
-          [label]="'questions.accepted' | transloco"
-        />
+        <tc-seal tone="ink" data-testid="receipt-seal" [label]="'questions.accepted' | transloco" />
         <tc-chip [tone]="chipToneOf(row.answer.command)" data-testid="receipt-status"
           ><tc-icon [name]="statusIconOf(row.answer.command)" size="sm" />{{ decidedOf(row.answer) === null ?
           statusOf(row.answer.command) : ('answer.receipt.status.decided' | transloco) }}</tc-chip

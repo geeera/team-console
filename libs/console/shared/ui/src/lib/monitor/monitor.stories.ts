@@ -1,7 +1,7 @@
 import { TranslocoPipe } from '@console/shared/i18n';
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
-import { darkTheme, phoneViewport, pultDay, pultNight, reducedMotion } from '../../../.storybook/stories';
+import { darkTheme, phoneViewport, reducedMotion } from '../../../.storybook/stories';
 import { LiveDot } from '../live-dot/live-dot';
 import { Monitor } from './monitor';
 
@@ -51,9 +51,6 @@ const screen = `
       </span>
       <span class="line__open">{{ 'stories.monitor.open' | transloco }} <span aria-hidden="true">→</span></span>
     </a>
-    <div tc-monitor paper="plain">
-      <p class="page__note">{{ 'stories.monitor.plainNote' | transloco }}</p>
-    </div>
     <p class="page__note">{{ 'stories.monitor.pageNote' | transloco }}</p>
   </main>
 `;
@@ -69,18 +66,11 @@ const meta: Meta<Monitor> = {
 export default meta;
 type Story = StoryObj<Monitor>;
 
-/**
- * Paper Desk, light: the monitor stays ink. A hero strip and a one-line link; the plain monitor
- * (`paper="plain"`, #1182) is only its words here and a monitor under «Пульт».
- */
-export const Paper: Story = {};
-/** Paper Desk, dark. */
-export const PaperDark: Story = { ...darkTheme };
-/** «Пульт», day: the monitor is ink on the light page. */
-export const PultDay: Story = { ...pultDay };
-/** «Пульт», night. */
-export const PultNight: Story = { ...pultNight };
+/** Light: the monitor is ink on the light page. A hero strip and a one-line link. */
+export const Light: Story = {};
+/** Dark. */
+export const Dark: Story = { ...darkTheme };
 /** Reduced motion: the colour field and the live dots stand still. */
-export const ReducedMotion: Story = { ...pultDay, globals: { ...pultDay.globals, ...reducedMotion.globals } };
+export const ReducedMotion: Story = { ...reducedMotion };
 /** The phone: the hero's figures share the width. */
-export const Phone: Story = { ...pultNight, globals: { ...pultNight.globals, ...phoneViewport.globals } };
+export const Phone: Story = { globals: { ...darkTheme.globals, ...phoneViewport.globals } };

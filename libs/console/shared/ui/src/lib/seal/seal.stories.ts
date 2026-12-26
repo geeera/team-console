@@ -1,7 +1,7 @@
 import { TranslocoPipe } from '@console/shared/i18n';
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
-import { darkTheme, phoneViewport, pultDay, pultNight, reducedMotion } from '../../../.storybook/stories';
+import { darkTheme, phoneViewport, reducedMotion } from '../../../.storybook/stories';
 import { Monitor } from '../monitor/monitor';
 import { Seal } from './seal';
 
@@ -38,8 +38,6 @@ export const BesideAName: Story = {
 };
 export const Dark: Story = { ...darkTheme };
 export const Phone: Story = { ...phoneViewport };
-export const PultDay: Story = { ...pultDay };
-export const PultNight: Story = { ...pultNight };
 
 /**
  * #1181: the ink stamp of a verdict row and of an answered question, on the page and on a monitor. It glows only on a
@@ -64,13 +62,6 @@ const ink = `
 const inkRender = () => ({ template: ink });
 export const Ink: Story = { render: inkRender };
 export const InkDark: Story = { ...darkTheme, render: inkRender };
-export const InkPultDay: Story = { ...pultDay, render: inkRender };
-export const InkPultNight: Story = { ...pultNight, render: inkRender };
-/** No press: the stamp is simply there, glow included. */
-export const InkReducedMotion: Story = {
-  globals: { ...pultNight.globals, ...reducedMotion.globals },
-  render: inkRender,
-};
 export const InkPhone: Story = { ...phoneViewport, render: inkRender };
 
 /**
@@ -99,5 +90,8 @@ const inks = `
 const inkColoursRender = () => ({ template: inks });
 export const InkColours: Story = { render: inkColoursRender };
 export const InkColoursDark: Story = { ...darkTheme, render: inkColoursRender };
-export const InkColoursPultDay: Story = { ...pultDay, render: inkColoursRender };
-export const InkColoursPultNight: Story = { ...pultNight, render: inkColoursRender };
+/** No press: the stamp is simply there, glow included. */
+export const InkReducedMotion: Story = {
+  globals: { ...darkTheme.globals, ...reducedMotion.globals },
+  render: inkRender,
+};

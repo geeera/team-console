@@ -15,16 +15,13 @@ import type { GoalDto } from '@shared/contracts';
 import { applicationConfig, type Meta, type StoryObj } from '@storybook/angular';
 import { GoalScreen, type GoalScreenProject } from './goal-screen';
 
-// «До цели» (#1324, UX spec §5) on Пульт: every block state of §5.3 and the whole-screen states of §5.2, from fixed
-// answers, so no request leaves Storybook. Language, theme, skin and motion stay on the toolbar; these replace the
-// `design-1324` prototype of the design PR (#1386).
+// «До цели» (#1324, UX spec §5): every block state of §5.3 and the whole-screen states of §5.2, from fixed answers,
+// so no request leaves Storybook. Language, theme and motion stay on the toolbar; these replace the `design-1324`
+// prototype of the design PR (#1386).
 
 // The kit Storybook's toolbar globals (`.storybook/stories.ts`); repeated here rather than imported across projects.
-const pult = { globals: { skin: 'pult', theme: 'light' } } satisfies Partial<Story>;
-const pultNight = { globals: { skin: 'pult', theme: 'dark' } } satisfies Partial<Story>;
-const phone = {
-  globals: { skin: 'pult', viewport: { value: 'iphone', isRotated: false } },
-} satisfies Partial<Story>;
+const darkTheme = { globals: { theme: 'dark' } } satisfies Partial<Story>;
+const phone = { globals: { viewport: { value: 'iphone', isRotated: false } } } satisfies Partial<Story>;
 
 interface Args {
   readonly goal: GoalDto | null;
@@ -80,16 +77,15 @@ const meta: Meta<Args> = {
 export default meta;
 
 // Ready, every block with data.
-export const MacFull: Story = { ...pult };
-export const MacFullNight: Story = { ...pultNight };
+export const MacFull: Story = {};
+export const MacFullDark: Story = { ...darkTheme };
 export const PhoneFull: Story = { ...phone };
-export const Refreshing: Story = { ...pult, args: { refreshing: true } };
+export const Refreshing: Story = { args: { refreshing: true } };
 
 // Block states (§5.3).
-export const NoSprint: Story = { ...pult, args: { goal: noSprintGoal } };
+export const NoSprint: Story = { args: { goal: noSprintGoal } };
 export const PhoneNoSprint: Story = { ...phone, args: { goal: noSprintGoal } };
 export const SprintEmpty: Story = {
-  ...pult,
   args: {
     goal: {
       ...fullGoal,
@@ -97,17 +93,15 @@ export const SprintEmpty: Story = {
     },
   },
 };
-export const PartlyRead: Story = { ...pult, args: { goal: partialGoal } };
+export const PartlyRead: Story = { args: { goal: partialGoal } };
 export const PhonePartlyRead: Story = { ...phone, args: { goal: partialGoal } };
-export const Unread: Story = { ...pult, args: { goal: unreadGoal } };
-export const NothingInTheWayFreeze: Story = { ...pultNight, args: { goal: clearGoal } };
-export const LongLists: Story = { ...pult, args: { goal: longGoal } };
+export const Unread: Story = { args: { goal: unreadGoal } };
+export const NothingInTheWayFreeze: Story = { ...darkTheme, args: { goal: clearGoal } };
+export const LongLists: Story = { args: { goal: longGoal } };
 export const ConsoleTracker: Story = {
-  ...pult,
   args: { goal: consoleTrackerGoal, project: { ...GITHUB, keyPrefix: 'TC' } },
 };
 export const Empty: Story = {
-  ...pult,
   args: {
     goal: {
       ...clearGoal,
@@ -120,32 +114,27 @@ export const Empty: Story = {
 };
 
 // Whole-screen states (§5.2).
-export const Loading: Story = { ...pult, args: { goal: null, status: 'loading' } };
+export const Loading: Story = { args: { goal: null, status: 'loading' } };
 export const PhoneLoading: Story = { ...phone, args: { goal: null, status: 'loading' } };
-export const LoadError: Story = { ...pult, args: { goal: null, status: 'error', failure: failed('error') } };
+export const LoadError: Story = { args: { goal: null, status: 'error', failure: failed('error') } };
 export const RateLimited: Story = {
-  ...pult,
   args: { goal: null, status: 'error', failure: failed('rate-limited', 180), retryAt: inMinutes(3) },
 };
 export const RateLimitedManual: Story = {
-  ...pult,
   args: { goal: null, status: 'error', failure: failed('rate-limited') },
 };
 export const RateLimitedWithData: Story = {
-  ...pult,
   args: { failure: failed('rate-limited', 180), retryAt: inMinutes(3) },
 };
-export const Stale: Story = { ...pult, args: { failure: failed('error') } };
+export const Stale: Story = { args: { failure: failed('error') } };
 export const OfflineWithData: Story = { ...phone, args: { isOnline: false, failure: failed('offline') } };
 export const OfflineWithoutData: Story = {
   ...phone,
   args: { goal: null, status: 'error', failure: failed('offline'), isOnline: false },
 };
 export const Forbidden: Story = {
-  ...pult,
   args: { goal: null, status: 'error', failure: failed('forbidden') },
 };
 export const NotInstalled: Story = {
-  ...pult,
   args: { goal: null, status: 'error', failure: failed('not-installed') },
 };

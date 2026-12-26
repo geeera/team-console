@@ -411,11 +411,10 @@
 /* 11 · derived colour — mixes of the theme above, so they follow it automatically. Re-declared on every themed
  *     element: a custom property inherits as its computed value, so the root's mixes would not follow a scope.
  *     `.tc-night` (11c, the Monitor among others) is such a scope: its hover and pressed fills, and a primary
- *     button's hover, must mix the ink palette (#1221). A plain monitor is ink under «Пульт» only (#1182). */
+ *     button's hover, must mix the ink palette (#1221). */
 :root,
 [data-theme],
-.tc-night,
-[data-skin='pult'] .tc-monitor--plain {
+.tc-night {
   --hover: color-mix(in oklab, var(--text) 6%, transparent);
   /* #1642: the edge of a focused text input */
   --field-focus-edge: var(--text);
@@ -491,9 +490,8 @@
 /* 11c · the «Пульт» remap (#781) — put `tc-night` on a screen and everything inside reads the control-room palette in
  *       either theme: the neutrals, the state tones and the role hues all resolve to `--night-*`. Shared by the team
  *       graph, the canvas (#780) and analytics (#783); a component adds only its own layout, never its own colours. */
-/* `.tc-monitor--plain` (#1182): a monitor that is ink only under the skin, so the Paper Desk screen stays as it was. */
-.tc-night,
-[data-skin='pult'] .tc-monitor--plain {
+
+.tc-night {
   --text: var(--night-text);
   --text-2: var(--night-text-2);
   --text-3: var(--night-text-2);

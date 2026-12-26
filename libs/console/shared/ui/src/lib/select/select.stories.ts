@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { moduleMetadata, type Meta, type StoryObj } from '@storybook/angular';
 import { expect, userEvent, waitFor } from 'storybook/test';
-import { darkTheme, phoneViewport, pultDay, pultNight, reducedMotion } from '../../../.storybook/stories';
+import { darkTheme, phoneViewport, reducedMotion } from '../../../.storybook/stories';
 import { Field } from '../field/field';
 import { Select, type SelectGroup, type SelectOption } from './select';
 
@@ -222,8 +222,6 @@ export const PhoneField: Story = { ...phoneViewport };
 export const English: Story = { globals: { lang: 'en' }, play: opened };
 export const Dark: Story = { ...darkTheme, play: opened };
 export const ReducedMotion: Story = { ...reducedMotion, play: opened };
-export const PultDay: Story = { ...pultDay, play: opened };
-export const PultNight: Story = { ...pultNight, play: opened };
 
 /** #1423 S9a: chip selects in a filter bar; the second one set, so it shows the active look. */
 export const FilterChips: StoryObj<SelectChipsStory> = {
@@ -241,4 +239,4 @@ export const FilterChipsOpen: StoryObj<SelectChipsStory> = {
 /** On the phone the chips wrap and the list opens as a bottom sheet. */
 export const FilterChipsPhone: StoryObj<SelectChipsStory> = { ...FilterChips, ...phoneViewport };
 export const FilterChipsDark: StoryObj<SelectChipsStory> = { ...FilterChips, ...darkTheme };
-export const FilterChipsPultNight: StoryObj<SelectChipsStory> = { ...FilterChips, ...pultNight };
+export const FilterChipsDark: StoryObj<SelectChipsStory> = { ...FilterChips, ...darkTheme };

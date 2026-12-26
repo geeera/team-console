@@ -253,47 +253,25 @@ describe('PersistedStateStore', () => {
     expect(store.taskDraftOf('a', TASK_DRAFTS_MAX + 2)?.comment).toBe(`c${String(TASK_DRAFTS_MAX + 2)}`);
   });
 
-  describe('skin (#1179)', () => {
-    it('is «Пульт» until the owner chooses (#1253)', () => {
-      expect(setup().store.skin()).toBe('pult');
-    });
+  // #1649: a device that chose a look before the console had one keeps its other state; the key leaves on the next write.
+  it('drops a stored skin on read and does not write it back', () => {
+    const stored = memoryPersistedStateStorage(
+      JSON.stringify({ ...emptyPersistedState(), activeSlug: 'a', skin: 'classic' }),
+    );
+    const { store, storage } = setup(stored);
+    expect(store.activeSlug()).toBe('a');
+    expect(store).not.toHaveProperty('skin');
 
-    it('keeps a stored classic look', () => {
-      const stored = memoryPersistedStateStorage(
-        JSON.stringify({ ...emptyPersistedState(), skin: 'classic' }),
-      );
-      expect(setup(stored).store.skin()).toBe('classic');
-    });
+    store.setCollapsed(true);
+    vi.advanceTimersByTime(PERSISTED_STATE_WRITE_DELAY_MS);
 
-    it('writes a choice at once, so the pre-paint script sees it on the next load', () => {
-      const { store, storage } = setup();
-      store.setSkin('classic');
-      expect(store.skin()).toBe('classic');
-      expect(parsePersistedState(storage.read()).skin).toBe('classic');
-    });
-
-    it('stores a choice of the default too, so a later default never overrides it', () => {
-      const { store, storage } = setup();
-      store.setSkin('pult');
-      expect(parsePersistedState(storage.read()).skin).toBe('pult');
-    });
-
-    it('restores the stored choice and does not write when nothing changed', () => {
-      const stored = memoryPersistedStateStorage(JSON.stringify({ ...emptyPersistedState(), skin: 'pult' }));
-      const write = vi.spyOn(stored, 'write');
-      const { store } = setup(stored);
-      expect(store.skin()).toBe('pult');
-      store.setSkin('pult');
-      expect(write).not.toHaveBeenCalled();
-    });
-
-    it('keeps the rest of the state when the skin changes', () => {
-      const { store, storage } = setup();
-      store.setActiveSlug('a');
-      store.setSkin('pult');
-      expect(parsePersistedState(storage.read())).toMatchObject({ activeSlug: 'a', skin: 'pult' });
+    expect(JSON.parse(storage.read() ?? 'null')).toEqual({
+      ...emptyPersistedState(),
+      activeSlug: 'a',
+      collapsed: true,
     });
   });
+
   describe('team view (#1155)', () => {
     it('is the graph until the owner switches to the steps', () => {
       expect(setup().store.teamView()).toBe('graph');

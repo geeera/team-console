@@ -1,7 +1,7 @@
 import { TranslocoPipe } from '@console/shared/i18n';
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
-import { darkTheme, phoneViewport, pultDay, pultNight } from '../../../.storybook/stories';
+import { darkTheme, phoneViewport } from '../../../.storybook/stories';
 import { IconBadge } from './icon-badge';
 
 const meta: Meta<IconBadge> = {
@@ -44,7 +44,5 @@ const inLine = `
 export const Playground: Story = {};
 export const Tones: Story = { render: () => ({ template: tones }) };
 export const TonesDark: Story = { ...darkTheme, render: () => ({ template: tones }) };
-export const TonesPultDay: Story = { ...pultDay, render: () => ({ template: tones }) };
-export const TonesPultNight: Story = { ...pultNight, render: () => ({ template: tones }) };
 export const InALine: Story = { render: () => ({ template: inLine }) };
 export const InALinePhone: Story = { ...phoneViewport, render: () => ({ template: inLine }) };

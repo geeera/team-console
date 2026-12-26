@@ -73,8 +73,6 @@ const config: StorybookConfig = {
     '../../../features/limit-policy/src/**/*.stories.ts',
     // #1037: the schedule section of Settings › Team.
     '../../../features/schedule/src/**/*.stories.ts',
-    // Settings › App › Вид (#1179).
-    '../../../features/skin-setting/src/**/*.stories.ts',
     // The Needs-you row of a stalled Run-now job (#1320 S3).
     '../../../features/run-now/src/**/*.stories.ts',
     // The option card, its confirmation sheet and safety states (#1323).
