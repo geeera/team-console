@@ -24,9 +24,14 @@ import { map } from 'rxjs';
   template: `
     @if (project(); as project) {
       <div class="chat-page" data-testid="chat-page">
-        <!-- #1643: the rails exist only where the layout has a place for them, so a phone makes none of their reads. -->
+        <!-- #1643: the rails exist only where the layout has a place for them, so a phone makes none of their reads.
+             One sticky column at the single-rail width; from the second rail's width the wrapper steps aside
+             (display: contents) and each rail takes its own grid area. -->
         @if (showsRails()) {
-          <tc-chat-rail-waits [project]="project" />
+          <div class="chat-page__rails">
+            <tc-chat-rail-waits [project]="project" />
+            <tc-chat-rail-work [slug]="project.slug" />
+          </div>
         }
         <tc-chat-thread
           [slug]="project.slug"
@@ -36,9 +41,6 @@ import { map } from 'rxjs';
           [takesCommandWords]="project.takesCommandWords"
           (teamChanged)="refreshTeam(project.slug)"
         />
-        @if (showsRails()) {
-          <tc-chat-rail-work [slug]="project.slug" />
-        }
       </div>
     }
   `,

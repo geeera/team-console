@@ -48,6 +48,8 @@ export class ChatMessageRow {
   readonly commandRefused = input<ChatCommandRefusedDto | null>(null);
   /** The owner tapped «Повторить» on a message that did not arrive. */
   readonly retry = output<void>();
+  /** A PM reply's prose is on screen (the renderer is lazy): the thread places a long newest reply once it knows its height. */
+  readonly rendered = output<void>();
 
   protected readonly isPm = computed(() => this.message().authorKind === 'pm');
 }

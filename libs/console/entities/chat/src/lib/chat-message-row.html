@@ -8,7 +8,7 @@
   </p>
   <!-- #1643: the PM's words are plain text on the page, laid out as a reply (link rows, boxed tables). -->
   <div class="chat-msg__text" data-testid="chat-body">
-    <tc-markdown reply [text]="message().body" />
+    <tc-markdown reply [text]="message().body" (rendered)="rendered.emit()" />
   </div>
   <!-- The action card this reply carries (#1553), under the reply it belongs to. -->
   <ng-container [ngTemplateOutlet]="projected" />

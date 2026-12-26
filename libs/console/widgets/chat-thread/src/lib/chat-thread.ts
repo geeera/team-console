@@ -1,4 +1,5 @@
 import {
+  afterNextRender,
   afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
@@ -6,6 +7,7 @@ import {
   effect,
   ElementRef,
   inject,
+  Injector,
   input,
   output,
   signal,
@@ -32,6 +34,9 @@ import {
 } from './chat-suggestions';
 import { ChatWakeLine, chatResumeHintOf, type ChatPauseLine } from './chat-wake-line';
 import { openingScrollTopOf, opensAtFirstLine, type ThreadOpening } from './thread-opening';
+
+/** How long after the open a newest reply's render still counts as part of it (a lazy chunk on a slow line). */
+const OPENING_SETTLE_MS = 5_000;
 
 /** The element whose `scrollTop` moves `element`: the nearest scrolling ancestor, else the document's. */
 function scrollParentOf(element: HTMLElement): Element {
@@ -92,6 +97,7 @@ export class ChatThread {
   protected readonly scrollEpoch = signal(0);
   private readonly composerBox = viewChild<ElementRef<HTMLElement>>('composerBox');
   private readonly transloco = inject(TranslocoService);
+  private readonly injector = inject(Injector);
 
   readonly slug = input.required<string>();
   /** The project's display name, for the composer's placeholder and the paused lines. */
@@ -132,6 +138,8 @@ export class ChatThread {
 
   /** The slug whose thread was scrolled to its end once it arrived. */
   private scrolledFor: string | null = null;
+  /** When the thread was placed on open; a reply that renders within `OPENING_SETTLE_MS` of it is placed again. */
+  private openedAt: number | null = null;
   private anchor: ScrollAnchor | null = null;
   /** The newest row before a change, so a reply or a send scrolls the thread only when the reader was at its end. */
   private wasAtEnd = true;
@@ -179,6 +187,7 @@ export class ChatThread {
         if (this.scrolledFor !== slug) {
           this.scrolledFor = slug;
           this.newestKey = newestKeyOf(messages, pending);
+          this.openedAt = Date.now();
           this.open(pending.length === 0 && messages.at(-1)?.authorKind === 'pm');
           this.observeTop();
           return;
@@ -300,28 +309,59 @@ export class ChatThread {
   }
 
   /**
+   * A reply's prose arrived (the renderer is lazy, so the newest row had no height when the thread was placed): a
+   * newest reply rendering right after the open is placed once more, now that its height is known. A later render —
+   * a reply that arrives while the owner reads — leaves the reader where they are.
+   */
+  protected onRendered(messageId: string): void {
+    const openedAt = this.openedAt;
+    if (
+      openedAt === null ||
+      this.scrolledFor !== this.slug() ||
+      messageId !== this.newestKey ||
+      Date.now() - openedAt > OPENING_SETTLE_MS
+    ) {
+      return;
+    }
+    // The prose is in the row only after the next render; its height is read then.
+    afterNextRender(() => this.open(true, 'settle'), { injector: this.injector });
+  }
+
+  /**
    * Where the thread opens (#1643): at its end, or at the first line of a newest reply taller than the window, so the
    * owner reads it from its start. Measured against the element that really scrolls, the window or a pinned column.
+   * `settle` (a reply's prose arrived after the open) moves the thread only to a first line, never to the end again:
+   * the end was reached on open, and a second scroll would re-arm every card's tap guard under the owner's finger.
    */
-  private open(newestIsReply: boolean): void {
+  private open(newestIsReply: boolean, mode: 'open' | 'settle' = 'open'): void {
     const end = this.end()?.nativeElement;
     const newest = Array.from(
       this.list()?.nativeElement.querySelectorAll<HTMLElement>('[data-message-id]') ?? [],
     ).at(-1);
     if (end === undefined || newest === undefined || !newestIsReply) {
-      this.scrollToEnd();
+      if (mode === 'open') {
+        this.scrollToEnd();
+      }
       return;
     }
     const scroller = scrollParentOf(end);
+    // The document's own rect already moves with its scroll; an element scroller's does not.
+    const scrollerTop =
+      scroller === scroller.ownerDocument.scrollingElement ||
+      scroller === scroller.ownerDocument.documentElement
+        ? 0
+        : scroller.getBoundingClientRect().top;
     const opening: ThreadOpening = {
       newestIsReply,
-      rowTop: newest.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop,
+      rowTop: newest.getBoundingClientRect().top - scrollerTop + scroller.scrollTop,
       rowHeight: newest.offsetHeight,
       viewportHeight: scroller.clientHeight,
       scrollHeight: scroller.scrollHeight,
     };
     if (!opensAtFirstLine(opening)) {
-      this.scrollToEnd();
+      if (mode === 'open') {
+        this.scrollToEnd();
+      }
       return;
     }
     this.scrollEpoch.update((epoch) => epoch + 1);
