@@ -54,7 +54,8 @@ const STALL_MS = CHAT_QUEUE_STALL_MINUTES * 60_000;
 
 /**
  * Who paused, as the console may say it: the closed list, never a login; `null` while not paused. `paused_by` holds the
- * request's audit actor (a user id), and only an account's owner may pause, so any pauser but a `system:` one is the owner.
+ * request's audit actor (a user id, or on dev and stage the service identity's name), and only an owner-grade request may
+ * pause, so any pauser but a `system:` one reads as the owner.
  */
 export function chatTeamPauserOf(pausedBy: string | null): ChatTeamPauser | null {
   if (pausedBy === null || pausedBy === BUDGET_PAUSER || pausedBy === FAILURE_STREAK_PAUSER) {
