@@ -15,6 +15,8 @@ const GIT_SPAWNING_SPECS = [
   'src/jobs/lifecycle.spec.ts',
   'src/jobs/review-job.spec.ts',
   'src/jobs/launch-controls.spec.ts',
+  'src/jobs/job-pusher.spec.ts',
+  'src/git/job-pack.spec.ts',
   'src/git/plugin.spec.ts',
   'src/git/workspace.spec.ts',
   'src/git/git-config.spec.ts',
