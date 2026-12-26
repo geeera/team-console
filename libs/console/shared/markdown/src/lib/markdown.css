@@ -158,15 +158,17 @@
   border-radius: var(--r-xs);
 }
 
+/* The table keeps its natural width inside the box; the box, not the cells' words, gives way. */
 .tc-markdown__table > table {
   display: table;
+  width: max-content;
+  max-width: none;
   margin: 0;
 }
 
-/* Code wraps on the phone: a long line never pushes the page sideways. */
-@media (max-width: 519.98px) {
-  .tc-markdown--reply pre {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
+/* Code wraps in a reply: a 68-character column cannot show a long line, and a line that scrolled would need a focus
+   stop and a name of its own; wrapped, it never pushes the page sideways on the phone either. */
+.tc-markdown--reply pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
