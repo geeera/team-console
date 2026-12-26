@@ -134,6 +134,27 @@ describe('the chat act version check', () => {
     expect(await decide(await prepare())).toEqual({ allowed: false, reason: 'not-regular-files' });
   });
 
+  it('holds it back when the commit has no skill', async () => {
+    fixtureGit(['rm', '-q', SKILL], fixture.repo);
+    fixtureGit(['commit', '-q', '-m', 'no skill'], fixture.repo);
+    expect(await decide(await prepare())).toEqual({ allowed: false, reason: 'not-regular-files' });
+  });
+
+  it('takes only the skill’s exact path for the skill, not a file of that name inside the plugin', async () => {
+    const lookalike = join(fixture.repo, '.claude', 'product-team', '.claude', 'skills', 'pm-chat');
+    await mkdir(lookalike, { recursive: true });
+    await writeFile(join(lookalike, 'SKILL.md'), 'v1\n');
+    fixtureGit(['rm', '-q', SKILL], fixture.repo);
+    await commitPlugin({}, 'lookalike only');
+    expect(await decide(await prepare())).toEqual({ allowed: false, reason: 'not-regular-files' });
+  });
+
+  it('never gets as far as the check for a commit without the plugin tree: the launch is refused first', async () => {
+    fixtureGit(['rm', '-r', '-q', '.claude/product-team'], fixture.repo);
+    fixtureGit(['commit', '-q', '-m', 'no plugin'], fixture.repo);
+    await expect(prepare()).rejects.toMatchObject({ name: 'LaunchRefusal' });
+  });
+
   describe("a kind's minimum (#1567)", () => {
     const assertAtLeast = async (
       prepared: { mirror: string; source: PluginSource },
@@ -173,9 +194,60 @@ describe('the chat act version check', () => {
       await writeFile(join(clone, SKILL), 'changed\n');
       await expect(assertAtLeast(prepared, '0.16.0')).rejects.toThrow('(clone-differs)');
     });
+
+    // The same checks hold for every kind, not for `chat` alone: here the `task` kind's skill.
+    describe('for a kind other than chat', () => {
+      const TASK_SKILL = '.claude/skills/task/SKILL.md';
+      const taskAtLeast = async (prepared: { mirror: string; source: PluginSource }): Promise<void> => {
+        await assertPluginAtLeast(
+          { ...prepared, clone, skillPath: TASK_SKILL, runnerEnv: envs.job, jobEnv: envs.job },
+          '0.16.0',
+        );
+      };
+      const addTaskSkill = async (): Promise<void> => {
+        await mkdir(join(fixture.repo, '.claude', 'skills', 'task'), { recursive: true });
+        await writeFile(join(fixture.repo, TASK_SKILL), 'task\n');
+      };
+
+      it('admits it when the commit holds its skill as a regular file', async () => {
+        await addTaskSkill();
+        await commitPlugin({}, 'task skill');
+        await expect(taskAtLeast(await prepare())).resolves.toBeUndefined();
+      });
+
+      it('refuses it when the commit has no skill of that kind', async () => {
+        await expect(taskAtLeast(await prepare())).rejects.toThrow('(not-regular-files)');
+      });
+
+      it('refuses it when its skill is not a regular file', async () => {
+        await addTaskSkill();
+        await unlink(join(fixture.repo, TASK_SKILL));
+        await symlink('../../../README.md', join(fixture.repo, TASK_SKILL));
+        await commitPlugin({}, 'task skill link');
+        await expect(taskAtLeast(await prepare())).rejects.toThrow('(not-regular-files)');
+      });
+
+      it('refuses it when only a file of that name inside the plugin matches', async () => {
+        const lookalike = join(fixture.repo, '.claude', 'product-team', '.claude', 'skills', 'task');
+        await mkdir(lookalike, { recursive: true });
+        await writeFile(join(lookalike, 'SKILL.md'), 'task\n');
+        await commitPlugin({}, 'lookalike only');
+        await expect(taskAtLeast(await prepare())).rejects.toThrow('(not-regular-files)');
+      });
+    });
   });
 
   describe('when the clone and the read-only copy differ', () => {
+    it('holds it back when the clone’s skill is no regular file, even with the same object id', async () => {
+      await commitPlugin({ skill: 'README.md' }, 'skill');
+      const prepared = await prepare();
+      await unlink(join(clone, SKILL));
+      await symlink('README.md', join(clone, SKILL));
+      fixtureGit(['-C', clone, 'add', '-A', '.']);
+      fixtureGit(['-C', clone, 'commit', '-q', '-m', 'link']);
+      expect(await decide(prepared)).toEqual({ allowed: false, reason: 'clone-differs' });
+    });
+
     it('holds it back when the default branch moved between the clone and the copy', async () => {
       // Another fetch of the mirror (a second job on the same project) after this job's clone was made.
       const mirror = await syncMirror(fixture.home, 'team-console', fixture.repo, envs);

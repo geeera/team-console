@@ -176,6 +176,7 @@ describe('migrations on a fresh D1', () => {
       '0074_job_limit_share.sql',
       '0075_account_stops.sql',
       '0076_job_push_tokens.sql',
+      '0077_chat_run_kinds.sql',
     ]);
   });
 

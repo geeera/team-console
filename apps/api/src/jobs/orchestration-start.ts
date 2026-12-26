@@ -1,7 +1,9 @@
 import { newUlid } from '@worker/core';
 import {
   JobsRepo,
+  NO_WRAP,
   OrchestrationRepo,
+  type BatchWrap,
   currentResolvedViewOf,
   roleEnqueueLimitsOf,
   type NewAuditEvent,
@@ -26,6 +28,11 @@ export interface StartRunInput {
   ) => NewAuditEvent;
   /** Recorded on `orchestration.started`, so the audit trail tells a scheduled start from the owner's. */
   readonly via: 'owner' | 'schedule';
+  /**
+   * Statements to land in the start's own batch (#1553 slice 3: the owner's chat message and its receipt), given the
+   * run and its first step; a failing one rolls the start back too.
+   */
+  readonly wrapOf?: (ids: { readonly runId: string; readonly stepId: string }) => BatchWrap;
 }
 
 export interface StartRunResult {
@@ -80,6 +87,7 @@ export async function startOrchestrationRun(input: StartRunInput): Promise<Start
       step: 1,
       slug: project.slug,
     }),
+    input.wrapOf?.({ runId, stepId }) ?? NO_WRAP,
   );
   if (outcome === 'started') {
     deps.logger.info('orchestration started', { slug: project.slug, runId, jobId: stepId, via: input.via });

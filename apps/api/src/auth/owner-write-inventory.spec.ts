@@ -104,7 +104,8 @@ const RULES: Readonly<Record<string, ServiceRule>> = {
   // #1039: a step's child jobs, the orchestrator job only (the owner gets 403 child-role).
   'POST /api/v1/projects/:slug/jobs/:id/children': 'job-only',
   // #17: a chat message and a wake, owner rows of the matrix (D1 only); a reply, the `pm` job only (the owner gets 403
-  // chat-reply-role).
+  // chat-reply-role). #1553 slice 3: a send that is a command word, and a tap on a run or team card, run the buttons'
+  // own code (Start, graceful Stop, pause, resume), so they write what those rows write and nothing more.
   'POST /api/v1/projects/:slug/chat': 'tracker-matrix',
   'POST /api/v1/projects/:slug/chat/wake': 'tracker-matrix',
   'POST /api/v1/projects/:slug/chat/replies': 'job-only',

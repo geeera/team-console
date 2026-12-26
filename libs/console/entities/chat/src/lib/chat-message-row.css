@@ -89,3 +89,14 @@
 .chat-msg__retry {
   margin-inline-start: var(--space-1);
 }
+
+/* #1553 slice 3: why a command word ran nothing, under the owner's bubble. */
+.chat-msg__refusal {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  margin: var(--space-1) var(--space-1) 0;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  text-align: start;
+}

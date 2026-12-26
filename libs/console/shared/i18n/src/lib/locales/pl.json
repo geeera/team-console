@@ -69,6 +69,18 @@
     },
     "typing": "PM pisze",
     "paused": "{{name}}: wstrzymano. Zespół nie pracuje, wiadomości poczekają.",
+    "pausedLead": "{{name}}: wstrzymano.",
+    "pausedStreak": "Zespół zatrzymał się sam po {{n}} nieudanych uruchomieniach z rzędu.",
+    "resumeHint": {
+      "word": {
+        "resume": "Aby wznowić, napisz „продолжай” (lub „resume”).",
+        "continue": "Aby kontynuować, napisz „продолжай” (lub „resume”)."
+      },
+      "actions": {
+        "resume": "Aby wznowić, otwórz Działania → Wznów.",
+        "continue": "Aby kontynuować, otwórz Działania → Wznów."
+      }
+    },
     "noAnswer": "PM nie odpowiedział. Wiadomość zapisano — można wysłać ją ponownie.",
     "consoleBlocked": "PM nie mógł odpowiedzieć: jego żądania trafiły na stronę logowania zamiast do konsoli. Należy przepuścić /api/v1/runner/* bez logowania w ochronie konsoli (np. Cloudflare Access) i spróbować ponownie. Wiadomość zapisano.",
     "sent": "Wysłano",
@@ -95,6 +107,10 @@
         "edit": "zmienić {{key}}",
         "plan": "przenieść {{key}}",
         "note": "notatkę do {{key}}",
+        "start": "uruchomić zespół",
+        "stop": "zatrzymać zespół",
+        "pause": "wstrzymać zespół",
+        "resume": "wznowić zespół",
         "unknown": "akcję „{{kind}}”"
       },
       "subject": "„{{title}}”"
@@ -122,6 +138,10 @@
         "edit": "Zmień {{key}}",
         "plan": "Przenieś {{key}}",
         "note": "Notatka do {{key}}",
+        "start": "Uruchom zespół",
+        "stop": "Zatrzymaj zespół po bieżącym kroku",
+        "pause": "Wstrzymaj zespół",
+        "resume": "Wznów zespół",
         "unknown": "Akcja „{{kind}}”"
       },
       "yes": {
@@ -129,6 +149,10 @@
         "edit": "Tak, zmień {{key}}",
         "plan": "Tak, przenieś {{key}}",
         "note": "Tak, dodaj notatkę",
+        "start": "Tak, uruchom zespół",
+        "stop": "Tak, zatrzymaj zespół",
+        "pause": "Tak, wstrzymaj",
+        "resume": "Tak, wznów",
         "unknown": "Tak, wykonaj „{{kind}}”"
       },
       "no": "Nie, nie trzeba",
@@ -189,8 +213,36 @@
         "proposedChip": "Nic się nie zmieni, dopóki nie potwierdzisz. Odpowiedź „ok” w polu wiadomości potwierdzi tę kartę."
       },
       "chipMark": "· „ok” w polu",
-      "useField": "Odpowiedz „ok” w polu wiadomości"
-    }
+      "useField": "Odpowiedz „ok” w polu wiadomości",
+      "runLink": "Przebieg zespołu",
+      "lifted": {
+        "before": "Zespół zatrzymał się sam po {{n}} nieudanych uruchomieniach z rzędu.",
+        "works": "Zespół znów pracuje.",
+        "accountStopped": "Pauza zdjęta, ale cała praca konta nadal jest zatrzymana.",
+        "streak": "Wcześniej zatrzymał się sam po {{n}} nieudanych uruchomieniach z rzędu.",
+        "streakTeam": "Wcześniej zespół zatrzymał się sam po {{n}} nieudanych uruchomieniach z rzędu."
+      }
+    },
+    "command": {
+      "refused": {
+        "start-off": "Uruchamianie z czatu jest na razie wyłączone. Uruchom zespół przyciskiem „Uruchom zespół” na Tablicy.",
+        "not-console-tracker": "Polecenia dla zespołu z czatu przyjmują tylko projekty w trackerze konsoli. Tutaj otwórz Działania: są tam Wstrzymaj i Wznów.",
+        "team-paused": "Zespół jest wstrzymany. Najpierw go wznów — napisz „resume”.",
+        "run-active": "Zespół już pracuje. Przebieg widać na stronie Przebieg zespołu.",
+        "run-stopping": "Zespół już się zatrzymuje po bieżącym kroku. Poczekaj, aż skończy.",
+        "run-idle": "Zespół teraz nie pracuje; nie ma czego zatrzymywać.",
+        "team-already-paused": "Zespół jest już wstrzymany.",
+        "team-not-paused": "Zespół nie jest wstrzymany; nie ma czego wznawiać.",
+        "no-runner": "Żaden runner jeszcze nie obsługuje tego projektu. Podłącz go w Ustawieniach › Runnery.",
+        "runner-offline": "Runner projektu jest teraz offline lub wstrzymany. Uruchom go i spróbuj ponownie.",
+        "access-source-hosted": "Ten projekt działa na GitHub Actions w ramach subskrypcji i nie można go tak uruchomić. Sprawdź Ustawienia › Zespół.",
+        "job-exists": "Zespół został już uruchomiony przyciskiem „Uruchom teraz”. Poczekaj, aż skończy.",
+        "budget-stop": "Miesięczny budżet zatrzymał zespół. Taką pauzę może zdjąć tylko konsola — na Tablicy lub w ekranie Do odpowiedzi.",
+        "pause-changed": "Pauza nie jest już tą, którą widziano przy pisaniu, więc nic nie zdjęto. Sprawdź, dlaczego zespół jest wstrzymany, i napisz „продолжай” jeszcze raz.",
+        "account-stopped": "Cała praca konta jest zatrzymana. Wznowić ją może tylko konsola; potem uruchom zespół."
+      }
+    },
+    "pluginUpdate": "PM może teraz tylko odpowiadać: wtyczka zespołu w tym projekcie jest nieaktualna, więc konsola nie pozwala PM niczego zmieniać z czatu. Zaktualizuj wtyczkę zespołu, aby przywrócić działania z czatu."
   },
   "notFound": {
     "projectTitle": "Nie znaleziono projektu",

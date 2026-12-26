@@ -25,16 +25,20 @@
 } @case ('runner-limited') {
 <p class="wake__line" data-testid="chat-runner-limited">{{ 'jobs.hold.limitUnknown' | transloco }}</p>
 } @case ('team-paused') {
-<p class="wake__line wake__line--paused">{{ 'chat.paused' | transloco: { name: name() } }}</p>
+<p class="wake__line wake__line--paused" data-testid="chat-team-paused">
+  {{ 'chat.paused' | transloco: { name: name() } }} @if (resumeHint() !== 'none') { {{ 'chat.resumeHint.' +
+  resumeHint() + '.resume' | transloco }} }
+</p>
 } @case ('budget') {
 <p class="wake__line wake__line--paused">
   <b>{{ 'commands.banner.budgetLead' | transloco: { name: name() } }}</b>
   {{ 'commands.banner.budgetRest' | transloco }}
 </p>
 } @case ('failure-streak') {
-<p class="wake__line wake__line--paused">
-  <b>{{ 'commands.banner.teamLead' | transloco: { name: name() } }}</b>
-  {{ 'commands.banner.teamRest' | transloco }}
+<p class="wake__line wake__line--paused" data-testid="chat-failure-streak">
+  <b>{{ 'chat.pausedLead' | transloco: { name: name() } }}</b>
+  {{ 'chat.pausedStreak' | transloco: { n: failureStreak } }} @if (resumeHint() !== 'none') { {{
+  'chat.resumeHint.' + resumeHint() + '.continue' | transloco }} }
 </p>
 } @case ('role-disabled') {
 <p class="wake__line wake__line--paused">

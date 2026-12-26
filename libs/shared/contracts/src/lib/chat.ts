@@ -4,7 +4,13 @@ import { isNullable, isString, isTimestamp } from './guards';
 import { isJobState, isRunnerAvailability, type JobState, type RunnerAvailability } from './job';
 import { CONSOLE_BLOCKED_REASON } from './job-door';
 import { InputError, checked, isRecord, record, text, type InputCheck } from './tracker/inputs';
-import { isChatActionDto, type ChatActionDto, type ChatSendInput } from './chat-actions';
+import {
+  isChatActionDto,
+  isChatCommandRefusedDto,
+  type ChatActionDto,
+  type ChatCommandRefusedDto,
+  type ChatSendInput,
+} from './chat-actions';
 
 /**
  * The PM chat (#17, ADR 0011; migration 0053). A message is a `chat_messages` row written by the identity that owns
@@ -76,7 +82,8 @@ export function isChatMessageDto(value: unknown): value is ChatMessageDto {
     (value['authorKind'] === 'pm') === (value['jobId'] !== null) &&
     isString(value['body']) &&
     isTimestamp(value['createdAt']) &&
-    (value['action'] === undefined || isChatActionDto(value['action']))
+    (value['action'] === undefined || isChatActionDto(value['action'])) &&
+    (value['commandRefused'] === undefined || isChatCommandRefusedDto(value['commandRefused']))
   );
 }
 
@@ -191,6 +198,17 @@ export type ChatTurnFailure = (typeof CHAT_FAILURES)[number];
 export const isChatTurnFailure = (value: unknown): value is ChatTurnFailure =>
   (CHAT_FAILURES as readonly unknown[]).includes(value);
 
+/**
+ * The reasons of a `chat` job's `{chatAct: 'withheld', reason}` notice that an update of the team's plugin cures
+ * (#1553): the runner held `chat act` back because the project's vendored plugin is too old or names no version. The
+ * other reasons (a changed clone, a link in the plugin tree, an unreadable copy) are not the owner's to fix this way.
+ */
+export const CHAT_ACT_PLUGIN_UPDATE_REASONS = [
+  'manifest-missing',
+  'version-below',
+  'version-not-semver',
+] as const;
+
 export interface ChatStatusDto {
   readonly wake: ChatWakeState;
   /**
@@ -212,6 +230,17 @@ export interface ChatStatusDto {
    * `GET …/chat/actions?changedSince=` and updates the cards it shows. Expiry is not a change: `expiresAt` says it.
    */
   readonly actionsChangedAt?: string | null;
+  /**
+   * The runner held the PM's actions back on the newest PM turn that judged them because the project's plugin is too
+   * old (`CHAT_ACT_PLUGIN_UPDATE_REASONS`): the thread says an update of the team's plugin fixes it. Absent from an
+   * older API.
+   */
+  readonly pluginUpdate?: boolean;
+  /**
+   * The account's work is stopped (#1559): a word in the chat cannot bring the team back, so the thread does not offer
+   * one. Absent from an older API.
+   */
+  readonly accountStopped?: boolean;
 }
 
 export function isChatStatusDto(value: unknown): value is ChatStatusDto {
@@ -227,7 +256,9 @@ export function isChatStatusDto(value: unknown): value is ChatStatusDto {
     isRunnerAvailability(value['runnerAvailability']) &&
     isNullable(value['pausedBy'], isChatTeamPauser) &&
     isNullable(value['latestMessageId'], isUlid) &&
-    (value['actionsChangedAt'] === undefined || isNullable(value['actionsChangedAt'], isTimestamp))
+    (value['actionsChangedAt'] === undefined || isNullable(value['actionsChangedAt'], isTimestamp)) &&
+    (value['pluginUpdate'] === undefined || typeof value['pluginUpdate'] === 'boolean') &&
+    (value['accountStopped'] === undefined || typeof value['accountStopped'] === 'boolean')
   );
 }
 
@@ -235,8 +266,13 @@ export function isChatStatusDto(value: unknown): value is ChatStatusDto {
 export interface ChatSendDto {
   readonly message: ChatMessageDto;
   readonly status: ChatStatusDto;
-  /** The proposal this send confirmed and ran (`confirms`), as it is now. */
+  /**
+   * What the send ran, as it is now: the proposal it confirmed (`confirms`), or the owner's own command word's row
+   * (#1553 slice 3), which the message itself carries.
+   */
   readonly action?: ChatActionDto;
+  /** A command word that ran nothing, and why (#1553 slice 3); the message is stored all the same. */
+  readonly commandRefused?: ChatCommandRefusedDto;
 }
 
 export function isChatSendDto(value: unknown): value is ChatSendDto {
@@ -244,6 +280,7 @@ export function isChatSendDto(value: unknown): value is ChatSendDto {
     isRecord(value) &&
     isChatMessageDto(value['message']) &&
     isChatStatusDto(value['status']) &&
-    (value['action'] === undefined || isChatActionDto(value['action']))
+    (value['action'] === undefined || isChatActionDto(value['action'])) &&
+    (value['commandRefused'] === undefined || isChatCommandRefusedDto(value['commandRefused']))
   );
 }

@@ -78,6 +78,8 @@ export function chatActionDtoOf(record: ChatActionRecord, keyPrefix: string, now
     expiresAt: new Date(Date.parse(record.createdAt) + CHAT_PROPOSAL_TTL_MINUTES * MINUTE_MS).toISOString(),
     endedAt: record.endedAt,
     changedAt: record.changedAt,
+    ...(record.liftedPause === null ? {} : { liftedPause: record.liftedPause }),
+    ...(record.liftedWhileAccountStopped ? { liftedWhileAccountStopped: true as const } : {}),
   };
 }
 
