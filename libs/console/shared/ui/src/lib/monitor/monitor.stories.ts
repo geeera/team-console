@@ -70,13 +70,13 @@ export default meta;
 type Story = StoryObj<Monitor>;
 
 /**
- * Paper Desk, light: the monitor stays ink; the page has no grid. A hero strip and a one-line link; the plain monitor
+ * Paper Desk, light: the monitor stays ink. A hero strip and a one-line link; the plain monitor
  * (`paper="plain"`, #1182) is only its words here and a monitor under «Пульт».
  */
 export const Paper: Story = {};
 /** Paper Desk, dark. */
 export const PaperDark: Story = { ...darkTheme };
-/** «Пульт», day: the page sits on the instrument grid; the monitor is ink on the light page. */
+/** «Пульт», day: the monitor is ink on the light page. */
 export const PultDay: Story = { ...pultDay };
 /** «Пульт», night. */
 export const PultNight: Story = { ...pultNight };

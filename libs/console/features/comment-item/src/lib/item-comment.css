@@ -11,11 +11,6 @@
   background: var(--surface-2);
 }
 
-.tc-item-comment__box:focus-within {
-  border-color: var(--focus);
-  box-shadow: 0 0 0 var(--border-w) var(--focus);
-}
-
 .tc-item-comment__label {
   font-size: var(--fs-sm);
   font-weight: var(--fw-semibold);
@@ -33,7 +28,6 @@
   padding: 0;
   border: 0;
   background: none;
-  outline: none;
   resize: vertical;
   font-family: var(--font-display);
   font-size: var(--fs-input);

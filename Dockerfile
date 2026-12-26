@@ -7,10 +7,10 @@
 #   docker run --rm -p 127.0.0.1:8787:8787 team-console
 #
 # node:22-bookworm-slim, pinned by the index digest (verified on Docker Hub 2026-09-29); bump digest and tag together.
-# Pulled from ECR Public's copy of the Docker official images, never Docker Hub (#1468): the digest is Docker Hub's,
-# so a bump takes the digest from Docker Hub and checks that public.ecr.aws answers the same one. The frontend on the
-# syntax line is docker/dockerfile through mirror.gcr.io, pinned the same way. docs/runbooks/container-images.md.
-ARG NODE_IMAGE=public.ecr.aws/docker/library/node:22-bookworm-slim@sha256:43ac6c60b8f89723f746e8a92ce91abd5017e627ce1ddfe4238355d3a30b772c
+# Pulled through mirror.gcr.io, never from Docker Hub (#1468) or ECR Public, whose limit for unsigned pulls failed CI
+# (#1633): the digest is Docker Hub's, so a bump takes it from there and checks that the mirror answers the same one.
+# The frontend on the syntax line comes the same way. docs/runbooks/container-images.md.
+ARG NODE_IMAGE=mirror.gcr.io/library/node:22-bookworm-slim@sha256:43ac6c60b8f89723f746e8a92ce91abd5017e627ce1ddfe4238355d3a30b772c
 
 # --- deps: the lockfile is written by npm 10; use exactly the npm pinned in package.json (as CI does) ---
 FROM ${NODE_IMAGE} AS deps

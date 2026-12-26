@@ -189,7 +189,7 @@ describe('revokeScoped of a dispatch token (#723 item 1)', () => {
     );
     const repo = parseRepoName(TEAM_CONSOLE.repo);
     await dispatchRunnerWorkflow(fetch, token, repo, 'dev', '01M7K0DGZ2FKYQNH7RVHYQN6BS');
-    await auth.revokeScoped(token);
+    await expect(auth.revokeScoped(token)).resolves.toBe('revoked');
 
     const [post, del] = calls.filter((call) => call.path.endsWith('/dispatches') || call.method === 'DELETE');
     expect(post?.method).toBe('POST');
@@ -227,7 +227,7 @@ describe('revokeScoped of a dispatch token (#723 item 1)', () => {
         { installationId: TEAM_CONSOLE.installation, repositoryId: TEAM_CONSOLE.id },
         noAudit,
       );
-      await expect(auth.revokeScoped(token)).resolves.toBeUndefined();
+      await expect(auth.revokeScoped(token)).resolves.toBe('failed');
       expect(logger.entries).toEqual([
         {
           level: 'warn',

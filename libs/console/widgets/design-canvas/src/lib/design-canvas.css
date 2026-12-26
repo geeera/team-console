@@ -295,7 +295,9 @@
 .dc__jump-field input {
   flex: 1;
   min-height: var(--control-h);
+  padding: 0 var(--space-2);
   border: 0;
+  border-radius: var(--r-md);
   background: transparent;
   color: var(--text);
   font: inherit;

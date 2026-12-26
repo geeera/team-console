@@ -142,7 +142,11 @@ function judgeHeld(
 }
 
 /** The job behind `:id` as this runner's live job, judged on the stored runner row in the same read (#794). */
-async function heldJobOf(c: Context, runner: RunnerIdentity, now: string): Promise<JobRecord | Response> {
+export async function heldJobOf(
+  c: Context,
+  runner: RunnerIdentity,
+  now: string,
+): Promise<JobRecord | Response> {
   const id = c.req.param('id') ?? '';
   const job = isUlid(id) ? await new JobsRepo(c.env.DB).findHeldById(id) : null;
   if (job !== null && job.runnerId === runner.runnerId && !job.runnerServes) {
@@ -188,7 +192,7 @@ async function scopeOf(repo: RunnersRepo, runner: RunnerRecord): Promise<RunnerS
  * changed since authentication; this re-reads it so a revoke answers as the runner door does (401 `runner-revoked`)
  * and a narrowing as a job that is no longer this runner's (404). Read only on this refusal path, never per call.
  */
-async function lostWriteRefusal(
+export async function lostWriteRefusal(
   c: Context,
   runner: RunnerIdentity,
   jobId: string,
@@ -210,9 +214,73 @@ async function lostWriteRefusal(
     : problem(c, { type: 'job-lease-expired', title: 'Conflict', status: 409 });
 }
 
-function auditOf(
+/**
+ * A finish refused because "Stop everything" (#1559) cancelled the job is still its runner's word that the job ended:
+ * recorded once, with its cost, whatever the answer. Only that runner's own job; nothing else of the body is kept.
+ */
+async function recordStoppedEnd(c: Context, runner: RunnerIdentity, at: Date): Promise<void> {
+  const id = c.req.param('id') ?? '';
+  const jobs = new JobsRepo(c.env.DB);
+  const job = isUlid(id) ? await jobs.findStoppedUnreported(id, runner.runnerId) : null;
+  if (job === null) {
+    return;
+  }
+  const input = checkFinishJobInput(await jsonBody(c));
+  if (!input.ok) {
+    c.get('logger').warn('end of a stopped job not recorded', { jobId: job.id, field: input.field });
+    return;
+  }
+  const now = at.toISOString();
+  const costUsd = finishCostOf(input.value.metrics);
+  const recorded = await jobs.reportStopped(
+    job.id,
+    runner.runnerId,
+    now,
+    costUsd,
+    auditOf(
+      runner,
+      job,
+      now,
+      'job.stop-reported',
+      { stopId: job.stopId, kind: job.kind, slug: job.projectSlug, costKnown: costUsd !== null },
+      c.req.header('CF-IPCountry') ?? null,
+    ),
+    budgetPauseAuditOf(job, now),
+  );
+  if (recorded) {
+    c.get('logger').info('stopped job reported ended', { jobId: job.id, stopId: job.stopId });
+  }
+}
+
+/** `recordStoppedEnd` beside a refusal: its own failure is logged and never replaces the answer the runner is due. */
+async function noteStoppedEnd(c: Context, runner: RunnerIdentity, at: Date): Promise<void> {
+  try {
+    await recordStoppedEnd(c, runner, at);
+  } catch (error: unknown) {
+    c.get('logger').error('end of a stopped job not recorded', { error: errorFieldsOf(error) });
+  }
+}
+
+/** The `team.paused` row of the finish that reaches the project's monthly budget (#684). */
+function budgetPauseAuditOf(
+  job: Pick<JobRecord, 'id' | 'accountId' | 'projectSlug'>,
+  at: string,
+): NewAuditEvent {
+  return {
+    accountId: job.accountId,
+    at,
+    actorKind: 'system',
+    actor: 'budget',
+    kind: 'team.paused',
+    target: job.projectSlug,
+    details: { reason: 'budget', jobId: job.id },
+    ipCountry: null,
+  };
+}
+
+export function auditOf(
   runner: RunnerIdentity,
-  job: JobRecord,
+  job: Pick<JobRecord, 'id' | 'accountId'>,
   at: string,
   kind: NewAuditEvent['kind'],
   details: Readonly<Record<string, unknown>>,
@@ -470,6 +538,7 @@ export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
       const now = new Date().toISOString();
       const job = await heldJobOf(c, runner, now);
       if (job instanceof Response) {
+        await noteStoppedEnd(c, runner, new Date(now));
         return job;
       }
       const input = checkFinishJobInput(await jsonBody(c));
@@ -499,20 +568,12 @@ export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
         ),
         {
           costUsd: costUsd ?? 0,
-          pauseAudit: {
-            accountId: job.accountId,
-            at: now,
-            actorKind: 'system',
-            actor: 'budget',
-            kind: 'team.paused',
-            target: job.projectSlug,
-            details: { reason: 'budget', jobId: job.id },
-            ipCountry: null,
-          },
+          pauseAudit: budgetPauseAuditOf(job, now),
         },
         limitShare,
       );
       if (!finished) {
+        await noteStoppedEnd(c, runner, new Date());
         return lostWriteRefusal(c, runner, job.id, now);
       }
       // A usage or rate limit (#571) is the runner's quota, not the project's fault: the streak leaves it out, but only

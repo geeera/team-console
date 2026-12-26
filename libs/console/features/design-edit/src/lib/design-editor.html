@@ -188,6 +188,7 @@
           >}</span
         >
         <textarea
+          class="tc-field-edge"
           rows="3"
           dir="auto"
           [value]="node.text"
@@ -234,6 +235,7 @@
           />
           } @default {
           <input
+            class="tc-field-edge"
             [id]="'de-prop-' + key"
             type="text"
             dir="auto"
@@ -328,6 +330,7 @@
           >{{ selectedNode() === null ? t('designEdit.frameComment') : t('designEdit.commentLabel') }}</span
         >
         <textarea
+          class="tc-field-edge"
           rows="2"
           dir="auto"
           data-testid="design-edit-comment"

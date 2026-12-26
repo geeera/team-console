@@ -294,6 +294,16 @@ export type {
   StartOutcome,
   WakeOutcome,
 } from './lib/jobs/orchestration.repo';
+export { JobPushTokensRepo, PUSH_WORKABLE_STATUSES } from './lib/jobs/job-push-tokens.repo';
+export type {
+  JobPushFactsRecord,
+  JobPushFailure,
+  JobPushRequest,
+  JobPushRequestOutcome,
+  JobPushSettle,
+  JobPushSettleOutcome,
+  JobPushTokenRecord,
+} from './lib/jobs/job-push-tokens.repo';
 export type { RateLimitOutcome } from './lib/runners/rate-limits.repo';
 export { IdempotencyKeysRepo } from './lib/tracker/idempotency-keys.repo';
 export type {
