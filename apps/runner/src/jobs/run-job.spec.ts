@@ -445,6 +445,9 @@ describe('runJob for a console run’s step and child (#1039)', () => {
         body: Readonly<Record<string, unknown>>,
       ) => Response;
       readonly heartbeatMs?: number;
+      readonly leaseMs?: number;
+      /** What the backend does once the job's processes are gone. */
+      readonly settle?: IsolationBackend['settle'];
       readonly shutdownAfterMs?: number;
       /** Runs the job on a backend that reports this kind (#1320: `container` only reports). */
       readonly backendKind?: 'container';
@@ -462,6 +465,9 @@ describe('runJob for a console run’s step and child (#1039)', () => {
   ): Promise<Replayed> {
     const { body } = replayOf(name).response;
     const backend = new RecordingBackend(fixture.home);
+    if (options.settle !== undefined) {
+      Object.assign(backend, { settle: options.settle });
+    }
     const leaseHeld = (): Response => json(200, { leaseUntil: new Date(Date.now() + 300_000).toISOString() });
     const fake = fakeConsole((request) => {
       if (request.url.endsWith('/jobs/claim')) {
@@ -502,6 +508,7 @@ describe('runJob for a console run’s step and child (#1039)', () => {
         ? null
         : setTimeout(() => shutdown.abort(), options.shutdownAfterMs);
     const clock = options.clock ?? new FakeClock(BELOW_SILENCE_MS);
+    const startedAt = performance.now();
     const eventsOf = (): JobEventInput[] =>
       fake.requests
         .filter((request) => request.url.endsWith(`/jobs/${claimed.job.id}/events`))
@@ -520,13 +527,19 @@ describe('runJob for a console run’s step and child (#1039)', () => {
           registry: new JobRegistry(),
           sourceEnv: { PATH: process.env['PATH'], ANTHROPIC_API_KEY: sentinels.anthropicKey },
           log: (line) => logs.push(line),
-          now: clock.now,
+          // A spec about the lease needs a clock that runs; the others move theirs by hand.
+          now:
+            options.leaseMs === undefined
+              ? clock.now
+              : () => new Date(clock.at + performance.now() - startedAt),
           armWatchTimer: clock.arm,
           shutdown: shutdown.signal,
           limitStreak: 0,
           flushMs: 20,
           launchControls: specLaunchControls(fixture.root),
           ...(options.heartbeatMs === undefined ? {} : { heartbeatMs: options.heartbeatMs }),
+          // The clock here is moved by whole minutes; only a spec about the lease lets it run out.
+          leaseMs: options.leaseMs ?? 24 * 60 * 60_000,
         },
         claimed.teamConfig,
       ),
@@ -696,6 +709,49 @@ describe('runJob for a console run’s step and child (#1039)', () => {
     await expect(readdir(fixture.root)).resolves.not.toContain('cli-started');
   }, 30_000);
 
+  describe('the end of a job settles its sandbox once, before the finish', () => {
+    it.each<[string, Parameters<typeof replay>[1], string | null]>([
+      ['that finished', {}, null],
+      ['whose launch was refused', { job: { kind: 'no-such-kind' } }, 'kind-unknown'],
+      [
+        'that was cancelled',
+        {
+          job: { items: [SCENARIO.hang] },
+          heartbeat: () => problem(409, 'job-finished'),
+          heartbeatMs: 200,
+        },
+        'lease-lost',
+      ],
+      [
+        'that lost the console',
+        {
+          job: { items: [SCENARIO.hang] },
+          heartbeat: () => problem(503, 'unavailable'),
+          heartbeatMs: 150,
+          leaseMs: 1_500,
+        },
+        'console-unreachable',
+      ],
+    ])(
+      'of a job %s',
+      async (_label, options, reason) => {
+        let settled = 0;
+        const { report, events } = await replay('task', {
+          ...options,
+          settle: async () => {
+            settled += 1;
+            return [{ sweep: 'removed', count: 1 }];
+          },
+        });
+        expect(report.reason).toBe(reason);
+        // Refused before the sandbox was made, a job has nothing to settle.
+        expect(settled).toBe(reason === 'kind-unknown' ? 0 : 1);
+        expect(events.filter((event) => event.payload['sweep'] === 'removed')).toHaveLength(settled);
+      },
+      30_000,
+    );
+  });
+
   describe('a refused heartbeat is the cancel path', () => {
     it.each([
       [401, 'runner-revoked'],
@@ -749,6 +805,67 @@ describe('runJob for a console run’s step and child (#1039)', () => {
       },
       30_000,
     );
+
+    it.each<[string, () => Response]>([
+      ['a 503', () => problem(503, 'unavailable')],
+      [
+        'a network failure',
+        () => {
+          throw new TypeError('fetch failed');
+        },
+      ],
+    ])(
+      '%s on every heartbeat stops the job before its lease runs out',
+      async (_label, heartbeat) => {
+        const { report, backend, finish } = await replay('task', {
+          job: { items: [SCENARIO.hang] },
+          heartbeat,
+          heartbeatMs: 150,
+          leaseMs: 1_500,
+          shutdownAfterMs: 20_000,
+        });
+
+        expect(backend.launches).toHaveLength(1);
+        expect(report).toEqual({ result: 'failed', reason: 'console-unreachable', limit: null });
+        expect(finish.metrics).toMatchObject({ reason: 'console-unreachable', signal: 'SIGTERM' });
+      },
+      30_000,
+    );
+
+    it('a heartbeat accepted now and then keeps the job past many leases', async () => {
+      let beats = 0;
+      const { report, heartbeats } = await replay('task', {
+        job: { items: [SCENARIO.hang] },
+        heartbeat: () => {
+          beats += 1;
+          return beats % 3 === 0
+            ? json(200, { leaseUntil: new Date(Date.now() + 300_000).toISOString() })
+            : problem(503, 'unavailable');
+        },
+        heartbeatMs: 100,
+        leaseMs: 1_500,
+        shutdownAfterMs: 6_000,
+      });
+      expect(heartbeats).toBeGreaterThan(20);
+      expect(report.reason).toBe('runner-shutdown');
+    }, 30_000);
+
+    it('a sleep of the host longer than the lease stops the job without waiting for a heartbeat', async () => {
+      const clock = new FakeClock();
+      const { report } = await replay('task', {
+        job: { items: [SCENARIO.hang] },
+        clock,
+        leaseMs: 300_000,
+        // The host slept through the lease: its clock went on, the runner's timers did not. No heartbeat is due before
+        // the shutdown, a minute being the interval.
+        drive: async ({ backend }) => {
+          await until(() => backend.launches.length === 1, 20_000, 'the launch');
+          clock.at += 15 * 60_000;
+        },
+        shutdownAfterMs: 25_000,
+      });
+      expect(report.reason).toBe('console-unreachable');
+    }, 40_000);
   });
   const argvValue = (argv: readonly string[], name: string): string | undefined =>
     argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined;

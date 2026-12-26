@@ -233,6 +233,7 @@ export async function runLoop(mode: 'once' | 'loop', deps: LoopDeps): Promise<Lo
         now: deps.now,
         shutdown: deps.shutdown,
         limitStreak: state.limitStreak,
+        leaseMs: claim.leaseSeconds * 1000,
         scope,
         ...(deps.reviewSigning === undefined ? {} : { reviewSigning: deps.reviewSigning }),
         ...(deps.launchControls === undefined ? {} : { launchControls: deps.launchControls }),

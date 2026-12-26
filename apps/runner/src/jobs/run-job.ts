@@ -1,5 +1,6 @@
 import {
   CONSOLE_BLOCKED_REASON,
+  JOB_LEASE_SECONDS,
   JOB_SUMMARY_MAX_LENGTH,
   isRepoFullName,
   isValidSlug,
@@ -38,7 +39,9 @@ import type { JobRegistry } from '../proxy/job-registry';
 import { startJobSocket, type JobSocket, type ProxyForwarder } from '../proxy/socket-server';
 import { assertCliFloor } from './claude-version';
 import { EventQueue } from './event-queue';
+import { JobEnd } from './job-end';
 import { runnerLaunchControls, type LaunchControls } from './launch-controls';
+import { LeaseFence } from './lease-fence';
 import { LaunchRefusal } from './refusal';
 import { RoleKeyError, type RoleKeyring } from './role-keyring';
 import { contextLimitOf } from '../watch/context-watch';
@@ -49,9 +52,9 @@ import { JobWatch, runSessions, type SessionsOutcome } from '../watch/session-lo
  * One claimed job from `started` to `finish` (ADR 0006 "Run", ADR 0008 decisions 3–9; architect note on #468, PR 2):
  * the sandbox, mirror, clone, plugin and settings are prepared, the launch is refused on any env, credential or git
  * finding, the CLI runs with exactly the built env while a heartbeat holds the lease, and its stream becomes events.
- * It is killed at `maxMinutes`, on a lost lease (a refused heartbeat: the owner's cancel and Stop land here, ADR 0010)
- * and on shutdown. The job token is dropped from the socket only after
- * `finish`, and the sandbox is wiped whatever happened.
+ * It is killed at `maxMinutes`, on a lost lease (a refused heartbeat: the owner's cancel and Stop land here, ADR 0010),
+ * when the console has accepted no heartbeat for almost a whole lease, and on shutdown. The job token is dropped from
+ * the socket only after `finish`, and the sandbox is wiped whatever happened.
  */
 
 export interface JobConsole extends ProxyForwarder {
@@ -107,6 +110,8 @@ export interface JobRunDeps {
   /** What the launch is judged against (#1567); the runner's own when absent. */
   readonly launchControls?: LaunchControls;
   readonly heartbeatMs?: number;
+  /** The job's lease as the claim gave it; the contract's when absent. */
+  readonly leaseMs?: number;
   readonly flushMs?: number;
   /** One minute of `maxMinutes`; shorter in specs. */
   readonly minuteMs?: number;
@@ -128,7 +133,7 @@ const armRealTimer = (fire: () => void, ms: number): (() => void) => {
   return () => clearTimeout(id);
 };
 
-export type StopReason = 'max-minutes' | 'runner-shutdown' | 'lease-lost';
+export type StopReason = 'max-minutes' | 'runner-shutdown' | 'lease-lost' | 'console-unreachable';
 
 export interface JobReport {
   readonly result: FinishJobInput['result'];
@@ -154,7 +159,7 @@ const HEARTBEAT_REFUSALS: ReadonlySet<number> = new Set([401, 403, 404, 409, 410
 
 /**
  * A refused heartbeat, as opposed to one that merely failed: a network error, a timeout, a 429 or a 5xx says nothing
- * about the job, so it is logged and the next beat tries again (the server's lease is the bound on that).
+ * about the job, so it is logged and the next beat tries again, until `LeaseFence` stops the job.
  */
 const isHeartbeatRefused = (error: unknown): boolean =>
   error instanceof RunnerApiError && HEARTBEAT_REFUSALS.has(error.status);
@@ -214,9 +219,16 @@ export async function runJob(
   let jobWatch: JobWatch | null = null;
   // #1326: the usage-window report rides on the beat whenever it says something the console does not have yet.
   const limits = new JobLimits(signInOf(config.credential?.kind), deps.now);
+  const lease = new LeaseFence({
+    leaseMs: deps.leaseMs ?? JOB_LEASE_SECONDS * 1000,
+    now: deps.now,
+    onLapse: () => stop('console-unreachable'),
+  });
   const sendBeat = async (input: HeartbeatInput): Promise<void> => {
+    const sentAt = deps.now();
     try {
       await client.heartbeat(job.id, input);
+      lease.held(sentAt);
       if (input.limits !== undefined) {
         limits.flushed(input.limits);
       }
@@ -272,6 +284,8 @@ export async function runJob(
   const armDeadline = deps.armDeadline ?? armRealTimer;
   const disarmDeadline = armDeadline(() => stop('max-minutes'), job.maxMinutes * (deps.minuteMs ?? 60_000));
 
+  // Every way the job ends runs these once its processes are gone; register a step as soon as there is something to end.
+  const end = new JobEnd(reportError);
   let sandbox: Sandbox | null = null;
   let socket: JobSocket | null = null;
   let finish: FinishJobInput;
@@ -323,7 +337,18 @@ export async function runJob(
     await readySigning(job, upstream, deps, events);
     const credential = await jobCredentialOf(deps.home, config.credential, config.backend, deps.sourceEnv);
     await assertManagedSettings();
-    sandbox = await backend.prepare({ jobId: job.id, projectSlug: job.projectSlug });
+    const prepared = await backend.prepare({ jobId: job.id, projectSlug: job.projectSlug });
+    sandbox = prepared;
+    // No limit: a settle left running would sweep what the next job of this user is just writing.
+    end.add(
+      'settling the sandbox',
+      async () => {
+        for (const payload of (await backend.settle?.(prepared)) ?? []) {
+          events.push({ level: 'warn', kind: 'notice', payload });
+        }
+      },
+      null,
+    );
     const socketPath = jobSocketPathOf(sandbox);
     const toolchainPath = config.toolchain?.path ?? DEFAULT_TOOLCHAIN_PATH;
     const claudeCommand = config.toolchain?.claude ?? 'claude';
@@ -410,7 +435,6 @@ export async function runJob(
     if (stopReason !== null) {
       finish = failed(`Stopped before the launch: ${String(stopReason)}`, { reason: stopReason });
     } else {
-      const prepared = sandbox;
       const watchSettings = watchSettingsOf(config);
       const startedWatch = new JobWatch(contextLimitOf(plan.model, watchSettings.contextTokens), deps.now);
       jobWatch = startedWatch;
@@ -505,24 +529,17 @@ export async function runJob(
   } finally {
     clearInterval(heartbeat);
     disarmDeadline();
+    lease.disarm();
     deps.shutdown.removeEventListener('abort', onShutdown);
   }
 
-  try {
-    if (sandbox !== null && backend.settle !== undefined) {
-      for (const payload of await backend.settle(sandbox)) {
-        events.push({ level: 'warn', kind: 'notice', payload });
-      }
-    }
-  } catch (error: unknown) {
-    reportError(error);
-  }
+  await end.run();
   if (limit !== null && deps.announcePause !== undefined) {
     await deps.announcePause({ reason: limit.reason, until: limit.retryAt }).catch(reportError);
   }
   // #1326: a reading the console does not have yet goes on one last beat, while the job still holds its lease.
   const unflushed = limits.pending();
-  if (unflushed !== undefined && stopReason !== 'lease-lost') {
+  if (unflushed !== undefined && stopReason !== 'lease-lost' && stopReason !== 'console-unreachable') {
     const watch = jobWatch?.dto();
     await sendBeat({ ...(watch === undefined ? {} : { watch }), limits: unflushed });
   }

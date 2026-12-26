@@ -387,6 +387,25 @@ describe('job lifecycle', () => {
     expect(report).toMatchObject({ result: 'failed', reason: 'lease-lost' });
   }, 30_000);
 
+  it('holds the job no longer than the lease its claim gave', async () => {
+    const client = Object.assign(recordingConsole(), {
+      claim: async () => ({
+        kind: 'job' as const,
+        job: job(SCENARIO.hang),
+        jobToken: sentinels.jobToken,
+        leaseSeconds: 2,
+      }),
+    });
+    // No heartbeat is due within two seconds, so only the claim's lease can end this job.
+    const end = await runLoop('once', {
+      ...depsFor(client),
+      backend: new NoneBackend(fixture.home),
+      timing: { flushMs: 20 },
+    });
+    expect(end).toBe('ran');
+    expect(client.finished[0]?.metrics).toMatchObject({ reason: 'console-unreachable' });
+  }, 30_000);
+
   it('heartbeats while the CLI runs', async () => {
     const client = recordingConsole();
     const shutdown = new AbortController();
