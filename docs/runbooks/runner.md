@@ -528,7 +528,9 @@ that job's (`verdict-token`), the job is not a `review` (`verdict-kind`), the ro
 members are malformed or `verdict` is not `approved|changes-requested` (`verdict-invalid`). It answers 503
 `role-key-unavailable` when the role key could not be made ready (the job's events say why). Otherwise it fills in
 the environment, job id, role, time and a fresh nonce itself, signs, and answers `{payload, signature, roleKeyId}`.
-The job then submits that, with the verdict text, to `POST …/prs/:number/verdicts` through the same socket. The key,
+The job then submits that, with the verdict text, to `POST …/prs/:number/verdicts` through the same socket. A review job
+gives one verdict: sending the same one again answers the recorded row, another one is refused with 409
+`verdict-given`. The key,
 the signature and the job token never appear in the runner's log or the job's events: the events carry only
 `{keyAgent: signed, role, roleKeyId}`.
 

@@ -109,10 +109,7 @@
           } @switch (verdictsShown()) { @case ('gate') { @if (view.gate.state === 'ok') {
           <tc-gate-verdicts [gate]="view.gate.value" />
           } } @case ('rows') { @if (view.verdicts.state === 'ok') {
-          <tc-verdict-list
-            [verdicts]="view.verdicts.value.verdicts"
-            [headSha]="view.verdicts.value.headSha"
-          />
+          <tc-verdict-list [verdicts]="view.verdicts.value.verdicts" />
           } } @case ('error') {
           <tc-state-block
             kind="error"

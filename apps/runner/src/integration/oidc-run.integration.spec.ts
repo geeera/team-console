@@ -340,7 +340,7 @@ describe('integration: run-once --oidc against the local stack', () => {
     );
     const runId = freshRunId();
     await stack.d1(
-      `INSERT INTO jobs (id, account_id, project_slug, kind, role, requested_by, parent_job_id, created_at, dispatch, dispatched_at, actions_run_id, payload, max_minutes) VALUES ('${reviewId}', '${OWNER_ACCOUNT_ID}', '${SLUG}', 'review', 'security', 'job:${parentId}', '${parentId}', '${now}', 'actions', '${now}', '${runId}', '{"pr":${String(pr)},"head_sha":"${head}","role":"security"}', 5)`,
+      `INSERT INTO jobs (id, account_id, project_slug, kind, role, requested_by, parent_job_id, created_at, dispatch, dispatched_at, actions_run_id, payload, max_minutes) VALUES ('${reviewId}', '${OWNER_ACCOUNT_ID}', '${SLUG}', 'review', 'security', 'job:${parentId}', '${parentId}', '${now}', 'actions', '${now}', '${runId}', '{"pr":${String(pr)},"head_sha":"${head}","base_ref":"main","role":"security"}', 5)`,
     );
     nextClaims = (audience) => runClaimsOf({ repositoryId: REPO_ID, runId, audience });
 

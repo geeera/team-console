@@ -4556,7 +4556,7 @@
       "approved": "Zatwierdzono",
       "changes-requested": "Wymagane poprawki",
       "current": "bieżący head",
-      "stale": "starszy head",
+      "stale": "nieaktualny",
       "earlier": "Wcześniejsze werdykty: {{n}}",
       "unfold": "Pokaż wszystkie",
       "fold": "Pokaż mniej",

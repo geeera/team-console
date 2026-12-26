@@ -2,7 +2,7 @@ import { ApplicationInitStatus } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import { GateCard } from './gate-card';
-import { GATE_HEAD, gateFixture, verdictFixture } from './gate.fixture';
+import { gateFixture, verdictFixture } from './gate.fixture';
 import { VerdictList } from './verdict-list';
 
 async function setup(): Promise<void> {
@@ -72,15 +72,14 @@ describe('VerdictList', () => {
     await setup();
     const fixture = TestBed.createComponent(VerdictList);
     fixture.componentRef.setInput('verdicts', verdicts);
-    fixture.componentRef.setInput('headSha', GATE_HEAD);
     await fixture.whenStable();
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('renders the reviewer’s text as text, marks an older head and names the roles without a verdict', async () => {
+  it('renders the reviewer’s text as text, marks an outdated verdict and names the roles without a verdict', async () => {
     const root = await render([
       verdictFixture({ body: '**bold** <script>alert(1)</script>' }),
-      verdictFixture({ id: 'r1', role: 'reviewer', verdict: 'changes-requested', headSha: 'd'.repeat(40) }),
+      verdictFixture({ id: 'r1', role: 'reviewer', verdict: 'changes-requested', current: false }),
     ]);
     const bodies = [...root.querySelectorAll('[data-testid="verdict-body"]')];
     expect(bodies[0]?.textContent).toBe('**bold** <script>alert(1)</script>');
@@ -90,7 +89,7 @@ describe('VerdictList', () => {
     );
     expect(rows[0]).toContain('текущий head');
     expect(rows[1]).toContain('Нужны изменения');
-    expect(rows[1]).toContain('старый head');
+    expect(rows[1]).toContain('устарел');
     expect(root.querySelector('[data-testid="verdict-missing"]')?.textContent).toContain('SECURITY');
   });
 
@@ -125,7 +124,6 @@ describe('VerdictList', () => {
     await setup();
     const fixture = TestBed.createComponent(VerdictList);
     fixture.componentRef.setInput('verdicts', [verdictFixture({ id: 'q2' }), verdictFixture({ id: 'q1' })]);
-    fixture.componentRef.setInput('headSha', GATE_HEAD);
     await fixture.whenStable();
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelectorAll('[data-testid="verdict-row"]')).toHaveLength(1);

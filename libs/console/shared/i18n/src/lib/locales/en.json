@@ -4556,7 +4556,7 @@
       "approved": "Approved",
       "changes-requested": "Changes requested",
       "current": "current head",
-      "stale": "older head",
+      "stale": "outdated",
       "earlier": "Earlier verdicts: {{n}}",
       "unfold": "Show all",
       "fold": "Show less",

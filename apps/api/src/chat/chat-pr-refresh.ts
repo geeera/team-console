@@ -32,6 +32,7 @@ export function refreshPullRequestsForChat(
       const outcome = await syncPullRequests(
         github,
         c.env,
+        logger,
         project,
         parseRepoName(project.repo),
         repoId,

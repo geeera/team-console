@@ -25,7 +25,6 @@ export {
   TEAM_FAILURE_STREAK_PAUSE,
   JOB_COST_METRIC_KEYS,
   REVIEW_JOB_ROLES,
-  REVIEW_NOTE_MAX_LENGTH,
   checkCreateJobInput,
   checkFinishJobInput,
   checkRequestReviewsInput,

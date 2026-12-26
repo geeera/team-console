@@ -7,7 +7,7 @@ import {
   isReviewTargetDto,
   runnerAudienceOf,
   verdictPullRequestRefOf,
-  type VerdictDto,
+  type SubmitVerdictInput,
   type VerdictProblemType,
 } from '@shared/contracts';
 import {
@@ -18,7 +18,14 @@ import {
   type WorkerContext,
   type WorkerHonoEnv,
 } from '@worker/core';
-import { JOB_LINEAGE_MAX_DEPTH, JobsRepo, RoleKeysRepo, VerdictsRepo, type NewVerdict } from '@worker/db';
+import {
+  JOB_LINEAGE_MAX_DEPTH,
+  JobsRepo,
+  RoleKeysRepo,
+  VerdictsRepo,
+  type NewVerdict,
+  type VerdictRecord,
+} from '@worker/db';
 import {
   policyActorOfContext,
   trackerAccess,
@@ -31,6 +38,7 @@ import { bodySecretRefusal } from '../tracker/body-secret';
 import { invalid, trackerWriteRefusal } from '../tracker/context';
 import { writeLimit } from '../tracker/http';
 import { jobAuditOf } from './jobs';
+import { verdictDtoOf } from './pr-gate';
 import { pullRequestNumberOf } from './pull-requests';
 
 type Context = WorkerContext<ApiEnv>;
@@ -67,6 +75,25 @@ function refused(
   });
 }
 
+/** The answer to a job that gave its verdict before: the row for the same submission, a refusal for another one. */
+function answerGiven(c: Context, given: VerdictRecord, submission: SubmitVerdictInput): Response {
+  if (
+    given.payload !== submission.payload ||
+    given.signature !== submission.signature ||
+    given.roleKeyId !== submission.roleKeyId
+  ) {
+    return refused(
+      c,
+      'verdict-given',
+      409,
+      'The review job gave its verdict already; a new review gives a new one',
+    );
+  }
+  c.get('logger').info('verdict sent again', { pr: given.prNumber, role: given.role });
+  c.header('Cache-Control', 'no-store');
+  return c.json(verdictDtoOf(given));
+}
+
 async function isSignedBy(
   key: { readonly kty: 'OKP'; readonly crv: 'Ed25519'; readonly x: string },
   signature: string,
@@ -92,11 +119,14 @@ async function isSignedBy(
  * 2. 409 `tracker-not-cut-over`; 404 `pull-request-not-found`; 409 `pull-request-not-open`; 409 `pull-request-fork`.
  * 3. 422 `verdict-invalid` → `verdict-not-canonical` → `body-secret` → `verdict-body`.
  * 4. 409 `verdict-binding` — the token's own running `review` job, its runner, its payload's pr/head/role.
+ *    Then the job's stored verdict, if it gave one: the same signed text again (a lost answer) is answered with the
+ *    row, 200, before the age and the key are judged; anything else is 409 `verdict-given`.
  * 5. 403 `verdict-lineage` — no ancestor that may have pushed to the head (kind-based until 3b).
  * 6. 403 `verdict-env`; 409 `verdict-expired`.
  * 7. 403 `verdict-key` — the named key is the token runner's live key for the role.
  * 8. 403 `verdict-signature`.
- * 9. 409 `verdict-replay`, 409 `verdict-stale-head` — judged inside the INSERT's batch.
+ * 9. 409 `verdict-given`, 409 `verdict-replay`, 409 `verdict-stale-head` (the head or the base moved) — judged inside
+ *    the INSERT's batch.
  *
  * A recorded verdict wakes no job: the review job's `finish` wakes the orchestrator (#1039).
  */
@@ -162,6 +192,8 @@ async function recordVerdict(c: Context, now: () => number): Promise<Response> {
   // 4. The binding to the token's own review job.
   const job = await new JobsRepo(c.env.DB).findInProject(project.slug, identity.jobId);
   const review = job?.payload ?? null;
+  // The base is the console's own word in the payload, never the job's or the runner's (`JobDto.review` omits it).
+  const baseRef = review?.['base_ref'];
   const reviewTarget =
     review === null ? null : { pr: review['pr'], head_sha: review['head_sha'], role: review['role'] };
   if (
@@ -173,6 +205,7 @@ async function recordVerdict(c: Context, now: () => number): Promise<Response> {
     job.state !== 'running' ||
     job.runnerId !== identity.runnerId ||
     !isReviewTargetDto(reviewTarget) ||
+    typeof baseRef !== 'string' ||
     reviewTarget.pr !== number ||
     reviewTarget.head_sha !== signed.head_sha ||
     reviewTarget.role !== signed.role ||
@@ -186,6 +219,11 @@ async function recordVerdict(c: Context, now: () => number): Promise<Response> {
       409,
       'A verdict is recorded by the running review job it names, for the pull request, head and role it was given',
     );
+  }
+
+  const given = await verdicts.findByJob(job.id);
+  if (given !== null) {
+    return answerGiven(c, given, submission);
   }
 
   // 5. The lineage: nothing above the review may have pushed to the head.
@@ -230,6 +268,7 @@ async function recordVerdict(c: Context, now: () => number): Promise<Response> {
     pullRequestId: target.id,
     prNumber: number,
     headSha: signed.head_sha,
+    baseRef,
     role: signed.role,
     verdict: signed.verdict,
     body: submission.body,
@@ -259,19 +298,26 @@ async function recordVerdict(c: Context, now: () => number): Promise<Response> {
     }),
   );
   switch (outcome) {
-    case 'replay':
-      return refused(
-        c,
-        'verdict-replay',
-        409,
-        'This signature was recorded before; sign again for a new verdict',
-      );
+    case 'given':
+    case 'replay': {
+      // A concurrent submission of this job won between the read above and the write; which of the two guards spoke
+      // first says nothing, so the job's row decides. Without one, the nonce is another job's.
+      const winner = await verdicts.findByJob(job.id);
+      return winner === null
+        ? refused(
+            c,
+            'verdict-replay',
+            409,
+            'This signature was recorded before; sign again for a new verdict',
+          )
+        : answerGiven(c, winner, submission);
+    }
     case 'stale':
       return refused(
         c,
         'verdict-stale-head',
         409,
-        'The pull request moved past the reviewed head; review it again',
+        'The pull request moved past the reviewed head or base; review it again',
       );
     case 'key':
       return refused(c, 'verdict-key', 403, 'The key was rotated or revoked while the verdict was recorded');
@@ -286,20 +332,6 @@ async function recordVerdict(c: Context, now: () => number): Promise<Response> {
       break;
   }
   c.get('logger').info('verdict recorded', { slug: project.slug, pr: number, role: verdict.role });
-  const body: VerdictDto = {
-    id: verdict.id,
-    number,
-    headSha: verdict.headSha,
-    role: verdict.role,
-    verdict: verdict.verdict,
-    body: verdict.body,
-    bodySha256: verdict.bodySha256,
-    jobId: verdict.jobId,
-    runnerId: verdict.runnerId,
-    roleKeyId: verdict.roleKeyId,
-    issuedAt: verdict.issuedAt,
-    createdAt,
-  };
   c.header('Cache-Control', 'no-store');
-  return c.json(body, 201);
+  return c.json(verdictDtoOf(verdict), 201);
 }

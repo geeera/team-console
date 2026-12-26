@@ -116,6 +116,8 @@ export default defineConfig(async () => {
             MIGRATION_DB_0073: 'migration-steps-0073',
             MIGRATION_DB_0076: 'migration-steps-0076',
             MIGRATION_DB_0079: 'migration-steps-0079',
+            // The step test of 0080 (#1567): verdict rows from before a verdict named its base.
+            MIGRATION_DB_0080: 'migration-steps-0080',
             MIGRATION_DB_0050_NO_OWNER: 'migration-steps-0050-no-owner',
             // #1559: rows written before 0078 rebuilds the notices and the schedules.
             MIGRATION_DB_0078: 'migration-steps-0078',

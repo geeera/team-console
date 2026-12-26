@@ -178,6 +178,14 @@ function itemSql(slug: string, runner: Runner, item: SeedItem, sprint: number | 
     finishedAgo: item.doneAgo + HOUR_MS,
     usd: item.qaUsd,
   });
+  // A review job gives one verdict, so the round before the approval is a job of its own.
+  const earlierReview = jobSql(slug, runner, {
+    kind: 'review',
+    role: 'qa',
+    payload: { pr: item.pr },
+    finishedAgo: item.doneAgo + 3 * HOUR_MS,
+    usd: 0,
+  });
   return [
     `INSERT INTO items (project_slug, number, kind, status, tier, sprint_id, title, created_by_kind, created_by,
          created_at, updated_at, approved_at)
@@ -190,11 +198,12 @@ function itemSql(slug: string, runner: Runner, item: SeedItem, sprint: number | 
     review.sql,
     ...(item.isReworked === true
       ? [
+          earlierReview.sql,
           verdictSql(
             slug,
             item.pr,
             runner,
-            review.id,
+            earlierReview.id,
             'changes-requested',
             'c'.repeat(40),
             item.doneAgo + 3 * HOUR_MS,

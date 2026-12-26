@@ -315,21 +315,18 @@ export type ReviewJobRole = (typeof REVIEW_JOB_ROLES)[number];
 export const isReviewJobRole = (value: unknown): value is ReviewJobRole =>
   (REVIEW_JOB_ROLES as readonly unknown[]).includes(value);
 
-/** Bounded so the whole body stays inside the route's 4 KB write limit in any script. */
-export const REVIEW_NOTE_MAX_LENGTH = 1000;
-
 /**
  * `POST /api/v1/projects/:slug/prs/:number/reviews` (#612): the orchestrator asks for review jobs on a pull
- * request. The head SHA is the console's, never the request's; `note` is free text the review job reads as data.
+ * request. The head and the base are the console's, never the request's, and the request carries no text (#1567): what a
+ * reviewer reads comes from the pull request and its item alone.
  */
 export interface RequestReviewsInput {
   readonly roles: readonly ReviewJobRole[];
-  readonly note: string | null;
 }
 
 export function checkRequestReviewsInput(body: unknown): InputCheck<RequestReviewsInput> {
   return checked(() => {
-    const fields = record(body, ['roles', 'note']);
+    const fields = record(body, ['roles']);
     const roles = fields['roles'];
     if (
       !Array.isArray(roles) ||
@@ -340,11 +337,7 @@ export function checkRequestReviewsInput(body: unknown): InputCheck<RequestRevie
     ) {
       throw new InputError('roles', `roles must be distinct roles of ${REVIEW_JOB_ROLES.join(', ')}`);
     }
-    const note = fields['note'] ?? null;
-    if (note !== null && text('note', note, REVIEW_NOTE_MAX_LENGTH, 1).trim().length === 0) {
-      throw new InputError('note', 'note must not be blank');
-    }
-    return { roles: roles as ReviewJobRole[], note: note as string | null };
+    return { roles: roles as ReviewJobRole[] };
   });
 }
 

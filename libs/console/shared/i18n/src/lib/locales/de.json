@@ -4556,7 +4556,7 @@
       "approved": "Freigegeben",
       "changes-requested": "Änderungen nötig",
       "current": "aktueller Head",
-      "stale": "veralteter Head",
+      "stale": "veraltet",
       "earlier": "Frühere Urteile: {{n}}",
       "unfold": "Ganz anzeigen",
       "fold": "Einklappen",

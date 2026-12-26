@@ -323,7 +323,7 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   (`GET …/orchestration`, with `pausedBy` from `CHAT_TEAM_PAUSERS`, both read with the run's row; the guard takes an
   answer without them). `ChatStatusDto.pluginUpdate` and the PR refresh
   on a queueing send (`chat-pr-refresh.ts`, `waitUntil`, 12 subrequests, its own cache key) sit beside it.
-- Verdicts and role keys (#1102, Phase 2-C S1, ADR 0006 "Amendment (#1102)", migration 0055; `VerdictsRepo` the only
+- Verdicts and role keys (#1102, Phase 2-C S1, ADR 0006 "Amendment (#1102)" and "(#1567)", migrations 0055 and 0080; `VerdictsRepo` the only
   reader and writer of `verdicts`, `RoleKeysRepo` the only writer of `role_keys`): a verdict is a row only a
   console-enqueued `review` job could write. `POST /runner/keys` (runner JWT alone, `routes/runner-keys.ts`) registers
   a role key, idempotent on the RFC 7638 thumbprint (`x` must re-encode to itself), 409 `role-key-exists` unless
@@ -331,8 +331,11 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   revokes one with `POST /accounts/:id/runners/:runner/keys/:key/revoke`. `POST …/prs/:number/verdicts`
   (`routes/pr-verdicts.ts`, matrix row: `qa|reviewer|security` jobs only, 403 `verdict-role` before the body is read)
   takes `{payload, signature, roleKeyId, body}` — the payload the exact text `canonicalVerdictPayload` produced — and
-  judges in the order its doc comment lists, one slug each, nothing written on a refusal; replay, head, job and key are
-  judged again inside the INSERT's batch. Lineage is kind-based until 3b (any ancestor but `orchestrate` → 403
+  judges in the order its doc comment lists, one slug each, nothing written on a refusal; replay, head, base, job and key are
+  judged again inside the INSERT's batch. One verdict per review job (0080's trigger): the same submission again is
+  answered 200 with the stored row before its age and key are judged, another one is 409 `verdict-given`. The row's
+  `base_ref` is the job payload's, never sent by the job; `isVerdictCurrent` (head and base) is the one test of
+  "current", and a row without a base (before 0080) never passes it. Lineage is kind-based until 3b (any ancestor but `orchestrate` → 403
   `verdict-lineage`). `JobDto.review` comes from the job's payload only; a review's `requested_by` is `job:<id>`. The
   verdict text is data: never parse a verdict out of `body`. `verdict-kit.ts` runs the real flow in specs; fixtures
   `verdicts.*.json` (stand-in refusals in `contract-fixtures.spec.ts`, the signed ones in `pr-verdicts.spec.ts`).
@@ -717,14 +720,16 @@ idempotency key is released for the retry. Migration 0025's partial UNIQUE index
 on it and the loser answers like a repeat. `JOB_READ_MODEL_ROUTES` (`auth/tracker-matrix.ts`: `GET inbox|questions|sprint`)
 are the read models a job reads besides the matrix, through the scoped `findProject` (another project 404); every other
 read model refuses a job in `jobScopeMiddleware`.
-Review requests (#612, `pr request-reviews` of `slot-qa`): `POST prs/:number/reviews {roles, note?}` (`routes/pull-requests.ts`)
+Review requests (#612, `pr request-reviews` of `slot-qa`): `POST prs/:number/reviews {roles}` (`routes/pull-requests.ts`)
 is the orchestrator job's alone (matrix row, 403 `review-request-role` to the owner and every other role). The parent is
 the requester's own job, from the identity, never the body: a claimed or running `orchestrator` job of the project, else
 403 `review-lineage`. It enqueues one `review` job per role (`qa|reviewer|security`, `REVIEW_JOB_ROLES`) with `parent_job_id`
-and payload `{pr, head_sha, role, note?}`, `head_sha` from `pull_requests` (404 `pull-request-not-found`, 409
+and payload `{pr, head_sha, base_ref, role}`, head and base from `pull_requests` (404 `pull-request-not-found`, 409
 `pull-request-not-open`), in one batch (`JobsRepo.enqueueAll`); the dedupe key `slug:review:N:head:role` answers a repeat
-with the live jobs (200). `note` (≤ 1000) is stored unchanged as a payload member, never rendered or built into a prompt by
-the console; a secret in it is 422 `body-secret`; the audit row carries ids and enums only.
+with the live jobs (200). The request carries no text (#1567): a member besides `roles` is 422 `review-request-invalid`. The
+audit row carries ids and enums only. `cancelMovedReviews` (`@worker/orchestration`) cancels a project's live reviews whose
+pull request has another head or base (`review-target-moved`) and wakes the run: call it after every
+`PullRequestsRepo.upsert`; the hooks delivery, both provider syncs and the review request do.
 Linked items (#627, the merge gate; #628 item 1): `GET prs/:number/items` (`routes/pull-requests.ts`, matrix `READ`)
 answers `PullRequestItemsDto` — the items whose `pr-linked` events name that number (`ItemFilter.pullRequest` in
 `ItemsRepo.list`, over migration 0025's index), closed ones included, as `ItemSummaryDto`s with their labels, paged
@@ -743,7 +748,7 @@ recorded in the fixtures. Regenerate from a fresh plugin clone, never from `.cla
 - one page of changed files: an old path counts, and a longer list is taken for code with SECURITY required;
 - linked items: no item, or a `security` one, requires SECURITY;
 - CI: `pull_requests.ci_state`, re-read with `ci.status` only when stale or `unknown`;
-- verdicts: `VerdictsRepo.latestPerRole`, `current` = the PR's head.
+- verdicts: `VerdictsRepo.latestPerRole`, `current` = given for the PR's head and base (`isVerdictCurrent`).
 A fork head (`head_fork`, set by `isForkHead` of `@worker/vcs` in the hooks delivery and the sync; a deleted fork
 counts), a head never judged and a head branch naming no linked item are in `missing` and never pass. Budget: 4 D1
 queries, and 3 provider reads (4 with stale CI) plus the token mint. `PUT gate-source {gateSource}` is owner-only,
@@ -769,7 +774,7 @@ GitHub-era gate in a console job"; never fixed by giving a job a token).
 
 Console gate UI (#1106, 2-C S5; UX spec and owner decisions Q1–Q3 (a) on the issue): two reads beside S2's routes in
 `routes/pr-gate.ts`. `GET prs/:number/verdicts` (matrix `ACCOUNT_READ`: no job reads another role's text) answers
-`VerdictListDto` — every row newest first, the PR's head now, and `shadow`, the newest `gate-shadow` notice of an
+`VerdictListDto` — every row newest first with the gate's `current`, the PR's head now, and `shadow`, the newest `gate-shadow` notice of an
 `orchestrate` step about that PR. `GET gate-source` (owner only) answers `GateSourceStatusDto`: the value, readiness
 (`GateReadinessRepo.placementOf` — the unrevoked non-Actions runners serving the project by scope and access source,
 narrowed by the effective placement; each with the review roles it has no live key for; an `actions` dispatch is one

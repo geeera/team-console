@@ -23,6 +23,7 @@ import {
   type PullRequestRowState,
   type ProjectRow,
 } from '@worker/db';
+import { cancelMovedReviews } from '@worker/orchestration';
 import { isPullRequestState } from '@worker/vcs';
 import { withJobTokenHold } from '../auth/job-auth';
 import { liveOrchestratorParentOf, type JobActor } from '../jobs/parent-job';
@@ -38,7 +39,6 @@ import { findProject, projectNotFound, repoOf, trackerProjectOf } from '../proje
 import type { OwnerConnectionSource } from '../projects/owner-connection';
 import { syncPullRequest, syncPullRequests } from '../read-models/pull-request-sync';
 import { repoIdOf } from '../read-models/repo-id';
-import { bodySecretRefusal } from '../tracker/body-secret';
 import { invalid, keyPrefixOf, trackerWriteRefusal } from '../tracker/context';
 import { itemSummaryDtoOf } from '../tracker/dto';
 import { SMALL_WRITE_MAX_BYTES, pageOf, writeLimit } from '../tracker/http';
@@ -170,7 +170,7 @@ export function createPullRequestRoutes(
         if (repoId instanceof Response) {
           return repoId;
         }
-        sync = await syncPullRequests(github, c.env, project, repo, repoId, now);
+        sync = await syncPullRequests(github, c.env, c.get('logger'), project, repo, repoId, now);
       }
       const result = await new PullRequestsRepo(c.env.DB).list(
         project.slug,
@@ -218,7 +218,7 @@ export function createPullRequestRoutes(
           if (repoId instanceof Response) {
             return repoId;
           }
-          if (await syncPullRequest(github, c.env, project, repo, repoId, number, now)) {
+          if (await syncPullRequest(github, c.env, c.get('logger'), project, repo, repoId, number, now)) {
             row = await rows.find(project.slug, number);
           }
         }
@@ -294,9 +294,9 @@ async function parentJobOf(c: Context, actor: JobActor, slug: string): Promise<J
 
 /**
  * `POST /api/v1/projects/:slug/prs/:number/reviews` (#612, `pr request-reviews` of `slot-qa`): one `review` job per
- * requested role, bound to the pull request's head as the console holds it (`head_sha` is never the request's), its
- * parent the requesting orchestrator job. The orchestrator job only (the route matrix). `note` is stored in the job
- * payload unchanged, as data; a secret in it is 422 `body-secret`. A repeat while the jobs are live answers them
+ * requested role, bound to the pull request's head and base as the console holds them (never the request's), its parent
+ * the requesting orchestrator job. The orchestrator job only (the route matrix). The request carries roles alone, no
+ * text (#1567). Live reviews of an earlier head or base are cancelled first, so a repeat never answers one. A repeat while the jobs are live answers them
  * (200); a request that adds a role enqueues only the new one (201).
  */
 async function requestReviews(c: Context, github: ApiGitHub): Promise<Response> {
@@ -318,11 +318,7 @@ async function requestReviews(c: Context, github: ApiGitHub): Promise<Response> 
   if (!input.ok) {
     return invalid(c, 'review-request-invalid', input.field, input.detail);
   }
-  const { roles, note } = input.value;
-  const secret = bodySecretRefusal(c, actor, { note });
-  if (secret !== null) {
-    return secret;
-  }
+  const { roles } = input.value;
   const parent = await parentJobOf(c, actor, row.slug);
   if (parent instanceof Response) {
     return parent;
@@ -340,6 +336,7 @@ async function requestReviews(c: Context, github: ApiGitHub): Promise<Response> 
     });
   }
   const keyOf = (role: ReviewJobRole): string => reviewDedupeKeyOf(row.slug, number, pull.headSha, role);
+  await cancelMovedReviews(c.env.DB, c.get('logger'), row.slug, new Date());
   const jobs = new JobsRepo(c.env.DB);
   const live = new Set(
     (await jobs.findLiveByDedupeKeys(row.slug, roles.map(keyOf))).map((job) => job.dedupeKey),
@@ -359,7 +356,7 @@ async function requestReviews(c: Context, github: ApiGitHub): Promise<Response> 
           projectSlug: row.slug,
           kind: 'review',
           role,
-          payload: { pr: number, head_sha: pull.headSha, role, ...(note === null ? {} : { note }) },
+          payload: { pr: number, head_sha: pull.headSha, base_ref: pull.baseRef, role },
           priority: 1,
           // ADR 0006: the requester is named as the job it is (`job:<id>`); `parentJobId` is the same job (#1102).
           requestedBy: `job:${parent.id}`,
@@ -369,7 +366,7 @@ async function requestReviews(c: Context, github: ApiGitHub): Promise<Response> 
           at,
           parentJobId: parent.id,
         },
-        // Ids and enums only (CLAUDE.md): the note stays in the job's payload.
+        // Ids and enums only (CLAUDE.md).
         audit: jobAuditOf(c, row.account_id, at, 'job.dispatched', id, {
           kind: 'review',
           role,
