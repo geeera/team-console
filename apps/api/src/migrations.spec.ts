@@ -62,6 +62,8 @@ describe('migrations on a fresh D1', () => {
       'items',
       'job_events',
       'job_kinds',
+      'job_push_branches',
+      'job_push_tokens',
       'jobs',
       'labels',
       'operator_stops',
@@ -173,6 +175,7 @@ describe('migrations on a fresh D1', () => {
       '0073_attachment_expiry.sql',
       '0074_job_limit_share.sql',
       '0075_account_stops.sql',
+      '0076_job_push_tokens.sql',
       '0078_account_stop_notices.sql',
     ]);
   });
@@ -1318,6 +1321,35 @@ describe('migrations on a fresh D1', () => {
       insert.bind('d-2', 'issues', 'acme/app', 'hash-1', '2026-10-01T00:00:01Z').run(),
     ).rejects.toThrow(/UNIQUE/);
     await env.DB.prepare('DELETE FROM webhook_deliveries').run();
+  });
+
+  it('keep an operator stop through the 0076 rebuild, and admit the push tokens’ one', async () => {
+    const db = env.MIGRATION_DB_0076;
+    await applyD1Migrations(
+      db,
+      env.TEST_MIGRATIONS.filter((migration) => migration.name < '0076'),
+    );
+    const stop = (name: string) =>
+      db
+        .prepare(
+          `INSERT INTO operator_stops (name, stopped_at, reason) VALUES (?1, '2026-12-01T00:00:00Z', 'drill')`,
+        )
+        .bind(name)
+        .run();
+    await stop('actions-setup-write');
+    await applyD1Migrations(db, env.TEST_MIGRATIONS);
+    await stop('job-push-token');
+    await expect(stop('something-else')).rejects.toThrow(/CHECK/);
+    const { results } = await db
+      .prepare(`SELECT name, stopped_at, reason FROM operator_stops ORDER BY name`)
+      .all();
+    expect(results).toEqual(
+      ['actions-setup-write', 'job-push-token'].map((name) => ({
+        name,
+        stopped_at: '2026-12-01T00:00:00Z',
+        reason: 'drill',
+      })),
+    );
   });
 
   it('keep the clean-up’s cursors through the 0073 rebuild, and give every expiry pass one', async () => {

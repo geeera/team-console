@@ -66,6 +66,13 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   created, the one workflow file, a pull request; never the default branch, never a `PATCH`/`DELETE` of a ref, never a
   merge, nothing from the request. It runs only while `ALLOW_ACTIONS_SETUP_WRITE` is `true` in `wrangler.jsonc` (never
   `--var`, a secret or a dashboard edit) and no `operator_stops` row stops it; no Worker code writes that table.
+- Job push tokens (#1371, ADR 0008 "Amendment (#1371)", migration 0076): `POST /api/v1/runner/jobs/:id/vcs-token`
+  and its settle are the runner JWT's only; `apps/api/src/jobs/push-token.ts` is the one caller of the `job-push`
+  scoped mint (exactly `contents: write`, one repository id). The branch is the console's, never the request's; the
+  token is never cached, stored, logged or audited; `JobPushTokensRepo` is the only writer of `job_push_tokens` and
+  `job_push_branches`. It runs only while `ALLOW_JOB_PUSH_TOKENS` is `true` in `wrangler.jsonc` (never `--var`, a
+  secret or a dashboard edit) and no `job-push-token` row of `operator_stops` stops it; `accountNotStoppedSql` holds the request and the hand-over
+  (#1559).
 - Console-driven orchestration (#1039, ADR 0010, migration 0045): a run is a chain of short `orchestrate` step jobs,
   never one long one; the run lock is `team_state.orchestrate_run_id`, cleared by a hard-cancel Stop. A step mints
   `task` children only through `POST …/jobs/:id/children`, for `TASK_ROLES` (`dev`/`dev-light`/`dev-heavy`) only —
@@ -196,7 +203,9 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   a pass stores its place only while `moved` is unchanged). No statement may
   read rows that grow with the files ever written (#1577): stored bytes are the per-account counter row (added at the
   reservation, taken off when the purge row goes), the budget is judged first, lists start from links. A job without
-  `X-Runner-Proxy: stream` gets at most 8 MiB per file (409 `runner-too-old`). `rows-written.spec.ts` holds the D1 cost
+  `X-Runner-Proxy: stream` gets at most 8 MiB per file (409 `runner-too-old`). The runner (slice 3) streams exactly `GET
+  …/attachments/<ulid>/content` (route kind `file`, `RunnerClient.forwardFile`: the runner path and its one retry of
+  `forwardForProject`, never after a file has begun; idle timeout, 200 MB cap, at most `JOB_FILE_STREAMS_MAX` (4) open per job, else 429 `proxy-file-streams-limit`, cut off midway rather than ended short) and sends that header there alone, since every other answer is buffered beside the keys. `rows-written.spec.ts` holds the D1 cost
   (≤ 5 rows written per counted write, ≤ 2 per read, and rows read equal with and without thousands of old rows).
   Console (slice 2): `@console/entities/attachment` — `AttachmentsApi` (never throws, one mapper `attachmentFailureOf`),
   `AttachmentLimits` (read once per project; off or a failed read shows no trace of files), `AttachField` inside a form

@@ -35,7 +35,16 @@ export const WORKFLOW_PR_PERMISSIONS: Readonly<Record<string, 'write'>> = Object
   pull_requests: 'write',
 });
 
-export const SCOPED_MINT_KINDS = ['actions-dispatch', 'environment-read', 'workflow-pr'] as const;
+/**
+ * #1371 (token slice 1): the push of one `task` job's branch by the runner that holds the job. Contents write alone:
+ * never `workflows`, `pull_requests`, `statuses`, `checks`, `actions` or `administration` (GitHub adds
+ * `metadata: read` to every app token by itself). The token is handed to that runner and to nothing else.
+ */
+export const JOB_PUSH_PERMISSIONS: Readonly<Record<string, 'write'>> = Object.freeze({
+  contents: 'write',
+});
+
+export const SCOPED_MINT_KINDS = ['actions-dispatch', 'environment-read', 'workflow-pr', 'job-push'] as const;
 export type ScopedMintKind = (typeof SCOPED_MINT_KINDS)[number];
 
 export const SCOPED_MINT_PERMISSIONS: {
@@ -44,6 +53,7 @@ export const SCOPED_MINT_PERMISSIONS: {
   'actions-dispatch': ACTIONS_DISPATCH_PERMISSIONS,
   'environment-read': ENVIRONMENT_READ_PERMISSIONS,
   'workflow-pr': WORKFLOW_PR_PERMISSIONS,
+  'job-push': JOB_PUSH_PERMISSIONS,
 });
 
 /**
@@ -51,6 +61,9 @@ export const SCOPED_MINT_PERMISSIONS: {
  * (ADR 0008 item 9) and runs from the queue.
  */
 export const SWITCHED_SCOPED_KINDS: ReadonlySet<ScopedMintKind> = new Set<ScopedMintKind>(['workflow-pr']);
+
+/** #1371: the kinds behind the job-push switch (`ALLOW_JOB_PUSH_TOKENS`), a switch of their own. */
+export const JOB_PUSH_SCOPED_KINDS: ReadonlySet<ScopedMintKind> = new Set<ScopedMintKind>(['job-push']);
 
 /** The installation and the one repository, by id, a scoped token is minted for: always the project row's own. */
 export interface ScopedMintTarget {
@@ -72,6 +85,9 @@ export type ScopedMintFailure =
   | 'github-unavailable'
   | 'github-error'
   | 'internal';
+
+/** Whether GitHub took a scoped token's revoke (`DELETE /installation/token`); never its text. */
+export type ScopedRevokeOutcome = 'revoked' | 'failed';
 
 /** What the audit hook hears: ids and enums only, never the token (the `audit_events.details` rule). */
 export type ScopedMintEvent =
@@ -101,6 +117,8 @@ export class ScopedInstallationToken<K extends ScopedMintKind = ScopedMintKind> 
     readonly installationId: number,
     readonly repositoryId: number,
     bearer: string,
+    /** GitHub's `expires_at` of the token, milliseconds since the epoch; `null` when not known. */
+    readonly expiresAt: number | null = null,
   ) {
     this.#bearer = bearer;
   }
@@ -145,6 +163,22 @@ export function setupWriteDisabledError(): GitHubError {
   );
 }
 
+/**
+ * 503 `github-push-token-disabled` (#1371): the job-push switch (`ALLOW_JOB_PUSH_TOKENS`) is off on this Worker, so the
+ * mint was refused before anything was asked of GitHub.
+ */
+export function jobPushDisabledError(): GitHubError {
+  return new GitHubError(
+    {
+      type: 'github-push-token-disabled',
+      title: 'Push tokens for jobs are switched off on this console',
+      status: 503,
+      detail: 'The operator has switched off push tokens for jobs',
+    },
+    null,
+  );
+}
+
 /** The fixed failure a scoped mint's error is put down to. */
 export function scopedMintFailureOf(error: unknown): ScopedMintFailure {
   if (!(error instanceof GitHubError)) {
@@ -152,6 +186,7 @@ export function scopedMintFailureOf(error: unknown): ScopedMintFailure {
   }
   switch (error.problem.type) {
     case 'github-write-disabled':
+    case 'github-push-token-disabled':
       return 'write-disabled';
     case 'github-auth':
       return 'github-auth';
@@ -186,4 +221,5 @@ export const SCOPED_REVOKE_FAILURE: { readonly [K in ScopedMintKind]: string } =
   'actions-dispatch': 'dispatch installation token not revoked',
   'environment-read': 'environment-read installation token not revoked',
   'workflow-pr': 'workflow-pr installation token not revoked',
+  'job-push': 'job-push installation token not revoked',
 });

@@ -106,8 +106,8 @@ the sign-in door when no person is linked, never a substitute. Both routes have 
 | A step after the batch fails (a notice, a GitHub call) | the stop holds; a failed notice is logged and a repeated stop writes it |
 
 **What a stop cannot do.** It closes the console to a job at once; the job's process ends when the runner hears of it. It
-does not undo what was already pushed. It does not end claude.ai sessions of projects on the older GitHub tracker. When jobs
-get their own repository tokens (#1567), the stop must revoke those too.
+does not undo what was already pushed. It does not end claude.ai sessions of projects on the older GitHub tracker. No push
+token is issued while work is stopped (ADR 0008); the console never stores one, so ending an issued one is the runner's part (#1567).
 
 ## Slices
 
