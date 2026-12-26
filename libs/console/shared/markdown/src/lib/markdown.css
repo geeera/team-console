@@ -90,3 +90,83 @@
   margin: 0;
   white-space: pre-wrap;
 }
+
+/*
+ * A reply (#1643, design 1618 §Chat): prose parts and link lists in turn, the parts spaced as paragraphs are. The
+ * headings are the reading size in bold, never a page title.
+ */
+.tc-markdown--reply .tc-markdown__part + .tc-markdown__part {
+  margin-top: var(--space-3);
+}
+
+.tc-markdown--reply .tc-markdown__part > :last-child {
+  margin-bottom: 0;
+}
+
+.tc-markdown--reply .tc-markdown__part > :first-child {
+  margin-top: 0;
+}
+
+/* Link rows: the title on its own line, the site at its end, the note under it, a hairline between rows. */
+.tc-markdown__links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: var(--border-w) solid var(--border);
+}
+
+.tc-markdown__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-px) var(--space-3);
+  align-items: baseline;
+  padding: var(--space-3) 0;
+  border-bottom: var(--border-w) solid var(--border);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-snug);
+}
+
+.tc-markdown__row-title {
+  font-weight: var(--fw-semibold);
+}
+
+.tc-markdown__row-host {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+
+.tc-markdown__row-note {
+  grid-column: 1 / -1;
+  color: var(--text-2);
+}
+
+.tc-markdown__more {
+  margin-top: var(--space-2);
+}
+
+/* A table scrolls inside its own box; the box, not the page, is what the keyboard and a screen reader stop on. */
+.tc-markdown__table {
+  max-width: 100%;
+  margin: 0 0 var(--space-3);
+  overflow-x: auto;
+}
+
+.tc-markdown__table:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: var(--focus-offset);
+  border-radius: var(--r-xs);
+}
+
+.tc-markdown__table > table {
+  display: table;
+  margin: 0;
+}
+
+/* Code wraps on the phone: a long line never pushes the page sideways. */
+@media (max-width: 519.98px) {
+  .tc-markdown--reply pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}
