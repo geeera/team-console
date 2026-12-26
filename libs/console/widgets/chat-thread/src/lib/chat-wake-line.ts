@@ -44,8 +44,8 @@ export type ChatWakeView =
   | 'wake-failed';
 
 /**
- * How a paused line tells the reader to resume (#1553 slice 3): `word` where the chat's «продолжай» runs (a console-
- * tracker project, a reader who may write), `actions` where it would be refused (a project still on GitHub Issues: the
+ * How a paused line tells the reader to resume (#1553 slice 3): `word` where the chat's «продолжай» runs (`tracker =
+ * 'console'`, a reader who may write), `actions` where it would be refused (GitHub Issues, or a cut-over project: the
  * commands panel's Возобновить), `none` for a member and while the account is stopped, where lifting the project's
  * pause alone would not set the team working.
  */
@@ -53,13 +53,13 @@ export type ChatResumeHint = 'word' | 'actions' | 'none';
 
 export function chatResumeHintOf(
   canWrite: boolean,
-  isConsoleTracker: boolean,
+  takesCommandWords: boolean,
   status: ChatStatusDto | null,
 ): ChatResumeHint {
   if (!canWrite || status === null || status.accountStopped === true) {
     return 'none';
   }
-  return isConsoleTracker ? 'word' : 'actions';
+  return takesCommandWords ? 'word' : 'actions';
 }
 
 /** The status to its line; a `stale` status being woken right now says nothing until the wake answered. */

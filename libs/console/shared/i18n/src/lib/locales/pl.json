@@ -237,7 +237,7 @@
         "runner-offline": "Runner projektu jest teraz offline lub wstrzymany. Uruchom go i spróbuj ponownie.",
         "access-source-hosted": "Ten projekt działa na GitHub Actions w ramach subskrypcji i nie można go tak uruchomić. Sprawdź Ustawienia › Zespół.",
         "job-exists": "Zespół został już uruchomiony przyciskiem „Uruchom teraz”. Poczekaj, aż skończy.",
-        "budget-stop": "Miesięczny budżet zatrzymał zespół. Taką pauzę może zdjąć tylko konsola — na Tablicy lub w Twojej decyzji.",
+        "budget-stop": "Miesięczny budżet zatrzymał zespół. Taką pauzę może zdjąć tylko konsola — na Tablicy lub w ekranie Do odpowiedzi.",
         "pause-changed": "Pauza nie jest już tą, którą widziano przy pisaniu, więc nic nie zdjęto. Sprawdź, dlaczego zespół jest wstrzymany, i napisz „продолжай” jeszcze raz.",
         "account-stopped": "Cała praca konta jest zatrzymana. Wznowić ją może tylko konsola; potem uruchom zespół."
       }

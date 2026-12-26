@@ -237,7 +237,7 @@
         "runner-offline": "El runner del proyecto está desconectado o en pausa ahora mismo. Inícielo y vuelva a intentarlo.",
         "access-source-hosted": "Este proyecto funciona con GitHub Actions bajo suscripción y no puede iniciarse así. Revise Ajustes › Equipo.",
         "job-exists": "El equipo ya se inició con «Ejecutar ahora». Espere a que termine.",
-        "budget-stop": "El presupuesto mensual detuvo al equipo. Solo la consola puede levantar esa pausa: en el Tablero o en Necesita su decisión.",
+        "budget-stop": "El presupuesto mensual detuvo al equipo. Solo la consola puede levantar esa pausa: en el Tablero o en Pendientes.",
         "pause-changed": "La pausa ya no es la que vio al escribir, así que no se levantó nada. Revise por qué el equipo está en pausa y vuelva a escribir «продолжай».",
         "account-stopped": "Todo el trabajo de la cuenta está detenido. Solo la consola puede reanudarlo; después inicie el equipo."
       }

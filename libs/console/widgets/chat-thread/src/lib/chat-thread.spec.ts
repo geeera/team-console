@@ -36,12 +36,16 @@ const STATUS = chatStatusUrl(SLUG);
     name="Team Console"
     [canWrite]="canWrite()"
     [suggestionAction]="suggestionAction()"
+    [takesCommandWords]="takesCommandWords()"
+    (teamChanged)="teamChanges = teamChanges + 1"
   />`,
 })
 class Host {
   readonly slug = signal(SLUG);
   readonly canWrite = signal(true);
   readonly suggestionAction = signal<ChatSuggestionAction>('fill');
+  readonly takesCommandWords = signal(true);
+  teamChanges = 0;
 }
 
 /** The sentinel observer, driven by the case: `reach()` says the top came into view. */
@@ -213,6 +217,47 @@ describe('ChatThread', () => {
     expect(root.querySelector('[data-testid="chat-plugin-update"]')?.textContent).toContain(
       'Обновите плагин команды',
     );
+  });
+
+  it('never tells a member to update the plugin: they cannot act on it', async () => {
+    const { root, settle, host } = await render();
+    host.canWrite.set(false);
+    http
+      .expectOne((r) => r.url === CHAT)
+      .flush({ messages: [pmMessageFixture(), ownerMessageFixture()], nextCursor: null });
+    http.expectOne(STATUS).flush(chatStatusFixture({ pluginUpdate: true }));
+    await settle();
+    expect(root.querySelector('[data-testid="chat-plugin-update"]')).toBeNull();
+  });
+
+  it('tells its host once when the store learns the team state changed, never on opening', async () => {
+    const { fixture, settle, host } = await render();
+    http.expectOne((r) => r.url === CHAT).flush({ messages: [pmMessageFixture()], nextCursor: null });
+    http.expectOne(STATUS).flush(chatStatusFixture());
+    await settle();
+    expect(host.teamChanges).toBe(0);
+    const store = fixture.debugElement.query(By.directive(ChatThread)).injector.get(ChatStore);
+    store.teamChanged.update((n) => n + 1);
+    await settle();
+    expect(host.teamChanges).toBe(1);
+    await settle();
+    expect(host.teamChanges).toBe(1);
+  });
+
+  it('offers «продолжай» on the paused line only on the console tracker, else names the Actions panel', async () => {
+    const { root, settle, host } = await render();
+    host.takesCommandWords.set(false);
+    http.expectOne((r) => r.url === CHAT).flush({ messages: [ownerMessageFixture()], nextCursor: null });
+    http
+      .expectOne(STATUS)
+      .flush(chatStatusFixture({ wake: 'queued', pending: 1, pausedBy: 'system:failure-streak' }));
+    await settle();
+    const line = () => root.querySelector('[data-testid="chat-failure-streak"]')?.textContent ?? '';
+    expect(line()).toContain('«Действия» → «Возобновить»');
+    expect(line()).not.toContain('продолжай');
+    host.takesCommandWords.set(true);
+    await settle();
+    expect(line()).toContain('напишите «продолжай»');
   });
 
   it('says nothing of the plugin while the status does not ask for it', async () => {

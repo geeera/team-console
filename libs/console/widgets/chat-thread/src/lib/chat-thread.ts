@@ -7,6 +7,7 @@ import {
   ElementRef,
   inject,
   input,
+  output,
   signal,
   untracked,
   viewChild,
@@ -97,8 +98,10 @@ export class ChatThread {
   readonly canWrite = input(true);
   /** The runners' pause line for the owner (the board's #571 copy); `null` for a member or while unknown. */
   readonly pause = input<ChatPauseLine | null>(null);
-  /** The project's tasks live in the console: only there do the chat's command words run (#1553 slice 3). */
-  readonly isConsoleTracker = input(false);
+  /** The project is on the console's tracker (`tracker = 'console'`), the only place the chat's command words run. */
+  readonly takesCommandWords = input(false);
+  /** A start, stop, pause or resume ran, or a refusal showed the team state on screen is old: refresh it once. */
+  readonly teamChanged = output<void>();
   /** What a suggested first message does when tapped; the default is the one switch in `chat-suggestions.ts`. */
   readonly suggestionAction = input<ChatSuggestionAction>(CHAT_SUGGESTION_ACTION);
 
@@ -115,7 +118,7 @@ export class ChatThread {
   protected readonly showsComposer = computed(() => this.canWrite() && !this.store.writeRefused());
   /** How the paused line tells the owner to resume: never a word the Worker would refuse, never on a stopped account. */
   protected readonly resumeHint = computed(() =>
-    chatResumeHintOf(this.showsComposer(), this.isConsoleTracker(), this.store.wake()),
+    chatResumeHintOf(this.showsComposer(), this.takesCommandWords(), this.store.wake()),
   );
   protected readonly pendingViews = computed(() =>
     this.store.pending().map((send) => ({ send, view: viewOf(send) })),
@@ -141,6 +144,15 @@ export class ChatThread {
         this.newestKey = null;
       });
       onCleanup(this.store.watch(slug));
+    });
+
+    let teamSeen = untracked(() => this.store.teamChanged());
+    effect(() => {
+      const changed = this.store.teamChanged();
+      if (changed !== teamSeen) {
+        teamSeen = changed;
+        untracked(() => this.teamChanged.emit());
+      }
     });
 
     // Before the rows are refreshed: whether the reader was at the end, read from the layout still on screen.

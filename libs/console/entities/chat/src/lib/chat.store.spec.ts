@@ -575,4 +575,198 @@ describe('ChatStore', () => {
       stop();
     });
   });
+
+  // The space's banner and the board show the team's state from another store: the thread tells its host once.
+  describe('teamChanged: a start, stop, pause or resume this screen learns of', () => {
+    const AT = '2026-11-30T10:44:00.000Z';
+    const ran = (
+      id: string,
+      kind: ChatActionDto['kind'] = 'team.pause',
+      state: ChatActionDto['state'] = 'executed',
+    ) => chatActionFixture({ id, kind, target: {}, text: null, state, changedAt: AT });
+    const RAN_EARLIER = ran('01M6YSNJ00000000000000R001');
+    const HISTORY = ownerMessageFixture({ id: CHAT_FIXTURE_IDS.second, body: 'пауза', action: RAN_EARLIER });
+
+    async function opened(): Promise<{ store: ChatStore; stop: () => void }> {
+      const store = setup();
+      api.pages.push(pageOf([HISTORY], CHAT_FIXTURE_IDS.first));
+      api.statuses.push(
+        ok(
+          chatStatusFixture({
+            latestMessageId: CHAT_FIXTURE_IDS.second,
+            actionsChangedAt: RAN_EARLIER.changedAt,
+          }),
+        ),
+      );
+      const stop = store.watch('team-console');
+      await vi.advanceTimersByTimeAsync(0);
+      return { store, stop };
+    }
+
+    beforeEach(() => {
+      vi.setSystemTime(new Date('2026-11-30T10:45:00.000Z'));
+    });
+
+    it('stays still for history read on opening and by older(), and for a poll that brings nothing new', async () => {
+      const { store, stop } = await opened();
+      api.pages.push(
+        pageOf([pmMessageFixture({ id: CHAT_FIXTURE_IDS.first, action: ran('01M6YSNJ00000000000000R000') })]),
+      );
+      await store.older();
+      api.statuses.push(
+        ok(
+          chatStatusFixture({
+            latestMessageId: CHAT_FIXTURE_IDS.second,
+            actionsChangedAt: RAN_EARLIER.changedAt,
+          }),
+        ),
+      );
+      await vi.advanceTimersByTimeAsync(CHAT_IDLE_POLL_MS);
+      expect(store.teamChanged()).toBe(0);
+      stop();
+    });
+
+    it('moves once for a command word that ran, and not for an ordinary message', async () => {
+      const { store, stop } = await opened();
+      const own = ran('01M6YSNJ00000000000000R002', 'team.resume');
+      api.sends.push(
+        ok({
+          message: ownerMessageFixture({ id: CHAT_FIXTURE_IDS.third, body: 'продолжай' }),
+          action: own,
+          status: chatStatusFixture(),
+        }),
+      );
+      await store.send('продолжай', KEY);
+      expect(store.teamChanged()).toBe(1);
+      // The same card read again by the next poll is not news.
+      api.statuses.push(
+        ok(chatStatusFixture({ latestMessageId: CHAT_FIXTURE_IDS.third, actionsChangedAt: AT })),
+      );
+      api.actionReads.push(ok({ actions: [own], latestChangeAt: AT }));
+      await vi.advanceTimersByTimeAsync(CHAT_IDLE_POLL_MS);
+      await store.send('Как дела?', '01M6YSNJ00000000000000K002');
+      expect(store.teamChanged()).toBe(1);
+      stop();
+    });
+
+    it.each(['team-already-paused', 'team-not-paused', 'pause-changed'] as const)(
+      'moves for a refusal that shows the screen is old: %s',
+      async (reason) => {
+        const { store, stop } = await opened();
+        api.sends.push(
+          ok({
+            message: ownerMessageFixture({ id: CHAT_FIXTURE_IDS.third, body: 'пауза' }),
+            commandRefused: { kind: 'team.pause', reason },
+            status: chatStatusFixture(),
+          }),
+        );
+        await store.send('пауза', KEY);
+        expect(store.teamChanged()).toBe(1);
+        stop();
+      },
+    );
+
+    it('stays still for another refused command', async () => {
+      const { store, stop } = await opened();
+      api.sends.push(
+        ok({
+          message: ownerMessageFixture({ id: CHAT_FIXTURE_IDS.third, body: 'стоп' }),
+          commandRefused: { kind: 'run.stop', reason: 'run-idle' },
+          status: chatStatusFixture(),
+        }),
+      );
+      await store.send('стоп', KEY);
+      expect(store.teamChanged()).toBe(0);
+      stop();
+    });
+
+    it('moves for a tapped card that ran, and not for a dismissed one or another kind', async () => {
+      const { store, stop } = await opened();
+      api.taps.push(ok(ran('01M6YSNJ00000000000000R003', 'team.pause', 'dismissed')));
+      await store.tap('01M6YSNJ00000000000000R003', 'dismiss');
+      api.taps.push(ok(ran('01M6YSNJ00000000000000R004', 'item.create')));
+      await store.tap('01M6YSNJ00000000000000R004', 'confirm');
+      expect(store.teamChanged()).toBe(0);
+      api.taps.push(ok(ran('01M6YSNJ00000000000000R005', 'run.stop')));
+      await store.tap('01M6YSNJ00000000000000R005', 'confirm');
+      expect(store.teamChanged()).toBe(1);
+      stop();
+    });
+
+    it('moves for a card confirmed by a message', async () => {
+      const { store, stop } = await opened();
+      api.sends.push(
+        ok({
+          message: ownerMessageFixture({ id: CHAT_FIXTURE_IDS.third, body: 'да' }),
+          action: ran('01M6YSNJ00000000000000R006', 'run.start'),
+          status: chatStatusFixture(),
+        }),
+      );
+      await store.send('да', KEY, '01M6YSNJ00000000000000R006');
+      expect(store.teamChanged()).toBe(1);
+      stop();
+    });
+
+    it('moves for a receipt from another tab brought by the tail', async () => {
+      const { store, stop } = await opened();
+      api.statuses.push(
+        ok(
+          chatStatusFixture({
+            latestMessageId: CHAT_FIXTURE_IDS.third,
+            actionsChangedAt: RAN_EARLIER.changedAt,
+          }),
+        ),
+      );
+      api.pages.push(
+        pageOf([
+          ownerMessageFixture({
+            id: CHAT_FIXTURE_IDS.third,
+            body: 'пауза',
+            action: ran('01M6YSNJ00000000000000R007'),
+          }),
+        ]),
+      );
+      await vi.advanceTimersByTimeAsync(CHAT_IDLE_POLL_MS);
+      expect(store.teamChanged()).toBe(1);
+      stop();
+    });
+
+    it('moves for a receipt from another tab that is the first message of an empty thread', async () => {
+      const store = setup();
+      api.pages.push(pageOf([]));
+      api.statuses.push(ok(chatStatusFixture()));
+      const stop = store.watch('team-console');
+      await vi.advanceTimersByTimeAsync(0);
+      api.statuses.push(ok(chatStatusFixture({ latestMessageId: CHAT_FIXTURE_IDS.third })));
+      api.pages.push(
+        pageOf([
+          ownerMessageFixture({
+            id: CHAT_FIXTURE_IDS.third,
+            body: 'пауза',
+            action: ran('01M6YSNJ00000000000000R009'),
+          }),
+        ]),
+      );
+      await vi.advanceTimersByTimeAsync(CHAT_IDLE_POLL_MS);
+      expect(store.teamChanged()).toBe(1);
+      stop();
+    });
+
+    it('moves for a card run elsewhere, brought by the changed-cards read', async () => {
+      const { store, stop } = await opened();
+      const later = '2026-11-30T10:44:30.000Z';
+      api.statuses.push(
+        ok(chatStatusFixture({ latestMessageId: CHAT_FIXTURE_IDS.second, actionsChangedAt: later })),
+      );
+      api.actionReads.push(
+        ok({
+          actions: [{ ...ran('01M6YSNJ00000000000000R008', 'team.resume'), changedAt: later }],
+          latestChangeAt: later,
+        }),
+      );
+      await vi.advanceTimersByTimeAsync(CHAT_IDLE_POLL_MS);
+      expect(store.teamChanged()).toBe(1);
+      stop();
+    });
+  });
 });
