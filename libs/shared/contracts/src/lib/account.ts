@@ -180,6 +180,9 @@ export const AUDIT_EVENT_KINDS = [
   'account.stopped',
   // #1559: an owner resumed the work a stop held. Details hold the id of the stop it closed.
   'account.resumed',
+  // #1559: the runner of a job a stop cancelled reported that the job ended. Details hold the stop's id, the job's kind
+  // and project, and whether a cost came with it.
+  'job.stop-reported',
   // #1371: a runner was handed a push token for its live `task` job, a token request ended without one (the failure
   // enum), and the runner reported what the token did. Details hold the token and job ids, the repository id, the
   // console-built branch, enums and commit ids, never the token.

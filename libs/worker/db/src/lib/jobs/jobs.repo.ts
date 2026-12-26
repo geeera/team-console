@@ -218,6 +218,15 @@ export interface FinishSpend {
   readonly pauseAudit: NewAuditEvent;
 }
 
+/** A job "Stop everything" (#1559) cancelled under its runner, whose end that runner has not reported yet. */
+export interface StoppedJobRecord {
+  readonly id: string;
+  readonly accountId: string;
+  readonly projectSlug: string;
+  readonly kind: JobKind;
+  readonly stopId: string;
+}
+
 export interface JobEventRecord {
   readonly seq: number;
   readonly at: string;
@@ -1500,17 +1509,7 @@ export class JobsRepo {
         )
         .bind(id, runnerId, outcome.result, now, JSON.stringify(result), limitShare),
       // Directly after the transition, so "the previous statement wrote" is that UPDATE having taken.
-      ...(spend === undefined
-        ? []
-        : [
-            this.db
-              .prepare(
-                `INSERT INTO project_spend (project_slug, month, spent_usd, jobs)
-                 SELECT project_slug, substr(?2, 1, 7), ?3, 1 FROM jobs WHERE id = ?1 AND ${AUDITED_WRITE_HAPPENED_SQL}
-                 ON CONFLICT (project_slug, month) DO UPDATE SET spent_usd = spent_usd + ?3, jobs = jobs + 1`,
-              )
-              .bind(id, now, spend.costUsd),
-          ]),
+      ...(spend === undefined ? [] : [this.spendStatement(id, now, spend.costUsd)]),
       this.eventStatement(
         id,
         now,
@@ -1532,6 +1531,80 @@ export class JobsRepo {
       ...(spend === undefined ? [] : this.budgetPauseStatements(id, finished, now, spend.pauseAudit)),
     ]);
     return update?.meta.changes === 1;
+  }
+
+  /** The job `id` when a stop (#1559) cancelled it under `runnerId` and no end of it was reported yet. */
+  async findStoppedUnreported(id: string, runnerId: string): Promise<StoppedJobRecord | null> {
+    const row = await this.db
+      .prepare(
+        `SELECT id, account_id, project_slug, kind, stop_id FROM jobs
+         WHERE id = ?1 AND runner_id = ?2 AND state = 'cancelled' AND stop_id IS NOT NULL
+           AND stop_confirmed_at IS NULL`,
+      )
+      .bind(id, runnerId)
+      .first<{ id: string; account_id: string; project_slug: string; kind: JobKind; stop_id: string }>();
+    return row === null
+      ? null
+      : {
+          id: row.id,
+          accountId: row.account_id,
+          projectSlug: row.project_slug,
+          kind: row.kind,
+          stopId: row.stop_id,
+        };
+  }
+
+  /**
+   * Records, once, that the runner of a job a stop cancelled reported its end (#1559). The job stays cancelled and its
+   * finish stays refused: only the time and the cost are kept, never the job's own words. As in `finish`, the write
+   * judges the runner again: one revoked, or no longer serving the project, reports nothing. A reported cost is added to
+   * the month's spend as `finish` adds it, budget stop included; an unknown one (`null`) adds nothing.
+   */
+  async reportStopped(
+    id: string,
+    runnerId: string,
+    now: string,
+    costUsd: number | null,
+    audit: NewAuditEvent,
+    pauseAudit: NewAuditEvent,
+  ): Promise<boolean> {
+    const reported: AuditCondition = {
+      exists: `SELECT 1 FROM jobs WHERE id = ? AND runner_id = ? AND stop_confirmed_at = ?`,
+      params: [id, runnerId, now],
+    };
+    const [update] = await this.db.batch([
+      ...auditedWrite(
+        this.db,
+        this.db
+          .prepare(
+            `UPDATE jobs SET stop_confirmed_at = ?3,
+               result = CASE WHEN ?4 IS NULL THEN result
+                 ELSE json_set(result, '$.metrics', json_object('total_cost_usd', ?4)) END
+             WHERE id = ?1 AND runner_id = ?2 AND state = 'cancelled' AND stop_id IS NOT NULL
+               AND stop_confirmed_at IS NULL AND ${RUNNER_STILL_ALLOWS_SQL}`,
+          )
+          .bind(id, runnerId, now, costUsd),
+        audit,
+      ),
+      ...(costUsd === null
+        ? []
+        : [
+            this.spendStatement(id, now, costUsd),
+            ...this.budgetPauseStatements(id, reported, now, pauseAudit),
+          ]),
+    ]);
+    return update?.meta.changes === 1;
+  }
+
+  /** Adds a job's cost to its project's month, directly after the write that ended the job and only when it took. */
+  private spendStatement(id: string, now: string, costUsd: number): D1PreparedStatement {
+    return this.db
+      .prepare(
+        `INSERT INTO project_spend (project_slug, month, spent_usd, jobs)
+         SELECT project_slug, substr(?2, 1, 7), ?3, 1 FROM jobs WHERE id = ?1 AND ${AUDITED_WRITE_HAPPENED_SQL}
+         ON CONFLICT (project_slug, month) DO UPDATE SET spent_usd = spent_usd + ?3, jobs = jobs + 1`,
+      )
+      .bind(id, now, costUsd);
   }
 
   /** `finish`'s `system:budget` pause and its audit row: only when this finish took and the month's cap is reached. */
