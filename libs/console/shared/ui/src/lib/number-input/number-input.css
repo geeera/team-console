@@ -12,14 +12,7 @@
   border-radius: var(--r-md);
   background: var(--surface);
   overflow: hidden;
-  transition:
-    border-color var(--dur-fast) var(--ease-standard),
-    box-shadow var(--dur-fast) var(--ease-standard);
-}
-
-.tc-number-input__group:focus-within {
-  border-color: var(--focus);
-  box-shadow: 0 0 0 var(--border-w) var(--focus);
+  transition: border-color var(--dur-fast) var(--ease-standard);
 }
 
 :host(.tc-number-input--invalid) .tc-number-input__group {
@@ -38,7 +31,6 @@
   font-size: var(--fs-input);
   line-height: var(--lh-snug);
   font-variant-numeric: tabular-nums;
-  outline: none;
 }
 
 .tc-number-input__input::placeholder {

@@ -20,11 +20,6 @@
   box-shadow: var(--shadow-1);
 }
 
-.composer__box:focus-within {
-  border-color: var(--focus);
-  box-shadow: 0 0 0 var(--border-w) var(--focus);
-}
-
 .composer__box--invalid {
   border-color: var(--danger);
 }
@@ -37,7 +32,6 @@
   padding: var(--space-2) 0;
   border: 0;
   background: none;
-  outline: none;
   resize: none;
   font-family: var(--font-body);
   font-size: var(--fs-input);

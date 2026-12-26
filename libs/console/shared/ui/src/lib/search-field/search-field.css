@@ -12,14 +12,7 @@
   border: var(--border-w) solid var(--control-edge);
   border-radius: var(--r-md);
   background: var(--surface);
-  transition:
-    border-color var(--dur-fast) var(--ease-standard),
-    box-shadow var(--dur-fast) var(--ease-standard);
-}
-
-.tc-search-field__group:focus-within {
-  border-color: var(--focus);
-  box-shadow: 0 0 0 var(--border-w) var(--focus);
+  transition: border-color var(--dur-fast) var(--ease-standard);
 }
 
 .tc-search-field__icon {
@@ -41,7 +34,6 @@
   font: inherit;
   font-size: var(--fs-input);
   line-height: var(--lh-snug);
-  outline: none;
 }
 
 .tc-search-field__input::placeholder {

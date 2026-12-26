@@ -85,7 +85,7 @@ export async function pseudoBackgroundOf(target: Locator, pseudo: '::before' | '
 export async function lineGridsOn(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     // The computed form of `linear-gradient([90deg,] <colour> 1px, transparent 1px)`; a 45deg state hatch passes.
-    const hairline = /linear-gradient\((?:90deg, )?rgba?\([^)]*\) \d+px, rgba\(0, 0, 0, 0\) \d+px/;
+    const hairline = /linear-gradient\((?:90deg, )?[a-z]+\([^)]*\) \d+px, rgba\(0, 0, 0, 0\) \d+px/;
     return Array.from(document.querySelectorAll('*')).flatMap((element) =>
       ['', '::before', '::after']
         .filter((layer) => hairline.test(getComputedStyle(element, layer || null).backgroundImage))

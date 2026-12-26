@@ -1,4 +1,4 @@
-<form class="tc-item-comment__box" novalidate (submit)="$event.preventDefault(); send()">
+<form class="tc-item-comment__box tc-field-edge" novalidate (submit)="$event.preventDefault(); send()">
   <label class="tc-item-comment__label" [attr.for]="id">{{ 'item.comment' | transloco }}</label>
   <p class="tc-item-comment__hint" [id]="id + '-hint'">{{ 'item.commentHint' | transloco }}</p>
   <tc-attach-field #files [slug]="slug()" [canAttach]="canAttach()" [locked]="isSending()" />

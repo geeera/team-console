@@ -35,7 +35,7 @@ export type SearchFieldSize = 'md' | 'sm';
   selector: 'tc-search-field',
   imports: [Icon, IconButton],
   template: `
-    <div class="tc-search-field__group">
+    <div class="tc-search-field__group tc-field-edge">
       <tc-icon class="tc-search-field__icon" name="search" size="sm" />
       <input
         #textInput

@@ -18,7 +18,7 @@ const runtime = instructions.slice(instructions.lastIndexOf('FROM '));
 describe('apps/runner/Dockerfile', () => {
   it('pins the base image by digest', () => {
     expect(instructions).toMatch(
-      /^ARG NODE_IMAGE=public\.ecr\.aws\/docker\/library\/node:22-bookworm-slim@sha256:[0-9a-f]{64}$/m,
+      /^ARG NODE_IMAGE=mirror\.gcr\.io\/library\/node:22-bookworm-slim@sha256:[0-9a-f]{64}$/m,
     );
     expect(instructions.match(/^FROM .*/gm)).toEqual([
       'FROM ${NODE_IMAGE} AS build',
