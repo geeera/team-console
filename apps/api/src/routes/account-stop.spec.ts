@@ -840,6 +840,20 @@ describe('GET /accounts/:id/stop', () => {
       expect(await promised()).toBe(0);
     });
 
+    it('leaves a turn an earlier stop cut off to the owner’s Retry: a later stop neither counts nor starts it', async () => {
+      const project = await seedTrackerProject();
+      await seedChatTurn(project, 'What is left?');
+      const first = await stopOwnAccount();
+      const enqueue = vi.spyOn(JobsRepo.prototype, 'enqueue').mockRejectedValue(new Error('D1 is down'));
+      await resumeOwnAccount(first);
+      expect(enqueue).toHaveBeenCalledOnce();
+      enqueue.mockRestore();
+      const second = await stopOwnAccount();
+      expect(await promised()).toBe(0);
+      await resumeOwnAccount(second);
+      expect((await chatJobsOf(project.slug)).map((job) => job.state)).toEqual(['cancelled']);
+    });
+
     it('never fails the resume when the turn cannot be started', async () => {
       const project = await seedTrackerProject();
       await seedChatTurn(project, 'What is left?');
