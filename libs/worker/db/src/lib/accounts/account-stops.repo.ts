@@ -1,3 +1,4 @@
+import type { JobDispatch, JobKind, TrackerMode } from '@shared/contracts';
 import { CANCEL_SET, cancelledResult } from '../jobs/orchestration.repo';
 import { AUDITED_WRITE_HAPPENED_SQL, auditedWrite, type NewAuditEvent } from './audit.repo';
 
@@ -23,6 +24,49 @@ export interface AccountStopOutcome {
   readonly cancelled: number;
 }
 
+/** The account's newest stop, open or lifted. */
+export interface AccountStopHistoryRecord extends AccountStopRecord {
+  readonly resumedAt: string | null;
+  readonly resumedBy: string | null;
+}
+
+/** A job a stop cancelled, with the computer that held it. */
+export interface StoppedJobDetailRecord {
+  readonly id: string;
+  readonly projectSlug: string;
+  readonly repo: string;
+  readonly kind: JobKind;
+  readonly role: string;
+  readonly items: readonly number[];
+  readonly dispatch: JobDispatch;
+  readonly maxMinutes: number;
+  readonly claimedAt: string | null;
+  readonly startedAt: string | null;
+  readonly confirmedAt: string | null;
+  readonly costUsd: number | null;
+  readonly actionsRunId: string | null;
+  readonly runner: { readonly id: string; readonly name: string; readonly lastSeenAt: string | null } | null;
+}
+
+/** What an active project of the account holds while its work is stopped. */
+export interface HeldProjectRecord {
+  readonly slug: string;
+  readonly tracker: TrackerMode;
+  readonly isPaused: boolean;
+  /** `null` without a schedule. */
+  readonly isScheduleOn: boolean | null;
+  readonly queuedJobs: number;
+  /** Unanswered owner messages whose PM turn waits in the queue or was cut off by the stop. */
+  readonly pmMessages: number;
+  /** The newest claude.ai session Run now started there, while `slot_requests` keeps it. */
+  readonly lastRoutineAt: string | null;
+}
+
+export interface CutOffChatRecord {
+  readonly slug: string;
+  readonly jobId: string;
+}
+
 /** `already-resumed`: that stop is closed and none is open; `stop-superseded`: another stop is the open one. */
 export type AccountResumeOutcome =
   | { readonly kind: 'resumed'; readonly stop: AccountStopRecord }
@@ -45,9 +89,71 @@ const recordOf = (row: AccountStopRow): AccountStopRecord => ({
   stoppedBy: row.stopped_by,
 });
 
+interface StoppedJobRow {
+  readonly id: string;
+  readonly project_slug: string;
+  readonly repo: string;
+  readonly kind: JobKind;
+  readonly role: string;
+  readonly dispatch: JobDispatch;
+  readonly max_minutes: number;
+  readonly claimed_at: string | null;
+  readonly started_at: string | null;
+  readonly stop_confirmed_at: string | null;
+  readonly actions_run_id: string | number | null;
+  readonly items: string | null;
+  readonly cost_usd: number | null;
+  readonly runner_id: string | null;
+  readonly runner_name: string | null;
+  readonly last_seen_at: string | null;
+  readonly total: number;
+}
+
+interface HeldProjectRow {
+  readonly slug: string;
+  readonly tracker: TrackerMode;
+  readonly paused: number;
+  readonly schedule_on: number | null;
+  readonly queued_jobs: number;
+  readonly pm_messages: number;
+  readonly last_routine_at: string | null;
+}
+
+function itemsOf(json: string | null): readonly number[] {
+  const items: unknown = json === null ? [] : JSON.parse(json);
+  return Array.isArray(items) ? items.filter((item): item is number => typeof item === 'number') : [];
+}
+
+const toStoppedJob = (row: StoppedJobRow): StoppedJobDetailRecord => ({
+  id: row.id,
+  projectSlug: row.project_slug,
+  repo: row.repo,
+  kind: row.kind,
+  role: row.role,
+  items: itemsOf(row.items),
+  dispatch: row.dispatch,
+  maxMinutes: row.max_minutes,
+  claimedAt: row.claimed_at,
+  startedAt: row.started_at,
+  confirmedAt: row.stop_confirmed_at,
+  costUsd: row.cost_usd,
+  actionsRunId: row.actions_run_id === null ? null : String(row.actions_run_id),
+  runner:
+    row.runner_id === null || row.runner_name === null
+      ? null
+      : { id: row.runner_id, name: row.runner_name, lastSeenAt: row.last_seen_at },
+});
+
 /** Work under way: a runner holds the job, or GitHub was asked to run it. */
 const UNDER_WAY = `(state IN ('claimed', 'running')
   OR (state = 'queued' AND dispatch = 'actions' AND dispatched_at IS NOT NULL))`;
+
+/** Owner messages of project `p` after the PM's last reply. */
+const UNANSWERED_SQL = `(SELECT COUNT(*) FROM chat_messages m WHERE m.project_slug = p.slug AND m.author_kind = 'owner'
+  AND m.id > COALESCE((SELECT MAX(id) FROM chat_messages WHERE project_slug = p.slug AND author_kind = 'pm'), ''))`;
+
+/** The newest PM turn of project `p`: an older one says nothing about whether its messages get an answer. */
+const NEWEST_CHAT_JOB_SQL = `(SELECT MAX(id) FROM jobs WHERE project_slug = p.slug AND kind = 'chat')`;
 
 /** A resume between the two statements of `stop` lets the next round open a new stop; more rounds than this is a bug. */
 const STOP_ROUNDS = 3;
@@ -65,6 +171,83 @@ export class AccountStopsRepo {
       .bind(accountId)
       .first<AccountStopRow>();
     return row === null ? null : recordOf(row);
+  }
+
+  /** The newest stop of the account, whether open or lifted; ULIDs sort by time. */
+  async latestOf(accountId: string): Promise<AccountStopHistoryRecord | null> {
+    const row = await this.db
+      .prepare(
+        `SELECT id, account_id, stopped_at, stopped_by, resumed_at, resumed_by FROM account_stops
+         WHERE account_id = ?1 ORDER BY resumed_at IS NULL DESC, id DESC LIMIT 1`,
+      )
+      .bind(accountId)
+      .first<AccountStopRow & { readonly resumed_at: string | null; readonly resumed_by: string | null }>();
+    return row === null ? null : { ...recordOf(row), resumedAt: row.resumed_at, resumedBy: row.resumed_by };
+  }
+
+  /** The jobs the stop cancelled: `count` of all, `jobs` at most `limit`, those not reported ended first. */
+  async jobsOf(
+    accountId: string,
+    stopId: string,
+    limit: number,
+  ): Promise<{ readonly count: number; readonly jobs: readonly StoppedJobDetailRecord[] }> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT j.id, j.project_slug, p.repo, j.kind, j.role, j.dispatch, j.max_minutes, j.claimed_at, j.started_at,
+           j.stop_confirmed_at, j.actions_run_id, json_extract(j.payload, '$.items') AS items,
+           json_extract(j.result, '$.metrics.total_cost_usd') AS cost_usd,
+           r.id AS runner_id, r.name AS runner_name, r.last_seen_at, COUNT(*) OVER () AS total
+         FROM jobs j JOIN projects p ON p.slug = j.project_slug LEFT JOIN runners r ON r.id = j.runner_id
+         WHERE j.stop_id = ?2 AND j.account_id = ?1
+         ORDER BY j.stop_confirmed_at IS NOT NULL, j.stop_confirmed_at DESC, j.id LIMIT ?3`,
+      )
+      .bind(accountId, stopId, limit)
+      .all<StoppedJobRow>();
+    return { count: results[0]?.total ?? 0, jobs: results.map(toStoppedJob) };
+  }
+
+  /**
+   * The account's active projects by slug, with what each holds under the stop: the facts behind the preview of a resume.
+   * Messages of a PM turn that failed before the stop are left out: they wait for the owner's own Retry.
+   */
+  async heldProjectsOf(accountId: string, stopId: string): Promise<HeldProjectRecord[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT p.slug, p.tracker, t.paused_at IS NOT NULL AS paused, s.enabled AS schedule_on,
+           (SELECT COUNT(*) FROM jobs j WHERE j.project_slug = p.slug AND j.state = 'queued') AS queued_jobs,
+           CASE WHEN EXISTS (SELECT 1 FROM jobs c WHERE c.id = ${NEWEST_CHAT_JOB_SQL}
+               AND (c.state = 'queued' OR c.stop_id = ?2))
+             THEN ${UNANSWERED_SQL} ELSE 0 END AS pm_messages,
+           (SELECT MAX(q.requested_at) FROM slot_requests q WHERE q.slug = p.slug) AS last_routine_at
+         FROM projects p
+         LEFT JOIN team_state t ON t.project_slug = p.slug
+         LEFT JOIN schedules s ON s.project_slug = p.slug
+         WHERE p.account_id = ?1 AND p.archived_at IS NULL ORDER BY p.slug`,
+      )
+      .bind(accountId, stopId)
+      .all<HeldProjectRow>();
+    return results.map((row) => ({
+      slug: row.slug,
+      tracker: row.tracker,
+      isPaused: row.paused === 1,
+      isScheduleOn: row.schedule_on === null ? null : row.schedule_on === 1,
+      queuedJobs: row.queued_jobs,
+      pmMessages: row.pm_messages,
+      lastRoutineAt: row.last_routine_at,
+    }));
+  }
+
+  /** The PM turns the stop cut off that still owe an answer: the newest `chat` job of each such active project. */
+  async chatsCutOffBy(accountId: string, stopId: string, limit: number): Promise<CutOffChatRecord[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT p.slug, c.id AS job_id FROM projects p JOIN jobs c ON c.id = ${NEWEST_CHAT_JOB_SQL}
+         WHERE p.account_id = ?1 AND p.archived_at IS NULL AND c.stop_id = ?2 AND ${UNANSWERED_SQL} > 0
+         ORDER BY p.slug LIMIT ?3`,
+      )
+      .bind(accountId, stopId, limit)
+      .all<{ readonly slug: string; readonly job_id: string }>();
+    return results.map((row) => ({ slug: row.slug, jobId: row.job_id }));
   }
 
   /**

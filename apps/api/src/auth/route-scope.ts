@@ -262,6 +262,7 @@ export const ROUTE_SCOPES = {
   'GET /api/v1/accounts/:id/limits': 'account',
   'PUT /api/v1/accounts/:id/limit-policy': 'account',
   // #1559: "Stop everything", owner-of-account.
+  'GET /api/v1/accounts/:id/stop': 'account',
   'POST /api/v1/accounts/:id/stop': 'account',
   'POST /api/v1/accounts/:id/resume': 'account',
   // The runner's own door: the JWT alone (`runner-auth.ts`); enrolment by the one-time code.

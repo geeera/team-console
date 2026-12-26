@@ -700,3 +700,71 @@ describe('claim: a runner check', () => {
     expect(requests).toHaveLength(1);
   });
 });
+
+describe('push tokens (#1371)', () => {
+  const TOKEN_ID = '01JC00000000000000000000T1';
+  const grant = {
+    tokenId: TOKEN_ID,
+    token: sentinels.githubToken,
+    expiresAt: '2026-11-13T13:00:00.000Z',
+    repository: { id: 7, fullName: 'acme/product' },
+    branch: 'feature/568-job-01jc00000000000000000000j1',
+    expectedHead: 'absent',
+  };
+
+  it('asks without a body and takes a well-formed grant', async () => {
+    const { client, requests } = clientWith(() => json(201, grant));
+    await expect(client.pushToken(JOB_ID)).resolves.toEqual({ kind: 'token', grant });
+    expect(requests).toEqual([
+      expect.objectContaining({
+        method: 'POST',
+        url: `${API}/api/v1/runner/jobs/${JOB_ID}/vcs-token`,
+        body: null,
+        redirect: 'manual',
+      }),
+    ]);
+  });
+
+  it('names a live token of its own, so it can be settled', async () => {
+    const { client } = clientWith(() =>
+      json(409, {
+        type: 'https://team-console/problems/vcs-token-live',
+        title: 'Conflict',
+        status: 409,
+        tokenId: TOKEN_ID,
+      }),
+    );
+    await expect(client.pushToken(JOB_ID)).resolves.toEqual({ kind: 'live', tokenId: TOKEN_ID });
+  });
+
+  it.each([
+    [503, 'vcs-token-disabled'],
+    [409, 'vcs-token-live'],
+  ])('throws %i %s without a token id to settle', async (status, slug) => {
+    const { client } = clientWith(() => problem(status, slug));
+    await expect(client.pushToken(JOB_ID)).rejects.toMatchObject({ status, problem: slug });
+  });
+
+  it('never repeats a malformed grant in its error', async () => {
+    const { client } = clientWith(() => json(201, { ...grant, branch: '../main' }));
+    const error: unknown = await client.pushToken(JOB_ID).catch((thrown: unknown) => thrown);
+    expect(error).toBeInstanceOf(RunnerApiError);
+    expect(String(error)).not.toContain(sentinels.githubToken);
+  });
+
+  it('settles a token by its id', async () => {
+    const { client, requests } = clientWith(() => json(201, {}));
+    const input = { outcome: 'pushed', sha: 'a'.repeat(40), revoked: true } as const;
+    await client.settlePushToken(JOB_ID, TOKEN_ID, input);
+    expect(requests[0]?.url).toBe(`${API}/api/v1/runner/jobs/${JOB_ID}/vcs-token/${TOKEN_ID}/settle`);
+    expect(JSON.parse(requests[0]?.body ?? '')).toEqual(input);
+    await expect(client.settlePushToken(JOB_ID, '../x', input)).rejects.toThrow(TypeError);
+  });
+
+  it('throws what the console answers a report it does not take', async () => {
+    const { client } = clientWith(() => problem(409, 'vcs-token-settled'));
+    await expect(
+      client.settlePushToken(JOB_ID, TOKEN_ID, { outcome: 'unused', sha: null, revoked: false }),
+    ).rejects.toMatchObject({ status: 409, problem: 'vcs-token-settled' });
+  });
+});

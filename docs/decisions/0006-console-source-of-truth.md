@@ -245,7 +245,8 @@ cannot express a method, recorded as an amendment.
   Unix socket), `TC_JOB_TOKEN`, `TC_RUNNER_SOCKET`, a fresh `HOME` and `TMPDIR` per job, `PATH`, and the Claude
   Code credential (`claude setup-token`, held by `_tcrunner`, injected per job, declared as a job-environment
   secret, revocable in claude.ai).
-- **Key agent and proxy.** *Superseded for the peer check* (architect note on #468, decision 6; #584): Node has
+- **Key agent and proxy.** *The `vcs-token` op was never built: a job gets no token, its runner pushes for it (ADR 0008,
+  "Amendment (#1371)").* *Superseded for the peer check* (architect note on #468, decision 6; #584): Node has
   no `getpeereid` without a native addon, so the runner relies on the socket directory's file-system ACL plus
   the job token instead, not a peer-uid check — see `docs/security/309-threat-model.md` and
   `apps/runner/src/proxy/socket-server.ts`. `TC_RUNNER_SOCKET` is a Unix domain socket the runner serves in a
