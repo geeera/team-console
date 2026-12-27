@@ -477,6 +477,16 @@ const expiryCutoffOf = (now: Date, name: ExpiryPass): string =>
       (isVideoPass(name) ? ATTACHMENT_VIDEO_RETENTION_DAYS : ATTACHMENT_RETENTION_DAYS) * 86_400_000,
   ).toISOString();
 
+/**
+ * The ids of the files on the item itself (its comments' files left out) as one canonical JSON text, for a write that
+ * must see them unchanged (#1553 slice 4).
+ */
+export const itemFilesTextSql = (itemId: string): string =>
+  `(SELECT json_group_array(id) FROM (
+     SELECT l.attachment_id AS id FROM attachment_links l CROSS JOIN attachments a ON a.id = l.attachment_id
+     WHERE l.item_id = ${itemId} AND a.state <> 'deleted' ORDER BY l.attachment_id
+   ))`;
+
 /** The smallest ULID of `instant`'s millisecond: every id made earlier sorts below it (Crockford base 32). */
 export function ulidFloorOf(instant: Date): string {
   const alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';

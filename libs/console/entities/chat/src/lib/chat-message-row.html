@@ -47,7 +47,7 @@
     <tc-icon class="chat-msg__state" name="check" size="sm" [label]="'chat.sent' | transloco" />
     } }
   </p>
-  @if (commandRefused(); as refused) {
+  @if (shownRefusal(); as refused) {
   <p class="chat-msg__refusal" data-testid="chat-command-refused" [attr.data-reason]="refused.reason">
     <tc-icon name="alert" size="sm" />
     <span>{{ 'chat.command.refused.' + refused.reason | transloco }}</span>

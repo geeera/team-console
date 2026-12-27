@@ -608,7 +608,7 @@ describe('ChatThread', () => {
     const RUNNING = (): ChatStatusDto =>
       chatStatusFixture({ wake: 'running', pending: 1, job: { id: CHAT_FIXTURE_IDS.job, state: 'running' } });
 
-    it('says nothing of the PM when a status read does not answer, nor again when reads come back', async () => {
+    it('keeps the line as it was when a status read does not answer, and says nothing, nor again when reads come back', async () => {
       const { root, store, settle, announced } = await opened({
         wake: 'running',
         pending: 1,
@@ -619,7 +619,8 @@ describe('ChatThread', () => {
       await read;
       await settle();
       expect(announced()).toBe('');
-      expect(root.querySelector('tc-chat-wake')?.getAttribute('data-wake')).toBe('wake-failed');
+      expect(root.querySelector('tc-chat-wake')?.getAttribute('data-wake')).toBe('typing');
+      expect(root.querySelector('[data-testid="chat-wake-retry"]')).toBeNull();
 
       const again = store.refreshStatus();
       http.expectOne(STATUS).flush(RUNNING());
@@ -629,7 +630,7 @@ describe('ChatThread', () => {
     });
 
     it('still says a refused Retry, as a failure of the turn', async () => {
-      const { store, settle, announced } = await opened({ wake: 'failed', pending: 1 });
+      const { root, store, settle, announced } = await opened({ wake: 'failed', pending: 1 });
       const retry = store.wakePm();
       http
         .expectOne(chatWakeUrl(SLUG))
@@ -640,6 +641,8 @@ describe('ChatThread', () => {
       await retry;
       await settle();
       expect(announced()).toBe('PM не ответил. Причина и кнопка «Повторить» — под последним сообщением.');
+      expect(root.querySelector('tc-chat-wake')?.getAttribute('data-wake')).toBe('wake-failed');
+      expect(root.querySelector('[data-testid="chat-wake-retry"]')).not.toBeNull();
     });
 
     it('says «started working» once around a second message sent while the PM works', async () => {
