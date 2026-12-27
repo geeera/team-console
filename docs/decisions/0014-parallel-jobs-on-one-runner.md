@@ -121,7 +121,10 @@ for Linux (owner question 5).
   `/usr/bin/perl`; without it a locked file is a failure. `sweep` takes the whole per-user folder, since a job can
   write beside `0`, `C` and `T`, and does not count what macOS refuses to its owner too (`com.apple.LaunchServices.dv`
   under `0`, **Verified** present for `_tcjob`): counting it would stop every runner, and making one takes an Apple
-  entitlement (**Assumed**). *Start-up recovery* runs
+  entitlement (**Assumed**). The same holds for a link to another user's file that nobody but that user may delete. A
+  job can also mount a file system over a directory of its own (**Verified** `mount_devfs`), so both modes first unmount
+  that user's mounts under the directory, fail if one stays, and never delete on another device; `removeTree` refuses
+  one too. `sweep` also covers `/Library/Caches`. *Start-up recovery* runs
   it for every installed slot before the first claim (sudo's children outlive the runner; launchd restarts it within
   30 s, **Verified** `templates.ts:108-110`); roots whose group is no slot's (a crash between `mkdir` and `chown`)
   and plugin or mirror copies of no known job are wiped **there only**.
@@ -144,8 +147,8 @@ for Linux (owner question 5).
   so a job's file there is `_tcjobN:wheel` 640 under umask 027 (**Verified** `bin/job-exec:10`): not readable by
   another slot unless the job widens it (RR10's class, now between live jobs). Squatting on predictable names
   (Claude Code uses `/tmp/claude-<uid>`, **Verified** C14): `TMPDIR` is the job's own `tmp/` (**Verified**
-  `env-builder.ts:99`) and `CLAUDE_CODE_TMPDIR` is set to it too (its effect **Assumed**, S1a). `/Library/Caches`
-  and other world-writable directories are outside the sweep list; the runbook names them (RR10).
+  `env-builder.ts:99`) and `CLAUDE_CODE_TMPDIR` is set to it too (its effect **Assumed**, S1a). Other
+  world-writable directories are outside the sweep list; the runbook names them (RR10).
 - *Loopback is shared (RR24, Medium).* Slot A can listen first on the port a `qa` or `reviewer` job in slot B
   expects, or answer its test run; two jobs may pick one port. No credential travels over loopback (the console is a
   Unix socket in the per-slot `sock/`, **Verified** `apps/runner/src/proxy/socket-server.ts:13-21`,

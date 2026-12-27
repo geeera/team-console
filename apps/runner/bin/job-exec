@@ -17,18 +17,68 @@ uid=$(/usr/bin/id -u)
 # This user's folder under /var/folders (macOS); set by sweep.
 per_user=
 
+if [ "$(/usr/bin/uname)" = Darwin ]; then
+  is_mac=1 device_format='-f %d' one_device=-x
+else
+  is_mac='' device_format='-c %d' one_device=--one-file-system
+fi
+
+# Any user may mount a file system over a directory of its own (macOS), and rm cannot pass it. Unmounts this user's
+# mounts at or under $1; prints each that stays and fails, as it does when the mounts cannot be read.
+unmount_own() {
+  [ -n "$is_mac" ] || return 0
+  /usr/bin/perl - "$1" <<'PERL'
+use strict;
+use Cwd ();
+my ($getfsstat, $unmount, $force, $nowait) = (347, 159, 0x80000, 2);
+# struct statfs: its size; offsets of f_owner and f_mntonname
+my ($size, $owner_at, $name_at) = (2168, 56, 88);
+my $dir = Cwd::realpath($ARGV[0]) or die "job-exec: cannot resolve $ARGV[0]\n";
+sub own_mounts {
+  my $count = syscall($getfsstat, 0, 0, $nowait);
+  die "job-exec: cannot read the mounts\n" if $count < 1;
+  my $buffer = "\0" x ($size * ($count + 64));
+  $count = syscall($getfsstat, $buffer, length $buffer, $nowait);
+  die "job-exec: cannot read the mounts\n" if $count < 1;
+  my @found;
+  for my $entry (map { substr $buffer, $_ * $size, $size } 0 .. $count - 1) {
+    my $owner = unpack 'L', substr $entry, $owner_at, 4;
+    my $name = unpack 'Z*', substr $entry, $name_at, 1024;
+    push @found, $name if $owner == $< && ($name eq $dir || index($name, "$dir/") == 0);
+  }
+  return @found;
+}
+# The latest first: a mount may stand on another.
+for my $name (reverse own_mounts()) {
+  my $path = "$name";
+  syscall($unmount, $path, $force);
+}
+my @left = own_mounts();
+print STDERR "job-exec: could not unmount:\n", map { "$_\n" } @left if @left;
+exit(@left ? 1 : 0);
+PERL
+}
+
 # The topmost entries of this user under $1, each deleted whole: what others own inside goes with its directory.
+# Never on another device: a volume that ignores ownership shows everyone's files as this user's.
 # The four directories the system keeps in $per_user stay, and only their contents go.
 delete_own() {
-  /usr/bin/find "$1" -xdev -mindepth 1 ! -path "$per_user/[0CTX]" -user "$uid" -prune \
-    -print -exec /bin/rm -rf {} + 2>/dev/null || :
+  # shellcheck disable=SC2016,SC2086 # expanded by the inner sh; the format is two words
+  /usr/bin/find "$1" -xdev -mindepth 1 ! -path "$per_user/[0CTX]" -user "$uid" -prune -exec /bin/sh -c '
+    device=$1 one_device=$2 format=$3
+    shift 3
+    for entry; do
+      [ "$(/usr/bin/stat $format "$entry")" = "$device" ] || continue
+      printf "%s\n" "$entry"
+      /bin/rm -rf "$one_device" "$entry"
+    done' sh "$(/usr/bin/stat $device_format "$1")" "$one_device" "$device_format" {} + 2>/dev/null || :
 }
 
 # A job can lock its own files against rm (C14): a closed directory, an immutable flag, an ACL that denies even
 # stat, which chflags(1) and chmod(1) need. Only directories change mode, never a file: it may be a hard link.
 unlock_own() {
   /usr/bin/find "$1" -xdev -mindepth 1 -type d -user "$uid" ! -perm -0700 -exec /bin/chmod u+rwx {} \; 2>/dev/null || :
-  [ "$(/usr/bin/uname)" = Darwin ] || return 0
+  [ -n "$is_mac" ] || return 0
   # setattrlist(2) clears flags and ACL in one call, without a stat and without following a link.
   /usr/bin/perl - "$1" 2>/dev/null <<'PERL' || :
 use strict;
@@ -45,6 +95,7 @@ sub unlock_in {
   closedir $handle;
   for my $name (@names) {
     my @stat = lstat $name;
+    next if @stat && $stat[0] != $device;
     # An entry that refuses stat may be ours; the system lets only its owner unlock it.
     if (@stat ? $stat[4] == $< : $! == $eacces) {
       my $path = "$name";
@@ -63,8 +114,8 @@ unlock_in((lstat '.')[0]);
 PERL
 }
 
-# A directory that only holds what the system protects from its owner too (macOS data vaults under
-# /var/folders/<..>/0, which refuse stat with EPERM) is not the job's doing and does not count as left.
+# Not counted: an open directory whose remaining entries are not this user's or refuse stat. Those are what macOS
+# protects from their owner too (data vaults under /var/folders/<..>/0) and links to files others own.
 left_own() {
   /usr/bin/find "$1" -xdev -mindepth 1 ! -path "$per_user/[0CTX]" -user "$uid" \
     \( ! -type d -o -empty -o ! -perm -0700 \) -print 2>/dev/null || :
@@ -72,6 +123,7 @@ left_own() {
 
 # Prints what it deleted. Unlocking is the second try: a usual job leaves nothing for it.
 remove_own() {
+  unmount_own "$1" || return 1
   removed=$(delete_own "$1")
   unlock_own "$1"
   removed=$removed'
@@ -134,12 +186,12 @@ case "${1:-}" in
           set -- "$per_user" ;;
         *) echo "job-exec: unexpected temp directory $temp" >&2; exit 1 ;;
       esac
-    elif [ "$(/usr/bin/uname)" = Darwin ]; then
+    elif [ -n "$is_mac" ]; then
       echo 'job-exec: getconf names no temp directory' >&2
       exit 1
     fi
     status=0
-    for dir in /tmp /private/tmp /private/var/tmp /var/tmp /Users/Shared /dev/shm "$@"; do
+    for dir in /tmp /private/tmp /private/var/tmp /var/tmp /Users/Shared /Library/Caches /dev/shm "$@"; do
       if [ -d "$dir" ] && [ ! -L "$dir" ]; then
         remove_own "$dir" || status=1
       fi

@@ -190,13 +190,18 @@ async function makeReadOnly(path: string): Promise<void> {
 }
 
 /** Directories only: a file may be a job's hard link to one of the runner's, whose mode must stay (C14). */
-async function openDirectories(path: string): Promise<void> {
-  if (!(await lstat(path)).isDirectory()) {
+async function openDirectories(path: string, device?: number): Promise<void> {
+  const stats = await lstat(path);
+  if (!stats.isDirectory()) {
     return;
+  }
+  // A job may have mounted a file system it controls there.
+  if (device !== undefined && stats.dev !== device) {
+    throw new Error(`${path} is on another file system; unmount it, nothing was deleted`);
   }
   await chmod(path, 0o700);
   for (const entry of await readdir(path)) {
-    await openDirectories(join(path, entry));
+    await openDirectories(join(path, entry), stats.dev);
   }
 }
 

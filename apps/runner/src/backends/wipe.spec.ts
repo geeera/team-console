@@ -35,6 +35,7 @@ describe('the end of a job’s files (#1554)', () => {
   let dir: string;
   let root: string;
   let script: string;
+  const mounted: string[] = [];
 
   beforeEach(() => {
     dir = realpathSync(mkdtempSync(join(tmpdir(), 'wipe-')));
@@ -45,6 +46,9 @@ describe('the end of a job’s files (#1554)', () => {
   });
 
   afterEach(() => {
+    for (const path of mounted.splice(0)) {
+      spawnSync('/sbin/umount', ['-f', path]);
+    }
     if (onMac) {
       spawnSync('/usr/bin/chflags', ['-R', 'nouchg,nouappnd', dir]);
       spawnSync('/bin/chmod', ['-RN', dir]);
@@ -62,6 +66,12 @@ describe('the end of a job’s files (#1554)', () => {
     writeFileSync(join(at, 'home/a/file'), 'x');
     writeFileSync(join(at, 'home/a/b/c/file'), 'x');
     writeFileSync(join(at, '.hidden'), 'x');
+  };
+  /** What a job can do without any right: mount a file system over a directory of its own. */
+  const mount = (path: string): void => {
+    mkdirSync(path, { recursive: true });
+    execFileSync('/sbin/mount_devfs', ['devfs', path]);
+    mounted.push(path);
   };
   const chflags = (flags: string, path: string): void => {
     execFileSync('/usr/bin/chflags', ['-h', flags, path]);
@@ -129,6 +139,30 @@ describe('the end of a job’s files (#1554)', () => {
         expect(readdirSync(root)).toEqual([]);
       });
 
+      it('unmounts what the job mounted, a path with a space included', () => {
+        tree(root);
+        mount(join(root, 'home/a/mount'));
+        mount(join(root, 'mount with space'));
+        expect(run('wipe', root)).toEqual({ code: 0, stdout: '', stderr: '' });
+        expect(readdirSync(root)).toEqual([]);
+      });
+
+      it('fails and deletes nothing when a mount stays', () => {
+        tree(root);
+        mount(join(root, 'mount'));
+        // An unmount(2) that does nothing: getpid.
+        writeFileSync(script, source.replace('(347, 159,', '(347, 20,'));
+        const { code, stderr } = run('wipe', root);
+        expect(code).toBe(1);
+        expect(stderr).toContain(join(root, 'mount'));
+        expect(readdirSync(root).sort()).toEqual(['.hidden', 'home', 'mount']);
+      });
+
+      it('fails when the mounts cannot be read', () => {
+        writeFileSync(script, source.replaceAll('/usr/bin/perl', '/usr/bin/false'));
+        expect(run('wipe', root).code).toBe(1);
+      });
+
       it('removes what an ACL protects from deletion', () => {
         tree(root);
         deny('everyone deny delete', join(root, 'home/a/file'));
@@ -163,7 +197,7 @@ describe('the end of a job’s files (#1554)', () => {
   });
 
   describe('job-exec sweep', () => {
-    const DIRS = '/tmp /private/tmp /private/var/tmp /var/tmp /Users/Shared /dev/shm';
+    const DIRS = '/tmp /private/tmp /private/var/tmp /var/tmp /Users/Shared /Library/Caches /dev/shm';
     let shared: string;
 
     let user: string;
@@ -236,6 +270,45 @@ describe('the end of a job’s files (#1554)', () => {
       }
     });
 
+    it.runIf(onMac)('unmounts what the job mounted, over its own per-user folder too', () => {
+      mount(join(shared, 'mount'));
+      mount(user);
+      expect(run('sweep').code).toBe(0);
+      expect(readdirSync(shared)).toEqual([]);
+      expect(readdirSync(user)).toEqual([]);
+    });
+
+    // A volume that ignores ownership shows every file as the reader's own, so `-user` alone would match it.
+    it.runIf(onMac)('deletes nothing on a volume someone else mounted there', { timeout: 30_000 }, () => {
+      const image = join(dir, 'image.dmg');
+      const volume = join(shared, 'volume');
+      mkdirSync(volume);
+      execFileSync('/usr/bin/hdiutil', [
+        'create',
+        '-quiet',
+        '-size',
+        '2m',
+        '-fs',
+        'HFS+',
+        '-volname',
+        't',
+        image,
+      ]);
+      const attached = ['attach', '-nobrowse', '-owners', 'off', '-mountpoint', volume, image];
+      const device = /^\/dev\/disk\d+/.exec(
+        execFileSync('/usr/bin/hdiutil', attached, { encoding: 'utf8' }),
+      )?.[0];
+      try {
+        writeFileSync(join(volume, 'theirs'), 'x');
+        // Every mount here is this user's; an owner nobody has makes it someone else's.
+        writeFileSync(script, readFileSync(script, 'utf8').replace('$owner == $<', '$owner == 4294967294'));
+        run('sweep');
+        expect(readFileSync(join(volume, 'theirs'), 'utf8')).toBe('x');
+      } finally {
+        spawnSync('/usr/bin/hdiutil', ['detach', '-force', '-quiet', device ?? volume]);
+      }
+    });
+
     it('fails before removing anything when the temp directory is not where the system keeps it', () => {
       writeFileSync(join(shared, 'file'), 'x');
       useGetconf('echo /Users/someone/T/');
@@ -260,6 +333,13 @@ describe('the end of a job’s files (#1554)', () => {
       await removeTree(root);
       expect(existsSync(root)).toBe(false);
       expect(modeOf(config)).toBe(0o600);
+    });
+
+    it.runIf(onMac)('refuses a mount below it and deletes nothing', async () => {
+      tree(root);
+      mount(join(root, 'mount'));
+      await expect(removeTree(root)).rejects.toThrow(/mount is on another file system/);
+      expect(readdirSync(root).sort()).toEqual(['.hidden', 'home', 'mount']);
     });
   });
 });
