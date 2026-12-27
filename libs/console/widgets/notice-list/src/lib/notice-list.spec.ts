@@ -147,7 +147,7 @@ describe('NoticeList (#793 slice 5)', () => {
     );
   });
 
-  it('says that work was stopped and resumed, with nothing to open but the mark (#1559)', async () => {
+  it('says that work was stopped and resumed, and leads to the stop page instead of the runners (#1559)', async () => {
     await load({
       notices: [
         notice(2, { kind: 'account.stop', payload: { trigger: 'resumed' } }),
@@ -161,7 +161,11 @@ describe('NoticeList (#793 slice 5)', () => {
     expect(stopped?.querySelector('[data-testid="notice-body"]')?.textContent).toContain(
       'новые не начнутся, пока владелец аккаунта не возобновит работу',
     );
-    expect(stopped?.querySelector('a')).toBeNull();
+    for (const card of [resumed, stopped]) {
+      expect([...(card?.querySelectorAll('a') ?? [])].map((link) => link.getAttribute('href'))).toEqual([
+        '/stop',
+      ]);
+    }
     expect(stopped?.querySelector('[data-testid="notice-mark-read"]')).not.toBeNull();
   });
 

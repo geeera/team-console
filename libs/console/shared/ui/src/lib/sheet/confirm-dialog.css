@@ -53,6 +53,16 @@
   margin-top: var(--space-px);
 }
 
+.tc-confirm__checking {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.tc-confirm__checking:empty {
+  display: none;
+}
+
 .tc-confirm__link {
   display: inline-flex;
   align-items: center;

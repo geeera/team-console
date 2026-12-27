@@ -49,7 +49,8 @@
     "snoozed": "avisos silenciados",
     "analytics": "Analítica",
     "limits": "Límites",
-    "decisions": "Decisiones"
+    "decisions": "Decisiones",
+    "stop": "Detener el trabajo"
   },
   "space": {
     "sections": "Secciones",
@@ -334,10 +335,11 @@
       "bodyMore": "Ahora atiende estos proyectos: {{projects}} y {{more}} más. Trabaja con la sesión del propietario del runner. Si no lo esperaba, revise la lista de runners."
     },
     "accountStop": {
-      "stopped": "Los jobs en curso se han cancelado y no empezará ninguno nuevo hasta que un propietario de la cuenta reanude el trabajo. Si no lo esperaba, pregunte a los demás propietarios de la cuenta.",
-      "resumed": "Los jobs vuelven a iniciarse. Los cancelados por la parada no han vuelto a la cola. Si no lo esperaba, pregunte a los demás propietarios de la cuenta."
+      "stopped": "Los jobs en curso se han cancelado y no empezará ninguno nuevo hasta que un propietario de la cuenta reanude el trabajo. Si no lo esperaba, vea en la página de detención quién lo hizo y cuándo.",
+      "resumed": "Los jobs vuelven a iniciarse. Los cancelados por la parada no han vuelto a la cola. Si no lo esperaba, vea en la página de detención quién lo hizo y cuándo."
     },
     "openRunners": "Abrir runners",
+    "openStop": "Abrir la página de detención",
     "markRead": "Marcar como leído",
     "markAllRead": "Marcar todo como leído",
     "markFailed": "No se pudo marcar el aviso. Inténtelo de nuevo.",
@@ -6116,6 +6118,200 @@
       "position": "{{i}} de {{n}}",
       "loading": "Cargando el archivo",
       "stage": "Vista del archivo"
+    }
+  },
+  "stop": {
+    "title": "Detener el trabajo",
+    "close": "Cerrar",
+    "entry": {
+      "stop": "Detener todo",
+      "stopped": "El trabajo está detenido",
+      "chip": "Stop",
+      "stoppedAria": "El trabajo está detenido desde: {{time}}. Abrir detalles"
+    },
+    "when": {
+      "today": "hoy, {{time}}",
+      "yesterday": "ayer, {{time}}",
+      "day": "{{day}}, {{time}}",
+      "other": "{{day}}, {{time}}"
+    },
+    "confirm": {
+      "title": "¿Detener todo el trabajo?",
+      "titleMany": "¿Detener todo el trabajo en sus cuentas?",
+      "accountsLead": "Cuentas:",
+      "accounts": "{{names}}.",
+      "stopsLead": "Se detiene:",
+      "stops": "los jobs en curso se cancelan y pierden al instante el acceso a la consola. En los ordenadores conectados terminan en un minuto. Un ordenador sin conexión puede seguir con su job hasta que vuelva a conectarse o se agote el tiempo límite del job. No empiezan jobs nuevos y las programaciones omiten sus ejecuciones.",
+      "lostLead": "Puede perderse:",
+      "lost": "el trabajo sin guardar de los jobs en curso. Lo que no se haya enviado a GitHub se borra del ordenador.",
+      "keptLead": "Se conserva:",
+      "kept": "tareas, comentarios, PR y todo lo ya enviado a GitHub. Aprobar, responder y editar tareas sigue funcionando.",
+      "outsideLead": "No se detiene:",
+      "outside": "las sesiones de claude.ai que ya están en curso en proyectos con el tracker de GitHub: {{projects}}. La consola no iniciará otras nuevas.",
+      "members": "Las cuentas en las que usted es miembro no se ven afectadas.",
+      "note": "Puede reanudar el trabajo en cualquier momento con un botón aparte en la página de detención.",
+      "ok": "Detener todo",
+      "cancel": "Seguir trabajando",
+      "busy": "Deteniendo…",
+      "checking": "Comprobando si el trabajo se detuvo…",
+      "err": {
+        "offline": "Sin conexión. No se ha detenido nada. Inténtelo cuando vuelva la conexión o detenga desde otro dispositivo.",
+        "notStopped": "El trabajo no se ha detenido: la consola no aceptó la solicitud. Inténtelo de nuevo, es seguro.",
+        "unknown": "No sabemos si el trabajo se detuvo: se cortó la conexión. Pulse otra vez. Si el trabajo ya está detenido, no cambia nada.",
+        "forbidden": "Solo el propietario de la cuenta puede detener todo el trabajo. No ha cambiado nada.",
+        "session": "Su sesión ha caducado. Inicie sesión de nuevo y repita."
+      }
+    },
+    "resume": {
+      "title": "¿Reanudar el trabajo en la cuenta «{{account}}»?",
+      "startsLead": "Empezará:",
+      "startsNothing": "Podrán volver a empezar jobs nuevos.",
+      "staysOffLead": "Seguirá apagado:",
+      "paused": "Proyectos en pausa: {{projects}}.",
+      "budget": "Detenidos por presupuesto: {{projects}}.",
+      "schedules": "Programaciones desactivadas: {{projects}}.",
+      "silent": "Aún sin respuesta de: {{runners}}. Sus jobs están cancelados y no continuarán. Cuando el ordenador vuelva a conectarse, terminará el job y podrá tomar otro.",
+      "ok": "Reanudar",
+      "busy": "Reanudando…",
+      "checking": "Comprobando si el trabajo se reanudó…",
+      "refresh": "Actualizar la página",
+      "queued": {
+        "one": "{{n}} job en cola.",
+        "few": "{{n}} jobs en cola.",
+        "many": "{{n}} jobs en cola.",
+        "other": "{{n}} jobs en cola."
+      },
+      "runs": {
+        "one": "Continúa una ejecución: {{projects}}.",
+        "few": "Continúan ejecuciones: {{projects}}.",
+        "many": "Continúan ejecuciones: {{projects}}.",
+        "other": "Continúan ejecuciones: {{projects}}."
+      },
+      "pm": {
+        "one": "El PM responderá a {{n}} mensaje.",
+        "few": "El PM responderá a {{n}} mensajes.",
+        "many": "El PM responderá a {{n}} mensajes.",
+        "other": "El PM responderá a {{n}} mensajes."
+      },
+      "err": {
+        "offline": "Sin conexión. No ha cambiado nada; el trabajo sigue detenido.",
+        "forbidden": "Solo el propietario de la cuenta puede reanudar el trabajo.",
+        "unknown": "No sabemos si el trabajo se reanudó. Actualice la página.",
+        "superseded": "El trabajo se detuvo de nuevo mientras esta página estaba abierta: {{when}}. Actualice la página y compruebe qué está en curso.",
+        "notResumed": "El trabajo no se ha reanudado: la consola no aceptó la solicitud. Inténtelo de nuevo, es seguro.",
+        "already": "El trabajo ya se había reanudado: {{when}}.",
+        "alreadyBy": "El trabajo ya se había reanudado: {{when}}, {{name}}."
+      }
+    },
+    "page": {
+      "stopped": {
+        "title": "El trabajo está detenido",
+        "named": "{{account}}: el trabajo está detenido"
+      },
+      "resumed": {
+        "title": "Trabajo reanudado",
+        "named": "{{account}}: trabajo reanudado"
+      },
+      "running": {
+        "title": "El trabajo está en marcha",
+        "named": "{{account}}: el trabajo está en marcha"
+      },
+      "by": {
+        "stopped": {
+          "you": "Lo detuvo usted: {{when}}.",
+          "name": "Lo detuvo {{name}}: {{when}}.",
+          "unknown": "Detenido: {{when}}."
+        },
+        "already": {
+          "you": "El trabajo ya estaba detenido: usted, {{when}}, desde otro dispositivo o pestaña.",
+          "name": "El trabajo ya estaba detenido: {{name}}, {{when}}.",
+          "unknown": "El trabajo ya estaba detenido: {{when}}."
+        },
+        "resumed": {
+          "you": "Lo reanudó usted: {{when}}.",
+          "name": "Lo reanudó {{name}}: {{when}}.",
+          "unknown": "Reanudado: {{when}}."
+        }
+      },
+      "stoppedAt": "Detenido: {{when}}.",
+      "last": "Última detención: {{when}}.",
+      "nothingRan": "No había nada en curso, así que no se canceló nada. No empezarán jobs nuevos hasta que reanude.",
+      "more": "Se muestran {{shown}} de {{n}} jobs cancelados.",
+      "accountFailed": "No se pudo detener el trabajo en esta cuenta. Inténtelo de nuevo, es seguro.",
+      "stale": "No se pudo actualizar. Se muestra el estado de las {{time}}.",
+      "offline": "Sin conexión. Se muestra el estado de las {{time}}.",
+      "error": "No se pudo leer el estado de la detención",
+      "loading": "Leyendo el estado de la detención",
+      "forbidden": "Solo los propietarios de la cuenta ven la detención del trabajo"
+    },
+    "summary": {
+      "cancelled": "Jobs cancelados: {{n}}.",
+      "ended": "Terminados: {{n}}.",
+      "waiting": "Esperando respuesta: {{n}}.",
+      "actions": "En GitHub Actions: {{n}}.",
+      "notStarted": "Sin empezar: {{n}}."
+    },
+    "news": {
+      "ended": "{{runners}}: jobs terminados: {{n}}.",
+      "waiting": "Aún esperamos: {{n}}.",
+      "all": "Todos los ordenadores han respondido."
+    },
+    "section": {
+      "waiting": "Esperando respuesta",
+      "actions": "En GitHub Actions",
+      "ended": "Terminados",
+      "notStarted": "Sin empezar",
+      "outside": "La consola no puede detener",
+      "held": "Mientras el trabajo está detenido",
+      "resume": "Después de reanudar"
+    },
+    "chip": {
+      "waiting": "Esperando",
+      "offline": "Sin conexión",
+      "actions": "GitHub",
+      "ended": "Terminado",
+      "notStarted": "Cancelado"
+    },
+    "job": {
+      "online": "El job está cancelado. Esperamos la respuesta de {{runner}}, normalmente menos de un minuto.",
+      "offline": "{{runner}} está sin conexión desde: {{since}}.",
+      "neverSeen": "{{runner}} está sin conexión.",
+      "mayRun": "El job puede seguir en curso en él. Cuando el ordenador vuelva a conectarse, el job terminará en un minuto: su acceso a la consola ya está cerrado.",
+      "deadline": "Incluso sin conexión, el runner debería terminarlo por sí mismo como máximo a esta hora: {{deadline}}.",
+      "overdue": "El tiempo límite del job venció ({{deadline}}), pero el ordenador no respondió. La consola no sabe si el job terminó.",
+      "actions": "Ejecución en GitHub Actions: su acceso a la consola está cerrado. La consola no ve la ejecución. Para terminarla, cancélela en GitHub.",
+      "ended": "{{runner}} informó de que el job terminó: {{at}}.",
+      "notStarted": "No llegó a empezar. Cancelado: {{at}}.",
+      "cost": "Coste: {{cost}}",
+      "costUnknown": "Coste desconocido",
+      "openRun": "Abrir la ejecución en GitHub"
+    },
+    "help": {
+      "title": "Qué puede hacer",
+      "wait": "Esperar. En cuanto el ordenador vuelva a conectarse, el job se detendrá solo.",
+      "turnOff": "Apagar el ordenador o detener su runner. El job terminará con él.",
+      "disconnect": "Desconectar el ordenador de la cuenta en la página «Runners». Tendrá que conectarlo de nuevo.",
+      "runners": "Abrir runners"
+    },
+    "outside": {
+      "lead": "La consola no puede detener las sesiones de claude.ai que ya estaban en curso en estos proyectos. Deténgalas en claude.ai.",
+      "off": "La consola no iniciará otras nuevas.",
+      "asked": "Última iniciada desde la consola: {{when}}",
+      "open": "Abrir claude.ai"
+    },
+    "held": {
+      "queue": "Jobs en cola: {{n}}. Empezarán cuando reanude.",
+      "schedules": "Las programaciones omiten sus ejecuciones. No están desactivadas.",
+      "starts": "El inicio manual y el inicio del equipo están desactivados.",
+      "pm": "Los mensajes al PM se guardan. Responderá cuando reanude."
+    },
+    "resumes": {
+      "starts": "Se reanuda: jobs en cola, ejecuciones del equipo desde el paso siguiente, programaciones, inicio manual, respuestas del PM.",
+      "stays": "Queda como está: proyectos en pausa, detenciones por presupuesto, programaciones desactivadas, ejecuciones que esperan su respuesta.",
+      "cancelled": "Los jobs cancelados no se reinician. Inícielos de nuevo si los necesita.",
+      "offline": "Sin conexión: podrá reanudar cuando vuelva la conexión.",
+      "open": "Reanudar el trabajo…",
+      "openNamed": "Reanudar el trabajo en la cuenta «{{account}}»…"
     }
   }
 }

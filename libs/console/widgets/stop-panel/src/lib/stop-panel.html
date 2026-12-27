@@ -1,0 +1,152 @@
+<header class="stop__head">
+  <div>
+    @if (named()) {
+    <h2 #heading class="stop__title stop__title--named" tabindex="-1">{{ title() }}</h2>
+    } @else {
+    <h1 #heading class="stop__title" tabindex="-1">{{ title() }}</h1>
+    } @if (who(); as line) {
+    <p class="stop__who" data-testid="stop-who">{{ line }}</p>
+    } @if (summary(); as line) {
+    <p class="stop__summary" data-testid="stop-summary">{{ line }}</p>
+    }
+  </div>
+  @if (canResume()) {
+  <div class="stop__action">
+    <button
+      tc-button
+      variant="primary"
+      type="button"
+      data-testid="stop-resume"
+      [attr.aria-disabled]="network.online() ? null : 'true'"
+      [attr.aria-describedby]="network.online() ? null : 'resume-off-' + account().id"
+      [attr.aria-label]="named() ? ('stop.resumes.openNamed' | transloco: { account: account().name }) : null"
+      (click)="resume()"
+    >
+      {{ 'stop.resumes.open' | transloco }}
+    </button>
+    @if (!network.online()) {
+    <p class="stop__note" [id]="'resume-off-' + account().id">{{ 'stop.resumes.offline' | transloco }}</p>
+    }
+  </div>
+  } @else if (canStop()) {
+  <div class="stop__action">
+    <button tc-button type="button" data-testid="stop-open" (click)="stop()">
+      <tc-icon name="stop" size="sm" />{{ 'stop.confirm.ok' | transloco }}
+    </button>
+  </div>
+  }
+</header>
+<p class="tc-sr-only" role="status" data-testid="stop-news">{{ announcement() }}</p>
+
+@if (hasStopFailed() && view() !== 'stopped') {
+<div tc-banner tone="danger" data-testid="stop-account-failed">
+  <tc-icon tc-banner-icon name="alert" />
+  <p tc-banner-text>{{ 'stop.page.accountFailed' | transloco }}</p>
+</div>
+} @if (reader.status() === 'ready' && (!network.online() || reader.failure() !== null)) {
+<div tc-banner tone="warning" role="status" data-testid="stop-stale">
+  <tc-icon tc-banner-icon [name]="network.online() ? 'alert' : 'offline'" />
+  <p tc-banner-text>
+    {{ (network.online() ? 'stop.page.stale' : 'stop.page.offline') | transloco: { time: readAt() | localTime
+    } }}
+  </p>
+  @if (network.online()) {
+  <div tc-banner-actions>
+    <button tc-button size="sm" type="button" [loading]="reader.isReading()" (click)="refresh()">
+      {{ 'ui.error.retry' | transloco }}
+    </button>
+  </div>
+  }
+</div>
+} @if (reader.status() === 'error') {
+<tc-state-block kind="error" data-testid="stop-error" [title]="'stop.page.error' | transloco">
+  <button tc-button tc-state-action type="button" [loading]="reader.isReading()" (click)="refresh()">
+    {{ 'ui.error.retry' | transloco }}
+  </button>
+</tc-state-block>
+} @else if (view() === 'running') { @if (reader.status() === 'loading') {
+<tc-state-block kind="loading" [title]="'stop.page.loading' | transloco" />
+} } @else if (shown(); as details) {
+<div class="stop__columns">
+  @if (details.jobCount > 0) {
+  <div class="stop__jobs">
+    @for (group of [ { key: 'waiting', jobs: groups().waiting }, { key: 'actions', jobs: groups().actions }, {
+    key: 'ended', jobs: groups().ended }, { key: 'notStarted', jobs: groups().notStarted } ]; track group.key)
+    { @if (group.jobs.length > 0) {
+    <section [attr.aria-labelledby]="group.key + '-' + account().id">
+      <h2 class="stop__section" [id]="group.key + '-' + account().id" [attr.aria-level]="named() ? 3 : null">
+        {{ 'stop.section.' + group.key | transloco }}
+      </h2>
+      <tc-list
+        [attr.aria-labelledby]="group.key + '-' + account().id"
+        [attr.data-testid]="'stop-' + group.key"
+      >
+        @for (job of group.jobs; track job.id) {
+        <tc-stop-job-row [job]="job" [stoppedAt]="details.stoppedAt" [readAt]="readAt()" />
+        }
+      </tc-list>
+    </section>
+    } } @if (details.jobCount > details.jobs.length) {
+    <p class="stop__note">
+      {{ 'stop.page.more' | transloco: { shown: details.jobs.length, n: details.jobCount } }}
+    </p>
+    }
+  </div>
+  }
+  <div class="stop__side">
+    @if (details.preview; as preview) {
+    <section [attr.aria-labelledby]="'held-' + account().id">
+      <h2 class="stop__section" [id]="'held-' + account().id" [attr.aria-level]="named() ? 3 : null">
+        {{ 'stop.section.held' | transloco }}
+      </h2>
+      <ul class="stop__points">
+        @if (preview.queuedJobs > 0) {
+        <li>{{ 'stop.held.queue' | transloco: { n: preview.queuedJobs } }}</li>
+        }
+        <li>{{ 'stop.held.schedules' | transloco }}</li>
+        <li>{{ 'stop.held.starts' | transloco }}</li>
+        <li>{{ 'stop.held.pm' | transloco }}</li>
+      </ul>
+    </section>
+    } @if (details.outside.length > 0) {
+    <section [attr.aria-labelledby]="'outside-' + account().id">
+      <h2 class="stop__section" [id]="'outside-' + account().id" [attr.aria-level]="named() ? 3 : null">
+        {{ 'stop.section.outside' | transloco }}
+      </h2>
+      <p class="stop__note">
+        {{ 'stop.outside.lead' | transloco }} @if (view() === 'stopped') { {{ 'stop.outside.off' | transloco
+        }} }
+      </p>
+      <tc-list [attr.aria-labelledby]="'outside-' + account().id" data-testid="stop-outside">
+        @for (project of details.outside; track project.projectSlug) {
+        <tc-list-row>
+          <span tc-row-title>{{ nameOf(project.projectSlug) }}</span>
+          @if (project.startedAt; as at) {
+          <span tc-row-subtitle>{{ 'stop.outside.asked' | transloco: { when: words.when(at) } }}</span>
+          }
+        </tc-list-row>
+        }
+      </tc-list>
+      <a class="stop__link" target="_blank" rel="noopener noreferrer" [href]="claudeUrl"
+        >{{ 'stop.outside.open' | transloco }}<span class="tc-sr-only">
+          {{ 'ui.frame.newTab' | transloco }}</span
+        ><tc-icon name="external" size="sm"
+      /></a>
+    </section>
+    } @if (details.preview !== null) {
+    <section [attr.aria-labelledby]="'resume-' + account().id">
+      <h2 class="stop__section" [id]="'resume-' + account().id" [attr.aria-level]="named() ? 3 : null">
+        {{ 'stop.section.resume' | transloco }}
+      </h2>
+      <ul class="stop__points">
+        <li>{{ 'stop.resumes.starts' | transloco }}</li>
+        <li>{{ 'stop.resumes.stays' | transloco }}</li>
+        <li>{{ 'stop.resumes.cancelled' | transloco }}</li>
+      </ul>
+    </section>
+    }
+  </div>
+</div>
+} @else {
+<tc-state-block kind="loading" data-testid="stop-loading" [title]="'stop.page.loading' | transloco" />
+}

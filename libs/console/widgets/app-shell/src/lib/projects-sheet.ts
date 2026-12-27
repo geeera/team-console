@@ -5,6 +5,7 @@ import { ProjectSwitcher } from '@console/features/project-switcher';
 import { LocalNumberPipe, TranslocoPipe, TranslocoPluralPipe, TranslocoService } from '@console/shared/i18n';
 import {
   Button,
+  Chip,
   CountBadge,
   DIALOG_DATA,
   DialogRef,
@@ -15,6 +16,7 @@ import {
   SheetFooter,
   StateBlock,
 } from '@console/shared/ui';
+import type { ShellStop } from './app-shell';
 import type { ShellArea } from './shell-location';
 
 export interface ProjectsSheetData {
@@ -24,6 +26,9 @@ export interface ProjectsSheetData {
   readonly notices: Signal<SheetNotices | null>;
   /** The shell's own area signal, so the sheet's rows mark the one already open (#1548), like the sidebar's. */
   readonly area: Signal<ShellArea>;
+  /** The sidebar's «Остановить всё» row, the same signal (#1559). */
+  readonly stop: Signal<ShellStop | null>;
+  readonly openStop: () => void;
 }
 
 /** The notices row's badge: the unread count and its text as the shell formats it. */
@@ -34,12 +39,13 @@ export interface SheetNotices {
 
 /**
  * The phone's «Меню» sheet (#1518, UX audit P3-5): the sidebar's rows in its order (Needs you, Notices, Decisions,
- * All projects, Analytics, Limits), the switcher, then Add project (All projects, #194) and Settings.
+ * All projects, Analytics, Limits, Stop everything), the switcher, then Add project (All projects, #194) and Settings.
  */
 @Component({
   selector: 'tc-projects-sheet',
   imports: [
     Button,
+    Chip,
     CountBadge,
     Icon,
     List,
@@ -82,6 +88,12 @@ export class ProjectsSheet {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
       return;
     }
+    this.ref.close();
+  }
+
+  /** One sheet at a time: the confirmation opens once this one is gone and focus is back on the bar's title. */
+  protected openStop(): void {
+    this.ref.closed.subscribe(() => this.data.openStop());
     this.ref.close();
   }
 

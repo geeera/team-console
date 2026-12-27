@@ -62,6 +62,7 @@ export const DESIGN_ICONS = [
   'calendar',
   'sliders',
   'pause',
+  'stop',
   'refresh',
   'clock',
   'key',

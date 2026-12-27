@@ -49,7 +49,8 @@
     "snoozed": "notificações silenciadas",
     "analytics": "Análises",
     "limits": "Limites",
-    "decisions": "Decisões"
+    "decisions": "Decisões",
+    "stop": "Parar o trabalho"
   },
   "space": {
     "sections": "Seções",
@@ -334,10 +335,11 @@
       "bodyMore": "Ele agora atende estes projetos: {{projects}} e mais {{more}}. Roda com o login do proprietário do runner. Se você não esperava isso, revise os runners."
     },
     "accountStop": {
-      "stopped": "Os jobs em andamento foram cancelados e nenhum novo começa até um proprietário da conta retomar o trabalho. Se você não esperava isso, pergunte aos outros proprietários da conta.",
-      "resumed": "Os jobs voltaram a ser iniciados. Os cancelados pela parada não voltaram para a fila. Se você não esperava isso, pergunte aos outros proprietários da conta."
+      "stopped": "Os jobs em andamento foram cancelados e nenhum novo começa até um proprietário da conta retomar o trabalho. Se você não esperava isso, veja na página de parada quem fez isso e quando.",
+      "resumed": "Os jobs voltaram a ser iniciados. Os cancelados pela parada não voltaram para a fila. Se você não esperava isso, veja na página de parada quem fez isso e quando."
     },
     "openRunners": "Abrir runners",
+    "openStop": "Abrir a página de parada",
     "markRead": "Marcar como lido",
     "markAllRead": "Marcar todos como lidos",
     "markFailed": "Não foi possível marcar o aviso. Tente novamente.",
@@ -6116,6 +6118,200 @@
       "position": "{{i}} de {{n}}",
       "loading": "Carregando o arquivo",
       "stage": "Visualização do arquivo"
+    }
+  },
+  "stop": {
+    "title": "Parar o trabalho",
+    "close": "Fechar",
+    "entry": {
+      "stop": "Parar tudo",
+      "stopped": "O trabalho está parado",
+      "chip": "Parado",
+      "stoppedAria": "O trabalho está parado desde {{time}}. Abrir detalhes"
+    },
+    "when": {
+      "today": "hoje às {{time}}",
+      "yesterday": "ontem às {{time}}",
+      "day": "{{day}} às {{time}}",
+      "other": "{{day}}, {{time}}"
+    },
+    "confirm": {
+      "title": "Parar todo o trabalho?",
+      "titleMany": "Parar todo o trabalho nas suas contas?",
+      "accountsLead": "Contas:",
+      "accounts": "{{names}}.",
+      "stopsLead": "Para:",
+      "stops": "os jobs em andamento são cancelados e perdem na hora o acesso ao console. Nos computadores conectados, eles terminam em até um minuto. Um computador sem conexão pode continuar o job até voltar a ficar on-line ou até o limite de tempo do job acabar. Nenhum job novo começa, e as programações pulam suas execuções.",
+      "lostLead": "Pode se perder:",
+      "lost": "o trabalho não salvo dos jobs em andamento. O que não foi enviado ao GitHub é apagado do computador.",
+      "keptLead": "Fica guardado:",
+      "kept": "tarefas, comentários, PRs e tudo o que já foi enviado ao GitHub. Aprovar, responder e editar tarefas continua funcionando.",
+      "outsideLead": "Não para:",
+      "outside": "sessões do claude.ai já em andamento em projetos com o tracker do GitHub: {{projects}}. O console não iniciará novas.",
+      "members": "As contas em que você é membro não são afetadas.",
+      "note": "Você pode retomar o trabalho a qualquer momento com um botão separado na página de parada.",
+      "ok": "Parar tudo",
+      "cancel": "Continuar trabalhando",
+      "busy": "Parando…",
+      "checking": "Verificando se o trabalho parou…",
+      "err": {
+        "offline": "Sem conexão. Nada foi parado. Tente de novo quando a conexão voltar ou pare em outro dispositivo.",
+        "notStopped": "O trabalho não foi parado: o console não aceitou a solicitação. Tente de novo, é seguro.",
+        "unknown": "Não sabemos se o trabalho parou: a conexão caiu. Pressione de novo. Se o trabalho já estiver parado, nada muda.",
+        "forbidden": "Só o proprietário da conta pode parar todo o trabalho. Nada mudou.",
+        "session": "Sua sessão expirou. Entre de novo e repita."
+      }
+    },
+    "resume": {
+      "title": "Retomar o trabalho na conta “{{account}}”?",
+      "startsLead": "Vai começar:",
+      "startsNothing": "Novos jobs podem começar de novo.",
+      "staysOffLead": "Continua desligado:",
+      "paused": "Projetos em pausa: {{projects}}.",
+      "budget": "Parados pelo orçamento: {{projects}}.",
+      "schedules": "Programações desligadas: {{projects}}.",
+      "silent": "Ainda sem resposta de: {{runners}}. Os jobs neles foram cancelados e não continuam. Quando o computador voltar a ficar on-line, ele encerra o job e pode pegar outro.",
+      "ok": "Retomar",
+      "busy": "Retomando…",
+      "checking": "Verificando se o trabalho foi retomado…",
+      "refresh": "Atualizar a página",
+      "queued": {
+        "one": "{{n}} job da fila.",
+        "few": "{{n}} jobs da fila.",
+        "many": "{{n}} jobs da fila.",
+        "other": "{{n}} jobs da fila."
+      },
+      "runs": {
+        "one": "Uma execução continua: {{projects}}.",
+        "few": "Execuções continuam: {{projects}}.",
+        "many": "Execuções continuam: {{projects}}.",
+        "other": "Execuções continuam: {{projects}}."
+      },
+      "pm": {
+        "one": "O PM responde a {{n}} mensagem.",
+        "few": "O PM responde a {{n}} mensagens.",
+        "many": "O PM responde a {{n}} mensagens.",
+        "other": "O PM responde a {{n}} mensagens."
+      },
+      "err": {
+        "offline": "Sem conexão. Nada mudou; o trabalho continua parado.",
+        "forbidden": "Só o proprietário da conta pode retomar o trabalho.",
+        "unknown": "Não sabemos se o trabalho foi retomado. Atualize a página.",
+        "superseded": "O trabalho foi parado de novo enquanto esta página estava aberta: {{when}}. Atualize a página e veja o que está em andamento.",
+        "notResumed": "O trabalho não foi retomado: o console não aceitou a solicitação. Tente de novo, é seguro.",
+        "already": "O trabalho já foi retomado: {{when}}.",
+        "alreadyBy": "O trabalho já foi retomado: {{when}}, {{name}}."
+      }
+    },
+    "page": {
+      "stopped": {
+        "title": "O trabalho está parado",
+        "named": "{{account}}: o trabalho está parado"
+      },
+      "resumed": {
+        "title": "Trabalho retomado",
+        "named": "{{account}}: trabalho retomado"
+      },
+      "running": {
+        "title": "O trabalho está em andamento",
+        "named": "{{account}}: o trabalho está em andamento"
+      },
+      "by": {
+        "stopped": {
+          "you": "Você parou {{when}}.",
+          "name": "Parado por {{name}} {{when}}.",
+          "unknown": "Parado {{when}}."
+        },
+        "already": {
+          "you": "O trabalho já estava parado: por você, {{when}}, em outro dispositivo ou aba.",
+          "name": "O trabalho já estava parado: por {{name}}, {{when}}.",
+          "unknown": "O trabalho já estava parado {{when}}."
+        },
+        "resumed": {
+          "you": "Você retomou {{when}}.",
+          "name": "Retomado por {{name}} {{when}}.",
+          "unknown": "Retomado {{when}}."
+        }
+      },
+      "stoppedAt": "Parado {{when}}.",
+      "last": "Última parada: {{when}}.",
+      "nothingRan": "Nada estava em andamento, então nada foi cancelado. Nenhum job novo começa até você retomar.",
+      "more": "Mostrando {{shown}} de {{n}} jobs cancelados.",
+      "accountFailed": "Não foi possível parar o trabalho nesta conta. Tente de novo, é seguro.",
+      "stale": "Não foi possível atualizar. Mostrando o estado de {{time}}.",
+      "offline": "Sem conexão. Mostrando o estado de {{time}}.",
+      "error": "Não foi possível ler o estado da parada",
+      "loading": "Lendo o estado da parada",
+      "forbidden": "Só os proprietários da conta veem a parada do trabalho"
+    },
+    "summary": {
+      "cancelled": "Jobs cancelados: {{n}}.",
+      "ended": "Encerrados: {{n}}.",
+      "waiting": "Aguardando resposta: {{n}}.",
+      "actions": "No GitHub Actions: {{n}}.",
+      "notStarted": "Não chegaram a começar: {{n}}."
+    },
+    "news": {
+      "ended": "{{runners}}: jobs encerrados: {{n}}.",
+      "waiting": "Ainda aguardando: {{n}}.",
+      "all": "Todos os computadores responderam."
+    },
+    "section": {
+      "waiting": "Aguardando resposta",
+      "actions": "No GitHub Actions",
+      "ended": "Encerrados",
+      "notStarted": "Não chegaram a começar",
+      "outside": "O console não consegue parar",
+      "held": "Enquanto o trabalho está parado",
+      "resume": "Depois de retomar"
+    },
+    "chip": {
+      "waiting": "Aguardando",
+      "offline": "Sem conexão",
+      "actions": "GitHub",
+      "ended": "Encerrado",
+      "notStarted": "Cancelado"
+    },
+    "job": {
+      "online": "O job foi cancelado. Aguardando resposta de {{runner}}, em geral menos de um minuto.",
+      "offline": "{{runner}} está sem conexão desde {{since}}.",
+      "neverSeen": "{{runner}} está sem conexão.",
+      "mayRun": "O job ainda pode estar em andamento nele. Quando o computador voltar a ficar on-line, o job termina em até um minuto: o acesso dele ao console já está fechado.",
+      "deadline": "Mesmo sem conexão, o runner deve encerrá-lo sozinho no máximo até {{deadline}}.",
+      "overdue": "O limite de tempo do job passou ({{deadline}}), mas o computador não respondeu. O console não sabe se o job terminou.",
+      "actions": "Execução no GitHub Actions: o acesso ao console está fechado. O console não vê a execução em si. Para encerrá-la, cancele no GitHub.",
+      "ended": "{{runner}} informou às {{at}}: job encerrado.",
+      "notStarted": "Não chegou a começar: cancelado às {{at}}.",
+      "cost": "Custo: {{cost}}",
+      "costUnknown": "Custo desconhecido",
+      "openRun": "Abrir a execução no GitHub"
+    },
+    "help": {
+      "title": "O que você pode fazer",
+      "wait": "Esperar. Assim que o computador voltar a ficar on-line, o job para sozinho.",
+      "turnOff": "Desligar o computador ou parar o runner nele. O job termina junto.",
+      "disconnect": "Desconectar o computador da conta na página “Runners”. Será preciso conectá-lo de novo.",
+      "runners": "Abrir runners"
+    },
+    "outside": {
+      "lead": "O console não consegue parar sessões do claude.ai que já estavam em andamento nestes projetos. Pare-as no claude.ai.",
+      "off": "O console não iniciará novas.",
+      "asked": "Última iniciada pelo console: {{when}}",
+      "open": "Abrir claude.ai"
+    },
+    "held": {
+      "queue": "Jobs na fila: {{n}}. Começam depois que você retomar.",
+      "schedules": "As programações pulam suas execuções. Elas não estão desligadas.",
+      "starts": "O início manual e o início da equipe estão desligados.",
+      "pm": "As mensagens para o PM ficam guardadas. Ele responde depois que você retomar."
+    },
+    "resumes": {
+      "starts": "Volta: jobs da fila, execuções da equipe a partir da próxima etapa, programações, início manual, respostas do PM.",
+      "stays": "Fica como está: projetos em pausa, paradas por orçamento, programações desligadas, execuções que aguardam sua resposta.",
+      "cancelled": "Os jobs cancelados não recomeçam. Inicie-os de novo se precisar.",
+      "offline": "Sem conexão: você pode retomar quando a conexão voltar.",
+      "open": "Retomar o trabalho…",
+      "openNamed": "Retomar o trabalho na conta “{{account}}”…"
     }
   }
 }

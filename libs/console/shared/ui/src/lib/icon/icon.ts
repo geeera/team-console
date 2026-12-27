@@ -44,6 +44,8 @@ const GLYPHS = {
   // Team commands (#114): the Commands entry, pause, refresh, a run's clock, a missing key, no write access.
   sliders: 'M5 7h8M17 7h2M5 17h2M11 17h8M15 9a2 2 0 100-4 2 2 0 000 4zM9 19a2 2 0 100-4 2 2 0 000 4z',
   pause: 'M9 6v12M15 6v12',
+  // «Остановить всё» (#1559): the ring keeps the square from reading as an empty checkbox.
+  stop: 'M12 20a8 8 0 100-16 8 8 0 000 16zM9.5 9.5h5v5h-5z',
   refresh: 'M19.5 12a7.5 7.5 0 11-2.2-5.3M19.5 4.5V9H15',
   clock: 'M12 20a8 8 0 100-16 8 8 0 000 16zM12 7.5V12l3 2',
   key: 'M8 18.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM10.5 12.5l8-8M16 7l2.5 2.5M14 9l2 2',

@@ -23,7 +23,7 @@ import {
   PERSISTED_STATE_STORAGE,
   PersistedStateStore,
 } from '@console/shared/persisted-state';
-import type { AccountNoticeDto, AccountNoticeListDto } from '@shared/contracts';
+import type { AccountMembershipListDto, AccountNoticeDto, AccountNoticeListDto } from '@shared/contracts';
 import { of } from 'rxjs';
 import { AppShell } from './app-shell';
 import { shellAreaOf } from './shell-location';
@@ -69,6 +69,8 @@ describe('AppShell', () => {
     readonly chunkPlatform?: ChunkRecoveryPlatform;
     /** Leave the first notices read pending; `setup` returns its request for the spec to answer. */
     readonly holdNotices?: boolean;
+    /** What `GET /api/v1/accounts` answers the «Остановить всё» row (#1559); by default the caller owns nothing. */
+    readonly accounts?: AccountMembershipListDto;
   }
 
   async function setup(
@@ -135,6 +137,8 @@ describe('AppShell', () => {
     http.expectOne(NEEDS_YOU_URL).flush([{ project: 'a' }, { project: 'a' }]);
     // The inbox loads with its own chunk after the shell is up (#123).
     const noticesRead = await vi.waitFor(() => http.expectOne(NOTICES_URL));
+    const accountsRead = await vi.waitFor(() => http.expectOne('/api/v1/accounts'));
+    accountsRead.flush(options.accounts ?? { accounts: [] });
     if (options.holdNotices === true) {
       return noticesRead;
     }
@@ -263,6 +267,67 @@ describe('AppShell', () => {
       expect(row().querySelector('tc-count-badge .tc-sr-only')?.textContent?.trim()).toBe(
         '0 непрочитанных уведомлений',
       );
+    });
+  });
+
+  describe('«Остановить всё» (#1559)', () => {
+    const accounts = (stoppedAt: string | null, isStopOffered = true): AccountMembershipListDto => ({
+      accounts: [
+        { id: '01M6YSNJ0000000000000000A1', slug: 'north', name: 'Север', role: 'owner', stoppedAt },
+      ],
+      isStopOffered,
+    });
+    const row = (): HTMLElement | null => root().querySelector('[data-testid="sidebar-stop"]');
+    const stubStop = async () => {
+      const open = vi.fn().mockResolvedValue(true);
+      // The same lazy chunk the shell loads on the press.
+      const { StopEverything } = await import('@console/features/stop-account');
+      TestBed.overrideProvider(StopEverything, { useValue: { open } });
+      return open;
+    };
+
+    it('shows no row while the console does not offer it, nor to a member', async () => {
+      await setup(true, undefined, 403, { accounts: accounts(null, false) });
+      expect(row()).toBeNull();
+    });
+
+    it('wide: the last row opens the confirmation', async () => {
+      const open = await stubStop();
+      await setup(true, undefined, 403, { accounts: accounts(null) });
+      const rows = [...root().querySelectorAll('nav tc-list-row')];
+      expect(rows.at(-1)?.textContent).toContain('Остановить всё');
+      row()?.click();
+      await vi.waitFor(() => expect(open).toHaveBeenCalledOnce());
+    });
+
+    it('wide: stopped work leads to the stop page and says since when', async () => {
+      await setup(true, undefined, 403, { accounts: accounts('2026-12-25T12:05:00.000Z', false) });
+      const link = root().querySelector('a[href="/stop"]');
+      expect(link?.getAttribute('aria-label')).toMatch(
+        /^Работа остановлена с \d{2}:\d{2}\. Открыть подробности$/,
+      );
+      expect(row()?.textContent).toContain('Стоп');
+    });
+
+    it('phone: the row in «Меню» closes the sheet before the confirmation opens', async () => {
+      const open = await stubStop();
+      await setup(false, undefined, 403, { accounts: accounts(null) });
+      root().querySelector<HTMLButtonElement>('[aria-haspopup="dialog"]')?.click();
+      const inSheet = await vi.waitFor(() => {
+        const found = document.querySelector<HTMLElement>('[data-testid="sheet-stop"]');
+        if (found === null) {
+          throw new Error('the sheet is not open yet');
+        }
+        return found;
+      });
+      let wasOpen = true;
+      open.mockImplementation(() => {
+        wasOpen = document.querySelector('[data-testid="sheet-stop"]') !== null;
+        return Promise.resolve(true);
+      });
+      inSheet.click();
+      await vi.waitFor(() => expect(open).toHaveBeenCalledOnce());
+      expect(wasOpen).toBe(false);
     });
   });
 
