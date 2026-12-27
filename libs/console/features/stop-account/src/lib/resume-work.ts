@@ -73,7 +73,11 @@ export class ResumeWork {
     ];
   }
 
-  private async resume(accountId: string, stopId: string, progress: ConfirmProgress): Promise<void> {
+  private async resume(
+    accountId: string,
+    stopId: string,
+    progress: ConfirmProgress | undefined,
+  ): Promise<void> {
     if (!this.network.online()) {
       throw new ConfirmFailure(this.t('err.offline'));
     }
@@ -88,7 +92,7 @@ export class ResumeWork {
     if (resumed.failure === 'session-expired') {
       throw new ConfirmFailure(this.transloco.translate('stop.confirm.err.session'));
     }
-    progress.checking(this.t('checking'));
+    progress?.checking(this.t('checking'));
     const read = await this.api.read(accountId);
     const details = read.ok ? read.value.details : null;
     if (!read.ok || details === null) {

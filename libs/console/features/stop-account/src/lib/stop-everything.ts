@@ -77,7 +77,7 @@ export class StopEverything {
     ];
   }
 
-  private async stopAll(progress: ConfirmProgress): Promise<void> {
+  private async stopAll(progress: ConfirmProgress | undefined): Promise<void> {
     if (!this.network.online()) {
       throw new ConfirmFailure(this.t('err.offline'));
     }
@@ -101,7 +101,7 @@ export class StopEverything {
     throw closedFailure(this.t('err.forbidden'), this.transloco);
   }
 
-  private async stopOne(accountId: string, progress: ConfirmProgress): Promise<StopOutcome> {
+  private async stopOne(accountId: string, progress: ConfirmProgress | undefined): Promise<StopOutcome> {
     const pressed = await this.api.stop(accountId);
     if (pressed.ok) {
       this.stops.applyStop(accountId, pressed.value);
@@ -110,7 +110,7 @@ export class StopEverything {
     if (pressed.failure === 'forbidden' || pressed.failure === 'session-expired') {
       return pressed.failure;
     }
-    progress.checking(this.t('checking'));
+    progress?.checking(this.t('checking'));
     const read = await this.api.read(accountId);
     if (!read.ok) {
       return read.failure === 'session-expired' ? 'session-expired' : 'unknown';

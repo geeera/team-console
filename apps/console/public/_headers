@@ -50,6 +50,8 @@
   Cache-Control: no-cache
 /limits
   Cache-Control: no-cache
+/stop
+  Cache-Control: no-cache
 /settings
   Cache-Control: no-cache
 /settings/*

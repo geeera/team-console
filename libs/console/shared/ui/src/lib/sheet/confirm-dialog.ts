@@ -122,8 +122,9 @@ export interface ConfirmOptions {
    * The work behind Confirm, given the field's trimmed value ('' without one). While it runs the dialog stays open,
    * Confirm reads `busyLabel` and Escape, the scrim and the close button do nothing; a rejection keeps the dialog
    * open with the `ConfirmFailure` message (or `errorMessage`) as an alert, and Confirm becomes Try again.
+   * The dialog always passes `progress`; it is optional because an action also runs without a dialog to tell.
    */
-  readonly action?: (input: string, progress: ConfirmProgress) => Promise<unknown>;
+  readonly action?: (input: string, progress?: ConfirmProgress) => Promise<unknown>;
   readonly busyLabel?: string;
   readonly errorMessage?: string;
 }

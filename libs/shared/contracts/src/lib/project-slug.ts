@@ -44,6 +44,8 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   'limits',
   // #1327 S2: `/api/v1/decisions` (and the console's `/decisions` of slice 3).
   'decisions',
+  // #1559: the console's `/stop`.
+  'stop',
 ]);
 
 export function isValidSlug(slug: string): boolean {

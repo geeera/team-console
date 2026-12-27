@@ -427,7 +427,7 @@ describe('Sheet', () => {
       const pending = sheet.confirm({
         title: 'Stop?',
         action: (_input, progress) => {
-          progress.checking('Checking…');
+          progress?.checking('Checking…');
           return lookup.promise;
         },
       });
