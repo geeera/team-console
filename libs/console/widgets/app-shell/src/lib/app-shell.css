@@ -78,6 +78,11 @@
   gap: var(--space-px);
 }
 
+/* As tall as the row it waits for (#1689). */
+.shell__place {
+  min-height: var(--control-h);
+}
+
 .shell__projects {
   flex: 1;
   min-height: 0;

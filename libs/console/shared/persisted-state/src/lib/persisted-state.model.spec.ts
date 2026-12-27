@@ -172,3 +172,11 @@ describe('team view (#1155)', () => {
     expect(isPersistedStateV1({ ...valid, teamView: 'list' })).toBe(false);
   });
 });
+
+describe('the owner hint (#1689)', () => {
+  it('is absent until known, and a state with anything but a boolean is refused', () => {
+    expect(emptyPersistedState().ownsAccount).toBeUndefined();
+    expect(isPersistedStateV1({ ...valid, ownsAccount: false })).toBe(true);
+    expect(isPersistedStateV1({ ...valid, ownsAccount: 'yes' })).toBe(false);
+  });
+});

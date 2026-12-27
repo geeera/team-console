@@ -87,6 +87,11 @@ export interface PersistedStateV1 {
   readonly skin?: Skin;
   /** Absent means the default (`graph`): a state written before #1155 stays valid. */
   readonly teamView?: TeamView;
+  /**
+   * Whether the reader owned an account when last seen on this device (#1689); absent until known. A hint for the
+   * shell's layout alone, never for access: the Worker decides that on every read.
+   */
+  readonly ownsAccount?: boolean;
 }
 
 export function emptyProjectUiState(): ProjectUiState {
@@ -187,7 +192,8 @@ export function isPersistedStateV1(value: unknown): value is PersistedStateV1 {
     Object.values(projects).every(isProjectUiState) &&
     (value['quickTaskDraft'] === undefined || isQuickTaskDraft(value['quickTaskDraft'])) &&
     (value['skin'] === undefined || isSkin(value['skin'])) &&
-    (value['teamView'] === undefined || isTeamView(value['teamView']))
+    (value['teamView'] === undefined || isTeamView(value['teamView'])) &&
+    (value['ownsAccount'] === undefined || typeof value['ownsAccount'] === 'boolean')
   );
 }
 

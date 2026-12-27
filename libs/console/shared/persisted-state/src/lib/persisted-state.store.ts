@@ -43,6 +43,9 @@ export class PersistedStateStore {
   readonly skin = computed<Skin>(() => this.state().skin ?? DEFAULT_SKIN);
   readonly teamView = computed<TeamView>(() => this.state().teamView ?? DEFAULT_TEAM_VIEW);
 
+  /** `undefined` on a device that has not learned it yet. */
+  readonly ownsAccount = computed(() => this.state().ownsAccount);
+
   constructor() {
     const flushWhenHidden = (): void => {
       if (this.document.visibilityState === 'hidden') {
@@ -205,6 +208,11 @@ export class PersistedStateStore {
     this.update((state) =>
       (state.teamView ?? DEFAULT_TEAM_VIEW) === teamView ? state : { ...state, teamView },
     );
+  }
+
+  /** What the last answered owner-only read said (#1689). */
+  setOwnsAccount(ownsAccount: boolean): void {
+    this.update((state) => (state.ownsAccount === ownsAccount ? state : { ...state, ownsAccount }));
   }
 
   togglePin(slug: string): void {

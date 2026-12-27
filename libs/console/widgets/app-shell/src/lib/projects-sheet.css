@@ -9,3 +9,8 @@
   padding-top: var(--space-2);
   border-top: var(--border-w) solid var(--border);
 }
+
+/* As tall as the row it waits for (#1689). */
+.sheet__place {
+  min-height: var(--control-h);
+}

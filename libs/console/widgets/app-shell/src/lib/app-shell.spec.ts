@@ -532,4 +532,47 @@ describe('AppShell', () => {
       delete (page as { scrollTop?: number }).scrollTop;
     }
   });
+
+  // #1689: a row that arrived later pushed the links below it out from under a press.
+  describe('the places of the owner’s rows', () => {
+    const places = () => root().querySelectorAll('nav .shell__place').length;
+    const turn = async () => {
+      await new Promise((resolve) => setTimeout(resolve));
+      await fixture.whenStable();
+    };
+
+    it('are kept until the read answers, then taken by the rows', async () => {
+      const read = await setup(true, undefined, 403, { holdNotices: true });
+      expect(places()).toBe(2);
+      read.flush({ notices: [], unreadCount: 0 });
+      await turn();
+      expect(places()).toBe(0);
+      expect(root().querySelector('[data-testid="sidebar-limits"]')).not.toBeNull();
+      expect(state.ownsAccount()).toBe(true);
+    });
+
+    it('stay under a member’s press, and close on the next navigation', async () => {
+      await setup(true);
+      expect(state.ownsAccount()).toBe(false);
+      expect(places()).toBe(2);
+      await router.navigateByUrl('/decisions');
+      await fixture.whenStable();
+      expect(places()).toBe(0);
+    });
+
+    it('are not there at all for someone the device knows to own no account', async () => {
+      await setup(true, JSON.stringify({ ...emptyPersistedState(), ownsAccount: false }), 403, {
+        holdNotices: true,
+      });
+      expect(places()).toBe(0);
+    });
+
+    it('stay when the read failed: that says nothing about ownership', async () => {
+      await setup(true, undefined, 503);
+      await router.navigateByUrl('/decisions');
+      await fixture.whenStable();
+      expect(places()).toBe(2);
+      expect(state.ownsAccount()).toBeUndefined();
+    });
+  });
 });

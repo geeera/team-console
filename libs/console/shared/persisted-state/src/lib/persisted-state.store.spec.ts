@@ -311,4 +311,16 @@ describe('PersistedStateStore', () => {
       expect(parsePersistedState(storage.read()).teamView).toBe('steps');
     });
   });
+
+  it('keeps for the device whether the reader owns an account, and writes only a change (#1689)', () => {
+    const { store, storage } = setup();
+    expect(store.ownsAccount()).toBeUndefined();
+    store.setOwnsAccount(false);
+    vi.runAllTimers();
+    expect(parsePersistedState(storage.read()).ownsAccount).toBe(false);
+    const write = vi.spyOn(storage, 'write');
+    store.setOwnsAccount(false);
+    vi.runAllTimers();
+    expect(write).not.toHaveBeenCalled();
+  });
 });

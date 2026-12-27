@@ -33,6 +33,8 @@
         [label]="'shell.noticesBadge' | translocoPlural: noticeCount()"
       />
     </tc-list-row>
+    } @else if (keepsOwnerPlaces()) {
+    <div class="shell__place" aria-hidden="true"></div>
     }
     <tc-list-row link="/decisions" data-testid="sidebar-decisions" [current]="area() === 'decisions'">
       <tc-icon tc-row-leading name="decisions" />
@@ -51,6 +53,8 @@
       <tc-icon tc-row-leading name="gauge" />
       <span tc-row-title>{{ 'shell.limits' | transloco }}</span>
     </tc-list-row>
+    } @else if (keepsOwnerPlaces()) {
+    <div class="shell__place" aria-hidden="true"></div>
     }
   </tc-list>
 
