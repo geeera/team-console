@@ -289,6 +289,24 @@ describe('AppShell', () => {
     it('shows no row while the console does not offer it, nor to a member', async () => {
       await setup(true, undefined, 403, { accounts: accounts(null, false) });
       expect(row()).toBeNull();
+      expect(root().querySelector('.shell__stop')).toBeNull();
+    });
+
+    it('its place is kept only where this device saw the row last, and goes on the next navigation (#1689)', async () => {
+      const seen = JSON.stringify({ ...emptyPersistedState(), showsStop: true });
+      await setup(true, seen, 403, { accounts: accounts(null, false) });
+      expect(state.showsStop()).toBe(false);
+      expect(root().querySelector('.shell__stop--place')?.getAttribute('aria-hidden')).toBe('true');
+      await router.navigateByUrl('/decisions');
+      await fixture.whenStable();
+      expect(root().querySelector('.shell__stop')).toBeNull();
+    });
+
+    it('is remembered on the device once shown, so the next visit keeps its place from the start (#1689)', async () => {
+      await setup(true, undefined, 403, { accounts: accounts(null) });
+      expect(row()).not.toBeNull();
+      expect(root().querySelector('.shell__stop--place')).toBeNull();
+      expect(state.showsStop()).toBe(true);
     });
 
     it('wide: the last row opens the confirmation', async () => {

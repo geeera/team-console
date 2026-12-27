@@ -149,12 +149,15 @@ test('without the switch there is no control, but stopped work still leads to it
   await expect(page.getByRole('heading', { level: 1, name: ru('stop.page.stopped.title') })).toBeVisible();
 });
 
-test('the control’s arrival moves no other row, so a press under way is not lost', async ({
+test('on a return visit the control’s arrival moves no other row, so a press under way is not lost', async ({
   page,
   stack,
 }, testInfo) => {
   test.skip(isPhone(testInfo), 'the phone’s menu opens on a tap, over what has been read');
   await seedRunningWork(stack, testInfo.workerIndex);
+  // The first visit teaches the device that the row is there (#1689).
+  await page.goto('/overview');
+  await expect(page.getByTestId('sidebar-stop')).toBeVisible();
   let release = (): void => undefined;
   const isReleased = new Promise<void>((resolve) => {
     release = resolve;

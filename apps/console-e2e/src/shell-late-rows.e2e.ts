@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test';
+import type { AccountMembershipListDto } from '@shared/contracts';
 import { expect, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
+import { rewriteJson } from './support/route-body';
 import { seed } from './support/stack';
 
 /**
@@ -52,6 +54,11 @@ async function topsOf(page: Page): Promise<readonly number[]> {
 
 for (const late of ['needs-you', 'notices', 'accounts'] as const) {
   test(`an owner’s press is not lost when ${late} answers in the middle of it`, async ({ page }) => {
+    if (late === 'accounts') {
+      // The stop row keeps its place only where the device has seen it: the first visit teaches it.
+      await page.goto('/overview');
+      await expect(page.getByTestId('sidebar-stop')).toBeVisible();
+    }
     const release = await hold(page, late);
     await page.goto('/overview');
     await settled(page);
@@ -96,4 +103,22 @@ test('someone who owns no account loses no press either, and sees no gap from th
   await page.reload();
   await settled(page);
   expect(await gap()).toBeLessThanOrEqual(1);
+});
+
+test('nothing is kept under «Настройки» while «Остановить всё» is not offered', async ({ page }) => {
+  await page.route(
+    (url) => url.pathname === '/api/v1/accounts',
+    (route) => rewriteJson<AccountMembershipListDto>(route, (body) => ({ ...body, isStopOffered: false })),
+  );
+  const answered = page.waitForResponse((answer) => new URL(answer.url()).pathname === '/api/v1/accounts');
+  await page.goto('/overview');
+  await settled(page);
+  await answered;
+  const sidebar = page.getByRole('navigation', { name: ru('shell.nav') });
+  const spaceBelow = await sidebar.evaluate((nav) => {
+    const last = nav.querySelector('a[href="/settings"]');
+    const inner = nav.getBoundingClientRect().bottom - parseFloat(getComputedStyle(nav).paddingBottom);
+    return last === null ? Infinity : inner - last.getBoundingClientRect().bottom;
+  });
+  expect(spaceBelow).toBeLessThanOrEqual(1);
 });

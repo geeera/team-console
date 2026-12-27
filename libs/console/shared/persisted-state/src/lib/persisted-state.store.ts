@@ -45,6 +45,7 @@ export class PersistedStateStore {
 
   /** `undefined` on a device that has not learned it yet. */
   readonly ownsAccount = computed(() => this.state().ownsAccount);
+  readonly showsStop = computed(() => this.state().showsStop === true);
 
   constructor() {
     const flushWhenHidden = (): void => {
@@ -213,6 +214,11 @@ export class PersistedStateStore {
   /** What the last answered owner-only read said (#1689). */
   setOwnsAccount(ownsAccount: boolean): void {
     this.update((state) => (state.ownsAccount === ownsAccount ? state : { ...state, ownsAccount }));
+  }
+
+  /** Whether the last answered read of the accounts gave the shell its stop row (#1559). */
+  setShowsStop(showsStop: boolean): void {
+    this.update((state) => (state.showsStop === showsStop ? state : { ...state, showsStop }));
   }
 
   togglePin(slug: string): void {

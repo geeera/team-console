@@ -102,7 +102,7 @@
   border-top: var(--border-w) solid var(--border);
 }
 
-.shell__stop:not(:has(tc-list)) {
+.shell__stop--place {
   border-top-color: transparent;
 }
 

@@ -92,6 +92,8 @@ export interface PersistedStateV1 {
    * shell's layout alone, never for access: the Worker decides that on every read.
    */
   readonly ownsAccount?: boolean;
+  /** Whether the shell showed the row of «Остановить всё» (#1559) when last seen here; the same kind of hint. */
+  readonly showsStop?: boolean;
 }
 
 export function emptyProjectUiState(): ProjectUiState {
@@ -193,7 +195,8 @@ export function isPersistedStateV1(value: unknown): value is PersistedStateV1 {
     (value['quickTaskDraft'] === undefined || isQuickTaskDraft(value['quickTaskDraft'])) &&
     (value['skin'] === undefined || isSkin(value['skin'])) &&
     (value['teamView'] === undefined || isTeamView(value['teamView'])) &&
-    (value['ownsAccount'] === undefined || typeof value['ownsAccount'] === 'boolean')
+    (value['ownsAccount'] === undefined || typeof value['ownsAccount'] === 'boolean') &&
+    (value['showsStop'] === undefined || typeof value['showsStop'] === 'boolean')
   );
 }
 

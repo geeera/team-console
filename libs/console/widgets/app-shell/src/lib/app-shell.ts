@@ -135,6 +135,8 @@ export class AppShell {
    * press is under way, and has none from the start on the next visit.
    */
   protected readonly keepsOwnerPlaces = signal(this.state.ownsAccount() !== false);
+  /** The same for the stop row (#1559), where this device saw it last: while it is not offered, nothing is kept. */
+  protected readonly keepsStopPlace = signal(this.state.showsStop());
   protected readonly noticeCount = computed(() => this.notices()?.store.badgeCount() ?? 0);
   protected readonly noticeBadgeText = computed(() => {
     const loaded = this.notices();
@@ -228,6 +230,12 @@ export class AppShell {
       const status = this.notices()?.store.status();
       if (status === 'ready' || status === 'forbidden') {
         this.state.setOwnsAccount(status === 'ready');
+      }
+    });
+    effect(() => {
+      const store = this.stops()?.store;
+      if (store?.status() === 'ready') {
+        this.state.setShowsStop(store.entry() !== null);
       }
     });
     // The app icon's number is Needs you (#36): set after each refresh (on open, on return to the front, each
@@ -377,6 +385,7 @@ export class AppShell {
 
   private onNavigated(url: string): void {
     this.keepsOwnerPlaces.set(this.state.ownsAccount() !== false);
+    this.keepsStopPlace.set(this.state.showsStop());
     const location = spaceLocationOf(url);
     let top = 0;
     if (location !== null && this.projects.isActive(location.slug)) {

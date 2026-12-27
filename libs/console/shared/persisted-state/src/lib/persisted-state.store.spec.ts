@@ -323,4 +323,12 @@ describe('PersistedStateStore', () => {
     vi.runAllTimers();
     expect(write).not.toHaveBeenCalled();
   });
+
+  it('keeps for the device whether the shell showed the stop row (#1689)', () => {
+    const { store, storage } = setup();
+    expect(store.showsStop()).toBe(false);
+    store.setShowsStop(true);
+    vi.runAllTimers();
+    expect(parsePersistedState(storage.read()).showsStop).toBe(true);
+  });
 });

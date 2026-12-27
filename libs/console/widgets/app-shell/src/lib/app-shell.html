@@ -114,9 +114,9 @@
     </tc-list-row>
   </tc-list>
   <!-- #1559: apart from the rest and in the same quiet tone; the danger tone is the confirmation's.
-       Its place is kept from the start: a row that arrived later would lift the rows above from under a press. -->
+       #1689: where it was last shown its place is kept, or it would lift the rows above from under a press. -->
+  @if (stop(); as stop) {
   <div class="shell__stop">
-    @if (stop(); as stop) {
     <tc-list plain>
       @if (stop.entry === 'stopped') {
       <tc-list-row
@@ -136,8 +136,10 @@
       </tc-list-row>
       }
     </tc-list>
-    }
   </div>
+  } @else if (keepsStopPlace()) {
+  <div class="shell__stop shell__stop--place" aria-hidden="true"></div>
+  }
 </nav>
 } @else {
 <header tc-top-bar sticky fold class="shell__bar">
