@@ -11,6 +11,7 @@ import {
   chatStatusFixture,
   ChatStore,
   chatStatusUrl,
+  chatWakeUrl,
   ownerMessageFixture,
   pmMessageFixture,
   projectChatUrl,
@@ -397,6 +398,82 @@ describe('ChatThread', () => {
       TestBed.inject(ApplicationRef).tick();
       expect(root.querySelector('[data-testid="chat-new-reply"]')).toBeNull();
       expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    const RUNNING = (): ChatStatusDto =>
+      chatStatusFixture({ wake: 'running', pending: 1, job: { id: CHAT_FIXTURE_IDS.job, state: 'running' } });
+
+    it('says nothing of the PM when a status read does not answer, nor again when reads come back', async () => {
+      const { root, store, settle, announced } = await opened({
+        wake: 'running',
+        pending: 1,
+        job: { id: CHAT_FIXTURE_IDS.job, state: 'running' },
+      });
+      const read = store.refreshStatus();
+      http.expectOne(STATUS).error(new ProgressEvent('error'), { status: 0 });
+      await read;
+      await settle();
+      expect(announced()).toBe('');
+      expect(root.querySelector('tc-chat-wake')?.getAttribute('data-wake')).toBe('wake-failed');
+
+      const again = store.refreshStatus();
+      http.expectOne(STATUS).flush(RUNNING());
+      await again;
+      await settle();
+      expect(announced()).toBe('');
+    });
+
+    it('still says a refused Retry, as a failure of the turn', async () => {
+      const { store, settle, announced } = await opened({ wake: 'failed', pending: 1 });
+      const retry = store.wakePm();
+      http
+        .expectOne(chatWakeUrl(SLUG))
+        .flush(
+          { type: `${PROBLEM_TYPE_PREFIX}rate-limited`, title: 'Too many', status: 429 },
+          { status: 429, statusText: 'Too Many Requests' },
+        );
+      await retry;
+      await settle();
+      expect(announced()).toBe('PM не ответил. Причина и кнопка «Повторить» — под последним сообщением.');
+    });
+
+    it('says «started working» once around a second message sent while the PM works', async () => {
+      const { root, settle, announced } = await opened({
+        wake: 'running',
+        pending: 1,
+        job: { id: CHAT_FIXTURE_IDS.job, state: 'running' },
+      });
+      const field = root.querySelector('[data-testid="chat-field"]') as HTMLTextAreaElement;
+      field.value = 'And the payment?';
+      field.dispatchEvent(new Event('input'));
+      (root.querySelector('[data-testid="chat-send"]') as HTMLButtonElement).click();
+      await settle();
+      expect(announced()).toBe('Сообщение отправляется.');
+      http
+        .expectOne(CHAT)
+        .flush(
+          { message: ownerMessageFixture({ id: REPLY }), status: RUNNING() },
+          { status: 201, statusText: 'Created' },
+        );
+      await settle();
+      expect(announced()).toBe('Сообщение отправляется.');
+    });
+
+    it('tells the next turn after an answer, though the last one also worked', async () => {
+      const { store, settle, announced, replyArrives } = await opened({
+        wake: 'running',
+        pending: 1,
+        job: { id: CHAT_FIXTURE_IDS.job, state: 'running' },
+      });
+      await replyArrives();
+      expect(announced()).toBe('PM ответил.');
+      store.wake.set(
+        chatStatusFixture({ wake: 'queued', pending: 1, job: { id: CHAT_FIXTURE_IDS.job, state: 'queued' } }),
+      );
+      await settle();
+      store.wake.set(RUNNING());
+      await settle();
+      expect(announced()).toBe('PM начал работать над ответом.');
     });
 
     it('says each change of the turn once, politely, and never the seconds; opening says nothing', async () => {

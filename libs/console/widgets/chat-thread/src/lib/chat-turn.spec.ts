@@ -1,6 +1,16 @@
 import { chatStatusFixture } from '@console/entities/chat';
 import type { ChatStatusDto } from '@shared/contracts';
-import { chatElapsedOf, chatTurnPhaseOf, nextChatTurnClock, type ChatTurnClock } from './chat-turn';
+import {
+  CHAT_TURN_UNTOLD,
+  chatElapsedOf,
+  chatTurnPhaseOf,
+  closeChatTurn,
+  narrateChatTurn,
+  nextChatTurnClock,
+  type ChatTurnClock,
+  type ChatTurnNarration,
+  type ChatTurnPhase,
+} from './chat-turn';
 import type { ChatWakeView } from './chat-wake-line';
 
 const JOB_A = '01JA0000000000000000000000';
@@ -90,5 +100,56 @@ describe('chatTurnPhaseOf (#1644)', () => {
 
   it('tells a send on its way before anything the status says', () => {
     expect(chatTurnPhaseOf(true, 'typing')).toBe('sending');
+  });
+});
+
+describe('narrateChatTurn (#1644)', () => {
+  /** Runs `phases` from a thread on screen and answers what was said, in order. */
+  function said(phases: readonly (ChatTurnPhase | 'answered' | null)[]): string[] {
+    let narration: ChatTurnNarration = CHAT_TURN_UNTOLD;
+    const out: string[] = [];
+    for (const phase of phases) {
+      if (phase === 'answered') {
+        narration = closeChatTurn(narration);
+        continue;
+      }
+      const { next, say } = narrateChatTurn(narration, phase);
+      narration = next;
+      if (say !== null) {
+        out.push(say);
+      }
+    }
+    return out;
+  }
+
+  it('says nothing of the phase the thread opens in', () => {
+    expect(said(['working'])).toEqual([]);
+  });
+
+  it('says nothing for a status read that did not answer, nor again once reads come back', () => {
+    expect(said(['working', null, 'working'])).toEqual([]);
+    expect(said(['queued', null, 'working'])).toEqual(['working']);
+  });
+
+  it('says a send, but «working» only once around it (a second message, a retried row)', () => {
+    expect(said(['working', 'sending', 'working'])).toEqual(['sending']);
+    expect(said(['working', 'sending', 'none'])).toEqual(['sending']);
+  });
+
+  it('does not repeat the composer’s «sent» with «queued»; a delay after it is news', () => {
+    expect(said(['none', 'sending', 'queued', 'working'])).toEqual(['sending', 'working']);
+    expect(said(['none', 'sending', 'waiting'])).toEqual(['sending', 'waiting']);
+  });
+
+  it('tells a new turn after an answer, though the last one also worked', () => {
+    expect(said(['queued', 'working', 'answered', 'sending', 'queued', 'working'])).toEqual([
+      'working',
+      'sending',
+      'working',
+    ]);
+  });
+
+  it('tells a failed turn, and Retry queueing it again', () => {
+    expect(said(['working', 'failed', 'none', 'queued'])).toEqual(['failed', 'queued']);
   });
 });

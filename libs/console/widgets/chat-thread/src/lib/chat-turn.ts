@@ -88,6 +88,48 @@ export function chatTurnPhaseOf(isSending: boolean, view: ChatWakeView): ChatTur
   }
 }
 
+/**
+ * What the polite region has told of the turn (#1644): `told` is the last phase it said or took as known, `last` the
+ * phase seen most recently, a send on its way included. Both `null` until the thread is on screen.
+ */
+export interface ChatTurnNarration {
+  readonly told: ChatTurnPhase | null;
+  readonly last: ChatTurnPhase | null;
+}
+
+export const CHAT_TURN_UNTOLD: ChatTurnNarration = { told: null, last: null };
+
+/**
+ * The next narration for `phase`, and what to say, if anything. `phase` is `null` when nothing is known of the turn
+ * (a status read that did not answer): nothing is said and nothing forgotten. The phase the thread opens in is on
+ * screen already. A send on its way is said, but does not replace the phase told, so working → sending → working says
+ * «working» once. Queued right after the owner's own send is not said again: the composer has just said «sent».
+ */
+export function narrateChatTurn(
+  narration: ChatTurnNarration,
+  phase: ChatTurnPhase | null,
+): { readonly next: ChatTurnNarration; readonly say: ChatTurnPhase | null } {
+  if (phase === null) {
+    return { next: narration, say: null };
+  }
+  if (narration.last === null) {
+    return { next: { told: phase === 'sending' ? null : phase, last: phase }, say: null };
+  }
+  const last = narration.last;
+  if (phase === 'sending') {
+    return { next: { ...narration, last: phase }, say: last === 'sending' ? null : 'sending' };
+  }
+  if (phase === 'none' || phase === narration.told || (last === 'sending' && phase === 'queued')) {
+    return { next: { told: phase, last: phase }, say: null };
+  }
+  return { next: { told: phase, last: phase }, say: phase };
+}
+
+/** After an answer the turn is over: the next one is news, whatever the last told phase was. */
+export function closeChatTurn(narration: ChatTurnNarration): ChatTurnNarration {
+  return narration.last === null ? narration : { told: 'none', last: narration.last };
+}
+
 /** What the thread's one polite region says, by phase or event. */
 export type ChatAnnouncement = Exclude<ChatTurnPhase, 'none'> | 'answered' | 'new-reply';
 

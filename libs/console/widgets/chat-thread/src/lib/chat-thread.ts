@@ -44,10 +44,14 @@ import {
 } from './chat-suggestions';
 import {
   CHAT_ANNOUNCEMENT_KEYS,
+  CHAT_TURN_UNTOLD,
   chatTurnPhaseOf,
+  closeChatTurn,
+  narrateChatTurn,
   nextChatTurnClock,
   type ChatAnnouncement,
   type ChatTurnClock,
+  type ChatTurnNarration,
   type ChatTurnPhase,
 } from './chat-turn';
 import { ChatWakeLine, chatResumeHintOf, chatWakeViewOf, type ChatPauseLine } from './chat-wake-line';
@@ -185,12 +189,20 @@ export class ChatThread {
   protected readonly newReplyId = signal<string | null>(null);
   protected readonly announcement = signal<Announcement | null>(null);
   protected readonly showsComposerBox = computed(() => this.showsComposer() || this.newReplyId() !== null);
-  private readonly turnPhase = computed<ChatTurnPhase>(() =>
-    chatTurnPhaseOf(
-      this.store.isSending(),
+  /**
+   * The turn as the polite region knows it; `null` while the last status read did not answer, which says nothing of
+   * the PM (only a refused wake or a failed turn is a failure of the turn).
+   */
+  private readonly turnPhase = computed<ChatTurnPhase | null>(() => {
+    const isSending = this.store.isSending();
+    if (this.store.wakeFailureFrom() === 'status') {
+      return isSending ? 'sending' : null;
+    }
+    return chatTurnPhaseOf(
+      isSending,
       chatWakeViewOf(this.store.wake(), this.store.wakeFailure(), this.store.isWaking()),
-    ),
-  );
+    );
+  });
 
   /** The slug whose thread was scrolled to its end once it arrived. */
   private scrolledFor: string | null = null;
@@ -206,7 +218,9 @@ export class ChatThread {
   /** The newest PM reply this view has accounted for: a different one at the end is a reply that just arrived. */
   private newestReplyId: string | null = null;
   /** The turn's phase last told; `null` until the thread is on screen, so opening it says nothing. */
-  private toldPhase: ChatTurnPhase | null = null;
+  private narration: ChatTurnNarration = CHAT_TURN_UNTOLD;
+  /** The refused wake last said: a Retry refused again is news even when the line already said a failure. */
+  private toldRefusal: object | null = null;
   private announced = 0;
   private newReplyWatch: IntersectionObserver | null = null;
 
@@ -218,7 +232,9 @@ export class ChatThread {
         this.anchor = null;
         this.newestKey = null;
         this.newestReplyId = null;
-        this.toldPhase = null;
+        this.narration = CHAT_TURN_UNTOLD;
+        this.toldRefusal = null;
+        this.announcement.set(null);
         this.turnClock.set(null);
         this.risingIds.set(new Set());
         this.forgetNewReply();
@@ -257,7 +273,8 @@ export class ChatThread {
       const phase = this.turnPhase();
       // The status is read apart from the rows: the phase counts as on screen once both are.
       const shown = this.store.status() === 'ready' && this.store.wake() !== null;
-      untracked(() => this.tellPhase(phase, shown));
+      const refusal = this.store.wakeFailureFrom() === 'wake' ? this.store.wakeFailure() : null;
+      untracked(() => this.tellPhase(phase, shown, refusal));
     });
 
     inject(DestroyRef).onDestroy(() => this.newReplyWatch?.disconnect());
@@ -543,12 +560,14 @@ export class ChatThread {
     this.newestReplyId = replyId;
     if (this.wasAtEnd) {
       this.risingIds.update((ids) => new Set(ids).add(replyId));
+      this.narration = closeChatTurn(this.narration);
       this.announce('answered');
       return;
     }
     if (this.newReplyId() === null) {
       this.newReplyId.set(replyId);
     }
+    this.narration = closeChatTurn(this.narration);
     this.announce('new-reply');
   }
 
@@ -586,17 +605,23 @@ export class ChatThread {
     this.newReplyId.set(null);
   }
 
-  /** Says a change of the turn once; the phase the thread opens in is on screen already and is not read out. */
-  private tellPhase(phase: ChatTurnPhase, shown: boolean): void {
+  /** Says a change of the turn once (`narrateChatTurn`); nothing before the thread and its status are on screen. */
+  private tellPhase(phase: ChatTurnPhase | null, shown: boolean, refusal: object | null): void {
     if (!shown) {
       return;
     }
-    const told = this.toldPhase;
-    this.toldPhase = phase;
-    if (told === null || told === phase || phase === 'none') {
+    const isNewRefusal = refusal !== null && refusal !== this.toldRefusal;
+    this.toldRefusal = refusal;
+    if (isNewRefusal && this.narration.last !== null) {
+      this.narration = { told: 'failed', last: 'failed' };
+      this.announce('failed');
       return;
     }
-    this.announce(phase);
+    const { next, say } = narrateChatTurn(this.narration, phase);
+    this.narration = next;
+    if (say !== null && say !== 'none') {
+      this.announce(say);
+    }
   }
 
   private announce(what: ChatAnnouncement): void {
