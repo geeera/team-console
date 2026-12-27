@@ -1,6 +1,6 @@
 import { isUlid } from './account';
 import { isNullable, isTimestamp } from './guards';
-import { isJobDto, type ClaimResponse } from './job';
+import { isClaimRepository, isJobDto, type ClaimResponse } from './job';
 import { isRunnerCheckKind, isRunnerScopeDto, type RunnerCheckKind } from './runner';
 import { isResolvedTeamConfig } from './team-config';
 import { InputError, checked, isRecord, oneOf, record, type InputCheck } from './tracker/inputs';
@@ -268,7 +268,9 @@ export function isClaimResponse(value: unknown): value is ClaimAnswer {
   }
   return (
     isRecord(value) &&
-    hasExactKeys(value, CLAIM_JOB_KEYS) &&
+    (value['repository'] === undefined
+      ? hasExactKeys(value, CLAIM_JOB_KEYS)
+      : hasExactKeys(value, [...CLAIM_JOB_KEYS, 'repository']) && isClaimRepository(value['repository'])) &&
     isJobDto(value['job']) &&
     typeof value['jobToken'] === 'string' &&
     value['jobToken'].length > 0 &&
