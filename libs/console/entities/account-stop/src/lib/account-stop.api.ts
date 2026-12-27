@@ -15,8 +15,8 @@ import {
 import { firstValueFrom, map, timeout, type Observable } from 'rxjs';
 
 /**
- * Why a call did not succeed. `unknown` is every case where the Worker may still have done it: no answer, a timeout, a
- * 5xx, an unreadable body; a write that ends so is looked up with `read` before anyone is told what happened.
+ * Why a call did not succeed. After `no-answer` and `unknown` the Worker may have done it: a write that ends so is looked
+ * up with `read` before anyone is told what happened.
  */
 export type AccountStopFailure =
   | 'forbidden'
@@ -25,6 +25,11 @@ export type AccountStopFailure =
   | 'superseded'
   /** 409: somebody lifted this stop already. */
   | 'already-resumed'
+  /** 409: this console takes no new stop (`ACCOUNT_STOP_OFFERED`). */
+  | 'switched-off'
+  /** A timeout or a lost connection: the request may still be on its way, so "not done yet" is no "not done". */
+  | 'no-answer'
+  /** An answer that tells nothing: a 5xx, an unreadable body. */
   | 'unknown';
 
 export type AccountStopResult<T> =
@@ -48,11 +53,15 @@ export function accountResumeUrlOf(accountId: string): string {
 }
 
 const FAILURES: HttpFailureTable<AccountStopFailure> = {
-  timeout: 'unknown',
+  timeout: 'no-answer',
   unexpected: 'unknown',
   sessionExpired: 'session-expired',
-  offline: 'unknown',
-  bySlug: { 'stop-superseded': 'superseded', 'already-resumed': 'already-resumed' },
+  offline: 'no-answer',
+  bySlug: {
+    'stop-superseded': 'superseded',
+    'already-resumed': 'already-resumed',
+    'account-stop-off': 'switched-off',
+  },
   byStatus: { 403: 'forbidden', 404: 'forbidden' },
   otherwise: 'unknown',
 };

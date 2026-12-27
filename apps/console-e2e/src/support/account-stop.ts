@@ -80,10 +80,10 @@ export async function reportEnded(workerIndex: number, id: string): Promise<void
   );
 }
 
-/** Every environment keeps the control off until the runners in use can end a job by themselves: this turns it on. */
-export async function offerStop(page: Page): Promise<void> {
+/** The console as every environment has it today: the local stack alone offers the control. */
+export async function hideStop(page: Page): Promise<void> {
   await page.route(
     (url) => url.pathname === '/api/v1/accounts',
-    (route) => rewriteJson<AccountMembershipListDto>(route, (list) => ({ ...list, isStopOffered: true })),
+    (route) => rewriteJson<AccountMembershipListDto>(route, (list) => ({ ...list, isStopOffered: false })),
   );
 }

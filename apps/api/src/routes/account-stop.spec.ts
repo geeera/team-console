@@ -14,6 +14,7 @@ import {
 import { newUlid } from '@worker/core';
 import { AccountStopsRepo, AttachmentsRepo, JobsRepo } from '@worker/db';
 import { resumeAccounts, stopAccount } from '../testing/account-stop-kit';
+import { accessEnv, uniqueTeamDomain } from '../testing/access-kit';
 import {
   actionsToken,
   createTestIssuer,
@@ -656,6 +657,53 @@ describe('the end of a job the stop cancelled', () => {
     await resumeOwnAccount(stopId);
     expect(await pausedBy(), 'the account’s resume lifts no budget stop').toBe('system:budget');
     expect(await stepsOf(slug)).toHaveLength(1);
+  });
+});
+
+describe('ACCOUNT_STOP_OFFERED, the switch of the stop', () => {
+  const off = (value: string | undefined) => accessEnv(uniqueTeamDomain(), { ACCOUNT_STOP_OFFERED: value });
+
+  it.each(['false', 'TRUE', '', undefined])(
+    'set to %s refuses a new stop and touches no work',
+    async (value) => {
+      const owner = await seedSessionUser('owner');
+      const slug = await seedAccountProject(owner.account.id);
+      const jobId = await enqueueJob(slug, {}, owner);
+      const response = await sendAsSession(owner, 'POST', pathOf(owner.account.id), {}, {}, off(value));
+      expect({ status: response.status, slug: await slugOf(response) }).toEqual({
+        status: 409,
+        slug: 'account-stop-off',
+      });
+      expect(await openStops(owner.account.id)).toBe(0);
+      expect(
+        await env.DB.prepare('SELECT state FROM jobs WHERE id = ?1').bind(jobId).first<string>('state'),
+      ).toBe('queued');
+    },
+  );
+
+  it('tells nobody but an owner that it is off', async () => {
+    const owner = await seedSessionUser('owner');
+    const stranger = await seedSessionUser('owner');
+    const answer = await sendAsSession(stranger, 'POST', pathOf(owner.account.id), {}, {}, off('false'));
+    expect(answer.status).toBe(404);
+  });
+
+  it('switched off after a stop still lets the owner read it and resume', async () => {
+    const owner = await seedSessionUser('owner');
+    const { id } = (await (await press(owner)).json()) as AccountStopDto;
+    expect(
+      (await sendAsSession(owner, 'GET', pathOf(owner.account.id), undefined, {}, off('false'))).status,
+    ).toBe(200);
+    const resumed = await sendAsSession(
+      owner,
+      'POST',
+      resumePathOf(owner.account.id),
+      { stopId: id },
+      {},
+      off('false'),
+    );
+    expect(resumed.status).toBe(200);
+    expect(await openStops(owner.account.id)).toBe(0);
   });
 });
 

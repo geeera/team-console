@@ -6127,7 +6127,7 @@
       "stop": "Zatrzymaj wszystko",
       "stopped": "Praca zatrzymana",
       "chip": "Stop",
-      "stoppedAria": "Praca zatrzymana od {{time}}. Otwórz szczegóły"
+      "stoppedAria": "Praca zatrzymana {{when}}. Otwórz szczegóły"
     },
     "when": {
       "today": "dzisiaj o {{time}}",
@@ -6159,7 +6159,8 @@
         "notStopped": "Praca nie została zatrzymana: konsola nie przyjęła żądania. Proszę spróbować ponownie, to bezpieczne.",
         "unknown": "Nie wiemy, czy praca się zatrzymała: połączenie zostało przerwane. Proszę nacisnąć jeszcze raz. Jeśli praca jest już zatrzymana, nic się nie zmieni.",
         "forbidden": "Całą pracę może zatrzymać tylko właściciel konta. Nic się nie zmieniło.",
-        "session": "Sesja wygasła. Proszę zalogować się ponownie i powtórzyć."
+        "session": "Sesja wygasła. Proszę zalogować się ponownie i powtórzyć.",
+        "off": "Zatrzymywanie całej pracy jest teraz wyłączone w tej konsoli. Nic nie zostało zatrzymane."
       }
     },
     "resume": {
@@ -6238,6 +6239,7 @@
       "nothingRan": "Nic nie było wykonywane, więc nie było czego anulować. Nowe joby nie rozpoczną się, dopóki nie wznowią Państwo pracy.",
       "more": "Pokazano {{shown}} z {{n}} anulowanych jobów.",
       "accountFailed": "Nie udało się zatrzymać pracy na tym koncie. Proszę spróbować ponownie, to bezpieczne.",
+      "accountUnknown": "Nie wiemy, czy praca na tym koncie się zatrzymała. Proszę spróbować ponownie, to bezpieczne.",
       "stale": "Nie udało się odświeżyć. Pokazano stan z {{time}}.",
       "offline": "Brak sieci. Pokazano stan z {{time}}.",
       "error": "Nie udało się odczytać stanu zatrzymania",
@@ -6254,7 +6256,8 @@
     "news": {
       "ended": "{{runners}}: zakończone joby: {{n}}.",
       "waiting": "Czekamy jeszcze na: {{n}}.",
-      "all": "Wszystkie komputery odpowiedziały."
+      "all": "Wszystkie komputery odpowiedziały.",
+      "actions": "W GitHub Actions joby mogą jeszcze trwać: {{n}}."
     },
     "section": {
       "waiting": "Czekamy na odpowiedź",

@@ -304,7 +304,7 @@ describe('AppShell', () => {
       await setup(true, undefined, 403, { accounts: accounts('2026-12-25T12:05:00.000Z', false) });
       const link = root().querySelector('a[href="/stop"]');
       expect(link?.getAttribute('aria-label')).toMatch(
-        /^Работа остановлена с \d{2}:\d{2}\. Открыть подробности$/,
+        /^Работа остановлена \S.* в \d{2}:\d{2}\. Открыть подробности$/,
       );
       expect(row()?.textContent).toContain('Стоп');
     });

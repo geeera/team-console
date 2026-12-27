@@ -127,6 +127,36 @@ describe('StopPanel', () => {
     expect(text('stop-news')).toBe('mac-studio: завершено заданий: 1. Все компьютеры ответили.');
   });
 
+  it('never says that all have answered while jobs in GitHub Actions may go on', async () => {
+    const inActions = stopJobFixture(now, { id: 'job-3', state: 'actions' });
+    await show(ok(stopStatusFixture(now, { jobs: [stopJobFixture(now), inActions] })));
+    const ended = stopJobFixture(now, { state: 'ended', endedAt: now.toISOString() });
+    await refresh(ok(stopStatusFixture(now, { jobs: [ended, inActions] })));
+    expect(text('stop-news')).toBe(
+      'mac-studio: завершено заданий: 1. В GitHub Actions задания могут ещё идти: 1.',
+    );
+  });
+
+  it.each([
+    ['unknown', 'Не знаем, остановилась ли работа в этом аккаунте'],
+    ['failed', 'Работу в этом аккаунте остановить не удалось'],
+  ] as const)('says of an account whose stop is %s: %s', async (failure, words) => {
+    await show(ok({ stoppedAt: null, details: null }), membershipFixture());
+    TestBed.inject(AccountStopsStore).setStopFailure(membershipFixture().id, failure);
+    await fixture.whenStable();
+    expect(text('stop-account-failed')).toContain(words);
+  });
+
+  it('opened after a resume still lists a job that may be running, until its time limit passes', async () => {
+    const resumed = { resumedAt: minutesFrom(now, 0), resumedBy: { you: true, name: null }, preview: null };
+    await show(ok(stopStatusFixture(now, { ...resumed, jobs: [stopJobFixture(now)] })), membershipFixture());
+    expect(element.querySelector('h1')?.textContent).toBe('Работа возобновлена');
+    expect(text('stop-waiting')).toContain('mac-studio');
+    const overdue = stopJobFixture(now, { deadlineAt: minutesFrom(now, -1) });
+    await refresh(ok(stopStatusFixture(now, { ...resumed, jobs: [overdue] })));
+    expect(element.querySelector('h1')?.textContent).toBe('Работа идёт');
+  });
+
   it('keeps the last answer and says how old it is when a read fails or the network is gone', async () => {
     await show(ok(stopStatusFixture(now)));
     await refresh({ ok: false, failure: 'unknown' });
@@ -170,7 +200,8 @@ describe('StopPanel', () => {
 
   it('shows running work with the control and no list of an old stop', async () => {
     const resumed = { resumedAt: minutesFrom(now, 0), resumedBy: { you: true, name: null }, preview: null };
-    await show(ok(stopStatusFixture(now, resumed)), membershipFixture());
+    const ended = stopJobFixture(now, { state: 'ended', endedAt: minutesFrom(now, -1) });
+    await show(ok(stopStatusFixture(now, { ...resumed, jobs: [ended] })), membershipFixture());
     expect(element.querySelector('h1')?.textContent).toBe('Работа идёт');
     expect(text('stop-who')).toMatch(/^Последняя остановка: /);
     expect(element.querySelector('[data-testid="stop-ended"]')).toBeNull();

@@ -6127,7 +6127,7 @@
       "stop": "Alles anhalten",
       "stopped": "Arbeit ist angehalten",
       "chip": "Stopp",
-      "stoppedAria": "Arbeit ist angehalten seit {{time}}. Details öffnen"
+      "stoppedAria": "Arbeit angehalten: {{when}}. Details öffnen"
     },
     "when": {
       "today": "heute um {{time}}",
@@ -6159,7 +6159,8 @@
         "notStopped": "Die Arbeit wurde nicht angehalten: Die Konsole hat die Anfrage nicht angenommen. Versuchen Sie es erneut, das ist sicher.",
         "unknown": "Wir wissen nicht, ob die Arbeit angehalten wurde: Die Verbindung ist abgebrochen. Drücken Sie erneut. Ist die Arbeit bereits angehalten, ändert sich nichts.",
         "forbidden": "Nur der Kontoinhaber kann alle Arbeit anhalten. Nichts wurde geändert.",
-        "session": "Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an und wiederholen Sie es."
+        "session": "Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an und wiederholen Sie es.",
+        "off": "Das Anhalten aller Arbeit ist in dieser Konsole derzeit ausgeschaltet. Nichts wurde angehalten."
       }
     },
     "resume": {
@@ -6238,6 +6239,7 @@
       "nothingRan": "Es lief nichts, also wurde nichts abgebrochen. Neue Aufträge starten erst, wenn Sie die Arbeit fortsetzen.",
       "more": "{{shown}} von {{n}} abgebrochenen Aufträgen werden angezeigt.",
       "accountFailed": "Die Arbeit in diesem Konto konnte nicht angehalten werden. Versuchen Sie es erneut, das ist sicher.",
+      "accountUnknown": "Wir wissen nicht, ob die Arbeit in diesem Konto angehalten wurde. Versuchen Sie es erneut, das ist sicher.",
       "stale": "Aktualisierung fehlgeschlagen. Angezeigt wird der Stand von {{time}}.",
       "offline": "Keine Verbindung. Angezeigt wird der Stand von {{time}}.",
       "error": "Der Stopp konnte nicht gelesen werden",
@@ -6254,7 +6256,8 @@
     "news": {
       "ended": "{{runners}}: beendete Aufträge: {{n}}.",
       "waiting": "Wir warten noch auf: {{n}}.",
-      "all": "Alle Computer haben geantwortet."
+      "all": "Alle Computer haben geantwortet.",
+      "actions": "In GitHub Actions laufen möglicherweise noch Aufträge: {{n}}."
     },
     "section": {
       "waiting": "Warten auf Antwort",
