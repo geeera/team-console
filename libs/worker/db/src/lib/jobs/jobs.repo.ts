@@ -584,7 +584,8 @@ export class JobsRepo {
 
   /**
    * All or none, in one batch: `job-exists` when any live job holds one of the dedupe keys, nothing written then.
-   * With `hold` (a job asking under its token, #580) the batch fails as a whole unless that job still holds.
+   * With `hold` (a job asking under its token, #580) the batch fails as a whole unless that job still holds, and
+   * likewise unless every one of `conditions` does.
    *
    * A job takes its project's `dispatch` as the insert reads it (#670), so a switch that commits first decides; a
    * `needs_local` job stays `pull` on an Actions project, since only the owner's own runner may take it (#695).
@@ -593,11 +594,15 @@ export class JobsRepo {
   async enqueueAll(
     entries: readonly { readonly job: NewJob; readonly audit: NewAuditEvent }[],
     hold?: JobTokenHold,
+    conditions: readonly JobInsertCondition[] = [],
   ): Promise<EnqueueOutcome> {
     if (entries.length === 0) {
       return 'ok';
     }
-    const guard = jobInsertGuardOf(hold === undefined ? [] : [jobTokenHoldCondition(hold)]);
+    const guard = jobInsertGuardOf([
+      ...(hold === undefined ? [] : [jobTokenHoldCondition(hold)]),
+      ...conditions,
+    ]);
     return enqueueOutcomeOf(() =>
       this.db.batch(
         entries.flatMap(({ job, audit }) => [

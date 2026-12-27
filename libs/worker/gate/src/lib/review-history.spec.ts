@@ -258,9 +258,9 @@ describe('a verdict counts only as it was posted (GitHub-tracker judgement)', ()
     expect(judged.missingCodes).toEqual(['qa-unchecked', 'security-unchecked']);
     expect(judged.report.missing).toEqual([
       `QA: no verdict that can be checked as posted (review 3 by ${BOT} at 2026-12-25T10:02:00Z: it was edited ` +
-        'after it was posted, so no verdict submitted up to it counts): post it again',
+        'after it was posted, so no verdict submitted up to it counts): post a new one',
       `SECURITY: no verdict that can be checked as posted (review 3 by ${BOT} at 2026-12-25T10:02:00Z: it was ` +
-        'edited after it was posted, so no verdict submitted up to it counts): post it again',
+        'edited after it was posted, so no verdict submitted up to it counts): post a new one',
     ]);
   });
 
@@ -326,7 +326,7 @@ describe('a verdict counts only as it was posted (GitHub-tracker judgement)', ()
       ['QA', 'REVIEW'].map(
         (role) =>
           `${role}: no verdict that can be checked as posted (the reviews' edit history could not be read: ` +
-          "unavailable): run the gate where GitHub's GraphQL API is reachable",
+          "unavailable): try again, and if it keeps failing run the gate where GitHub's GraphQL API is reachable",
       ),
     );
   });
@@ -335,7 +335,7 @@ describe('a verdict counts only as it was posted (GitHub-tracker judgement)', ()
     const rows = [row(1, 'QA: APPROVED')];
     const judged = judge(rows, { ok: false, why: 'x'.repeat(300) }, { ci: { state: 'pending' } });
     expect(judged.missingCodes).toEqual(['ci-pending', 'qa-history-unread', 'review-history-unread']);
-    expect(judged.report.missing[1]).toContain(`read: ${'x'.repeat(200)}): run`);
+    expect(judged.report.missing[1]).toContain(`read: ${'x'.repeat(200)}): try again`);
   });
 
   it('judges as before with nothing to screen', () => {

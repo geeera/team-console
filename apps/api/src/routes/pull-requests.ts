@@ -17,7 +17,9 @@ import {
   PullRequestsRepo,
   ReviewJobsRepo,
   currentResolvedViewOf,
+  reviewsUnanswered,
   roleEnqueueLimitsOf,
+  type EnqueueOutcome,
   type JobRecord,
   type NewAuditEvent,
   type NewJob,
@@ -354,7 +356,8 @@ function reviewRepeated(c: Context, number: number, refused: readonly ReviewRepe
  * repeat while the jobs are live answers them (200); a request that adds a role enqueues only the new one (201).
  *
  * A run does not get a review again on the same head and base once the role's verdict is recorded, or after
- * `REVIEW_TRIES_MAX` that ended without one: 409 `review-repeated`, nothing enqueued for any role (#1636).
+ * `REVIEW_TRIES_MAX` that ended without one: 409 `review-repeated`, nothing enqueued for any role (#1636). "Changes
+ * requested" refuses it on the head whatever the base, until a review the owner asked for answers (#1567).
  */
 async function requestReviews(c: Context, github: ApiGitHub): Promise<Response> {
   const actor = policyActorOfContext(c);
@@ -442,7 +445,18 @@ async function requestReviews(c: Context, github: ApiGitHub): Promise<Response> 
     };
   });
   // The parent job is judged again inside the batch (#580): a narrowing, revoke or cancel since authentication wins.
-  const enqueued = await withJobTokenHold(c, now, (hold) => jobs.enqueueAll(entries, hold));
+  const unanswered = parent === null ? [] : [reviewsUnanswered(pull, wanted)];
+  let enqueued: EnqueueOutcome | Response;
+  try {
+    enqueued = await withJobTokenHold(c, now, (hold) => jobs.enqueueAll(entries, hold, unanswered));
+  } catch (error: unknown) {
+    // A verdict recorded since `repeats` was read fails the batch: the same refusal then, any other failure as it is.
+    const answered = parent === null ? [] : await repeatsOf(c, pull, wanted, keyOf);
+    if (answered.length > 0) {
+      return reviewRepeated(c, number, answered);
+    }
+    throw error;
+  }
   if (enqueued instanceof Response) {
     return enqueued;
   }

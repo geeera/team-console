@@ -74,8 +74,8 @@ const P = '/api/v1/projects/:slug';
 /**
  * Subrequests of one console-tracker gate read, cold isolate: token 2 + the repository by id 1 + `project.yml` on the
  * base branch 1 + one page of changed files 1 + the head's CI 1 only when the mirror's is stale or unknown. D1: the
- * pull request with the project's gate source, the current team config, the linked items, the newest verdict per
- * role — 4 queries. The GitHub-tracker judgement has its own, `GITHUB_GATE_BUDGET`.
+ * pull request with the project's gate source, the current team config, the linked items, the verdict of each
+ * role in force — 4 queries. The GitHub-tracker judgement has its own, `GITHUB_GATE_BUDGET`.
  */
 export const GATE_READ_BUDGET = 6;
 /** Linked items read in one page; more than this is judged fail-closed. */
@@ -334,7 +334,7 @@ async function readConsoleGate(
     0,
     LINKED_ITEMS_PAGE,
   );
-  const verdicts = verdictMapOf(await new VerdictsRepo(c.env.DB).latestPerRole(target.id), target);
+  const verdicts = verdictMapOf(await new VerdictsRepo(c.env.DB).inForcePerRole(target.id), target);
 
   const repo = repoOf(c, project);
   if (repo instanceof Response) {

@@ -23,7 +23,7 @@ import {
   TeamStateRepo,
   VerdictsRepo,
   type GraphPullRequestRecord,
-  type LatestVerdictRecord,
+  type VerdictInForceRecord,
   type RoleTallyRecord,
   type TrackerProject,
 } from '@worker/db';
@@ -52,7 +52,7 @@ export interface TeamGraphInputs {
   readonly openQuestions: number | null;
 }
 
-const VERDICT_WORD: Readonly<Record<LatestVerdictRecord['verdict'], TeamGraphVerdict>> = {
+const VERDICT_WORD: Readonly<Record<VerdictInForceRecord['verdict'], TeamGraphVerdict>> = {
   approved: 'APPROVED',
   'changes-requested': 'CHANGES REQUESTED',
 };
@@ -83,7 +83,7 @@ function gatesOf(
   roles: Readonly<Record<TeamRole, TeamGraphRoleDto>>,
   pulls: readonly GraphPullRequestRecord[],
 ): Record<ReviewJobRole, TeamGraphGateDto> {
-  const newest = new Map<ReviewJobRole, LatestVerdictRecord>();
+  const newest = new Map<ReviewJobRole, VerdictInForceRecord>();
   for (const verdict of pulls.flatMap((pull) => pull.verdicts)) {
     const seen = newest.get(verdict.role);
     if (seen === undefined || verdict.createdAt > seen.createdAt) {
@@ -184,7 +184,7 @@ export async function teamGraphDtoOf(
       window.windowStart,
       TEAM_GRAPH_LIVE_ITEMS_MAX,
     ),
-    new VerdictsRepo(db).latestPerRoleOfProject(project.slug, window.windowStart),
+    new VerdictsRepo(db).inForcePerRoleOfProject(project.slug, window.windowStart),
     new RunnersRepo(db).availabilityOf(project.slug, now.toISOString()),
     onRows ? TrackerReads.of(db, project, logger).questions() : Promise.resolve(null),
     onRows ? new ItemsRepo(db).countApprovedOpen(project.slug) : Promise.resolve(null),

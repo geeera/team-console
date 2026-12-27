@@ -533,7 +533,7 @@ describe('GET …/prs/:number/gate for a project on GitHub Issues (#1556)', () =
     );
     expect(edited).toMatchObject({ passed: false, missing_codes: ['qa-unchecked', 'review-unchecked'] });
     expect(edited.missing[0]).toMatch(
-      /^QA: no verdict that can be checked as posted \(review \d+ by acme-review\[bot\] at 2026-12-20T10:00:00Z: it was edited after it was posted, so no verdict submitted up to it counts\): post it again$/,
+      /^QA: no verdict that can be checked as posted \(review \d+ by acme-review\[bot\] at 2026-12-20T10:00:00Z: it was edited after it was posted, so no verdict submitted up to it counts\): post a new one$/,
     );
     const later = '2026-12-20T11:00:00Z';
     const reposted = await gateOf(
@@ -577,7 +577,7 @@ describe('GET …/prs/:number/gate for a project on GitHub Issues (#1556)', () =
     });
     expect(body.missing[0]).toBe(
       "QA: no verdict that can be checked as posted (the reviews' edit history could not be read: unavailable): " +
-        "run the gate where GitHub's GraphQL API is reachable",
+        "try again, and if it keeps failing run the gate where GitHub's GraphQL API is reachable",
     );
     const next = await readGate(project, passingWorld(project.repoId), { github });
     expect(((await next.response.json()) as GateDto).passed).toBe(true);

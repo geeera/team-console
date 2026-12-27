@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test';
 import { OWNER_ACCOUNT_ID, isTeamGraphDto, type TeamGraphDto } from '@shared/contracts';
-import type { GraphPullRequestRecord, LatestVerdictRecord } from '@worker/db';
+import type { GraphPullRequestRecord, VerdictInForceRecord } from '@worker/db';
 import teamGraphFixture from '../../fixtures/team-graph.json';
 import { claim, loseJob, runnerOf, runningStep } from '../testing/orchestration-kit';
 import { cancelJobsInFlight, sendAsRunner } from '../testing/runner-kit';
@@ -218,7 +218,7 @@ describe('GET …/team/graph', () => {
   });
 });
 
-const verdict = (overrides: Partial<LatestVerdictRecord>): LatestVerdictRecord => ({
+const verdict = (overrides: Partial<VerdictInForceRecord>): VerdictInForceRecord => ({
   role: 'qa',
   verdict: 'approved',
   current: true,
