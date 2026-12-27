@@ -285,6 +285,10 @@
         "failed": "Não foi possível saber o que está em andamento."
       },
       "offline": "Sem conexão. Mostrando o que carregou antes."
+    },
+    "stopped": {
+      "note": "O trabalho está parado. O PM responde depois de retomar; sua mensagem fica guardada.",
+      "answer": "Resposta depois de retomar"
     }
   },
   "notFound": {
@@ -3533,7 +3537,9 @@
       "events": "Eventos do job",
       "noEvents": "O runner ainda não enviou eventos.",
       "eventsFailed": "Não foi possível atualizar os eventos — mostrando os últimos recebidos.",
-      "checkActionsSetup": "Verificar a configuração do GitHub Actions"
+      "checkActionsSetup": "Verificar a configuração do GitHub Actions",
+      "stopped": "Cancelado: trabalho parado, {{day}}, {{time}}",
+      "costUnknown": "desconhecido"
     },
     "view": {
       "title": "Jobs da equipe",
@@ -3649,7 +3655,8 @@
         "other": "Aguardando uma vaga em {{runner}}: até {{n}} por vez"
       },
       "slot": "Aguardando uma vaga livre",
-      "more": "Detalhes"
+      "more": "Detalhes",
+      "accountStopped": "Aguardando: o trabalho está parado"
     }
   },
   "orchestration": {
@@ -4868,7 +4875,8 @@
       "fri": "sexta-feira",
       "sat": "sábado",
       "sun": "domingo"
-    }
+    },
+    "stopped": "Enquanto o trabalho está parado, as execuções agendadas são puladas."
   },
   "teamGraph": {
     "title": "Equipe",
@@ -6343,6 +6351,18 @@
       "offline": "Sem conexão: você pode retomar quando a conexão voltar.",
       "open": "Retomar o trabalho…",
       "openNamed": "Retomar o trabalho na conta “{{account}}”…"
+    },
+    "off": {
+      "owner": "O trabalho está parado. Retome-o primeiro.",
+      "member": "O proprietário parou o trabalho nesta conta.",
+      "run": "O trabalho da conta está parado. A etapa atual foi cancelada; a execução continua depois de retomar."
+    },
+    "banner": {
+      "lead": "Trabalho parado {{when}}.",
+      "leadNamed": "{{name}}: trabalho parado {{when}}.",
+      "rest": "Novos jobs não começam e os agendamentos pulam suas execuções.",
+      "more": "Detalhes",
+      "member": "O proprietário da conta parou todo o trabalho {{when}}. Novas tarefas não começam. Seus jobs em andamento foram cancelados."
     }
   }
 }

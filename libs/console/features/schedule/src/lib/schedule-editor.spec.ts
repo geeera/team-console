@@ -235,4 +235,13 @@ describe('ScheduleEditor', () => {
     await settle();
     expect(byTestId('schedule-save-error')?.textContent).toContain('Нет связи');
   });
+
+  it('says that runs are skipped while the account’s work is stopped (#1559), and stays editable', async () => {
+    const { fixture, byTestId, settle } = await render();
+    expect(byTestId('schedule-stopped')).toBeNull();
+    fixture.componentRef.setInput('isStopped', true);
+    await settle();
+    expect(byTestId('schedule-stopped')?.textContent).toContain('запуски по расписанию пропускаются');
+    expect(byTestId('schedule-enabled')).not.toBeNull();
+  });
 });

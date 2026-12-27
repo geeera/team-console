@@ -20,6 +20,7 @@ import {
 import { projectActionsRouteOf } from '@console/entities/project';
 import { OrchestrationControls, RunBoardLine } from '@console/features/orchestration';
 import { RunNow, type RunNowWait } from '@console/features/run-now';
+import { ProjectStops } from '@console/features/stop-account';
 import { LocalDayPipe, LocalTimePipe, TranslocoPipe } from '@console/shared/i18n';
 import { Button, Callout, Icon, injectRetryFocus, StateBlock } from '@console/shared/ui';
 import type { JobDto, RunnerDto, RunnerPauseReason } from '@shared/contracts';
@@ -171,6 +172,8 @@ export function isolatedName(name: string): string {
                 class="board-jobs__panel"
                 [slug]="slug()"
                 [waiting]="waitsFor()"
+                [offReason]="offReason()"
+                (refusedByStop)="stops.refresh()"
                 (enqueued)="onEnqueued($event)"
               />
               @if (canRun()) {
@@ -309,6 +312,8 @@ export function isolatedName(name: string): string {
         class="board-jobs__panel"
         [slug]="slug()"
         [availability]="store.availability()"
+        [offReason]="offReason()"
+        (refusedByStop)="stops.refresh()"
         (changed)="onOrchestrationChanged()"
       />
     </ng-template>
@@ -469,8 +474,11 @@ export function isolatedName(name: string): string {
 })
 export class BoardJobs {
   protected readonly store = inject(JobsStore);
+  protected readonly stops = inject(ProjectStops);
 
   readonly slug = input.required<string>();
+  /** #1559: the account's work is stopped, so nothing starts here. */
+  protected readonly offReason = computed(() => this.stops.offReasonOf(this.slug()));
   protected readonly actionsSetupLink = computed(() => projectActionsRouteOf(this.slug()));
   protected readonly limitsLink = LIMITS_PAGE_ROUTE;
   /** The project's display name, for the owner's «no runner» copy. */

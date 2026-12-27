@@ -1,4 +1,5 @@
 import { inject, Injectable } from '@angular/core';
+import { AccountStopsStore } from '@console/entities/account-stop';
 import { EnvironmentStatusStore } from '@console/entities/environment';
 import { projectEnvironmentGuideRouteOf } from '@console/entities/project';
 import {
@@ -32,6 +33,7 @@ export class TeamCommands {
   private readonly store = inject(TeamStatusStore);
   private readonly transloco = inject(TranslocoService);
   private readonly environment = inject(EnvironmentStatusStore);
+  private readonly stops = inject(AccountStopsStore);
   /** The clock the messages use; a seam for specs. */
   now: () => number = () => Date.now();
 
@@ -207,6 +209,10 @@ export class TeamCommands {
   /** A slot that is not set up offers its token's guide (#750 UX spec §2), to the operator only. */
   private async runRefusal(failure: CommandFailure, slot: TeamSlot, slug: string): Promise<ConfirmFailure> {
     const refusal = this.refusal(failure, slot);
+    if (failure.kind === 'account-stopped') {
+      // The panel behind the dialog did not know yet.
+      void this.stops.refresh();
+    }
     if (failure.kind !== 'not-configured' || !(await this.canSeeEnvironment())) {
       return refusal;
     }
@@ -243,6 +249,7 @@ export class TeamCommands {
       'bad-routine': t('commands.error.badRoutine', { slot: slotName, secret: secrets?.routine ?? '' }),
       'not-configured': t('commands.error.notConfigured', { slot: slotName }),
       'run-paused': t('commands.error.runPaused'),
+      'account-stopped': t('stop.off.owner'),
       service: t('commands.error.service'),
       github: t('commands.error.github'),
       'github-rate-limited': t('commands.error.githubRate', { time: retryAt }),

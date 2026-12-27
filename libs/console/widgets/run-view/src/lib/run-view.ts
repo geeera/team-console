@@ -27,6 +27,7 @@ import { ScheduleLine } from '@console/entities/schedule';
 import type { TeamGraphPhase, TeamGraphRunState } from '@console/entities/team-graph';
 import { TeamStatusStore } from '@console/entities/team-run';
 import { OrchestrationControls, OrchestrationWait, WAIT_KEYS } from '@console/features/orchestration';
+import { ProjectStops } from '@console/features/stop-account';
 import { NetworkStatus } from '@console/shared/api';
 import { PersistedStateStore, type TeamView } from '@console/shared/persisted-state';
 import {
@@ -99,6 +100,7 @@ import { RunStep } from './run-step';
 export class RunView {
   protected readonly store = inject(OrchestrationRunStore);
   protected readonly jobs = inject(JobsStore);
+  protected readonly stops = inject(ProjectStops);
   private readonly teamStatus = inject(TeamStatusStore);
   private readonly network = inject(NetworkStatus);
   private readonly transloco = inject(TranslocoService);
@@ -123,7 +125,9 @@ export class RunView {
   protected readonly nowLine = computed(() => {
     const run = this.run();
     const phase = this.phase();
-    return run === null || phase === null || phase === 'waiting' ? null : nowLineOf(run, phase, this.max);
+    // Stopped work has its own line: "step 3 is running" beside it would be untrue.
+    const hasOwnLine = phase === 'waiting' || this.offReason() !== null;
+    return run === null || phase === null || hasOwnLine ? null : nowLineOf(run, phase, this.max);
   });
   /** #1326 UX §6.2.2: how many children wait for a limit reset, for the summary's second line. */
   protected readonly limitWait = computed(() => {
@@ -187,6 +191,8 @@ export class RunView {
   });
   protected readonly questionsLink = computed(() => projectQuestionsRouteOf(this.slug()));
 
+  /** #1559: the account's work is stopped: nothing starts, and a run under way waits for the resume. */
+  protected readonly offReason = computed(() => this.stops.offReasonOf(this.slug()));
   protected readonly pauseReasonKey = computed(() => {
     if (!this.isActive() || this.teamStatus.slug() !== this.slug()) {
       return null;

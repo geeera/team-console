@@ -50,6 +50,7 @@ import { filter, map } from 'rxjs';
 import { ProjectSwitcher, ToastOutlet } from './deferred-ui';
 import { restoreScroll, type ScrollRestore } from './scroll-restore';
 import { areaTitleKeyOf, shellAreaOf } from './shell-location';
+import { StoppedBanner } from './stopped-banner';
 
 interface LoadedNotices {
   readonly store: NoticesStore;
@@ -95,6 +96,7 @@ export interface ShellStop {
     RouterLink,
     RouterOutlet,
     StateBlock,
+    StoppedBanner,
     ToastOutlet,
     TopBar,
     TranslocoPipe,
@@ -156,6 +158,11 @@ export class AppShell {
     }
     const at = stops.store.stoppedAt();
     return { entry, when: at === null ? '' : stops.words.when(at) };
+  });
+  /** #1559: what the banner reads while an account the reader sees is stopped; its chunk loads only then. */
+  protected readonly stoppedWork = computed(() => {
+    const stops = this.stops();
+    return stops?.store.hasStopped() === true ? stops : null;
   });
   private readonly runnerHelp = inject(RunnerHelpEntry);
   /** #1552: the runner help's entry label (an i18n key) while a runner problem lasts; `null` hides the entry. */

@@ -12,6 +12,7 @@ function problemError(slug: string, status: number): HttpErrorResponse {
 describe('commandFailureOf', () => {
   it('maps a known problem slug to its kind', () => {
     expect(commandFailureOf(problemError('team-already-paused', 409)).kind).toBe('already-paused');
+    expect(commandFailureOf(problemError('account-stopped', 409)).kind).toBe('account-stopped');
   });
 
   it('an un-accepted App permission is its own kind, keeping the settings page for the copy (#792)', () => {

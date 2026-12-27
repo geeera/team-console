@@ -37,6 +37,7 @@ import { SnoozeCommands } from '@console/features/snooze';
 import { RequestChange } from '@console/features/request-change';
 import { CreateSprint } from '@console/features/create-sprint';
 import { SprintControls } from '@console/features/sprint-controls';
+import { ProjectStops } from '@console/features/stop-account';
 import { TeamCommands, type CommandOutcome } from '@console/features/team-commands';
 import { NetworkStatus } from '@console/shared/api';
 import {
@@ -206,6 +207,7 @@ export class CommandsPanel {
   private readonly batchOpener = inject(BatchApproveOpener);
   protected readonly batch = inject(ProjectBatch);
   private readonly network = inject(NetworkStatus);
+  private readonly stops = inject(ProjectStops);
   private readonly transloco = inject(TranslocoService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -414,6 +416,7 @@ export class CommandsPanel {
     const status = this.status();
     const nowMs = this.now();
     const lang = this.lang();
+    const offReason = this.stops.offReasonOf(this.project().slug);
     return TEAM_SLOTS.map((slot) => {
       const found = status?.slots.find((candidate) => candidate.slot === slot);
       if (status === null || found === undefined) {
@@ -429,7 +432,9 @@ export class CommandsPanel {
       const { line, lineKind, isLocked } = this.lineOf(found, nowMs, lang);
       let why: string | null = null;
       let whyIcon: RunRow['whyIcon'] = 'lock';
-      if (found.setup === 'missing') {
+      if (offReason !== null) {
+        why = this.t(offReason);
+      } else if (found.setup === 'missing') {
         why = this.t('commands.why.notoken');
         whyIcon = 'key';
       } else if (this.isOffline()) {

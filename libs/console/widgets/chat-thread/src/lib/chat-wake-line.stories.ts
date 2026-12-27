@@ -64,6 +64,8 @@ export const WorkingSinceReload: Story = {
 export const RunnerOffline: Story = { args: { status: queued({ runnerAvailability: 'offline' }) } };
 /** The runner is paused on a limit (S5). */
 export const RunnerPaused: Story = { args: { status: queued({ runnerAvailability: 'paused' }) } };
+/** #1559: the account's work is stopped; the message is kept until the resume. */
+export const AccountStopped: Story = { args: { status: queued({ accountStopped: true }) } };
 /** No runner serves the project (S4), with the link to Settings › Runners. */
 export const NoRunner: Story = { args: { status: queued({ runnerAvailability: 'none' }) } };
 /** The owner paused the team (S7, the approved paused line). */
