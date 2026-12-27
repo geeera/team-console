@@ -134,6 +134,12 @@ export interface ItemAttachments {
   readonly placements: readonly { readonly attachmentId: string; readonly commentId: number | null }[];
 }
 
+export interface ChatAttachments {
+  readonly byMessage: ReadonlyMap<string, readonly AttachmentRecord[]>;
+  /** Frames by their video's id. */
+  readonly frames: ReadonlyMap<string, readonly AttachmentRecord[]>;
+}
+
 export interface DuePurge {
   readonly id: number;
   readonly objectKey: string;
@@ -863,7 +869,7 @@ export class AttachmentsRepo {
   }
 
   /**
-   * The statements that link `ids` to `target` inside the caller's batch (a new item, a new comment, an item), each
+   * The statements that link `ids` to `target` in the caller's batch (a new item, comment or chat message, an item), each
    * judged by the link rule: an id the rule refuses becomes NULL, 0071's trigger refuses it, and the whole batch is
    * rolled back (`isAttachmentLinkRefusal`). An existing link is left as it is.
    */
@@ -928,43 +934,95 @@ export class AttachmentsRepo {
 
   /** An item's files and its comments' files `viewer` reads, in the order they were linked, frames by video, and where each shows. */
   async listForItem(projectSlug: string, itemId: number, viewer: AttachmentViewer): Promise<ItemAttachments> {
+    const placed = await this.listLinked<number>(
+      projectSlug,
+      {
+        sql: `(l.item_id = ? OR l.comment_id IN (SELECT id FROM comments WHERE item_id = ?))`,
+        params: [itemId, itemId],
+      },
+      'comment_id',
+      viewer,
+    );
+    const records = new Map(placed.files.map(({ record }) => [record.id, record]));
+    return {
+      records: [...records.values()],
+      frames: placed.frames,
+      placements: placed.files.map(({ record, place }) => ({ attachmentId: record.id, commentId: place })),
+    };
+  }
+
+  /** The files `viewer` reads of each chat message, by the message's id, in the order they were attached. */
+  async listForChat(
+    projectSlug: string,
+    messageIds: readonly string[],
+    viewer: AttachmentViewer,
+  ): Promise<ChatAttachments> {
+    const placed = await this.listLinked<string>(
+      projectSlug,
+      // One parameter for the whole page: D1 binds at most 100.
+      { sql: `l.chat_message_id IN (SELECT value FROM json_each(?))`, params: [JSON.stringify(messageIds)] },
+      'chat_message_id',
+      viewer,
+    );
+    const byMessage = new Map<string, AttachmentRecord[]>();
+    for (const { record, place } of placed.files) {
+      if (place !== null) {
+        byMessage.set(place, [...(byMessage.get(place) ?? []), record]);
+      }
+    }
+    return { byMessage, frames: placed.frames };
+  }
+
+  /** Every file linked to a chat message, whatever its state: what a repeated send is compared with. */
+  async linkedToChatMessage(messageId: string): Promise<readonly string[]> {
+    const { results } = await this.db
+      .prepare('SELECT attachment_id AS id FROM attachment_links WHERE chat_message_id = ? ORDER BY id')
+      .bind(messageId)
+      .all<{ id: string }>();
+    return results.map((row) => row.id);
+  }
+
+  private async listLinked<Place extends number | string>(
+    projectSlug: string,
+    on: Fragment,
+    placeColumn: 'comment_id' | 'chat_message_id',
+    viewer: AttachmentViewer,
+  ): Promise<{
+    readonly files: readonly { readonly record: AttachmentRecord; readonly place: Place | null }[];
+    readonly frames: ReadonlyMap<string, readonly AttachmentRecord[]>;
+  }> {
     const rule = readerRule('a', viewer, 'listed');
     const frameRule = readerRule('f', viewer, 'listed');
-    // From the item's links to their files (`CROSS JOIN` fixes that order): never from the project's files, which
-    // would read every file the project ever had (threat model F20).
-    const onItem = `(l.item_id = ? OR l.comment_id IN (SELECT id FROM comments WHERE item_id = ?))`;
-    const [placed, frames] = await this.db.batch<AttachmentRow & { comment_id: number | null }>([
+    // From the links to their files (`CROSS JOIN` fixes that order): never from the project's files, which would read
+    // every file the project ever had (threat model F20).
+    const [placed, frames] = await this.db.batch<AttachmentRow & { place: Place | null }>([
       this.db
         .prepare(
-          `SELECT ${columnsOf('a')}, l.comment_id AS comment_id FROM attachment_links l
+          `SELECT ${columnsOf('a')}, l.${placeColumn} AS place FROM attachment_links l
            CROSS JOIN attachments a ON a.id = l.attachment_id
-           WHERE ${onItem} AND a.project_slug = ? AND ${rule.sql}
+           WHERE ${on.sql} AND a.project_slug = ? AND ${rule.sql}
            ORDER BY l.id`,
         )
-        .bind(itemId, itemId, projectSlug, ...rule.params),
+        .bind(...on.params, projectSlug, ...rule.params),
       this.db
         .prepare(
-          `SELECT DISTINCT ${columnsOf('f')}, NULL AS comment_id FROM attachment_links l
+          `SELECT DISTINCT ${columnsOf('f')}, NULL AS place FROM attachment_links l
            CROSS JOIN attachments f ON f.parent_id = l.attachment_id
-           WHERE ${onItem} AND f.project_slug = ? AND f.parent_id IS NOT NULL AND f.state <> 'deleted' AND f.state = 'ready'
+           WHERE ${on.sql} AND f.project_slug = ? AND f.parent_id IS NOT NULL AND f.state <> 'deleted' AND f.state = 'ready'
              AND ${frameRule.sql}
            ORDER BY f.frame_ms, f.id`,
         )
-        .bind(itemId, itemId, projectSlug, ...frameRule.params),
+        .bind(...on.params, projectSlug, ...frameRule.params),
     ]);
-    const records = new Map<string, AttachmentRecord>();
-    const placements: { attachmentId: string; commentId: number | null }[] = [];
-    for (const row of placed?.results ?? []) {
-      records.set(row.id, toRecord(row));
-      placements.push({ attachmentId: row.id, commentId: row.comment_id });
-    }
+    const files = (placed?.results ?? []).map((row) => ({ record: toRecord(row), place: row.place }));
+    const videos = new Set(files.map(({ record }) => record.id));
     const byVideo = new Map<string, AttachmentRecord[]>();
     for (const row of frames?.results ?? []) {
-      if (row.parent_id !== null && records.has(row.parent_id)) {
+      if (row.parent_id !== null && videos.has(row.parent_id)) {
         byVideo.set(row.parent_id, [...(byVideo.get(row.parent_id) ?? []), toRecord(row)]);
       }
     }
-    return { records: [...records.values()], frames: byVideo, placements };
+    return { files, frames: byVideo };
   }
 
   /**
