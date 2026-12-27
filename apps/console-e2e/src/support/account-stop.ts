@@ -80,10 +80,25 @@ export async function reportEnded(workerIndex: number, id: string): Promise<void
   );
 }
 
-/** The console as every environment has it today: the local stack alone offers the control. */
-export async function hideStop(page: Page): Promise<void> {
+async function routeAccounts(
+  page: Page,
+  change: (list: AccountMembershipListDto) => AccountMembershipListDto,
+): Promise<void> {
   await page.route(
     (url) => url.pathname === '/api/v1/accounts',
-    (route) => rewriteJson<AccountMembershipListDto>(route, (list) => ({ ...list, isStopOffered: false })),
+    (route) => rewriteJson<AccountMembershipListDto>(route, change),
   );
+}
+
+/** The console as every environment has it today: the local stack alone offers the control. */
+export async function hideStop(page: Page): Promise<void> {
+  await routeAccounts(page, (list) => ({ ...list, isStopOffered: false }));
+}
+
+/** The accounts as someone who owns none of them reads them. */
+export async function asMemberOnly(page: Page): Promise<void> {
+  await routeAccounts(page, (list) => ({
+    ...list,
+    accounts: list.accounts.map((account) => ({ ...account, role: 'member' })),
+  }));
 }

@@ -580,6 +580,31 @@ describe('checkChatSendInput', () => {
     const bad = checkChatSendInput({ body: 'да', clientKey: 'owner-0001', confirms: 'latest' });
     expect(bad.ok ? null : bad.field).toBe('confirms');
   });
+
+  it('takes files, alone or with words, and never beside a confirmation (#1555)', () => {
+    const send = { clientKey: 'owner-0001', attachments: [MESSAGE] };
+    expect(checkChatSendInput({ ...send, body: 'See this' })).toEqual({
+      ok: true,
+      value: { ...send, body: 'See this' },
+    });
+    // Nothing visible was typed: the constant body, as on a comment.
+    for (const body of [undefined, '', ' \u200b\n']) {
+      expect(checkChatSendInput({ ...send, ...(body === undefined ? {} : { body }) })).toEqual({
+        ok: true,
+        value: { ...send, body: '[files]' },
+      });
+    }
+    for (const [input, field] of [
+      [{ ...send, body: 'да', confirms: MESSAGE }, 'attachments'],
+      [{ ...send, body: 'x', attachments: [] }, 'attachments'],
+      [{ ...send, body: 'x', attachments: ['latest'] }, 'attachments'],
+      [{ ...send, body: 7 }, 'body'],
+      [{ clientKey: 'owner-0001', body: ' ' }, 'body'],
+    ] as const) {
+      const refused = checkChatSendInput(input);
+      expect(refused.ok ? null : refused.field).toBe(field);
+    }
+  });
 });
 
 describe('isChatActionDto', () => {
