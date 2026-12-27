@@ -181,7 +181,8 @@ describe('migrations on a fresh D1', () => {
       '0079_job_push_outcome_unknown.sql',
       '0080_verdict_base_once_per_job.sql',
       '0081_review_jobs_by_target.sql',
-      '0082_repository_refused_notices.sql',
+      '0082_chat_decisions.sql',
+      '0083_repository_refused_notices.sql',
     ]);
   });
 
@@ -2770,15 +2771,15 @@ describe('the 0078 notices and schedules rebuild', () => {
   });
 });
 
-// #1612: 0082 rebuilds the notices as 0078 did, to widen the kind's CHECK only.
-describe('the 0082 notices rebuild', () => {
+// #1612: 0083 rebuilds the notices as 0078 did, to widen the kind's CHECK only.
+describe('the 0083 notices rebuild', () => {
   const T0 = '2026-12-27T10:00:00.000Z';
 
   it('keeps every row, read mark, index and trigger, then takes the new kind', async () => {
-    const db = env.MIGRATION_DB_0082;
+    const db = env.MIGRATION_DB_0083;
     await applyD1Migrations(
       db,
-      env.TEST_MIGRATIONS.filter((migration) => migration.name < '0082'),
+      env.TEST_MIGRATIONS.filter((migration) => migration.name < '0083'),
     );
     const insert = (id: string, kind: string, key: string, payload: string) =>
       db
@@ -2791,7 +2792,7 @@ describe('the 0082 notices rebuild', () => {
     await db
       .prepare(
         `INSERT INTO users (id, provider, provider_user_id, login, created_at, last_seen_at)
-         VALUES (?1, 'github', '82', 'owner', ?2, ?2)`,
+         VALUES (?1, 'github', '83', 'owner', ?2, ?2)`,
       )
       .bind(OWNER_USER_ID, T0)
       .run();
@@ -2801,10 +2802,10 @@ describe('the 0082 notices rebuild', () => {
       )
       .bind(OWNER_ACCOUNT_ID, OWNER_USER_ID, T0)
       .run();
-    await insert('01M6YSNJ00000000000082N001', 'account.stop', 'stopped:s1', '{"trigger":"stopped"}');
+    await insert('01M6YSNJ00000000000083N001', 'account.stop', 'stopped:s1', '{"trigger":"stopped"}');
     await db
       .prepare(`INSERT INTO account_notice_reads (notice_id, user_id, read_at) VALUES (?1, ?2, ?3)`)
-      .bind('01M6YSNJ00000000000082N001', OWNER_USER_ID, T0)
+      .bind('01M6YSNJ00000000000083N001', OWNER_USER_ID, T0)
       .run();
     const stateOf = async () => ({
       schema: (
@@ -2828,16 +2829,16 @@ describe('the 0082 notices rebuild', () => {
     const refused = (id: string, key: string, payload: string) =>
       insert(id, 'runner.repository_refused', key, payload);
     await refused(
-      '01M6YSNJ00000000000082N002',
-      'repository-changed:m82:2026-12-27',
-      '{"projectSlug":"m82","trigger":"repository-changed"}',
+      '01M6YSNJ00000000000083N002',
+      'repository-changed:m83:2026-12-27',
+      '{"projectSlug":"m83","trigger":"repository-changed"}',
     );
     for (const payload of [
-      '{"projectSlug":"m82","trigger":"created"}',
+      '{"projectSlug":"m83","trigger":"created"}',
       '{"trigger":"repository-changed"}',
       '{}',
     ]) {
-      await expect(refused('01M6YSNJ00000000000082N003', 'k:1', payload)).rejects.toThrow(/CHECK/);
+      await expect(refused('01M6YSNJ00000000000083N003', 'k:1', payload)).rejects.toThrow(/CHECK/);
     }
   });
 });

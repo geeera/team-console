@@ -1,5 +1,5 @@
 import type { OwnerCategory } from '../batch-answer';
-import type { DecidedQuestion } from '../owner-decision';
+import type { ChatDecisionChannel, DecidedQuestion } from '../owner-decision';
 import type { OwnerRequest } from '../owner-request';
 import type {
   ActorKind,
@@ -194,6 +194,10 @@ export interface DecisionDto {
    * strictest, `categoryOf`, as the row keeps it); `null` on any other decision and when the item had none.
    */
   readonly categories: readonly OwnerCategory[] | null;
+  /** #1553 slice 4: `chat` when the owner confirmed it on a card of the PM chat; absent on any other decision. */
+  readonly channel?: ChatDecisionChannel;
+  /** With `channel: 'chat'`: the owner message the PM's card cited. */
+  readonly chatMessageId?: string;
 }
 
 export interface DecisionListDto {

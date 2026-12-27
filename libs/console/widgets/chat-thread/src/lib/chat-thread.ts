@@ -211,6 +211,14 @@ export class ChatThread {
     },
   });
 
+  /**
+   * The refusal the wake line words (#1688): only a wake the owner's Retry or a stale status asked for. A status read
+   * that did not answer is no command refused, so the line keeps the state it knew and the next read corrects it.
+   */
+  protected readonly refusedWake = computed(() =>
+    this.store.wakeFailureFrom() === 'wake' ? this.store.wakeFailure() : null,
+  );
+
   /** Since when the PM's running turn counts (`nextChatTurnClock`); kept per job across status reads. */
   protected readonly turnClock = signal<ChatTurnClock | null>(null);
   /** Rows that came in under this reader's eyes and rise into place; never the rows the thread opened with. */
@@ -230,7 +238,7 @@ export class ChatThread {
     }
     return chatTurnPhaseOf(
       isSending,
-      chatWakeViewOf(this.shownWake(), this.store.wakeFailure(), this.store.isWaking()),
+      chatWakeViewOf(this.shownWake(), this.refusedWake(), this.store.isWaking()),
     );
   });
 
@@ -312,10 +320,10 @@ export class ChatThread {
       const phase = this.turnPhase();
       // The status is read apart from the rows: the phase counts as on screen once both are.
       const shown = this.store.status() === 'ready' && this.store.wake() !== null;
-      const failure = this.store.wakeFailureFrom() === 'wake' ? this.store.wakeFailure() : null;
+      const refused = this.refusedWake();
       // Only what the line shows as a refusal: «nothing to wake» or a PM switched off is no failure of the turn.
       const refusal =
-        chatWakeViewOf(this.shownWake(), failure, this.store.isWaking()) === 'wake-failed' ? failure : null;
+        chatWakeViewOf(this.shownWake(), refused, this.store.isWaking()) === 'wake-failed' ? refused : null;
       untracked(() => this.tellPhase(phase, shown, refusal));
     });
 
