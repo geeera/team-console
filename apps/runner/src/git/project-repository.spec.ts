@@ -4,7 +4,14 @@ import { join } from 'node:path';
 import type { ClaimRepositoryDto } from '@shared/contracts';
 import type { GitHubRepository } from '../client/github-repository';
 import { pathExists } from '../config/private-files';
-import { REPOSITORY_PINS_FILE, projectRepositoryOf, type ProjectRepositoryInput } from './project-repository';
+import { loadRunnerConfig, saveRunnerConfig } from '../config/config';
+import { runnerConfigFor } from '../testing/job-fixture';
+import {
+  REPOSITORY_PINS_FILE,
+  acceptRepository,
+  projectRepositoryOf,
+  type ProjectRepositoryInput,
+} from './project-repository';
 import { mirrorPathOf } from './workspace';
 
 const PRODUCT = { id: 7, fullName: 'Acme/product' };
@@ -204,6 +211,27 @@ describe('projectRepositoryOf (#1612)', () => {
     expect(JSON.parse(await pins())).toMatchObject({ owner: { id: null, login: 'acme' } });
     await resolve(PRODUCT);
     expect(JSON.parse(await pins())).toMatchObject({ owner: { id: 70, login: 'Acme' } });
+  });
+
+  it('lets the admin accept another owner’s repository while the service runs, its owner with it', async () => {
+    await resolve(PRODUCT);
+    await saveRunnerConfig(home, runnerConfigFor('/unused', { repositories: {} }));
+    const other = { id: 9, fullName: 'umbrella/x' };
+    github[9] = { fullName: 'umbrella/x', ownerId: 90 };
+    github[14] = { fullName: 'umbrella/y', ownerId: 90 };
+    await expect(resolve(other, { slug: 'extra' })).rejects.toEqual(refusal('repository-owner-changed'));
+    await mkdir(mirrorPathOf(home, 'extra'), { recursive: true });
+
+    await acceptRepository(home, 'extra', 'umbrella/x');
+
+    const configured = (await loadRunnerConfig(home)).repositories;
+    await expect(pathExists(mirrorPathOf(home, 'extra'))).resolves.toBe(false);
+    await expect(resolve(other, { slug: 'extra', configured })).resolves.toBe(
+      'https://github.com/umbrella/x.git',
+    );
+    await expect(resolve({ id: 14, fullName: 'umbrella/y' }, { slug: 'y', configured })).resolves.toBe(
+      'https://github.com/umbrella/y.git',
+    );
   });
 
   it.each([

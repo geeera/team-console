@@ -110,6 +110,8 @@ export interface JobRunDeps {
   readonly scope?: RunnerScope;
   /** The claim's `repository`, unjudged (#1612): `projectRepositoryOf` decides whether this computer accepts it. */
   readonly repository?: unknown;
+  /** `repositories` as config.json has them now, so an accepted repository needs no restart; `config`'s when absent. */
+  readonly readRepositories?: () => Promise<RunnerConfig['repositories']>;
   /** GitHub's own word on a repository id; the live lookup by default. */
   readonly repositoryLookup?: GitHubRepositoryLookup;
   /**
@@ -350,7 +352,7 @@ export async function runJob(
     const upstream = await projectRepositoryOf({
       home: deps.home,
       slug: job.projectSlug,
-      configured: config.repositories,
+      configured: deps.readRepositories === undefined ? config.repositories : await deps.readRepositories(),
       offered: deps.repository,
       lookup: deps.repositoryLookup ?? gitHubRepositoryLookup(),
       onAccepted: ({ id, fullName }, renamed) => {

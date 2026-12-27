@@ -1,11 +1,13 @@
 import { join } from 'node:path';
 import {
+  RUNNER_BINARY,
   isClaimRepository,
   isValidSlug,
   repoFullNameParts,
   type ClaimRepositoryDto,
 } from '@shared/contracts';
 import type { GitHubRepositoryLookup } from '../client/github-repository';
+import { updateRunnerConfig } from '../config/config';
 import { pathExists, readPrivateFile, replacePrivateFile } from '../config/private-files';
 import { LaunchRefusal } from '../jobs/refusal';
 import { mirrorPathOf, removeTree } from './workspace';
@@ -40,7 +42,7 @@ export interface ProjectRepositoryInput {
 }
 
 const sameName = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
-const urlOf = (fullName: string): string => `https://github.com/${fullName}.git`;
+const repositoryUrlOf = (fullName: string): string => `https://github.com/${fullName}.git`;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -124,11 +126,26 @@ const unreadable = (cause?: unknown): LaunchRefusal =>
     { cause },
   );
 
+const acceptHint = (slug: string): string =>
+  `accept it here with \`${RUNNER_BINARY} repository accept ${slug} <owner>/<name>\``;
+
 const changed = (slug: string): LaunchRefusal =>
   new LaunchRefusal(
     'repository-changed',
-    `the console names another repository for ${slug} than this computer accepted; to accept it, set repositories.${slug} in config.json and remove work/${slug}`,
+    `the console names another repository for ${slug} than this computer accepted; if you expected it, ${acceptHint(slug)}`,
   );
+
+/**
+ * `repository accept` (#1612): the computer's admin takes the repository, and with it its GitHub owner, as if they had
+ * written the address into config.json. The mirror goes, since it may hold another repository's history.
+ */
+export async function acceptRepository(home: string, slug: string, fullName: string): Promise<void> {
+  await updateRunnerConfig(home, (config) => ({
+    ...config,
+    repositories: { ...config.repositories, [slug]: repositoryUrlOf(fullName) },
+  }));
+  await removeTree(mirrorPathOf(home, slug));
+}
 
 /** The address to fetch the project from, or a refusal before anything is fetched. */
 export async function projectRepositoryOf(input: ProjectRepositoryInput): Promise<string> {
@@ -155,7 +172,7 @@ export async function projectRepositoryOf(input: ProjectRepositoryInput): Promis
     }
     if (sameName(pin.fullName, offered.fullName)) {
       // The stored spelling: the mirror's origin is compared letter by letter.
-      return urlOf(pin.fullName);
+      return repositoryUrlOf(pin.fullName);
     }
   }
 
@@ -163,7 +180,7 @@ export async function projectRepositoryOf(input: ProjectRepositoryInput): Promis
   if (confirmed !== null && !sameName(confirmed.fullName, offered.fullName)) {
     throw new LaunchRefusal(
       'repository-changed',
-      `GitHub knows the repository of ${slug} by another name than the console does, so it was renamed or replaced; to accept it, set repositories.${slug} in config.json`,
+      `GitHub knows the repository of ${slug} by another name than the console does, so it was renamed or replaced; if you expected it, ${acceptHint(slug)}`,
     );
   }
   if (pin !== undefined && confirmed === null) {
@@ -175,7 +192,7 @@ export async function projectRepositoryOf(input: ProjectRepositoryInput): Promis
   if (!isOwnerAccepted({ id: ownerId, login }, pins?.owner, configuredOwnersOf(configured))) {
     throw new LaunchRefusal(
       'repository-owner-changed',
-      `the repository of ${slug} belongs to another GitHub owner than the ones this computer accepted; to accept it, set repositories.${slug} in config.json`,
+      `the repository of ${slug} belongs to another GitHub owner than the ones this computer accepted; if you expected it, ${acceptHint(slug)}`,
     );
   }
 
@@ -197,5 +214,5 @@ export async function projectRepositoryOf(input: ProjectRepositoryInput): Promis
   };
   await replacePrivateFile(join(home, REPOSITORY_PINS_FILE), `${JSON.stringify(next)}\n`, { replace: true });
   input.onAccepted(accepted, pin !== undefined);
-  return urlOf(accepted.fullName);
+  return repositoryUrlOf(accepted.fullName);
 }

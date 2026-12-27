@@ -1,6 +1,13 @@
 import { dirname } from 'node:path';
 import { parseArgs } from 'node:util';
-import { ENROL_CODE_ENV, RUNNER_BINARY, isReviewJobRole, type RunnerHostDto } from '@shared/contracts';
+import {
+  ENROL_CODE_ENV,
+  RUNNER_BINARY,
+  isClaimRepositoryName,
+  isReviewJobRole,
+  isValidSlug,
+  type RunnerHostDto,
+} from '@shared/contracts';
 import { BackendError, type IsolationBackend } from '../backends/backend';
 import { ContainerBackend } from '../backends/container';
 import { NoneBackend } from '../backends/none';
@@ -16,6 +23,7 @@ import {
   type ContainerRuntime,
   type RunnerConfig,
 } from '../config/config';
+import { acceptRepository } from '../git/project-repository';
 import { SYSTEM_PATH, hostExec, type Exec } from '../host/exec';
 import { InstallError, runInstall, systemInstallHost, type InstallHost } from '../install/install';
 import { DOCUMENTED_DEFAULTS, jobExecOf, nodeOf } from '../install/templates';
@@ -141,6 +149,8 @@ const USAGE = [
   '  run --loop  Claim and run jobs until Ctrl-C.',
   '  role-keys rotate qa|reviewer|security  Replace the role’s signing key: a new key on the console (the old',
   '        one revoked in the same step), then here. A review signing with the old key is refused and fails.',
+  '  repository accept <project> <owner>/<name>  Let jobs of the project use this GitHub repository, and accept its',
+  '        owner. macOS: with sudo. Works while the service runs; the next job uses it.',
   '  update [--check]  Install the release the console names after `gh attestation verify` accepts it',
   '        (never a lower version); --check only says whether one is available.',
   '  version   Print this runner’s version.',
@@ -474,6 +484,32 @@ async function runRoleKeys(args: readonly string[], deps: CliDeps): Promise<numb
   }
 }
 
+/** `repository accept <project> <owner>/<name>` (#1612); root on a Mac runs it again as `_tcrunner`. */
+async function runRepository(args: readonly string[], deps: CliDeps): Promise<number> {
+  const [action, slug, fullName] = args;
+  if (
+    args.length !== 3 ||
+    action !== 'accept' ||
+    slug === undefined ||
+    !isValidSlug(slug) ||
+    !isClaimRepositoryName(fullName)
+  ) {
+    return usageError(deps, 'repository takes accept <project> <owner>/<name>.');
+  }
+  try {
+    if ((deps.platform ?? process.platform) === 'darwin' && (deps.uid ?? process.getuid?.() ?? -1) === 0) {
+      const host = deps.setupHost ?? systemSetupHostOf(deps, deps.prefix ?? dirname(process.argv[1] ?? ''));
+      return (await host.runAsRunner(['repository', ...args])) === 0 ? EXIT_OK : EXIT_FAILED;
+    }
+    await acceptRepository(runnerHomeOf(deps.env, deps.homeDir), slug, fullName);
+    deps.stdout(`Jobs of ${slug} use ${fullName} from now on, and this computer accepts its owner.`);
+    return EXIT_OK;
+  } catch (error: unknown) {
+    deps.stderr(`repository accept refused: ${describeFailure(error)}`);
+    return EXIT_FAILED;
+  }
+}
+
 async function runUpdate(args: readonly string[], deps: CliDeps): Promise<number> {
   if (args.length > 1 || (args.length === 1 && args[0] !== '--check')) {
     return usageError(deps, 'update takes only --check.');
@@ -536,6 +572,7 @@ async function runJobs(mode: 'once' | 'loop', deps: CliDeps): Promise<number> {
       },
       pushing: { console: client, github: gitHubPushApi(deps.fetch) },
       sourceEnv: deps.env,
+      readRepositories: async () => (await loadRunnerConfig(home)).repositories,
       log: deps.stdout,
       now,
       shutdown: deps.shutdown ?? new AbortController().signal,
@@ -924,6 +961,8 @@ export async function runCli(argv: readonly string[], deps: CliDeps): Promise<nu
         : usageError(deps, 'run-once takes only --oidc [--request-token -].');
     case 'role-keys':
       return runRoleKeys(rest, deps);
+    case 'repository':
+      return runRepository(rest, deps);
     case 'update':
       return runUpdate(rest, deps);
     case 'run':
