@@ -6,7 +6,7 @@ import {
   type ReviewInputChecksDto,
   type ReviewInputDto,
 } from '@shared/contracts';
-import { boundedPlainText, withoutMarkdownSection } from '@shared/plain-text';
+import { boundedPlainText, withoutInvisibles, withoutMarkdownSection } from '@shared/plain-text';
 import { maskSecretsInText } from '@shared/redaction';
 import { problem, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
 import { RateLimitsRepo, VerdictsRepo, rateWindowOf, retryAfterOf } from '@worker/db';
@@ -199,7 +199,7 @@ async function readReviewInput(
   const body: ReviewInputDto = {
     number,
     role: review.target.role,
-    title: lineOf(pull.title),
+    title: lineOf(withoutInvisibles(pull.title)),
     body: text.text,
     body_truncated: text.truncated,
     base: pull.baseRef,
