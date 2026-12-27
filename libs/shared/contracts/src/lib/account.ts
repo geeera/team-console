@@ -302,10 +302,14 @@ export interface AccountMembershipDto {
   readonly slug: string;
   readonly name: string;
   readonly role: MemberRole;
+  /** Since when all work of the account is stopped (#1559); `null` when it is not, absent from an older API. */
+  readonly stoppedAt?: string | null;
 }
 
 export interface AccountMembershipListDto {
   readonly accounts: readonly AccountMembershipDto[];
+  /** Whether this console offers its owners "Stop everything" (#1559, `ACCOUNT_STOP_OFFERED`); absent is no. */
+  readonly isStopOffered?: boolean;
 }
 
 export interface AuditEventDto {
@@ -397,12 +401,16 @@ export function isAccountMembershipDto(value: unknown): value is AccountMembersh
     isUlid(value['id']) &&
     typeof value['slug'] === 'string' &&
     typeof value['name'] === 'string' &&
-    isMemberRole(value['role'])
+    isMemberRole(value['role']) &&
+    (value['stoppedAt'] === undefined || value['stoppedAt'] === null || isTime(value['stoppedAt']))
   );
 }
 
 export function isAccountMembershipListDto(value: unknown): value is AccountMembershipListDto {
   return (
-    isRecord(value) && Array.isArray(value['accounts']) && value['accounts'].every(isAccountMembershipDto)
+    isRecord(value) &&
+    Array.isArray(value['accounts']) &&
+    value['accounts'].every(isAccountMembershipDto) &&
+    (value['isStopOffered'] === undefined || typeof value['isStopOffered'] === 'boolean')
   );
 }

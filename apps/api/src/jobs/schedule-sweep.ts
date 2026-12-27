@@ -31,10 +31,9 @@ function systemAudit(
 }
 
 /**
- * Why the slot starts nothing, or `null` when it may start (Q3): never over a live run, never through a stop of
- * the account's work (#1559) or a pause (a
- * schedule never lifts one), and only with a runner online now (ready, or held by the limits policy until a reset),
- * so a sleeping Mac does not collect a stale run.
+ * Why the slot starts nothing, or `null` when it may start (Q3): never over a live run, never through a stop of the
+ * account's work (#1559) or a pause (a schedule never lifts one), and only with a runner online now (ready, or held by
+ * the limits policy until a reset), so a sleeping Mac does not collect a stale run.
  */
 async function skipReasonOf(
   deps: DispatchDeps,

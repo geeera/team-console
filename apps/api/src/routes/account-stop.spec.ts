@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:test';
 import {
+  ACCOUNT_NOTICE_RETENTION_DAYS,
   OWNER_ACCOUNT_ID,
   TEAM_CONFIG_SCHEMA,
   jobProjectDoorPathOf,
@@ -147,6 +148,23 @@ describe('the owners’ notice of a stop and a resume', () => {
     expect(await list.json()).toMatchObject({ unreadCount: 2 });
   });
 
+  it('reaches the other owners of the account and no member of it', async () => {
+    const owner = await seedSessionUser('owner');
+    const joined = async (role: 'owner' | 'member'): Promise<SessionUser> => {
+      const userId = await seedUser(role);
+      await seedMembership(owner.account.id, userId, role);
+      return { userId, cookie: await seedSession(userId), account: owner.account };
+    };
+    const second = await joined('owner');
+    const member = await joined('member');
+    await press(owner);
+    expect(await (await sendAsSession(second, 'GET', '/api/v1/notices')).json()).toMatchObject({
+      unreadCount: 1,
+      notices: [{ kind: 'account.stop', payload: { trigger: 'stopped' } }],
+    });
+    expect((await sendAsSession(member, 'GET', '/api/v1/notices')).status).toBe(403);
+  });
+
   it('never undoes the stop when it cannot be written, and a repeat writes it', async () => {
     const owner = await seedSessionUser('owner');
     await env.DB.prepare(
@@ -161,6 +179,41 @@ describe('the owners’ notice of a stop and a resume', () => {
     expect(await noticesOf(owner.account.id)).toEqual([]);
     expect((await press(owner)).status).toBe(200);
     expect(await noticesOf(owner.account.id)).toHaveLength(1);
+  });
+
+  it('of a resume is written by a repeated resume when the first could not, with the time of the resume', async () => {
+    const owner = await seedSessionUser('owner');
+    const stop = (await (await press(owner)).json()) as AccountStopDto;
+    await env.DB.prepare(
+      `CREATE TRIGGER spec_no_notice BEFORE INSERT ON account_notices BEGIN SELECT RAISE(ABORT, 'spec'); END`,
+    ).run();
+    let resumed: AccountResumeDto;
+    try {
+      resumed = (await (await lift(owner, stop.id)).json()) as AccountResumeDto;
+    } finally {
+      await env.DB.prepare('DROP TRIGGER spec_no_notice').run();
+    }
+    expect(await noticesOf(owner.account.id)).toHaveLength(1);
+    expect((await lift(owner, stop.id)).status).toBe(409);
+    expect((await noticesOf(owner.account.id))[1]).toMatchObject({
+      dedupe_key: `resumed:${stop.id.toLowerCase()}`,
+      created_at: resumed.resumedAt,
+    });
+  });
+
+  it('of a resume older than the kept notices is not written again by a stale tab', async () => {
+    const owner = await seedSessionUser('owner');
+    const stop = (await (await press(owner)).json()) as AccountStopDto;
+    const old = new Date(Date.now() - (ACCOUNT_NOTICE_RETENTION_DAYS + 1) * 86_400_000).toISOString();
+    await env.DB.batch([
+      env.DB.prepare(`UPDATE account_stops SET resumed_at = ?2, resumed_by = 'spec' WHERE id = ?1`).bind(
+        stop.id,
+        old,
+      ),
+      env.DB.prepare('DELETE FROM account_notices WHERE account_id = ?1').bind(owner.account.id),
+    ]);
+    expect((await lift(owner, stop.id)).status).toBe(409);
+    expect(await noticesOf(owner.account.id)).toEqual([]);
   });
 });
 

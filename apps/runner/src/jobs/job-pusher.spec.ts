@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { chmod, cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { access, chmod, cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { JobPushTokenDto, SettleJobPushTokenInput } from '@shared/contracts';
@@ -9,7 +9,7 @@ import { bundleArgsOf, type BundleSource } from '../git/job-pack';
 import { JOB_ID, sentinels } from '../testing/fake-console';
 import { basicAuthorizationOf, startGitHttpServer, type GitHttpServer } from '../testing/git-http-server';
 import { fixtureGit, makeFixtureRepo } from '../testing/job-fixture';
-import { JobPusher, type JobPusherDeps } from './job-pusher';
+import { JobPusher, sweepPushLeftovers, type JobPusherDeps } from './job-pusher';
 
 /** Real git on both ends: the clone's bundle, the runner's repository and a push over HTTP to a bare one. */
 
@@ -137,6 +137,19 @@ describe('the runner pushes a job’s branch (#1371)', { timeout: 60_000 }, () =
       ...overrides,
     });
 
+  /** A `git` first on the PATH that runs `script` for `push` and the real git for everything else. */
+  async function gitWhosePush(script: string): Promise<JobPusherDeps['sourceEnv']> {
+    const bin = join(dir, 'bin');
+    await mkdir(bin);
+    const real = join(fixtureGit(['--exec-path']).trim(), 'git');
+    await writeFile(
+      join(bin, 'git'),
+      `#!/bin/sh\ncase " $* " in *' push '*) ${script.replaceAll('GIT', `'${real}'`)};; esac\nexec '${real}' "$@"\n`,
+    );
+    await chmod(join(bin, 'git'), 0o755);
+    return { PATH: `${bin}:${process.env['PATH'] ?? ''}` };
+  }
+
   const refs = (): string[] =>
     fixtureGit(['--git-dir', remote, 'for-each-ref', '--format=%(refname) %(objectname)']).trim().split('\n');
 
@@ -228,6 +241,35 @@ describe('the runner pushes a job’s branch (#1371)', { timeout: 60_000 }, () =
     expect(settled[1]?.input).toEqual({ outcome: 'pushed', sha, revoked: true });
   });
 
+  it('counts a push that landed although git failed', async () => {
+    const sha = await commit('one.txt');
+    const sourceEnv = await gitWhosePush('GIT "$@"; exit 1');
+    await expect(pusher({ sourceEnv }).push()).resolves.toEqual({ ok: true, branch: BRANCH, sha });
+    expect(settled[0]?.input).toEqual({ outcome: 'pushed', sha, revoked: true });
+  });
+
+  it('reports commits the remote takes from nobody with this permission as refused', async () => {
+    // GitHub refuses a workflow file to a token without the Workflows permission; the hook stands in for it.
+    await writeFile(
+      join(remote, 'hooks', 'update'),
+      '#!/bin/sh\ngit diff-tree -r --name-only "$3" | grep -q "^.github/workflows/" && exit 1\nexit 0\n',
+    );
+    await chmod(join(remote, 'hooks', 'update'), 0o755);
+    await mkdir(join(clone, '.github', 'workflows'), { recursive: true });
+    await commit(join('.github', 'workflows', 'ci.yml'));
+
+    await expect(pusher().push()).resolves.toMatchObject({ ok: false, status: 409, reason: 'push-refused' });
+    expect(refs().join('\n')).not.toContain(BRANCH);
+    expect(settled[0]?.input).toEqual({ outcome: 'refused', sha: null, revoked: true });
+  });
+
+  it('refuses the job’s own branch when it is the repository’s default', async () => {
+    await commit('one.txt');
+    repository = { fullName: 'acme/product', defaultBranch: BRANCH };
+    await expect(pusher().push()).resolves.toMatchObject({ ok: false, reason: 'push-branch' });
+    expect(server.authorizations).toEqual([]);
+  });
+
   it.each([
     ['another job kind', { job: { id: JOB_ID, kind: 'review', items: [568] } }, 403, 'push-kind'],
     ['a runner without a separate user', { isolation: 'none' as const }, 403, 'push-isolation'],
@@ -292,7 +334,7 @@ describe('the runner pushes a job’s branch (#1371)', { timeout: 60_000 }, () =
     answers.push(async () => ({ kind: 'live', tokenId: tokenIdOf(9) }));
     await expect(pusher().push()).resolves.toMatchObject({ ok: true, sha });
     expect(settled.map(({ tokenId, input }) => [tokenId, input.outcome, input.revoked])).toEqual([
-      [tokenIdOf(9), 'unused', false],
+      [tokenIdOf(9), 'unknown', false],
       [tokenIdOf(2), 'pushed', true],
     ]);
   });
@@ -376,6 +418,37 @@ describe('the runner pushes a job’s branch (#1371)', { timeout: 60_000 }, () =
       expect(revoked).toEqual([TOKEN]);
       expect(server.authorizations).toEqual([]);
     });
+  });
+
+  it('ends git and the token when the job ends during the push itself', async () => {
+    await commit('one.txt');
+    const started = join(dir, 'started');
+    const jobPusher = pusher({ sourceEnv: await gitWhosePush(`: > '${started}'; exec sleep 60`) });
+    const pushing = jobPusher.push();
+    await vi.waitFor(() => access(started), { timeout: 30_000 });
+    await jobPusher.close();
+    await expect(pushing).resolves.toMatchObject({ ok: false, reason: 'push-stopped' });
+    expect(revoked).toEqual([TOKEN]);
+    // Git had the token, so it may have used it.
+    expect(settled).toEqual([
+      { tokenId: tokenIdOf(1), input: { outcome: 'refused', sha: null, revoked: true } },
+    ]);
+  });
+
+  it('closes once, however often it is asked', async () => {
+    await commit('one.txt');
+    settleFails = 2;
+    const jobPusher = pusher();
+    await jobPusher.push();
+    await Promise.all([jobPusher.close(), jobPusher.close()]);
+    expect(settled).toHaveLength(1);
+  });
+
+  it('removes what a killed runner left of a push', async () => {
+    await mkdir(join(dir, 'home', 'push', 'left', 'repo'), { recursive: true });
+    await sweepPushLeftovers(join(dir, 'home'));
+    expect(await readdir(join(dir, 'home'))).toEqual([]);
+    await expect(sweepPushLeftovers(join(dir, 'home'))).resolves.toBeUndefined();
   });
 
   it('says when GitHub did not take the revoke', async () => {

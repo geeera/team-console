@@ -64,7 +64,8 @@ shown as such, and the month's spend reads "at least".
 ## Resume
 
 `POST /api/v1/accounts/:id/resume { stopId }`: closes exactly the stop the owner saw (compare-and-set) with the audit row
-`account.resumed`. A newer open stop answers 409 `stop-superseded`; a closed one 409 `already-resumed`.
+`account.resumed`. A newer open stop answers 409 `stop-superseded`; a closed one 409 `already-resumed`, which first writes
+the owners' notice of that resume if the resume itself could not.
 
 - It lifts nothing else: project pauses, budget stops, runner pauses and switched-off schedules stay.
 - Each held run is woken by its own cause, `account-resume`, which releases only what the stop cancelled. A run that was
@@ -90,6 +91,9 @@ shown as such, and the month's spend reads "at least".
 | Member, approver | 403 | 403 | only "stopped, since when" |
 | Another account | 404 | 404 | 404 |
 | CI identity, job, runner | refused | refused | refused |
+
+The button shows only where `ACCOUNT_STOP_OFFERED` is `true`, and that is `false` in every environment until a reviewed
+change turns one on. The switch closes neither route, so a stopped account can always be resumed.
 
 The PM chat gets no action for either. Every owner of the account gets a notice of both (`account.stop`, one per stop and
 per resume, under the account's cap of pushes an hour; past it the push waits for the digest, the notice does not). The audit row names the person, or
@@ -132,7 +136,8 @@ The three routes answer since the end of slice 2. The console's button waits for
 5. With an open stop no run starts and no step is taken, by a wake, the recovery sweep or a schedule.
 6. A second press cancels a job that became live meanwhile; two first presses at once answer the same stop.
 7. A run that waited for the owner still waits after the resume; one answered while work was stopped takes one step; a run whose step the stop cancelled takes one next step.
-8. A stale or repeated resume writes nothing; a resume lifts no pause, budget stop or schedule switch and requeues no
+8. A stale or repeated resume writes nothing but the owners' notice the first one could not (never past the notices'
+   retention); a resume lifts no pause, budget stop or schedule switch and requeues no
    cancelled job.
 9. Only the job's own runner's `finish` marks it ended, once; its cost is counted once.
 10. A failing batch leaves neither a stop nor an audit row.

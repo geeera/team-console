@@ -1,6 +1,7 @@
 import { isUlid } from './account';
-import type { JobKind } from './job';
-import { InputError, checked, record, type InputCheck } from './tracker/inputs';
+import { isCount, isDisplayName, isNullable, isOneOf, isString, isStringList, isTimestamp } from './guards';
+import { isJobKind, type JobKind } from './job';
+import { InputError, checked, isRecord, record, type InputCheck } from './tracker/inputs';
 
 /**
  * The answer of `POST /api/v1/accounts/:id/stop` (#1559): 201 for a new stop, 200 for the one already open. It is sent
@@ -114,4 +115,98 @@ export interface AccountStopDetailsDto {
 export interface AccountStopStatusDto {
   readonly stoppedAt: string | null;
   readonly details: AccountStopDetailsDto | null;
+}
+
+export function isAccountStopDto(value: unknown): value is AccountStopDto {
+  return (
+    isRecord(value) &&
+    isUlid(value['id']) &&
+    isTimestamp(value['stoppedAt']) &&
+    isCount(value['cancelledJobs'])
+  );
+}
+
+export function isAccountResumeDto(value: unknown): value is AccountResumeDto {
+  return (
+    isRecord(value) &&
+    isUlid(value['id']) &&
+    isTimestamp(value['stoppedAt']) &&
+    isTimestamp(value['resumedAt'])
+  );
+}
+
+const isCost = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0;
+
+function isStopRunner(value: unknown): value is NonNullable<AccountStopJobDto['runner']> {
+  return (
+    isRecord(value) &&
+    isString(value['id']) &&
+    isString(value['name']) &&
+    isNullable(value['lastSeenAt'], isTimestamp)
+  );
+}
+
+function isAccountStopJobDto(value: unknown): value is AccountStopJobDto {
+  return (
+    isRecord(value) &&
+    isString(value['id']) &&
+    isString(value['projectSlug']) &&
+    isJobKind(value['kind']) &&
+    isString(value['role']) &&
+    Array.isArray(value['items']) &&
+    value['items'].every(isCount) &&
+    isOneOf(ACCOUNT_STOP_JOB_STATES, value['state']) &&
+    isNullable(value['runner'], isStopRunner) &&
+    isNullable(value['deadlineAt'], isTimestamp) &&
+    isNullable(value['endedAt'], isTimestamp) &&
+    isNullable(value['costUsd'], isCost) &&
+    isNullable(value['actionsRunUrl'], isString)
+  );
+}
+
+function isStopPerson(value: unknown): value is AccountStopPersonDto {
+  return isRecord(value) && typeof value['you'] === 'boolean' && isNullable(value['name'], isDisplayName);
+}
+
+function isResumePreview(value: unknown): value is AccountResumePreviewDto {
+  return (
+    isRecord(value) &&
+    isCount(value['queuedJobs']) &&
+    isStringList(value['runs']) &&
+    isCount(value['pmMessages']) &&
+    isStringList(value['pausedProjects']) &&
+    isStringList(value['budgetStoppedProjects']) &&
+    isStringList(value['switchedOffSchedules'])
+  );
+}
+
+function isStopOutside(value: unknown): value is AccountStopOutsideDto {
+  return isRecord(value) && isString(value['projectSlug']) && isNullable(value['startedAt'], isTimestamp);
+}
+
+function isAccountStopDetailsDto(value: unknown): value is AccountStopDetailsDto {
+  return (
+    isRecord(value) &&
+    isUlid(value['id']) &&
+    isTimestamp(value['stoppedAt']) &&
+    isStopPerson(value['stoppedBy']) &&
+    isNullable(value['resumedAt'], isTimestamp) &&
+    isNullable(value['resumedBy'], isStopPerson) &&
+    isCount(value['jobCount']) &&
+    Array.isArray(value['jobs']) &&
+    value['jobs'].every(isAccountStopJobDto) &&
+    Array.isArray(value['outside']) &&
+    value['outside'].every(isStopOutside) &&
+    isNullable(value['preview'], isResumePreview)
+  );
+}
+
+/** Narrows the answer of `GET /api/v1/accounts/:id/stop`; the console shows no stop it did not check. */
+export function isAccountStopStatusDto(value: unknown): value is AccountStopStatusDto {
+  return (
+    isRecord(value) &&
+    isNullable(value['stoppedAt'], isTimestamp) &&
+    isNullable(value['details'], isAccountStopDetailsDto)
+  );
 }

@@ -64,6 +64,8 @@ export type PullRequestProblemType =
   | 'review-request-invalid'
   | 'review-request-role'
   | 'review-lineage'
+  // #1636: a run asked again for a review that is done, or that ended without a verdict too often.
+  | 'review-repeated'
   // #1102: a head from a fork is never reviewed or judged.
   | 'pull-request-fork';
 

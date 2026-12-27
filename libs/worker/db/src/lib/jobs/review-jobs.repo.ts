@@ -1,3 +1,4 @@
+import type { ReviewJobRole } from '@shared/contracts';
 import { auditedWrite, type NewAuditEvent } from '../accounts/audit.repo';
 import { JOB_COLUMNS, jobRecordOf, type JobRecord, type JobRow } from './jobs.repo';
 import { CANCEL_SET, cancelledResult } from './orchestration.repo';
@@ -11,6 +12,14 @@ const REVIEW_MOVED = `kind = 'review' AND state IN ('queued', 'claimed', 'runnin
   WHERE p.project_slug = jobs.project_slug AND p.number = json_extract(jobs.payload, '$.pr')
     AND (p.head_sha IS NOT json_extract(jobs.payload, '$.head_sha')
       OR p.base_ref IS NOT json_extract(jobs.payload, '$.base_ref')))`;
+
+/** What the reviews of one role on one head and base came to (#1636). */
+export interface ReviewHistoryRecord {
+  /** The role's verdict on this head and base is recorded, whichever run asked for it. */
+  readonly hasVerdict: boolean;
+  /** Reviews that ended by themselves; a cancelled one is somebody's stop or a moved pull request, not a try. */
+  readonly ended: number;
+}
 
 /** The `review` jobs of a project against its pull requests as `pull_requests` holds them now (#1567). */
 export class ReviewJobsRepo {
@@ -41,5 +50,31 @@ export class ReviewJobsRepo {
       ),
     ]);
     return (job?.meta.changes ?? 0) === 1;
+  }
+
+  /** The history of `role` on the pull request as it stands; `dedupeKey` names the project, number, head and role. */
+  async historyOf(
+    pull: {
+      readonly projectSlug: string;
+      readonly number: number;
+      readonly headSha: string;
+      readonly baseRef: string;
+    },
+    role: ReviewJobRole,
+    dedupeKey: string,
+  ): Promise<ReviewHistoryRecord> {
+    const row = await this.db
+      .prepare(
+        `SELECT
+           EXISTS (SELECT 1 FROM verdicts
+             WHERE pull_request_id = (SELECT id FROM pull_requests WHERE project_slug = ?1 AND number = ?6)
+               AND role = ?2 AND head_sha = ?3 AND base_ref = ?4) AS has_verdict,
+           (SELECT COUNT(*) FROM jobs
+             WHERE kind = 'review' AND dedupe_key = ?5 AND state IN ('finished', 'failed', 'lost')
+               AND json_extract(payload, '$.base_ref') = ?4) AS ended`,
+      )
+      .bind(pull.projectSlug, role, pull.headSha, pull.baseRef, dedupeKey, pull.number)
+      .first<{ has_verdict: number; ended: number }>();
+    return { hasVerdict: row?.has_verdict === 1, ended: row?.ended ?? 0 };
   }
 }

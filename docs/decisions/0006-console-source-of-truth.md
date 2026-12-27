@@ -364,6 +364,12 @@ Amendment (#1567, migration `0080_verdict_base_once_per_job`):
   and its item.
 - **A review of an earlier head or base is cancelled** (`review-target-moved`) when the pull request moves, whether queued
   or running, and the run is woken to ask for a new one.
+- **A run gets a review once per head and base** (#1636, migration `0081_review_jobs_by_target`, an index). Once the role's
+  verdict is recorded the console refuses the run's request, whichever run asked first; a review that failed or ended
+  without a verdict may be asked for twice more. The refusal is 409 `review-repeated` and enqueues no role of the
+  request; the run ends its step and names the pull request for the owner. A new head or base starts afresh, a cancelled
+  review counts as no try, and the owner's own request (`POST …/prs/:number/reviews`) is never refused as a repeat.
+  Only verdicts the console recorded count as given: one posted on GitHub leaves the limit of tries as the bound.
 
 ## Runner and job queue
 

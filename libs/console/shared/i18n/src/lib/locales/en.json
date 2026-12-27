@@ -49,7 +49,8 @@
     "snoozed": "notifications snoozed",
     "analytics": "Analytics",
     "limits": "Limits",
-    "decisions": "Decisions"
+    "decisions": "Decisions",
+    "stop": "Stopping work"
   },
   "space": {
     "sections": "Sections",
@@ -242,7 +243,22 @@
         "account-stopped": "All work of the account is stopped. Only the console can resume it; start the team after that."
       }
     },
-    "pluginUpdate": "The PM can only answer for now: the team’s plugin in this project is out of date, so the console lets the PM change nothing from the chat. Update the team’s plugin to bring the chat’s actions back."
+    "pluginUpdate": "The PM can only answer for now: the team’s plugin in this project is out of date, so the console lets the PM change nothing from the chat. Update the team’s plugin to bring the chat’s actions back.",
+    "rail": {
+      "waits": {
+        "title": "Waiting for your decision",
+        "empty": "Nothing is waiting for your decision.",
+        "all": "All questions: {{n}}",
+        "failed": "The questions could not be loaded."
+      },
+      "work": {
+        "title": "In progress",
+        "empty": "Nothing is in progress right now.",
+        "board": "Open the board",
+        "failed": "Could not find out what is in progress."
+      },
+      "offline": "Offline. Showing what loaded earlier."
+    }
   },
   "notFound": {
     "projectTitle": "Project not found",
@@ -319,10 +335,11 @@
       "bodyMore": "It now serves these projects: {{projects}} and {{more}} more. It runs under the runner owner's sign-in. If you did not expect this, review the runners."
     },
     "accountStop": {
-      "stopped": "Running jobs were cancelled, and no new ones start until an account owner resumes work. If you did not expect this, ask the other account owners.",
-      "resumed": "Jobs are starting again. The ones cancelled by the stop did not return to the queue. If you did not expect this, ask the other account owners."
+      "stopped": "Running jobs were cancelled, and no new ones start until an account owner resumes work. If you did not expect this, see on the stop page who did it and when.",
+      "resumed": "Jobs are starting again. The ones cancelled by the stop did not return to the queue. If you did not expect this, see on the stop page who did it and when."
     },
     "openRunners": "Open runners",
+    "openStop": "Open the stop page",
     "markRead": "Mark as read",
     "markAllRead": "Mark all as read",
     "markFailed": "Could not mark the notice. Try again.",
@@ -2214,7 +2231,15 @@
       "refusedHint": "It can only be opened in a new tab."
     },
     "markdown": {
-      "image": "image"
+      "image": "image",
+      "showMore": "Show {{n}} more",
+      "showMoreLinks": {
+        "one": "Show {{n}} more link",
+        "few": "Show {{n}} more links",
+        "many": "Show {{n}} more links",
+        "other": "Show {{n}} more links"
+      },
+      "table": "Table {{n}}"
     },
     "datePicker": {
       "open": "Open calendar",
@@ -6093,6 +6118,200 @@
       "position": "{{i}} of {{n}}",
       "loading": "Loading the file",
       "stage": "File view"
+    }
+  },
+  "stop": {
+    "title": "Stopping work",
+    "close": "Close",
+    "entry": {
+      "stop": "Stop everything",
+      "stopped": "Work is stopped",
+      "chip": "Stop",
+      "stoppedAria": "Work is stopped since {{time}}. Open details"
+    },
+    "when": {
+      "today": "today at {{time}}",
+      "yesterday": "yesterday at {{time}}",
+      "day": "{{day}} at {{time}}",
+      "other": "{{day}}, {{time}}"
+    },
+    "confirm": {
+      "title": "Stop all work?",
+      "titleMany": "Stop all work in your accounts?",
+      "accountsLead": "Accounts:",
+      "accounts": "{{names}}.",
+      "stopsLead": "Stops:",
+      "stops": "running jobs are cancelled and lose access to the console at once. On computers that are online they end within a minute. A computer that is offline may keep working on its job until it is back online or the job's time limit runs out. No new jobs start, and schedules skip their runs.",
+      "lostLead": "May be lost:",
+      "lost": "unsaved work of running jobs. Anything not yet pushed to GitHub is deleted from the computer.",
+      "keptLead": "Kept:",
+      "kept": "tasks, comments, PRs and everything already pushed to GitHub. Approving, answering and editing tasks keep working.",
+      "outsideLead": "Won't stop:",
+      "outside": "claude.ai sessions already running in projects on the GitHub tracker: {{projects}}. The console won't start new ones.",
+      "members": "Accounts where you're a member aren't affected.",
+      "note": "You can resume work at any time with a separate button on the stop page.",
+      "ok": "Stop everything",
+      "cancel": "Keep working",
+      "busy": "Stopping…",
+      "checking": "Checking whether work stopped…",
+      "err": {
+        "offline": "You're offline. Nothing was stopped. Try again once you're back online, or stop from another device.",
+        "notStopped": "Work wasn't stopped: the console didn't accept the request. Try again; it's safe.",
+        "unknown": "We don't know whether work stopped: the connection dropped. Press again. If work is already stopped, nothing changes.",
+        "forbidden": "Only the account owner can stop all work. Nothing changed.",
+        "session": "Your session expired. Sign in again and retry."
+      }
+    },
+    "resume": {
+      "title": "Resume work in the \"{{account}}\" account?",
+      "startsLead": "Will start:",
+      "startsNothing": "New jobs can start again.",
+      "staysOffLead": "Stays off:",
+      "paused": "Paused projects: {{projects}}.",
+      "budget": "Budget stop: {{projects}}.",
+      "schedules": "Schedules that are off: {{projects}}.",
+      "silent": "No answer yet from: {{runners}}. Their jobs are cancelled and won't continue. When the computer is back online, it ends the job and can take a new one.",
+      "ok": "Resume",
+      "busy": "Resuming…",
+      "checking": "Checking whether work resumed…",
+      "refresh": "Refresh the page",
+      "queued": {
+        "one": "{{n}} queued job.",
+        "few": "{{n}} queued jobs.",
+        "many": "{{n}} queued jobs.",
+        "other": "{{n}} queued jobs."
+      },
+      "runs": {
+        "one": "A run continues: {{projects}}.",
+        "few": "Runs continue: {{projects}}.",
+        "many": "Runs continue: {{projects}}.",
+        "other": "Runs continue: {{projects}}."
+      },
+      "pm": {
+        "one": "The PM answers {{n}} message.",
+        "few": "The PM answers {{n}} messages.",
+        "many": "The PM answers {{n}} messages.",
+        "other": "The PM answers {{n}} messages."
+      },
+      "err": {
+        "offline": "You're offline. Nothing changed; work is still stopped.",
+        "forbidden": "Only the account owner can resume work.",
+        "unknown": "We don't know whether work resumed. Refresh the page.",
+        "superseded": "Work was stopped again while this page was open: {{when}}. Refresh and check what's running now.",
+        "notResumed": "Work wasn't resumed: the console didn't accept the request. Try again; it's safe.",
+        "already": "Work was already resumed: {{when}}.",
+        "alreadyBy": "Work was already resumed: {{when}}, {{name}}."
+      }
+    },
+    "page": {
+      "stopped": {
+        "title": "Work is stopped",
+        "named": "{{account}}: work is stopped"
+      },
+      "resumed": {
+        "title": "Work resumed",
+        "named": "{{account}}: work resumed"
+      },
+      "running": {
+        "title": "Work is running",
+        "named": "{{account}}: work is running"
+      },
+      "by": {
+        "stopped": {
+          "you": "You stopped it {{when}}.",
+          "name": "Stopped by {{name}} {{when}}.",
+          "unknown": "Stopped {{when}}."
+        },
+        "already": {
+          "you": "Work was already stopped: by you {{when}}, from another device or tab.",
+          "name": "Work was already stopped: by {{name}} {{when}}.",
+          "unknown": "Work was already stopped {{when}}."
+        },
+        "resumed": {
+          "you": "You resumed it {{when}}.",
+          "name": "Resumed by {{name}} {{when}}.",
+          "unknown": "Resumed {{when}}."
+        }
+      },
+      "stoppedAt": "Stopped {{when}}.",
+      "last": "Last stop: {{when}}.",
+      "nothingRan": "Nothing was running, so nothing was cancelled. No new jobs start until you resume.",
+      "more": "Showing {{shown}} of {{n}} cancelled jobs.",
+      "accountFailed": "Work in this account couldn't be stopped. Try again; it's safe.",
+      "stale": "Couldn't refresh. Showing the state at {{time}}.",
+      "offline": "You're offline. Showing the state at {{time}}.",
+      "error": "Couldn't read the stop",
+      "loading": "Reading the stop",
+      "forbidden": "Only account owners can see stopped work"
+    },
+    "summary": {
+      "cancelled": "Jobs cancelled: {{n}}.",
+      "ended": "Ended: {{n}}.",
+      "waiting": "Waiting for an answer: {{n}}.",
+      "actions": "In GitHub Actions: {{n}}.",
+      "notStarted": "Hadn't started: {{n}}."
+    },
+    "news": {
+      "ended": "{{runners}}: jobs ended: {{n}}.",
+      "waiting": "Still waiting for: {{n}}.",
+      "all": "All computers have answered."
+    },
+    "section": {
+      "waiting": "Waiting for an answer",
+      "actions": "In GitHub Actions",
+      "ended": "Ended",
+      "notStarted": "Hadn't started",
+      "outside": "The console can't stop",
+      "held": "While work is stopped",
+      "resume": "After you resume"
+    },
+    "chip": {
+      "waiting": "Waiting",
+      "offline": "Offline",
+      "actions": "GitHub",
+      "ended": "Ended",
+      "notStarted": "Cancelled"
+    },
+    "job": {
+      "online": "The job is cancelled. Waiting for {{runner}} to answer, usually under a minute.",
+      "offline": "{{runner}} has been offline since {{since}}.",
+      "neverSeen": "{{runner}} is offline.",
+      "mayRun": "The job may still be running on it. Within a minute of the computer coming back online, the job ends: its access to the console is already closed.",
+      "deadline": "Even offline, the runner should end it by {{deadline}} at the latest.",
+      "overdue": "The job's time limit passed at {{deadline}}, but the computer never answered. The console doesn't know whether the job ended.",
+      "actions": "GitHub Actions run: its access to the console is closed. The console can't see the run itself. To end it, cancel it on GitHub.",
+      "ended": "{{runner}} reported at {{at}} that the job ended.",
+      "notStarted": "Hadn't started yet: cancelled at {{at}}.",
+      "cost": "Cost: {{cost}}",
+      "costUnknown": "Cost unknown",
+      "openRun": "Open the run on GitHub"
+    },
+    "help": {
+      "title": "What you can do",
+      "wait": "Wait. As soon as the computer is back online, the job stops by itself.",
+      "turnOff": "Turn the computer off or stop its runner. The job ends with it.",
+      "disconnect": "Disconnect the computer from the account on the Runners page. You'll have to connect it again.",
+      "runners": "Open Runners"
+    },
+    "outside": {
+      "lead": "The console can't stop claude.ai sessions that were already running in these projects. Stop them in claude.ai.",
+      "off": "The console won't start new ones.",
+      "asked": "Last started from the console: {{when}}",
+      "open": "Open claude.ai"
+    },
+    "held": {
+      "queue": "Jobs in the queue: {{n}}. They start after you resume.",
+      "schedules": "Schedules skip their runs. The schedules themselves aren't switched off.",
+      "starts": "Run now and starting the team are off.",
+      "pm": "Messages to the PM are kept. The PM answers after you resume."
+    },
+    "resumes": {
+      "starts": "Resumes: queued jobs, team runs from their next step, schedules, Run now, PM answers.",
+      "stays": "Stays as it is: paused projects, budget stops, schedules that are off, runs waiting for your answer.",
+      "cancelled": "Cancelled jobs don't restart. Start them again if you need them.",
+      "offline": "You're offline: you can resume once the connection is back.",
+      "open": "Resume work…",
+      "openNamed": "Resume work in the \"{{account}}\" account…"
     }
   }
 }

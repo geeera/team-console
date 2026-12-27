@@ -44,9 +44,18 @@
     "../../../features/schedule/src/**/*.ts",
     "../../../entities/schedule/src/**/*.ts",
     "../../../features/run-now/src/**/*.ts",
-    "../../../features/supersede-decision/src/**/*.ts"
+    "../../../features/supersede-decision/src/**/*.ts",
+    "../../../entities/account-stop/src/**/*.ts",
+    "../../../features/stop-account/src/**/*.ts",
+    "../../../widgets/stop-panel/src/**/*.ts"
   ],
   "exclude": [
+    "../../../entities/account-stop/src/**/*.spec.ts",
+    "../../../entities/account-stop/src/test-setup.ts",
+    "../../../features/stop-account/src/**/*.spec.ts",
+    "../../../features/stop-account/src/test-setup.ts",
+    "../../../widgets/stop-panel/src/**/*.spec.ts",
+    "../../../widgets/stop-panel/src/test-setup.ts",
     "../../../entities/attachment/src/**/*.spec.ts",
     "../../../entities/attachment/src/test-setup.ts",
     "../../../features/attachment-viewer/src/**/*.spec.ts",

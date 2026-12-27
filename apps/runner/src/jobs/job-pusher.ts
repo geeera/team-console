@@ -90,6 +90,14 @@ export interface JobPusherDeps {
   readonly gitOrigin?: string;
 }
 
+/** One directory per push, removed when it ends: git objects only, never a token. */
+const pushRootOf = (home: string): string => join(home, 'push');
+
+/** What a runner that was killed in the middle of a push left behind; called before the first claim. */
+export async function sweepPushLeftovers(home: string): Promise<void> {
+  await rm(pushRootOf(home), { recursive: true, force: true });
+}
+
 const GITHUB_GIT_ORIGIN = 'https://github.com';
 const PUSH_TIMEOUT_MS = 5 * 60_000;
 const REMOTE_READ_TIMEOUT_MS = 30_000;
@@ -135,6 +143,7 @@ export class JobPusher {
   private current: Promise<PushOutcome> | null = null;
   private live: LiveToken | null = null;
   private unreported: Report | null = null;
+  private closing: Promise<void> | null = null;
 
   constructor(private readonly deps: JobPusherDeps) {}
 
@@ -159,8 +168,14 @@ export class JobPusher {
   /**
    * The job's end, however it came: no push starts any more, the running one is cut off, and its token is revoked
    * without waiting for git. Resolves once the token is dead, or GitHub refused the revoke, and the push has cleaned up.
+   * Asked twice (at the stop and again at the end), it is the same close.
    */
-  async close(): Promise<void> {
+  close(): Promise<void> {
+    this.closing ??= this.end();
+    return this.closing;
+  }
+
+  private async end(): Promise<void> {
     this.ended.abort();
     await this.revokeLive();
     try {
@@ -177,7 +192,7 @@ export class JobPusher {
     let dir: string | null = null;
     try {
       this.assertAllowed();
-      const root = join(home, 'push');
+      const root = pushRootOf(home);
       await ensurePrivateDir(root);
       dir = await mkdtemp(join(root, `${job.id}-`));
       const emptyHome = join(dir, 'home');
@@ -239,7 +254,7 @@ export class JobPusher {
     }
   }
 
-  /** A token given to this runner that it does not hold was lost on the way: settled first, then asked for once more. */
+  /** A token given to this runner that it does not hold was lost on the way: settled `unknown`, then asked for once more. */
   private async askForToken(): Promise<JobPushTokenDto> {
     const { console: api, job } = this.deps;
     await this.reportAgain();
@@ -248,7 +263,7 @@ export class JobPusher {
     if (first.kind === 'token') {
       return first.grant;
     }
-    await this.report({ tokenId: first.tokenId, input: { outcome: 'unused', sha: null, revoked: false } });
+    await this.report({ tokenId: first.tokenId, input: { outcome: 'unknown', sha: null, revoked: false } });
     this.assertRunning();
     const second = await api.pushToken(job.id);
     if (second.kind === 'token') {

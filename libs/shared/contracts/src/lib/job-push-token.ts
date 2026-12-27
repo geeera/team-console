@@ -19,6 +19,12 @@ import { InputError, checked, isRecord, oneOf, record, type InputCheck } from '.
 export const JOB_PUSH_TOKENS_PER_HOUR = 6;
 
 /**
+ * Tokens of one job that may be settled `unknown` and not yet expired: at this many, the next request waits for the
+ * first of them to expire. One lost answer costs a job nothing; a second one means that its answers do not arrive.
+ */
+export const JOB_PUSH_UNKNOWN_TOKENS_MAX = 2;
+
+/**
  * How long a token request may wait for GitHub before its row stops counting as live: six times the console's GitHub
  * deadline (10 s), so a slow mint never lets a second one start, and a request lost half way (the isolate gone) blocks
  * the job for a minute at most.

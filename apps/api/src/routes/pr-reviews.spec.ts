@@ -1,11 +1,13 @@
 import { env } from 'cloudflare:test';
-import type { ReviewRequestDto } from '@shared/contracts';
+import { OWNER_ACCOUNT_ID, REVIEW_TRIES_MAX, type ReviewRequestDto } from '@shared/contracts';
 import {
   cancelJob,
   commitDuringAuthentication,
   narrowRunner,
   revokeRunner,
+  cancelJobsInFlight,
   seedClaimedJob,
+  seedEndedReview,
   sendAsJob,
 } from '../testing/runner-kit';
 import {
@@ -17,6 +19,8 @@ import {
   send,
   slugOf,
 } from '../testing/tracker-kit';
+import { resumeAccounts, stopAccount } from '../testing/account-stop-kit';
+import { VERDICT_HEAD, seedReviewWorld, signedSubmission, submitVerdict } from '../testing/verdict-kit';
 
 // #612 (architect note on #436 §3, #446 2-C): `POST …/prs/:number/reviews` — the orchestrator job enqueues one
 // `review` job per role, bound to the head the console holds, its parent the requesting job. Who reaches the row at
@@ -272,6 +276,145 @@ describe('POST /api/v1/projects/:slug/prs/:number/reviews', () => {
     );
     expect(response.status).toBe(409);
     expect(await slugOf(response)).toBe('tracker-not-cut-over');
+  });
+});
+
+// #1636: a run gets each review once per head and base, and a few tries while none gives a verdict.
+describe('POST …/prs/:number/reviews refuses a run a review it had (#1636)', () => {
+  const QA = { number: 5, headSha: HEAD, role: 'qa' } as const;
+
+  async function endTries(
+    slug: string,
+    count: number,
+    target: Partial<Parameters<typeof seedEndedReview>[1]> = {},
+  ) {
+    for (let n = 0; n < count; n += 1) {
+      await seedEndedReview(slug, { ...QA, ...target });
+    }
+  }
+
+  const endJob = (id: string) =>
+    env.DB.prepare(`UPDATE jobs SET state = 'finished', finished_at = ?2, token_hash = NULL WHERE id = ?1`)
+      .bind(id, new Date().toISOString())
+      .run();
+
+  /** A review that gave its verdict and ended, and the step of the run that asked for it, still running. */
+  async function reviewed() {
+    await cancelJobsInFlight();
+    const world = await seedReviewWorld({ role: 'qa' });
+    const given = await submitVerdict(world, await signedSubmission(world, { verdict: 'changes-requested' }));
+    expect(given.status).toBe(201);
+    await endJob(world.reviewJobId);
+    const path = `/api/v1/projects/${world.project.slug}/prs/5/reviews`;
+    return { world, path };
+  }
+
+  it('refuses the same run and the next one a review that gave its verdict on this commit', async () => {
+    const { world, path } = await reviewed();
+    const same = await sendAsJob(world.parent.runner, world.parent.jobToken, 'POST', path, { roles: ['qa'] });
+    expect(same.status).toBe(409);
+    expect(await slugOf(same)).toBe('review-repeated');
+    expect(await same.json()).toMatchObject({ verdictGiven: ['qa'], triesUsed: [] });
+
+    await endJob(world.parent.jobId);
+    const next = await seedClaimedJob(world.project.slug, 'orchestrate');
+    const second = await sendAsJob(next.runner, next.jobToken, 'POST', path, { roles: ['qa'] });
+    expect(second.status).toBe(409);
+    expect(await slugOf(second)).toBe('review-repeated');
+    expect(await reviewRows(world.project.slug)).toHaveLength(1);
+  });
+
+  it.each([
+    ['head', `head_sha = '${'d'.repeat(40)}'`],
+    ['base', `base_ref = 'main'`],
+  ])('starts afresh on a new %s', async (_name, change) => {
+    const { world, path } = await reviewed();
+    await env.DB.prepare(`UPDATE pull_requests SET ${change} WHERE project_slug = ?1`)
+      .bind(world.project.slug)
+      .run();
+    const response = await sendAsJob(world.parent.runner, world.parent.jobToken, 'POST', path, {
+      roles: ['qa'],
+    });
+    expect(response.status).toBe(201);
+  });
+
+  it('gives a review that ended without a verdict again, up to the limit', async () => {
+    const { project, request } = await seeded();
+    for (let n = 0; n < REVIEW_TRIES_MAX; n += 1) {
+      const response = await request({ roles: ['qa'] });
+      expect(response.status).toBe(201);
+      await endJob(((await response.json()) as ReviewRequestDto).jobs[0]?.id ?? '');
+    }
+    const refused = await request({ roles: ['qa'] });
+    expect(refused.status).toBe(409);
+    expect(await slugOf(refused)).toBe('review-repeated');
+    expect(await refused.json()).toMatchObject({ verdictGiven: [], triesUsed: ['qa'] });
+    expect(await reviewRows(project.slug)).toHaveLength(REVIEW_TRIES_MAX);
+  });
+
+  it.each([
+    ['failed', { state: 'failed' }, 409],
+    ['lost', { state: 'lost' }, 409],
+    ['cancelled, which is no try', { state: 'cancelled' }, 201],
+    ['of another role', { role: 'security' }, 201],
+    ['on another head', { headSha: 'd'.repeat(40) }, 201],
+    ['on another base', { baseRef: 'main' }, 201],
+    ['of another pull request', { number: 6 }, 201],
+  ] as const)('judges reviews %s', async (_name, target, status) => {
+    const { project, request } = await seeded();
+    await endTries(project.slug, REVIEW_TRIES_MAX, target);
+    expect((await request({ roles: ['qa'] })).status).toBe(status);
+  });
+
+  it('enqueues no role of a request that repeats one, and gives the others when asked without it', async () => {
+    const { project, request } = await seeded();
+    await endTries(project.slug, REVIEW_TRIES_MAX);
+    const both = await request({ roles: ['qa', 'security'] });
+    expect(both.status).toBe(409);
+    expect(await both.json()).toMatchObject({ verdictGiven: [], triesUsed: ['qa'] });
+    expect(await reviewRows(project.slug)).toHaveLength(REVIEW_TRIES_MAX);
+    expect((await request({ roles: ['security'] })).status).toBe(201);
+  });
+
+  it('answers a live review after the limit: a repeat of it is no new one', async () => {
+    const { project, request } = await seeded();
+    await endTries(project.slug, REVIEW_TRIES_MAX - 1);
+    expect((await request({ roles: ['qa'] })).status).toBe(201);
+    expect((await request({ roles: ['qa'] })).status).toBe(200);
+  });
+
+  it('gives the owner a repeat by hand, with no parent and the owner in the audit', async () => {
+    const { world, path } = await reviewed();
+    const { slug } = world.project;
+    await endTries(slug, REVIEW_TRIES_MAX, { headSha: VERDICT_HEAD });
+    const response = await send('POST', path, { roles: ['qa'] });
+    expect(response.status).toBe(201);
+    const id = ((await response.json()) as ReviewRequestDto).jobs[0]?.id ?? '';
+    expect((await reviewRows(slug)).find((row) => row.id === id)).toMatchObject({
+      state: 'queued',
+      parent_job_id: null,
+      requested_by: 'owner',
+    });
+    const audit = await env.DB.prepare(
+      `SELECT actor_kind, details FROM audit_events WHERE kind = 'job.dispatched' AND target = ?1`,
+    )
+      .bind(id)
+      .first<{ actor_kind: string; details: string }>();
+    expect(audit?.actor_kind).toBe('user');
+    expect(JSON.parse(audit?.details ?? '{}')).not.toHaveProperty('parent');
+  });
+
+  it('refuses the owner while the account is stopped, writing nothing', async () => {
+    const { project, path } = await seeded();
+    await stopAccount(OWNER_ACCOUNT_ID)();
+    try {
+      const response = await send('POST', path, { roles: ['qa'] });
+      expect(response.status).toBe(409);
+      expect(await slugOf(response)).toBe('account-stopped');
+      expect(await reviewRows(project.slug)).toHaveLength(0);
+    } finally {
+      await resumeAccounts();
+    }
   });
 });
 

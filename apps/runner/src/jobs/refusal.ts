@@ -19,6 +19,7 @@ export type LaunchRefusalReason =
   | 'claude-version-refused'
   | 'managed-settings-refused'
   | 'plugin-too-old'
+  | 'git-too-old'
   | 'team-config-invalid'
   | 'credential-source-mismatch';
 

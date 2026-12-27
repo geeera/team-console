@@ -38,6 +38,8 @@ export const appRoutes: Route[] = [
     loadComponent: () => import('@console/pages/limits').then((m) => m.LimitsPage),
     canDeactivate: [(page: { canLeave(): Promise<boolean> }) => page.canLeave()],
   },
+  // What «Остановить всё» did and the way back (#1559), for the account's owner.
+  { path: 'stop', loadComponent: () => import('@console/pages/stop').then((m) => m.StopPage) },
   { path: 'settings', loadChildren: () => import('@console/pages/settings').then((m) => m.settingsRoutes) },
   // The operator area (#750): the console's own environment, moved out of Settings.
   { path: 'admin', loadChildren: () => import('@console/pages/settings').then((m) => m.adminRoutes) },

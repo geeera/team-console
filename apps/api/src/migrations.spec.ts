@@ -180,6 +180,7 @@ describe('migrations on a fresh D1', () => {
       '0078_account_stop_notices.sql',
       '0079_job_push_outcome_unknown.sql',
       '0080_verdict_base_once_per_job.sql',
+      '0081_review_jobs_by_target.sql',
     ]);
   });
 
@@ -2033,6 +2034,7 @@ describe('the 0045 job kinds and jobs rebuild', () => {
     // 0061 (#1131): the run's jobs by `payload.run`.
     'index.jobs_project_payload_run',
     'index.jobs_queue',
+    'index.jobs_review_target',
     'index.jobs_runner',
     'index.jobs_runner_finished',
     'index.jobs_stop',
@@ -2062,7 +2064,7 @@ describe('the 0045 job kinds and jobs rebuild', () => {
       .bind(id, OWNER_ACCOUNT_ID, kind, T0, parent)
       .run();
 
-  it("leaves the indexes (0045's seven, 0061's run index, 0074's finish index, 0075's stop index) and six triggers of jobs on a fresh database, and the kinds as one lookup", async () => {
+  it("leaves the indexes (0045's seven, 0061's run index, 0074's finish index, 0075's stop index, 0081's review index) and six triggers of jobs on a fresh database, and the kinds as one lookup", async () => {
     expect(await schemaOf(env.DB)).toEqual(JOB_SCHEMA);
     const { results } = await env.DB.prepare('SELECT kind FROM job_kinds ORDER BY kind').all<{
       kind: string;
@@ -2119,7 +2121,7 @@ describe('the 0045 job kinds and jobs rebuild', () => {
         .run();
     const update = (id: string, set: string) =>
       db.prepare(`UPDATE job_push_tokens SET ${set} WHERE id = ?1`).bind(id).run();
-    for (const n of [2, 3, 4, 5]) {
+    for (const n of [2, 3, 4, 5, 6, 7]) {
       await insertToken(job(n));
     }
     await update(job(2), `status = 'issued'`);
@@ -2129,6 +2131,13 @@ describe('the 0045 job kinds and jobs rebuild', () => {
     );
     await update(job(3), `status = 'withheld', failure = 'internal', settled_at = '${T0}'`);
     await update(job(4), `status = 'issued'`);
+    for (const [n, outcome, revoked] of [
+      [6, 'refused', 1],
+      [7, 'unused', 0],
+    ] as const) {
+      await update(job(n), `status = 'issued'`);
+      await update(job(n), `outcome = '${outcome}', revoked = ${String(revoked)}, settled_at = '${T0}'`);
+    }
     const unknown = `outcome = 'unknown', revoked = 0, settled_at = '${T0}'`;
     await expect(update(job(4), unknown)).rejects.toThrow(/CHECK/);
     const rows = () => db.prepare('SELECT * FROM job_push_tokens ORDER BY id').all();
@@ -2144,7 +2153,7 @@ describe('the 0045 job kinds and jobs rebuild', () => {
 
     await applyD1Migrations(db, env.TEST_MIGRATIONS);
 
-    expect(rowsBefore.results).toHaveLength(4);
+    expect(rowsBefore.results).toHaveLength(6);
     expect((await rows()).results).toEqual(rowsBefore.results);
     expect((await guards()).results).toEqual(guardsBefore.results);
     await expect(update(job(4), unknown.replace('revoked = 0', 'revoked = 1'))).rejects.toThrow(/CHECK/);
@@ -2305,7 +2314,13 @@ describe('the 0045 job kinds and jobs rebuild', () => {
     );
     // The rebuild keeps every index and trigger it found; 0061, 0074 and 0075 (applied here too) add one each after it.
     expect(await schemaOf(db)).toEqual(
-      [...before, 'index.jobs_project_payload_run', 'index.jobs_runner_finished', 'index.jobs_stop'].sort(),
+      [
+        ...before,
+        'index.jobs_project_payload_run',
+        'index.jobs_review_target',
+        'index.jobs_runner_finished',
+        'index.jobs_stop',
+      ].sort(),
     );
     expect(await schemaOf(db)).toEqual(JOB_SCHEMA);
     expect((await db.prepare('PRAGMA foreign_key_check').all()).results).toEqual([]);

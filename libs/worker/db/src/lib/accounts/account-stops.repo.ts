@@ -71,7 +71,8 @@ export interface CutOffChatRecord {
 /** `already-resumed`: that stop is closed and none is open; `stop-superseded`: another stop is the open one. */
 export type AccountResumeOutcome =
   | { readonly kind: 'resumed'; readonly stop: AccountStopRecord }
-  | { readonly kind: 'already-resumed' | 'stop-superseded' | 'stop-not-found' };
+  | { readonly kind: 'already-resumed'; readonly resumedAt: string }
+  | { readonly kind: 'stop-superseded' | 'stop-not-found' };
 
 /** Who asked for the stop or the resume; the audit rows' kind, target and details are the repo's. */
 export type AccountStopActor = Pick<NewAuditEvent, 'actorKind' | 'ipCountry'>;
@@ -88,6 +89,17 @@ const recordOf = (row: AccountStopRow): AccountStopRecord => ({
   accountId: row.account_id,
   stoppedAt: row.stopped_at,
   stoppedBy: row.stopped_by,
+});
+
+interface AccountStopHistoryRow extends AccountStopRow {
+  readonly resumed_at: string | null;
+  readonly resumed_by: string | null;
+}
+
+const historyOf = (row: AccountStopHistoryRow): AccountStopHistoryRecord => ({
+  ...recordOf(row),
+  resumedAt: row.resumed_at,
+  resumedBy: row.resumed_by,
 });
 
 interface StoppedJobRow {
@@ -173,6 +185,18 @@ export class AccountStopsRepo {
     return row === null ? null : recordOf(row);
   }
 
+  /** Since when each of these accounts is stopped, by id; an account without an open stop is absent. */
+  async openSinceOf(accountIds: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT account_id, stopped_at FROM account_stops
+         WHERE resumed_at IS NULL AND account_id IN (SELECT value FROM json_each(?1))`,
+      )
+      .bind(JSON.stringify(accountIds))
+      .all<Pick<AccountStopRow, 'account_id' | 'stopped_at'>>();
+    return new Map(results.map((row) => [row.account_id, row.stopped_at]));
+  }
+
   /** The newest stop of the account, whether open or lifted; ULIDs sort by time. */
   async latestOf(accountId: string): Promise<AccountStopHistoryRecord | null> {
     const row = await this.db
@@ -181,8 +205,8 @@ export class AccountStopsRepo {
          WHERE account_id = ?1 ORDER BY resumed_at IS NULL DESC, id DESC LIMIT 1`,
       )
       .bind(accountId)
-      .first<AccountStopRow & { readonly resumed_at: string | null; readonly resumed_by: string | null }>();
-    return row === null ? null : { ...recordOf(row), resumedAt: row.resumed_at, resumedBy: row.resumed_by };
+      .first<AccountStopHistoryRow>();
+    return row === null ? null : historyOf(row);
   }
 
   /** The jobs the stop cancelled: `count` of all, `jobs` at most `limit`, those not reported ended first. */
@@ -346,17 +370,21 @@ export class AccountStopsRepo {
     if (closed?.meta.changes === 1) {
       return { kind: 'resumed', stop };
     }
-    return { kind: (await this.openOf(accountId)) === null ? 'already-resumed' : 'stop-superseded' };
+    // `resumedAt` is set here: this write changed nothing, so the stop was closed before it.
+    return stop.resumedAt !== null && (await this.openOf(accountId)) === null
+      ? { kind: 'already-resumed', resumedAt: stop.resumedAt }
+      : { kind: 'stop-superseded' };
   }
 
-  private async findIn(accountId: string, stopId: string): Promise<AccountStopRecord | null> {
+  private async findIn(accountId: string, stopId: string): Promise<AccountStopHistoryRecord | null> {
     const row = await this.db
       .prepare(
-        `SELECT id, account_id, stopped_at, stopped_by FROM account_stops WHERE id = ?1 AND account_id = ?2`,
+        `SELECT id, account_id, stopped_at, stopped_by, resumed_at, resumed_by FROM account_stops
+         WHERE id = ?1 AND account_id = ?2`,
       )
       .bind(stopId, accountId)
-      .first<AccountStopRow>();
-    return row === null ? null : recordOf(row);
+      .first<AccountStopHistoryRow>();
+    return row === null ? null : historyOf(row);
   }
 
   /**

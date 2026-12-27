@@ -9,6 +9,8 @@ import { noticeProjectSlugsOf, type AccountNoticeDto } from '@shared/contracts';
 
 /** Where a notice sends the owner to check who serves the project (UX note "Secondary link"). */
 export const NOTICE_RUNNERS_URL = '/settings/runners';
+/** Where a notice of a stop or a resume leads (#1559). */
+export const NOTICE_STOP_URL = '/stop';
 
 /**
  * The owner's notices (#793 slice 5, UX note "States"): loading, the inbox (unread first, a burst under one heading),
@@ -141,7 +143,17 @@ export const NOTICE_RUNNERS_URL = '/settings/runners';
     <ng-template #row let-notice>
       <tc-notice-card [notice]="notice" [projectNames]="projectNamesOf(notice)">
         <span tc-notice-actions class="notice-list__row-actions">
-          @if (notice.kind !== 'account.stop') {
+          @if (notice.kind === 'account.stop') {
+            <a
+              tc-button
+              size="sm"
+              data-testid="notice-open-stop"
+              [routerLink]="stopUrl"
+              (click)="open(notice)"
+            >
+              {{ 'notices.openStop' | transloco }}
+            </a>
+          } @else {
             <a tc-button size="sm" [routerLink]="runnersUrl" (click)="open(notice)">
               {{ 'notices.openRunners' | transloco }}
             </a>
@@ -215,6 +227,7 @@ export class NoticeList {
   private readonly projects = inject(ProjectsStore);
 
   protected readonly runnersUrl = NOTICE_RUNNERS_URL;
+  protected readonly stopUrl = NOTICE_STOP_URL;
   protected readonly groups = computed(() => noticeGroupsOf(this.store.notices()));
 
   /** The console's name for each project the notice names, or its slug (archived, or not in this console's list). */

@@ -19,6 +19,7 @@ import chatCommandReceipt from '../../../fixtures/tracker/chat.command-receipt.j
 import chatRunProposed from '../../../fixtures/tracker/chat.run-proposed.json';
 import chatRunStartOff from '../../../fixtures/tracker/chat.run-start-off.json';
 import chatUnanswered from '../../../fixtures/tracker/chat.unanswered.json';
+import chatUnansweredFiles from '../../../fixtures/tracker/chat.unanswered-files.json';
 import childrenCreated from '../../../fixtures/tracker/children.created.json';
 import childrenExists from '../../../fixtures/tracker/children.exists.json';
 import childrenInvalid from '../../../fixtures/tracker/children.invalid.json';
@@ -95,6 +96,7 @@ import prLinksNotHeld from '../../../fixtures/tracker/pr-links.not-held.json';
 import requestsPending from '../../../fixtures/tracker/requests.pending.json';
 import requestsQueryInvalid from '../../../fixtures/tracker/requests.query-invalid.json';
 import reviewsInvalid from '../../../fixtures/tracker/reviews.invalid.json';
+import reviewsRepeated from '../../../fixtures/tracker/reviews.repeated.json';
 import reviewsRequested from '../../../fixtures/tracker/reviews.requested.json';
 import reviewsRole from '../../../fixtures/tracker/reviews.role.json';
 import verdictsBinding from '../../../fixtures/tracker/verdicts.binding.json';
@@ -108,6 +110,7 @@ import { env } from 'cloudflare:test';
 import {
   ORCHESTRATE_RUN_CHILDREN_MAX,
   OWNER_ACCOUNT_ID,
+  REVIEW_TRIES_MAX,
   TEAM_CONFIG_SCHEMA,
   type ChatSendDto,
   type ClaimResponse,
@@ -118,6 +121,7 @@ import {
   enrolRunner,
   seedClaimedJob,
   seedClaimedRunStep,
+  seedEndedReview,
   sendAsRunner,
 } from '../../testing/runner-kit';
 import {
@@ -195,6 +199,14 @@ const seedReviewable: Setup = async (project) => {
   return { jobId: (await seedClaimedJob(project.slug)).jobId };
 };
 
+const seedReviewsEnded: Setup = async (project) => {
+  const requester = await seedReviewable(project);
+  for (let n = 0; n < REVIEW_TRIES_MAX; n += 1) {
+    await seedEndedReview(project.slug, { number: 57, headSha: '5'.repeat(40), role: 'qa' });
+  }
+  return requester;
+};
+
 const startRun = async (project: SeededProject): Promise<void> => {
   const response = await send('POST', `/api/v1/projects/${project.slug}/orchestration/start`, {});
   if (response.status !== 201) {
@@ -233,11 +245,12 @@ const finishedJob = async (project: SeededProject): Promise<string> => {
  * alone: what the plugin's `pm-chat` skill starts from.
  */
 const seedChatTurnSaying =
-  (message: string): Setup =>
+  (message: string, attachments?: readonly string[]): Setup =>
   async (project) => {
     const sent = await send('POST', `/api/v1/projects/${project.slug}/chat`, {
       body: message,
       clientKey: 'owner-0001',
+      ...(attachments === undefined ? {} : { attachments }),
     });
     if (sent.status !== 201) {
       throw new Error(`sending a chat message answered ${String(sent.status)}`);
@@ -473,6 +486,14 @@ const seedFiles =
     };
   };
 
+/** #1555: a chat turn whose owner message is one screenshot without words. */
+const seedChatFile: Setup = async (project) => {
+  await resetFileCounters();
+  const file = await uploadFile(project.slug, pngOf(), { name: 'Снимок экрана.png' });
+  const seeded = await seedChatTurnSaying('', [file.id])(project);
+  return { ...seeded, attachment: file.id };
+};
+
 const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
   // #1555: the job-facing reads of files and the PM's carry-over of a chat file to a task.
   'attachments.list': [attachmentsList, seedFiles()],
@@ -628,6 +649,8 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
   'reviews.requested': [reviewsRequested, seedReviewable],
   'reviews.role': [reviewsRole, seedReviewable],
   'reviews.invalid': [reviewsInvalid, seedReviewable],
+  // #1636: a run is refused a review that ended without a verdict too often.
+  'reviews.repeated': [reviewsRepeated, seedReviewsEnded],
   // #1102: the refusals a review job meets before its signature is judged; the 201 and the refusals that need a real
   // token and key are `verdicts.*.json` replayed by `routes/pr-verdicts.spec.ts`, which signs for real.
   'verdicts.role': [verdictsRole, seedReviewable],
@@ -670,6 +693,8 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
     },
   ],
   'chat.unanswered': [chatUnanswered, seedChatTurn],
+  // #1555: a message of files alone, as the PM's skill reads it.
+  'chat.unanswered-files': [chatUnansweredFiles, seedChatFile],
   'chat.reply-created': [chatReplyCreated, seedChatTurn],
   'chat.reply-role': [chatReplyRole, seedChatTurn],
   // #1553: a chat action (receipt, proposal, refusal), the cards' read, and a chat job refused a write of its role.

@@ -84,7 +84,7 @@ export class NoticeCard {
   protected readonly icon = computed((): IconName => {
     switch (this.notice().payload.trigger) {
       case 'stopped':
-        return 'pause';
+        return 'stop';
       case 'resumed':
         return 'play';
       default:

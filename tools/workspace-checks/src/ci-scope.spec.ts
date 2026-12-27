@@ -920,7 +920,11 @@ describe('ci.yml scope decisions', () => {
     const entry = /vitest run --config (\S+)\/vitest\.config\.mts((?: \S+\.spec\.ts)+)$/m.exec(sweep);
     expect(entry).not.toBeNull();
     const specs = (entry?.[2] ?? '').trim().split(' ');
-    expect(specs).toEqual(['src/install/templates.spec.ts', 'src/git/system-git.spec.ts']);
+    expect(specs).toEqual([
+      'src/install/templates.spec.ts',
+      'src/git/system-git.spec.ts',
+      'src/git/push-token-visibility.spec.ts',
+    ]);
     const reached = new Map<string, string>();
     for (const spec of specs) {
       for (const [file, importer] of reachableFrom(`${entry?.[1] ?? ''}/${spec}`)) {

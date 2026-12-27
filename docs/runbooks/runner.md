@@ -633,6 +633,12 @@ Once per job, after the clone, it checks **the clone's plugin** for a kind that 
 `chat act`, `.claude/product-team/MANIFEST.json` `version` must be that release or later and the clone must match the
 runner's copy (`plugin-too-old`, with the check's reason). No kind names one yet.
 
+**The runner's git (#1371).** The runner pushes a `task` job's branch itself, on the `user` backend, and its own git reads
+the job's commits for that. A `task` job is refused with `git-too-old` unless that git has the security fixes of July
+2025: 2.50.1 or later, or 2.43.7, 2.44.4, 2.45.4, 2.46.4, 2.47.3, 2.48.2 or 2.49.1 within their own lines. It is the first
+`git` on the service's PATH (Homebrew's, else Apple's); update it with `brew upgrade git` or the Command Line Tools.
+No release starts `task` jobs yet.
+
 What the plugin relies on of a job (pinned by `jobs/plugin-contract.spec.ts`): `<runner home>/jobs/<job id>/{home,tmp,
 clone,sock}`, the socket at `sock/tc.sock`, `TC_API_URL=http://tc/api/v1`, and chat's commands spelled relative to the
 clone, the session's working directory.
@@ -923,6 +929,11 @@ the right step 3 for its version, each step one copyable block. The steps below 
   `GH_*`, `PT_GITHUB_API`, `PT_REPO`, `PT_NTFY_SERVER` and `PT_NTFY_TOPIC` (the job's tools must not be pointed at
   another endpoint or trust store by the runner's environment); remove them from `config.json`, or every job is refused.
   `PT_TEAM_APP_*` and `PT_REVIEW_APP_*` still pass.
+
+- **To the release with the runner's push (#1371): the LaunchDaemon's plist changed** (`user` backend). `ExitTimeOut` gives
+  a stopped service 180 seconds to end its job and revoke a push token; without it launchd kills the runner sooner, and
+  a token in use then lives until its expiry, within the hour. The runner works with the old plist. Before `task` jobs
+  are switched on, rewrite and reload it with the four commands of the next note.
 
 - **From a release without node to 0.2.0 or later** (#634 PR 5, `user` backend installed with 0.1.0). The old
   LaunchDaemon names Homebrew's node (`/opt/homebrew/opt/node/bin/node`, or a Cellar path), which the login user can

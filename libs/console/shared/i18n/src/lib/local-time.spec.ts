@@ -2,6 +2,7 @@ import {
   localCalendarDayOf,
   localCalendarRangeOf,
   localDayOf,
+  localDaysBetween,
   localCompactNumberOf,
   localShortDayOf,
   localTimeOf,
@@ -94,5 +95,14 @@ describe('localUsdOf', () => {
     expect(localUsdOf(201.5, 'en')).toBe('$201.50');
     expect(localUsdOf(200, 'ru').replace(/\s/g, ' ')).toBe('200 $');
     expect(localUsdOf(Number.NaN, 'en')).toBe('');
+  });
+});
+
+describe('localDaysBetween (#1559)', () => {
+  it('counts calendar days, not 24-hour spans', () => {
+    const now = new Date(2026, 9, 26, 0, 10);
+    expect(localDaysBetween(now, new Date(2026, 9, 26, 23, 50))).toBe(0);
+    expect(localDaysBetween(now, new Date(2026, 9, 25, 23, 50))).toBe(-1);
+    expect(localDaysBetween(now, new Date(2026, 9, 20, 12))).toBe(-6);
   });
 });

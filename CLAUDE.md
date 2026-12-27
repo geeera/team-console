@@ -74,8 +74,8 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   secret or a dashboard edit) and no `job-push-token` row of `operator_stops` stops it; `accountNotStoppedSql` holds the request and the hand-over
   (#1559). The runner's side: a job asks `/ops/push` with no member and never sees a token; `JobPusher`
   (`apps/runner/src/jobs/job-pusher.ts`) takes the commits in as data (`git/job-pack.ts`), pushes with config from
-  `git/push-remote.ts` alone, revokes and settles on every path. Whoever starts a job's socket with a pusher calls its
-  `close()` when the job ends.
+  `git/push-remote.ts` alone, revokes and settles on every path. `run-job.ts` gives a pusher to a `task` job on the `user`
+  backend only, and closes it at every stop and end of the job.
 - Console-driven orchestration (#1039, ADR 0010, migration 0045): a run is a chain of short `orchestrate` step jobs,
   never one long one; the run lock is `team_state.orchestrate_run_id`, cleared by a hard-cancel Stop. A step mints
   `task` children only through `POST …/jobs/:id/children`, for `TASK_ROLES` (`dev`/`dev-light`/`dev-heavy`) only —
@@ -150,8 +150,9 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   (`SchedulesRepo.accessSourceStatements` in its batch). `GET …/schedule` is the account's; `PUT` is the owner's.
 - Stop everything (#1559, migrations 0075 and 0078, `docs/security/1559-stop-everything.md`; `AccountStopsRepo` the only writer
   of `account_stops`): `GET`/`POST /api/v1/accounts/:id/stop` and `…/resume {stopId}` (account owner; a member reads only since when; every
-  owner gets an `account.stop` notice of both, migration 0078). The stop cancels the account's work under way in one batch and holds
-  the rest; the resume closes exactly the stop named, lifts nothing else and wakes the held runs (`account-resume`). Run
+  owner gets an `account.stop` notice of both, migration 0078). `GET /accounts` says since when each account is stopped
+  and whether owners are offered the button (`ACCOUNT_STOP_OFFERED`, `false` everywhere; it closes no route). The stop
+  cancels the account's work under way in one batch and holds the rest; the resume closes exactly the stop named, lifts nothing else and wakes the held runs (`account-resume`). Run
   now, Continue, a routine and a runner check answer 409 `account-stopped` (`accountStopRefusal`). Every statement
   that hands out a job, starts a run, takes a step or looks for stalled runs carries `accountNotStoppedSql`
   (`claim-admission.ts`); `account-stop-term.spec.ts` fails without it. A new job write takes the job's hold
@@ -196,8 +197,8 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   `GET items/:key/attachments`) pass the comments' read row and then the one reader rule in SQL (a refusal is always 404
   `attachment-not-found`): the account's people, an unsent file only its uploader, a live job only on a runner of the
   project's own account and never `actions-ephemeral`, chat-only files only to a live `chat` job. Links: the owner via
-  `attachments: [ids]` on `POST items`/`POST items/:key/comments` (in the write's batch; `[files]` is an attachment-only
-  body), the `pm` job only via `POST items/:key/attachments`, any other job 403 `attachment-link-role`. Every R2 call
+  `attachments: [ids]` on `POST items`/`POST items/:key/comments`/`POST chat` (in the write's batch; `[files]` is an attachment-only
+  body; in the chat never beside `confirms`, a word with files is no command, and a file never authorises an action), the `pm` job only via `POST items/:key/attachments`, any other job 403 `attachment-link-role`. Every R2 call
   first takes one from the account's UTC-day counter (`attachments-budget` 503); `DELETE` never does and only moves the
   row to `deleted`; triggers fill `attachment_purges` and `sweepAttachments` (Cron) aborts/deletes in R2, then the purge
   row, and retires abandoned (24 h, hourly) and expired (daily) files from cursors in `attachment_sweeps` (migration 0073, #1584: six
@@ -721,15 +722,17 @@ on it and the loser answers like a repeat. `JOB_READ_MODEL_ROUTES` (`auth/tracke
 are the read models a job reads besides the matrix, through the scoped `findProject` (another project 404); every other
 read model refuses a job in `jobScopeMiddleware`.
 Review requests (#612, `pr request-reviews` of `slot-qa`): `POST prs/:number/reviews {roles}` (`routes/pull-requests.ts`)
-is the orchestrator job's alone (matrix row, 403 `review-request-role` to the owner and every other role). The parent is
-the requester's own job, from the identity, never the body: a claimed or running `orchestrator` job of the project, else
+is the orchestrator job's and the owner's (matrix row, 403 `review-request-role` to every other role). A job's request has as
+its parent the requester's own job, from the identity, never the body: a claimed or running `orchestrator` job of the project, else
 403 `review-lineage`. It enqueues one `review` job per role (`qa|reviewer|security`, `REVIEW_JOB_ROLES`) with `parent_job_id`
 and payload `{pr, head_sha, base_ref, role}`, head and base from `pull_requests` (404 `pull-request-not-found`, 409
 `pull-request-not-open`), in one batch (`JobsRepo.enqueueAll`); the dedupe key `slug:review:N:head:role` answers a repeat
 with the live jobs (200). The request carries no text (#1567): a member besides `roles` is 422 `review-request-invalid`. The
 audit row carries ids and enums only. `cancelMovedReviews` (`@worker/orchestration`) cancels a project's live reviews whose
 pull request has another head or base (`review-target-moved`) and wakes the run: call it after every
-`PullRequestsRepo.upsert`; the hooks delivery, both provider syncs and the review request do.
+`PullRequestsRepo.upsert`; the hooks delivery, both provider syncs and the review request do. A run is refused a repeat (#1636):
+409 `review-repeated` naming the roles, nothing enqueued, once the role's verdict on this head and base is recorded
+(`verdictGiven`) or `REVIEW_TRIES_MAX` (3) of its reviews ended without one (`triesUsed`; a cancelled one is no try). The owner's request skips that rule: no parent, `requested_by` `owner`, no page sends it yet.
 Linked items (#627, the merge gate; #628 item 1): `GET prs/:number/items` (`routes/pull-requests.ts`, matrix `READ`)
 answers `PullRequestItemsDto` — the items whose `pr-linked` events name that number (`ItemFilter.pullRequest` in
 `ItemsRepo.list`, over migration 0025's index), closed ones included, as `ItemSummaryDto`s with their labels, paged
