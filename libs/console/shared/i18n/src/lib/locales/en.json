@@ -6070,6 +6070,7 @@
     "unnamed": "File",
     "list": "Attached files",
     "count": "Files attached: {{n}}",
+    "inStrip": "Files: {{n}}",
     "sendWaiting": "Will send after the upload",
     "blocked": "One of the files didn’t upload. Try it again or remove it",
     "onlyFiles": "Files attached",

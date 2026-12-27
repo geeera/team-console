@@ -6070,6 +6070,7 @@
     "unnamed": "Arquivo",
     "list": "Arquivos anexados",
     "count": "Arquivos anexados: {{n}}",
+    "inStrip": "Arquivos: {{n}}",
     "sendWaiting": "Enviaremos após o carregamento",
     "blocked": "Um dos arquivos não foi carregado. Tente novamente ou remova-o",
     "onlyFiles": "Arquivos anexados",

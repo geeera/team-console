@@ -115,7 +115,18 @@
   overscroll-behavior: contain;
 }
 
+.attach__count {
+  display: none;
+}
+
 @media (max-width: 519.98px) {
+  .attach__count {
+    display: block;
+    margin: 0;
+    font-size: var(--fs-xs);
+    color: var(--text-2);
+  }
+
   :host(.tc-attach-field--strip) .attach__rows {
     display: flex;
   }

@@ -6070,6 +6070,7 @@
     "unnamed": "Datei",
     "list": "Angehängte Dateien",
     "count": "Angehängte Dateien: {{n}}",
+    "inStrip": "Dateien: {{n}}",
     "sendWaiting": "Wird nach dem Hochladen gesendet",
     "blocked": "Eine der Dateien wurde nicht hochgeladen. Versuchen Sie es erneut oder entfernen Sie sie",
     "onlyFiles": "Dateien angehängt",

@@ -163,6 +163,9 @@ test.describe('with a file store', () => {
     // An empty file is refused; on the phone its row stands past the edge until the list scrolls to it.
     await attach(page, composer, { ...notes, name: 'empty.txt', buffer: Buffer.alloc(0) });
     await expect(row('failed')).toBeInViewport({ ratio: 0.9 });
+    await composer.getByTestId('chat-send').click();
+    await expect(composer.getByTestId('attach-notice')).toHaveText(ru('attachments.blocked'));
+    await expect(page.locator('tc-chat-message')).toHaveCount(0);
     await row('failed').getByTestId('attach-remove').click();
 
     // Long enough that the message with its files does not fit the screen.

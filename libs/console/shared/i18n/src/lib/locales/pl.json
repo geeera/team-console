@@ -6070,6 +6070,7 @@
     "unnamed": "Plik",
     "list": "Załączone pliki",
     "count": "Załączone pliki: {{n}}",
+    "inStrip": "Pliki: {{n}}",
     "sendWaiting": "Wyślemy po przesłaniu plików",
     "blocked": "Jeden z plików nie został przesłany. Należy spróbować ponownie albo go usunąć",
     "onlyFiles": "Załączono pliki",

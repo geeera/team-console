@@ -641,16 +641,44 @@ describe('SendMessage', () => {
       expect(kit.has('chat-files-note')).toBe(true);
     });
 
-    it('holds a send over a failed file', async () => {
+    it('sends nothing over a refused file, and says what to do about it', async () => {
       const kit = await withFiles();
       await kit.pick();
+      await kit.finish();
+      await kit.pick('second.png');
+      expect(kit.root.querySelector('[data-testid="attach-count"]')?.textContent?.trim()).toBe('Файлов: 2');
       const refusal = problem(409, 'attachment-quota');
       kit.http.expectOne(FILES_URL).flush(refusal.body, refusal);
       await settle(kit);
       kit.type('See this');
       await kit.fixture.componentInstance.send();
+      await settle(kit);
       kit.http.expectNone(URL);
-      expect(kit.has('attach-notice') || kit.has('attach-reason')).toBe(true);
+      expect(kit.store.pending()).toEqual([]);
+      expect(kit.has('attach-reason')).toBe(true);
+      expect(kit.root.querySelector('[data-testid="attach-notice"]')?.textContent).toContain(
+        'Один из файлов не загрузился',
+      );
+      expect(kit.rows()).toBe(2);
+    });
+
+    it('sends nothing when a file is refused while Send waits for it', async () => {
+      const kit = await withFiles();
+      kit.type('See this');
+      await kit.pick();
+      const sent = kit.fixture.componentInstance.send();
+      await settle(kit);
+      expect(kit.has('chat-files-waiting')).toBe(true);
+      const refusal = problem(409, 'attachment-quota');
+      kit.http.expectOne(FILES_URL).flush(refusal.body, refusal);
+      await sent;
+      await settle(kit);
+      kit.http.expectNone(URL);
+      expect(kit.has('chat-files-waiting')).toBe(false);
+      expect(kit.has('attach-notice')).toBe(true);
+      expect(kit.root.querySelector<HTMLTextAreaElement>('[data-testid="chat-field"]')?.value).toBe(
+        'See this',
+      );
     });
   });
 });
