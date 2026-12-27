@@ -292,13 +292,10 @@ describe('AppShell', () => {
       expect(root().querySelector('.shell__stop')).toBeNull();
     });
 
-    it('its place is kept only where this device saw the row last, and goes on the next navigation (#1689)', async () => {
+    it('its place is kept only where this device saw the row last, and goes once it is not offered (#1689)', async () => {
       const seen = JSON.stringify({ ...emptyPersistedState(), showsStop: true });
       await setup(true, seen, 403, { accounts: accounts(null, false) });
       expect(state.showsStop()).toBe(false);
-      expect(root().querySelector('.shell__stop--place')?.getAttribute('aria-hidden')).toBe('true');
-      await router.navigateByUrl('/decisions');
-      await fixture.whenStable();
       expect(root().querySelector('.shell__stop')).toBeNull();
     });
 
@@ -569,13 +566,51 @@ describe('AppShell', () => {
       expect(state.ownsAccount()).toBe(true);
     });
 
-    it('stay under a member’s press, and close on the next navigation', async () => {
-      await setup(true);
-      expect(state.ownsAccount()).toBe(false);
+    const point = (type: 'pointerenter' | 'pointerleave') =>
+      root().querySelector('nav')?.dispatchEvent(new Event(type));
+
+    it('close at once for someone who owns no account', async () => {
+      const read = await setup(true, undefined, 403, { holdNotices: true });
       expect(places()).toBe(2);
-      await router.navigateByUrl('/decisions');
-      await fixture.whenStable();
+      read.flush(null, { status: 403, statusText: 'Forbidden' });
+      await turn();
+      expect(state.ownsAccount()).toBe(false);
       expect(places()).toBe(0);
+    });
+
+    it('stay while the pointer is on the sidebar, and close shortly after it leaves', async () => {
+      const read = await setup(true, undefined, 403, { holdNotices: true });
+      point('pointerenter');
+      read.flush(null, { status: 403, statusText: 'Forbidden' });
+      await turn();
+      expect(places()).toBe(2);
+      point('pointerleave');
+      await turn();
+      // A finger's tap becomes a click only after the finger is gone.
+      expect(places()).toBe(2);
+      await vi.waitFor(() => expect(places()).toBe(0));
+    });
+
+    it('phone: the menu decides at opening, so its rows never close up under a finger', async () => {
+      const sheetPlaces = () => document.querySelectorAll('.sheet__place').length;
+      const open = async () => {
+        root().querySelector<HTMLButtonElement>('[aria-haspopup="dialog"]')?.click();
+        await vi.waitFor(() =>
+          expect(document.querySelector('[data-testid="sheet-decisions"]')).not.toBeNull(),
+        );
+      };
+      const read = await setup(false, undefined, 403, { holdNotices: true });
+      await open();
+      expect(sheetPlaces()).toBe(2);
+      read.flush(null, { status: 403, statusText: 'Forbidden' });
+      await turn();
+      expect(sheetPlaces()).toBe(2);
+      document
+        .querySelector<HTMLElement>('[role="dialog"]')
+        ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
+      await vi.waitFor(() => expect(document.querySelector('[data-testid="sheet-decisions"]')).toBeNull());
+      await open();
+      expect(sheetPlaces()).toBe(0);
     });
 
     it('are not there at all for someone the device knows to own no account', async () => {

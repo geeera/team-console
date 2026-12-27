@@ -30,7 +30,7 @@
       [label]="'shell.noticesBadge' | translocoPlural: notices.count"
     />
   </tc-list-row>
-  } @else if (data.keepsOwnerPlaces()) {
+  } @else if (data.keepsOwnerPlaces) {
   <div class="sheet__place" aria-hidden="true"></div>
   }
   <tc-list-row
@@ -70,7 +70,7 @@
     <tc-icon tc-row-leading name="gauge" />
     <span tc-row-title>{{ 'shell.limits' | transloco }}</span>
   </tc-list-row>
-  } @else if (data.keepsOwnerPlaces()) {
+  } @else if (data.keepsOwnerPlaces) {
   <div class="sheet__place" aria-hidden="true"></div>
   }
 </tc-list>

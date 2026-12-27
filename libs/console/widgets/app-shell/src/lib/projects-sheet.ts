@@ -24,8 +24,8 @@ export interface ProjectsSheetData {
   readonly showsLimits: Signal<boolean>;
   /** The sidebar's «Уведомления» row, the same signal (#793 slice 5): `null` until the notices read answered. */
   readonly notices: Signal<SheetNotices | null>;
-  /** The places of the owner's rows are kept while their read is out (#1689). */
-  readonly keepsOwnerPlaces: Signal<boolean>;
+  /** Whether the owner's rows may still arrive (#1689), decided at opening: nothing in an open menu closes up. */
+  readonly keepsOwnerPlaces: boolean;
   /** The shell's own area signal, so the sheet's rows mark the one already open (#1548), like the sidebar's. */
   readonly area: Signal<ShellArea>;
   /** The sidebar's «Остановить всё» row, the same signal (#1559). */

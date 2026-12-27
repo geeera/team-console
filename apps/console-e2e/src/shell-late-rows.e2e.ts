@@ -36,6 +36,12 @@ async function topsOf(page: Page): Promise<readonly number[]> {
   return tops;
 }
 
+/** How unevenly the first three rows stand: one reading for both, so a place kept between them shows. */
+async function gapOf(page: Page): Promise<number> {
+  const [needsYou = 0, decisions = 0, overview = 0] = await topsOf(page);
+  return Math.abs(decisions - needsYou - (overview - decisions));
+}
+
 for (const late of ['needs-you', 'notices', 'accounts'] as const) {
   test(`an owner’s press is not lost when ${late} answers in the middle of it`, async ({ page }) => {
     if (late === 'accounts') {
@@ -62,7 +68,7 @@ for (const late of ['needs-you', 'notices', 'accounts'] as const) {
   });
 }
 
-test('someone who owns no account loses no press either, and sees no gap from the next screen on', async ({
+test('someone who owns no account loses no press either, and sees no gap once the pointer is gone', async ({
   page,
 }) => {
   const release = await holdRead(page, 'notices', 403);
@@ -78,15 +84,20 @@ test('someone who owns no account loses no press either, and sees no gap from th
   await page.mouse.up();
   await expect(page).toHaveURL(/\/decisions$/);
 
-  // One reading for both: the rows stand evenly, so nothing is kept between the first two.
-  const gap = async (): Promise<number> => {
-    const [needsYou = 0, decisions = 0, overview = 0] = await topsOf(page);
-    return Math.abs(decisions - needsYou - (overview - decisions));
-  };
-  await expect.poll(gap).toBeLessThanOrEqual(1);
+  await page.mouse.move(700, 400);
+  await expect.poll(() => gapOf(page)).toBeLessThanOrEqual(1);
   await page.reload();
   await settled(page);
-  expect(await gap()).toBeLessThanOrEqual(1);
+  expect(await gapOf(page)).toBeLessThanOrEqual(1);
+});
+
+test('the empty places close by themselves for someone who owns no account', async ({ page }) => {
+  const release = await holdRead(page, 'notices', 403);
+  await page.goto('/overview');
+  await settled(page);
+  expect(await gapOf(page)).toBeGreaterThan(1);
+  release();
+  await expect.poll(() => gapOf(page)).toBeLessThanOrEqual(1);
 });
 
 test('nothing is kept under «Настройки» while «Остановить всё» is not offered', async ({ page }) => {
