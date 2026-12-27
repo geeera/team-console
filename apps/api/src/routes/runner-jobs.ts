@@ -10,6 +10,7 @@ import {
   checkHeartbeatInput,
   checkJobEventsInput,
   finishCostOf,
+  isRunnerSetupReason,
   isUlid,
   type ClaimResponse,
   type HeartbeatResponse,
@@ -30,6 +31,7 @@ import {
 import {
   AuditRepo,
   JobsRepo,
+  ProjectsRepo,
   RunnerChecksRepo,
   RunnerLimitsRepo,
   RunnersRepo,
@@ -436,6 +438,7 @@ export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
         ),
       );
       logger.info('job claimed', { jobId: job.id, runnerId: runner.runnerId, kind: job.kind });
+      const repository = await new ProjectsRepo(c.env.DB).linkedRepositoryOf(job.accountId, job.projectSlug);
       const body: ClaimResponse = {
         job: jobDtoOf(job, RUNNER_JOB_VIEW),
         jobToken: token,
@@ -444,6 +447,7 @@ export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
         scope: await scopeOf(runners, stored),
         // #687: the stamped revision's view; a change after this claim applies to the next one.
         ...(await claimTeamConfigOf(c.env.DB, job)),
+        ...(repository === null ? {} : { repository }),
       };
       return c.json(body);
     })
@@ -553,6 +557,11 @@ export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
         logger.info('job finished without a cost', { jobId: job.id, slug: job.projectSlug });
       }
       const limitShare = await limitShareOf(c, runner, job, now);
+      // A setup refusal (#1612) carries its reason and nothing else: any other figure means something ran.
+      const { reason, ...otherMetrics } = input.value.metrics;
+      const setupRefusal =
+        input.value.result === 'failed' && isRunnerSetupReason(reason) ? reason : undefined;
+      const hasRun = Object.keys(otherMetrics).length > 0;
       const finished = await new JobsRepo(c.env.DB).finish(
         job.id,
         runner.runnerId,
@@ -563,7 +572,13 @@ export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
           job,
           now,
           'job.finished',
-          { result: input.value.result, kind: job.kind, slug: job.projectSlug, acted: input.value.acted },
+          {
+            result: input.value.result,
+            kind: job.kind,
+            slug: job.projectSlug,
+            acted: input.value.acted,
+            ...(setupRefusal === undefined ? {} : { refused: setupRefusal }),
+          },
           country,
         ),
         {
@@ -577,8 +592,9 @@ export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
         return lostWriteRefusal(c, runner, job.id, now);
       }
       // A usage or rate limit (#571) is the runner's quota, not the project's fault: the streak leaves it out, but only
-      // while this runner holds a pause (#596) — `metrics.reason` alone is the runner's say-so.
-      const limitReason = input.value.metrics['reason'];
+      // while this runner holds a pause (#596) — `metrics.reason` alone is the runner's say-so. A setup refusal (#1612)
+      // has the same budget and no pause, and only while nothing ran.
+      const streakReason = setupRefusal !== undefined && hasRun ? undefined : reason;
       const streak = await new TeamStateRepo(c.env.DB).recordOutcome(
         job.projectSlug,
         input.value.result,
@@ -594,7 +610,7 @@ export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
           ipCountry: null,
         },
         {
-          reason: limitReason,
+          reason: streakReason,
           runnerId: runner.runnerId,
           accountId: runner.accountId,
           audit: auditOf(
@@ -602,7 +618,7 @@ export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
             job,
             now,
             'job.streak-excluded',
-            { reason: limitReason, slug: job.projectSlug },
+            { reason: streakReason, slug: job.projectSlug },
             country,
           ),
         },
@@ -614,7 +630,7 @@ export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
         logger.info('failure left out of the streak', {
           jobId: job.id,
           runnerId: runner.runnerId,
-          reason: limitReason,
+          reason: streakReason,
         });
       }
       // #1039: any finish may be the last live job of a console run, so the run's next step is judged once, here.

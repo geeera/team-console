@@ -40,6 +40,8 @@ import { jobGitEnvOf, runnerGitEnv, withReadToken } from '../git/git';
 import { bundleArgsOf } from '../git/job-pack';
 import { assertPatchedGit } from '../git/patched-git';
 import { assertPluginAtLeast, chatActDecisionOf, type PluginCheckInput } from '../git/plugin-version';
+import { gitHubRepositoryLookup, type GitHubRepositoryLookup } from '../client/github-repository';
+import { projectRepositoryOf } from '../git/project-repository';
 import { cloneForJob, syncMirror, vendorPluginSource } from '../git/workspace';
 import { JobLimits, limitResetOf, shapeLoggerOnce, signInOf } from '../limits/limits-state';
 import type { StreamRateLimit } from '../limits/rate-limit-event';
@@ -106,6 +108,10 @@ export interface JobRunDeps {
    * project must be in its `projects`; without one the enrol-time copy in `config` is the fallback.
    */
   readonly scope?: RunnerScope;
+  /** The claim's `repository`, unjudged (#1612): `projectRepositoryOf` decides whether this computer accepts it. */
+  readonly repository?: unknown;
+  /** GitHub's own word on a repository id; the live lookup by default. */
+  readonly repositoryLookup?: GitHubRepositoryLookup;
   /**
    * Mirrors a limit's pause to the console before the finish (#596): the console leaves a limit failure out of the
    * project's failure streak only while the finishing runner holds a pause. Errors are the callee's to report.
@@ -341,15 +347,20 @@ export async function runJob(
     }
     const plan = launchPlanOf(job.role, teamConfig);
     events.push({ level: 'info', kind: 'notice', payload: teamConfigNoticeOf(plan) });
-    // Own properties only: a slug such as `constructor` must not resolve through the prototype.
-    const repositories = config.repositories ?? {};
-    const upstream = Object.hasOwn(repositories, job.projectSlug) ? repositories[job.projectSlug] : undefined;
-    if (upstream === undefined) {
-      throw new LaunchRefusal(
-        'repository-not-configured',
-        `config.json has no repositories.${job.projectSlug}`,
-      );
-    }
+    const upstream = await projectRepositoryOf({
+      home: deps.home,
+      slug: job.projectSlug,
+      configured: config.repositories,
+      offered: deps.repository,
+      lookup: deps.repositoryLookup ?? gitHubRepositoryLookup(),
+      onAccepted: ({ id, fullName }, renamed) => {
+        events.push({
+          level: 'info',
+          kind: 'notice',
+          payload: { repository: renamed ? 'renamed' : 'accepted', id, fullName },
+        });
+      },
+    });
     await readySigning(job, upstream, deps, events);
     const runnerGit = runnerGitEnv(deps.sourceEnv);
     const pushing = job.kind === 'task' && backend.kind === 'user' ? deps.pushing : undefined;

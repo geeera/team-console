@@ -6,7 +6,8 @@
   [attr.aria-label]="'space.chat' | transloco"
 >
   @switch (store.status()) { @case ('ready') {
-  <div class="thread__log" role="log">
+  <!-- #1644: the log stays quiet; the one polite region below says each change once, never the seconds. -->
+  <div class="thread__log" role="log" aria-live="off">
     @if (store.hasOlder()) {
     <div #top class="thread__older" data-testid="chat-older" [attr.data-older]="store.olderStatus()">
       @switch (store.olderStatus()) { @case ('loading') {
@@ -34,7 +35,11 @@
          component state, not a CSS rule that happened to match their markup when they rendered nothing. -->
     <ol #list class="thread__list" data-testid="chat-messages">
       @for (message of store.messages(); track message.id) {
-      <li class="thread__row" [attr.data-message-id]="message.id">
+      <li
+        class="thread__row"
+        [class.m-rise]="risingIds().has(message.id)"
+        [attr.data-message-id]="message.id"
+      >
         <tc-chat-message
           [message]="message"
           [commandRefused]="store.commandRefusalOf(message.id)"
@@ -59,7 +64,8 @@
         </tc-chat-message>
       </li>
       } @for (item of pendingViews(); track item.send.clientKey) {
-      <li class="thread__row" data-testid="chat-pending" [attr.data-message-id]="item.send.clientKey">
+      <!-- #1644: a sent message rises into place; the stored row that replaces it later does not move again. -->
+      <li class="thread__row m-rise" data-testid="chat-pending" [attr.data-message-id]="item.send.clientKey">
         <tc-chat-message
           [message]="item.view"
           [state]="item.send.state"
@@ -69,12 +75,13 @@
       }
     </ol>
     <tc-chat-wake
-      [status]="store.wake()"
+      [status]="shownWake()"
       [wakeFailure]="store.wakeFailure()"
       [isWaking]="store.isWaking()"
       [name]="name()"
       [pause]="pause()"
       [resumeHint]="resumeHint()"
+      [clock]="turnClock()"
       (retry)="store.wakePm()"
     />
     @if (store.wake()?.pluginUpdate && showsComposer()) {
@@ -84,9 +91,22 @@
     <div #end class="thread__end" aria-hidden="true"></div>
     }
   </div>
-  @if (showsComposer()) {
-  <div #composerBox class="thread__composer">
-    @if (isEmpty()) {
+  <p class="tc-sr-only" role="status" data-testid="chat-announce">
+    @if (announcement(); as said) { @for (item of [said]; track item.n) {
+    <span>{{ item.key | transloco }}</span>
+    } }
+  </p>
+  @if (showsComposerBox()) {
+  <div #composerBox class="thread__composer" [class.thread__composer--bare]="!showsComposer()">
+    @if (newReplyId() !== null) {
+    <!-- #1644: in the composer's own band, so it covers no text; it rises from there with the band. -->
+    <div class="thread__fresh">
+      <button tc-button type="button" class="m-swap" data-testid="chat-new-reply" (click)="toNewReply()">
+        <tc-icon name="chevron-down" size="sm" />
+        {{ 'chat.newReply' | transloco }}
+      </button>
+    </div>
+    } @if (showsComposer()) { @if (isEmpty()) {
     <!-- #1532 (UX audit C2): suggested first messages; Tab reaches them before the composer they fill. -->
     <div
       tc-toggle-chip-group
@@ -116,6 +136,7 @@
     <p class="thread__notice" data-testid="chat-stopped">{{ 'chat.stopped.note' | transloco }}</p>
     }
     <tc-send-message [slug]="slug()" [name]="name()" />
+    }
   </div>
   } } @case ('loading') {
   <tc-state-block kind="loading" data-testid="chat-loading" />

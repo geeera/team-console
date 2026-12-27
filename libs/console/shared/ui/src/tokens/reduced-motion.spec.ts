@@ -72,6 +72,7 @@ describe('reduced-motion tokens', () => {
     for (const block of blocks) {
       expect(block).toMatch(/--stagger:\s*0ms;/);
       expect(block).toMatch(/--motion-shift:\s*0px;/);
+      expect(block).toMatch(/--motion-rise:\s*0px;/);
       expect(block).toMatch(/--press-scale:\s*1;/);
     }
     expect(tokensCss()).toMatch(/--stagger:\s*30ms;/);
