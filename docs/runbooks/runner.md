@@ -240,10 +240,12 @@ job's project, and the runner builds the `https://github.com/<owner>/<name>.git`
 
 - `config.json` → `repositories` (`{"<project slug>": "<https URL or absolute path>"}`) wins when it names the project.
 - The runner remembers what it accepted in `repositories.json` in its home (0600). It accepts repositories of the
-  GitHub owners that `repositories` names; when it names none, of the first owner the console gave it. It follows a rename only when GitHub confirms it.
-- `repository-changed`: the console names another repository for a known project. `repository-owner-changed`: the
-  repository belongs to another GitHub owner. If you did not expect it, find out why before you do anything else. To
-  accept it, set the project's address in `repositories`, remove `work/<slug>` in the runner's home and restart.
+  GitHub owners that `repositories` names; when it names none, of the first owner the console gave it. It follows a
+  rename only when GitHub confirms it.
+- `repository-changed`: the console names another repository for a known project, or GitHub knows it by another name
+  (it was renamed). `repository-owner-changed`: the repository belongs to another GitHub owner. If you did not expect
+  it, find out why before you do anything else. To accept it, set the project's address in `repositories`, remove
+  `work/<slug>` in the runner's home and restart.
 - `repository-pins-unreadable`: `repositories.json` is damaged or readable by others. Check what happened first. Removing
   the file makes the next repository of every project a first one again.
 - A private repository also needs git access for the runner's own user; the address alone does not give it.

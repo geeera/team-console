@@ -13,8 +13,9 @@ import { mirrorPathOf, removeTree } from './workspace';
 /**
  * Which repository a project's job runs on (#1612). Its code runs with the owner's Claude credential, so the console
  * does not simply choose it: `config.json` wins, and a repository the console names is held to what this computer
- * accepted first. The accepted GitHub owners are those config.json names, else the first one the console names; the pins live in the runner's home, 0600, where
- * no job can read or write. One job at a time writes them: the loop resolves a job before it claims the next.
+ * accepted first. The accepted GitHub owners are those config.json names, else the first one the console names. The
+ * pins live in the runner's home, 0600, where no job can read or write. One job at a time writes them: the loop
+ * resolves a job before it claims the next.
  */
 
 export const REPOSITORY_PINS_FILE = 'repositories.json';
@@ -160,7 +161,10 @@ export async function projectRepositoryOf(input: ProjectRepositoryInput): Promis
 
   const confirmed = await input.lookup(offered.id);
   if (confirmed !== null && !sameName(confirmed.fullName, offered.fullName)) {
-    throw changed(slug);
+    throw new LaunchRefusal(
+      'repository-changed',
+      `GitHub knows the repository of ${slug} by another name than the console does, so it was renamed or replaced; to accept it, set repositories.${slug} in config.json`,
+    );
   }
   if (pin !== undefined && confirmed === null) {
     // A rename counts only when GitHub says so: the old name may belong to someone else by now.

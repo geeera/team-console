@@ -171,6 +171,15 @@ describe('projectRepositoryOf (#1612)', () => {
     );
   });
 
+  it('takes a private repository of an owner config.json names beside the remembered one', async () => {
+    await resolve(PRODUCT);
+    const configured = { tools: 'https://github.com/umbrella/tools.git' };
+    await expect(
+      resolve({ id: 13, fullName: 'umbrella/private' }, { slug: 'private', configured }),
+    ).resolves.toBe('https://github.com/umbrella/private.git');
+    expect(JSON.parse(await pins())).toMatchObject({ owner: { id: 70, login: 'Acme' } });
+  });
+
   it('does not let config.json excuse an accepted login that someone else took over', async () => {
     await resolve(PRODUCT);
     github[11] = { fullName: 'Acme/taken', ownerId: 91 };
