@@ -303,7 +303,13 @@ export class ChatThread {
       untracked(() => this.tellPhase(phase, shown, refusal));
     });
 
-    inject(DestroyRef).onDestroy(() => this.newReplyWatch?.disconnect());
+    const view = inject(DOCUMENT).defaultView;
+    const onResize = (): void => this.rewatchNewReply();
+    view?.addEventListener('resize', onResize, { passive: true });
+    inject(DestroyRef).onDestroy(() => {
+      view?.removeEventListener('resize', onResize);
+      this.newReplyWatch?.disconnect();
+    });
 
     afterRenderEffect(() => {
       const status = this.store.status();
@@ -390,6 +396,7 @@ export class ChatThread {
       ) {
         this.scrollToEnd();
       }
+      this.rewatchNewReply();
     });
     observer.observe(box);
     onCleanup(() => observer.disconnect());
@@ -662,6 +669,16 @@ export class ChatThread {
     );
     this.newReplyWatch = watch;
     watch.observe(row);
+  }
+
+  /** The composer or the window changed size: what the composer covers changed, and the watch's margin with it. */
+  private rewatchNewReply(): void {
+    if (this.newReplyWatch === null) {
+      return;
+    }
+    this.newReplyWatch.disconnect();
+    this.newReplyWatch = null;
+    this.watchNewReply();
   }
 
   private forgetNewReply(): void {

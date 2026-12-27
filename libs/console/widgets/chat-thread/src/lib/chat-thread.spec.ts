@@ -53,7 +53,11 @@ class Host {
 class FakeIntersectionObserver {
   static instances: FakeIntersectionObserver[] = [];
   readonly observed: Element[] = [];
-  constructor(private readonly callback: IntersectionObserverCallback) {
+  disconnected = false;
+  constructor(
+    private readonly callback: IntersectionObserverCallback,
+    readonly options?: IntersectionObserverInit,
+  ) {
     FakeIntersectionObserver.instances.push(this);
   }
   observe(element: Element): void {
@@ -61,6 +65,7 @@ class FakeIntersectionObserver {
   }
   disconnect(): void {
     this.observed.length = 0;
+    this.disconnected = true;
   }
   unobserve(): void {
     return;
@@ -620,6 +625,29 @@ describe('ChatThread', () => {
       store.wake.set(RUNNING());
       await settle();
       expect(announced()).toBe('PM начал работать над ответом.');
+    });
+
+    it('measures the watch on «Новый ответ» again when the composer or the window changes size', async () => {
+      const { root, scrollUp, replyArrives } = await opened();
+      scrollUp();
+      const box = root.querySelector<HTMLElement>('.thread__composer') as HTMLElement;
+      Object.defineProperty(box, 'offsetHeight', { value: 120, configurable: true });
+      await replyArrives();
+      const watching = (): (string | undefined)[] =>
+        FakeIntersectionObserver.instances
+          .filter(
+            (observer) => !observer.disconnected && observer.observed.includes(rowOf(root, REPLY) as Element),
+          )
+          .map((observer) => observer.options?.rootMargin);
+      expect(watching()).toEqual(['0px 0px -120px 0px']);
+
+      Object.defineProperty(box, 'offsetHeight', { value: 180, configurable: true });
+      FakeResizeObserver.instances.find((candidate) => candidate.observed.includes(box))?.resize(180);
+      expect(watching()).toEqual(['0px 0px -180px 0px']);
+
+      Object.defineProperty(box, 'offsetHeight', { value: 90, configurable: true });
+      window.dispatchEvent(new Event('resize'));
+      expect(watching()).toEqual(['0px 0px -90px 0px']);
     });
 
     it('says each change of the turn once, politely, and never the seconds; opening says nothing', async () => {
