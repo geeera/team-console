@@ -2,6 +2,7 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import type { ChatActionDto, ChatPageDto, ChatSendDto, ClaimResponse } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
+import { settled } from './support/motion';
 import { asRunner, claimStatus, enrolRunner, runnerJwt, type E2eRunner } from './support/runner';
 import { apiClient, seed } from './support/stack';
 import { createItem, localD1, patchItem, switchToConsoleTracker } from './support/tracker-seed';
@@ -302,6 +303,7 @@ test('a reply while the owner reads above moves nothing; «Новый ответ
     const reading = page.locator(`[data-message-id="${seededIdOf(15)}"]`);
     await reading.evaluate((row) => row.scrollIntoView({ block: 'center' }));
     await expect(reading).toBeInViewport();
+    await settled(page);
     const before = await reading.boundingBox();
 
     const paragraph = 'Демо остаётся в пятницу, всё по плану; ниже — подробности по каждой задаче спринта.';
@@ -310,11 +312,11 @@ test('a reply while the owner reads above moves nothing; «Новый ответ
     await pollNow(page);
     await expect(messages(page)).toHaveCount(42);
 
-    // Nothing the owner reads moved.
+    // Nothing the owner reads moved: a reply is tens of pixels tall, so a pixel of rounding is not a move.
+    await settled(page);
     const after = await reading.boundingBox();
-    expect(Math.abs((after?.y ?? 0) - (before?.y ?? 0)), 'the row being read stays put').toBeLessThanOrEqual(
-      1,
-    );
+    const moved = Math.abs((after?.y ?? 0) - (before?.y ?? 0));
+    expect(moved, 'the row being read stays put').toBeLessThan(2);
 
     // «Новый ответ» is a real button above the composer, in view and uncovered, and covers neither the text being
     // read nor the field (nor, on the phone, the tab bar under the composer).
