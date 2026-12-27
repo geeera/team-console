@@ -181,6 +181,7 @@ describe('migrations on a fresh D1', () => {
       '0079_job_push_outcome_unknown.sql',
       '0080_verdict_base_once_per_job.sql',
       '0081_review_jobs_by_target.sql',
+      '0082_chat_decisions.sql',
     ]);
   });
 

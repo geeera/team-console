@@ -16,7 +16,7 @@ import {
 } from '@worker/decision-log';
 import { auditedWrite, type NewAuditEvent } from '../accounts/audit.repo';
 import { isConstraintError } from '../tracker/constraint-error';
-import { questionsOf, storedQuestionsOf } from '../tracker/owner-decisions.repo';
+import { chatMessageOfDecisionSql, questionsOf, storedQuestionsOf } from '../tracker/owner-decisions.repo';
 
 /** What a stored entry reads back as (slice 2 adds the list and the DTO). Never the search text. */
 export interface DecisionLogRecord {
@@ -131,6 +131,7 @@ const toVisibleRecord = (row: VisibleRow): VisibleDecisionLogRecord => ({
   ...toRecord(row),
   projectName: row.project_name,
   editedAfter: row.edited_after,
+  chatMessageId: row.chat_message_id,
 });
 
 /** One choice of the epic filter (`epicsOf`). */
@@ -148,11 +149,14 @@ export interface DecisionLogEpicRecord {
 export interface VisibleDecisionLogRecord extends DecisionLogRecord {
   readonly projectName: string;
   readonly editedAfter: string | null;
+  /** The owner message behind a decision confirmed on a chat card (`chat_actions.decision_id`, 0082), else `null`. */
+  readonly chatMessageId: string | null;
 }
 
 interface VisibleRow extends DecisionLogRow {
   project_name: string;
   edited_after: string | null;
+  chat_message_id: string | null;
 }
 
 /** One read of the log as a caller may see it; every filter is ANDed with the caller's visibility. */
@@ -313,10 +317,14 @@ function whereOf(filter: DecisionLogPageFilter): WhereClause {
   return { terms, binds, bind };
 }
 const VISIBLE_FROM = `decision_log d ${PROJECT_JOIN}`;
-/** The read API's columns: the entry, its project's name and its newest edit marker (0069's unique index serves it). */
+/**
+ * The read API's columns: the entry, its project's name, its newest edit marker (0069's unique index serves it) and the
+ * owner message of the chat card that made the decision (0082's).
+ */
 const VISIBLE_SELECT =
   `${VISIBLE_COLUMNS}, p.display_name AS project_name, ` +
-  '(SELECT MAX(e.edited_at) FROM decision_log_edits e WHERE e.decision_id = d.id) AS edited_after';
+  '(SELECT MAX(e.edited_at) FROM decision_log_edits e WHERE e.decision_id = d.id) AS edited_after, ' +
+  `${chatMessageOfDecisionSql('d.owner_decision_id')} AS chat_message_id`;
 
 /** Why an append wrote nothing: the comment is in the log already, or its revision was decided first by another. */
 export type DecisionLogDuplicate = 'duplicate' | 'duplicate-revision';

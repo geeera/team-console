@@ -11,10 +11,13 @@ import { AT, seedTrackerItem, seedTrackerProject } from '../../testing/tracker-k
 import {
   ChatActionsRepo,
   chatActionRefusalOf,
+  chatDecisionKeyOf,
   isChatCommandNotTaken,
   type NewChatAction,
   type NewChatCommand,
 } from './chat-actions.repo';
+import { OwnerDecisionsRepo, isDecisionOvertaken, type NewDecision } from '../tracker/owner-decisions.repo';
+import type { TrackerActor } from '../tracker/item-events.repo';
 import { TeamStateRepo } from '../jobs/team-state.repo';
 import { ChatMessagesRepo } from './chat-messages.repo';
 
@@ -750,6 +753,201 @@ describe('chat_actions (migration 0072)', () => {
       expect(chatActionRefusalOf(failure)).toBe('state');
       await env.DB.batch([pause(t.slug), actions.executeStatement(execution)]);
       expect(await actions.find(t.slug, row.id)).toMatchObject({ state: 'executed' });
+    });
+  });
+
+  describe('decision cards (0082)', () => {
+    const ACTOR = { kind: 'owner', name: 'owner', jobId: null } as const;
+    const decisions = new OwnerDecisionsRepo(env.DB);
+    const PLAIN = { version: 1, askId: null, revision: null, extras: 'x' };
+
+    interface Seeded {
+      readonly t: Turn;
+      readonly item: { readonly id: number; readonly number: number };
+      readonly row: NewChatAction;
+    }
+
+    async function seeded(overrides: Partial<NewChatAction> = {}): Promise<Seeded> {
+      const t = await turn();
+      const item = { id: await seedTrackerItem(t.slug, 1), number: 1 };
+      const row = await action(t, {
+        kind: 'decision.reject',
+        target: { item: item.number },
+        binding: PLAIN,
+        text: null,
+        ...overrides,
+      });
+      return { t, item, row };
+    }
+
+    const decide = (
+      s: Seeded,
+      overrides: Partial<NewDecision> = {},
+      at = after(2),
+      actor: TrackerActor = ACTOR,
+    ): D1PreparedStatement[] =>
+      decisions.createStatements(
+        s.t.slug,
+        s.item.id,
+        {
+          command: 'reject',
+          text: 'No',
+          askId: null,
+          reversesCommentId: null,
+          via: 'web',
+          idempotencyKey: chatDecisionKeyOf(s.row.id),
+          ...overrides,
+        },
+        actor,
+        at,
+      );
+
+    const execute = async (s: Seeded, at = after(2)): Promise<D1PreparedStatement> =>
+      actions.executeStatement({
+        id: s.row.id,
+        projectSlug: s.t.slug,
+        at,
+        expiredAtOrBefore: '2000-01-01T00:00:00.000Z',
+        confirmedByMessageId: null,
+        confirmedByUserId: OWNER_USER_ID,
+        resultItemNumber: null,
+        itemVersion: null,
+        requireMessageId: null,
+        decision: { itemId: s.item.id, extras: await actions.itemExtrasOf(s.item.id) },
+      });
+
+    const failureOf = (write: Promise<unknown>): Promise<unknown> => write.catch((error: unknown) => error);
+
+    it.each<[string, Partial<NewChatAction>]>([
+      ['run', { state: 'executed', matchedWord: 'одобряю' }],
+      ['without a job', { jobId: null as unknown as string }],
+      ['with text', { text: { body: 'agreed' } }],
+      ['without an item', { target: {} }],
+      ['without a version', { binding: { askId: null, revision: null, extras: 'x' } }],
+      ['without its digest', { binding: { version: 1, askId: null, revision: null } }],
+      ['as a plain reject', { binding: { ...PLAIN, plain: true } }],
+      [
+        'as a plain approve of a question',
+        { kind: 'decision.approve', binding: { ...PLAIN, askId: 4, plain: true } },
+      ],
+    ])('never starts %s', async (_name, overrides) => {
+      const s = await seeded(overrides);
+      expect(await failureOf(insert(s.row))).toBeInstanceOf(Error);
+      expect(await actions.find(s.t.slug, s.row.id)).toBeNull();
+    });
+
+    it('ends executed only with the decision it made, once', async () => {
+      const s = await seeded();
+      await insert(s.row);
+      expect(chatActionRefusalOf(await failureOf(env.DB.batch([await execute(s)])))).toBe('state');
+      await env.DB.batch([...decide(s), await execute(s)]);
+      expect(await actions.find(s.t.slug, s.row.id)).toMatchObject({ state: 'executed' });
+      const [decision] = await decisions.list(s.item.id, 0, 10);
+      expect(decision).toMatchObject({ command: 'reject', chatMessageId: s.t.message });
+      const plan = await env.DB.prepare(
+        `EXPLAIN QUERY PLAN SELECT authorised_by_message_id FROM chat_actions WHERE decision_id = 1`,
+      ).all<{ detail: string }>();
+      expect(plan.results.map((step) => step.detail).join()).toContain('chat_actions_decision');
+    });
+
+    it.each<[string, Partial<NewDecision>, string, TrackerActor]>([
+      ['another command', { command: 'approve' }, after(2), ACTOR],
+      ['a decision given by push', { via: 'push' }, after(2), ACTOR],
+      ['another moment', {}, after(1.5), ACTOR],
+      ['a job’s decision', {}, after(2), { kind: 'job', name: 'pm', jobId: 'job-1' }],
+    ])('never names %s', async (_name, overrides, at, actor) => {
+      const s = await seeded();
+      await insert(s.row);
+      const failure = await failureOf(env.DB.batch([...decide(s, overrides, at, actor), await execute(s)]));
+      expect(chatActionRefusalOf(failure)).toBe('state');
+      expect(await decisions.list(s.item.id, 0, 10)).toEqual([]);
+    });
+
+    it('never names another item’s decision, another card’s, or any on another kind', async () => {
+      const s = await seeded();
+      await insert(s.row);
+      const other = { id: await seedTrackerItem(s.t.slug, 2), number: 2 };
+      const elsewhere = { ...s, item: other };
+      expect(
+        chatActionRefusalOf(await failureOf(env.DB.batch([...decide(elsewhere), await execute(s)]))),
+      ).toBe('state');
+      await env.DB.batch([...decide(s), await execute(s)]);
+      const decision = (await decisions.list(s.item.id, 0, 10))[0];
+      const second = await action(s.t, {
+        kind: 'decision.reject',
+        target: { item: s.item.number },
+        binding: PLAIN,
+        text: null,
+      });
+      await insert(second);
+      const note = await action(s.t, { target: { item: s.item.number } });
+      await insert(note);
+      for (const id of [second.id, note.id]) {
+        const failure = await failureOf(
+          env.DB.prepare(
+            `UPDATE chat_actions SET state = 'executed', decision_id = ?2, confirmed_by_user_id = ?3,
+               confirmed_at = ?4, ended_at = ?4, changed_at = ?4 WHERE id = ?1`,
+          )
+            .bind(id, decision?.id, OWNER_USER_ID, after(2))
+            .run(),
+        );
+        expect(chatActionRefusalOf(failure)).toBe('state');
+      }
+    });
+
+    it('ends a plain approve without a decision, and only with its item approved', async () => {
+      const s = await seeded({ kind: 'decision.approve', binding: { ...PLAIN, plain: true } });
+      await insert(s.row);
+      expect(chatActionRefusalOf(await failureOf(env.DB.batch([await execute(s)])))).toBe('state');
+      await env.DB.batch([
+        env.DB.prepare(`UPDATE items SET status = 'approved', approved_at = ?2 WHERE id = ?1`).bind(
+          s.item.id,
+          after(2),
+        ),
+        await execute(s),
+      ]);
+      expect((await actions.find(s.t.slug, s.row.id))?.state).toBe('executed');
+    });
+
+    it('keeps an option card’s choices whole in the column’s bound', async () => {
+      const choices = Array.from({ length: 20 }, (_, index) => ({ number: index + 1, letter: 'h' }));
+      const s = await seeded({
+        kind: 'decision.approve',
+        binding: { ...PLAIN, version: 999_999, askId: 999_999, revision: 'f'.repeat(64) },
+        change: { choices },
+      });
+      await insert(s.row);
+      expect((await actions.find(s.t.slug, s.row.id))?.change).toEqual({ choices });
+    });
+
+    it('refuses a decision on an item that moved or was decided since it was judged', async () => {
+      const s = await seeded();
+      const version =
+        (
+          await env.DB.prepare('SELECT version FROM items WHERE id = ?1')
+            .bind(s.item.id)
+            .first<{ version: number }>()
+        )?.version ?? 0;
+      const judged = { itemVersion: version, newestDecisionId: null };
+      const moved = await failureOf(
+        env.DB.batch(decide(s, { idempotencyKey: 'a', expects: { ...judged, itemVersion: version + 1 } })),
+      );
+      expect(isDecisionOvertaken(moved)).toBe(true);
+      await env.DB.batch(decide(s, { idempotencyKey: 'b', expects: judged }));
+      const second = await failureOf(env.DB.batch(decide(s, { idempotencyKey: 'c', expects: judged })));
+      expect(isDecisionOvertaken(second)).toBe(true);
+      expect(await decisions.list(s.item.id, 0, 10)).toHaveLength(1);
+      expect(await decisions.newestIdOf(s.t.slug, s.item.id)).toBe(
+        (await decisions.list(s.item.id, 0, 10))[0]?.id,
+      );
+    });
+
+    it('counts open cards and knows an item the chat made', async () => {
+      const s = await seeded();
+      await insert(s.row);
+      expect(await actions.openDecisionCount(s.t.slug, AT)).toBe(1);
+      expect(await actions.openDecisionCount(s.t.slug, after(1))).toBe(0);
+      expect(await actions.isChatMadeItem(s.t.slug, s.item.number)).toBe(false);
     });
   });
 

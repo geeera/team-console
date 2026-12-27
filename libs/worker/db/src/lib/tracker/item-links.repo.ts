@@ -1,6 +1,12 @@
 import { ITEM_BLOCKED_BY_MAX } from '@shared/contracts';
 import { itemEventStatement, type TrackerActor } from './item-events.repo';
 
+/** The item's own links as one canonical JSON text, for a write that must see them unchanged (#1553 slice 4). */
+export const itemLinksTextSql = (itemId: string): string =>
+  `(SELECT json_group_array(link) FROM (
+     SELECT kind || ':' || target_id AS link FROM item_links WHERE item_id = ${itemId} ORDER BY kind, target_id
+   ))`;
+
 /** How far a cycle check walks: deeper chains than this are refused as if they looped. */
 export const ITEM_LINK_DEPTH_MAX = 50;
 
