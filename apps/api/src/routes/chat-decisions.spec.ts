@@ -989,6 +989,21 @@ describe('two decisions at once', () => {
     expect(await countRows('owner_decisions', made.project.slug)).toBe(1);
   });
 
+  it.each([1, 2, 3])('one revision is answered once when both answer it (round %i)', async () => {
+    const made = await optionCard();
+    const [chat, web] = await Promise.all([
+      tap(made.project, made.action.id),
+      send('POST', `${itemPath(made.project, made.item.number)}/decisions`, {
+        command: 'approve',
+        via: 'web',
+        decision: { revision: REVISION, choices: CHOICES, confirmed: false },
+      }),
+    ]);
+    expect([chat.status, web.status].filter((status) => status < 300)).toHaveLength(1);
+    expect(await countRows('owner_decisions', made.project.slug)).toBe(1);
+    expect(await logCount(made.project.slug)).toBe(1);
+  });
+
   it('two taps run one card once', async () => {
     const { project, action } = await askCard();
     const answers = await Promise.all([tap(project, action.id), tap(project, action.id)]);

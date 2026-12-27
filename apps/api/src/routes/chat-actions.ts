@@ -128,9 +128,11 @@ async function dtoOf(c: Context, project: TrackerProject, record: ChatActionReco
 const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 /** The part of a binding the PM sends; `extras` and `plain` are the Worker's own (#1553 slice 4). */
-function sentBindingOf({ extras: _extras, plain: _plain, ...sent }: ChatActionBinding): ChatActionBinding {
-  return sent;
-}
+const sentBindingOf = (binding: ChatActionBinding): Readonly<Record<string, unknown>> => ({
+  ...binding,
+  extras: undefined,
+  plain: undefined,
+});
 
 /** Whether a stored row is the request again: same kind, target, binding, text, change and authorising message. */
 function isSameAction(record: ChatActionRecord, input: ChatActionInput): boolean {
