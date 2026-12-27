@@ -62,7 +62,7 @@ const API: Partial<AttachmentsApi> = {
       style="position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); max-width: var(--measure)"
       (submit)="$event.preventDefault()"
     >
-      <tc-attach-field #files slug="tc" />
+      <tc-attach-field #files slug="tc" [strip]="strip()" />
       <textarea rows="3" [attr.aria-label]="'item.comment' | transloco"></textarea>
       <div><tc-attach-button [field]="files" [labelled]="labelled()" /></div>
     </form>
@@ -74,6 +74,7 @@ class AttachHost {
   private readonly field = viewChild.required(AttachField);
   readonly names = input<readonly string[]>([]);
   readonly labelled = input(false);
+  readonly strip = input(false);
   readonly over = input(false);
   private isFilled = false;
 
@@ -112,6 +113,7 @@ class AttachHost {
 interface Args {
   readonly names: readonly string[];
   readonly labelled: boolean;
+  readonly strip: boolean;
   readonly over: boolean;
 }
 
@@ -121,9 +123,9 @@ const meta: Meta<Args> = {
   render: (args) => ({
     props: args,
     applicationConfig: { providers: [provideHttpClient(), { provide: AttachmentsApi, useValue: API }] },
-    template: '<tc-story-attach-host [names]="names" [labelled]="labelled" [over]="over" />',
+    template: '<tc-story-attach-host [names]="names" [labelled]="labelled" [strip]="strip" [over]="over" />',
   }),
-  args: { names: [], labelled: false, over: false },
+  args: { names: [], labelled: false, strip: false, over: false },
 };
 
 export default meta;
@@ -145,6 +147,12 @@ export const Labelled: Story = { args: { labelled: true } };
 export const States: Story = { args: { names: STATES } };
 export const StatesPhone: Story = {
   args: { names: STATES },
+  globals: { viewport: { value: 'iphone', isRotated: false } },
+};
+/** Side by side, as the chat's composer holds them; the phone pans them sideways. */
+export const Strip: Story = { args: { names: STATES, strip: true } };
+export const StripPhone: Story = {
+  args: { names: STATES, strip: true },
   globals: { viewport: { value: 'iphone', isRotated: false } },
 };
 export const StatesDark: Story = { args: { names: STATES }, globals: { theme: 'dark' } };

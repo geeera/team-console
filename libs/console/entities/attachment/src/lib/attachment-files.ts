@@ -49,7 +49,7 @@ const DEFAULT_COLUMNS = 4;
   templateUrl: './attachment-files.html',
   styleUrl: './attachment-files.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'tc-attachment-files' },
+  host: { class: 'tc-attachment-files', '[class.tc-attachment-files--end]': "edge() === 'end'" },
 })
 export class AttachmentFiles {
   private readonly api = inject(AttachmentsApi);
@@ -64,6 +64,8 @@ export class AttachmentFiles {
   readonly files = input.required<readonly AttachmentDto[]>();
   /** The account's owner; a member sees and downloads. */
   readonly canRemove = input(false);
+  /** `end`: a short row of pictures keeps to the end edge, as in the owner's own chat message (not `align`: HTML has it). */
+  readonly edge = input<'start' | 'end'>('start');
   /** The picture or video to show in the viewer. */
   readonly opened = output<AttachmentOpened>();
   /** The id of a file its owner has just deleted. */

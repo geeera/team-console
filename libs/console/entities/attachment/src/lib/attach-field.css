@@ -105,3 +105,25 @@
     overscroll-behavior: contain;
   }
 }
+
+/* Side by side (`strip`): they wrap where there is room, up to three lines, and pan sideways on the phone. */
+:host(.tc-attach-field--strip) .attach__rows {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  max-height: calc((var(--control-h) + var(--space-6)) * 3);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+:host(.tc-attach-field--strip) .attach__row {
+  flex: none;
+  width: calc(var(--space-16) * 4);
+  max-width: 100%;
+}
+
+@media (max-width: 519.98px) {
+  :host(.tc-attach-field--strip) .attach__rows {
+    flex-wrap: nowrap;
+  }
+}

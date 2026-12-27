@@ -11,6 +11,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { AttachButton, AttachField } from '@console/entities/attachment';
 import {
   chatActionChipOf,
   chatActionChipSubjectOf,
@@ -26,19 +27,24 @@ import { PersistedStateStore } from '@console/shared/persisted-state';
 import { Button, Chip, Icon, IconButton } from '@console/shared/ui';
 import {
   CHAT_BODY_MAX_CHARS,
+  chatCommandOf,
   isChatActionUnderstood,
   isChatConfirmBody,
+  type AttachmentDto,
   type ChatActionDto,
 } from '@shared/contracts';
 
 let nextId = 0;
 
-/** A send as it went out: a retry repeats exactly this text and card under the same key, so one row is stored. */
+/** A send as it went out: a retry repeats exactly this text, card and files under the same key, so one row is stored. */
 interface PendingMessage {
   readonly body: string;
   readonly key: string;
   readonly confirms: string | undefined;
+  readonly files: readonly AttachmentDto[];
 }
+
+const idsOf = (files: readonly AttachmentDto[]): string => files.map((file) => file.id).join();
 
 /**
  * The composer under the thread (#17, Paper Desk `.composer`): the textarea is the project's persisted `chatDraft`
@@ -55,10 +61,14 @@ interface PendingMessage {
  * carries `confirms` only when the chip is there, still names the newest open card at that moment, and the whole text
  * is a confirmation word; anything else is an ordinary message. A refused confirmation keeps the text and says why.
  * The owner removes the chip with its ×.
+ *
+ * With files on (#1555) files alone are enough to send. Send waits for uploads on their way and goes by itself after the
+ * last; a failed one holds it. A message with files is never a confirmation or a command (ADR 0016), and a line says so
+ * while the text would read as one.
  */
 @Component({
   selector: 'tc-send-message',
-  imports: [Button, Chip, Icon, IconButton, TranslocoPipe],
+  imports: [AttachButton, AttachField, Button, Chip, Icon, IconButton, TranslocoPipe],
   templateUrl: './send-message.html',
   styleUrl: './send-message.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -71,6 +81,8 @@ export class SendMessage {
   private readonly transloco = inject(TranslocoService);
   private readonly announcer = inject(LiveAnnouncer);
   private readonly field = viewChild.required<ElementRef<HTMLTextAreaElement>>('field');
+
+  private readonly files = viewChild.required(AttachField);
 
   readonly slug = input.required<string>();
   /** The project's display name, for «Написать PM проекта {name}». */
@@ -95,6 +107,13 @@ export class SendMessage {
   protected readonly isOffline = computed(() => !this.network.online());
   protected readonly isSending = computed(() => this.store.isSending());
   protected readonly isOff = computed(() => this.isOffline() || this.isSending());
+  /** Send was pressed while files are on their way. */
+  protected readonly isWaiting = signal(false);
+  private readonly hasFiles = computed(() => this.files().count() > 0);
+  /** The files make an ordinary message of what would otherwise confirm the chip's card or command the team. */
+  protected readonly needsFilesNote = computed(
+    () => this.hasFiles() && (this.chip() !== null || chatCommandOf(this.draft()) !== null),
+  );
   /** The last failure of this composer's send, worded by its key; a 422 also marks the field. */
   protected readonly failure = signal<ChatFailure | null>(null);
   protected readonly failureKey = computed(() => {
@@ -107,7 +126,7 @@ export class SendMessage {
   protected readonly describedBy = computed(
     () =>
       [
-        this.chip() !== null ? `${this.id}-chip` : null,
+        this.needsFilesNote() ? `${this.id}-files` : this.chip() !== null ? `${this.id}-chip` : null,
         this.failure() !== null ? `${this.id}-error` : null,
         this.isOffline() ? `${this.id}-offline` : null,
       ]
@@ -143,7 +162,7 @@ export class SendMessage {
   constructor() {
     effect(() => {
       const newest = this.store.newestOpenProposal();
-      const isEmpty = this.isEmpty();
+      const isEmpty = this.isEmpty() && !this.hasFiles();
       const isHeld = this.isAutoChipHeld();
       const isSendingOwn = this.isSendingOwn();
       untracked(() => {
@@ -181,7 +200,9 @@ export class SendMessage {
           const refusal = this.store.takeRefusal(mine.key);
           if (refusal !== null) {
             // The Retry was refused, not stored: the text stays with the reason, and the chip of that card goes.
-            this.failure.set(refusal);
+            if (!this.files().tookRefusal(refusal.slug)) {
+              this.failure.set(refusal);
+            }
             if (mine.confirms !== undefined) {
               this.spendChip(mine.confirms);
               this.isAutoChipHeld.set(true);
@@ -189,9 +210,7 @@ export class SendMessage {
             return;
           }
           this.failure.set(null);
-          if (this.draft() === mine.body) {
-            this.drafts.setChatDraft(this.slug(), '');
-          }
+          this.clearSent(mine);
         }
       });
     });
@@ -240,10 +259,25 @@ export class SendMessage {
   }
 
   async send(): Promise<void> {
-    if (this.isOff() || this.isEmpty()) {
-      if (this.isEmpty()) {
-        this.field().nativeElement.focus();
-      }
+    const files = this.files();
+    if (this.isEmpty() && !this.hasFiles()) {
+      this.field().nativeElement.focus();
+      return;
+    }
+    if (this.isOff() || this.isWaiting()) {
+      return;
+    }
+    if (files.hasFailed()) {
+      files.showProblem();
+      return;
+    }
+    if (files.isBusy() && !(await this.areFilesReady())) {
+      return;
+    }
+    const attached = files.ready();
+    if (this.isEmpty() && attached.length === 0) {
+      // The last file was removed while Send waited for it.
+      this.field().nativeElement.focus();
       return;
     }
     const body = this.draft();
@@ -253,21 +287,33 @@ export class SendMessage {
       this.loseChip(chip.id);
       return;
     }
-    const confirms = chip !== null && isChatConfirmBody(body) ? chip.id : undefined;
+    const confirms = chip !== null && attached.length === 0 && isChatConfirmBody(body) ? chip.id : undefined;
     const pending =
-      this.pending !== null && this.pending.body === body && this.pending.confirms === confirms
+      this.pending !== null &&
+      this.pending.body === body &&
+      this.pending.confirms === confirms &&
+      idsOf(this.pending.files) === idsOf(attached)
         ? this.pending
-        : { body, key: newChatClientKey(), confirms };
+        : { body, key: newChatClientKey(), confirms, files: attached };
     this.pending = pending;
     this.failure.set(null);
     this.isSendingOwn.set(true);
+    if (attached.length > 0) {
+      files.markSending();
+    }
     let result: Awaited<ReturnType<ChatStore['send']>>;
     try {
-      result = await this.store.send(pending.body, pending.key, pending.confirms);
+      result = await this.store.send(pending.body, pending.key, pending.confirms, pending.files);
     } finally {
       this.isSendingOwn.set(false);
     }
     if (!result.ok) {
+      if (files.tookRefusal(result.failure.slug)) {
+        // Nothing was stored: the text stays and each file asks to be uploaded again.
+        this.pending = null;
+        this.store.takeRefusal(pending.key);
+        return;
+      }
       this.failure.set(result.failure);
       if (pending.confirms !== undefined && endsChatConfirmation(result.failure)) {
         // Nothing was stored and the same send would be refused again: the text stays, the chip goes.
@@ -286,11 +332,32 @@ export class SendMessage {
     this.isChipGone.set(false);
     this.pending = null;
     // Cleared only now: a refused or dropped send keeps the text for Retry.
-    if (this.draft() === body) {
-      this.drafts.setChatDraft(this.slug(), '');
-    }
+    this.clearSent(pending);
     this.field().nativeElement.focus();
     void this.announcer.announce(this.transloco.translate('chat.sent'), 'polite');
+  }
+
+  /** «Отправим после загрузки»: resolves with whether the message can go now. */
+  private async areFilesReady(): Promise<boolean> {
+    const files = this.files();
+    this.isWaiting.set(true);
+    void this.announcer.announce(this.transloco.translate('attachments.sendWaiting'), 'polite');
+    const outcome = await files.settled();
+    this.isWaiting.set(false);
+    if (outcome === 'failed') {
+      files.showProblem();
+    }
+    return outcome === 'ready' && !this.isOff();
+  }
+
+  /** Empties the field of a stored message, unless the owner has changed it since. */
+  private clearSent(sent: PendingMessage): void {
+    const files = this.files();
+    if (this.draft() !== sent.body || idsOf(files.ready()) !== idsOf(sent.files)) {
+      return;
+    }
+    files.clear();
+    this.drafts.setChatDraft(this.slug(), '');
   }
 
   /** The owner's × on the chip: the next send is an ordinary message, and focus stays in the field. */

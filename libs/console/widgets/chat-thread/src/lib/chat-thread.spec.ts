@@ -4,6 +4,7 @@ import { ApplicationRef, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
+import { attachmentFixture } from '@console/entities/attachment';
 import {
   CHAT_FIXTURE_IDS,
   chatActionFixture,
@@ -16,6 +17,7 @@ import {
   pmMessageFixture,
   projectChatUrl,
 } from '@console/entities/chat';
+import { AttachmentViewer } from '@console/features/attachment-viewer';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import {
   memoryPersistedStateStorage,
@@ -1270,5 +1272,84 @@ describe('ChatThread', () => {
     http.expectOne((r) => r.url === CHAT).flush({ messages: [ownerMessageFixture()], nextCursor: null });
     await settle();
     expect(rows(root)).toEqual([CHAT_FIXTURE_IDS.first]);
+  });
+
+  describe('files under a message (#1555)', () => {
+    const PHOTO = { ...attachmentFixture({ mediaType: 'image/png' }), frames: [] };
+
+    async function opened(isOwner = true) {
+      const view = await render();
+      view.host.canWrite.set(isOwner);
+      http
+        .expectOne((r) => r.url === CHAT)
+        .flush({
+          messages: [ownerMessageFixture({ body: '[files]', attachments: [PHOTO] })],
+          nextCursor: null,
+        });
+      http.expectOne(STATUS).flush(chatStatusFixture());
+      await view.settle();
+      return view;
+    }
+
+    it('shows them without the stored marker, and opens the viewer over the message’s own files', async () => {
+      const viewer = vi.spyOn(TestBed.inject(AttachmentViewer), 'open').mockResolvedValue();
+      const { root } = await opened();
+      expect(root.textContent).not.toContain('[files]');
+      root.querySelector<HTMLButtonElement>('[data-testid="attachment-tile"]')?.click();
+      expect(viewer).toHaveBeenCalledOnce();
+      const options = viewer.mock.calls[0]?.[0];
+      expect(options).toMatchObject({ slug: SLUG, files: [PHOTO], start: PHOTO.id, canRemove: true });
+    });
+
+    it('turns a file the owner deleted into its line at once', async () => {
+      const viewer = vi.spyOn(TestBed.inject(AttachmentViewer), 'open').mockResolvedValue();
+      const { root, settle } = await opened();
+      root.querySelector<HTMLButtonElement>('[data-testid="attachment-tile"]')?.click();
+      viewer.mock.calls[0]?.[0].onRemoved(PHOTO.id);
+      await settle();
+      expect(root.querySelector('[data-testid="attachment-tile"]')).toBeNull();
+      expect(root.querySelector('[data-testid="attachment-gone"]')?.textContent).toContain('Файл удалён');
+    });
+
+    describe('a command word sent with a file', () => {
+      async function withBody(body: string, change: (host: Host) => void = () => undefined, files = [PHOTO]) {
+        const view = await render();
+        change(view.host);
+        http
+          .expectOne((r) => r.url === CHAT)
+          .flush({ messages: [ownerMessageFixture({ body, attachments: files })], nextCursor: null });
+        http.expectOne(STATUS).flush(chatStatusFixture());
+        await view.settle();
+        return view.root.querySelector('[data-testid="chat-command-with-files"]');
+      }
+
+      // Read from the stored message alone, so a reload shows it as well.
+      it('is said to have run nothing', async () => {
+        expect((await withBody('пауза'))?.textContent).toContain('в нём есть файл');
+      });
+
+      it('gets no line without the file', async () => {
+        expect(await withBody('пауза', undefined, [])).toBeNull();
+      });
+
+      it('gets no line as a part of a sentence', async () => {
+        expect(await withBody('поставь на паузу до завтра')).toBeNull();
+      });
+
+      it('gets no line for a member, who can send nothing', async () => {
+        expect(await withBody('пауза', (host) => host.canWrite.set(false))).toBeNull();
+      });
+
+      it('gets no line on a project whose chat takes no command words', async () => {
+        expect(await withBody('пауза', (host) => host.takesCommandWords.set(false))).toBeNull();
+      });
+    });
+
+    it('offers a member no deletion', async () => {
+      const viewer = vi.spyOn(TestBed.inject(AttachmentViewer), 'open').mockResolvedValue();
+      const { root } = await opened(false);
+      root.querySelector<HTMLButtonElement>('[data-testid="attachment-tile"]')?.click();
+      expect(viewer.mock.calls[0]?.[0].canRemove).toBe(false);
+    });
   });
 });

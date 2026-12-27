@@ -15,7 +15,12 @@
 </div>
 } @else {
 <div class="chat-msg__body">
+  @if (hasText()) {
   <p class="chat-msg__text" dir="auto" data-testid="chat-body">{{ message().body }}</p>
+  } @else if (!hasFiles()) {
+  <p class="chat-msg__text" data-testid="chat-body">{{ 'attachments.onlyFiles' | transloco }}</p>
+  }
+  <ng-content select="[tcChatFiles]" />
   <p class="chat-msg__meta">
     <span class="tc-sr-only">{{ 'chat.you' | transloco }}</span>
     <time [attr.datetime]="message().createdAt">{{ message().createdAt | localTime }}</time>
@@ -46,6 +51,11 @@
   <p class="chat-msg__refusal" data-testid="chat-command-refused" [attr.data-reason]="refused.reason">
     <tc-icon name="alert" size="sm" />
     <span>{{ 'chat.command.refused.' + refused.reason | transloco }}</span>
+  </p>
+  } @else if (commandWithFiles(); as kind) {
+  <p class="chat-msg__refusal" data-testid="chat-command-with-files" [attr.data-kind]="kind">
+    <tc-icon name="alert" size="sm" />
+    <span>{{ 'chat.command.withFiles.' + kind | transloco }}</span>
   </p>
   }
   <!-- The receipt of the owner's own command word (#1553 slice 3), under the message that ran it. -->

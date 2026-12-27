@@ -110,6 +110,44 @@ test.describe('with a file store', () => {
     await expect(tile).toBeFocused();
   });
 
+  test('sends a photo alone in the chat, then a word with a file, which is no command', async ({ page }) => {
+    await page.goto(`/p/${SLUG}/chat`);
+    const composer = page.locator('tc-send-message');
+    await attach(page, composer, await photoWithPlace(page, 'chat.jpg', 'navy'), notes);
+    await expect(composer.locator('[data-testid="attach-row"][data-state="ready"]')).toHaveCount(2);
+    await expectAccessible(page, 'chat composer with files');
+    await composer.getByTestId('chat-send').click();
+
+    const sent = page.getByTestId('chat-messages').locator('tc-chat-message');
+    await expect(sent).toHaveCount(1);
+    await expect(sent.first()).toHaveAttribute('data-state', 'sent');
+    await expect(composer.getByTestId('attach-row')).toHaveCount(0);
+    await expect(sent.first()).not.toContainText('[files]');
+    const tile = sent
+      .first()
+      .getByRole('button', { name: ru('attachments.file.open', { name: 'chat.jpg' }) });
+    await expectDrawn(tile.locator('img'));
+    await tile.click();
+    await expectDrawn(page.getByRole('dialog', { name: 'chat.jpg' }).getByTestId('attachment-image'));
+    await page.keyboard.press('Escape');
+    await expect(tile).toBeFocused();
+
+    await attach(page, composer, await photoWithPlace(page, 'pause.jpg', 'olive'));
+    await composer.getByTestId('chat-field').fill('пауза');
+    await expect(composer.getByTestId('chat-files-note')).toHaveText(ru('chat.composer.filesNote'));
+    await composer.getByTestId('chat-send').click();
+    await expect(sent).toHaveCount(2);
+    await expect(sent.last()).toHaveAttribute('data-state', 'sent');
+    await expect(sent.last().getByTestId('attachment-tile')).toHaveCount(1);
+    await expect(sent.last().getByTestId('chat-command-with-files')).toHaveText(
+      ru('chat.command.withFiles.team.pause'),
+    );
+    await expect(page.locator('tc-chat-action-card')).toHaveCount(0);
+    await expectAccessible(page, 'chat with files');
+    await page.reload();
+    await expect(sent.last().getByTestId('chat-command-with-files')).toBeVisible();
+  });
+
   test('sends files alone as a comment, turns through them, and lets the owner delete one', async ({
     page,
   }) => {

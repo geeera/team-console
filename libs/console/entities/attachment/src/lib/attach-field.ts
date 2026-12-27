@@ -2,6 +2,7 @@ import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { DOCUMENT } from '@angular/common';
 import {
   afterNextRender,
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -52,7 +53,7 @@ type Notice = 'too-many' | 'folder' | 'blocked';
   templateUrl: './attach-field.html',
   styleUrl: './attach-field.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'tc-attach-field' },
+  host: { class: 'tc-attach-field', '[class.tc-attach-field--strip]': 'strip()' },
 })
 export class AttachField {
   private readonly limits = inject(AttachmentLimits);
@@ -69,6 +70,8 @@ export class AttachField {
   readonly canAttach = input(true);
   /** The message is being sent: its files are fixed until the answer. */
   readonly locked = input(false);
+  /** Tiles side by side instead of one row per file, where the form must stay low (the chat's composer). */
+  readonly strip = input(false, { transform: booleanAttribute });
 
   private readonly uploads = new AttachmentUploads({
     api: inject(AttachmentsApi),
@@ -80,6 +83,10 @@ export class AttachField {
   /** Files can be attached here; the button shows only then. */
   readonly isOn = computed(() => this.on() !== null);
   readonly ids = this.uploads.ids;
+  /** The ready files themselves, in the order of `ids()`, for a host that shows the message before it is stored. */
+  readonly ready = computed(() =>
+    this.uploads.rows().flatMap((row) => (row.state.kind === 'ready' ? [row.state.attachment] : [])),
+  );
   readonly isBusy = this.uploads.isBusy;
   readonly hasFailed = this.uploads.hasFailed;
   readonly count = computed(() => this.uploads.rows().length);
