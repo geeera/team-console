@@ -566,16 +566,17 @@ its target (every claim since #1102) as an unexpected answer: the job lapses bac
 the second lapse. Until a release with #1104 is the console's `RUNNER_MINIMUM_VERSION`, keep review jobs to runners
 that run it.
 
-**The GitHub-era gate in a console job (plugin 0.16.0, #1553).** Since 0.16.0 `pr gate` counts a GitHub review as a
+**The GitHub-era gate in a console job (since plugin 0.16.0, #1553).** Since 0.16.0 `pr gate` counts a GitHub review as a
 verdict only when its edit history, read through GitHub's GraphQL API, shows it was never edited. Nothing in the
 runner's network blocks that API, but a console job gets no GitHub credential, so the read fails: `pr gate` then
 answers `passed: false` with `unchecked_reviews.error` set and every required role missing as `<ROLE>: no verdict that
 can be checked as posted (…)`. On a project whose `gate_source` is still `github`, a console job therefore counts no
-verdict and merges nothing. Plugin 0.16.0's run step may read that as a missing review and ask for the same reviews
-again on a later step or in a new run, so do not start console runs there with it: see the plugin's changelog for the
-release after it, whose step stops with `next: owner`. Merge such a PR from a local session (the owner's machine, with
-its own GitHub sign-in), or switch the project's gate to the console (Settings › Team) once it is ready. Do not hand a
-job a GitHub token, pass one through the job's environment or open a network path for it: that is not the fix.
+verdict and merges nothing. Since plugin 0.17.0 the run step merges nothing for such a PR, asks for no review and ends
+with `next: owner`; 0.16.0's step may read it as a missing review and ask for the same reviews again on a later step or
+in a new run, so do not start console runs there on a project that still vendors it. Merge such a PR from a local
+session (the owner's machine, with its own GitHub sign-in), or switch the project's gate to the console (Settings ›
+Team) once it is ready. Do not hand a job a GitHub token, pass one through the job's environment or open a network path
+for it: that is not the fix.
 
 ## Credentials: a location or a token, and how to revoke each (RR11, decision 5)
 
