@@ -98,6 +98,14 @@ describe('ChatMessageRow', () => {
     );
   });
 
+  it('shows no line for a decision word that names no card: the PM answers it with one (#1553 slice 4)', async () => {
+    const { root } = await render((host) => {
+      host.message.set(ownerMessageFixture({ body: 'одобряю' }));
+      host.refused.set({ kind: 'decision.approve', reason: 'decision-needs-card' });
+    });
+    expect(root.querySelector('[data-testid="chat-command-refused"]')).toBeNull();
+  });
+
   it('shows no refusal line without one, and projects a card under either author', async () => {
     const owner = await render((host) => host.message.set(ownerMessageFixture()));
     expect(owner.root.querySelector('[data-testid="chat-command-refused"]')).toBeNull();
