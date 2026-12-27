@@ -667,8 +667,10 @@ describe('ACCOUNT_STOP_OFFERED, the switch of the stop', () => {
     'set to %s refuses a new stop and touches no work',
     async (value) => {
       const owner = await seedSessionUser('owner');
-      const slug = await seedAccountProject(owner.account.id);
+      const { slug } = await seedAccountProject(owner.account, { tracker: 'console' });
+      const runner = await enrolRunner(owner.account.id, { allowedProjects: [slug], as: owner });
       const jobId = await enqueueJob(slug, {}, owner);
+      expect((await sendAsRunner(runner, 'POST', '/api/v1/runner/jobs/claim', {})).status).toBe(200);
       const response = await sendAsSession(owner, 'POST', pathOf(owner.account.id), {}, {}, off(value));
       expect({ status: response.status, slug: await slugOf(response) }).toEqual({
         status: 409,
@@ -677,7 +679,7 @@ describe('ACCOUNT_STOP_OFFERED, the switch of the stop', () => {
       expect(await openStops(owner.account.id)).toBe(0);
       expect(
         await env.DB.prepare('SELECT state FROM jobs WHERE id = ?1').bind(jobId).first<string>('state'),
-      ).toBe('queued');
+      ).toBe('claimed');
     },
   );
 
