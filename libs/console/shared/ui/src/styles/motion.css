@@ -77,6 +77,27 @@
 }
 
 /*
+ * #1618 «Разбор» §Motion. A message enters the conversation: it rises `--motion-rise` over `--dur-slow` (a sent message,
+ * an arriving reply). A value that changes in place (the wake line's words) cross-fades over `--dur-fast`. Unlike the
+ * enters above, these two do not keep a fade under reduced motion: the design makes every such change instant, and the
+ * words already say what changed.
+ */
+@keyframes m-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-rise));
+  }
+}
+
+.m-rise {
+  animation: m-rise var(--dur-slow) var(--ease-standard) backwards;
+}
+
+.m-swap {
+  animation: m-fade var(--dur-fast) var(--ease-standard) backwards;
+}
+
+/*
  * Route enter (#506): `.m-route` marks the container of a `<router-outlet>`. The page the outlet activates is its
  * sibling and is mounted once per navigation, so the rise runs on a user navigation only, never on a poll refresh.
  * There is no exit: the page that leaves is unmounted at once. A page that nests an outlet of its own carries
@@ -99,4 +120,14 @@
 
 :root[data-motion='reduce'] :is(.m-enter, .m-push, .m-fade, .m-stagger, .m-leave-slide, .m-route > :not(router-outlet, .m-route-skip)) {
   animation-duration: var(--dur-fade);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) :is(.m-rise, .m-swap) {
+    animation: none;
+  }
+}
+
+:root[data-motion='reduce'] :is(.m-rise, .m-swap) {
+  animation: none;
 }

@@ -68,7 +68,23 @@
       "placeholder": "Message the {{name}} PM",
       "send": "Send"
     },
-    "typing": "PM is typing",
+    "turn": {
+      "queued": "Queued: the runner takes the message as soon as it is free.",
+      "working": "The PM is reading the project and writing a reply",
+      "seconds": "{{s}} s",
+      "minutes": "{{m}} min {{s}} s",
+      "atLeast": "at least {{time}}"
+    },
+    "live": {
+      "sending": "Sending your message.",
+      "queued": "Your message is sent and waits in the queue.",
+      "waiting": "The reply is delayed. The reason is under the last message.",
+      "working": "The PM started working on a reply.",
+      "failed": "The PM did not answer. The reason and a Try again button are under the last message.",
+      "answered": "The PM replied.",
+      "newReply": "The PM replied. The New reply button at the bottom takes you to it."
+    },
+    "newReply": "New reply",
     "paused": "{{name}} is paused. The team does not run; your messages wait.",
     "pausedLead": "{{name}} is paused.",
     "pausedStreak": "The team stopped by itself after {{n}} failed runs in a row.",

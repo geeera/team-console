@@ -13,6 +13,10 @@
   background: var(--success-text);
 }
 
+:host(.tc-live-dot--ink) {
+  background: var(--text);
+}
+
 @keyframes tc-live-dot {
   50% {
     opacity: var(--live-dot-dip, 0.5);

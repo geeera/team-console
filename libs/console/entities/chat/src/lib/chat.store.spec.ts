@@ -250,6 +250,34 @@ describe('ChatStore', () => {
     stop();
   });
 
+  it('says whether a failure came from a status read or from the wake itself (#1644)', async () => {
+    const store = setup();
+    api.pages.push(pageOf([THIRD]));
+    api.statuses.push(
+      ok(chatStatusFixture({ wake: 'running', pending: 1, latestMessageId: CHAT_FIXTURE_IDS.third })),
+    );
+    const stop = store.watch('team-console');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.wakeFailureFrom()).toBeNull();
+
+    api.statuses.push(failed('offline'));
+    await store.refreshStatus();
+    expect(store.wakeFailure()?.kind).toBe('offline');
+    expect(store.wakeFailureFrom()).toBe('status');
+
+    api.wakes.push(failed('rate-limited', 60));
+    await store.wakePm();
+    expect(store.wakeFailureFrom()).toBe('wake');
+
+    api.statuses.push(
+      ok(chatStatusFixture({ wake: 'running', pending: 1, latestMessageId: CHAT_FIXTURE_IDS.third })),
+    );
+    await store.refreshStatus();
+    expect(store.wakeFailure()).toBeNull();
+    expect(store.wakeFailureFrom()).toBeNull();
+    stop();
+  });
+
   it('shows a send as sending, then as the stored row, and clears the pending entry', async () => {
     const store = setup();
     const stop = store.watch('team-console');
