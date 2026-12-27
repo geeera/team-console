@@ -836,7 +836,8 @@ with a redirect, so a chat job ends without a reply.
   job fails with `metrics.reason` `console-blocked`, and the chat says what to open.
 - **No answer from the console at all** (network, 429, 5xx): the job goes on while heartbeats fail for up to 90 % of its
   lease (about 4.5 minutes), then the runner stops it with `metrics.reason` `console-unreachable`. The console gives a job
-  whose lease ran out to another runner, so running on would do the work twice.
+  whose lease ran out to another runner, so running on would do the work twice. The runner judges this by the computer's
+  clock: setting it forward by a few minutes during a job can stop a healthy job with the same reason. Start the job again.
 - **The runner check** on Settings › Runners makes one such call without credentials. If it does not reach the console the
   check fails with `host-not-ready`, and the runner's log names what answered.
 

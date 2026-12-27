@@ -132,6 +132,8 @@ export function isOidcExchangeResponse(value: unknown): value is OidcExchangeRes
     isJobDto(value['job']) &&
     isString(value['jobToken']) &&
     typeof value['leaseSeconds'] === 'number' &&
+    Number.isInteger(value['leaseSeconds']) &&
+    value['leaseSeconds'] > 0 &&
     value['teamConfig'] !== undefined &&
     (value['teamConfigRevision'] === null || Number.isSafeInteger(value['teamConfigRevision'])) &&
     isRunnerId(runner['id']) &&
