@@ -59,6 +59,15 @@ export const StoppedPhone: Story = {
   globals: { viewport: { value: 'iphone', isRotated: false } },
 };
 export const NothingRan: Story = { decorators: showing({ jobs: [], outside: [] }) };
+/** After a reload too, while a cancelled job may still be running. */
+export const Resumed: Story = {
+  args: { account: membershipFixture() },
+  decorators: showing({
+    resumedAt: now.toISOString(),
+    resumedBy: { you: true, name: null },
+    preview: null,
+  }),
+};
 export const StoppedByAnotherOwner: Story = {
   decorators: showing({ stoppedBy: { you: false, name: 'Анна К.' }, jobs: [stopJobFixture(now)] }),
 };

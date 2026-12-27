@@ -165,13 +165,13 @@ function roleReason(
     return coded(
       UNCHECKED_CODES[role].unread,
       `${role}: no verdict that can be checked as posted (the reviews' edit history could not be read: ` +
-        `${clip(check.why, 200)}): run the gate where GitHub's GraphQL API is reachable`,
+        `${clip(check.why, 200)}): try again, and if it keeps failing run the gate where GitHub's GraphQL API is reachable`,
     );
   }
   if (check?.kind === 'voided' && shortfall === 'none') {
     return coded(
       UNCHECKED_CODES[role].voided,
-      `${role}: no verdict that can be checked as posted (${check.why}): post it again`,
+      `${role}: no verdict that can be checked as posted (${check.why}): post a new one`,
     );
   }
   return coded(SHORTFALL_CODES[role][shortfall], `${role}: ${SHORTFALL_TEXT[shortfall]}`);

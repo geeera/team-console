@@ -6127,7 +6127,7 @@
       "stop": "Parar tudo",
       "stopped": "O trabalho está parado",
       "chip": "Parado",
-      "stoppedAria": "O trabalho está parado desde {{time}}. Abrir detalhes"
+      "stoppedAria": "Trabalho parado {{when}}. Abrir detalhes"
     },
     "when": {
       "today": "hoje às {{time}}",
@@ -6159,7 +6159,8 @@
         "notStopped": "O trabalho não foi parado: o console não aceitou a solicitação. Tente de novo, é seguro.",
         "unknown": "Não sabemos se o trabalho parou: a conexão caiu. Pressione de novo. Se o trabalho já estiver parado, nada muda.",
         "forbidden": "Só o proprietário da conta pode parar todo o trabalho. Nada mudou.",
-        "session": "Sua sessão expirou. Entre de novo e repita."
+        "session": "Sua sessão expirou. Entre de novo e repita.",
+        "off": "A parada de todo o trabalho está desativada neste console por enquanto. Nada foi parado."
       }
     },
     "resume": {
@@ -6238,6 +6239,7 @@
       "nothingRan": "Nada estava em andamento, então nada foi cancelado. Nenhum job novo começa até você retomar.",
       "more": "Mostrando {{shown}} de {{n}} jobs cancelados.",
       "accountFailed": "Não foi possível parar o trabalho nesta conta. Tente de novo, é seguro.",
+      "accountUnknown": "Não sabemos se o trabalho desta conta parou. Tente de novo, é seguro.",
       "stale": "Não foi possível atualizar. Mostrando o estado de {{time}}.",
       "offline": "Sem conexão. Mostrando o estado de {{time}}.",
       "error": "Não foi possível ler o estado da parada",
@@ -6254,7 +6256,8 @@
     "news": {
       "ended": "{{runners}}: jobs encerrados: {{n}}.",
       "waiting": "Ainda aguardando: {{n}}.",
-      "all": "Todos os computadores responderam."
+      "all": "Todos os computadores responderam.",
+      "actions": "Ainda pode haver jobs em andamento no GitHub Actions: {{n}}."
     },
     "section": {
       "waiting": "Aguardando resposta",

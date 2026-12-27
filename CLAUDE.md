@@ -151,12 +151,18 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
 - Stop everything (#1559, migrations 0075 and 0078, `docs/security/1559-stop-everything.md`; `AccountStopsRepo` the only writer
   of `account_stops`): `GET`/`POST /api/v1/accounts/:id/stop` and `…/resume {stopId}` (account owner; a member reads only since when; every
   owner gets an `account.stop` notice of both, migration 0078). `GET /accounts` says since when each account is stopped
-  and whether owners are offered the button (`ACCOUNT_STOP_OFFERED`, `false` everywhere; it closes no route). The stop
+  and whether owners are offered the button (`ACCOUNT_STOP_OFFERED`, `false` everywhere; off, a new stop is 409
+  `account-stop-off`, a resume always works). The stop
   cancels the account's work under way in one batch and holds the rest; the resume closes exactly the stop named, lifts nothing else and wakes the held runs (`account-resume`). Run
   now, Continue, a routine and a runner check answer 409 `account-stopped` (`accountStopRefusal`). Every statement
   that hands out a job, starts a run, takes a step or looks for stalled runs carries `accountNotStoppedSql`
   (`claim-admission.ts`); `account-stop-term.spec.ts` fails without it. A new job write takes the job's hold
   (`withJobTokenHold`) and gets a case in `account-stop.spec.ts`.
+  Console: `@console/entities/account-stop` (`AccountStopsStore`: which owned accounts are stopped, loaded lazily by the
+  eager shell; `AccountStopReader` polls one stop), `@console/features/stop-account` (`StopEverything`, `ResumeWork`: one
+  `Sheet.confirm` each), `@console/widgets/stop-panel`, `@console/pages/stop` (`/stop`). No answer (`no-answer`) is never
+  told as "not stopped", and a job counts as ended only when its computer said so. The confirm's lists, progress line and
+  next step after a failure are the kit's `ConfirmItem`, `ConfirmProgress` and `ConfirmFailureNext`.
 - Runner checks (#1059, migration 0049, `RunnerChecksRepo` the only reader and writer of `runner_checks`): a check is
   never a job. It is delivered in the claim handler before `jobs.claim`, only to a poll whose body declares the kind
   (`capabilities.checks` stored by `json_set` gates the enqueue alone), as exactly `{check: {id, kind,
@@ -773,9 +779,10 @@ cache 60 s per project, PR, head and base; `?fresh=1` skips it; a judgement on a
 `GITHUB_GATE_BUDGET`. A job keeps the 409 `tracker-not-cut-over` the plugin relies on. Both trackers add `mergeable`,
 `draft`, `judged_at`, `base_sha`, `missing_codes`/`security_codes` (index for index with the texts) and
 `merge_blockers` (`['off']` until the console merges).
-Plugin 0.16.0's GitHub-era `pr gate` counts a review only after reading its edit history through GraphQL; a console
-job has no GitHub credential, so on `gate_source: github` it counts no verdict and merges nothing (runbook › "The
-GitHub-era gate in a console job"; never fixed by giving a job a token).
+Since plugin 0.16.0 the GitHub-era `pr gate` counts a review only after reading its edit history through GraphQL; a
+console job has no GitHub credential, so on `gate_source: github` it counts no verdict and merges nothing, and since
+0.17.0 its run step ends with `next: owner` instead of asking for the reviews again (runbook › "The GitHub-era gate in
+a console job"; never fixed by giving a job a token).
 
 Console gate UI (#1106, 2-C S5; UX spec and owner decisions Q1–Q3 (a) on the issue): two reads beside S2's routes in
 `routes/pr-gate.ts`. `GET prs/:number/verdicts` (matrix `ACCOUNT_READ`: no job reads another role's text) answers

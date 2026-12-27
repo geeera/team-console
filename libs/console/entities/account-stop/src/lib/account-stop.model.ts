@@ -46,11 +46,24 @@ export function waitingStateOf(
   return job.deadlineAt !== null && now > Date.parse(job.deadlineAt) ? 'overdue' : 'offline';
 }
 
+/**
+ * A job of a lifted stop that may still be running: its computer has not reported the end and the job's own time limit
+ * has not passed.
+ */
+export function mayStillRun(job: Pick<AccountStopJobDto, 'state' | 'deadlineAt'>, now: number): boolean {
+  return (
+    (job.state === 'waiting' || job.state === 'actions') &&
+    (job.deadlineAt === null || now <= Date.parse(job.deadlineAt))
+  );
+}
+
 /** What one read added to the one before, for a single announcement; `null` when no computer answered in between. */
 export interface AccountStopNews {
   readonly ended: number;
   readonly runners: readonly string[];
   readonly stillWaiting: number;
+  /** Jobs in GitHub Actions, whose end the console does not see. */
+  readonly inActions: number;
 }
 
 export function accountStopNewsOf(
@@ -68,5 +81,6 @@ export function accountStopNewsOf(
         ended: answered.length,
         runners: [...new Set(answered.flatMap((job) => (job.runner === null ? [] : [job.runner.name])))],
         stillWaiting: after.jobs.filter((job) => job.state === 'waiting').length,
+        inActions: after.jobs.filter((job) => job.state === 'actions').length,
       };
 }

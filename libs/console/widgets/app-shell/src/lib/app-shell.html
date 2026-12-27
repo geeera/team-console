@@ -118,7 +118,7 @@
         link="/stop"
         data-testid="sidebar-stop"
         [current]="area() === 'stop'"
-        [label]="'stop.entry.stoppedAria' | transloco: { time: stop.time }"
+        [label]="'stop.entry.stoppedAria' | transloco: { when: stop.when }"
       >
         <tc-icon tc-row-leading name="stop" />
         <span tc-row-title>{{ 'stop.entry.stopped' | transloco }}</span>

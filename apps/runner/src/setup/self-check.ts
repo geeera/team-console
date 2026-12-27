@@ -411,6 +411,16 @@ async function isolationLines(
         ),
   );
 
+  const scheduled = await host.exec(SUDO, ['-n', '-u', JOB_USER, '--', jobExecOf(prefix), 'scheduled']);
+  lines.push(
+    scheduled.code === 0 && scheduled.stdout.trim() === ''
+      ? ok('scheduled work', `${JOB_USER} may use neither crontab nor at and left no at job`)
+      : fail(
+          'scheduled work',
+          `${JOB_USER} may still schedule work or left some, so no job starts: run setup --only install`,
+        ),
+  );
+
   const rules = sudoRulesOf((await host.exec(SUDO, ['-n', '-l', '-U', RUNNER_USER])).stdout);
   const expected = `(${JOB_USER}) NOPASSWD: ${jobExecOf(prefix)}`;
   lines.push(

@@ -87,7 +87,7 @@ describe('isGateDto', () => {
         ...gate,
         source: 'github',
         verdicts: {},
-        missing: ['QA: no verdict that can be checked as posted (…): post it again', 'REVIEW: …'],
+        missing: ['QA: no verdict that can be checked as posted (…): post a new one', 'REVIEW: …'],
         missing_codes: ['qa-unchecked', 'review-history-unread'],
       }),
     ).toBe(true);
