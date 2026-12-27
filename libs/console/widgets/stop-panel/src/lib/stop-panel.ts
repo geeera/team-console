@@ -16,6 +16,7 @@ import {
   AccountStopReader,
   AccountStopsStore,
   isStopped,
+  mayStillRun,
   StopWords,
 } from '@console/entities/account-stop';
 import { ProjectsStore } from '@console/entities/project';
@@ -29,7 +30,7 @@ import { StopJobRow } from './stop-job-row';
 /** claude.ai's own list of sessions: the only place such a session can be stopped. */
 export const CLAUDE_SESSIONS_URL = 'https://claude.ai/code';
 
-/** What the account's work does: `resumed` only on a page that saw it stopped. */
+/** What the account's work does: `resumed` while the lifted stop still has something to say here. */
 type StopView = 'stopped' | 'resumed' | 'running';
 
 /**
@@ -68,8 +69,15 @@ export class StopPanel {
     if (isStopped(this.account())) {
       return 'stopped';
     }
-    const id = this.details()?.id;
-    return id !== undefined && id === this.reader.seenOpen() ? 'resumed' : 'running';
+    const details = this.details();
+    if (details === null) {
+      return 'running';
+    }
+    // A page that saw it stopped, or a cancelled job that may still be running: after a reload it is listed too.
+    const now = this.readAt().getTime();
+    return details.id === this.reader.seenOpen() || details.jobs.some((job) => mayStillRun(job, now))
+      ? 'resumed'
+      : 'running';
   });
   /** The details belong to the stop shown: none of an older one under a stop pressed a moment ago. */
   protected readonly shown = computed(() => {
@@ -135,10 +143,11 @@ export class StopPanel {
       return '';
     }
     const answered = this.words.t('news.ended', { runners: news.runners.join(', '), n: news.ended });
+    if (news.stillWaiting > 0) {
+      return `${answered} ${this.words.t('news.waiting', { n: news.stillWaiting })}`;
+    }
     const rest =
-      news.stillWaiting === 0
-        ? this.words.t('news.all')
-        : this.words.t('news.waiting', { n: news.stillWaiting });
+      news.inActions === 0 ? this.words.t('news.all') : this.words.t('news.actions', { n: news.inActions });
     return `${answered} ${rest}`;
   });
 
@@ -147,7 +156,7 @@ export class StopPanel {
   protected readonly canStop = computed(
     () => this.view() === 'running' && this.stops.isOffered() && this.reader.status() === 'ready',
   );
-  protected readonly hasStopFailed = computed(() => this.stops.stopFailures().has(this.accountId()));
+  protected readonly stopFailure = computed(() => this.stops.stopFailures().get(this.accountId()) ?? null);
 
   constructor() {
     effect(() => {

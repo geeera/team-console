@@ -15,14 +15,13 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
-import type { AccountStopEntry, AccountStopsStore } from '@console/entities/account-stop';
+import type { AccountStopEntry, AccountStopsStore, StopWords } from '@console/entities/account-stop';
 import type { NoticesStore } from '@console/entities/notice';
 import { ADD_PROJECT_URL, NeedsYouCounts, ProjectsStore, spaceLocationOf } from '@console/entities/project';
 import { RUNNER_HELP_KEYS, RunnerHelpEntry } from '@console/entities/runner';
 import {
   LocalNumberPipe,
   localNumberOf,
-  localTimeOf,
   TranslocoPipe,
   TranslocoPluralPipe,
   TranslocoService,
@@ -60,7 +59,8 @@ interface LoadedNotices {
 /** The shell's row of «Остановить всё» (#1559): the control, or since when the work is stopped. */
 export interface ShellStop {
   readonly entry: Exclude<AccountStopEntry, null>;
-  readonly time: string;
+  /** «сегодня в 14:05»; empty while nothing is stopped. */
+  readonly when: string;
 }
 
 /**
@@ -138,14 +138,18 @@ export class AppShell {
     this.showsNotices() ? { count: this.noticeCount(), text: this.noticeBadgeText() } : null,
   );
   /** Which owned accounts are stopped (#1559), once its chunk has loaded, like the notices. */
-  private readonly stops = signal<AccountStopsStore | null>(null);
+  private readonly stops = signal<{ readonly store: AccountStopsStore; readonly words: StopWords } | null>(
+    null,
+  );
   /** `null` for a member, while the console does not offer the control, and until the first read answered. */
   protected readonly stop = computed((): ShellStop | null => {
-    const store = this.stops();
-    const entry = store?.entry() ?? null;
-    return store === null || entry === null
-      ? null
-      : { entry, time: localTimeOf(store.stoppedAt() ?? '', this.transloco.getActiveLang()) };
+    const stops = this.stops();
+    const entry = stops?.store.entry() ?? null;
+    if (stops === null || entry === null) {
+      return null;
+    }
+    const at = stops.store.stoppedAt();
+    return { entry, when: at === null ? '' : stops.words.when(at) };
   });
   private readonly runnerHelp = inject(RunnerHelpEntry);
   /** #1552: the runner help's entry label (an i18n key) while a runner problem lasts; `null` hides the entry. */
@@ -200,10 +204,10 @@ export class AppShell {
       };
     });
     this.loadLazily(destroyRef, async () => {
-      const { AccountStopsStore: Store } = await import('@console/entities/account-stop');
+      const { AccountStopsStore: Store, StopWords: Words } = await import('@console/entities/account-stop');
       return () => {
         const store = this.injector.get(Store);
-        this.stops.set(store);
+        this.stops.set({ store, words: this.injector.get(Words) });
         return store.start();
       };
     });

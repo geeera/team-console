@@ -573,6 +573,8 @@ export class LocalStack {
           AUTH_MODE: 'local',
           GITHUB_MOCK: 'true',
           OWNER_GITHUB_LOGIN: 'geeera',
+          // Off in every environment (#1559): stop-everything.e2e.ts drives the real stop, and hides the control itself.
+          ACCOUNT_STOP_OFFERED: 'true',
           GITHUB_FAKE_ORIGIN: this.relayOrigin(this.relays.github),
           GITHUB_APP_CLIENT_ID: FAKE_CLIENT_ID,
           GITHUB_APP_CLIENT_SECRET: FAKE_CLIENT_SECRET,

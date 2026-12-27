@@ -30,7 +30,7 @@ import type { ApiEnv } from '../env';
 import { jsonBody } from '../json-body';
 import { noticeDepsOf, type NoticePushOptions } from '../notices/notice-deps';
 import { SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
-import { ownedAccountOf } from './accounts';
+import { isAccountStopOffered, ownedAccountOf } from './accounts';
 
 type Context = WorkerContext<ApiEnv>;
 
@@ -77,6 +77,15 @@ async function stopAccount(c: Context, push: NoticePushOptions): Promise<Respons
   const account = await ownedAccountOf(c);
   if (account instanceof Response) {
     return account;
+  }
+  // The resume below never looks at the switch: whatever is stopped can always be resumed.
+  if (!isAccountStopOffered(c.env)) {
+    return problem(c, {
+      type: 'account-stop-off',
+      title: 'Conflict',
+      status: 409,
+      detail: 'Stopping all work is switched off in this console; nothing was stopped',
+    });
   }
   const now = new Date();
   const limited = await rateRefusal(c, account.id, 'stop', now);

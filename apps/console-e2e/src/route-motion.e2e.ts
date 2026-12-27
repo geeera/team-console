@@ -37,7 +37,7 @@ const styleOf = (page: Page, selector: string) =>
 test('a section change fades and rises the new page; the space itself stays still', async ({ page }) => {
   await openQuestionsFromBoard(page);
 
-  expect(await styleOf(page, SECTION)).toMatchObject({ name: 'm-enter', duration: '0.24s', shift: '8px' });
+  expect(await styleOf(page, SECTION)).toMatchObject({ name: 'm-enter', duration: '0.2s', shift: '8px' });
   expect((await styleOf(page, 'tc-project-space-page')).name).toBe('none');
 
   await settled(page);

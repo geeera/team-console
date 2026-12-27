@@ -9,6 +9,9 @@ export const ACCOUNT_STOPS_POLL_MS = 5 * 60_000;
 /** What the shell's one row is: the control, the way to the stop page, or nothing. */
 export type AccountStopEntry = 'stop' | 'stopped' | null;
 
+/** `failed`: the account's work goes on; `unknown`: nobody could say whether it does. */
+export type StopFailure = 'failed' | 'unknown';
+
 export type AccountStopsStatus = 'idle' | 'loading' | 'ready' | 'error';
 
 /**
@@ -29,8 +32,8 @@ export class AccountStopsStore {
   readonly isOffered = signal(false);
   /** The stops pressed in this tab, by account: how each was answered. */
   readonly pressed = signal<ReadonlyMap<string, PressedStop>>(new Map());
-  /** Accounts whose stop failed while another one's succeeded. */
-  readonly stopFailures = signal<ReadonlyMap<string, AccountStopFailure>>(new Map());
+  /** Accounts not known to be stopped after a press that stopped another one. */
+  readonly stopFailures = signal<ReadonlyMap<string, StopFailure>>(new Map());
 
   readonly owned = computed(() => this.memberships().filter((account) => account.role === 'owner'));
   readonly entry = computed((): AccountStopEntry => {
@@ -89,7 +92,7 @@ export class AccountStopsStore {
     );
   }
 
-  setStopFailure(accountId: string, failure: AccountStopFailure | null): void {
+  setStopFailure(accountId: string, failure: StopFailure | null): void {
     this.stopFailures.update((failures) => {
       const next = new Map(failures);
       if (failure === null) {

@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { chatFailureKeyOf, type ChatFailure } from '@console/entities/chat';
 import { TranslocoPipe } from '@console/shared/i18n';
-import { Button, Spinner } from '@console/shared/ui';
+import { Button, Icon, LiveDot } from '@console/shared/ui';
 import { isChatTurnFailure, TEAM_FAILURE_STREAK_PAUSE, type ChatStatusDto } from '@shared/contracts';
+import { chatElapsedOf, type ChatTurnClock } from './chat-turn';
 
 /** The runners' pause as the owner's line words it (#571): the reason and a local time; `null` when not known. */
 export interface ChatPauseLine {
@@ -16,7 +17,7 @@ export const CHAT_RUNNERS_URL = '/settings/runners';
 
 /**
  * What the one line under the last message says (the #17 copy check, S1–S9):
- * - `typing` — the PM is answering (the only state with a spinner);
+ * - `typing` — the PM is answering (the only state whose dot breathes, with the seconds counting, #1644);
  * - `queued` — a runner is ready, the job waits its turn;
  * - `runner-offline` | `runner-paused` | `runner-none` — why the queued job may wait long;
  * - `runner-limited` — every eligible runner waits for a Claude limit to reset (#1326 §4.4);
@@ -126,14 +127,21 @@ export function chatWakeViewOf(
   }
 }
 
+/** Queued and typing are one line that changes its words (#1644), so the line itself stays while they do. */
+export type ChatTurnLine = 'queued' | 'typing';
+
+/** How often the seconds of a running turn move on. */
+export const CHAT_TURN_TICK_MS = 1_000;
+
 /**
- * The quiet line under the last message (#17 §3): the PM's turn in words — typing, queued and why it may wait,
- * paused, not answered with Retry. Never a spinner forever: every state is a function of the status the Worker
- * derived from rows, and only `running` shows one.
+ * The quiet line under the last message (#17 §3): the PM's turn in words — queued, working with the seconds, why it may
+ * wait, paused, not answered with Retry. Every state is a function of the status the Worker derived from rows; only
+ * `running` has a breathing dot. The line is not a live region: the thread says each change once (#1644), and the
+ * seconds are never read out by themselves.
  */
 @Component({
   selector: 'tc-chat-wake',
-  imports: [Button, RouterLink, Spinner, TranslocoPipe],
+  imports: [Button, Icon, LiveDot, RouterLink, TranslocoPipe],
   templateUrl: './chat-wake-line.html',
   styleUrl: './chat-wake-line.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -153,15 +161,38 @@ export class ChatWakeLine {
   readonly pause = input<ChatPauseLine | null>(null);
   /** What the owner's and the team's own pause lines add about resuming; a budget pause has its own way. */
   readonly resumeHint = input<ChatResumeHint>('none');
+  /** Since when the running turn counts (`nextChatTurnClock`); `null` shows no seconds. */
+  readonly clock = input<ChatTurnClock | null>(null);
   readonly retry = output<void>();
+
+  private readonly now = signal(Date.now());
 
   protected readonly runnersUrl = CHAT_RUNNERS_URL;
   protected readonly failureStreak = TEAM_FAILURE_STREAK_PAUSE;
   protected readonly view = computed(() =>
     chatWakeViewOf(this.status(), this.wakeFailure(), this.isWaking()),
   );
+  protected readonly turn = computed<ChatTurnLine | null>(() => {
+    const view = this.view();
+    return view === 'queued' || view === 'typing' ? view : null;
+  });
+  protected readonly elapsed = computed(() =>
+    this.view() === 'typing' ? chatElapsedOf(this.clock(), this.now()) : null,
+  );
   protected readonly wakeFailureKey = computed(() => {
     const failure = this.wakeFailure();
     return failure === null ? null : chatFailureKeyOf(failure);
   });
+
+  constructor() {
+    // The seconds keep counting under reduced motion too: they are words, not motion.
+    effect((onCleanup) => {
+      if (this.view() !== 'typing' || (this.clock()?.runningSince ?? null) === null) {
+        return;
+      }
+      this.now.set(Date.now());
+      const timer = setInterval(() => this.now.set(Date.now()), CHAT_TURN_TICK_MS);
+      onCleanup(() => clearInterval(timer));
+    });
+  }
 }

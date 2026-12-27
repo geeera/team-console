@@ -68,7 +68,23 @@
       "placeholder": "Message the {{name}} PM",
       "send": "Send"
     },
-    "typing": "PM is typing",
+    "turn": {
+      "queued": "Queued: the runner takes the message as soon as it is free.",
+      "working": "The PM is reading the project and writing a reply",
+      "seconds": "{{s}} s",
+      "minutes": "{{m}} min {{s}} s",
+      "atLeast": "at least {{time}}"
+    },
+    "live": {
+      "sending": "Sending your message.",
+      "queued": "Your message is sent and waits in the queue.",
+      "waiting": "The reply is delayed. The reason is under the last message.",
+      "working": "The PM started working on a reply.",
+      "failed": "The PM did not answer. The reason and a Try again button are under the last message.",
+      "answered": "The PM replied.",
+      "newReply": "The PM replied. The New reply button at the bottom takes you to it."
+    },
+    "newReply": "New reply",
     "paused": "{{name}} is paused. The team does not run; your messages wait.",
     "pausedLead": "{{name}} is paused.",
     "pausedStreak": "The team stopped by itself after {{n}} failed runs in a row.",
@@ -6127,7 +6143,7 @@
       "stop": "Stop everything",
       "stopped": "Work is stopped",
       "chip": "Stop",
-      "stoppedAria": "Work is stopped since {{time}}. Open details"
+      "stoppedAria": "Work stopped {{when}}. Open details"
     },
     "when": {
       "today": "today at {{time}}",
@@ -6159,7 +6175,8 @@
         "notStopped": "Work wasn't stopped: the console didn't accept the request. Try again; it's safe.",
         "unknown": "We don't know whether work stopped: the connection dropped. Press again. If work is already stopped, nothing changes.",
         "forbidden": "Only the account owner can stop all work. Nothing changed.",
-        "session": "Your session expired. Sign in again and retry."
+        "session": "Your session expired. Sign in again and retry.",
+        "off": "Stopping all work is switched off in this console for now. Nothing was stopped."
       }
     },
     "resume": {
@@ -6238,6 +6255,7 @@
       "nothingRan": "Nothing was running, so nothing was cancelled. No new jobs start until you resume.",
       "more": "Showing {{shown}} of {{n}} cancelled jobs.",
       "accountFailed": "Work in this account couldn't be stopped. Try again; it's safe.",
+      "accountUnknown": "We don't know whether work in this account stopped. Try again; it's safe.",
       "stale": "Couldn't refresh. Showing the state at {{time}}.",
       "offline": "You're offline. Showing the state at {{time}}.",
       "error": "Couldn't read the stop",
@@ -6254,7 +6272,8 @@
     "news": {
       "ended": "{{runners}}: jobs ended: {{n}}.",
       "waiting": "Still waiting for: {{n}}.",
-      "all": "All computers have answered."
+      "all": "All computers have answered.",
+      "actions": "Jobs in GitHub Actions may still be running: {{n}}."
     },
     "section": {
       "waiting": "Waiting for an answer",

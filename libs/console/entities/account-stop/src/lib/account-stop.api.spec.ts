@@ -49,6 +49,7 @@ describe('AccountStopApi', () => {
     [403, 'account-owner-only', 'forbidden'],
     [409, 'stop-superseded', 'superseded'],
     [409, 'already-resumed', 'already-resumed'],
+    [409, 'account-stop-off', 'switched-off'],
     [429, 'rate-limited', 'unknown'],
     [503, 'unavailable', 'unknown'],
   ])('%i %s is %s', async (status, slug, failure) => {
@@ -62,7 +63,7 @@ describe('AccountStopApi', () => {
   it('never takes a lost connection or an unreadable answer for an outcome', async () => {
     const lost = api.stop(id);
     http.expectOne(accountStopUrlOf(id)).error(new ProgressEvent('error'));
-    await expect(lost).resolves.toEqual({ ok: false, failure: 'unknown' });
+    await expect(lost).resolves.toEqual({ ok: false, failure: 'no-answer' });
 
     const odd = api.stop(id);
     http.expectOne(accountStopUrlOf(id)).flush({ ok: true });

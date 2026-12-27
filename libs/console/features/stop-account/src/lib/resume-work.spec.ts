@@ -155,4 +155,11 @@ describe('ResumeWork', () => {
     await press();
     expect(failed().message).toContain('Не знаем, возобновилась ли работа');
   });
+
+  it('after no answer at all a stop that is still there proves nothing: the resume may yet arrive', async () => {
+    resume.mockResolvedValue({ ok: false, failure: 'no-answer' });
+    read.mockResolvedValue({ ok: true, value: stopStatusFixture(now) });
+    await press();
+    expect(failed().message).toContain('Не знаем, возобновилась ли работа');
+  });
 });

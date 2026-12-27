@@ -68,7 +68,23 @@
       "placeholder": "Escribir al PM de {{name}}",
       "send": "Enviar"
     },
-    "typing": "El PM está escribiendo",
+    "turn": {
+      "queued": "En cola: el runner tomará el mensaje en cuanto quede libre.",
+      "working": "El PM está leyendo el proyecto y escribiendo una respuesta",
+      "seconds": "{{s}} s",
+      "minutes": "{{m}} min {{s}} s",
+      "atLeast": "al menos {{time}}"
+    },
+    "live": {
+      "sending": "Enviando su mensaje.",
+      "queued": "Su mensaje se envió y espera en la cola.",
+      "waiting": "La respuesta se retrasa. El motivo está debajo del último mensaje.",
+      "working": "El PM empezó a trabajar en una respuesta.",
+      "failed": "El PM no ha respondido. El motivo y el botón «Reintentar» están debajo del último mensaje.",
+      "answered": "El PM ha respondido.",
+      "newReply": "El PM ha respondido. El botón «Respuesta nueva», abajo, lo lleva a ella."
+    },
+    "newReply": "Respuesta nueva",
     "paused": "{{name}} está en pausa. El equipo no trabaja y sus mensajes esperarán.",
     "pausedLead": "{{name}} está en pausa.",
     "pausedStreak": "El equipo se detuvo solo tras {{n}} ejecuciones fallidas seguidas.",
@@ -6127,7 +6143,7 @@
       "stop": "Detener todo",
       "stopped": "El trabajo está detenido",
       "chip": "Stop",
-      "stoppedAria": "El trabajo está detenido desde: {{time}}. Abrir detalles"
+      "stoppedAria": "Trabajo detenido: {{when}}. Abrir detalles"
     },
     "when": {
       "today": "hoy, {{time}}",
@@ -6159,7 +6175,8 @@
         "notStopped": "El trabajo no se ha detenido: la consola no aceptó la solicitud. Inténtelo de nuevo, es seguro.",
         "unknown": "No sabemos si el trabajo se detuvo: se cortó la conexión. Pulse otra vez. Si el trabajo ya está detenido, no cambia nada.",
         "forbidden": "Solo el propietario de la cuenta puede detener todo el trabajo. No ha cambiado nada.",
-        "session": "Su sesión ha caducado. Inicie sesión de nuevo y repita."
+        "session": "Su sesión ha caducado. Inicie sesión de nuevo y repita.",
+        "off": "La detención de todo el trabajo está desactivada en esta consola por ahora. No se ha detenido nada."
       }
     },
     "resume": {
@@ -6238,6 +6255,7 @@
       "nothingRan": "No había nada en curso, así que no se canceló nada. No empezarán jobs nuevos hasta que reanude.",
       "more": "Se muestran {{shown}} de {{n}} jobs cancelados.",
       "accountFailed": "No se pudo detener el trabajo en esta cuenta. Inténtelo de nuevo, es seguro.",
+      "accountUnknown": "No sabemos si el trabajo de esta cuenta se detuvo. Inténtelo de nuevo, es seguro.",
       "stale": "No se pudo actualizar. Se muestra el estado de las {{time}}.",
       "offline": "Sin conexión. Se muestra el estado de las {{time}}.",
       "error": "No se pudo leer el estado de la detención",
@@ -6254,7 +6272,8 @@
     "news": {
       "ended": "{{runners}}: jobs terminados: {{n}}.",
       "waiting": "Aún esperamos: {{n}}.",
-      "all": "Todos los ordenadores han respondido."
+      "all": "Todos los ordenadores han respondido.",
+      "actions": "Puede que aún haya jobs en curso en GitHub Actions: {{n}}."
     },
     "section": {
       "waiting": "Esperando respuesta",

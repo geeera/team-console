@@ -41,8 +41,8 @@ export async function finishAnimations(page: Page, endless: EndlessAnimations): 
 
 /**
  * Brings every running finite animation to its end state (infinite ones, such as the live dot, never end; paused
- * ones, such as a hovered Undo toast's hairline, stand still). A route enter (#506) rises the page for 240 ms, so a
- * bounding box read right after navigation can be off by a sub-pixel amount; measure after this.
+ * ones, such as a hovered Undo toast's hairline, stand still). A route enter (#506) rises the page for --dur-base
+ * (200 ms), so a bounding box read right after navigation can be off by a sub-pixel amount; measure after this.
  */
 export async function settled(page: Page): Promise<void> {
   await finishAnimations(page, 'leave');

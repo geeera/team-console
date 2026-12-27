@@ -130,6 +130,8 @@ export default defineConfig(async () => {
             // and the Dockerfile do. auth.middleware.spec.ts overrides these per case.
             ENVIRONMENT: 'local',
             AUTH_MODE: 'local',
+            // Off in every environment (#1559); the specs of the stop need it on, and those of the switch set it themselves.
+            ACCOUNT_STOP_OFFERED: 'true',
             GITHUB_APP_ID: '123456',
             GITHUB_APP_PRIVATE_KEY: appKey.pem,
             TEST_GITHUB_APP_PUBLIC_JWK: appKey.publicJwk,

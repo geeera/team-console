@@ -254,6 +254,14 @@ describe('RunnerClient', () => {
     });
   });
 
+  it('claim: hands the repository on unjudged, and names none when an older console sent none (#1612)', async () => {
+    const body = { job: jobFixture(), jobToken: sentinels.jobToken, leaseSeconds: 300 };
+    const forged = { id: 0, fullName: '../x' };
+    const { client } = clientWith(() => json(200, { ...body, repository: forged }));
+    await expect(client.claim()).resolves.toMatchObject({ kind: 'job', repository: forged });
+    await expect(clientWith(() => json(200, body)).client.claim()).resolves.not.toHaveProperty('repository');
+  });
+
   it('claim: hands on a job of a kind this release does not know, so the launch refuses and finishes it (#1039)', async () => {
     const job = { ...jobFixture(), kind: 'deploy' };
     const { client } = clientWith(() => json(200, { job, jobToken: sentinels.jobToken, leaseSeconds: 300 }));

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { chmod, mkdir, readdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import {
+  isClaimRepository,
   isResolvedTeamConfig,
   type JobDto,
   type JobEventInput,
@@ -39,7 +40,13 @@ const CLAIM_FIXTURE = resolve(
 );
 
 interface ClaimFixture {
-  readonly response: { readonly body: { readonly job: JobDto; readonly teamConfig: ResolvedTeamConfigDto } };
+  readonly response: {
+    readonly body: {
+      readonly job: JobDto;
+      readonly teamConfig: ResolvedTeamConfigDto;
+      readonly repository: unknown;
+    };
+  };
 }
 
 const claim = JSON.parse(readFileSync(CLAIM_FIXTURE, 'utf8')) as ClaimFixture;
@@ -149,6 +156,7 @@ describe('runJob with the claim’s team configuration (#685)', () => {
 
   it('feeds a fixture the shared guard accepts', () => {
     expect(isResolvedTeamConfig(claim.response.body.teamConfig)).toBe(true);
+    expect(isClaimRepository(claim.response.body.repository)).toBe(true);
   });
 
   it('launches with the view’s model, turn limit and effort, as separate argv elements', async () => {

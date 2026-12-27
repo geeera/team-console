@@ -93,7 +93,9 @@ the owners' notice of that resume if the resume itself could not.
 | CI identity, job, runner | refused | refused | refused |
 
 The button shows only where `ACCOUNT_STOP_OFFERED` is `true`, and that is `false` in every environment until a reviewed
-change turns one on. The switch closes neither route, so a stopped account can always be resumed.
+change turns one on. While it is off the
+server refuses a new stop as well (409 `account-stop-off`, nothing is written). The resume does not look at the switch, so
+a stopped account can always be resumed.
 
 The PM chat gets no action for either. Every owner of the account gets a notice of both (`account.stop`, one per stop and
 per resume, under the account's cap of pushes an hour; past it the push waits for the digest, the notice does not). The audit row names the person, or
