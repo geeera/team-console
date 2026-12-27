@@ -6,12 +6,84 @@
 #   reap   SIGKILL every process of this user (C3 cross-job row (c)); exec'd, so it never kills this script
 #   scheduled  print each of crontab and at that this user may still use, and at-jobs when some of its wait: work
 #          left there outlives a reap
+#   wipe   delete this user's entries of the one directory named, a job's root (ADR 0014 section 1)
 #   sweep  delete this user's files left in the shared temp directories and print each path (C3 row (d))
+# wipe and sweep exit 1 when anything of this user's is left, and name it on stderr.
 set -eu
 # Group-readable so the runner (a member of the job group) can judge the clone; never readable by others.
 umask 027
 prefix=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)
 uid=$(/usr/bin/id -u)
+# This user's folder under /var/folders (macOS); set by sweep.
+per_user=
+
+# The topmost entries of this user under $1, each deleted whole: what others own inside goes with its directory.
+# The four directories the system keeps in $per_user stay, and only their contents go.
+delete_own() {
+  /usr/bin/find "$1" -xdev -mindepth 1 ! -path "$per_user/[0CTX]" -user "$uid" -prune \
+    -print -exec /bin/rm -rf {} + 2>/dev/null || :
+}
+
+# A job can lock its own files against rm (C14): a closed directory, an immutable flag, an ACL that denies even
+# stat, which chflags(1) and chmod(1) need. Only directories change mode, never a file: it may be a hard link.
+unlock_own() {
+  /usr/bin/find "$1" -xdev -mindepth 1 -type d -user "$uid" ! -perm -0700 -exec /bin/chmod u+rwx {} \; 2>/dev/null || :
+  [ "$(/usr/bin/uname)" = Darwin ] || return 0
+  # setattrlist(2) clears flags and ACL in one call, without a stat and without following a link.
+  /usr/bin/perl - "$1" 2>/dev/null <<'PERL' || :
+use strict;
+no warnings 'recursion';
+my ($setattrlist, $nofollow, $eacces) = (221, 1, 13);
+# struct attrlist: ATTR_CMN_FLAGS | ATTR_CMN_EXTENDED_SECURITY
+my $attributes = pack('S2 L5', 5, 0, 0x00040000 | 0x00400000, 0, 0, 0, 0);
+# flags 0; attrreference (offset 8, 44 bytes); kauth_filesec: magic, no owner or group, KAUTH_FILESEC_NOACL, 0
+my $values = pack('L l L L x32 l L', 0, 8, 44, 0x012cc16d, -1, 0);
+sub unlock_in {
+  my ($device) = @_;
+  opendir(my $handle, '.') or return;
+  my @names = map { "./$_" } grep { $_ ne '.' && $_ ne '..' } readdir $handle;
+  closedir $handle;
+  for my $name (@names) {
+    my @stat = lstat $name;
+    # An entry that refuses stat may be ours; the system lets only its owner unlock it.
+    if (@stat ? $stat[4] == $< : $! == $eacces) {
+      my $path = "$name";
+      syscall($setattrlist, $path, $attributes, $values, length $values, $nofollow);
+      @stat = lstat $name;
+    }
+    next unless @stat && -d _ && $stat[0] == $device;
+    chmod($stat[2] & 07777 | 0700, $name) if $stat[4] == $< && ($stat[2] & 0700) != 0700;
+    next unless chdir $name;
+    unlock_in($device);
+    chdir '..' or die "cannot leave $name\n";
+  }
+}
+chdir $ARGV[0] or exit 1;
+unlock_in((lstat '.')[0]);
+PERL
+}
+
+# A directory that only holds what the system protects from its owner too (macOS data vaults under
+# /var/folders/<..>/0, which refuse stat with EPERM) is not the job's doing and does not count as left.
+left_own() {
+  /usr/bin/find "$1" -xdev -mindepth 1 ! -path "$per_user/[0CTX]" -user "$uid" \
+    \( ! -type d -o -empty -o ! -perm -0700 \) -print 2>/dev/null || :
+}
+
+# Prints what it deleted. Unlocking is the second try: a usual job leaves nothing for it.
+remove_own() {
+  removed=$(delete_own "$1")
+  unlock_own "$1"
+  removed=$removed'
+'$(delete_own "$1")
+  printf '%s\n' "$removed" | /usr/bin/sort -u | /usr/bin/sed '/^$/d'
+  left=$(left_own "$1")
+  [ -z "$left" ] || {
+    printf 'job-exec: could not remove:\n%s\n' "$left" >&2
+    return 1
+  }
+}
+
 case "${1:-}" in
   run)
     # The release's own root-owned node (#634 PR 5); the runner image, which ships none in its prefix, uses PATH's.
@@ -39,21 +111,41 @@ case "${1:-}" in
       waiting=$(/usr/bin/find /usr/lib/cron/jobs/ -mindepth 1 -user "$uid")
       [ -z "$waiting" ] || echo at-jobs
     fi ;;
+  wipe)
+    root=${2:-}
+    case "$root" in
+      /*) ;;
+      *) echo 'usage: job-exec wipe <absolute path>' >&2; exit 2 ;;
+    esac
+    if [ ! -d "$root" ] || [ -L "$root" ]; then
+      echo "job-exec: $root is not a directory" >&2
+      exit 2
+    fi
+    remove_own "$root" >/dev/null ;;
   sweep)
-    # This user's Darwin per-user temp and cache dirs under /var/folders persist across jobs too (#600). They are
-    # confstr values, so getconf fails on Linux and the loop skips them there. `set --` drops any extra argument, so
-    # the caller never adds a path of its own.
+    # This user's own folder under /var/folders persists across jobs too (#600): the temp, cache and user directories
+    # getconf names (C, T, 0) and whatever a job made beside them. getconf fails on Linux, which has none. `set --`
+    # drops any extra argument, so the caller never adds a path of its own.
     set --
-    for name in DARWIN_USER_TEMP_DIR DARWIN_USER_CACHE_DIR; do
-      darwin_dir=$(/usr/bin/getconf "$name" 2>/dev/null) || continue
-      set -- "$@" "${darwin_dir%/}"
-    done
+    if temp=$(/usr/bin/getconf DARWIN_USER_TEMP_DIR 2>/dev/null); then
+      case "$temp" in
+        /var/folders/*/*/T/)
+          per_user=${temp%/T/}
+          set -- "$per_user" ;;
+        *) echo "job-exec: unexpected temp directory $temp" >&2; exit 1 ;;
+      esac
+    elif [ "$(/usr/bin/uname)" = Darwin ]; then
+      echo 'job-exec: getconf names no temp directory' >&2
+      exit 1
+    fi
+    status=0
     for dir in /tmp /private/tmp /private/var/tmp /var/tmp /Users/Shared /dev/shm "$@"; do
-      if [ -n "$dir" ] && [ -d "$dir" ] && [ ! -L "$dir" ]; then
-        /usr/bin/find "$dir" -xdev -mindepth 1 -user "$uid" -print -delete 2>/dev/null || :
+      if [ -d "$dir" ] && [ ! -L "$dir" ]; then
+        remove_own "$dir" || status=1
       fi
-    done ;;
+    done
+    exit "$status" ;;
   *)
-    echo 'usage: job-exec run|reap|scheduled|sweep' >&2
+    echo 'usage: job-exec run|reap|scheduled|wipe <root>|sweep' >&2
     exit 2 ;;
 esac

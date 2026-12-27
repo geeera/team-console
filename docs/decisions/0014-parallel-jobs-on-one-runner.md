@@ -115,7 +115,13 @@ for Linux (owner question 5).
   slot-owned entry is left; and only then deletes the rest (0700 first would lock the slot user out of its own
   pass). **Undeletable files:** `chflags uchg` or a deny-delete ACL makes `rm -rf` fail and `find -delete` hide it
   (**Verified** C14), which would quarantine slots one by one; the wipe and sweep first clear flags (`chflags -R
-  nouchg,noschg`) and ACLs (`chmod -RN`) as the slot user, and anything left is a failure. *Start-up recovery* runs
+  nouchg,noschg`) and ACLs (`chmod -RN`) as the slot user, and anything left is a failure. **As built (S1a):** both
+  commands `stat` a file first, so an ACL that denies `readattr` on an immutable file stops them (**Verified**);
+  `job-exec wipe <root>` and `sweep` clear both with one `setattrlist` call instead, through macOS's own
+  `/usr/bin/perl`; without it a locked file is a failure. `sweep` takes the whole per-user folder, since a job can
+  write beside `0`, `C` and `T`, and does not count what macOS refuses to its owner too (`com.apple.LaunchServices.dv`
+  under `0`, **Verified** present for `_tcjob`): counting it would stop every runner, and making one takes an Apple
+  entitlement (**Assumed**). *Start-up recovery* runs
   it for every installed slot before the first claim (sudo's children outlive the runner; launchd restarts it within
   30 s, **Verified** `templates.ts:108-110`); roots whose group is no slot's (a crash between `mkdir` and `chown`)
   and plugin or mirror copies of no known job are wiped **there only**.
