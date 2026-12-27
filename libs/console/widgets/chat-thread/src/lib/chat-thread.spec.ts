@@ -650,6 +650,20 @@ describe('ChatThread', () => {
       expect(watching()).toEqual(['0px 0px -90px 0px']);
     });
 
+    it('re-arms the cards’ tap guard when «Новый ответ» goes by itself and the band shrinks', async () => {
+      const { root, scrollUp, replyArrives, fixture } = await opened();
+      scrollUp();
+      await replyArrives();
+      const thread = fixture.debugElement.query(By.directive(ChatThread)).componentInstance as {
+        scrollEpoch: () => number;
+      };
+      const epoch = thread.scrollEpoch();
+      FakeIntersectionObserver.instances
+        .find((observer) => observer.observed.includes(rowOf(root, REPLY) as Element))
+        ?.reach();
+      expect(thread.scrollEpoch()).toBe(epoch + 1);
+    });
+
     it('says each change of the turn once, politely, and never the seconds; opening says nothing', async () => {
       const { root, store, settle, announced } = await opened({ wake: 'queued', pending: 1 });
       const region = root.querySelector('[data-testid="chat-announce"]');

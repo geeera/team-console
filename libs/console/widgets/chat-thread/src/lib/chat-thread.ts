@@ -663,6 +663,8 @@ export class ChatThread {
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
           this.forgetNewReply();
+          // The band shrinks without the button, so what lay under the finger may move: cards wait again before a tap.
+          this.scrollEpoch.update((epoch) => epoch + 1);
         }
       },
       { rootMargin: `0px 0px -${String(Math.max(0, Math.round(covered)))}px 0px` },
