@@ -146,7 +146,7 @@ pid past its first claim; the credential file is `_tcrunner`'s, 0600, and its le
 read), and every project the runner serves fits its kind; `claude`, `git` and `node` run as `_tcjob` (a `warn` names a
 tool another user owns, see S2 below); and the L3 checks 1–4 and 8: `_tcjob` has home `/var/empty` and shell
 `/usr/bin/false`, neither user is an admin, the home is 0710 with `credentials` and `logs` 0700 and no symlinks,
-`_tcjob` cannot list it, the managed settings are root's and unchanged, `_tcrunner` has exactly the one sudoers rule,
+`_tcjob` cannot list it, `_tcjob` may use neither `crontab` nor `at`, the managed settings are root's and unchanged, `_tcrunner` has exactly the one sudoers rule,
 and the release files are root's alone. L3 checks 5–7 need a running job: see the manual check at the end.
 
 An already enrolled Mac (the owner's «Mac»): `sudo … setup --only toolchain,credential,service,check`.
@@ -198,6 +198,11 @@ What `--yes` does. It writes only these paths (decision 11, threat model C11):
   it never sets a mode through a link (#598).
 - It writes `/Library/Application Support/ClaudeCode/managed-settings.json` as `root:wheel 0644`. All hooks are off,
   and the runner refuses to start a job when this file is not root-owned or has changed.
+- It adds `_tcjob` to `/usr/lib/cron/cron.deny` and `at.deny`, so that a job cannot leave work for later with `crontab`
+  or `at` (#1567); every other line stays. If `_tcjob` already has a crontab or an `at` job, the installer ends with an
+  error that names it and removes nothing; it also ends with one when a tool still accepts `_tcjob` (an allow list, or a
+  deny list that is missing). The runner asks both tools as `_tcjob` before every claim and starts no job unless both
+  refuse and no `at` job of `_tcjob` waits. A macOS update that puts the lists back is repaired by `install --yes`.
 - It writes `/etc/sudoers.d/team-console-runner` as `0440`, checked with `visudo -c` first. It holds one rule:
   `_tcrunner ALL=(_tcjob) NOPASSWD: <prefix>/bin/job-exec`.
 - It writes `/Library/LaunchDaemons/com.team-console.runner.plist`, which runs `run --loop` as `_tcrunner` with
@@ -930,6 +935,10 @@ the right step 3 for its version, each step one copyable block. The steps below 
   `GH_*`, `PT_GITHUB_API`, `PT_REPO`, `PT_NTFY_SERVER` and `PT_NTFY_TOPIC` (the job's tools must not be pointed at
   another endpoint or trust store by the runner's environment); remove them from `config.json`, or every job is refused.
   `PT_TEAM_APP_*` and `PT_REVIEW_APP_*` still pass.
+
+- **To the release that bars `crontab` and `at` for `_tcjob` (#1567): run `install --backend user --yes` after the
+  update** (`user` backend). Until then the runner starts no job and `logs/runner.log` names that command. This also
+  holds for `update.policy: auto`, which installs the release but does not run `install`.
 
 - **To the release with the runner's push (#1371): the LaunchDaemon's plist changed** (`user` backend). `ExitTimeOut` gives
   a stopped service 180 seconds to end its job and revoke a push token; without it launchd kills the runner sooner, and
