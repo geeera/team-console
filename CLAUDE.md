@@ -158,6 +158,11 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   that hands out a job, starts a run, takes a step or looks for stalled runs carries `accountNotStoppedSql`
   (`claim-admission.ts`); `account-stop-term.spec.ts` fails without it. A new job write takes the job's hold
   (`withJobTokenHold`) and gets a case in `account-stop.spec.ts`.
+  Console: `@console/entities/account-stop` (`AccountStopsStore`: which owned accounts are stopped, loaded lazily by the
+  eager shell; `AccountStopReader` polls one stop), `@console/features/stop-account` (`StopEverything`, `ResumeWork`: one
+  `Sheet.confirm` each), `@console/widgets/stop-panel`, `@console/pages/stop` (`/stop`). No answer (`no-answer`) is never
+  told as "not stopped", and a job counts as ended only when its computer said so. The confirm's lists, progress line and
+  next step after a failure are the kit's `ConfirmItem`, `ConfirmProgress` and `ConfirmFailureNext`.
 - Runner checks (#1059, migration 0049, `RunnerChecksRepo` the only reader and writer of `runner_checks`): a check is
   never a job. It is delivered in the claim handler before `jobs.claim`, only to a poll whose body declares the kind
   (`capabilities.checks` stored by `json_set` gates the enqueue alone), as exactly `{check: {id, kind,
