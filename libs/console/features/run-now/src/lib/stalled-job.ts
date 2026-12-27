@@ -61,8 +61,11 @@ let nextStalledId = 0;
             type="button"
             data-testid="stalled-job-again"
             [loading]="isPending()"
-            [off]="isPending()"
-            [attr.aria-describedby]="failureKey() === null ? null : failureId"
+            [off]="isPending() || offReason() !== null"
+            [attr.aria-disabled]="offReason() === null ? null : 'true'"
+            [attr.aria-describedby]="
+              offReason() !== null ? reasonId : failureKey() === null ? null : failureId
+            "
             (click)="runAgain(kind)"
           >
             {{ 'needsYou.stalledJob.again' | transloco }}
@@ -72,6 +75,11 @@ let nextStalledId = 0;
           'needsYou.stalledJob.open' | transloco
         }}</a>
       </div>
+      @if (offReason(); as reason) {
+        <p class="stalled-job__reason" data-testid="stalled-job-reason" [id]="reasonId">
+          {{ reason | transloco }}
+        </p>
+      }
       <p class="stalled-job__failure" role="status" data-testid="stalled-job-failure" [id]="failureId">
         @if (failureKey(); as key) {
           {{ key | transloco }}
@@ -92,6 +100,11 @@ let nextStalledId = 0;
       margin-top: var(--space-3);
     }
 
+    .stalled-job__reason {
+      margin: var(--space-2) 0 0;
+      font-size: var(--fs-sm);
+    }
+
     .stalled-job__failure {
       margin-top: var(--space-2);
       font-size: var(--fs-sm);
@@ -108,6 +121,8 @@ export class StalledJob {
   private readonly api = inject(JobsApi);
   private readonly transloco = inject(TranslocoService);
 
+  /** The i18n key of why nothing may start now (#1559); `null` when it may. */
+  readonly offReason = input<string | null>(null);
   readonly job = input.required<StalledJobInput>();
   /** A job of the kind was queued: the host says so and reads Needs you again. */
   readonly queued = output<RunNowKind>();
@@ -117,6 +132,7 @@ export class StalledJob {
   protected readonly titleId = `tc-stalled-job-${nextStalledId}`;
   protected readonly failureId = `tc-stalled-job-failure-${nextStalledId++}`;
   protected readonly boardQuery = BOARD_RUNS_QUERY;
+  protected readonly reasonId = `${this.failureId}-reason`;
   protected readonly isPending = signal(false);
   protected readonly failureKey = signal<string | null>(null);
   protected readonly againKind = computed(() => {
@@ -134,7 +150,7 @@ export class StalledJob {
   }
 
   protected async runAgain(kind: RunNowKind): Promise<void> {
-    if (this.isPending()) {
+    if (this.isPending() || this.offReason() !== null) {
       return;
     }
     this.isPending.set(true);

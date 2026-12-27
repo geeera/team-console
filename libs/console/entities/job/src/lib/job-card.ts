@@ -20,7 +20,7 @@ import { finishCostOf, type JobDto, type JobEventDto, type JobState } from '@sha
 import { JobEventTail } from './job-event-tail';
 import { JobHeldLine } from './job-held-line';
 import { heldOf } from './job-held.model';
-import { isActionsSetupFailure, JOB_STATE_ICONS, jobSummaryOf } from './job.model';
+import { isActionsSetupFailure, isCancelledByStop, JOB_STATE_ICONS, jobSummaryOf } from './job.model';
 
 const TONES: Readonly<Record<JobState, StatusCardTone & ChipTone>> = {
   queued: 'neutral',
@@ -116,6 +116,13 @@ let nextCardId = 0;
             <span class="job-card__cost" data-testid="job-cost">{{ usd }}</span>
           </div>
         }
+        @if (stoppedAt(); as at) {
+          <div tc-ledger-row [label]="'jobs.card.summary' | transloco">
+            <span data-testid="job-stopped">{{
+              'jobs.card.stopped' | transloco: { day: (at | localDay), time: (at | localTime) }
+            }}</span>
+          </div>
+        }
         @if (job().attempt > 1) {
           <div tc-ledger-row [label]="'jobs.card.attempt' | transloco">{{ job().attempt }}</div>
         }
@@ -200,15 +207,27 @@ export class JobCard {
   );
   protected readonly setupLinkShown = computed(() => isActionsSetupFailure(this.job()));
   protected readonly summary = computed(() => jobSummaryOf(this.job()));
+  /** When "Stop everything" cancelled the job (#1559); `null` for every other one. */
+  protected readonly stoppedAt = computed(() =>
+    isCancelledByStop(this.job()) ? this.job().finishedAt : null,
+  );
   protected readonly held = computed(() => heldOf(this.job()));
   /** A finished job's reported cost, in the language's money form; `null` hides the row. */
   protected readonly cost = computed(() => {
     const job = this.job();
     const metrics = job.result?.['metrics'];
-    if (!this.showsCost() || job.state !== 'finished' || typeof metrics !== 'object' || metrics === null) {
+    const isStopped = isCancelledByStop(job);
+    if (!this.showsCost() || (job.state !== 'finished' && !isStopped)) {
       return null;
     }
-    const usd = finishCostOf(metrics as Record<string, unknown>);
-    return usd === null ? null : localUsdOf(usd, this.transloco.getActiveLang());
+    const usd =
+      typeof metrics === 'object' && metrics !== null
+        ? finishCostOf(metrics as Record<string, unknown>)
+        : null;
+    if (usd !== null) {
+      return localUsdOf(usd, this.transloco.getActiveLang());
+    }
+    // It ran and was cut off before its computer said what it cost: unknown, never free.
+    return isStopped && job.startedAt !== null ? this.transloco.translate('jobs.card.costUnknown') : null;
   });
 }

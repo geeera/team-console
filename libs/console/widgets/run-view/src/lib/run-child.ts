@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { githubPullRequestUrlOf } from '@console/entities/gate';
 import {
   heldOf,
+  isCancelledByStop,
   JOB_STATE_ICONS,
   JobEventTail,
   JobHeldLine,
@@ -11,7 +12,7 @@ import {
 } from '@console/entities/job';
 import { elapsedMsOf, isLeaseLapsed, jobOutcomeTextOf } from '@console/entities/orchestration';
 import { RunnersStore } from '@console/entities/runner';
-import { TranslocoPipe } from '@console/shared/i18n';
+import { LocalDayPipe, LocalTimePipe, TranslocoPipe } from '@console/shared/i18n';
 import { LocalDurationPipe } from './duration';
 import { Chip, Icon, type ChipTone } from '@console/shared/ui';
 import type { JobEventDto, JobState, OrchestrationRunChildDto } from '@shared/contracts';
@@ -41,7 +42,9 @@ const TONES: Readonly<Record<JobState, ChipTone>> = {
     Icon,
     JobEventTail,
     JobHeldLine,
+    LocalDayPipe,
     LocalDurationPipe,
+    LocalTimePipe,
     RunSummary,
     RunWatchLine,
     TranslocoPipe,
@@ -109,6 +112,13 @@ const TONES: Readonly<Record<JobState, ChipTone>> = {
             [nowMs]="nowMs()"
             [limitsLink]="limitsLink"
           />
+        </p>
+      }
+      @if (stoppedAt(); as at) {
+        <p class="run-child__note" data-testid="run-child-stopped">
+          <tc-icon name="stop" size="sm" />{{
+            'jobs.card.stopped' | transloco: { day: (at | localDay), time: (at | localTime) }
+          }}
         </p>
       }
       @if (outcome(); as text) {
@@ -198,6 +208,10 @@ export class RunChild {
    */
   private readonly jobs = inject(JobsStore, { optional: true });
   private readonly runners = inject(RunnersStore);
+  /** When "Stop everything" cancelled the job (#1559). */
+  protected readonly stoppedAt = computed(() =>
+    isCancelledByStop(this.job()) ? this.job().finishedAt : null,
+  );
   protected readonly held = computed(() => heldOf(this.job()));
   protected readonly isOwner = computed(() => this.jobs?.canRunNow() ?? false);
   protected readonly limitsLink = LIMITS_PAGE_ROUTE;

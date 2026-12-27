@@ -5,6 +5,8 @@
 </p>
 } @case ('queued') {
 <p class="wake__line">{{ 'jobs.state.queued' | transloco }}</p>
+} @case ('account-stopped') {
+<p class="wake__line" data-testid="chat-answer-after-resume">{{ 'chat.stopped.answer' | transloco }}</p>
 } @case ('runner-offline') {
 <p class="wake__line">
   {{ 'jobs.availability.offlineLead' | transloco }} {{ 'jobs.availability.offlineOwner' | transloco }}

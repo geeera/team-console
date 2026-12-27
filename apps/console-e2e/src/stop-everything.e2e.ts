@@ -6,10 +6,11 @@ import {
   OUTSIDE_PROJECT,
   reportEnded,
   seedRunningWork,
+  STOP_PROJECT,
 } from './support/account-stop';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
-import { apiClient } from './support/stack';
+import { apiClient, type Stack } from './support/stack';
 
 /**
  * «Остановить всё» (#1559) on the real local stack at 1440 px and 390 px: the owner stops running work from the last
@@ -25,6 +26,16 @@ async function pressStop(page: Page, testInfo: TestInfo): Promise<void> {
     await page.getByTestId('sheet-stop').click();
   } else {
     await page.getByTestId('sidebar-stop').click();
+  }
+}
+
+async function stopThroughApi(stack: Stack): Promise<void> {
+  const api = await apiClient(stack);
+  try {
+    const stopped = await api.post(`/api/v1/accounts/${OWNER_ACCOUNT_ID}/stop`, { data: {} });
+    expect(stopped.status(), await stopped.text()).toBe(201);
+  } finally {
+    await api.dispose();
   }
 }
 
@@ -81,6 +92,34 @@ test('the owner stops everything, sees who answered, and resumes', async ({ page
   await expect(page.getByTestId('stop-resume')).toHaveCount(0);
 });
 
+test('while work is stopped every screen says so and nothing can be started', async ({
+  page,
+  stack,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  await seedRunningWork(stack, testInfo.workerIndex);
+  await stopThroughApi(stack);
+
+  await page.goto(`/p/${STOP_PROJECT}/board?tab=runs`);
+  const banner = page.getByTestId('stopped-banner');
+  await expect(banner).toContainText('Работа остановлена сегодня в');
+  const start = page.getByTestId('run-now-submit');
+  await expect(start).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByTestId('run-now-reason')).toContainText(ru('stop.off.owner'));
+  // The queued jobs wait for the resume, the cancelled ones say why they ended.
+  await expect(page.getByTestId('jobs-current')).toContainText(ru('jobs.hold.accountStopped'));
+  await expect(page.getByTestId('job-stopped').first()).toContainText('Отменено: работа остановлена');
+  await expectAccessible(page, 'board while stopped');
+
+  await page.goto(`/p/${STOP_PROJECT}/chat`);
+  await expect(banner).toBeVisible();
+  await expect(page.getByTestId('chat-stopped')).toContainText(ru('chat.stopped.note'));
+  await expectAccessible(page, 'chat while stopped');
+
+  await banner.getByRole('link').click();
+  await expect(page).toHaveURL(/\/stop$/);
+});
+
 test('without the switch there is no control, but stopped work still leads to its page', async ({
   page,
   stack,
@@ -101,13 +140,7 @@ test('without the switch there is no control, but stopped work still leads to it
   await openMenu();
   await expect(row).toHaveCount(0);
 
-  const api = await apiClient(stack);
-  try {
-    const stopped = await api.post(`/api/v1/accounts/${OWNER_ACCOUNT_ID}/stop`, { data: {} });
-    expect(stopped.status(), await stopped.text()).toBe(201);
-  } finally {
-    await api.dispose();
-  }
+  await stopThroughApi(stack);
 
   await openMenu();
   await expect(row).toContainText(ru('stop.entry.stopped'));

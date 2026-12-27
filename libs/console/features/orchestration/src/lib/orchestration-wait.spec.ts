@@ -17,7 +17,11 @@ const refused = (kind: OrchestrationFailureKind): Answer => ({ ok: false, failur
 
 @Component({
   imports: [OrchestrationWait],
-  template: `<tc-orchestration-wait [wait]="wait()" (resolved)="resolved = resolved + 1" />`,
+  template: `<tc-orchestration-wait
+    [wait]="wait()"
+    [offReason]="off()"
+    (resolved)="resolved = resolved + 1"
+  />`,
 })
 class Host {
   readonly wait = signal<OrchestrationWaitInput>({
@@ -25,6 +29,7 @@ class Host {
     reason: 'owner',
     steps: 3,
   });
+  readonly off = signal<string | null>(null);
   resolved = 0;
 }
 
@@ -130,5 +135,18 @@ describe('OrchestrationWait (#1035)', () => {
     expect(fixture.componentInstance.resolved).toBe(0);
     expect(text('orchestration-wait-failure')).not.toBe('');
     expect(button()?.getAttribute('aria-describedby')).toMatch(/^tc-orchestration-wait-failure-/);
+  });
+
+  it('off while the account’s work is stopped (#1559): says why and sends nothing', async () => {
+    const { fixture, api, root } = await setup();
+    fixture.componentInstance.off.set('stop.off.owner');
+    fixture.detectChanges();
+    const button = root.querySelector<HTMLButtonElement>('[data-testid="orchestration-continue"]');
+    expect(button?.getAttribute('aria-disabled')).toBe('true');
+    expect(
+      root.querySelector(`#${button?.getAttribute('aria-describedby') ?? 'none'}`)?.textContent,
+    ).toContain('Сначала возобновите её');
+    button?.click();
+    expect(api.continue).not.toHaveBeenCalled();
   });
 });

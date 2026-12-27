@@ -233,7 +233,9 @@
       {{ 'ui.error.retry' | transloco }}
     </button>
   </tc-state-block>
-  } @else {
+  } @else { @if (hasStopped()) { @defer (on immediate) {
+  <tc-stopped-banner [slug]="space()?.slug ?? null" />
+  } }
   <router-outlet />
   }
 </main>

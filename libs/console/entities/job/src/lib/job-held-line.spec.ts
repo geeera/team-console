@@ -25,6 +25,12 @@ const held = (overrides: Partial<JobHeldDto> = {}): JobHeldDto => ({
 
 describe('jobHeldLineOf', () => {
   it.each<[string, JobHeldDto, string, number | null]>([
+    [
+      'stopped work',
+      held({ reason: 'account-stopped', until: null, cap: null }),
+      'jobs.hold.accountStopped',
+      null,
+    ],
     ['a reset today', held(), 'jobs.hold.limitReset', null],
     ['a reset another day', held({ until: TOMORROW }), 'jobs.hold.limitResetDay', null],
     ['a reset not known', held({ until: null }), 'jobs.hold.limitUnknown', null],

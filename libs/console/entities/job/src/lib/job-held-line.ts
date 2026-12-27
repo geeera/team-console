@@ -24,7 +24,7 @@ import { jobHeldLineOf } from './job-held.model';
         {{ line().key | transloco }}
       }
     </span>
-    @if (isOwner() && limitsLink(); as link) {
+    @if (moreLink(); as link) {
       <a class="held__more" data-testid="job-held-more" [routerLink]="link">{{
         'jobs.hold.more' | transloco
       }}</a>
@@ -68,5 +68,9 @@ export class JobHeldLine {
   /** Router commands of the limits page; the caller knows the routes, an entity does not. */
   readonly limitsLink = input<readonly string[] | null>(null);
 
+  /** The limits explain every wait but a stop, which the banner on every screen explains. */
+  protected readonly moreLink = computed(() =>
+    this.isOwner() && this.held().reason !== 'account-stopped' ? this.limitsLink() : null,
+  );
   protected readonly line = computed(() => jobHeldLineOf(this.held(), this.runnerName(), this.nowMs()));
 }

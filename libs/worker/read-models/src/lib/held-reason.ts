@@ -11,6 +11,8 @@ import { effectiveRunnerCapOf, type JobHeldDto, type LimitCap } from '@shared/co
 export interface HeldJobFacts {
   readonly id: string;
   readonly needsLocal: boolean;
+  /** "Stop everything" (#1559) is on: it holds the job whatever else does, and only a resume lifts it. */
+  readonly isAccountStopped: boolean;
   /** Nothing outside the concurrency terms stops the claim (pause, budget, role off, archive): those have own lines. */
   readonly isAdmitted: boolean;
   readonly roleLive: number;
@@ -73,6 +75,9 @@ export function heldReasonsOf(
 }
 
 function heldReasonOf(job: HeldJobFacts, runners: readonly HeldRunnerFacts[]): JobHeldDto | null {
+  if (job.isAccountStopped) {
+    return { reason: 'account-stopped', until: null, cap: null, runnerId: null };
+  }
   if (!job.isAdmitted) {
     return null;
   }

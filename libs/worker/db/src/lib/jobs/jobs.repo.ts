@@ -131,6 +131,8 @@ export interface ClaimRequest {
 export interface HeldJobFactsRecord {
   readonly id: string;
   readonly needsLocal: boolean;
+  /** The account's work is stopped (#1559); then `isAdmitted` is false too. */
+  readonly isAccountStopped: boolean;
   /** Nothing outside the concurrency terms stops it: account, project, team pause, budget and role are all clear. */
   readonly isAdmitted: boolean;
   readonly roleLive: number;
@@ -940,6 +942,7 @@ export class JobsRepo {
            (a.suspended_at IS NULL AND ${accountNotStoppedSql('a.id')} AND p.archived_at IS NULL AND t.paused_at IS NULL
              AND ${budgetAdmittedSql('?3')})
              AS admitted,
+           NOT ${accountNotStoppedSql('a.id')} AS account_stopped,
            ${ROLE_ENABLED_SQL} AS role_enabled,
            ${roleLiveCountSql({ countDispatched: true })} AS role_live,
            ${roleMaxParallelSql('?4', '?5')} AS role_max,
@@ -956,6 +959,7 @@ export class JobsRepo {
         plan: string;
         entitlements: string;
         admitted: number;
+        account_stopped: number;
         role_enabled: number;
         role_live: number;
         role_max: number;
@@ -964,6 +968,7 @@ export class JobsRepo {
     return results.map((row) => ({
       id: row.id,
       needsLocal: row.needs_local === 1,
+      isAccountStopped: row.account_stopped === 1,
       isAdmitted: row.admitted === 1 && row.role_enabled === 1,
       roleLive: row.role_live,
       roleMaxParallel: row.role_max,

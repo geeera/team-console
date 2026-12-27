@@ -258,6 +258,10 @@
         "failed": "Could not find out what is in progress."
       },
       "offline": "Offline. Showing what loaded earlier."
+    },
+    "stopped": {
+      "note": "Work is stopped. The PM answers after you resume; your message is kept.",
+      "answer": "Answer after you resume"
     }
   },
   "notFound": {
@@ -3506,7 +3510,9 @@
       "events": "Job events",
       "noEvents": "The runner has sent no events yet.",
       "eventsFailed": "Could not refresh the events — showing the last ones received.",
-      "checkActionsSetup": "Check the GitHub Actions setup"
+      "checkActionsSetup": "Check the GitHub Actions setup",
+      "stopped": "Cancelled: work stopped {{day}} at {{time}}",
+      "costUnknown": "unknown"
     },
     "view": {
       "title": "Team jobs",
@@ -3622,7 +3628,8 @@
         "other": "Waiting for a slot on {{runner}}: up to {{n}} at once"
       },
       "slot": "Waiting for a free slot",
-      "more": "Details"
+      "more": "Details",
+      "accountStopped": "Waiting: work is stopped"
     }
   },
   "orchestration": {
@@ -4841,7 +4848,8 @@
       "fri": "Friday",
       "sat": "Saturday",
       "sun": "Sunday"
-    }
+    },
+    "stopped": "While work is stopped, scheduled runs are skipped."
   },
   "teamGraph": {
     "title": "Team",
@@ -6315,6 +6323,18 @@
       "offline": "You're offline: you can resume once the connection is back.",
       "open": "Resume work…",
       "openNamed": "Resume work in the \"{{account}}\" account…"
+    },
+    "off": {
+      "owner": "Work is stopped. Resume it first.",
+      "member": "The owner stopped work in this account.",
+      "run": "Work in the account is stopped. The current step was cancelled; the run continues after you resume."
+    },
+    "banner": {
+      "lead": "Work stopped {{when}}.",
+      "leadNamed": "{{name}}: work stopped {{when}}.",
+      "rest": "No new jobs start and schedules skip their runs.",
+      "more": "Details",
+      "member": "The account owner stopped all work {{when}}. No new tasks start. Your running jobs were cancelled."
     }
   }
 }
