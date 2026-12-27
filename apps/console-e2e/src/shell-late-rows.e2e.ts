@@ -34,6 +34,14 @@ async function hold(page: Page, path: string, status?: number): Promise<() => vo
 const link = (page: Page, href: string) =>
   page.getByRole('navigation', { name: ru('shell.nav') }).locator(`a[href="${href}"]`);
 
+/** The local stack's environment mark makes the brand's line a pixel taller; production has none. */
+async function settled(page: Page): Promise<void> {
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(
+    page.getByRole('navigation', { name: ru('shell.nav') }).locator('tc-environment-mark tc-chip'),
+  ).toBeVisible();
+}
+
 async function topsOf(page: Page): Promise<readonly number[]> {
   const tops: number[] = [];
   for (const href of ['/needs-you', '/decisions', '/overview', '/analytics', '/settings']) {
@@ -46,7 +54,7 @@ for (const late of ['needs-you', 'notices', 'accounts'] as const) {
   test(`an owner’s press is not lost when ${late} answers in the middle of it`, async ({ page }) => {
     const release = await hold(page, late);
     await page.goto('/overview');
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await settled(page);
     const before = await topsOf(page);
 
     await link(page, '/decisions').hover();
@@ -68,7 +76,7 @@ test('someone who owns no account loses no press either, and sees no gap from th
 }) => {
   const release = await hold(page, 'notices', 403);
   await page.goto('/overview');
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await settled(page);
   const before = await topsOf(page);
   await link(page, '/decisions').hover();
   await page.mouse.down();
@@ -79,16 +87,13 @@ test('someone who owns no account loses no press either, and sees no gap from th
   await page.mouse.up();
   await expect(page).toHaveURL(/\/decisions$/);
 
-  const rowsApart = async (): Promise<number> => {
-    const [, decisions = 0, overview = 0] = await topsOf(page);
-    return overview - decisions;
+  // One reading for both: the rows stand evenly, so nothing is kept between the first two.
+  const gap = async (): Promise<number> => {
+    const [needsYou = 0, decisions = 0, overview = 0] = await topsOf(page);
+    return Math.abs(decisions - needsYou - (overview - decisions));
   };
-  const gapAbove = async (): Promise<number> => {
-    const [needsYou = 0, decisions = 0] = await topsOf(page);
-    return decisions - needsYou;
-  };
-  await expect.poll(async () => (await gapAbove()) - (await rowsApart())).toBe(0);
+  await expect.poll(gap).toBeLessThanOrEqual(1);
   await page.reload();
-  await expect(link(page, '/decisions')).toBeVisible();
-  expect(await gapAbove()).toBe(await rowsApart());
+  await settled(page);
+  expect(await gap()).toBeLessThanOrEqual(1);
 });
