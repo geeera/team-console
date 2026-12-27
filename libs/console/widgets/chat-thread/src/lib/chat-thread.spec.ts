@@ -630,6 +630,30 @@ describe('ChatThread', () => {
       expect(announced()).toBe('Сообщение отправляется.');
     });
 
+    it('does not repeat the composer’s «sent» with «queued» after a send; a delay after it is said', async () => {
+      const { root, store, settle, announced } = await opened();
+      const field = root.querySelector('[data-testid="chat-field"]') as HTMLTextAreaElement;
+      field.value = 'Is the demo on Friday?';
+      field.dispatchEvent(new Event('input'));
+      (root.querySelector('[data-testid="chat-send"]') as HTMLButtonElement).click();
+      await settle();
+      http
+        .expectOne(CHAT)
+        .flush(
+          {
+            message: ownerMessageFixture({ id: REPLY }),
+            status: chatStatusFixture({ wake: 'queued', pending: 1 }),
+          },
+          { status: 201, statusText: 'Created' },
+        );
+      await settle();
+      expect(announced()).toBe('Сообщение отправляется.');
+
+      store.wake.set(chatStatusFixture({ wake: 'queued', pending: 1, runnerAvailability: 'offline' }));
+      await settle();
+      expect(announced()).toBe('Ответ задерживается. Причина написана под последним сообщением.');
+    });
+
     it('tells the next turn after an answer, though the last one also worked', async () => {
       const { store, settle, announced, replyArrives } = await opened({
         wake: 'running',
