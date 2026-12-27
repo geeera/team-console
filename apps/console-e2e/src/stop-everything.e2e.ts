@@ -148,3 +148,33 @@ test('without the switch there is no control, but stopped work still leads to it
   await expect(page).toHaveURL(/\/stop$/);
   await expect(page.getByRole('heading', { level: 1, name: ru('stop.page.stopped.title') })).toBeVisible();
 });
+
+test('the control’s arrival moves no other row, so a press under way is not lost', async ({
+  page,
+  stack,
+}, testInfo) => {
+  test.skip(isPhone(testInfo), 'the phone’s menu opens on a tap, over what has been read');
+  await seedRunningWork(stack, testInfo.workerIndex);
+  let release = (): void => undefined;
+  const isReleased = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    (url) => url.pathname === '/api/v1/accounts',
+    async (route) => {
+      await isReleased;
+      await route.continue();
+    },
+  );
+  await page.goto('/overview');
+  const settings = page.getByRole('link', { name: ru('shell.settings'), exact: true });
+  await expect(page.getByTestId('sidebar-limits')).toBeVisible();
+  await expect(page.getByTestId('sidebar-stop')).toHaveCount(0);
+
+  await settings.hover();
+  await page.mouse.down();
+  release();
+  await expect(page.getByTestId('sidebar-stop')).toBeVisible();
+  await page.mouse.up();
+  await expect(page).toHaveURL(/\/settings/);
+});
