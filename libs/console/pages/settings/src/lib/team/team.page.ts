@@ -4,6 +4,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ProjectsStore } from '@console/entities/project';
 import { GateSourceSwitch } from '@console/features/gate-source';
 import { ScheduleEditor } from '@console/features/schedule';
+import { ProjectStops } from '@console/features/stop-account';
 import { TeamConfigEditor } from '@console/features/team-config';
 import { TranslocoPipe } from '@console/shared/i18n';
 import { Icon } from '@console/shared/ui';
@@ -32,7 +33,7 @@ import { Icon } from '@console/shared/ui';
       <!-- #1423 S4a: two peers side by side once the frame holds two --grid-min-card columns. -->
       <div class="tc-grid">
         <!-- #1037: the scheduled start; its own draft and explicit save, outside the editor's save bar. -->
-        <tc-schedule-editor [slug]="slug()" />
+        <tc-schedule-editor [slug]="slug()" [isStopped]="stops.of(slug()) !== null" />
         <!-- #1106: an immediate, audited action of its own, outside the editor's draft and save bar. -->
         <tc-gate-source-switch [slug]="slug()" />
       </div>
@@ -48,6 +49,7 @@ import { Icon } from '@console/shared/ui';
 })
 export class TeamPage {
   private readonly projects = inject(ProjectsStore);
+  protected readonly stops = inject(ProjectStops);
   private readonly editor = viewChild(TeamConfigEditor);
   /** `#role-<role>` / `#gates` (the graph's «Настроить»): the editor scrolls to that row. */
   protected readonly fragment = toSignal(inject(ActivatedRoute).fragment, { initialValue: null });

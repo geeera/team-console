@@ -131,7 +131,10 @@
     <p id="chat-suggestions-off" class="thread__suggestionsOff" data-testid="chat-suggestions-off">
       {{ 'chat.suggest.off' | transloco }}
     </p>
-    } }
+    } } @if (store.wake()?.accountStopped) {
+    <!-- #1559: the composer stays on; what is written now is answered after the resume. -->
+    <p class="thread__notice" data-testid="chat-stopped">{{ 'chat.stopped.note' | transloco }}</p>
+    }
     <tc-send-message [slug]="slug()" [name]="name()" />
     }
   </div>

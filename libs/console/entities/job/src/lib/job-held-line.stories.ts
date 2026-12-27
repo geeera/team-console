@@ -69,3 +69,7 @@ export const TeamCap: Story = {
 export const PlanCap: Story = {
   args: { held: { reason: 'plan-cap', until: null, cap: 4, runnerId: null } },
 };
+/** #1559: all the account's work is stopped; the same line for every member, and no way to the limits. */
+export const AccountStopped: Story = {
+  args: { held: { reason: 'account-stopped', until: null, cap: null, runnerId: null } },
+};

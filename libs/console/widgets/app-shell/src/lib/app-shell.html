@@ -109,9 +109,10 @@
       <span tc-row-title>{{ 'shell.settings' | transloco }}</span>
     </tc-list-row>
   </tc-list>
-  @if (stop(); as stop) {
-  <!-- #1559: apart from the rest and in the same quiet tone; the danger tone is the confirmation's. -->
+  <!-- #1559: apart from the rest and in the same quiet tone; the danger tone is the confirmation's.
+       Its place is kept from the start: a row that arrived later would lift the rows above from under a press. -->
   <div class="shell__stop">
+    @if (stop(); as stop) {
     <tc-list plain>
       @if (stop.entry === 'stopped') {
       <tc-list-row
@@ -131,8 +132,8 @@
       </tc-list-row>
       }
     </tc-list>
+    }
   </div>
-  }
 </nav>
 } @else {
 <header tc-top-bar sticky fold class="shell__bar">
@@ -233,7 +234,9 @@
       {{ 'ui.error.retry' | transloco }}
     </button>
   </tc-state-block>
-  } @else {
+  } @else { @if (stoppedWork(); as stopped) { @defer (on immediate) {
+  <tc-stopped-banner [stops]="stopped" [slug]="space()?.slug ?? null" />
+  } }
   <router-outlet />
   }
 </main>

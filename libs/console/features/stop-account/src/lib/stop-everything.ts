@@ -132,6 +132,7 @@ export class StopEverything {
     if (read.value.stoppedAt !== null) {
       return 'stopped';
     }
+    // Any answer, an error too, means the press is over and the read above is final; without one it may still land.
     return pressed.failure === 'no-answer' ? 'unknown' : 'not-stopped';
   }
 

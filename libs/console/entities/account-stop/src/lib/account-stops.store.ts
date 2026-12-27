@@ -12,6 +12,12 @@ export type AccountStopEntry = 'stop' | 'stopped' | null;
 /** `failed`: the account's work goes on; `unknown`: nobody could say whether it does. */
 export type StopFailure = 'failed' | 'unknown';
 
+export interface AccountStopView {
+  readonly stoppedAt: string;
+  /** The reader owns the account and can resume it. */
+  readonly isOwner: boolean;
+}
+
 export type AccountStopsStatus = 'idle' | 'loading' | 'ready' | 'error';
 
 /**
@@ -36,6 +42,7 @@ export class AccountStopsStore {
   readonly stopFailures = signal<ReadonlyMap<string, StopFailure>>(new Map());
 
   readonly owned = computed(() => this.memberships().filter((account) => account.role === 'owner'));
+  readonly hasStopped = computed(() => this.memberships().some(isStopped));
   readonly entry = computed((): AccountStopEntry => {
     const owned = this.owned();
     if (owned.some((account) => isStopped(account))) {
@@ -50,6 +57,15 @@ export class AccountStopsStore {
         .flatMap(({ stoppedAt }) => (stoppedAt === null || stoppedAt === undefined ? [] : [stoppedAt]))
         .sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null,
   );
+
+  /** The stop of one account as this reader sees it; `null` while it works and for an account that is not theirs. */
+  stopOf(accountId: string | null | undefined): AccountStopView | null {
+    const account = this.memberships().find(({ id }) => id === accountId);
+    const stoppedAt = account?.stoppedAt ?? null;
+    return account === undefined || stoppedAt === null
+      ? null
+      : { stoppedAt, isOwner: account.role === 'owner' };
+  }
 
   /** Keeps the state current for the shell; returns the stop. */
   start(): () => void {

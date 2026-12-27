@@ -115,6 +115,7 @@ describe('chatTurnPhaseOf (#1644)', () => {
     ['no-answer', 'failed'],
     ['console-blocked', 'failed'],
     ['wake-failed', 'failed'],
+    ['account-stopped', 'waiting'],
     ['runner-offline', 'waiting'],
     ['runner-paused', 'waiting'],
     ['runner-none', 'waiting'],

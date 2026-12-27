@@ -1,6 +1,7 @@
 import { ApplicationInitStatus, Component, signal, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { AccountStopsStore } from '@console/entities/account-stop';
 import { ProjectCostApi } from '@console/entities/analytics';
 import { JobsStore } from '@console/entities/job';
 import {
@@ -15,6 +16,7 @@ import {
   runStepFixture,
   type OrchestrationResult,
 } from '@console/entities/orchestration';
+import { ProjectsStore } from '@console/entities/project';
 import { TeamStatusStore } from '@console/entities/team-run';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import {
@@ -26,6 +28,7 @@ import {
   type TeamView,
 } from '@console/shared/persisted-state';
 import type {
+  ProjectDto,
   JobEventDto,
   OrchestrationRunDto,
   OrchestrationRunHistoryDto,
@@ -657,5 +660,17 @@ describe('RunView «Схема · Шаги» (#1155)', () => {
     const view = await render({ reads: [], view: 'graph' });
     expect(view.has('run-loading')).toBe(false);
     expect(view.has('projected-graph')).toBe(true);
+  });
+
+  it('#1559: while the account’s work is stopped, says the run waits for the resume and not that a step runs', async () => {
+    const view = await render({ reads: [ok(orchestrationRunFixture())] });
+    expect(view.has('run-now')).toBe(true);
+    vi.spyOn(TestBed.inject(ProjectsStore), 'bySlug').mockReturnValue({ accountId: 'north' } as ProjectDto);
+    TestBed.inject(AccountStopsStore).memberships.set([
+      { id: 'north', slug: 'north', name: 'Север', role: 'owner', stoppedAt: '2026-12-25T11:05:00.000Z' },
+    ]);
+    await view.settle();
+    expect(view.text('run-stopped')).toContain('прогон продолжится после возобновления');
+    expect(view.has('run-now')).toBe(false);
   });
 });

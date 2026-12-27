@@ -16,7 +16,11 @@
   </span>
   }
 </p>
-} @else { @switch (view()) { @case ('none') {} @case ('runner-offline') {
+} @else { @switch (view()) { @case ('none') {} @case ('account-stopped') {
+<p class="wake__line m-swap" data-testid="chat-answer-after-resume">
+  {{ 'chat.stopped.answer' | transloco }}
+</p>
+} @case ('runner-offline') {
 <p class="wake__line m-swap">
   {{ 'jobs.availability.offlineLead' | transloco }} {{ 'jobs.availability.offlineOwner' | transloco }}
 </p>

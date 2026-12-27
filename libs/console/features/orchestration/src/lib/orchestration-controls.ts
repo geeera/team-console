@@ -6,6 +6,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
   untracked,
@@ -170,6 +171,8 @@ export class OrchestrationControls {
   readonly slug = input.required<string>();
   /** The jobs list's `runnerAvailability`: Start is held back for `none`, and says the step waits when away. */
   readonly availability = input<RunnerAvailability | null>(null);
+  /** The i18n key of why nothing may start now (#1559); Stop still ends the run for good. */
+  readonly offReason = input<string | null>(null);
   /**
    * The run view's header (#1036): the button, its reason and outcome only — the page says where the run stands and
    * has its own link back, so the title, the state line and the board line are left out.
@@ -179,17 +182,24 @@ export class OrchestrationControls {
   readonly startKey = input('orchestration.start');
   /** A command changed the project's jobs (a step queued, or the run's jobs cancelled). */
   readonly changed = output<OrchestrationDto>();
+  /** Refused because the account's work is stopped, which the caller did not know. */
+  readonly refusedByStop = output<void>();
 
   protected readonly titleId = `tc-orchestration-${nextControlsId}`;
   protected readonly reasonId = `tc-orchestration-reason-${nextControlsId++}`;
   protected readonly isPending = signal(false);
-  protected readonly outcome = signal<ControlsOutcome | null>(null);
+  /** Cleared when the reason changes: the reason then says the same, and after a resume it is no longer true. */
+  protected readonly outcome = linkedSignal<string | null, ControlsOutcome | null>({
+    source: this.offReason,
+    computation: () => null,
+  });
 
   protected readonly view = computed(() =>
     controlsViewOf({
       status: this.store.status(),
       run: this.store.run(),
       availability: this.availability(),
+      offReason: this.offReason(),
       isPending: this.isPending(),
     }),
   );
@@ -243,6 +253,9 @@ export class OrchestrationControls {
         return;
       }
       this.outcome.set(this.refusalOf(result.failure));
+      if (result.failure.kind === 'account-stopped') {
+        this.refusedByStop.emit();
+      }
       if (SETTLED.has(result.failure.kind)) {
         await this.store.refresh();
       }

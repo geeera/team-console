@@ -12,8 +12,9 @@
       </span>
       } @else if (isHeadline()) {
       <span class="run-view__chip" data-testid="run-chip">
-        <tc-live-dot [paused]="phase() === 'stalled' || pauseReasonKey() !== null" />{{ 'run.boardLine' |
-        transloco: { n: story.orchestration.steps, max: max } }}
+        <tc-live-dot
+          [paused]="phase() === 'stalled' || pauseReasonKey() !== null || offReason() !== null"
+        />{{ 'run.boardLine' | transloco: { n: story.orchestration.steps, max: max } }}
       </span>
       } } @if (startedAt(); as started) {
       <p class="run-view__since" data-testid="run-started">
@@ -58,6 +59,8 @@
           headless
           [slug]="slug()"
           [availability]="jobs.availability()"
+          [offReason]="offReason()"
+          (refusedByStop)="stops.refresh()"
           [startKey]="phase() === 'ended' ? 'run.last.again' : 'orchestration.start'"
           (changed)="onChanged()"
         />
@@ -96,7 +99,11 @@
       {{ 'ui.error.retry' | transloco }}
     </button>
   </tc-state-block>
-  } } @case ('ready') { @if (run(); as story) { @if (pauseReasonKey(); as reason) {
+  } } @case ('ready') { @if (run(); as story) { @if (offReason() !== null && isActive()) {
+  <div tc-callout tone="warning" data-testid="run-stopped">
+    <p><tc-icon name="stop" size="sm" /> {{ 'stop.off.run' | transloco }}</p>
+  </div>
+  } @if (pauseReasonKey(); as reason) {
   <div tc-callout tone="warning" data-testid="run-paused">
     <p>
       <tc-icon name="pause" size="sm" />
@@ -148,7 +155,7 @@
   </section>
   } @else if (waitInput(); as wait) {
   <!-- A run that waits for another reason is the Needs-you row itself, with Continue (#1035). -->
-  <tc-orchestration-wait role="alert" [wait]="wait" (resolved)="onChanged()" />
+  <tc-orchestration-wait role="alert" [wait]="wait" [offReason]="offReason()" (resolved)="onChanged()" />
   } } @if (phase() === 'stalled') {
   <div tc-callout tone="warning" role="alert" data-testid="run-stalled">
     <p><tc-icon name="alert" size="sm" />{{ 'run.stalled' | transloco }}</p>

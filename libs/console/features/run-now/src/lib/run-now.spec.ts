@@ -12,12 +12,20 @@ const JOBS = '/api/v1/projects/team-console/jobs';
 
 @Component({
   imports: [RunNow],
-  template: `<tc-run-now [slug]="slug()" [waiting]="waiting()" (enqueued)="queued.push($event)" />`,
+  template: `<tc-run-now
+    [slug]="slug()"
+    [waiting]="waiting()"
+    [offReason]="off()"
+    (refusedByStop)="refused = refused + 1"
+    (enqueued)="queued.push($event)"
+  />`,
 })
 class Host {
   readonly slug = signal('team-console');
   readonly waiting = signal<RunNowWait | null>(null);
+  readonly off = signal<string | null>(null);
   readonly queued: JobDto[] = [];
+  refused = 0;
 }
 
 describe('RunNow', () => {
@@ -157,5 +165,40 @@ describe('RunNow', () => {
     http.expectOne(JOBS).error(new ProgressEvent('error'), { status: 0 });
     await settle(fixture);
     expect(root.querySelector('[data-testid="run-now-error"]')?.textContent).toContain('Нет сети');
+  });
+
+  // #1559: "Stop everything".
+  it('off, stays focusable, says why and sends nothing', async () => {
+    const { fixture, root, submit, http } = setup();
+    fixture.componentInstance.off.set('stop.off.owner');
+    await settle(fixture);
+    expect(submit.disabled).toBe(false);
+    expect(submit.getAttribute('aria-disabled')).toBe('true');
+    const reason = root.querySelector(`#${submit.getAttribute('aria-describedby') ?? 'none'}`);
+    expect(reason?.textContent?.trim()).toContain('Работа остановлена. Сначала возобновите её.');
+    submit.click();
+    http.expectNone(JOBS);
+  });
+
+  it('refused because work is stopped, says so and tells the host', async () => {
+    const { fixture, root, submit, http } = setup();
+    submit.click();
+    http
+      .expectOne(JOBS)
+      .flush(
+        { type: problemTypeOf('account-stopped'), title: 'Conflict', status: 409 },
+        { status: 409, statusText: 'Conflict' },
+      );
+    await settle(fixture);
+    expect(root.querySelector('[data-testid="run-now-error"]')?.textContent).toContain('Работа остановлена');
+    expect(fixture.componentInstance.refused).toBe(1);
+
+    // The host has read the stop: the reason says the same, so the refusal goes, for good.
+    fixture.componentInstance.off.set('stop.off.owner');
+    await settle(fixture);
+    expect(root.querySelector('[data-testid="run-now-error"]')).toBeNull();
+    fixture.componentInstance.off.set(null);
+    await settle(fixture);
+    expect(root.querySelector('[data-testid="run-now-error"]')).toBeNull();
   });
 });

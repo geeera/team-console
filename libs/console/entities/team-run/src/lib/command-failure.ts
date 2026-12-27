@@ -42,6 +42,8 @@ export type CommandFailureKind =
   | 'bad-routine'
   | 'not-configured'
   | 'run-paused'
+  // #1559: all work of the account is stopped
+  | 'account-stopped'
   | 'service'
   | 'github'
   | 'github-rate-limited'
@@ -91,6 +93,7 @@ const BY_PROBLEM: Readonly<Record<string, CommandFailureKind>> = {
   'routine-paused': 'routine-paused',
   'routine-unavailable': 'service',
   'run-paused': 'run-paused',
+  'account-stopped': 'account-stopped',
   'run-log-missing': 'no-run-log',
   'run-log-incomplete': 'github',
   'pause-unreliable': 'pause-unreliable',

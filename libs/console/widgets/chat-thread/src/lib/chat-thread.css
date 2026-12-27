@@ -95,6 +95,10 @@
   color: var(--text-2);
 }
 
+.thread__composer > .thread__notice {
+  margin-block: var(--space-2);
+}
+
 /* #1644: a member has no composer; the band then holds «Новый ответ» alone. */
 .thread__composer--bare {
   padding-block-start: 0;
