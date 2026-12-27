@@ -50,14 +50,14 @@ export const Queued: Story = {};
 export const Working: Story = {
   args: {
     status: chatStatusFixture({ wake: 'running', pending: 1 }),
-    clock: { jobId: null, runningSince: Date.now() - 14_000, sawStart: true },
+    clock: { jobId: null, runningSince: Date.now() - 14_000, sawStart: true, seenAt: Date.now() },
   },
 };
 /** A turn already running when the page opened (a reload): the count is a lower bound and says so. */
 export const WorkingSinceReload: Story = {
   args: {
     status: chatStatusFixture({ wake: 'running', pending: 1 }),
-    clock: { jobId: null, runningSince: Date.now() - 74_000, sawStart: false },
+    clock: { jobId: null, runningSince: Date.now() - 74_000, sawStart: false, seenAt: Date.now() },
   },
 };
 /** The runner is offline (S3). */

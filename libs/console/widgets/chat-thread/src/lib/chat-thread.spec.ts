@@ -462,7 +462,7 @@ describe('ChatThread', () => {
       const thread = fixture.debugElement.query(By.directive(ChatThread)).componentInstance as {
         turnClock: () => unknown;
       };
-      expect(thread.turnClock()).toEqual({ jobId: null, runningSince: null, sawStart: true });
+      expect(thread.turnClock()).toMatchObject({ jobId: null, runningSince: null, sawStart: true });
     });
 
     it('notes every reply of one read, one followed by the owner’s row too; «Новый ответ» leads to the first', async () => {

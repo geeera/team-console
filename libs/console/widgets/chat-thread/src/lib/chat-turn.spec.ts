@@ -1,6 +1,7 @@
 import { chatStatusFixture } from '@console/entities/chat';
 import type { ChatStatusDto } from '@shared/contracts';
 import {
+  CHAT_TURN_READ_GAP_MS,
   CHAT_TURN_UNTOLD,
   chatElapsedOf,
   chatTurnPhaseOf,
@@ -22,11 +23,14 @@ const status = (wake: ChatStatusDto['wake'], jobId: string | null = JOB_A): Chat
 describe('nextChatTurnClock (#1644)', () => {
   it('starts counting when it sees the job it saw queued begin to run: the count is the turn’s own', () => {
     const queued = nextChatTurnClock(null, status('queued'), 1_000);
-    expect(queued).toEqual({ jobId: JOB_A, runningSince: null, sawStart: true });
+    expect(queued).toEqual({ jobId: JOB_A, runningSince: null, sawStart: true, seenAt: 1_000 });
     const running = nextChatTurnClock(queued, status('running'), 4_000);
-    expect(running).toEqual({ jobId: JOB_A, runningSince: 4_000, sawStart: true });
+    expect(running).toEqual({ jobId: JOB_A, runningSince: 4_000, sawStart: true, seenAt: 4_000 });
     // Later reads of the same running job keep the first sighting.
-    expect(nextChatTurnClock(running, status('running'), 9_000)).toBe(running);
+    expect(nextChatTurnClock(running, status('running'), 9_000)).toMatchObject({
+      runningSince: 4_000,
+      sawStart: true,
+    });
   });
 
   it('counts a turn already running on first sight from then, marked as a lower bound (a reload)', () => {
@@ -34,16 +38,40 @@ describe('nextChatTurnClock (#1644)', () => {
       jobId: JOB_A,
       runningSince: 5_000,
       sawStart: false,
+      seenAt: 5_000,
+    });
+  });
+
+  it('marks a run first seen after a gap in reading as a lower bound (a hidden tab)', () => {
+    const queued = nextChatTurnClock(null, status('queued'), 1_000);
+    const seenLate = nextChatTurnClock(queued, status('running'), 1_000 + CHAT_TURN_READ_GAP_MS + 1);
+    expect(seenLate).toMatchObject({ runningSince: 1_000 + CHAT_TURN_READ_GAP_MS + 1, sawStart: false });
+    // A wait read across the same gap missed nothing: the run after it is still the turn's own.
+    const stillQueued = nextChatTurnClock(queued, status('queued'), 1_000 + CHAT_TURN_READ_GAP_MS + 1);
+    expect(nextChatTurnClock(stillQueued, status('running'), 2_000 + CHAT_TURN_READ_GAP_MS)).toMatchObject({
+      sawStart: true,
+    });
+  });
+
+  it('counts afresh when the job goes back to the queue and runs again', () => {
+    const queued = nextChatTurnClock(null, status('queued'), 1_000);
+    const running = nextChatTurnClock(queued, status('running'), 2_000);
+    const requeued = nextChatTurnClock(running, status('queued'), 3_000);
+    expect(requeued).toMatchObject({ runningSince: null, sawStart: true });
+    expect(nextChatTurnClock(requeued, status('running'), 9_000)).toMatchObject({
+      runningSince: 9_000,
+      sawStart: true,
     });
   });
 
   it('starts over for another job, and keeps its clock while no status has been read', () => {
-    const first: ChatTurnClock = { jobId: JOB_A, runningSince: 1_000, sawStart: true };
+    const first: ChatTurnClock = { jobId: JOB_A, runningSince: 1_000, sawStart: true, seenAt: 1_000 };
     expect(nextChatTurnClock(first, null, 2_000)).toBe(first);
     expect(nextChatTurnClock(first, status('queued', JOB_B), 2_000)).toEqual({
       jobId: JOB_B,
       runningSince: null,
       sawStart: true,
+      seenAt: 2_000,
     });
   });
 });
@@ -53,6 +81,7 @@ describe('chatElapsedOf (#1644)', () => {
     jobId: JOB_A,
     runningSince,
     sawStart,
+    seenAt: 0,
   });
 
   it('words seconds under a minute, then minutes and seconds', () => {

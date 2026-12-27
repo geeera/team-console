@@ -1,11 +1,13 @@
+import { CHAT_LIVE_POLL_MS } from '@console/entities/chat';
 import type { ChatStatusDto } from '@shared/contracts';
 import type { ChatWakeView } from './chat-wake-line';
 
 /**
  * How long the PM has been on the owner's message (#1644, design 1618 §Motion: «the seconds count»). The status carries
- * no start time, so the clock starts when this client first sees the turn `running`. `sawStart` says whether it also
- * saw the same job before it ran (queued, from a send here): only then is the count the turn's own; a turn already
- * running when the page opened (a reload, a return to the chat) counts from the open and is worded «at least».
+ * no start time, so the clock starts when this client first sees the turn `running`. `sawStart` says whether the count
+ * is the turn's own: this client saw the same job waiting, read by read, until it ran. A turn already running when the
+ * page opened (a reload, a return to the chat), or first seen running after a gap in reading (a hidden tab), counts
+ * from that sight and is worded «at least».
  */
 export interface ChatTurnClock {
   /** The status's job; `null` when the status names none. */
@@ -13,7 +15,12 @@ export interface ChatTurnClock {
   /** `Date.now()` when this client first saw the job running; `null` while it has not run yet. */
   readonly runningSince: number | null;
   readonly sawStart: boolean;
+  /** `Date.now()` of the read this clock last took in. */
+  readonly seenAt: number;
 }
+
+/** Reads further apart than this missed one at least: a turn that started between them started unseen. */
+export const CHAT_TURN_READ_GAP_MS = 2 * CHAT_LIVE_POLL_MS;
 
 export function nextChatTurnClock(
   previous: ChatTurnClock | null,
@@ -26,12 +33,17 @@ export function nextChatTurnClock(
   const jobId = status.job?.id ?? null;
   const isRunning = status.wake === 'running';
   if (previous === null || previous.jobId !== jobId) {
-    return { jobId, runningSince: isRunning ? now : null, sawStart: !isRunning };
+    return { jobId, runningSince: isRunning ? now : null, sawStart: !isRunning, seenAt: now };
   }
+  const isSeamless = now - previous.seenAt <= CHAT_TURN_READ_GAP_MS;
   if (isRunning && previous.runningSince === null) {
-    return { ...previous, runningSince: now };
+    return { jobId, runningSince: now, sawStart: previous.sawStart && isSeamless, seenAt: now };
   }
-  return previous;
+  if (!isRunning && previous.runningSince !== null) {
+    // Back in the queue: the next run counts afresh, and this client sees it wait.
+    return { jobId, runningSince: null, sawStart: true, seenAt: now };
+  }
+  return { ...previous, seenAt: now };
 }
 
 /** The count as words: which key, with what numbers, and whether it is a lower bound. */

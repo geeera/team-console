@@ -197,7 +197,7 @@ describe('ChatWakeLine', () => {
       vi.useFakeTimers({ now: 1_000_000 });
       const { root, host, detect } = render((h) => {
         h.status.set(chatStatusFixture({ wake: 'running', pending: 1 }));
-        h.clock.set({ jobId: 'j', runningSince: 1_000_000, sawStart: true });
+        h.clock.set({ jobId: 'j', runningSince: 1_000_000, sawStart: true, seenAt: 0 });
       });
       const elapsed = (): string =>
         root.querySelector('[data-testid="chat-elapsed"]')?.textContent?.trim() ?? '';
@@ -223,7 +223,7 @@ describe('ChatWakeLine', () => {
       vi.useFakeTimers({ now: 2_000_000 });
       const { root } = render((h) => {
         h.status.set(chatStatusFixture({ wake: 'running', pending: 1 }));
-        h.clock.set({ jobId: 'j', runningSince: 1_993_000, sawStart: false });
+        h.clock.set({ jobId: 'j', runningSince: 1_993_000, sawStart: false, seenAt: 0 });
       });
       const elapsed = root.querySelector('[data-testid="chat-elapsed"]');
       expect(elapsed?.textContent?.trim()).toBe('не меньше 7 с');
@@ -234,7 +234,7 @@ describe('ChatWakeLine', () => {
       const { root, host, detect } = render((h) =>
         h.status.set(chatStatusFixture({ wake: 'queued', pending: 1 })),
       );
-      host.clock.set({ jobId: 'j', runningSince: null, sawStart: true });
+      host.clock.set({ jobId: 'j', runningSince: null, sawStart: true, seenAt: 0 });
       detect();
       expect(root.querySelector('[data-testid="chat-elapsed"]')).toBeNull();
       host.status.set(chatStatusFixture({ wake: 'running', pending: 1 }));
