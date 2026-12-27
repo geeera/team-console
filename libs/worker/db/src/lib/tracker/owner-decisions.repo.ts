@@ -1,4 +1,5 @@
 import type { DecidedQuestion, DecisionCommand, DecisionVia, OwnerCategory } from '@shared/contracts';
+import { isConstraintError } from './constraint-error';
 import type { TrackerActor } from './item-events.repo';
 
 export interface DecisionRecord {
@@ -18,6 +19,8 @@ export interface DecisionRecord {
   readonly revision: string | null;
   /** The item's strictest owner category when the choices were recorded. */
   readonly category: OwnerCategory | null;
+  /** The owner message behind a decision confirmed on a chat card (#1553 slice 4, migration 0082), else `null`. */
+  readonly chatMessageId: string | null;
 }
 
 /** A decision of the project-wide feed (#445), with the number of its item. */
@@ -53,7 +56,27 @@ export interface NewDecision {
     readonly revision: string;
     readonly category: OwnerCategory | null;
   };
+  /**
+   * What the item must still be inside the write (#1553 slice 4): its version (after the batch's own effect) and its
+   * newest decision as judged, so a decision without an effect of its own is judged on the item it lands on too.
+   */
+  readonly expects?: {
+    readonly itemVersion: number;
+    readonly newestDecisionId: number | null;
+  };
 }
+
+/**
+ * Whether a failed batch is a decision whose `expects` no longer held: the item moved or was decided since it was
+ * judged. Nothing was written.
+ */
+export function isDecisionOvertaken(error: unknown): boolean {
+  return isConstraintError(error, 'NOT NULL constraint failed: owner_decisions.command');
+}
+
+/** The owner message of the chat card that made the decision `decisionId` names (0082's unique index serves it). */
+export const chatMessageOfDecisionSql = (decisionId: string): string =>
+  `(SELECT a.authorised_by_message_id FROM chat_actions a WHERE a.decision_id = ${decisionId})`;
 
 interface DecisionRow {
   id: number;
@@ -69,11 +92,18 @@ interface DecisionRow {
   revision: string | null;
   questions: string | null;
   category: OwnerCategory | null;
+  chat_message_id: string | null;
 }
 
 const COLUMNS =
   'id, item_id, ask_id, command, text, decided_at, via, idempotency_key, reverses_comment_id, source_url, ' +
   'revision, questions, category';
+
+/** The columns as every read takes them, of `owner_decisions d`. */
+const READ_COLUMNS =
+  COLUMNS.split(', ')
+    .map((column) => `d.${column}`)
+    .join(', ') + `, ${chatMessageOfDecisionSql('d.id')} AS chat_message_id`;
 
 /** A question as the row stores it: `n` for `number`, the key the 0065 trigger checks. */
 interface StoredQuestion {
@@ -161,6 +191,7 @@ const toRecord = (row: DecisionRow): DecisionRecord => ({
   questions: questionsOf(row.questions),
   revision: row.revision,
   category: row.category,
+  chatMessageId: row.chat_message_id,
 });
 
 // The decision this batch inserted: the batch is one transaction and D1 runs one at a time, so it is the newest on
@@ -177,7 +208,7 @@ export class OwnerDecisionsRepo {
 
   async find(itemId: number, id: number): Promise<DecisionRecord | null> {
     const row = await this.db
-      .prepare(`SELECT ${COLUMNS} FROM owner_decisions WHERE item_id = ?1 AND id = ?2`)
+      .prepare(`SELECT ${READ_COLUMNS} FROM owner_decisions d WHERE item_id = ?1 AND id = ?2`)
       .bind(itemId, id)
       .first<DecisionRow>();
     return row === null ? null : toRecord(row);
@@ -186,17 +217,26 @@ export class OwnerDecisionsRepo {
   /** The decision a route wrote under the client's `Idempotency-Key` (unique per environment). */
   async findByKey(itemId: number, idempotencyKey: string): Promise<DecisionRecord | null> {
     const row = await this.db
-      .prepare(`SELECT ${COLUMNS} FROM owner_decisions WHERE item_id = ?1 AND idempotency_key = ?2`)
+      .prepare(`SELECT ${READ_COLUMNS} FROM owner_decisions d WHERE item_id = ?1 AND idempotency_key = ?2`)
       .bind(itemId, idempotencyKey)
       .first<DecisionRow>();
     return row === null ? null : toRecord(row);
+  }
+
+  /** The id of the item's newest decision, imported history included; `null` before the first. */
+  async newestIdOf(slug: string, itemId: number): Promise<number | null> {
+    const row = await this.db
+      .prepare('SELECT MAX(id) AS id FROM owner_decisions WHERE project_slug = ?1 AND item_id = ?2')
+      .bind(slug, itemId)
+      .first<{ id: number | null }>();
+    return row?.id ?? null;
   }
 
   /** The decision on the item bound to `revision` (#1323; at most one, a UNIQUE index), or `null`. */
   async findByRevision(itemId: number, revision: string): Promise<DecisionRecord | null> {
     const row = await this.db
       .prepare(
-        `SELECT ${COLUMNS} FROM owner_decisions WHERE item_id = ?1 AND revision = ?2 ORDER BY id LIMIT 1`,
+        `SELECT ${READ_COLUMNS} FROM owner_decisions d WHERE item_id = ?1 AND revision = ?2 ORDER BY id LIMIT 1`,
       )
       .bind(itemId, revision)
       .first<DecisionRow>();
@@ -206,7 +246,9 @@ export class OwnerDecisionsRepo {
   /** Oldest first, after the decision id `after` (the cursor), at most `limit`; imported history included. */
   async list(itemId: number, after: number, limit: number): Promise<DecisionRecord[]> {
     const { results } = await this.db
-      .prepare(`SELECT ${COLUMNS} FROM owner_decisions WHERE item_id = ?1 AND id > ?2 ORDER BY id LIMIT ?3`)
+      .prepare(
+        `SELECT ${READ_COLUMNS} FROM owner_decisions d WHERE item_id = ?1 AND id > ?2 ORDER BY id LIMIT ?3`,
+      )
       .bind(itemId, after, limit)
       .all<DecisionRow>();
     return results.map(toRecord);
@@ -223,12 +265,9 @@ export class OwnerDecisionsRepo {
     after: number,
     limit: number,
   ): Promise<ProjectDecisionRecord[]> {
-    const columns = COLUMNS.split(', ')
-      .map((column) => `d.${column}`)
-      .join(', ');
     const { results } = await this.db
       .prepare(
-        `SELECT ${columns}, i.number AS item_number FROM owner_decisions d JOIN items i ON i.id = d.item_id
+        `SELECT ${READ_COLUMNS}, i.number AS item_number FROM owner_decisions d JOIN items i ON i.id = d.item_id
          WHERE d.project_slug = ?1 AND d.id > ?2
            AND (?3 IS NULL OR julianday(d.decided_at) >= julianday(?3))
            AND (?4 IS NULL OR d.command = ?4)
@@ -243,7 +282,8 @@ export class OwnerDecisionsRepo {
    * The decision, the answer of its ask, the reversal of its comment, the `decided` event (`{ decisionId, command,
    * askId }`) and the `answered` event (`{ askId, decisionId }`). The ask and comment updates carry no "still open"
    * filter on purpose: an ask answered or withdrawn since it was read, or a comment already reversed, makes a
-   * trigger (or a CHECK) fail the whole batch, so a decision never lands without its effects.
+   * trigger (or a CHECK) fail the whole batch, so a decision never lands without its effects. `expects` that no longer
+   * holds turns the command NULL, which the table refuses (`isDecisionOvertaken`).
    */
   createStatements(
     slug: string,
@@ -258,7 +298,12 @@ export class OwnerDecisionsRepo {
         .prepare(
           `INSERT INTO owner_decisions (project_slug, item_id, ask_id, command, text, decided_at, via,
              idempotency_key, reverses_comment_id, source_url, revision, questions, category)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, NULL, ?10, ?11, ?12)`,
+           SELECT ?1, ?2, ?3,
+             CASE WHEN ?13 IS NULL OR (
+               (SELECT version FROM items WHERE id = ?2) = ?13
+               AND (SELECT MAX(id) FROM owner_decisions WHERE project_slug = ?1 AND item_id = ?2) IS ?14
+             ) THEN ?4 ELSE NULL END,
+             ?5, ?6, ?7, ?8, ?9, NULL, ?10, ?11, ?12`,
         )
         .bind(
           slug,
@@ -273,6 +318,8 @@ export class OwnerDecisionsRepo {
           decision.choices?.revision ?? null,
           questions === null ? null : storedQuestionsOf(questions),
           decision.choices?.category ?? null,
+          decision.expects?.itemVersion ?? null,
+          decision.expects?.newestDecisionId ?? null,
         ),
     ];
     if (decision.askId !== null) {

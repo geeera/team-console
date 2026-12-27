@@ -1,6 +1,22 @@
 import { ITEM_BLOCKED_BY_MAX } from '@shared/contracts';
 import { itemEventStatement, type TrackerActor } from './item-events.repo';
 
+/**
+ * The item's links in both directions as one canonical JSON text, for a write that must see them unchanged (#1553
+ * slice 4): its parent and blockers, its children and the items it blocks. The second half names the project and the
+ * kinds so that it seeks `item_links_target`.
+ */
+export const itemLinksTextSql = (itemId: string): string =>
+  `(SELECT json_group_array(link) FROM (
+     SELECT link FROM (
+       SELECT kind || '>' || target_id AS link FROM item_links WHERE item_id = ${itemId}
+       UNION ALL
+       SELECT kind || '<' || item_id AS link FROM item_links
+       WHERE project_slug = (SELECT project_slug FROM items WHERE id = ${itemId})
+         AND kind IN ('parent', 'blocked-by') AND target_id = ${itemId}
+     ) ORDER BY link
+   ))`;
+
 /** How far a cycle check walks: deeper chains than this are refused as if they looped. */
 export const ITEM_LINK_DEPTH_MAX = 50;
 

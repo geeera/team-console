@@ -4,6 +4,7 @@ import {
   CHAT_SENDS_PER_HOUR,
   CHAT_SENDS_PER_MINUTE,
   chatCommandOf,
+  chatDecisionWordOf,
   checkChatSendInput,
   checkChatWriteInput,
   type ChatActionDto,
@@ -325,6 +326,8 @@ async function sendMessage(c: Context, github: ApiGitHub): Promise<Response> {
   if (command !== null) {
     return sendCommand(c, github, command, message, audit);
   }
+  // A decision word that names no card decides nothing (#1553 slice 4): the PM gets the message and answers with a card.
+  const decisionWord = attachments.length === 0 ? chatDecisionWordOf(input.value.body) : null;
   const links = new AttachmentsRepo(c.env.DB).linkStatements(
     row.slug,
     attachments,
@@ -375,6 +378,9 @@ async function sendMessage(c: Context, github: ApiGitHub): Promise<Response> {
     {
       message: dtoOf(outcome.message, undefined, files),
       status: await readChatStatus(c.env.DB, row, new Date()),
+      ...(decisionWord === null
+        ? {}
+        : { commandRefused: { kind: decisionWord.kind, reason: 'decision-needs-card' as const } }),
     } satisfies ChatSendDto,
     201,
   );

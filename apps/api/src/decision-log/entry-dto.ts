@@ -41,7 +41,9 @@ export function decisionLogEntryDtoOf(
     },
     decidedAt: record.decidedAt,
     via: record.via,
-    channel: record.channel,
+    // The stored channel of a tracker decision is empty; a decision given on a chat card says so (#1553 slice 4).
+    channel: record.chatMessageId === null ? record.channel : 'chat',
+    ...(record.chatMessageId === null ? {} : { chatMessageId: record.chatMessageId }),
     imported: record.via === 'import',
     sourceUrl: record.commentUrl,
     supersededBy: refsOf(links, record.id, 'superseded-by'),

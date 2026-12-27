@@ -46,6 +46,11 @@ export class ChatMessageRow {
    * in the console's own words keyed by the reason.
    */
   readonly commandRefused = input<ChatCommandRefusedDto | null>(null);
+  /** A decision word alone (#1553 slice 4) has no line yet: the PM's reply with the card is the answer to it. */
+  protected readonly shownRefusal = computed(() => {
+    const refused = this.commandRefused();
+    return refused?.reason === 'decision-needs-card' ? null : refused;
+  });
   /** The owner tapped «Повторить» on a message that did not arrive. */
   readonly retry = output<void>();
   /** A PM reply's prose is on screen (the renderer is lazy): the thread places a long newest reply once it knows its height. */
