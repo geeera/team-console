@@ -32,7 +32,9 @@ interface GitHubWorld {
   readonly headRepository?: string;
   readonly missing?: boolean;
   readonly files?: readonly string[];
+  /** `project.yml` of the base branch alone: a read of the head finds none. */
   readonly projectYml?: string;
+  readonly headRef?: string;
   readonly runs?: readonly {
     readonly name: string;
     readonly status: string;
@@ -64,7 +66,7 @@ function gitHubOf(
         state: world.state ?? 'open',
         draft: false,
         head: {
-          ref: 'feature/x',
+          ref: world.headRef ?? 'feature/x',
           sha: world.headSha ?? VERDICT_HEAD,
           repo: { id: 1, full_name: world.headRepository ?? repo },
         },
@@ -89,7 +91,11 @@ function gitHubOf(
         })),
       );
     }
-    if (path.includes('/contents/') && world.projectYml !== undefined) {
+    if (
+      path.includes('/contents/') &&
+      world.projectYml !== undefined &&
+      call.url.searchParams.get('ref') === 'dev'
+    ) {
       return json(200, {
         type: 'file',
         encoding: 'base64',
@@ -230,6 +236,14 @@ describe('GET …/prs/:number/review-input', () => {
     expect(input.body).not.toContain('Only for you');
     // The page shows the owner the first section alone, so a second one is the reviewer's to see.
     expect(input.body).toContain('Not shown to you.');
+  });
+
+  it('cleans the branch name and its earlier verdicts like the rest', async () => {
+    const world = await seedReviewWorld({ role: 'qa' });
+    await seedVerdicts(world, 'qa', [`Saw ${GITHUB_TOKEN}`]);
+    const input = await inputOf(world, { headRef: 'feature/\u202Ex' });
+    expect(input.branch).toBe('feature/x');
+    expect(input.previous_verdicts[0]?.body).toMatch(/^Saw \[redacted:/);
   });
 
   it('cuts a long body and says so; an empty one is empty', async () => {
