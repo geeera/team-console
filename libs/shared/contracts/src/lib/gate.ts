@@ -37,7 +37,7 @@ export type GateVerdictRole = 'QA' | 'REVIEW' | 'SECURITY';
 
 export interface GateVerdictDto {
   readonly verdict: 'APPROVED' | 'CHANGES REQUESTED';
-  /** Given on the pull request's current head. */
+  /** Given for the pull request's current head and base; "changes requested" counts on the head whatever the base. */
   readonly current: boolean;
   readonly at: string | null;
 }

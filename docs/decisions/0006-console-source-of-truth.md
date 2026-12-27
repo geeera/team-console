@@ -370,6 +370,10 @@ Amendment (#1567, migration `0080_verdict_base_once_per_job`):
   request; the run ends its step and names the pull request for the owner. A new head or base starts afresh, a cancelled
   review counts as no try, and the owner's own request (`POST …/prs/:number/reviews`) is never refused as a repeat.
   Only verdicts the console recorded count as given: one posted on GitHub leaves the limit of tries as the bound.
+- **Changes requested stays in force on its commit** (#1567, owner decision 2026-12-27). Only a new commit or a later
+  verdict of a review the owner asked for lifts it. Until then the gate answers it for the role, whatever newer verdict a
+  run's review gave and whatever the base branch is, and a run's request for that role is `review-repeated`. An approval
+  still counts for its head and base only.
 
 ## Runner and job queue
 
