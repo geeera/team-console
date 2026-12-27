@@ -30,6 +30,9 @@ interface PushCopy {
   readonly accountStoppedTitle: string;
   readonly accountResumedTitle: string;
   readonly accountStopBody: string;
+  /** #1612: a runner refused the project's repository. */
+  readonly repositoryRefusedTitle: string;
+  readonly repositoryRefusedBody: (project: string) => string;
   /**
    * The digest of notices pushed as none under the spam cap (#793, security pass; decision 6a). Neutral about the kind
    * (owner, 2026-11-30, on #1085): one digest may hold notices about runners and about a stop (#1559) alike.
@@ -73,6 +76,8 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
     accountStoppedTitle: 'Вся работа остановлена',
     accountResumedTitle: 'Работа возобновлена',
     accountStopBody: 'Подробности в консоли.',
+    repositoryRefusedTitle: 'Раннер не принял репозиторий проекта',
+    repositoryRefusedBody: (project) => `Проект «${project}»: подробности в консоли.`,
     noticeDigestTitle: (count) =>
       `${String(count)} ${pluralOf('ru', count, {
         one: 'уведомление',
@@ -99,6 +104,8 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
     accountStoppedTitle: 'All work is stopped',
     accountResumedTitle: 'Work is resumed',
     accountStopBody: 'Details in the console.',
+    repositoryRefusedTitle: 'A runner refused a project’s repository',
+    repositoryRefusedBody: (project) => `Project “${project}”: details in the console.`,
     noticeDigestTitle: (count) =>
       `${String(count)} ${pluralOf('en', count, { one: 'notice', other: 'notices' })}`,
     noticeDigestBody: 'Details in the console.',
@@ -120,6 +127,8 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
     accountStoppedTitle: 'Усю роботу зупинено',
     accountResumedTitle: 'Роботу відновлено',
     accountStopBody: 'Подробиці в консолі.',
+    repositoryRefusedTitle: 'Раннер не прийняв репозиторій проєкту',
+    repositoryRefusedBody: (project) => `Проєкт «${project}»: подробиці в консолі.`,
     noticeDigestTitle: (count) =>
       `${String(count)} ${pluralOf('uk', count, {
         one: 'сповіщення',
@@ -146,6 +155,8 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
     accountStoppedTitle: 'Die gesamte Arbeit ist gestoppt',
     accountResumedTitle: 'Die Arbeit läuft wieder',
     accountStopBody: 'Details in der Konsole.',
+    repositoryRefusedTitle: 'Ein Runner hat das Repository eines Projekts abgelehnt',
+    repositoryRefusedBody: (project) => `Projekt „${project}“: Details in der Konsole.`,
     noticeDigestTitle: (count) =>
       `${String(count)} ${pluralOf('de', count, { one: 'Hinweis', other: 'Hinweise' })}`,
     noticeDigestBody: 'Details in der Konsole.',
@@ -167,6 +178,8 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
     accountStoppedTitle: 'Todo el trabajo está detenido',
     accountResumedTitle: 'El trabajo se ha reanudado',
     accountStopBody: 'Detalles en la consola.',
+    repositoryRefusedTitle: 'Un runner ha rechazado el repositorio de un proyecto',
+    repositoryRefusedBody: (project) => `Proyecto «${project}»: detalles en la consola.`,
     noticeDigestTitle: (count) =>
       `${String(count)} ${pluralOf('es', count, { one: 'aviso', other: 'avisos' })}`,
     noticeDigestBody: 'Detalles en la consola.',
@@ -188,6 +201,8 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
     accountStoppedTitle: 'Cała praca jest zatrzymana',
     accountResumedTitle: 'Praca została wznowiona',
     accountStopBody: 'Szczegóły w konsoli.',
+    repositoryRefusedTitle: 'Runner odrzucił repozytorium projektu',
+    repositoryRefusedBody: (project) => `Projekt „${project}”: szczegóły w konsoli.`,
     noticeDigestTitle: (count) =>
       `${String(count)} ${pluralOf('pl', count, {
         one: 'komunikat',
@@ -214,6 +229,8 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
     accountStoppedTitle: 'Todo o trabalho está parado',
     accountResumedTitle: 'O trabalho foi retomado',
     accountStopBody: 'Detalhes no console.',
+    repositoryRefusedTitle: 'Um runner recusou o repositório de um projeto',
+    repositoryRefusedBody: (project) => `Projeto “${project}”: detalhes no console.`,
     noticeDigestTitle: (count) =>
       `${String(count)} ${pluralOf('pt-BR', count, {
         one: 'aviso',

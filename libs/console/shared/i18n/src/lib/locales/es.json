@@ -327,6 +327,12 @@
       },
       "resumed": {
         "title": "El trabajo se ha reanudado"
+      },
+      "repository-changed": {
+        "title": "Un runner ha rechazado el repositorio de un proyecto"
+      },
+      "repository-owner-changed": {
+        "title": "Un runner ha rechazado el repositorio de un proyecto"
       }
     },
     "body": "El proyecto «{{project}}» lo atienden ahora runners con acceso a todos los proyectos de la cuenta: {{n}}. Trabajan con la sesión del propietario del runner. Si no lo esperaba, revise la lista de runners.",
@@ -337,6 +343,10 @@
     "accountStop": {
       "stopped": "Los jobs en curso se han cancelado y no empezará ninguno nuevo hasta que un propietario de la cuenta reanude el trabajo. Si no lo esperaba, vea en la página de detención quién lo hizo y cuándo.",
       "resumed": "Los jobs vuelven a iniciarse. Los cancelados por la parada no han vuelto a la cola. Si no lo esperaba, vea en la página de detención quién lo hizo y cuándo."
+    },
+    "repositoryRefused": {
+      "repository-changed": "El proyecto «{{project}}» apunta ahora a un repositorio distinto del que aceptó el ordenador del runner. Sus trabajos no se inician allí. Si no lo esperaba, compruebe quién cambió el proyecto. Si es correcto, acepte el repositorio en el ordenador con team-console-runner repository accept.",
+      "repository-owner-changed": "El repositorio del proyecto «{{project}}» pertenece a un propietario de GitHub que el ordenador del runner aún no ha aceptado. Sus trabajos no se inician allí. Si no lo esperaba, compruebe quién cambió el proyecto. Si es correcto, acepte el repositorio en el ordenador con team-console-runner repository accept."
     },
     "openRunners": "Abrir runners",
     "openStop": "Abrir la página de detención",

@@ -309,6 +309,29 @@ describe('the failure streak and limit failures', () => {
     expect(await streakOf(project.slug)).toEqual({ paused_by: 'system:failure-streak', failed_streak: 3 });
   });
 
+  it('tells the owners once a day that a runner refused the project’s repository, and of no other refusal', async () => {
+    const project = await seedTrackerProject();
+    const runner = await enrolRunner(OWNER_ACCOUNT_ID, { allowedProjects: [project.slug] });
+    const noticed = async () =>
+      (
+        await env.DB.prepare(
+          `SELECT payload FROM account_notices WHERE kind = 'runner.repository_refused' AND payload LIKE ?1 ORDER BY id`,
+        )
+          .bind(`%"${project.slug}"%`)
+          .all<{ payload: string }>()
+      ).results.map((row) => JSON.parse(row.payload) as unknown);
+    await failOne(runner, project.slug, { reason: 'repository-not-configured' }, false);
+    await failOne(runner, project.slug, { reason: 'repository-changed', total_cost_usd: 1 }, false);
+    expect(await noticed()).toEqual([]);
+    await failOne(runner, project.slug, { reason: 'repository-changed' }, false);
+    await failOne(runner, project.slug, { reason: 'repository-changed' }, false);
+    await failOne(runner, project.slug, { reason: 'repository-owner-changed' }, false);
+    expect(await noticed()).toEqual([
+      { projectSlug: project.slug, trigger: 'repository-changed' },
+      { projectSlug: project.slug, trigger: 'repository-owner-changed' },
+    ]);
+  });
+
   it('counts a refusal over a tampered mirror, and a setup reason on a job that ran', async () => {
     const project = await seedTrackerProject();
     const runner = await enrolRunner(OWNER_ACCOUNT_ID, { allowedProjects: [project.slug] });

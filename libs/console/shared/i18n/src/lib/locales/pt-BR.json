@@ -327,6 +327,12 @@
       },
       "resumed": {
         "title": "O trabalho foi retomado"
+      },
+      "repository-changed": {
+        "title": "Um runner recusou o repositório de um projeto"
+      },
+      "repository-owner-changed": {
+        "title": "Um runner recusou o repositório de um projeto"
       }
     },
     "body": "O projeto “{{project}}” agora é atendido por runners com acesso a todos os projetos da conta: {{n}}. Eles rodam com o login do proprietário do runner. Se você não esperava isso, revise os runners.",
@@ -337,6 +343,10 @@
     "accountStop": {
       "stopped": "Os jobs em andamento foram cancelados e nenhum novo começa até um proprietário da conta retomar o trabalho. Se você não esperava isso, veja na página de parada quem fez isso e quando.",
       "resumed": "Os jobs voltaram a ser iniciados. Os cancelados pela parada não voltaram para a fila. Se você não esperava isso, veja na página de parada quem fez isso e quando."
+    },
+    "repositoryRefused": {
+      "repository-changed": "O projeto “{{project}}” agora aponta para um repositório diferente do que o computador do runner aceitou. As tarefas do projeto não iniciam lá. Se você não esperava isso, verifique quem alterou o projeto. Se estiver certo, aceite o repositório no computador com team-console-runner repository accept.",
+      "repository-owner-changed": "O repositório do projeto “{{project}}” pertence a um proprietário do GitHub que o computador do runner ainda não aceitou. As tarefas do projeto não iniciam lá. Se você não esperava isso, verifique quem alterou o projeto. Se estiver certo, aceite o repositório no computador com team-console-runner repository accept."
     },
     "openRunners": "Abrir runners",
     "openStop": "Abrir a página de parada",

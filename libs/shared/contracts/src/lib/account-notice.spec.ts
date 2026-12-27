@@ -6,6 +6,7 @@ import {
   isAccountNoticeKind,
   isAccountNoticePayload,
   isAccountStopNoticePayload,
+  isRunnerRepositoryRefusedPayload,
   isRunnerScopeServingPayload,
   isRunnerScopeWidenedPayload,
   noticeProjectSlugsOf,
@@ -133,5 +134,23 @@ describe('isAccountNoticeDedupeKey', () => {
     ['not a string', 7],
   ])('refuses %s', (_case, key) => {
     expect(isAccountNoticeDedupeKey(key)).toBe(false);
+  });
+});
+
+describe('isRunnerRepositoryRefusedPayload (#1612)', () => {
+  const payload = { projectSlug: 'storify', trigger: 'repository-changed' };
+
+  it('takes exactly a project and one of the two refusals', () => {
+    expect(isRunnerRepositoryRefusedPayload(payload)).toBe(true);
+    expect(isRunnerRepositoryRefusedPayload({ ...payload, trigger: 'repository-owner-changed' })).toBe(true);
+    for (const refused of [
+      null,
+      { ...payload, trigger: 'repository-not-configured' },
+      { ...payload, projectSlug: '../x' },
+      { ...payload, repository: 'acme/app' },
+      { projectSlug: 'storify' },
+    ]) {
+      expect(isRunnerRepositoryRefusedPayload(refused)).toBe(false);
+    }
   });
 });
