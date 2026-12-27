@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { Router } from '@angular/router';
-import { AccountStopApi, AccountStopsStore, type AccountStopFailure } from '@console/entities/account-stop';
+import { AccountStopApi, AccountStopsStore, type StopFailure } from '@console/entities/account-stop';
 import { ProjectsStore } from '@console/entities/project';
 import { NetworkStatus } from '@console/shared/api';
 import { TranslocoService } from '@console/shared/i18n';
@@ -12,8 +12,11 @@ export const STOP_PAGE_URL = '/stop';
 /** Router state of a navigation that should land on the page's heading. */
 export const FOCUS_HEADING_STATE = { focusHeading: true } as const;
 
-/** `not-stopped`: the account was read again and its work goes on; `unknown`: that read failed too. */
-type StopOutcome = 'stopped' | 'not-stopped' | 'unknown' | 'forbidden' | 'session-expired';
+/**
+ * `not-stopped`: the console answered and the account's work goes on; `unknown`: it could not be read again, or the
+ * request had no answer and may still arrive after the read.
+ */
+type StopOutcome = 'stopped' | 'not-stopped' | 'switched-off' | 'unknown' | 'forbidden' | 'session-expired';
 
 /**
  * «Остановить всё» (#1559): one confirmation for every account the person owns, then one request per account. A
@@ -85,6 +88,8 @@ export class StopEverything {
     const outcomes = await Promise.all(owned.map((account) => this.stopOne(account.id, progress)));
     if (outcomes.includes('stopped')) {
       owned.forEach(({ id }, index) => this.stops.setStopFailure(id, failureOf(outcomes[index])));
+      // An account the person came to own since the last read was not stopped: the page then shows its work going on.
+      void this.stops.refresh();
       return;
     }
     // The least certain answer speaks for all of them: "not stopped" is only said when it is known of each.
@@ -94,6 +99,10 @@ export class StopEverything {
     if (outcomes.includes('session-expired')) {
       // The app root puts the sign-in over the whole screen; these words are only underneath it.
       throw new ConfirmFailure(this.t('err.session'));
+    }
+    if (outcomes.includes('switched-off')) {
+      void this.stops.refresh();
+      throw closedFailure(this.t('err.off'), this.transloco);
     }
     if (outcomes.includes('not-stopped')) {
       throw new ConfirmFailure(this.t('err.notStopped'));
@@ -107,7 +116,11 @@ export class StopEverything {
       this.stops.applyStop(accountId, pressed.value);
       return 'stopped';
     }
-    if (pressed.failure === 'forbidden' || pressed.failure === 'session-expired') {
+    if (
+      pressed.failure === 'forbidden' ||
+      pressed.failure === 'session-expired' ||
+      pressed.failure === 'switched-off'
+    ) {
       return pressed.failure;
     }
     progress?.checking(this.t('checking'));
@@ -116,7 +129,10 @@ export class StopEverything {
       return read.failure === 'session-expired' ? 'session-expired' : 'unknown';
     }
     this.stops.applyStoppedAt(accountId, read.value.stoppedAt);
-    return read.value.stoppedAt === null ? 'not-stopped' : 'stopped';
+    if (read.value.stoppedAt !== null) {
+      return 'stopped';
+    }
+    return pressed.failure === 'no-answer' ? 'unknown' : 'not-stopped';
   }
 
   private t(key: string, params?: Record<string, unknown>): string {
@@ -124,14 +140,9 @@ export class StopEverything {
   }
 }
 
-function failureOf(outcome: StopOutcome | undefined): AccountStopFailure | null {
-  switch (outcome) {
-    case 'stopped':
-      return null;
-    case 'forbidden':
-    case 'session-expired':
-      return outcome;
-    default:
-      return 'unknown';
+function failureOf(outcome: StopOutcome | undefined): StopFailure | null {
+  if (outcome === 'stopped') {
+    return null;
   }
+  return outcome === 'unknown' || outcome === undefined ? 'unknown' : 'failed';
 }

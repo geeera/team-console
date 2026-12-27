@@ -1,7 +1,7 @@
 import type { Page, TestInfo } from '@playwright/test';
 import { OWNER_ACCOUNT_ID } from '@shared/contracts';
 import {
-  offerStop,
+  hideStop,
   ONLINE_JOB_ID,
   OUTSIDE_PROJECT,
   reportEnded,
@@ -14,7 +14,7 @@ import { apiClient } from './support/stack';
 /**
  * «Остановить всё» (#1559) on the real local stack at 1440 px and 390 px: the owner stops running work from the last
  * row of the menu, reads on `/stop` what each computer said, sees a computer's report arrive, and resumes. The Worker's
- * own routes do the stop and the resume; only the switch that offers the control is answered here.
+ * own routes do the stop and the resume.
  */
 
 const isPhone = (testInfo: TestInfo): boolean => testInfo.project.name !== 'desktop';
@@ -35,7 +35,6 @@ test.beforeEach(({ stack }) => {
 test('the owner stops everything, sees who answered, and resumes', async ({ page, stack }, testInfo) => {
   test.setTimeout(120_000);
   await seedRunningWork(stack, testInfo.workerIndex);
-  await offerStop(page);
 
   await page.goto('/overview');
   await pressStop(page, testInfo);
@@ -88,6 +87,7 @@ test('without the switch there is no control, but stopped work still leads to it
 }, testInfo) => {
   test.setTimeout(90_000);
   await seedRunningWork(stack, testInfo.workerIndex);
+  await hideStop(page);
   const row = page.getByTestId(isPhone(testInfo) ? 'sheet-stop' : 'sidebar-stop');
   const openMenu = async (): Promise<void> => {
     const accounts = page.waitForResponse((answer) => new URL(answer.url()).pathname === '/api/v1/accounts');

@@ -178,7 +178,7 @@ describe('GET /api/v1/accounts', () => {
   it('names no account to the service identity, which is no member of any', async () => {
     const response = await sendAsService('GET', '/api/v1/accounts');
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ accounts: [], isStopOffered: false });
+    expect(await response.json()).toEqual({ accounts: [], isStopOffered: true });
   });
 
   // #1559: the console's shell learns a stop from the accounts it reads anyway.
@@ -216,7 +216,7 @@ describe('GET /api/v1/accounts', () => {
       '/api/v1/accounts',
       undefined,
       {},
-      { ...accessEnv(uniqueTeamDomain()), ...(value === undefined ? {} : { ACCOUNT_STOP_OFFERED: value }) },
+      accessEnv(uniqueTeamDomain(), { ACCOUNT_STOP_OFFERED: value }),
     );
     expect(((await response.json()) as AccountMembershipListDto).isStopOffered).toBe(isOffered);
   });
