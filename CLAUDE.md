@@ -557,7 +557,7 @@ guarded by `isPersistedStateV1`, debounced writes, immediate for the chat draft,
 never sent to the Worker), `@console/entities/project` (`ProjectsStore` — `ready()` gates the `p/:slug` `canMatch`
 guard; `NeedsYouCounts` polls `GET /api/v1/needs-you` per minute while visible; `spaceUrlOf`/`spaceLocationOf`),
 `@console/features/project-switcher` (pinned first, the rest collapsible, badge), `@console/widgets/app-shell` (sidebar
-≥ 900 px, top bar + `Sheet` below; owns the scrolling `<main>` and restores its position per project screen; a sidebar row that waits for a read keeps its place from the start, #1689), pages
+≥ 900 px, top bar + `Sheet` below; owns the scrolling `<main>` and restores its position per project screen; a sidebar row that waits for a read has its place kept, as this device last knew the reader, #1689), pages
 `project-space` (tabs; every section maps to its page in `SECTION_PAGES`; chat since #17), `project-not-found`,
 `needs-you`, `overview`, `settings` (language switch). Routes and the two guards live in `apps/console/src/app/`.
 

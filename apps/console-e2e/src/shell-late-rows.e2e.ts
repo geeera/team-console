@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import type { AccountMembershipListDto } from '@shared/contracts';
 import { expect, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
-import { rewriteJson } from './support/route-body';
+import { holdRead, rewriteJson } from './support/route-body';
 import { seed } from './support/stack';
 
 /**
@@ -16,22 +16,6 @@ test.beforeEach(async ({ stack }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'the sidebar is the wide layout’s');
   await seed(stack, ['geeera/team-console']);
 });
-
-/** Holds one read of the shell back until the returned function is called. */
-async function hold(page: Page, path: string, status?: number): Promise<() => void> {
-  let release = (): void => undefined;
-  const isReleased = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route(
-    (url) => url.pathname === `/api/v1/${path}`,
-    async (route) => {
-      await isReleased;
-      await (status === undefined ? route.continue() : route.fulfill({ status, json: {} }));
-    },
-  );
-  return release;
-}
 
 const link = (page: Page, href: string) =>
   page.getByRole('navigation', { name: ru('shell.nav') }).locator(`a[href="${href}"]`);
@@ -59,7 +43,7 @@ for (const late of ['needs-you', 'notices', 'accounts'] as const) {
       await page.goto('/overview');
       await expect(page.getByTestId('sidebar-stop')).toBeVisible();
     }
-    const release = await hold(page, late);
+    const release = await holdRead(page, late);
     await page.goto('/overview');
     await settled(page);
     const before = await topsOf(page);
@@ -81,7 +65,7 @@ for (const late of ['needs-you', 'notices', 'accounts'] as const) {
 test('someone who owns no account loses no press either, and sees no gap from the next screen on', async ({
   page,
 }) => {
-  const release = await hold(page, 'notices', 403);
+  const release = await holdRead(page, 'notices', 403);
   await page.goto('/overview');
   await settled(page);
   const before = await topsOf(page);

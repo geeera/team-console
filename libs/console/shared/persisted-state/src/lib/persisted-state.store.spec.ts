@@ -331,4 +331,17 @@ describe('PersistedStateStore', () => {
     vi.runAllTimers();
     expect(parsePersistedState(storage.read()).showsStop).toBe(true);
   });
+
+  it('forgets what it kept about the reader, and nothing else (#1689)', () => {
+    const { store, storage } = setup();
+    store.setTeamView('steps');
+    store.setOwnsAccount(false);
+    store.setShowsStop(true);
+    store.forgetReader();
+    vi.runAllTimers();
+    const kept = parsePersistedState(storage.read());
+    expect(kept).not.toHaveProperty('ownsAccount');
+    expect(kept).not.toHaveProperty('showsStop');
+    expect(kept.teamView).toBe('steps');
+  });
 });

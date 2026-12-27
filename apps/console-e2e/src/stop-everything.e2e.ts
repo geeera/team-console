@@ -10,6 +10,7 @@ import {
 } from './support/account-stop';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
+import { holdRead } from './support/route-body';
 import { apiClient, type Stack } from './support/stack';
 
 /**
@@ -158,17 +159,7 @@ test('on a return visit the control’s arrival moves no other row, so a press u
   // The first visit teaches the device that the row is there (#1689).
   await page.goto('/overview');
   await expect(page.getByTestId('sidebar-stop')).toBeVisible();
-  let release = (): void => undefined;
-  const isReleased = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route(
-    (url) => url.pathname === '/api/v1/accounts',
-    async (route) => {
-      await isReleased;
-      await route.continue();
-    },
-  );
+  const release = await holdRead(page, 'accounts');
   await page.goto('/overview');
   const settings = page.getByRole('link', { name: ru('shell.settings'), exact: true });
   await expect(page.getByTestId('sidebar-limits')).toBeVisible();

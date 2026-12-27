@@ -221,6 +221,16 @@ export class PersistedStateStore {
     this.update((state) => (state.showsStop === showsStop ? state : { ...state, showsStop }));
   }
 
+  /** Whoever signs in next may be another person (#1689): what the shell remembers of the last one goes. */
+  forgetReader(): void {
+    this.update((state) => {
+      const next: { -readonly [K in keyof PersistedStateV1]: PersistedStateV1[K] } = { ...state };
+      delete next.ownsAccount;
+      delete next.showsStop;
+      return next;
+    });
+  }
+
   togglePin(slug: string): void {
     this.update((state) => ({
       ...state,
