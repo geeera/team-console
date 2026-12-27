@@ -286,6 +286,10 @@
         "failed": "Nie udało się sprawdzić, co jest w toku."
       },
       "offline": "Brak sieci. Pokazano to, co wczytało się wcześniej."
+    },
+    "stopped": {
+      "note": "Praca jest zatrzymana. PM odpowie po wznowieniu, wiadomość zostanie zachowana.",
+      "answer": "Odpowiedź po wznowieniu"
     }
   },
   "notFound": {
@@ -3550,7 +3554,9 @@
       "events": "Zdarzenia joba",
       "noEvents": "Runner nie przysłał jeszcze zdarzeń.",
       "eventsFailed": "Nie udało się odświeżyć zdarzeń — widoczne są ostatnio pobrane.",
-      "checkActionsSetup": "Sprawdź konfigurację GitHub Actions"
+      "checkActionsSetup": "Sprawdź konfigurację GitHub Actions",
+      "stopped": "Anulowano: praca zatrzymana {{day}} o {{time}}",
+      "costUnknown": "nieznany"
     },
     "view": {
       "title": "Joby zespołu",
@@ -3666,7 +3672,8 @@
         "other": "Oczekiwanie na miejsce na runnerze {{runner}}: do {{n}} naraz"
       },
       "slot": "Oczekiwanie na wolne miejsce",
-      "more": "Szczegóły"
+      "more": "Szczegóły",
+      "accountStopped": "Czeka: praca jest zatrzymana"
     }
   },
   "orchestration": {
@@ -4885,7 +4892,8 @@
       "fri": "piątek",
       "sat": "sobota",
       "sun": "niedziela"
-    }
+    },
+    "stopped": "Dopóki praca jest zatrzymana, zaplanowane uruchomienia są pomijane."
   },
   "teamGraph": {
     "title": "Zespół",
@@ -6359,6 +6367,18 @@
       "offline": "Brak sieci: pracę można wznowić po powrocie połączenia.",
       "open": "Wznów pracę…",
       "openNamed": "Wznów pracę na koncie „{{account}}”…"
+    },
+    "off": {
+      "owner": "Praca jest zatrzymana. Najpierw ją wznów.",
+      "member": "Właściciel zatrzymał pracę na tym koncie.",
+      "run": "Praca na koncie jest zatrzymana. Bieżący krok anulowano; przebieg będzie kontynuowany po wznowieniu."
+    },
+    "banner": {
+      "lead": "Praca zatrzymana {{when}}.",
+      "leadNamed": "{{name}}: praca zatrzymana {{when}}.",
+      "rest": "Nowe zadania się nie zaczynają, harmonogramy pomijają uruchomienia.",
+      "more": "Szczegóły",
+      "member": "Właściciel konta zatrzymał całą pracę {{when}}. Nowe zadania się nie rozpoczną. Trwające zadania zostały anulowane."
     }
   }
 }

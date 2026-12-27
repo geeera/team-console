@@ -286,6 +286,10 @@
         "failed": "No se pudo saber qué está en curso."
       },
       "offline": "Sin conexión. Se muestra lo que se cargó antes."
+    },
+    "stopped": {
+      "note": "El trabajo está detenido. El PM responderá después de reanudar; su mensaje se conserva.",
+      "answer": "Respuesta después de reanudar"
     }
   },
   "notFound": {
@@ -3550,7 +3554,9 @@
       "events": "Eventos del job",
       "noEvents": "El runner aún no ha enviado eventos.",
       "eventsFailed": "No se pudieron actualizar los eventos; se muestran los últimos recibidos.",
-      "checkActionsSetup": "Revisar la configuración de GitHub Actions"
+      "checkActionsSetup": "Revisar la configuración de GitHub Actions",
+      "stopped": "Cancelado: trabajo detenido, {{day}}, {{time}}",
+      "costUnknown": "desconocido"
     },
     "view": {
       "title": "Jobs del equipo",
@@ -3666,7 +3672,8 @@
         "other": "Esperando un hueco en {{runner}}: hasta {{n}} a la vez"
       },
       "slot": "Esperando un hueco libre",
-      "more": "Detalles"
+      "more": "Detalles",
+      "accountStopped": "En espera: el trabajo está detenido"
     }
   },
   "orchestration": {
@@ -4885,7 +4892,8 @@
       "fri": "viernes",
       "sat": "sábado",
       "sun": "domingo"
-    }
+    },
+    "stopped": "Mientras el trabajo está detenido, se omiten las ejecuciones programadas."
   },
   "teamGraph": {
     "title": "Equipo",
@@ -6359,6 +6367,18 @@
       "offline": "Sin conexión: podrá reanudar cuando vuelva la conexión.",
       "open": "Reanudar el trabajo…",
       "openNamed": "Reanudar el trabajo en la cuenta «{{account}}»…"
+    },
+    "off": {
+      "owner": "El trabajo está detenido. Reanúdelo primero.",
+      "member": "El propietario detuvo el trabajo en esta cuenta.",
+      "run": "El trabajo de la cuenta está detenido. El paso actual se canceló; la ejecución seguirá después de reanudar."
+    },
+    "banner": {
+      "lead": "Trabajo detenido: {{when}}.",
+      "leadNamed": "{{name}}: trabajo detenido, {{when}}.",
+      "rest": "No empiezan trabajos nuevos y los horarios omiten sus ejecuciones.",
+      "more": "Detalles",
+      "member": "El propietario de la cuenta detuvo todo el trabajo: {{when}}. No empezarán tareas nuevas. Sus trabajos en curso se cancelaron."
     }
   }
 }

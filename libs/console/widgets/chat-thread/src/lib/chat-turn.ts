@@ -89,6 +89,7 @@ export function chatTurnPhaseOf(isSending: boolean, view: ChatWakeView): ChatTur
     case 'launch-refused':
     case 'wake-failed':
       return 'failed';
+    case 'account-stopped':
     case 'runner-offline':
     case 'runner-paused':
     case 'runner-none':

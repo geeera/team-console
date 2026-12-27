@@ -6,6 +6,7 @@ const base: ControlsInput = {
   status: 'ready',
   run: idleOrchestrationFixture(),
   availability: 'ready',
+  offReason: null,
   isPending: false,
 };
 
@@ -92,5 +93,20 @@ describe('controlsViewOf', () => {
     const view = controlsViewOf({ ...base, status: 'error', run: null });
     expect(view).toMatchObject({ action: 'start', isBusy: false, isOff: false });
     expect(view.stateKey).toBe('orchestration.state.unknown');
+  });
+
+  it('while the account’s work is stopped holds Start back, with that reason before any other', () => {
+    const view = controlsViewOf({ ...base, availability: 'none', offReason: 'stop.off.owner' });
+    expect(view).toMatchObject({ action: 'start', isOff: true, reasonKey: 'stop.off.owner' });
+  });
+
+  it('while it is stopped a run under way waits for the resume, and Stop still ends it for good', () => {
+    const run = runningOrchestrationFixture();
+    expect(controlsViewOf({ ...base, run, offReason: 'stop.off.owner' })).toMatchObject({
+      action: 'stop',
+      isOff: false,
+      reasonKey: null,
+      stateKey: 'stop.off.run',
+    });
   });
 });

@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationInitStatus } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { AccountStopsStore } from '@console/entities/account-stop';
 import { TeamStatusStore, commandFailureOf, type CommandOutcome } from '@console/entities/team-run';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import { ConfirmFailure, Sheet, type ConfirmOptions } from '@console/shared/ui';
@@ -337,6 +338,20 @@ describe('TeamCommands', () => {
       expect(refusals[0]).toMatch(message);
     },
   );
+
+  it('refused because work is stopped, says so and has every screen read the stop (#1559)', async () => {
+    await setup();
+    const refresh = vi.spyOn(TestBed.inject(AccountStopsStore), 'refresh').mockResolvedValue();
+    const { outcome } = await answer(
+      commands.run(TARGET, 'dev'),
+      runUrl('tc'),
+      problem('account-stopped', 409),
+      409,
+    );
+    expect(outcome).toBeNull();
+    expect(refusals).toEqual(['Работа остановлена. Сначала возобновите её.']);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
 
   describe('#750: a slot that is not set up links to its token’s guide', () => {
     async function runNotConfigured(environmentStatus: number): Promise<void> {

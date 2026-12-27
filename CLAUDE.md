@@ -161,7 +161,9 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   Console: `@console/entities/account-stop` (`AccountStopsStore`: which owned accounts are stopped, loaded lazily by the
   eager shell; `AccountStopReader` polls one stop), `@console/features/stop-account` (`StopEverything`, `ResumeWork`: one
   `Sheet.confirm` each), `@console/widgets/stop-panel`, `@console/pages/stop` (`/stop`). No answer (`no-answer`) is never
-  told as "not stopped", and a job counts as ended only when its computer said so. The confirm's lists, progress line and
+  told as "not stopped", and a job counts as ended only when its computer said so. While work is stopped the shell's
+  `StoppedBanner` says so, and every control that starts work takes its `offReason` from `ProjectStops`: focusable, off,
+  with the reason; a new one does the same. The confirm's lists, progress line and
   next step after a failure are the kit's `ConfirmItem`, `ConfirmProgress` and `ConfirmFailureNext`.
 - Runner checks (#1059, migration 0049, `RunnerChecksRepo` the only reader and writer of `runner_checks`): a check is
   never a job. It is delivered in the claim handler before `jobs.claim`, only to a poll whose body declares the kind

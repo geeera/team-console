@@ -6,6 +6,7 @@ import { httpFailureOf, kindBySlug, type HttpFailureTable } from '@console/share
  * - `idle` — 409 `orchestration-idle`: no run is on, so Stop changed nothing;
  * - `paused` — 409 `run-paused`: development is paused, Start is refused until it is resumed;
  * - `exists` — 409 `job-exists`: another orchestrator job (a slot started with Run now) holds the project's lock;
+ * - `account-stopped` — 409: all work of the account is stopped (#1559), nothing starts until it is resumed;
  * - `forbidden` — 403 (`owner-only`): Start and Stop are the account owner's;
  * - `not-found` — 404; `invalid` — 413/422; `rate-limited` — 429; `offline` — no answer; `timeout` — none in time;
  * - `session-expired` — Access wants a new login (the app root takes over); `error` — anything else, any other slug.
@@ -15,6 +16,7 @@ export type OrchestrationFailureKind =
   | 'idle'
   | 'paused'
   | 'exists'
+  | 'account-stopped'
   | 'forbidden'
   | 'not-found'
   | 'invalid'
@@ -41,6 +43,7 @@ const CONFLICTS: Readonly<Record<string, OrchestrationFailureKind>> = {
   'orchestration-idle': 'idle',
   'run-paused': 'paused',
   'job-exists': 'exists',
+  'account-stopped': 'account-stopped',
 };
 
 const ORCHESTRATION_FAILURES: HttpFailureTable<OrchestrationFailureKind> = {
@@ -70,6 +73,7 @@ const FAILURE_KEYS: Readonly<Record<OrchestrationFailureKind, string>> = {
   idle: 'orchestration.err.idle',
   paused: 'orchestration.err.paused',
   exists: 'orchestration.err.exists',
+  'account-stopped': 'stop.off.owner',
   forbidden: 'orchestration.err.forbidden',
   'not-found': 'orchestration.err.notFound',
   invalid: 'orchestration.err.invalid',

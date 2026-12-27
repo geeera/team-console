@@ -433,11 +433,19 @@ export interface JobDto {
 }
 
 /**
- * The claim term that holds a queued job, judged in the claim's order (#1326 §4.3): `plan-cap` the account's entitled
+ * The claim term that holds a queued job, judged in the claim's order (#1326 §4.3): `account-stopped` the owner stopped
+ * all work of the account (#1559), `plan-cap` the account's entitled
  * concurrency, `team-cap` the role's `max_parallel`, then per eligible runner `limit-reset` (the limits policy says wait,
  * or a window is exhausted), `policy-cap` (the policy's nonzero cap is full) and `runner-cap` (the runner's own).
  */
-export const JOB_HELD_REASONS = ['limit-reset', 'policy-cap', 'runner-cap', 'team-cap', 'plan-cap'] as const;
+export const JOB_HELD_REASONS = [
+  'account-stopped',
+  'limit-reset',
+  'policy-cap',
+  'runner-cap',
+  'team-cap',
+  'plan-cap',
+] as const;
 export type JobHeldReason = (typeof JOB_HELD_REASONS)[number];
 export const isJobHeldReason = (value: unknown): value is JobHeldReason =>
   (JOB_HELD_REASONS as readonly unknown[]).includes(value);

@@ -54,6 +54,11 @@ describe('chatWakeViewOf', () => {
   it.each<[string, Partial<ChatStatusDto>, ChatWakeView]>([
     ['idle', { wake: 'idle' }, 'none'],
     ['running', { wake: 'running', pending: 1 }, 'typing'],
+    [
+      'queued while all work is stopped, whatever else holds it',
+      { wake: 'queued', pending: 1, accountStopped: true, pausedBy: 'owner' },
+      'account-stopped',
+    ],
     ['queued with a runner ready', { wake: 'queued', pending: 1 }, 'queued'],
     [
       'queued with the runner offline',

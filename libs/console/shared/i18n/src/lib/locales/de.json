@@ -286,6 +286,10 @@
         "failed": "Es ließ sich nicht feststellen, was in Arbeit ist."
       },
       "offline": "Offline. Angezeigt wird, was zuvor geladen wurde."
+    },
+    "stopped": {
+      "note": "Die Arbeit ist angehalten. Der PM antwortet nach dem Fortsetzen; Ihre Nachricht bleibt erhalten.",
+      "answer": "Antwort nach dem Fortsetzen"
     }
   },
   "notFound": {
@@ -3550,7 +3554,9 @@
       "events": "Job-Ereignisse",
       "noEvents": "Der Runner hat noch keine Ereignisse gesendet.",
       "eventsFailed": "Ereignisse konnten nicht aktualisiert werden – die zuletzt empfangenen werden angezeigt.",
-      "checkActionsSetup": "GitHub-Actions-Setup prüfen"
+      "checkActionsSetup": "GitHub-Actions-Setup prüfen",
+      "stopped": "Abgebrochen: Arbeit angehalten, {{day}}, {{time}}",
+      "costUnknown": "unbekannt"
     },
     "view": {
       "title": "Team-Jobs",
@@ -3666,7 +3672,8 @@
         "other": "Wartet auf einen Platz auf {{runner}}: bis zu {{n}} gleichzeitig"
       },
       "slot": "Wartet auf einen freien Platz",
-      "more": "Details"
+      "more": "Details",
+      "accountStopped": "Wartet: Arbeit ist angehalten"
     }
   },
   "orchestration": {
@@ -4885,7 +4892,8 @@
       "fri": "Freitag",
       "sat": "Samstag",
       "sun": "Sonntag"
-    }
+    },
+    "stopped": "Solange die Arbeit angehalten ist, werden geplante Läufe übersprungen."
   },
   "teamGraph": {
     "title": "Team",
@@ -6359,6 +6367,18 @@
       "offline": "Keine Verbindung: Sie können fortsetzen, sobald Sie wieder online sind.",
       "open": "Arbeit fortsetzen…",
       "openNamed": "Arbeit im Konto „{{account}}“ fortsetzen…"
+    },
+    "off": {
+      "owner": "Die Arbeit ist angehalten. Setzen Sie sie zuerst fort.",
+      "member": "Der Eigentümer hat die Arbeit in diesem Konto angehalten.",
+      "run": "Die Arbeit im Konto ist angehalten. Der aktuelle Schritt wurde abgebrochen; der Lauf geht nach dem Fortsetzen weiter."
+    },
+    "banner": {
+      "lead": "Arbeit angehalten: {{when}}.",
+      "leadNamed": "{{name}}: Arbeit angehalten, {{when}}.",
+      "rest": "Neue Aufträge starten nicht, Zeitpläne überspringen ihre Läufe.",
+      "more": "Details",
+      "member": "Der Kontoinhaber hat die gesamte Arbeit angehalten: {{when}}. Neue Aufgaben starten nicht. Ihre laufenden Aufträge wurden abgebrochen."
     }
   }
 }

@@ -686,8 +686,13 @@ describe('ACCOUNT_STOP_OFFERED, the switch of the stop', () => {
   it('tells nobody but an owner that it is off', async () => {
     const owner = await seedSessionUser('owner');
     const stranger = await seedSessionUser('owner');
-    const answer = await sendAsSession(stranger, 'POST', pathOf(owner.account.id), {}, {}, off('false'));
-    expect(answer.status).toBe(404);
+    const userId = await seedUser('member');
+    await seedMembership(owner.account.id, userId, 'member');
+    const member = { userId, cookie: await seedSession(userId), account: owner.account };
+    const statusFor = async (user: SessionUser) =>
+      (await sendAsSession(user, 'POST', pathOf(owner.account.id), {}, {}, off('false'))).status;
+    expect(await statusFor(stranger)).toBe(404);
+    expect(await statusFor(member)).toBe(403);
   });
 
   it('switched off after a stop still lets the owner read it and resume', async () => {

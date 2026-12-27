@@ -82,6 +82,8 @@ export class ScheduleEditor {
   private readonly transloco = inject(TranslocoService);
 
   readonly slug = input.required<string>();
+  /** All work of the project's account is stopped (#1559): a slot that comes due is skipped. */
+  readonly isStopped = input(false);
 
   protected readonly weekdays = WEEKDAYS;
   protected readonly entriesMax = SCHEDULE_ENTRIES_MAX;

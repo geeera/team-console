@@ -27,6 +27,7 @@ export const CHAT_RUNNERS_URL = '/settings/runners';
  * What the one line under the last message says (the #17 copy check, S1–S9):
  * - `typing` — the PM is answering (the only state whose dot breathes, with the seconds counting, #1644);
  * - `queued` — a runner is ready, the job waits its turn;
+ * - `account-stopped` — all work of the account is stopped (#1559): the message is kept until the resume;
  * - `runner-offline` | `runner-paused` | `runner-none` — why the queued job may wait long;
  * - `runner-limited` — every eligible runner waits for a Claude limit to reset (#1326 §4.4);
  * - `team-paused` | `budget` | `failure-streak` — the team is paused, the message waits;
@@ -42,6 +43,7 @@ export type ChatWakeView =
   | 'none'
   | 'typing'
   | 'queued'
+  | 'account-stopped'
   | 'runner-offline'
   | 'runner-paused'
   | 'runner-none'
@@ -117,6 +119,9 @@ export function chatWakeViewOf(
   }
   if (wakeFailure?.kind === 'role-disabled') {
     return 'role-disabled';
+  }
+  if (status.accountStopped === true) {
+    return 'account-stopped';
   }
   switch (status.pausedBy) {
     case 'owner':

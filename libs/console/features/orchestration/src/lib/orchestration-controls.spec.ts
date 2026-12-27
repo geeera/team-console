@@ -28,12 +28,16 @@ const refused = (kind: OrchestrationFailureKind, slug: string | null = null): An
     [slug]="'team-console'"
     [headless]="headless()"
     [availability]="availability()"
+    [offReason]="off()"
+    (refusedByStop)="refused = refused + 1"
     (changed)="changes.push($event)"
   />`,
 })
 class Host {
   readonly availability = signal<RunnerAvailability | null>('ready');
   readonly headless = signal(false);
+  readonly off = signal<string | null>(null);
+  refused = 0;
   readonly changes: OrchestrationDto[] = [];
 }
 
@@ -304,5 +308,22 @@ describe('OrchestrationControls (#1042)', () => {
     expect(root.querySelector('[data-testid="orchestration"]')?.hasAttribute('aria-label')).toBe(false);
     expect(root.querySelector('[data-testid="orchestration"]')?.hasAttribute('aria-labelledby')).toBe(false);
     expect(root.querySelector('[data-testid="orchestration-action"]')).not.toBeNull();
+  });
+
+  it('refused because work is stopped, tells the host; the reason then says it once, and not after a resume (#1559)', async () => {
+    const { fixture, press, settle, starts, text } = await setup(ok(idleOrchestrationFixture()));
+    const words = 'Работа остановлена. Сначала возобновите её.';
+    starts.push(refused('account-stopped'));
+    await press();
+    expect(text('orchestration-outcome')).toBe(words);
+    expect(fixture.componentInstance.refused).toBe(1);
+
+    fixture.componentInstance.off.set('stop.off.owner');
+    await settle();
+    expect(text('orchestration-reason')).toBe(words);
+    expect(text('orchestration-outcome')).toBe('');
+    fixture.componentInstance.off.set(null);
+    await settle();
+    expect(text('orchestration-outcome')).toBe('');
   });
 });
