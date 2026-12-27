@@ -67,7 +67,23 @@
       "placeholder": "Mensagem para o PM de {{name}}",
       "send": "Enviar"
     },
-    "typing": "O PM está digitando",
+    "turn": {
+      "queued": "Na fila: o runner pega a mensagem assim que estiver livre.",
+      "working": "O PM está lendo o projeto e escrevendo uma resposta",
+      "seconds": "{{s}} s",
+      "minutes": "{{m}} min {{s}} s",
+      "atLeast": "pelo menos {{time}}"
+    },
+    "live": {
+      "sending": "Enviando sua mensagem.",
+      "queued": "Sua mensagem foi enviada e espera na fila.",
+      "waiting": "A resposta está atrasada. O motivo está abaixo da última mensagem.",
+      "working": "O PM começou a trabalhar em uma resposta.",
+      "failed": "O PM não respondeu. O motivo e o botão “Tentar de novo” estão abaixo da última mensagem.",
+      "answered": "O PM respondeu.",
+      "newReply": "O PM respondeu. O botão “Nova resposta”, embaixo, leva você até ela."
+    },
+    "newReply": "Nova resposta",
     "paused": "{{name}} está em pausa. A equipe não está trabalhando; suas mensagens ficam na espera.",
     "pausedLead": "{{name}} está em pausa.",
     "pausedStreak": "A equipe parou sozinha depois de {{n}} execuções com falha seguidas.",

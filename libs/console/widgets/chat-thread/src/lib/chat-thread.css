@@ -92,3 +92,15 @@
   font-size: var(--fs-sm);
   color: var(--text-2);
 }
+
+/* #1644: a member has no composer; the band then holds «Новый ответ» alone. */
+.thread__composer--bare {
+  padding-block-start: 0;
+}
+
+/* «Новый ответ» stands centred in the composer's band, above the field, never over the thread's text. */
+.thread__fresh {
+  display: flex;
+  justify-content: center;
+  padding-block-end: var(--space-2);
+}

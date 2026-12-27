@@ -41,4 +41,12 @@ describe('LiveDot', () => {
     expect(dot().classList.contains('tc-live-dot--deep')).toBe(true);
     expect(dot().classList.contains('tc-live-dot--paused')).toBe(true);
   });
+
+  it('takes the ink tone for work that waits for nobody (#1644)', () => {
+    const { fixture, dot } = setup();
+    fixture.componentInstance.tone.set('ink');
+    fixture.detectChanges();
+    expect(dot().classList.contains('tc-live-dot--ink')).toBe(true);
+    expect(dot().classList.contains('tc-live-dot--success')).toBe(false);
+  });
 });

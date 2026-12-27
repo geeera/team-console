@@ -1,4 +1,9 @@
-import { openingScrollTopOf, opensAtFirstLine, type ThreadOpening } from './thread-opening';
+import {
+  firstLineScrollTopOf,
+  openingScrollTopOf,
+  opensAtFirstLine,
+  type ThreadOpening,
+} from './thread-opening';
 
 const opening = (overrides: Partial<ThreadOpening> = {}): ThreadOpening => ({
   newestIsReply: true,
@@ -35,5 +40,10 @@ describe('thread opening (#1643)', () => {
 
   it('never asks for a negative scroll position', () => {
     expect(openingScrollTopOf(opening({ rowTop: 4 }))).toBe(0);
+  });
+
+  it('takes «Новый ответ» to the first line of a reply of any height, clear of the top bar (#1644)', () => {
+    expect(firstLineScrollTopOf(opening({ rowHeight: 120 }))).toBe(2980);
+    expect(firstLineScrollTopOf(opening({ rowTop: 4 }))).toBe(0);
   });
 });

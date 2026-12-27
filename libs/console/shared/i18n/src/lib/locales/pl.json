@@ -67,7 +67,23 @@
       "placeholder": "Wiadomość do PM projektu {{name}}",
       "send": "Wyślij"
     },
-    "typing": "PM pisze",
+    "turn": {
+      "queued": "W kolejce: runner przejmie wiadomość, gdy tylko będzie wolny.",
+      "working": "PM czyta projekt i pisze odpowiedź",
+      "seconds": "{{s}} s",
+      "minutes": "{{m}} min {{s}} s",
+      "atLeast": "co najmniej {{time}}"
+    },
+    "live": {
+      "sending": "Wiadomość jest wysyłana.",
+      "queued": "Wiadomość wysłano, czeka w kolejce.",
+      "waiting": "Odpowiedź się opóźnia. Powód jest pod ostatnią wiadomością.",
+      "working": "PM zaczął pracować nad odpowiedzią.",
+      "failed": "PM nie odpowiedział. Powód i przycisk „Ponów” są pod ostatnią wiadomością.",
+      "answered": "PM odpowiedział.",
+      "newReply": "PM odpowiedział. Przycisk „Nowa odpowiedź” na dole prowadzi do niej."
+    },
+    "newReply": "Nowa odpowiedź",
     "paused": "{{name}}: wstrzymano. Zespół nie pracuje, wiadomości poczekają.",
     "pausedLead": "{{name}}: wstrzymano.",
     "pausedStreak": "Zespół zatrzymał się sam po {{n}} nieudanych uruchomieniach z rzędu.",

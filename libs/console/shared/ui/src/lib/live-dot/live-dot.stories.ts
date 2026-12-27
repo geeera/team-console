@@ -15,12 +15,16 @@ const variants = `
   <div style="display: flex; gap: var(--space-4); align-items: center">
     <tc-live-dot />
     <tc-live-dot tone="success" depth="deep" />
+    <tc-live-dot tone="ink" depth="deep" />
     <tc-live-dot paused />
   </div>
 `;
 
 export const Playground: Story = {};
-/** Accent and soft (the team works), success and deep (a command run), and one paused (hidden tab). */
+/**
+ * Accent and soft (the team works), success and deep (a command run), ink and deep (the PM working on a chat message,
+ * #1644), and one paused (hidden tab).
+ */
 export const Variants: Story = { render: () => ({ template: variants }) };
 export const Dark: Story = { ...darkTheme, render: () => ({ template: variants }) };
 /** Reduced motion: the dot stays still at full strength. */

@@ -12,6 +12,7 @@ import {
   type ChatResumeHint,
   type ChatWakeView,
 } from './chat-wake-line';
+import type { ChatTurnClock } from './chat-turn';
 
 @Component({
   imports: [ChatWakeLine],
@@ -21,6 +22,7 @@ import {
     [isWaking]="isWaking()"
     [pause]="pause()"
     [resumeHint]="hint()"
+    [clock]="clock()"
     name="Storify"
     (retry)="retried = retried + 1"
   />`,
@@ -31,6 +33,7 @@ class Host {
   readonly isWaking = signal(false);
   readonly pause = signal<ChatPauseLine | null>(null);
   readonly hint = signal<ChatResumeHint>('none');
+  readonly clock = signal<ChatTurnClock | null>(null);
   retried = 0;
 }
 
@@ -117,8 +120,12 @@ describe('ChatWakeLine', () => {
   });
 
   it.each<[Partial<ChatStatusDto>, string, string]>([
-    [{ wake: 'running', pending: 1 }, 'typing', 'PM печатает'],
-    [{ wake: 'queued', pending: 1 }, 'queued', 'В очереди'],
+    [{ wake: 'running', pending: 1 }, 'typing', 'PM читает проект и пишет ответ'],
+    [
+      { wake: 'queued', pending: 1 },
+      'queued',
+      'В очереди: раннер возьмёт сообщение, как только освободится.',
+    ],
     [{ wake: 'queued', pending: 1, runnerAvailability: 'offline' }, 'runner-offline', 'Раннер не в сети.'],
     [
       { wake: 'queued', pending: 1, runnerAvailability: 'paused' },
@@ -159,8 +166,82 @@ describe('ChatWakeLine', () => {
     const { root } = render((host) => host.status.set(chatStatusFixture(status)));
     expect(line(root).getAttribute('data-wake')).toBe(view);
     expect(line(root).textContent).toContain(copy);
-    // The spinner belongs to the typing line alone.
-    expect(line(root).querySelector('tc-spinner') !== null).toBe(view === 'typing');
+    // Only real work breathes: the dot belongs to the typing line alone, and no line spins (#1644).
+    expect(line(root).querySelector('tc-live-dot') !== null).toBe(view === 'typing');
+    expect(line(root).querySelector('tc-spinner')).toBeNull();
+    // The thread says each change once; the line itself is never a live region.
+    expect(line(root).querySelector('[role="status"], [aria-live]')).toBeNull();
+  });
+
+  describe('the turn: queued, then working with the seconds (#1644)', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('keeps one line while queued turns into working; only its words and mark change', () => {
+      const { root, host, detect } = render((h) =>
+        h.status.set(chatStatusFixture({ wake: 'queued', pending: 1 })),
+      );
+      const queued = root.querySelector('[data-testid="chat-turn"]');
+      expect(queued?.getAttribute('data-turn')).toBe('queued');
+      expect(queued?.querySelector('tc-icon')).not.toBeNull();
+
+      host.status.set(chatStatusFixture({ wake: 'running', pending: 1 }));
+      detect();
+      const working = root.querySelector('[data-testid="chat-turn"]');
+      expect(working).toBe(queued);
+      expect(working?.getAttribute('data-turn')).toBe('typing');
+      expect(working?.querySelector('tc-live-dot')).not.toBeNull();
+      expect(working?.querySelector('[data-testid="chat-typing"]')?.classList).toContain('m-swap');
+    });
+
+    it('counts the seconds of a turn it saw start, every second, without reading them out', () => {
+      vi.useFakeTimers({ now: 1_000_000 });
+      const { root, host, detect } = render((h) => {
+        h.status.set(chatStatusFixture({ wake: 'running', pending: 1 }));
+        h.clock.set({ jobId: 'j', runningSince: 1_000_000, sawStart: true });
+      });
+      const elapsed = (): string =>
+        root.querySelector('[data-testid="chat-elapsed"]')?.textContent?.trim() ?? '';
+      expect(elapsed()).toBe('0 с');
+      vi.advanceTimersByTime(12_000);
+      detect();
+      expect(elapsed()).toBe('12 с');
+      vi.advanceTimersByTime(53_000);
+      detect();
+      expect(elapsed()).toBe('1 мин 5 с');
+      expect(
+        root.querySelector('[data-testid="chat-elapsed"]')?.closest('[aria-live], [role="status"]'),
+      ).toBeNull();
+
+      host.status.set(chatStatusFixture({ wake: 'idle' }));
+      detect();
+      expect(root.querySelector('[data-testid="chat-elapsed"]')).toBeNull();
+      // The ticker stopped with the turn: nothing is left running.
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('says «at least» for a turn already running when this page first saw it (a reload)', () => {
+      vi.useFakeTimers({ now: 2_000_000 });
+      const { root } = render((h) => {
+        h.status.set(chatStatusFixture({ wake: 'running', pending: 1 }));
+        h.clock.set({ jobId: 'j', runningSince: 1_993_000, sawStart: false });
+      });
+      const elapsed = root.querySelector('[data-testid="chat-elapsed"]');
+      expect(elapsed?.textContent?.trim()).toBe('не меньше 7 с');
+      expect(elapsed?.getAttribute('data-at-least')).toBe('true');
+    });
+
+    it('shows no seconds while queued, or without a start', () => {
+      const { root, host, detect } = render((h) =>
+        h.status.set(chatStatusFixture({ wake: 'queued', pending: 1 })),
+      );
+      host.clock.set({ jobId: 'j', runningSince: null, sawStart: true });
+      detect();
+      expect(root.querySelector('[data-testid="chat-elapsed"]')).toBeNull();
+      host.status.set(chatStatusFixture({ wake: 'running', pending: 1 }));
+      host.clock.set(null);
+      detect();
+      expect(root.querySelector('[data-testid="chat-elapsed"]')).toBeNull();
+    });
   });
 
   it('is empty while nothing waits', () => {
@@ -175,7 +256,11 @@ describe('ChatWakeLine', () => {
       const { root, host, detect } = render((h) =>
         h.status.set(chatStatusFixture({ wake: 'failed', failure: reason, pending: 1 })),
       );
-      (root.querySelector('[data-testid="chat-wake-retry"]') as HTMLButtonElement).click();
+      const retry = root.querySelector('[data-testid="chat-wake-retry"]') as HTMLButtonElement;
+      // The line says what failed, with «Повторить»; it fades in like any other line and never shakes (#1644).
+      expect(retry.textContent?.trim()).toBe('Повторить');
+      expect(retry.closest('.wake__line')?.classList).toContain('m-swap');
+      retry.click();
       expect(host.retried).toBe(1);
 
       host.failure.set(failure('rate-limited'));
