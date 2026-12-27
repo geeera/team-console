@@ -251,6 +251,26 @@ describe('ChatThread', () => {
       expect(scrollTo).not.toHaveBeenCalledWith({ top: END });
     });
 
+    it('places a tall reply by where it rests, not where it is drawn while it still rises (#1644)', async () => {
+      const { proseArrives, root } = await opened();
+      const row = root.querySelectorAll<HTMLElement>('[data-message-id]')[1] as HTMLElement;
+      const style = window.getComputedStyle.bind(window);
+      vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+        const computed = style(element, pseudo);
+        return element === row
+          ? (new Proxy(computed, {
+              get: (target, key) =>
+                key === 'transform' ? 'matrix(1, 0, 0, 1, 0, 18)' : (Reflect.get(target, key) as unknown),
+            }) as CSSStyleDeclaration)
+          : computed;
+      });
+      vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(
+        DOMRect.fromRect({ x: 0, y: 418, width: 600, height: 2000 }),
+      );
+      await proseArrives(2000);
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 400 });
+    });
+
     it('stays at the end for a reply that fits', async () => {
       const { proseArrives } = await opened();
       await proseArrives(200);

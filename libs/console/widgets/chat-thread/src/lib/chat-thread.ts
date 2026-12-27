@@ -546,7 +546,8 @@ export class ChatThread {
       scroller,
       opening: {
         newestIsReply: isReply,
-        rowTop: row.getBoundingClientRect().top - scrollerTop + scroller.scrollTop,
+        // Where the row rests: a row still rising (`.m-rise`) is drawn up to 18 px lower for a moment.
+        rowTop: row.getBoundingClientRect().top - translateYOf(row) - scrollerTop + scroller.scrollTop,
         rowHeight: row.offsetHeight,
         viewportHeight: scroller.clientHeight,
         clearTop: pixelsOf(getComputedStyle(row).scrollMarginTop),
@@ -730,6 +731,18 @@ export class ChatThread {
 
 function viewOf(send: PendingSend): ChatMessageView {
   return { id: send.clientKey, authorKind: 'owner', body: send.body, createdAt: send.startedAt };
+}
+
+/** The vertical shift a running transform gives `element` now (the computed `matrix(…)`/`matrix3d(…)`); 0 for none. */
+function translateYOf(element: HTMLElement): number {
+  const transform = getComputedStyle(element).transform;
+  const values = /^matrix(3d)?\(([^)]*)\)$/.exec(transform);
+  if (values === null) {
+    return 0;
+  }
+  const numbers = (values[2] ?? '').split(',').map((value) => Number.parseFloat(value));
+  const shift = values[1] === '3d' ? numbers[13] : numbers[5];
+  return shift !== undefined && Number.isFinite(shift) ? shift : 0;
 }
 
 /** A computed length in pixels; 0 for `auto` or a layout that computes none (a spec). */
