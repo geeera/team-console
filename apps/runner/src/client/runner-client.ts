@@ -148,6 +148,8 @@ export type ClaimOutcome =
        * scope it had.
        */
       readonly scope?: RunnerScopeDto;
+      /** The claim's `repository` as sent, unjudged for the same reason as `teamConfig` (#1612). */
+      readonly repository?: unknown;
     }
   /**
    * A runner check the console picked up for this runner (#1059): its id, a kind this claim declared, and the server's
@@ -478,6 +480,9 @@ export class RunnerClient {
         ? { teamConfig: (body as Record<string, unknown>)['teamConfig'] }
         : {}),
       ...(isRunnerScopeDto(scope) ? { scope } : {}),
+      ...(Object.hasOwn(body, 'repository')
+        ? { repository: (body as Record<string, unknown>)['repository'] }
+        : {}),
     };
   }
 

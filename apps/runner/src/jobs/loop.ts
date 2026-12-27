@@ -239,6 +239,7 @@ export async function runLoop(mode: 'once' | 'loop', deps: LoopDeps): Promise<Lo
         limitStreak: state.limitStreak,
         leaseMs: claim.leaseSeconds * 1000,
         scope,
+        repository: claim.repository,
         ...(deps.reviewSigning === undefined ? {} : { reviewSigning: deps.reviewSigning }),
         ...(deps.pushing === undefined ? {} : { pushing: deps.pushing }),
         ...(deps.launchControls === undefined ? {} : { launchControls: deps.launchControls }),

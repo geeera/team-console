@@ -1,7 +1,13 @@
 import { env } from 'cloudflare:test';
-import { OWNER_ACCOUNT_ID, type ClaimResponse, type JobDto, type JobEventListDto } from '@shared/contracts';
+import {
+  OWNER_ACCOUNT_ID,
+  isClaimResponse,
+  type ClaimResponse,
+  type JobDto,
+  type JobEventListDto,
+} from '@shared/contracts';
 import { JOB_TOKEN_PREFIX } from '@shared/redaction';
-import { IdempotencyKeysRepo } from '@worker/db';
+import { IdempotencyKeysRepo, ProjectsRepo } from '@worker/db';
 import { localEnv } from '../testing/github-kit';
 import {
   cancelJob,
@@ -97,6 +103,34 @@ describe('POST /api/v1/runner/jobs/claim', () => {
       .bind(theirJob)
       .first<{ state: string; runner_id: null }>();
     expect(row).toEqual({ state: 'queued', runner_id: null });
+  });
+
+  // #1612: without it a newly connected computer refuses every job until someone edits a file on it.
+  it('names the GitHub repository linked to the job’s project, a project added later included', async () => {
+    const runner = await enrolRunner(OWNER_ACCOUNT_ID, { projectScope: 'all' });
+    const project = await seedTrackerProject();
+    await enqueueJob(project.slug);
+    const linked = await env.DB.prepare(
+      `SELECT repo_id AS id, repo AS fullName FROM projects WHERE slug = ?1`,
+    )
+      .bind(project.slug)
+      .first<{ id: number; fullName: string }>();
+    const claimed = await claim(runner);
+    expect(claimed?.repository).toEqual(linked);
+    expect(isClaimResponse(claimed)).toBe(true);
+  });
+
+  it('names no repository while its id is unknown, nor to another account', async () => {
+    const other = await seedSessionUser('owner');
+    const unknown = await seedAccountProject(other.account);
+    const known = await seedAccountProject(other.account, { repoId: 991_612 });
+    const projects = new ProjectsRepo(env.DB);
+    expect(await projects.linkedRepositoryOf(other.account.id, unknown.slug)).toBeNull();
+    expect(await projects.linkedRepositoryOf(OWNER_ACCOUNT_ID, known.slug)).toBeNull();
+    expect(await projects.linkedRepositoryOf(other.account.id, known.slug)).toEqual({
+      id: 991_612,
+      fullName: `acme/${known.slug}`,
+    });
   });
 
   // #775, R-SCOPE-3: an `all` runner of account A sees, claims and writes nothing of account B; a project created in A
