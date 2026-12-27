@@ -29,6 +29,10 @@ import { DOCUMENTED_DEFAULTS, launchDaemonPlist, sudoersRule, systemdUnit } from
 const PREFIX = DOCUMENTED_DEFAULTS.prefix;
 const NODE = DOCUMENTED_DEFAULTS.node;
 const SETTINGS = '/Library/Application Support/ClaudeCode/managed-settings.json';
+const CRON_DENY = '/usr/lib/cron/cron.deny';
+const AT_DENY = '/usr/lib/cron/at.deny';
+const AT_JOBS_OF_JOB_USER = '/usr/bin/find /usr/lib/cron/jobs/ -user _tcjob';
+const SCHEDULED = `/usr/bin/sudo -n -u _tcjob -- ${PREFIX}/bin/job-exec scheduled`;
 const ROOT_DIR: PathFacts = { uid: 0, mode: 0o755, kind: 'directory' };
 const ROOT_FILE: PathFacts = { uid: 0, mode: 0o555, kind: 'file' };
 const IMAGE = `ghcr.io/geeera/team-console-runner:0.1.0@sha256:${'b'.repeat(64)}`;
@@ -82,8 +86,12 @@ function fakeHost(
       code: 0,
       stdout: overrides.groups ?? 'wheel 0\nstaff 20\nbar 401\n',
     },
+    [AT_JOBS_OF_JOB_USER]: { code: 0, stdout: '' },
+    [SCHEDULED]: { code: 0, stdout: '' },
     ...overrides.exec,
   };
+  // As macOS ships them.
+  const files: Record<string, string> = { [CRON_DENY]: 'Guest\n', [AT_DENY]: '', ...overrides.files };
   const exec: Exec = async (command, args) => {
     const line = [command, ...args].join(' ');
     queries.push(line);
@@ -122,7 +130,7 @@ function fakeHost(
         overrides.realpaths !== undefined && path in overrides.realpaths
           ? (overrides.realpaths[path] ?? null)
           : path),
-    read: async (path) => overrides.files?.[path] ?? null,
+    read: async (path) => files[path] ?? null,
     apply: async (step) => {
       if (applied.length + 1 === overrides.failOn) {
         throw new Error('boom');
@@ -174,6 +182,8 @@ describe('install --backend user (macOS)', () => {
       'mkdir -m 0710 /Users/_tcrunner && chown _tcrunner:_tcjob /Users/_tcrunner',
       'mkdir -m 0700 /Users/_tcrunner/credentials && chown _tcrunner:_tcjob /Users/_tcrunner/credentials',
       'mkdir -m 0700 /Users/_tcrunner/logs && chown _tcrunner:_tcjob /Users/_tcrunner/logs',
+      'write /usr/lib/cron/cron.deny (0644 root:wheel, 13 bytes)',
+      'write /usr/lib/cron/at.deny (0644 root:wheel, 7 bytes)',
       "mkdir -m 0755 '/Library/Application Support/ClaudeCode' && chown root:wheel '/Library/Application Support/ClaudeCode'",
       `write '${SETTINGS}' (0644 root:wheel, ${String(managedSettingsText().length)} bytes)`,
       '/usr/sbin/visudo -c -f - < (the file below)',
@@ -188,27 +198,31 @@ describe('install --backend user (macOS)', () => {
     const { steps } = await planInstall(userOptions(), fakeHost());
     const writes = steps.filter((step) => step.kind === 'write');
     expect(writes.map((step) => [step.path, step.mode, step.owner])).toEqual([
+      [CRON_DENY, 0o644, 'root:wheel'],
+      [AT_DENY, 0o644, 'root:wheel'],
       [SETTINGS, 0o644, 'root:wheel'],
       ['/etc/sudoers.d/team-console-runner', 0o440, 'root:wheel'],
       ['/Library/LaunchDaemons/com.team-console.runner.plist', 0o644, 'root:wheel'],
     ]);
-    expect(writes[0]?.content).toBe(managedSettingsText());
-    const sudoers = writes[1]?.content ?? '';
+    expect(writes.slice(0, 2).map((step) => step.content)).toEqual(['Guest\n_tcjob\n', '_tcjob\n']);
+    expect(writes[2]?.content).toBe(managedSettingsText());
+    const sudoers = writes[3]?.content ?? '';
     expect(sudoers.split('\n').filter((line) => line.includes('NOPASSWD'))).toEqual([
       '_tcrunner ALL=(_tcjob) NOPASSWD: /usr/local/lib/team-console-runner/bin/job-exec',
     ]);
     const visudo = steps.find((step) => step.kind === 'run' && step.command === '/usr/sbin/visudo');
     expect(visudo).toMatchObject({ stdin: sudoers });
-    expect(steps.indexOf(visudo as InstallStep)).toBe(steps.indexOf(writes[1] as InstallStep) - 1);
+    expect(steps.indexOf(visudo as InstallStep)).toBe(steps.indexOf(writes[3] as InstallStep) - 1);
   });
 
-  it('writes nothing outside TC_RUNNER_HOME, the plist, the sudoers file and the managed-settings path', async () => {
+  it('writes nothing outside TC_RUNNER_HOME, the plist, the sudoers file, the managed-settings path and the deny lists', async () => {
     const { steps } = await planInstall({ ...userOptions(), home: '/opt/tc' }, fakeHost());
     const allowed = [
       /^\/opt\/tc(\/|$)/,
       /^\/Library\/LaunchDaemons\/com\.team-console\.runner\.plist$/,
       /^\/etc\/sudoers\.d\/team-console-runner$/,
       /^\/Library\/Application Support\/ClaudeCode(\/managed-settings\.json)?$/,
+      /^\/usr\/lib\/cron\/(cron|at)\.deny$/,
     ];
     for (const step of steps) {
       if (step.kind !== 'run') {
@@ -228,6 +242,8 @@ describe('install --backend user (macOS)', () => {
 
   it('is idempotent: nothing to do when everything is in place', async () => {
     const files = {
+      [CRON_DENY]: 'Guest\n_tcjob\n',
+      [AT_DENY]: '_tcjob\n',
       [SETTINGS]: managedSettingsText(),
       '/etc/sudoers.d/team-console-runner': sudoersRule(PREFIX),
       '/Library/LaunchDaemons/com.team-console.runner.plist': launchDaemonPlist(DOCUMENTED_DEFAULTS),
@@ -290,6 +306,61 @@ describe('install --backend user (macOS)', () => {
     const plan = await runInstall(userOptions(true), host, () => undefined);
     expect(host.applied).toEqual(plan.steps);
   });
+
+  // #1567
+  it('adds the job user to a list without a final line break, on a line of its own', async () => {
+    const { steps } = await planInstall(
+      userOptions(),
+      fakeHost({ files: { [CRON_DENY]: 'Guest\n_tcjobs', [AT_DENY]: 'x\n_tcjob' } }),
+    );
+    const lists = steps.filter((step) => step.kind === 'write' && step.path.startsWith('/usr/lib/cron/'));
+    expect(lists).toMatchObject([
+      { path: CRON_DENY, content: 'Guest\n_tcjobs\n_tcjob\n' },
+      // `at` needs the line break; the name is there once.
+      { path: AT_DENY, content: 'x\n_tcjob\n' },
+    ]);
+  });
+
+  it('creates no deny list where there is none: that would change who else may schedule work', async () => {
+    const host = fakeHost();
+    const { steps } = await planInstall(userOptions(), { ...host, read: async () => null });
+    expect(steps.some((step) => step.kind === 'write' && step.path.startsWith('/usr/lib/cron/'))).toBe(false);
+  });
+
+  it.each([
+    [
+      'a crontab',
+      { stats: { '/usr/lib/cron/tabs/_tcjob': { uid: 0, mode: 0o600, kind: 'file' } as PathFacts } },
+      /_tcjob has a crontab/,
+    ],
+    [
+      'an at job',
+      { exec: { [AT_JOBS_OF_JOB_USER]: { code: 0, stdout: '/usr/lib/cron/jobs/a0001\n' } } },
+      /_tcjob has at jobs/,
+    ],
+    [
+      'an answer it cannot get',
+      { exec: { [AT_JOBS_OF_JOB_USER]: { code: 1, stdout: '' } } },
+      /could not look for at jobs/,
+    ],
+    [
+      'a bar that does not hold (an allow list names the user)',
+      { exec: { [SCHEDULED]: { code: 0, stdout: 'crontab\nat\n' } } },
+      /may still schedule work \(crontab, at\).*cron\.allow/,
+    ],
+    [
+      'a job-exec that gives no answer',
+      { exec: { [SCHEDULED]: { code: 2, stdout: '' } } },
+      /may still schedule work \(no answer\)/,
+    ],
+  ])(
+    'ends with an error on %s of the job user, after the lists are written',
+    async (_name, found, message) => {
+      const host = fakeHost(found);
+      await expect(runInstall(userOptions(true), host, () => undefined)).rejects.toThrow(message);
+      expect(host.applied.map((step) => (step.kind === 'write' ? step.path : ''))).toContain(CRON_DENY);
+    },
+  );
 
   it('stops at the first failed step', async () => {
     const host = fakeHost({ failOn: 3 });

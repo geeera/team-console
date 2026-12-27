@@ -23,6 +23,7 @@ import {
   runnerConfigFor,
 } from '../testing/job-fixture';
 import { HANDOFF_PROMPT, RESTART_LINE, SILENT_PROMPT, STALL_PROMPT } from '../watch/prompts';
+import { JobEnd } from './job-end';
 import { runJob, type JobRunDeps } from './run-job';
 import { specLaunchControls } from '../testing/launch-controls';
 
@@ -747,6 +748,17 @@ describe('runJob for a console run’s step and child (#1039)', () => {
       },
       30_000,
     );
+
+    // `job-end.spec.ts` shows that a step without a limit is waited for.
+    it('has no time limit: a sweep still running could touch the next job', async () => {
+      const add = vi.spyOn(JobEnd.prototype, 'add');
+      try {
+        await replay('task', { settle: () => Promise.resolve([]) });
+        expect(add).toHaveBeenCalledWith('settling the sandbox', expect.any(Function), null);
+      } finally {
+        add.mockRestore();
+      }
+    }, 30_000);
   });
 
   describe('a refused heartbeat is the cancel path', () => {
