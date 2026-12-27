@@ -400,6 +400,87 @@ describe('ChatThread', () => {
       expect(scrollTo).not.toHaveBeenCalled();
     });
 
+    /**
+     * Real geometry for the end check: the composer band is `band` pixels tall at the window's bottom, and the end
+     * marker's top stands `above` pixels over the window's bottom (negative: below it).
+     */
+    function placeEnd(root: HTMLElement, band: number, above: number): void {
+      const box = root.querySelector<HTMLElement>('.thread__composer') as HTMLElement;
+      Object.defineProperty(box, 'offsetHeight', { value: band, configurable: true });
+      const end = root.querySelector<HTMLElement>('.thread__end') as HTMLElement;
+      vi.spyOn(end, 'getBoundingClientRect').mockReturnValue(
+        DOMRect.fromRect({ x: 0, y: window.innerHeight - above, width: 1, height: 1 }),
+      );
+    }
+
+    it('keeps the working line until the reply is in, so the line gives way to the answer in one change', async () => {
+      const { root, store, settle } = await opened({
+        wake: 'running',
+        pending: 1,
+        job: { id: CHAT_FIXTURE_IDS.job, state: 'running' },
+      });
+      const line = (): string | null | undefined =>
+        root.querySelector('tc-chat-wake')?.getAttribute('data-wake');
+      expect(line()).toBe('typing');
+      // The status says the turn ended with a new message; the tail has not brought it yet.
+      store.wake.set(chatStatusFixture({ latestMessageId: REPLY }));
+      await settle();
+      expect(line()).toBe('typing');
+      store.messages.update((held) => [...held, pmMessageFixture({ id: REPLY, body: 'All on track.' })]);
+      await settle();
+      expect(line()).toBe('none');
+      expect(root.querySelector(`[data-message-id="${REPLY}"]`)).not.toBeNull();
+    });
+
+    it('counts a reader scrolled up by less than the composer band as away: a reply moves nothing', async () => {
+      const { root, replyArrives } = await opened();
+      // The end is inside the window, but under the 120 px composer band.
+      placeEnd(root, 120, 60);
+      await replyArrives();
+      expect(scrollTo).not.toHaveBeenCalled();
+      expect(root.querySelector('[data-testid="chat-new-reply"]')).not.toBeNull();
+    });
+
+    it('still follows a reader whose end shows just above the composer, give or take a pixel of rounding', async () => {
+      const { root, replyArrives } = await opened();
+      placeEnd(root, 120, 119);
+      await replyArrives();
+      expect(scrollTo).toHaveBeenCalled();
+      expect(root.querySelector('[data-testid="chat-new-reply"]')).toBeNull();
+    });
+
+    it('keeps a reader at the end there while the composer grows over it, and leaves one who scrolled up a little', async () => {
+      const { root } = await opened();
+      const box = root.querySelector('.thread__composer');
+      const observer = FakeResizeObserver.instances.find((candidate) =>
+        candidate.observed.includes(box as Element),
+      );
+      observer?.resize(120);
+      // At the end above the old 120 px band; the band has just grown to 260 and covers the end.
+      placeEnd(root, 260, 125);
+      observer?.resize(260);
+      expect(scrollTo).toHaveBeenCalledOnce();
+
+      scrollTo.mockClear();
+      // Scrolled up a little: the end was under the old band already.
+      placeEnd(root, 300, 200);
+      observer?.resize(300);
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('takes the thread to its end after the owner’s own send, even scrolled up a little', async () => {
+      const { root, settle } = await opened();
+      placeEnd(root, 120, 60);
+      const field = root.querySelector('[data-testid="chat-field"]') as HTMLTextAreaElement;
+      field.value = 'One more thing.';
+      field.dispatchEvent(new Event('input'));
+      (root.querySelector('[data-testid="chat-send"]') as HTMLButtonElement).click();
+      await settle();
+      expect(scrollTo).toHaveBeenCalled();
+      http.expectOne(CHAT).error(new ProgressEvent('error'), { status: 0 });
+      await settle();
+    });
+
     const RUNNING = (): ChatStatusDto =>
       chatStatusFixture({ wake: 'running', pending: 1, job: { id: CHAT_FIXTURE_IDS.job, state: 'running' } });
 

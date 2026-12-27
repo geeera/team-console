@@ -11,6 +11,7 @@ import {
   inject,
   Injector,
   input,
+  linkedSignal,
   output,
   signal,
   untracked,
@@ -54,6 +55,7 @@ import {
   type ChatTurnNarration,
   type ChatTurnPhase,
 } from './chat-turn';
+import type { ChatStatusDto } from '@shared/contracts';
 import { ChatWakeLine, chatResumeHintOf, chatWakeViewOf, type ChatPauseLine } from './chat-wake-line';
 import {
   firstLineScrollTopOf,
@@ -61,6 +63,9 @@ import {
   opensAtFirstLine,
   type ThreadOpening,
 } from './thread-opening';
+
+/** Sub-pixel rounding a reader at the end may be off by and still count as at the end. */
+const AT_END_TOLERANCE_PX = 2;
 
 /** How long after the open a newest reply's render still counts as part of it (a lazy chunk on a slow line). */
 const OPENING_SETTLE_MS = 5_000;
@@ -181,6 +186,27 @@ export class ChatThread {
     return failure === null ? 'jobs.err.error' : chatFailureKeyOf(failure);
   });
 
+  /**
+   * The status the wake line shows. A turn that ended with a reply the tail has not brought yet keeps its line until
+   * the reply is in: the line gives way to the answer in one change. Removed a read earlier, it would shorten the
+   * thread under a reader near its end, and the browser would move what they read.
+   */
+  protected readonly shownWake = linkedSignal<
+    { readonly status: ChatStatusDto | null; readonly newest: string | null },
+    ChatStatusDto | null
+  >({
+    source: () => ({ status: this.store.wake(), newest: this.store.messages().at(-1)?.id ?? null }),
+    computation: ({ status, newest }, previous) => {
+      const held = previous?.value ?? null;
+      const replyOnItsWay =
+        status?.wake === 'idle' &&
+        status.latestMessageId !== null &&
+        status.latestMessageId !== newest &&
+        held?.wake === 'running';
+      return replyOnItsWay ? held : status;
+    },
+  });
+
   /** Since when the PM's running turn counts (`nextChatTurnClock`); kept per job across status reads. */
   protected readonly turnClock = signal<ChatTurnClock | null>(null);
   /** Rows that came in under this reader's eyes and rise into place; never the rows the thread opened with. */
@@ -200,7 +226,7 @@ export class ChatThread {
     }
     return chatTurnPhaseOf(
       isSending,
-      chatWakeViewOf(this.store.wake(), this.store.wakeFailure(), this.store.isWaking()),
+      chatWakeViewOf(this.shownWake(), this.store.wakeFailure(), this.store.isWaking()),
     );
   });
 
@@ -264,7 +290,7 @@ export class ChatThread {
       this.store.pending();
       untracked(() => {
         const end = this.end()?.nativeElement;
-        this.wasAtEnd = end === undefined || isInView(end);
+        this.wasAtEnd = end === undefined || this.isAtEnd(end);
         this.noteArrivedReply(messages);
       });
     });
@@ -302,7 +328,9 @@ export class ChatThread {
         if (newest !== this.newestKey) {
           const appended = this.newestKey === null || newest === null || newest > this.newestKey;
           this.newestKey = newest;
-          if (appended && this.wasAtEnd) {
+          // The owner's own send always takes the thread to its end, wherever they were reading.
+          const isOwnSend = newest !== null && pending.some((send) => send.clientKey === newest);
+          if (appended && (this.wasAtEnd || isOwnSend)) {
             this.scrollToEnd();
             // A reply that came in under the reader's eyes is placed like one the thread opened with: a tall one at
             // its first line once its prose has a height (`onRendered`).
@@ -350,10 +378,16 @@ export class ChatThread {
     let height: number | null = null;
     const observer = new ResizeObserver((entries) => {
       const next = entries.at(-1)?.contentRect.height ?? height;
-      const grew = height !== null && next !== null && next > height;
+      const grownBy = height !== null && next !== null ? next - height : 0;
       height = next;
       const end = this.end()?.nativeElement;
-      if (grew && this.scrolledFor === this.slug() && end !== undefined && isInView(end)) {
+      // At the end as it was before the growth: the grown composer itself now covers the end.
+      if (
+        grownBy > 0 &&
+        this.scrolledFor === this.slug() &&
+        end !== undefined &&
+        this.isAtEnd(end, grownBy)
+      ) {
         this.scrollToEnd();
       }
     });
@@ -501,7 +535,6 @@ export class ChatThread {
       scroller === scroller.ownerDocument.documentElement
         ? 0
         : scroller.getBoundingClientRect().top;
-    const composer = this.composerBox()?.nativeElement;
     return {
       scroller,
       opening: {
@@ -510,11 +543,44 @@ export class ChatThread {
         rowHeight: row.offsetHeight,
         viewportHeight: scroller.clientHeight,
         clearTop: pixelsOf(getComputedStyle(row).scrollMarginTop),
-        coveredBottom:
-          composer === undefined ? 0 : composer.offsetHeight + pixelsOf(getComputedStyle(composer).bottom),
+        coveredBottom: this.coveredBottom(),
         scrollHeight: scroller.scrollHeight,
       },
     };
+  }
+
+  /**
+   * What covers the bottom of the scroller: the sticky composer with its band, lifted over the phone's tab bar; with no
+   * composer (a member), the tab bar alone, which `.thread__end` carries as its bottom scroll margin.
+   */
+  private coveredBottom(): number {
+    const composer = this.composerBox()?.nativeElement;
+    if (composer !== undefined) {
+      return composer.offsetHeight + pixelsOf(getComputedStyle(composer).bottom);
+    }
+    const end = this.end()?.nativeElement;
+    return end === undefined ? 0 : pixelsOf(getComputedStyle(end).scrollMarginBottom);
+  }
+
+  /**
+   * Whether the reader is at the end: the end marker shows above what covers the scroller's bottom, give or take
+   * `AT_END_TOLERANCE_PX` of rounding. `uncovered` leaves that much of the cover out (the composer's own growth). A
+   * layout without heights (a hidden tab, a spec) counts as at the end.
+   */
+  private isAtEnd(end: HTMLElement, uncovered = 0): boolean {
+    const scroller = scrollParentOf(end);
+    const isPage =
+      scroller === scroller.ownerDocument.scrollingElement ||
+      scroller === scroller.ownerDocument.documentElement;
+    const view = isPage
+      ? { top: 0, bottom: scroller.ownerDocument.defaultView?.innerHeight ?? 0 }
+      : scroller.getBoundingClientRect();
+    if (view.bottom - view.top <= 0) {
+      return true;
+    }
+    const rect = end.getBoundingClientRect();
+    const visibleBottom = view.bottom - Math.max(0, this.coveredBottom() - uncovered);
+    return rect.bottom >= view.top && rect.top <= visibleBottom + AT_END_TOLERANCE_PX;
   }
 
   /**
@@ -584,9 +650,7 @@ export class ChatThread {
     if (row === null) {
       return;
     }
-    const composer = this.composerBox()?.nativeElement;
-    const covered =
-      composer === undefined ? 0 : composer.offsetHeight + pixelsOf(getComputedStyle(composer).bottom);
+    const covered = this.coveredBottom();
     const watch = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {

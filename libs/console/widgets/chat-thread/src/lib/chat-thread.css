@@ -76,6 +76,8 @@
 
 .thread__end {
   height: var(--space-px);
+  /* #1644: what covers the end without a composer (a member): the phone's tab bar; `coveredBottom()` reads it. */
+  scroll-margin-bottom: var(--bottom-bar-lift, 0px);
 }
 
 /* Sticks to the viewport's bottom over the thread; on the phone it lifts above the tab bar (`base.css`, #192). */

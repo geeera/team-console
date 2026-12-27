@@ -111,7 +111,8 @@ test('send: the row rises, queued, then the PM works with the seconds counting a
     await expect(wake(page)).toHaveAttribute('data-wake', 'queued');
     // The queue says what happens next, not only «В очереди» (#1611), and is told once.
     await expect(wake(page)).toHaveText(ru('chat.turn.queued'));
-    await expect(announced(page)).toHaveText(ru('chat.live.queued'));
+    // The composer has said «sent»; the queue right after it is not said again.
+    await expect(announced(page)).toHaveText(ru('chat.live.sending'));
     const stored = await api.get(CHAT);
     expect(stored.status(), await stored.text()).toBe(200);
     expect(((await stored.json()) as ChatPageDto).messages).toHaveLength(1);
@@ -154,6 +155,7 @@ test('send: the row rises, queued, then the PM works with the seconds counting a
     await expect(wake(page)).toHaveAttribute('data-wake', 'none');
     // The line gives way to the answer, which rises into place under a reader at the end; no «Новый ответ».
     await expect(page.locator('[data-message-id]').last()).toHaveClass(/\bm-rise\b/);
+    await expect(page.locator('[data-message-id]').last()).toBeInViewport();
     await expect(announced(page)).toHaveText(ru('chat.live.answered'));
     await expect(page.getByTestId('chat-new-reply')).toHaveCount(0);
     await expectAccessible(page, 'Chat, the PM replied');
@@ -274,6 +276,74 @@ test('a turn that fails says what failed with «Повторить», without sh
   }
 });
 
+/** A thread longer than any window: 40 earlier owner rows, then a question that wakes the PM; opened at its end. */
+async function longThreadAsked(page: Page, api: APIRequestContext, workerIndex: number): Promise<void> {
+  const rows = Array.from({ length: 40 }, (_, index) => {
+    const minute = String(index).padStart(2, '0');
+    return `('${seededIdOf(index)}', (SELECT account_id FROM projects WHERE slug = '${SLUG}'), '${SLUG}', 'owner', NULL, NULL, 'Заметка ${String(index + 1)}', NULL, '2026-11-30T08:${minute}:00.000Z')`;
+  });
+  await localD1(
+    workerIndex,
+    `INSERT INTO chat_messages (id, account_id, project_slug, author_kind, author_user_id, job_id, body, client_key, created_at) VALUES ${rows.join(', ')}`,
+  );
+  const asked = await api.post(CHAT, {
+    data: { body: 'Что с демо?', clientKey: `owner-${crypto.randomUUID()}` },
+  });
+  expect(asked.status(), await asked.text()).toBe(201);
+  await page.goto(`/p/${SLUG}/chat`);
+  await expect(messages(page)).toHaveCount(41);
+  await expect(messages(page).last()).toBeInViewport();
+}
+
+test('a reader scrolled up by less than the composer band is not moved by a reply; «Новый ответ» shows (#1644)', async ({
+  page,
+  stack,
+}, testInfo) => {
+  test.setTimeout(90_000);
+  const { api, runner } = await readyChat(stack);
+  try {
+    await longThreadAsked(page, api, testInfo.workerIndex);
+    // The PM is already working, so the wake line keeps its height until the reply.
+    const claim = await startTurn(api, runner);
+    await pollNow(page);
+    await expect(wake(page)).toHaveAttribute('data-wake', 'typing');
+    await settled(page);
+    // Up by a little less than the composer band: the end is still inside the window, but under the composer.
+    const band = (await page.locator('.thread__composer').boundingBox())?.height ?? 0;
+    expect(band).toBeGreaterThan(0);
+    const thread = await page.getByTestId('chat-messages').boundingBox();
+    await page.mouse.move((thread?.x ?? 0) + 20, (thread?.y ?? 0) + (thread?.height ?? 0) / 2);
+    await page.mouse.wheel(0, -Math.round(band - 8));
+    // A wheel scrolls smoothly: measure once it has come to rest, and only with the end under the composer.
+    const restingY = (): Promise<number> => page.evaluate(() => scrollY);
+    let resting = -1;
+    await expect
+      .poll(async () => {
+        const was = resting;
+        resting = await restingY();
+        return resting === was;
+      })
+      .toBe(true);
+    const endBox = await page.locator('.thread__end').boundingBox();
+    const bandBox = await page.locator('.thread__composer').boundingBox();
+    expect(endBox?.y ?? 0, 'the end is under the composer').toBeGreaterThan(bandBox?.y ?? 0);
+    await settled(page);
+    // The newest row before the reply, by place: `last()` would move on to the reply.
+    const last = page.locator('[data-message-id]').nth(40);
+    const before = await last.boundingBox();
+
+    await replyAs(api, runner, claim, 'Демо в пятницу, по плану.');
+    await pollNow(page);
+    await expect(messages(page)).toHaveCount(42);
+    await settled(page);
+    const after = await last.boundingBox();
+    expect(Math.abs((after?.y ?? 0) - (before?.y ?? 0)), 'the last row read stays put').toBeLessThan(2);
+    await expect(page.getByRole('button', { name: ru('chat.newReply') })).toBeVisible();
+  } finally {
+    await api.dispose();
+  }
+});
+
 test('a reply while the owner reads above moves nothing; «Новый ответ» brings them to its first line (#1644)', async ({
   page,
   stack,
@@ -281,23 +351,7 @@ test('a reply while the owner reads above moves nothing; «Новый ответ
   test.setTimeout(120_000);
   const { api, runner } = await readyChat(stack);
   try {
-    // A thread longer than any window: 40 earlier owner rows, then a question that wakes the PM.
-    const rows = Array.from({ length: 40 }, (_, index) => {
-      const minute = String(index).padStart(2, '0');
-      return `('${seededIdOf(index)}', (SELECT account_id FROM projects WHERE slug = '${SLUG}'), '${SLUG}', 'owner', NULL, NULL, 'Заметка ${String(index + 1)}', NULL, '2026-11-30T08:${minute}:00.000Z')`;
-    });
-    await localD1(
-      testInfo.workerIndex,
-      `INSERT INTO chat_messages (id, account_id, project_slug, author_kind, author_user_id, job_id, body, client_key, created_at) VALUES ${rows.join(', ')}`,
-    );
-    const asked = await api.post(CHAT, {
-      data: { body: 'Что с демо?', clientKey: `owner-${crypto.randomUUID()}` },
-    });
-    expect(asked.status(), await asked.text()).toBe(201);
-
-    await page.goto(`/p/${SLUG}/chat`);
-    await expect(messages(page)).toHaveCount(41);
-    await expect(messages(page).last()).toBeInViewport();
+    await longThreadAsked(page, api, testInfo.workerIndex);
 
     // The owner scrolls up to read an earlier row.
     const reading = page.locator(`[data-message-id="${seededIdOf(15)}"]`);
