@@ -249,8 +249,11 @@ job's project, and the runner builds the `https://github.com/<owner>/<name>.git`
   rename only when GitHub confirms it.
 - `repository-changed`: the console names another repository for a known project, or GitHub knows it by another name
   (it was renamed). `repository-owner-changed`: the repository belongs to another GitHub owner. If you did not expect
-  it, find out why before you do anything else. To accept it, set the project's address in `repositories`, remove
-  `work/<slug>` in the runner's home and restart.
+  it, find out why before you do anything else. To accept it, run
+  `sudo /usr/local/lib/team-console-runner/bin/team-console-runner repository accept <project> <owner>/<name>` on the
+  Mac; the notice in the console shows the full command for a Mac and for Linux. Compare the repository's name before you
+  run it. It writes the address into `repositories`, which accepts the owner too, and the next job uses it: no restart.
+  The account's owners get a notice of both refusals, at most once a day per project.
 - `repository-pins-unreadable`: `repositories.json` is damaged or readable by others. Check what happened first. Removing
   the file makes the next repository of every project a first one again.
 - A private repository also needs git access for the runner's own user; the address alone does not give it.

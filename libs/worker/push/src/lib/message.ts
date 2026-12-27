@@ -300,6 +300,18 @@ export function accountStopNotification(
   );
 }
 
+/** An account notice that a runner refused a project's repository (#1612): the project's name, never the repository. */
+export function repositoryRefusedNotification(input: RunnerScopeNoticeInput): PushNotification {
+  const copy = PUSH_COPY[input.language];
+  return notification(
+    input.language,
+    copy.repositoryRefusedTitle,
+    copy.repositoryRefusedBody(cleanPushText(input.projectName)),
+    'account-notice',
+    ACCOUNT_NOTICE_PUSH_URL,
+  );
+}
+
 /** How many notices one digest can name: anything larger is "many" by any reading, and the number stays short. */
 export const NOTICE_DIGEST_COUNT_MAX = 9999;
 

@@ -717,15 +717,17 @@ export interface ClaimRepositoryDto {
   readonly fullName: string;
 }
 
+/** `owner/name` as GitHub spells it: it never names a repository `x.git`; the runner adds the suffix. */
+export const isClaimRepositoryName = (value: unknown): value is string =>
+  isRepoFullName(value) && !value.toLowerCase().endsWith('.git');
+
 export function isClaimRepository(value: unknown): value is ClaimRepositoryDto {
   return (
     isRecord(value) &&
     Object.keys(value).length === 2 &&
     Number.isSafeInteger(value['id']) &&
     (value['id'] as number) > 0 &&
-    isRepoFullName(value['fullName']) &&
-    // GitHub never names a repository `x.git`; the runner adds the suffix.
-    !value['fullName'].toLowerCase().endsWith('.git')
+    isClaimRepositoryName(value['fullName'])
   );
 }
 

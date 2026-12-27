@@ -347,6 +347,12 @@
       },
       "resumed": {
         "title": "Praca została wznowiona"
+      },
+      "repository-changed": {
+        "title": "Runner odrzucił repozytorium projektu"
+      },
+      "repository-owner-changed": {
+        "title": "Runner odrzucił repozytorium projektu"
       }
     },
     "body": "Projekt „{{project}}” obsługują teraz runnery z dostępem do wszystkich projektów konta: {{n}}. Działają w imieniu właściciela runnera. Jeśli było to nieoczekiwane, należy sprawdzić listę runnerów.",
@@ -357,6 +363,12 @@
     "accountStop": {
       "stopped": "Trwające joby zostały anulowane, a nowe nie zaczną się, dopóki właściciel konta nie wznowi pracy. Jeśli było to nieoczekiwane, na stronie zatrzymania widać, kto i kiedy to zrobił.",
       "resumed": "Joby znów się uruchamiają. Anulowane przy zatrzymaniu nie wróciły do kolejki. Jeśli było to nieoczekiwane, na stronie zatrzymania widać, kto i kiedy to zrobił."
+    },
+    "repositoryRefused": {
+      "command": "Polecenie dla {{os}}",
+      "copyAria": "Kopiuj polecenie dla {{os}}",
+      "repository-changed": "Projekt „{{project}}” wskazuje teraz inne repozytorium niż to, które zaakceptował komputer z runnerem. Zadania projektu się tam nie uruchamiają. Jeśli to nieoczekiwane, proszę sprawdzić, kto zmienił projekt. Jeśli wszystko się zgadza, proszę zaakceptować repozytorium na komputerze.",
+      "repository-owner-changed": "Repozytorium projektu „{{project}}” należy do właściciela na GitHubie, którego komputer z runnerem jeszcze nie zaakceptował. Zadania projektu się tam nie uruchamiają. Jeśli to nieoczekiwane, proszę sprawdzić, kto zmienił projekt. Jeśli wszystko się zgadza, proszę zaakceptować repozytorium na komputerze."
     },
     "openRunners": "Otwórz runnery",
     "openStop": "Otwórz stronę zatrzymania",

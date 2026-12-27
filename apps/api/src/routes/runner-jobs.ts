@@ -10,6 +10,7 @@ import {
   checkHeartbeatInput,
   checkJobEventsInput,
   finishCostOf,
+  isRunnerRepositoryRefusedTrigger,
   isRunnerSetupReason,
   isUlid,
   type ClaimResponse,
@@ -46,6 +47,8 @@ import { dispatchAdmittedActionsJobs } from '../actions/dispatch';
 import type { Identity } from '../auth/auth.types';
 import { recordPendingSighting } from '../auth/runner-auth';
 import type { ApiEnv } from '../env';
+import type { NoticePushOptions } from '../notices/notice-deps';
+import { noticeRefusedRepository } from '../notices/refused-repository';
 import type { ApiGitHub } from '../github';
 import { jsonBody } from '../json-body';
 import { SMALL_WRITE_MAX_BYTES, TEXT_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
@@ -307,7 +310,10 @@ export function auditOf(
  * job token it mints is accepted only with this runner's JWT (`job-auth.ts`, R4). Events and the finish summary go
  * through the shared redactor before an append-only row takes them.
  */
-export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<ApiEnv>> {
+export function createRunnerJobRoutes(
+  github: ApiGitHub,
+  notices: NoticePushOptions,
+): Hono<WorkerHonoEnv<ApiEnv>> {
   return new Hono<WorkerHonoEnv<ApiEnv>>()
     .post('/jobs/claim', writeLimit(SMALL_WRITE_MAX_BYTES), async (c) => {
       const runner = runnerOf(c);
@@ -632,6 +638,9 @@ export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
           runnerId: runner.runnerId,
           reason: streakReason,
         });
+      }
+      if (!hasRun && isRunnerRepositoryRefusedTrigger(setupRefusal)) {
+        await noticeRefusedRepository(c, notices, job, setupRefusal, now);
       }
       // #1039: any finish may be the last live job of a console run, so the run's next step is judged once, here.
       await wakeAfter(c.env.DB, logger, job.projectSlug, 'finish', new Date(now));

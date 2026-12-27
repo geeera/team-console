@@ -347,6 +347,12 @@
       },
       "resumed": {
         "title": "Die Arbeit läuft wieder"
+      },
+      "repository-changed": {
+        "title": "Ein Runner hat das Repository eines Projekts abgelehnt"
+      },
+      "repository-owner-changed": {
+        "title": "Ein Runner hat das Repository eines Projekts abgelehnt"
       }
     },
     "body": "Das Projekt „{{project}}“ wird jetzt von Runnern mit Zugriff auf alle Projekte des Kontos bedient: {{n}}. Sie laufen unter der Anmeldung des Runner-Inhabers. Falls Sie das nicht erwartet haben, prüfen Sie die Runner.",
@@ -357,6 +363,12 @@
     "accountStop": {
       "stopped": "Laufende Aufträge wurden abgebrochen, neue starten erst, wenn ein Kontoinhaber die Arbeit fortsetzt. Falls Sie das nicht erwartet haben, sehen Sie auf der Stoppseite nach, wer es wann getan hat.",
       "resumed": "Aufträge starten wieder. Die beim Stopp abgebrochenen sind nicht in die Warteschlange zurückgekehrt. Falls Sie das nicht erwartet haben, sehen Sie auf der Stoppseite nach, wer es wann getan hat."
+    },
+    "repositoryRefused": {
+      "command": "Befehl für {{os}}",
+      "copyAria": "Befehl für {{os}} kopieren",
+      "repository-changed": "Das Projekt „{{project}}“ verweist jetzt auf ein anderes Repository als das, das der Computer mit dem Runner akzeptiert hat. Aufträge des Projekts starten dort nicht. Falls Sie das nicht erwartet haben, prüfen Sie, wer das Projekt geändert hat. Falls es stimmt, akzeptieren Sie das Repository auf dem Computer.",
+      "repository-owner-changed": "Das Repository des Projekts „{{project}}“ gehört einem GitHub-Inhaber, den der Computer mit dem Runner noch nicht akzeptiert hat. Aufträge des Projekts starten dort nicht. Falls Sie das nicht erwartet haben, prüfen Sie, wer das Projekt geändert hat. Falls es stimmt, akzeptieren Sie das Repository auf dem Computer."
     },
     "openRunners": "Runner öffnen",
     "openStop": "Stoppseite öffnen",

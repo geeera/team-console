@@ -347,6 +347,12 @@
       },
       "resumed": {
         "title": "Work is resumed"
+      },
+      "repository-changed": {
+        "title": "A runner refused a project's repository"
+      },
+      "repository-owner-changed": {
+        "title": "A runner refused a project's repository"
       }
     },
     "body": "Project “{{project}}” is now served by runners with access to all of the account's projects: {{n}}. They run under the runner owner's sign-in. If you did not expect this, review the runners.",
@@ -357,6 +363,12 @@
     "accountStop": {
       "stopped": "Running jobs were cancelled, and no new ones start until an account owner resumes work. If you did not expect this, see on the stop page who did it and when.",
       "resumed": "Jobs are starting again. The ones cancelled by the stop did not return to the queue. If you did not expect this, see on the stop page who did it and when."
+    },
+    "repositoryRefused": {
+      "command": "Command for {{os}}",
+      "copyAria": "Copy the command for {{os}}",
+      "repository-changed": "Project “{{project}}” now points at another repository than the one the runner's computer accepted. Its jobs do not start there. If you did not expect this, check who changed the project. If it is right, accept the repository on the computer.",
+      "repository-owner-changed": "The repository of project “{{project}}” belongs to a GitHub owner the runner's computer has not accepted yet. Its jobs do not start there. If you did not expect this, check who changed the project. If it is right, accept the repository on the computer."
     },
     "openRunners": "Open runners",
     "openStop": "Open the stop page",

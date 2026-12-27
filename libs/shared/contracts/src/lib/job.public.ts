@@ -33,6 +33,7 @@ export {
   checkJobEventsInput,
   checkRunnerPolicy,
   isClaimRepository,
+  isClaimRepositoryName,
   isJobDto,
   isJobEventDto,
   isJobEventKind,
