@@ -1,17 +1,22 @@
 import {
   CHAT_COMMAND_WORDS,
   CHAT_CONFIRM_WORDS,
+  CHAT_DECISION_KINDS,
+  CHAT_DECISION_WORDS,
   CHAT_NOTE_MAX_LENGTH,
   CHAT_WORK_WORDS,
   chatActionConfirmPathOf,
   chatActionTierOf,
   chatCommandOf,
+  chatDecisionWordOf,
+  chatRejectReasonOf,
   checkChatActionInput,
   isChatCommandRefusedDto,
   firstWordOf,
   isChatActionDto,
   isChatActionUnderstood,
   isChatConfirmBody,
+  isChatDecisionKeyOf,
   workWordOf,
   type ChatActionDto,
   type ChatActionOrdered,
@@ -631,7 +636,7 @@ describe('isChatActionDto', () => {
   it('accepts a receipt and refuses an unknown state', () => {
     expect(isChatActionDto(dto)).toBe(true);
     expect(isChatActionDto({ ...dto, state: 'running' })).toBe(false);
-    expect(isChatActionDto({ ...dto, confirmWith: 'tap' })).toBe(false);
+    expect(isChatActionDto({ ...dto, confirmWith: 'voice' })).toBe(false);
   });
 
   it('lets a newer Worker’s card through, and says the console does not understand it (#1590)', () => {
@@ -659,12 +664,150 @@ describe('the command words stay apart from every other word the chat judges', (
     expect(new Set(words).size).toBe(words.length);
   });
 
-  it('shares no word with the confirm words or the work verbs', () => {
-    const others = new Set<string>([...CHAT_CONFIRM_WORDS, ...Object.values(CHAT_WORK_WORDS).flat()]);
+  it('shares no word with the confirm words, the work verbs or the decision words', () => {
+    const others = new Set<string>([
+      ...CHAT_CONFIRM_WORDS,
+      ...Object.values(CHAT_WORK_WORDS).flat(),
+      ...Object.values(CHAT_DECISION_WORDS).flat(),
+    ]);
     expect(words.filter((word) => others.has(word))).toEqual([]);
   });
 
   it('is never a confirming body', () => {
     expect(words.filter((word) => isChatConfirmBody(word))).toEqual([]);
+  });
+});
+
+describe('the owner’s decisions (#1553 slice 4)', () => {
+  const REVISION = 'a'.repeat(64);
+  const approve = { ...base, kind: 'decision.approve', target: { item: 12 } };
+  const plain = { version: 3, askId: null, revision: null };
+
+  it('are the owner’s, never a job’s order, and an unknown decision is the console’s', () => {
+    for (const kind of CHAT_DECISION_KINDS) {
+      expect(chatActionTierOf(kind)).toBe('owner');
+      expect(workWordOf(kind, 'одобряю TC-12', 'TC-12', { change: {}, text: null })).toBeNull();
+    }
+    expect(chatActionTierOf('decision.go')).toBe('console');
+  });
+
+  it('holds each word once, apart from the confirm words', () => {
+    const words = Object.values(CHAT_DECISION_WORDS).flat();
+    expect(new Set(words).size).toBe(words.length);
+    expect(words.filter((word) => isChatConfirmBody(word) || chatCommandOf(word) !== null)).toEqual([]);
+  });
+
+  it.each([
+    ['одобряю', 'decision.approve', null],
+    [' Утверждаю! ', 'decision.approve', null],
+    ['approve TC-12', 'decision.approve', 'tc-12'],
+    ['Отклоняю тс-12.', 'decision.reject', 'тс-12'],
+    ['готово', 'decision.done', null],
+  ])('reads %j', (body, kind, key) => {
+    expect(chatDecisionWordOf(body)).toMatchObject({ kind, key });
+  });
+
+  it.each(['да', 'не одобряю', 'одобряю?', 'одобряю, но потом', 'одобряю идею', 'одобряю TC-12 и TC-13', ''])(
+    'reads %j as an ordinary message',
+    (body) => {
+      expect(chatDecisionWordOf(body)).toBeNull();
+    },
+  );
+
+  it('compares the key letter for letter', () => {
+    expect(isChatDecisionKeyOf('tc-12', 'TC-12')).toBe(true);
+    expect(isChatDecisionKeyOf('tc-123', 'TC-12')).toBe(false);
+    // Cyrillic letters that look the same.
+    expect(isChatDecisionKeyOf('тс-12', 'TC-12')).toBe(false);
+  });
+
+  it.each([
+    ['Отклоняю TC-12: дорого', 'дорого'],
+    ['отклоняю — не нужно', 'не нужно'],
+    ['Отклоняю TC-123: дорого', 'TC-123: дорого'],
+    ['отклоняющий ответ', 'отклоняющий ответ'],
+    ['не отклоняю', 'не отклоняю'],
+    ['Дорого\nи рано', 'Дорого\nи рано'],
+    ['отклоняю TC-12', ''],
+    ['reject.', ''],
+  ])('takes the reason of %j', (body, reason) => {
+    expect(chatRejectReasonOf(body, 'TC-12')).toBe(reason);
+  });
+
+  it('takes a plain approve, and an option card with its choices in question order', () => {
+    expect(checkChatActionInput({ ...approve, binding: plain })).toMatchObject({
+      ok: true,
+      value: { binding: plain, change: {}, text: null },
+    });
+    const choices = [
+      { number: 2, letter: 'b' },
+      { number: 1, letter: 'a' },
+    ];
+    expect(
+      checkChatActionInput({
+        ...approve,
+        binding: { ...plain, revision: REVISION },
+        change: { choices },
+      }),
+    ).toMatchObject({ ok: true, value: { change: { choices: [choices[1], choices[0]] } } });
+  });
+
+  it.each([
+    [{ binding: { version: 3 } }, 'binding'],
+    [{ binding: { ...plain, revision: 'x' } }, 'binding'],
+    [{ binding: { ...plain, askId: 0 } }, 'binding'],
+    [{ binding: { ...plain, extras: 'x' } }, 'body'],
+    [{ binding: { ...plain, plain: true } }, 'body'],
+    [{ binding: { ...plain, revision: REVISION } }, 'body'],
+    [{ binding: { ...plain, revision: REVISION }, change: { choices: [] } }, 'change.choices'],
+    [{ binding: plain, change: { choices: [{ number: 1, letter: 'a' }] } }, 'change'],
+    [{ binding: plain, text: { body: 'agreed' } }, 'text'],
+    [{ binding: plain, reason: 'agreed' }, 'body'],
+    [
+      { kind: 'decision.reject', binding: { ...plain, revision: REVISION }, change: { choices: [] } },
+      'change',
+    ],
+    [{ target: {}, binding: plain }, 'target'],
+  ])('refuses %j at %s', (input, field) => {
+    const checked = checkChatActionInput({ ...approve, ...input });
+    expect(checked.ok ? null : checked.field).toBe(field);
+  });
+
+  it('guards the card and keeps it from a console that cannot draw it yet', () => {
+    const action = {
+      id: MESSAGE,
+      kind: 'decision.reject',
+      target: { item: 12 },
+      change: {},
+      text: null,
+      state: 'proposed',
+      confirmWith: 'tap',
+      link: { itemKey: 'TC-12' },
+      authorisedBy: MESSAGE,
+      messageId: MESSAGE,
+      jobId: MESSAGE,
+      matchedWord: null,
+      confirmedByMessageId: null,
+      createdAt: '2026-11-12T10:00:00.000Z',
+      expiresAt: '2026-11-13T10:00:00.000Z',
+      endedAt: null,
+      changedAt: '2026-11-12T10:00:00.000Z',
+      decision: {
+        itemKey: 'TC-12',
+        title: 'Export',
+        section: 'question',
+        isPlainApprove: false,
+        ask: null,
+        questions: [{ number: 1, text: 'Which?', chosen: null }],
+        reason: 'дорого',
+        itemBody: null,
+      },
+    };
+    expect(isChatActionDto(action)).toBe(true);
+    expect(isChatActionDto({ ...action, decision: null })).toBe(true);
+    expect(isChatActionDto({ ...action, decision: { ...action.decision, questions: [{}] } })).toBe(false);
+    expect(isChatActionDto({ ...action, decision: { ...action.decision, section: 'other' } })).toBe(false);
+    expect(isChatActionUnderstood(action as unknown as ChatActionDto)).toBe(false);
+    expect(isChatCommandRefusedDto({ kind: 'decision.done', reason: 'decision-needs-card' })).toBe(true);
   });
 });
