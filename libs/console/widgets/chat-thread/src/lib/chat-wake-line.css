@@ -22,13 +22,23 @@
   font-weight: var(--fw-semibold);
 }
 
-/* #1644: the PM's turn — a mark, the words, and the seconds while it works. */
+/* #1644: the PM's turn — a mark, the words, and the seconds while it works. The words wrap inside their own box, so
+   the mark never stands alone on a line of its own on the phone. */
+.wake__line--turn {
+  flex-wrap: nowrap;
+}
+
 .wake__mark {
   flex: none;
   color: var(--text-3);
 }
 
+.wake__words {
+  min-width: 0;
+}
+
 .wake__elapsed {
+  flex: none;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
