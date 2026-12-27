@@ -106,9 +106,11 @@
       "project": "The runner did not start the job: this project is not allowed on its computer. Allow the project in the runner's settings on that computer.",
       "credential": "The runner did not start the job: it could not sign in to Claude. Check the Claude sign-in on the runner's computer.",
       "tools": "The runner did not start the job: the version of Claude Code or git on its computer does not fit. Update them.",
-      "plugin": "The runner did not start the job: the project's repository has no team plugin, or an old one. Update the plugin.",
-      "other": "The runner did not start the job because of its settings, code “{{code}}”. Trying again will not help: check the runner on the Runners page.",
-      "after": "Then write to the PM again. Your message is saved."
+      "plugin": "The runner did not start the job: the project's repository has no team plugin, or an old one. Install or update it by the instructions and merge the change into the main branch.",
+      "other": "The runner did not start the job because of its settings, code “{{code}}”. Trying again without a fix will not help: check the runner on the Runners page.",
+      "pluginLink": "How to install and update the plugin",
+      "after": "Your message is saved.",
+      "retry": "Fixed, try again"
     },
     "sent": "Sent",
     "notSent": "Not sent. Retry",

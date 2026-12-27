@@ -11,7 +11,7 @@ import {
   TEAM_FAILURE_STREAK_PAUSE,
   type ChatStatusDto,
 } from '@shared/contracts';
-import { chatRefusalCopyOf } from './chat-refusal';
+import { chatRefusalCopyOf, PLUGIN_INSTALL_URL } from './chat-refusal';
 import { chatElapsedOf, type ChatTurnClock } from './chat-turn';
 
 /** The runners' pause as the owner's line words it (#571): the reason and a local time; `null` when not known. */
@@ -32,7 +32,8 @@ export const CHAT_RUNNERS_URL = '/settings/runners';
  * - `team-paused` | `budget` | `failure-streak` — the team is paused, the message waits;
  * - `no-answer` — the last turn ended without a reply, or the wake did not take: Retry wakes it again;
  * - `console-blocked` — the PM's calls got a sign-in page instead of the console (#1616): what to open, and Retry;
- * - `launch-refused` — the runner would not start the job (#1612): what is wrong and what to do, and no Retry;
+ * - `launch-refused` — the runner would not start the job (#1612): what is wrong, what to do, and then the owner starts
+ *   the same message again;
  * - `role-disabled` — the team configuration has the PM switched off;
  * - `wake-failed` — the wake itself was refused (a 429, no network), worded by its failure;
  * - `none` — nothing to say.
@@ -191,6 +192,7 @@ export class ChatWakeLine {
   private readonly now = signal(Date.now());
 
   protected readonly runnersUrl = CHAT_RUNNERS_URL;
+  protected readonly pluginUrl = PLUGIN_INSTALL_URL;
   protected readonly failureStreak = TEAM_FAILURE_STREAK_PAUSE;
   protected readonly view = computed(() =>
     chatWakeViewOf(this.status(), this.wakeFailure(), this.isWaking()),
@@ -198,8 +200,11 @@ export class ChatWakeLine {
   /** What the runner refused, for the failed turn or for the failure that paused the team. */
   protected readonly refusal = computed(() => {
     const status = this.status();
-    const reason = this.view() === 'launch-refused' ? status?.failure : status?.pauseCause?.failure;
-    return isRunnerLaunchRefusal(reason) ? { code: reason, copy: chatRefusalCopyOf(reason) } : null;
+    const from = this.view() === 'launch-refused' ? status : status?.pauseCause;
+    const reason = from?.failure;
+    return isRunnerLaunchRefusal(reason)
+      ? { code: reason, copy: chatRefusalCopyOf(reason), platform: from?.refusedOn ?? null }
+      : null;
   });
   protected readonly canResume = computed(() => this.canManage() && this.status()?.accountStopped !== true);
   protected readonly turn = computed<ChatTurnLine | null>(() => {

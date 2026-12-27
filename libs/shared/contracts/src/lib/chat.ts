@@ -1,3 +1,4 @@
+import { isRunnerPlatform, type RunnerPlatform } from './repository-command';
 import { withoutInvisibles } from '@shared/plain-text';
 import { isUlid } from './account';
 import { isAttachmentWithFramesDto, type AttachmentWithFramesDto } from './attachments';
@@ -259,10 +260,17 @@ export interface ChatPauseCauseDto {
   readonly kind: JobKind;
   /** As `ChatStatusDto.failure`: one of `CHAT_FAILURES`, else `null`. */
   readonly failure: string | null;
+  /** As `ChatStatusDto.refusedOn`. */
+  readonly refusedOn?: RunnerPlatform | null;
 }
 
+const isRefusedOn = (value: unknown): boolean => value === undefined || isNullable(value, isRunnerPlatform);
+
 const isChatPauseCause = (value: unknown): value is ChatPauseCauseDto =>
-  isRecord(value) && isJobKind(value['kind']) && isNullable(value['failure'], isString);
+  isRecord(value) &&
+  isJobKind(value['kind']) &&
+  isNullable(value['failure'], isString) &&
+  isRefusedOn(value['refusedOn']);
 
 export interface ChatStatusDto {
   readonly wake: ChatWakeState;
@@ -271,6 +279,11 @@ export interface ChatStatusDto {
    * sends `CHAT_FAILURES`; any string is admitted, so a cause a newer API adds costs an open tab only its words.
    */
   readonly failure?: string | null;
+  /**
+   * The system of the computer whose runner refused to start the job (#1612), so the console shows the one command that
+   * fits it. Beside a launch refusal only; `null` when not known, absent from an older API.
+   */
+  readonly refusedOn?: RunnerPlatform | null;
   /** Owner messages after the PM's last reply. */
   readonly pending: number;
   /** The live `chat` job, else the newest one; `null` when the project never had one. */
@@ -306,6 +319,7 @@ export function isChatStatusDto(value: unknown): value is ChatStatusDto {
   return (
     isChatWakeState(value['wake']) &&
     (value['failure'] === undefined || isNullable(value['failure'], isString)) &&
+    isRefusedOn(value['refusedOn']) &&
     typeof value['pending'] === 'number' &&
     Number.isSafeInteger(value['pending']) &&
     value['pending'] >= 0 &&

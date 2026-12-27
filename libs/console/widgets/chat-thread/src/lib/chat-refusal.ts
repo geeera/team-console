@@ -1,5 +1,8 @@
 import type { RunnerLaunchRefusal } from '@shared/contracts';
 
+/** How a project gets the team's plugin, and a newer one; the plugin's repository is public. */
+export const PLUGIN_INSTALL_URL = 'https://github.com/geeera/product-team-plugin#install';
+
 /** What is wrong and what to do, in the owner's words (`chat.refusal.*`): several refusals share one remedy. */
 export type ChatRefusalCopy =
   'address' | 'repository' | 'access' | 'project' | 'credential' | 'tools' | 'plugin' | 'other';

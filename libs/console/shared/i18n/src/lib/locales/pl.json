@@ -106,9 +106,11 @@
       "project": "Runner nie uruchomił zadania: ten projekt nie jest dozwolony na jego komputerze. Proszę zezwolić na projekt w ustawieniach runnera na tym komputerze.",
       "credential": "Runner nie uruchomił zadania: nie mógł zalogować się do Claude. Proszę sprawdzić logowanie do Claude na komputerze runnera.",
       "tools": "Runner nie uruchomił zadania: wersja Claude Code lub git na jego komputerze jest nieodpowiednia. Proszę je zaktualizować.",
-      "plugin": "Runner nie uruchomił zadania: w repozytorium projektu nie ma wtyczki zespołu lub jest przestarzała. Proszę zaktualizować wtyczkę.",
-      "other": "Runner nie uruchomił zadania z powodu ustawień, kod „{{code}}”. Ponowienie nie pomoże: proszę sprawdzić runnera na stronie „Runnery”.",
-      "after": "Potem proszę napisać do PM jeszcze raz. Wiadomość jest zapisana."
+      "plugin": "Runner nie uruchomił zadania: w repozytorium projektu nie ma wtyczki zespołu lub jest przestarzała. Proszę ją zainstalować lub zaktualizować według instrukcji i scalić zmianę z główną gałęzią.",
+      "other": "Runner nie uruchomił zadania z powodu ustawień, kod „{{code}}”. Ponowienie bez poprawki nie pomoże: proszę sprawdzić runnera na stronie „Runnery”.",
+      "pluginLink": "Jak zainstalować i zaktualizować wtyczkę",
+      "after": "Wiadomość jest zapisana.",
+      "retry": "Naprawione, ponów"
     },
     "sent": "Wysłano",
     "notSent": "Nie wysłano. Ponów",

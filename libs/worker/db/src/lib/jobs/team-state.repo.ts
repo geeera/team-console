@@ -6,10 +6,12 @@ import {
   isRunnerLimitReason,
   isRunnerSetupReason,
   type OrchestrationEndReason,
+  type RunnerPlatform,
 } from '@shared/contracts';
 import { NO_WRAP, batchWrapped, type BatchWrap } from '../batch-wrap';
 import { AccountsRepo } from '../accounts/accounts.repo';
 import { auditEventStatement, auditedWrite, type NewAuditEvent } from '../accounts/audit.repo';
+import { platformOfRow, type RunnerSystemRow } from './runner-system';
 
 /** `team_state` (ADR 0006 "Report", migration 0022): the pause the claim honours and the three-failures stop. */
 export interface TeamStateRecord {
@@ -174,16 +176,22 @@ export class TeamStateRepo {
   async streakFailureOf(
     projectSlug: string,
     pausedAt: string,
-  ): Promise<{ readonly kind: string; readonly reason: string | null } | null> {
-    return this.db
+  ): Promise<{
+    readonly kind: string;
+    readonly reason: string | null;
+    readonly platform: RunnerPlatform | null;
+  } | null> {
+    const row = await this.db
       .prepare(
-        `SELECT kind, CASE WHEN json_valid(result) AND json_type(result, '$.metrics.reason') = 'text'
+        `SELECT kind, r.isolation, json_extract(r.host, '$.os') AS os, CASE WHEN json_valid(result) AND json_type(result, '$.metrics.reason') = 'text'
              THEN json_extract(result, '$.metrics.reason') END AS reason
-         FROM jobs WHERE project_slug = ?1 AND state IN ('failed', 'lost') AND finished_at <= ?2
-         ORDER BY finished_at DESC, id DESC LIMIT 1`,
+         FROM jobs LEFT JOIN runners r ON r.id = jobs.runner_id
+         WHERE project_slug = ?1 AND state IN ('failed', 'lost') AND finished_at <= ?2
+         ORDER BY finished_at DESC, jobs.id DESC LIMIT 1`,
       )
       .bind(projectSlug, pausedAt)
-      .first<{ kind: string; reason: string | null }>();
+      .first<{ kind: string; reason: string | null } & RunnerSystemRow>();
+    return row === null ? null : { kind: row.kind, reason: row.reason, platform: platformOfRow(row) };
   }
 
   /** The run columns and the pause of one row; a project without a `team_state` row is idle and not paused. */

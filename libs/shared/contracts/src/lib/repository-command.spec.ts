@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { acceptRepositoryCommandOf } from './repository-command';
+import { acceptRepositoryCommandOf, knownRunnerPlatformOf } from './repository-command';
 
 describe('acceptRepositoryCommandOf (#1612)', () => {
   it('names the project and the repository, per platform', () => {
@@ -28,5 +28,16 @@ describe('acceptRepositoryCommandOf (#1612)', () => {
     ['app', 'acme/app.git'],
   ])('offers nothing for %s %s', (slug, fullName) => {
     expect(acceptRepositoryCommandOf('mac', slug, fullName)).toBeNull();
+  });
+});
+
+describe('knownRunnerPlatformOf', () => {
+  it('goes by the backend first, then by a system it knows, and says so when it knows none', () => {
+    expect(knownRunnerPlatformOf('user', 'linux')).toBe('mac');
+    expect(knownRunnerPlatformOf('container', 'darwin')).toBe('linux');
+    expect(knownRunnerPlatformOf('none', 'darwin')).toBe('mac');
+    expect(knownRunnerPlatformOf('none', 'linux')).toBe('linux');
+    expect(knownRunnerPlatformOf('none', null)).toBeNull();
+    expect(knownRunnerPlatformOf('actions-ephemeral', 'linux')).toBeNull();
   });
 });

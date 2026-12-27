@@ -328,11 +328,32 @@ describe('the wake status and POST …/chat/wake', () => {
         wake: 'failed',
         failure: known ? reason : null,
         pausedBy: known ? 'system:failure-streak' : null,
-        pauseCause: known ? { kind: 'chat', failure: reason } : null,
+        refusedOn: known ? 'mac' : null,
+        pauseCause: known ? { kind: 'chat', failure: reason, refusedOn: 'mac' } : null,
       });
       if (!known) {
         expect((await send('POST', `${P}/${slug}/chat/wake`, {})).status).toBe(200);
       }
+    }
+  });
+
+  it('starts the same message again after a refusal, says it again, and leaves the streak alone (#1612)', async () => {
+    const slug = await seedGitHubProject();
+    await sent(slug);
+    for (let attempt = 1; attempt <= 4; attempt += 1) {
+      const { runner, jobId } = await claimChat(slug);
+      await sendAsRunner(runner, 'POST', `/api/v1/runner/jobs/${jobId}/finish`, {
+        result: 'failed',
+        summary: 'refused',
+        metrics: { reason: 'repository-changed' },
+      });
+      expect(await status(slug)).toMatchObject({
+        wake: 'failed',
+        failure: 'repository-changed',
+        pending: 1,
+        pausedBy: null,
+      });
+      expect((await send('POST', `${P}/${slug}/chat/wake`, {})).status).toBe(200);
     }
   });
 

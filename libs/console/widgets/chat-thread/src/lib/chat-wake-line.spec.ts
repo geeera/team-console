@@ -399,14 +399,44 @@ describe('ChatWakeLine’s paused lines', () => {
       ['project-not-allowed', 'этот проект не разрешён', 'Разрешите проект'],
       ['credential-missing', 'не смог войти в Claude', 'Проверьте вход в Claude'],
       ['git-too-old', 'не подходит версия', 'Обновите их'],
-      ['plugin-missing', 'нет плагина команды', 'Обновите плагин'],
+      ['plugin-missing', 'нет плагина команды', 'обновите его по инструкции'],
       ['git-config-refused', 'код «git-config-refused»', 'проверьте раннер'],
-    ])('%s: says what is wrong and what to do, with no Retry', (failure, wrong, remedy) => {
-      const line = refused(failure);
-      expect(text(line)).toContain(wrong);
-      expect(text(line)).toContain(remedy);
-      expect(text(line)).toContain('Потом напишите PM ещё раз. Ваше сообщение сохранено.');
-      expect(line.querySelector('[data-testid="chat-wake-retry"]')).toBeNull();
+    ])(
+      '%s: says what is wrong and what to do, and starts the message again once fixed',
+      (failure, wrong, remedy) => {
+        const line = refused(failure);
+        expect(text(line)).toContain(wrong);
+        expect(text(line)).toContain(remedy);
+        expect(text(line)).toContain('Ваше сообщение сохранено.');
+        expect(line.querySelector('[data-testid="chat-wake-retry"]')).toBeNull();
+        const again = line.querySelector<HTMLButtonElement>('[data-testid="chat-refusal-retry"]');
+        expect(again?.textContent?.trim()).toBe('Исправлено, повторить');
+        again?.click();
+        expect(host.retried).toBe(1);
+      },
+    );
+
+    it('offers a member no new start', () => {
+      expect(refused('repository-changed', false).querySelector('button')).toBeNull();
+    });
+
+    it.each(['mac', 'linux'] as const)(
+      'shows only the command of the computer that refused: %s',
+      (refusedOn) => {
+        const line = render({ wake: 'failed', failure: 'repository-changed', refusedOn }, 'none', true);
+        const codes = [...line.querySelectorAll('[data-testid="copy-code-text"]')].map(
+          (code) => code.textContent,
+        );
+        expect(codes).toHaveLength(1);
+        expect(codes[0]?.includes('podman')).toBe(refusedOn === 'linux');
+      },
+    );
+
+    it('links the plugin’s own instructions where the plugin is the reason', () => {
+      const link = refused('plugin-too-old').querySelector('a');
+      expect(link?.textContent?.trim()).toBe('Как установить и обновить плагин');
+      expect(link?.getAttribute('href')).toBe('https://github.com/geeera/product-team-plugin#install');
+      expect(link?.getAttribute('rel')).toContain('noopener');
     });
 
     it('gives the owner the exact command for a refused repository, and a member none', () => {
