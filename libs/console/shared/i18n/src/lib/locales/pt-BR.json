@@ -361,8 +361,10 @@
       "resumed": "Os jobs voltaram a ser iniciados. Os cancelados pela parada não voltaram para a fila. Se você não esperava isso, veja na página de parada quem fez isso e quando."
     },
     "repositoryRefused": {
-      "repository-changed": "O projeto “{{project}}” agora aponta para um repositório diferente do que o computador do runner aceitou. As tarefas do projeto não iniciam lá. Se você não esperava isso, verifique quem alterou o projeto. Se estiver certo, aceite o repositório no computador com team-console-runner repository accept.",
-      "repository-owner-changed": "O repositório do projeto “{{project}}” pertence a um proprietário do GitHub que o computador do runner ainda não aceitou. As tarefas do projeto não iniciam lá. Se você não esperava isso, verifique quem alterou o projeto. Se estiver certo, aceite o repositório no computador com team-console-runner repository accept."
+      "command": "Comando para {{os}}",
+      "copyAria": "Copiar o comando para {{os}}",
+      "repository-changed": "O projeto “{{project}}” agora aponta para um repositório diferente do que o computador do runner aceitou. As tarefas do projeto não iniciam lá. Se você não esperava isso, verifique quem alterou o projeto. Se estiver certo, aceite o repositório no computador.",
+      "repository-owner-changed": "O repositório do projeto “{{project}}” pertence a um proprietário do GitHub que o computador do runner ainda não aceitou. As tarefas do projeto não iniciam lá. Se você não esperava isso, verifique quem alterou o projeto. Se estiver certo, aceite o repositório no computador."
     },
     "openRunners": "Abrir runners",
     "openStop": "Abrir a página de parada",

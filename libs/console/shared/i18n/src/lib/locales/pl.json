@@ -361,8 +361,10 @@
       "resumed": "Joby znów się uruchamiają. Anulowane przy zatrzymaniu nie wróciły do kolejki. Jeśli było to nieoczekiwane, na stronie zatrzymania widać, kto i kiedy to zrobił."
     },
     "repositoryRefused": {
-      "repository-changed": "Projekt „{{project}}” wskazuje teraz inne repozytorium niż to, które zaakceptował komputer z runnerem. Zadania projektu się tam nie uruchamiają. Jeśli to nieoczekiwane, proszę sprawdzić, kto zmienił projekt. Jeśli wszystko się zgadza, proszę zaakceptować repozytorium na komputerze poleceniem team-console-runner repository accept.",
-      "repository-owner-changed": "Repozytorium projektu „{{project}}” należy do właściciela na GitHubie, którego komputer z runnerem jeszcze nie zaakceptował. Zadania projektu się tam nie uruchamiają. Jeśli to nieoczekiwane, proszę sprawdzić, kto zmienił projekt. Jeśli wszystko się zgadza, proszę zaakceptować repozytorium na komputerze poleceniem team-console-runner repository accept."
+      "command": "Polecenie dla {{os}}",
+      "copyAria": "Kopiuj polecenie dla {{os}}",
+      "repository-changed": "Projekt „{{project}}” wskazuje teraz inne repozytorium niż to, które zaakceptował komputer z runnerem. Zadania projektu się tam nie uruchamiają. Jeśli to nieoczekiwane, proszę sprawdzić, kto zmienił projekt. Jeśli wszystko się zgadza, proszę zaakceptować repozytorium na komputerze.",
+      "repository-owner-changed": "Repozytorium projektu „{{project}}” należy do właściciela na GitHubie, którego komputer z runnerem jeszcze nie zaakceptował. Zadania projektu się tam nie uruchamiają. Jeśli to nieoczekiwane, proszę sprawdzić, kto zmienił projekt. Jeśli wszystko się zgadza, proszę zaakceptować repozytorium na komputerze."
     },
     "openRunners": "Otwórz runnery",
     "openStop": "Otwórz stronę zatrzymania",

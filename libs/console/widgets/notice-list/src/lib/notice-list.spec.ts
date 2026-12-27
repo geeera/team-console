@@ -182,8 +182,15 @@ describe('NoticeList (#793 slice 5)', () => {
     const [card] = cards();
     expect(card?.querySelector('h3')?.textContent).toContain('Раннер не принял репозиторий проекта');
     expect(card?.querySelector('[data-testid="notice-body"]')?.textContent).toContain(
-      'team-console-runner repository accept',
+      'примите репозиторий на компьютере',
     );
+    const codes = [...(card?.querySelectorAll('[data-testid="copy-code-text"]') ?? [])].map(
+      (code) => code.textContent,
+    );
+    expect(codes).toHaveLength(2);
+    for (const code of codes) {
+      expect(code).toMatch(/^sudo .* repository accept storify g\/storify$/);
+    }
   });
 
   it('puts a burst under one heading with its count', async () => {

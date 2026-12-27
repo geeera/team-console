@@ -361,8 +361,10 @@
       "resumed": "Aufträge starten wieder. Die beim Stopp abgebrochenen sind nicht in die Warteschlange zurückgekehrt. Falls Sie das nicht erwartet haben, sehen Sie auf der Stoppseite nach, wer es wann getan hat."
     },
     "repositoryRefused": {
-      "repository-changed": "Das Projekt „{{project}}“ verweist jetzt auf ein anderes Repository als das, das der Computer mit dem Runner akzeptiert hat. Aufträge des Projekts starten dort nicht. Falls Sie das nicht erwartet haben, prüfen Sie, wer das Projekt geändert hat. Falls es stimmt, akzeptieren Sie das Repository auf dem Computer mit team-console-runner repository accept.",
-      "repository-owner-changed": "Das Repository des Projekts „{{project}}“ gehört einem GitHub-Inhaber, den der Computer mit dem Runner noch nicht akzeptiert hat. Aufträge des Projekts starten dort nicht. Falls Sie das nicht erwartet haben, prüfen Sie, wer das Projekt geändert hat. Falls es stimmt, akzeptieren Sie das Repository auf dem Computer mit team-console-runner repository accept."
+      "command": "Befehl für {{os}}",
+      "copyAria": "Befehl für {{os}} kopieren",
+      "repository-changed": "Das Projekt „{{project}}“ verweist jetzt auf ein anderes Repository als das, das der Computer mit dem Runner akzeptiert hat. Aufträge des Projekts starten dort nicht. Falls Sie das nicht erwartet haben, prüfen Sie, wer das Projekt geändert hat. Falls es stimmt, akzeptieren Sie das Repository auf dem Computer.",
+      "repository-owner-changed": "Das Repository des Projekts „{{project}}“ gehört einem GitHub-Inhaber, den der Computer mit dem Runner noch nicht akzeptiert hat. Aufträge des Projekts starten dort nicht. Falls Sie das nicht erwartet haben, prüfen Sie, wer das Projekt geändert hat. Falls es stimmt, akzeptieren Sie das Repository auf dem Computer."
     },
     "openRunners": "Runner öffnen",
     "openStop": "Stoppseite öffnen",

@@ -19,7 +19,8 @@ interface NoticeBody {
  * many more past the listed ones; an `account.stop` notice (#1559) names no project; a
  * `runner.repository_refused` one (#1612) says what the runner refused and what to do. Unread is a bold title, the warning
  * edge and a word for assistive tech; read is regular weight and neutral. The project name is interpolated only.
- * Actions are projected (`[tc-notice-actions]`).
+ * Actions are projected (`[tc-notice-actions]`), and so are the commands of a notice that has some
+ * (`[tc-notice-commands]`).
  */
 @Component({
   selector: 'tc-notice-card',
@@ -52,6 +53,7 @@ interface NoticeBody {
       <p tc-status-card-body dir="auto" data-testid="notice-body">
         {{ body().key | transloco: body().params }}
       </p>
+      <ng-content select="[tc-notice-commands]" />
       <div tc-status-card-actions class="notice-card__actions">
         <ng-content select="[tc-notice-actions]" />
       </div>

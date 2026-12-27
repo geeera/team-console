@@ -361,8 +361,10 @@
       "resumed": "Jobs are starting again. The ones cancelled by the stop did not return to the queue. If you did not expect this, see on the stop page who did it and when."
     },
     "repositoryRefused": {
-      "repository-changed": "Project “{{project}}” now points at another repository than the one the runner's computer accepted. Its jobs do not start there. If you did not expect this, check who changed the project. If it is right, accept the repository on the computer with team-console-runner repository accept.",
-      "repository-owner-changed": "The repository of project “{{project}}” belongs to a GitHub owner the runner's computer has not accepted yet. Its jobs do not start there. If you did not expect this, check who changed the project. If it is right, accept the repository on the computer with team-console-runner repository accept."
+      "command": "Command for {{os}}",
+      "copyAria": "Copy the command for {{os}}",
+      "repository-changed": "Project “{{project}}” now points at another repository than the one the runner's computer accepted. Its jobs do not start there. If you did not expect this, check who changed the project. If it is right, accept the repository on the computer.",
+      "repository-owner-changed": "The repository of project “{{project}}” belongs to a GitHub owner the runner's computer has not accepted yet. Its jobs do not start there. If you did not expect this, check who changed the project. If it is right, accept the repository on the computer."
     },
     "openRunners": "Open runners",
     "openStop": "Open the stop page",
