@@ -1,0 +1,77 @@
+/*
+ * The chat's page (#1643, design 1618 §Layout «Page with a rail»): the conversation in the middle, what waits for the
+ * owner and what is being worked on in the rails. One column on the phone and the tablet; one rail once the body has
+ * room for it beside a 68-character column, a rail on each side from the design's 1500 px (the sidebar's 256 px taken
+ * off). `--cq-rail-min` / `--cq-rails-min`: custom properties cannot drive @container, so the numbers are written out.
+ */
+:host {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+.chat-page {
+  display: grid;
+  flex: 1 0 auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'thread';
+  column-gap: var(--space-8);
+}
+
+tc-chat-thread {
+  grid-area: thread;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.chat-page__rails {
+  display: none;
+  grid-area: rails;
+}
+
+@container space-body (min-width: 800px) {
+  .chat-page {
+    grid-template-columns: var(--chat-rail-w) minmax(0, var(--measure-chat));
+    justify-content: center;
+    grid-template-areas: 'rails thread';
+  }
+
+  /* Both rails in one column that stands while the conversation scrolls. */
+  .chat-page__rails {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-8);
+    align-content: start;
+    position: sticky;
+    top: var(--space-4);
+    align-self: start;
+  }
+}
+
+@container space-body (min-width: 1180px) {
+  .chat-page {
+    grid-template-columns: var(--chat-rail-w) minmax(0, var(--measure-chat)) var(--chat-rail-w);
+    grid-template-areas: 'waits thread work';
+  }
+
+  /* The wrapper steps aside: each rail is a grid item of its own, standing next to the column, not at the page's edge. */
+  .chat-page__rails {
+    display: contents;
+  }
+
+  tc-chat-rail-waits,
+  tc-chat-rail-work {
+    position: sticky;
+    top: var(--space-4);
+    align-self: start;
+  }
+
+  tc-chat-rail-waits {
+    grid-area: waits;
+  }
+
+  tc-chat-rail-work {
+    grid-area: work;
+  }
+}

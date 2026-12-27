@@ -35,7 +35,11 @@
     <ol #list class="thread__list" data-testid="chat-messages">
       @for (message of store.messages(); track message.id) {
       <li class="thread__row" [attr.data-message-id]="message.id">
-        <tc-chat-message [message]="message" [commandRefused]="store.commandRefusalOf(message.id)">
+        <tc-chat-message
+          [message]="message"
+          [commandRefused]="store.commandRefusalOf(message.id)"
+          (rendered)="onRendered(message.id)"
+        >
           @if (message.action; as action) {
           <tc-chat-action-card
             [action]="action"

@@ -27,6 +27,14 @@ export const KIT_COPY = {
       },
       markdown: {
         image: 'Bild',
+        showMore: '{{n}} weitere anzeigen',
+        showMoreLinks: {
+          one: '{{n}} weiteren Link anzeigen',
+          few: '{{n}} weitere Links anzeigen',
+          many: '{{n}} weitere Links anzeigen',
+          other: '{{n}} weitere Links anzeigen',
+        },
+        table: 'Tabelle {{n}}',
       },
       datePicker: {
         open: 'Kalender öffnen',
@@ -98,6 +106,14 @@ export const KIT_COPY = {
       },
       markdown: {
         image: 'image',
+        showMore: 'Show {{n}} more',
+        showMoreLinks: {
+          one: 'Show {{n}} more link',
+          few: 'Show {{n}} more links',
+          many: 'Show {{n}} more links',
+          other: 'Show {{n}} more links',
+        },
+        table: 'Table {{n}}',
       },
       datePicker: {
         open: 'Open calendar',
@@ -169,6 +185,14 @@ export const KIT_COPY = {
       },
       markdown: {
         image: 'imagen',
+        showMore: 'Mostrar {{n}} más',
+        showMoreLinks: {
+          one: 'Mostrar {{n}} enlace más',
+          few: 'Mostrar {{n}} enlaces más',
+          many: 'Mostrar {{n}} enlaces más',
+          other: 'Mostrar {{n}} enlaces más',
+        },
+        table: 'Tabla {{n}}',
       },
       datePicker: {
         open: 'Abrir calendario',
@@ -240,6 +264,14 @@ export const KIT_COPY = {
       },
       markdown: {
         image: 'obraz',
+        showMore: 'Pokaż jeszcze {{n}}',
+        showMoreLinks: {
+          one: 'Pokaż jeszcze {{n}} link',
+          few: 'Pokaż jeszcze {{n}} linki',
+          many: 'Pokaż jeszcze {{n}} linków',
+          other: 'Pokaż jeszcze {{n}} linku',
+        },
+        table: 'Tabela {{n}}',
       },
       datePicker: {
         open: 'Otwórz kalendarz',
@@ -311,6 +343,14 @@ export const KIT_COPY = {
       },
       markdown: {
         image: 'imagem',
+        showMore: 'Mostrar mais {{n}}',
+        showMoreLinks: {
+          one: 'Mostrar mais {{n}} link',
+          few: 'Mostrar mais {{n}} links',
+          many: 'Mostrar mais {{n}} links',
+          other: 'Mostrar mais {{n}} links',
+        },
+        table: 'Tabela {{n}}',
       },
       datePicker: {
         open: 'Abrir calendário',
@@ -382,6 +422,14 @@ export const KIT_COPY = {
       },
       markdown: {
         image: 'изображение',
+        showMore: 'Показать ещё {{n}}',
+        showMoreLinks: {
+          one: 'Показать ещё {{n}} ссылку',
+          few: 'Показать ещё {{n}} ссылки',
+          many: 'Показать ещё {{n}} ссылок',
+          other: 'Показать ещё {{n}} ссылки',
+        },
+        table: 'Таблица {{n}}',
       },
       datePicker: {
         open: 'Открыть календарь',
@@ -453,6 +501,14 @@ export const KIT_COPY = {
       },
       markdown: {
         image: 'зображення',
+        showMore: 'Показати ще {{n}}',
+        showMoreLinks: {
+          one: 'Показати ще {{n}} посилання',
+          few: 'Показати ще {{n}} посилання',
+          many: 'Показати ще {{n}} посилань',
+          other: 'Показати ще {{n}} посилання',
+        },
+        table: 'Таблиця {{n}}',
       },
       datePicker: {
         open: 'Відкрити календар',

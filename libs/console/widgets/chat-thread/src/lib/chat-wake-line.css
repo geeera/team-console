@@ -1,7 +1,6 @@
-/* One quiet line under the last message (#17): words, not a card; the PM's avatar column keeps it aligned. */
+/* One quiet line under the last message (#17): words, not a card, at the text's own edge. */
 :host {
   display: block;
-  padding-inline-start: calc(var(--avatar-size) + var(--space-3));
 }
 
 :host(.tc-chat-wake--empty) {
