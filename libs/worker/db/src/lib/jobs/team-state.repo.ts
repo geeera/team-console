@@ -167,6 +167,25 @@ export class TeamStateRepo {
       : { projectSlug, pausedAt: row.paused_at, pausedBy: row.paused_by, failedStreak: row.failed_streak };
   }
 
+  /**
+   * The failure that made the streak pause the team (#1612): the pause is written with that job's finish, so it is the
+   * last failure up to then. `reason` is data to match against a closed list, never to show.
+   */
+  async streakFailureOf(
+    projectSlug: string,
+    pausedAt: string,
+  ): Promise<{ readonly kind: string; readonly reason: string | null } | null> {
+    return this.db
+      .prepare(
+        `SELECT kind, CASE WHEN json_valid(result) AND json_type(result, '$.metrics.reason') = 'text'
+             THEN json_extract(result, '$.metrics.reason') END AS reason
+         FROM jobs WHERE project_slug = ?1 AND state IN ('failed', 'lost') AND finished_at <= ?2
+         ORDER BY finished_at DESC, id DESC LIMIT 1`,
+      )
+      .bind(projectSlug, pausedAt)
+      .first<{ kind: string; reason: string | null }>();
+  }
+
   /** The run columns and the pause of one row; a project without a `team_state` row is idle and not paused. */
   async orchestrationOf(projectSlug: string): Promise<OrchestrationRunRecord> {
     const row = await this.db

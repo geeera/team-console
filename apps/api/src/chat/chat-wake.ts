@@ -5,6 +5,7 @@ import {
   CHAT_JOB_PRIORITY,
   CHAT_QUEUE_STALL_MINUTES,
   isChatTurnFailure,
+  isJobKind,
   type ChatStatusDto,
   type ChatTeamPauser,
   type ChatWakeState,
@@ -148,9 +149,17 @@ export async function readChatStatus(
     latestMessageId,
     now: now.toISOString(),
   });
+  const cause =
+    team.pausedAt !== null && team.pausedBy === FAILURE_STREAK_PAUSER
+      ? await new TeamStateRepo(db).streakFailureOf(slug, team.pausedAt)
+      : null;
   // #1553: when this moves, the console re-reads the cards that changed (`GET …/chat/actions?changedSince=`).
   return {
     ...status,
+    pauseCause:
+      cause !== null && isJobKind(cause.kind)
+        ? { kind: cause.kind, failure: isChatTurnFailure(cause.reason) ? cause.reason : null }
+        : null,
     actionsChangedAt,
     pluginUpdate: (CHAT_ACT_PLUGIN_UPDATE_REASONS as readonly (string | null)[]).includes(chatAct),
     accountStopped: accountStop !== null,

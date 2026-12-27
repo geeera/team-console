@@ -98,7 +98,40 @@ export const isRunnerLimitReason = (value: unknown): value is RunnerLimitReason 
   (RUNNER_LIMIT_REASONS as readonly unknown[]).includes(value);
 
 /**
- * A runner refused these jobs for its own setup, before it fetched or started anything (#1612): trying again cannot
+ * Why a runner refused to launch a job, as `metrics.reason` of its finish. None passes by itself: something has to
+ * change on the computer, in the project or in the settings, so no screen offers Try again for one (#1612).
+ */
+export const RUNNER_LAUNCH_REFUSALS = [
+  'env-passthrough-refused',
+  'credential-not-allowed',
+  'credential-missing',
+  'credential-unreadable',
+  'oauth-on-hosted',
+  'git-config-refused',
+  'repository-not-configured',
+  'repository-changed',
+  'repository-owner-changed',
+  'repository-no-access',
+  'repository-pins-unreadable',
+  'project-not-allowed',
+  'project-settings-refused',
+  'plugin-missing',
+  'role-unknown',
+  'kind-unknown',
+  'kind-not-run',
+  'claude-version-refused',
+  'managed-settings-refused',
+  'plugin-too-old',
+  'git-too-old',
+  'team-config-invalid',
+  'credential-source-mismatch',
+] as const;
+export type RunnerLaunchRefusal = (typeof RUNNER_LAUNCH_REFUSALS)[number];
+export const isRunnerLaunchRefusal = (value: unknown): value is RunnerLaunchRefusal =>
+  (RUNNER_LAUNCH_REFUSALS as readonly unknown[]).includes(value);
+
+/**
+ * A runner refused these jobs for its own setup, before it started anything (#1612): trying again cannot
  * help and the project did nothing wrong, so they stay out of the failure streak within the same budget as a limit.
  */
 export const RUNNER_SETUP_REASONS = [
@@ -106,7 +139,8 @@ export const RUNNER_SETUP_REASONS = [
   'project-not-allowed',
   'repository-changed',
   'repository-owner-changed',
-] as const;
+  'repository-no-access',
+] as const satisfies readonly RunnerLaunchRefusal[];
 export type RunnerSetupReason = (typeof RUNNER_SETUP_REASONS)[number];
 export const isRunnerSetupReason = (value: unknown): value is RunnerSetupReason =>
   (RUNNER_SETUP_REASONS as readonly unknown[]).includes(value);

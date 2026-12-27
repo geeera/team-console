@@ -16,6 +16,7 @@ import { fakeKeychain } from '../testing/fake-keychain';
 import type { InstallHost } from '../install/install';
 import type { SetupHost } from '../setup/self-check';
 import { RUNNER_VERSION } from '../version';
+import type { Confirm } from './confirm';
 import { EXIT_FAILED, EXIT_OK, EXIT_USAGE, runCli } from './cli';
 
 describe('team-console-runner CLI', () => {
@@ -36,12 +37,18 @@ describe('team-console-runner CLI', () => {
   function run(
     argv: readonly string[],
     answer: FakeAnswer = () => json(500, {}),
-    extra: { env?: Record<string, string>; readCodeLine?: () => Promise<string>; keys?: RunnerKeyDeps } = {},
+    extra: {
+      env?: Record<string, string>;
+      readCodeLine?: () => Promise<string>;
+      keys?: RunnerKeyDeps;
+      confirm?: Confirm;
+    } = {},
   ) {
     const fake = fakeConsole(answer);
     const exit = runCli(argv, {
       env: { TC_RUNNER_HOME: join(parent, 'home'), ...extra.env },
       ...(extra.readCodeLine === undefined ? {} : { readCodeLine: extra.readCodeLine }),
+      ...(extra.confirm === undefined ? {} : { confirm: extra.confirm }),
       ...(extra.keys === undefined ? {} : { keys: extra.keys }),
       homeDir: parent,
       host: { os: 'linux', arch: 'x64', hostname: 'ci' },
@@ -310,10 +317,47 @@ describe('team-console-runner CLI', () => {
     it('writes the address for the project and says so', async () => {
       const { exit } = run(enrolArgs, enrolled);
       expect(await exit).toBe(EXIT_OK);
-      expect(await run(['repository', 'accept', 'app', 'acme/app']).exit).toBe(EXIT_OK);
+      const confirm = async () => true;
+      expect(await run(['repository', 'accept', 'app', 'acme/app'], undefined, { confirm }).exit).toBe(
+        EXIT_OK,
+      );
       const config = JSON.parse(await readFile(join(parent, 'home', 'config.json'), 'utf8')) as object;
       expect(config).toMatchObject({ repositories: { app: 'https://github.com/acme/app.git' } });
       expect(out.at(-1)).toBe('Jobs of app use acme/app from now on, and this computer accepts its owner.');
+    });
+
+    it('shows what this computer accepts now and what the yes adds, before it asks', async () => {
+      expect(await run(enrolArgs, enrolled).exit).toBe(EXIT_OK);
+      const yes = async () => true;
+      await run(['repository', 'accept', 'app', 'acme/app'], undefined, { confirm: yes }).exit;
+      out.length = 0;
+      let shown: string[] = [];
+      const confirm = async () => {
+        shown = [...out];
+        return false;
+      };
+      const before = await readFile(join(parent, 'home', 'config.json'), 'utf8');
+      expect(await run(['repository', 'accept', 'app', 'umbrella/app'], undefined, { confirm }).exit).toBe(
+        EXIT_FAILED,
+      );
+      expect(shown).toEqual([
+        'Project app uses here now: https://github.com/acme/app.git',
+        'GitHub owners accepted here now: acme',
+        'You are about to accept: https://github.com/umbrella/app',
+        'New projects may then use every repository of umbrella on this computer.',
+      ]);
+      expect(await readFile(join(parent, 'home', 'config.json'), 'utf8')).toBe(before);
+    });
+
+    it.each([
+      ['no terminal to answer in', { confirm: async () => null }],
+      ['no way to ask', {}],
+    ])('refuses and changes nothing with %s', async (_, extra) => {
+      expect(await run(enrolArgs, enrolled).exit).toBe(EXIT_OK);
+      const before = await readFile(join(parent, 'home', 'config.json'), 'utf8');
+      expect(await run(['repository', 'accept', 'app', 'acme/app'], undefined, extra).exit).toBe(EXIT_FAILED);
+      expect(err.join('\n')).toContain('run it in a terminal. Nothing was changed.');
+      expect(await readFile(join(parent, 'home', 'config.json'), 'utf8')).toBe(before);
     });
 
     it('runs as _tcrunner when root calls it on a Mac', async () => {

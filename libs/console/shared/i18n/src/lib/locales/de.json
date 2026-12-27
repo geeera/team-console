@@ -88,18 +88,28 @@
     "paused": "{{name}} ist pausiert. Das Team arbeitet nicht, Ihre Nachrichten warten.",
     "pausedLead": "{{name}} ist pausiert.",
     "pausedStreak": "Das Team hat nach {{n}} fehlgeschlagenen Läufen in Folge von selbst angehalten.",
+    "pauseCause": "Zuletzt fehlgeschlagen: {{kind}}.",
     "resumeHint": {
       "word": {
-        "resume": "Zum Fortsetzen schreiben Sie „продолжай“ (oder „resume“).",
-        "continue": "Zum Weitermachen schreiben Sie „продолжай“ (oder „resume“)."
+        "resume": "Zum Fortsetzen schreiben Sie „продолжай“ (oder „resume“)."
       },
       "actions": {
-        "resume": "Zum Fortsetzen öffnen Sie Aktionen → Fortsetzen.",
-        "continue": "Zum Weitermachen öffnen Sie Aktionen → Fortsetzen."
+        "resume": "Zum Fortsetzen öffnen Sie Aktionen → Fortsetzen."
       }
     },
     "noAnswer": "Der PM hat nicht geantwortet. Ihre Nachricht ist gespeichert — versuchen Sie es erneut.",
     "consoleBlocked": "Der PM konnte nicht antworten: Seine Anfragen landeten auf einer Anmeldeseite statt in der Konsole. Geben Sie /api/v1/runner/* im Schutz vor der Konsole (z. B. Cloudflare Access) ohne Anmeldung frei und versuchen Sie es erneut. Ihre Nachricht ist gespeichert.",
+    "refusal": {
+      "address": "Der Runner hat den Auftrag nicht gestartet: Er weiß nicht, wo der Code des Projekts liegt. Aktualisieren Sie den Runner; die neue Version erhält die Adresse von selbst.",
+      "repository": "Der Runner hat den Auftrag nicht gestartet: Sein Computer hat dieses Repository für das Projekt nicht akzeptiert. Falls Sie das nicht erwartet haben, prüfen Sie, wer das Projekt geändert hat. Falls es stimmt, führen Sie den Befehl auf dem Computer des Runners aus und antworten Sie mit yes.",
+      "access": "Der Runner hat den Auftrag nicht gestartet: Sein Computer kann das Repository des Projekts nicht lesen. Das Repository ist privat, umbenannt oder gelöscht. Prüfen Sie die Adresse im Projekt und geben Sie dem Benutzer des Runners Lesezugriff.",
+      "project": "Der Runner hat den Auftrag nicht gestartet: Dieses Projekt ist auf seinem Computer nicht erlaubt. Erlauben Sie das Projekt in den Einstellungen des Runners auf diesem Computer.",
+      "credential": "Der Runner hat den Auftrag nicht gestartet: Er konnte sich nicht bei Claude anmelden. Prüfen Sie die Claude-Anmeldung auf dem Computer des Runners.",
+      "tools": "Der Runner hat den Auftrag nicht gestartet: Die Version von Claude Code oder git auf seinem Computer passt nicht. Aktualisieren Sie sie.",
+      "plugin": "Der Runner hat den Auftrag nicht gestartet: Im Repository des Projekts fehlt das Team-Plugin oder es ist veraltet. Aktualisieren Sie das Plugin.",
+      "other": "Der Runner hat den Auftrag wegen seiner Einstellungen nicht gestartet, Code „{{code}}“. Ein neuer Versuch hilft nicht: Prüfen Sie den Runner auf der Seite „Runner“.",
+      "after": "Schreiben Sie dem PM danach noch einmal. Ihre Nachricht ist gespeichert."
+    },
     "sent": "Gesendet",
     "notSent": "Nicht gesendet. Wiederholen",
     "emptyTitle": "Hier ist noch nichts",
@@ -361,8 +371,6 @@
       "resumed": "Aufträge starten wieder. Die beim Stopp abgebrochenen sind nicht in die Warteschlange zurückgekehrt. Falls Sie das nicht erwartet haben, sehen Sie auf der Stoppseite nach, wer es wann getan hat."
     },
     "repositoryRefused": {
-      "command": "Befehl für {{os}}",
-      "copyAria": "Befehl für {{os}} kopieren",
       "repository-changed": "Das Projekt „{{project}}“ verweist jetzt auf ein anderes Repository als das, das der Computer mit dem Runner akzeptiert hat. Aufträge des Projekts starten dort nicht. Falls Sie das nicht erwartet haben, prüfen Sie, wer das Projekt geändert hat. Falls es stimmt, akzeptieren Sie das Repository auf dem Computer.",
       "repository-owner-changed": "Das Repository des Projekts „{{project}}“ gehört einem GitHub-Inhaber, den der Computer mit dem Runner noch nicht akzeptiert hat. Aufträge des Projekts starten dort nicht. Falls Sie das nicht erwartet haben, prüfen Sie, wer das Projekt geändert hat. Falls es stimmt, akzeptieren Sie das Repository auf dem Computer."
     },
@@ -3481,6 +3489,12 @@
         "changed": "Jetzt etwas anderes: {{label}}.",
         "silent": "Der Runner hat sich noch nicht gemeldet."
       }
+    },
+    "acceptRepository": {
+      "command": "Befehl für {{os}}",
+      "copyAria": "Befehl für {{os}} kopieren",
+      "title": "Hat der Runner das Repository eines Projekts abgelehnt?",
+      "body": "Das passiert, wenn sich das Repository eines Projekts oder dessen GitHub-Inhaber geändert hat. Vergleichen Sie den Namen des Repositorys, führen Sie den Befehl auf dem Computer des Runners aus und antworten Sie mit yes."
     }
   },
   "jobs": {

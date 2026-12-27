@@ -13,6 +13,8 @@ export class GitError extends Error {
   constructor(
     readonly subcommand: string,
     readonly exitCode: number | null,
+    /** The upstream did not let this computer read (only judged with `judgesAccess`). */
+    readonly isAccessRefused = false,
   ) {
     super(`git ${subcommand} failed (exit ${String(exitCode)})`);
     this.name = 'GitError';
@@ -115,12 +117,19 @@ export interface GitRunOptions {
   /** Ends git when aborted: the run then fails like any other. */
   readonly signal?: AbortSignal | undefined;
   readonly timeoutMs?: number | undefined;
+  /** Judge from git's stderr whether the upstream refused the read; the text itself goes nowhere. */
+  readonly judgesAccess?: boolean | undefined;
 }
+
+/** How git (`LC_ALL=C`) and GitHub word a read they refuse; no network or a server error is none of these. */
+const ACCESS_REFUSED =
+  /could not read Username|Authentication failed|repository (?:'[^']*' )?not found|returned error: 40[134]\b|Permission denied \(/i;
+const GIT_STDERR_MAX_BYTES = 16 * 1024;
 
 export async function runGit(
   args: readonly string[],
   env: Readonly<Record<string, string>>,
-  { stdin, signal, timeoutMs = GIT_TIMEOUT_MS }: GitRunOptions = {},
+  { stdin, signal, timeoutMs = GIT_TIMEOUT_MS, judgesAccess = false }: GitRunOptions = {},
 ): Promise<string> {
   const subcommand = args.find((arg) => !arg.startsWith('-') && !arg.startsWith('/')) ?? 'git';
   if (signal?.aborted === true) {
@@ -128,13 +137,19 @@ export async function runGit(
   }
   const child = spawn('git', [...args], {
     env,
-    stdio: [stdin ?? 'ignore', 'pipe', 'ignore'],
+    stdio: [stdin ?? 'ignore', 'pipe', judgesAccess ? 'pipe' : 'ignore'],
     timeout: timeoutMs,
   });
   const stop = (): void => {
     child.kill();
   };
   signal?.addEventListener('abort', stop, { once: true });
+  let complaint = '';
+  child.stderr?.on('data', (chunk: Buffer) => {
+    if (complaint.length < GIT_STDERR_MAX_BYTES) {
+      complaint += chunk.toString('utf8');
+    }
+  });
   const chunks: Buffer[] = [];
   let size = 0;
   child.stdout?.on('data', (chunk: Buffer) => {
@@ -148,7 +163,7 @@ export async function runGit(
     child.once('close', (code) => resolve(code));
   }).finally(() => signal?.removeEventListener('abort', stop));
   if (exitCode !== 0 || size > GIT_OUTPUT_MAX_BYTES) {
-    throw new GitError(subcommand, exitCode);
+    throw new GitError(subcommand, exitCode, ACCESS_REFUSED.test(complaint));
   }
   return Buffer.concat(chunks).toString('utf8');
 }

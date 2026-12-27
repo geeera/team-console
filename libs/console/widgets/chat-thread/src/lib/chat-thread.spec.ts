@@ -16,6 +16,7 @@ import {
   pmMessageFixture,
   projectChatUrl,
 } from '@console/entities/chat';
+import { TeamCommands } from '@console/features/team-commands';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import {
   memoryPersistedStateStorage,
@@ -880,16 +881,40 @@ describe('ChatThread', () => {
     const { root, settle, host } = await render();
     host.takesCommandWords.set(false);
     http.expectOne((r) => r.url === CHAT).flush({ messages: [ownerMessageFixture()], nextCursor: null });
-    http
-      .expectOne(STATUS)
-      .flush(chatStatusFixture({ wake: 'queued', pending: 1, pausedBy: 'system:failure-streak' }));
+    http.expectOne(STATUS).flush(chatStatusFixture({ wake: 'queued', pending: 1, pausedBy: 'owner' }));
     await settle();
-    const line = () => root.querySelector('[data-testid="chat-failure-streak"]')?.textContent ?? '';
+    const line = () => root.querySelector('[data-testid="chat-team-paused"]')?.textContent ?? '';
     expect(line()).toContain('«Действия» → «Возобновить»');
     expect(line()).not.toContain('продолжай');
     host.takesCommandWords.set(true);
     await settle();
     expect(line()).toContain('напишите «продолжай»');
+  });
+
+  it('resumes a team that stopped itself from its line, then reads the state again (#1612)', async () => {
+    const { root, settle, host } = await render();
+    const resume = vi.spyOn(TestBed.inject(TeamCommands), 'resume').mockResolvedValue(null);
+    http.expectOne((r) => r.url === CHAT).flush({ messages: [ownerMessageFixture()], nextCursor: null });
+    http
+      .expectOne(STATUS)
+      .flush(chatStatusFixture({ wake: 'queued', pending: 1, pausedBy: 'system:failure-streak' }));
+    await settle();
+    const press = async (): Promise<void> => {
+      root.querySelector<HTMLButtonElement>('[data-testid="chat-resume"]')?.click();
+      await settle();
+    };
+    await press();
+    expect(resume).toHaveBeenCalledWith({ slug: SLUG, name: 'Team Console' });
+    // The owner backed out: nothing to refresh.
+    expect(host.teamChanges).toBe(0);
+    http.expectNone(STATUS);
+
+    resume.mockResolvedValue({ tone: 'positive', verb: 'x', detail: null, runLogUrl: null, at: '' });
+    await press();
+    expect(host.teamChanges).toBe(1);
+    http.expectOne(STATUS).flush(chatStatusFixture({ wake: 'queued', pending: 1 }));
+    await settle();
+    expect(root.querySelector('[data-testid="chat-resume"]')).toBeNull();
   });
 
   it('says nothing of the plugin while the status does not ask for it', async () => {

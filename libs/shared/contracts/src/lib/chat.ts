@@ -2,7 +2,15 @@ import { withoutInvisibles } from '@shared/plain-text';
 import { isUlid } from './account';
 import { isAttachmentWithFramesDto, type AttachmentWithFramesDto } from './attachments';
 import { isNullable, isString, isTimestamp } from './guards';
-import { isJobState, isRunnerAvailability, type JobState, type RunnerAvailability } from './job';
+import {
+  isJobKind,
+  isJobState,
+  isRunnerAvailability,
+  type JobKind,
+  type JobState,
+  type RunnerAvailability,
+} from './job';
+import { RUNNER_LAUNCH_REFUSALS } from './runner';
 import { CONSOLE_BLOCKED_REASON } from './job-door';
 import {
   ATTACHMENT_ONLY_BODY,
@@ -227,9 +235,10 @@ export const isChatTeamPauser = (value: unknown): value is ChatTeamPauser =>
 
 /**
  * Why the PM's turn failed, where the console can say it (#1616). A closed list: the runner's own words never reach the
- * chat. `console-blocked`: the job's calls got a sign-in page instead of the console.
+ * chat. `console-blocked`: the job's calls got a sign-in page instead of the console. The rest are the runner's launch
+ * refusals (#1612), which another try cannot fix.
  */
-export const CHAT_FAILURES = [CONSOLE_BLOCKED_REASON] as const;
+export const CHAT_FAILURES = [CONSOLE_BLOCKED_REASON, ...RUNNER_LAUNCH_REFUSALS] as const;
 export type ChatTurnFailure = (typeof CHAT_FAILURES)[number];
 export const isChatTurnFailure = (value: unknown): value is ChatTurnFailure =>
   (CHAT_FAILURES as readonly unknown[]).includes(value);
@@ -245,6 +254,16 @@ export const CHAT_ACT_PLUGIN_UPDATE_REASONS = [
   'version-not-semver',
 ] as const;
 
+/** The failure that stopped a team after three in a row (#1612). */
+export interface ChatPauseCauseDto {
+  readonly kind: JobKind;
+  /** As `ChatStatusDto.failure`: one of `CHAT_FAILURES`, else `null`. */
+  readonly failure: string | null;
+}
+
+const isChatPauseCause = (value: unknown): value is ChatPauseCauseDto =>
+  isRecord(value) && isJobKind(value['kind']) && isNullable(value['failure'], isString);
+
 export interface ChatStatusDto {
   readonly wake: ChatWakeState;
   /**
@@ -259,6 +278,8 @@ export interface ChatStatusDto {
   readonly runnerAvailability: RunnerAvailability;
   /** Who paused the team, `null` while it runs: a budget stop and a failure streak read differently from the owner. */
   readonly pausedBy: ChatTeamPauser | null;
+  /** What the streak ended with, beside `pausedBy: 'system:failure-streak'` only; absent from an older API. */
+  readonly pauseCause?: ChatPauseCauseDto | null;
   /** The newest message of the thread: the client reads the tail only when this moved. */
   readonly latestMessageId: string | null;
   /**
@@ -291,6 +312,7 @@ export function isChatStatusDto(value: unknown): value is ChatStatusDto {
     (job === null || (isRecord(job) && isUlid(job['id']) && isJobState(job['state']))) &&
     isRunnerAvailability(value['runnerAvailability']) &&
     isNullable(value['pausedBy'], isChatTeamPauser) &&
+    (value['pauseCause'] === undefined || isNullable(value['pauseCause'], isChatPauseCause)) &&
     isNullable(value['latestMessageId'], isUlid) &&
     (value['actionsChangedAt'] === undefined || isNullable(value['actionsChangedAt'], isTimestamp)) &&
     (value['pluginUpdate'] === undefined || typeof value['pluginUpdate'] === 'boolean') &&

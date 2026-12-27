@@ -8,7 +8,7 @@ describe('acceptRepositoryCommandOf (#1612)', () => {
       'sudo /usr/local/lib/team-console-runner/bin/team-console-runner repository accept app acme/app',
     );
     expect(acceptRepositoryCommandOf('linux', 'app', 'acme/app')).toBe(
-      'sudo -u tcrunner -H podman --remote --url=unix:///var/lib/team-console-runner/podman.sock exec team-console-runner node /opt/team-console-runner/team-console-runner.mjs repository accept app acme/app',
+      'sudo -u tcrunner -H podman --remote --url=unix:///var/lib/team-console-runner/podman.sock exec -it team-console-runner node /opt/team-console-runner/team-console-runner.mjs repository accept app acme/app',
     );
   });
 

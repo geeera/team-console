@@ -85,13 +85,37 @@ const UPSTREAM_HEAD = /^ref: (refs\/heads\/[^\s]+)\tHEAD$/m;
  * default (#721): `vendorPlugin` reads `HEAD`, and the job's clone checks it out. Refused when the upstream names none.
  */
 async function pinMirrorHead(mirror: string, env: Readonly<Record<string, string>>): Promise<void> {
-  const advertised = await runGit(['--git-dir', mirror, 'ls-remote', '--symref', 'origin', 'HEAD'], env);
+  const advertised = await runUpstreamGit(
+    ['--git-dir', mirror, 'ls-remote', '--symref', 'origin', 'HEAD'],
+    env,
+  );
   const branch = UPSTREAM_HEAD.exec(advertised)?.[1];
   if (branch === undefined) {
     throw new LaunchRefusal('git-config-refused', 'the upstream advertises no default branch (HEAD)');
   }
   await runGit(['check-ref-format', branch], env);
   await runGit(['--git-dir', mirror, 'symbolic-ref', 'HEAD', branch], env);
+}
+
+/** A git call to the upstream: a read it refuses is the owner's to fix (a private repository), not to retry (#1612). */
+async function runUpstreamGit(
+  args: readonly string[],
+  env: Readonly<Record<string, string>>,
+): Promise<string> {
+  try {
+    return await runGit(args, env, { judgesAccess: true });
+  } catch (error: unknown) {
+    if (error instanceof GitError && error.isAccessRefused) {
+      throw Object.assign(
+        new LaunchRefusal(
+          'repository-no-access',
+          "this computer may not read the project's repository: it is private, renamed or gone; give the runner's user read access",
+        ),
+        { cause: error },
+      );
+    }
+    throw error;
+  }
 }
 
 /** Creates or fetches the project's bare mirror; refuses it when its config, hooks or origin were tampered with. */
@@ -106,10 +130,13 @@ export async function syncMirror(home: string, slug: string, url: string, envs: 
     await assertCleanGitConfig(mirror, envs.job, expected);
     await assertMirrorOrigin(mirror, url, envs.runner);
     // The refspec on the command line, so the config's is never what maps upstream refs (#721).
-    await runGit(['--git-dir', mirror, 'fetch', '--prune', '--quiet', 'origin', MIRROR_REFSPEC], envs.runner);
+    await runUpstreamGit(
+      ['--git-dir', mirror, 'fetch', '--prune', '--quiet', 'origin', MIRROR_REFSPEC],
+      envs.runner,
+    );
     await pinMirrorHead(mirror, envs.runner);
   } else {
-    await runGit(['clone', '--mirror', '--quiet', '--template=', '--', url, mirror], envs.runner);
+    await runUpstreamGit(['clone', '--mirror', '--quiet', '--template=', '--', url, mirror], envs.runner);
   }
   await assertNoHooks(join(mirror, 'hooks'));
   await assertCleanGitConfig(mirror, envs.job, expected);

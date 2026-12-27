@@ -251,12 +251,14 @@ job's project, and the runner builds the `https://github.com/<owner>/<name>.git`
   (it was renamed). `repository-owner-changed`: the repository belongs to another GitHub owner. If you did not expect
   it, find out why before you do anything else. To accept it, run
   `sudo /usr/local/lib/team-console-runner/bin/team-console-runner repository accept <project> <owner>/<name>` on the
-  Mac; the notice in the console shows the full command for a Mac and for Linux. Compare the repository's name before you
-  run it. It writes the address into `repositories`, which accepts the owner too, and the next job uses it: no restart.
+  Mac; the notice, the project's chat and the runner's check in the console show the full command for a Mac and for Linux. The command shows what the
+  computer accepts now and what a yes adds, and takes nothing without a yes typed in a terminal. Compare the
+  repository's name before you answer. It writes the address into `repositories`, which accepts the owner too, and the next job uses it: no restart.
   The account's owners get a notice of both refusals, at most once a day per project.
 - `repository-pins-unreadable`: `repositories.json` is damaged or readable by others. Check what happened first. Removing
   the file makes the next repository of every project a first one again.
-- A private repository also needs git access for the runner's own user; the address alone does not give it.
+- `repository-no-access`: git was refused the repository, because it is private, renamed or gone. A private repository
+  needs git access for the runner's own user; the address alone does not give it.
 
 ## Linux: one command (#634 PR 7)
 

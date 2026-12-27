@@ -3,6 +3,7 @@ import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runJobExec } from './backends/job-exec';
 import { runCli } from './cli/cli';
+import { terminalConfirm } from './cli/confirm';
 import { readFirstLine, stdinCodeReader } from './cli/enrol-code';
 import { REQUEST_TOKEN_MAX_BYTES } from './cli/run-once-oidc';
 import { hiddenLineReader } from './setup/hidden-input';
@@ -41,6 +42,7 @@ if (process.argv[2] === 'job-exec') {
     shutdown: shutdown.signal,
     readCodeLine: stdinCodeReader(process.stdin, (text) => process.stderr.write(text)),
     readRequestTokenLine: () => readFirstLine(process.stdin, REQUEST_TOKEN_MAX_BYTES, '--request-token -'),
+    confirm: terminalConfirm(process.stdin, (text) => process.stderr.write(text)),
     readHiddenLine: hiddenLineReader(process.stdin, (text) => process.stderr.write(text)),
     // `bin/job-exec` sits next to the bundle (the release tarball and the image keep that layout); a prefix `update`
     // has converted runs the bundle from `releases/<version>/`, which maps back to the prefix.

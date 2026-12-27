@@ -1,9 +1,17 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { chatFailureKeyOf, type ChatFailure } from '@console/entities/chat';
+import { AcceptRepository } from '@console/entities/runner';
 import { TranslocoPipe } from '@console/shared/i18n';
 import { Button, Icon, LiveDot } from '@console/shared/ui';
-import { isChatTurnFailure, TEAM_FAILURE_STREAK_PAUSE, type ChatStatusDto } from '@shared/contracts';
+import {
+  isChatTurnFailure,
+  isRunnerLaunchRefusal,
+  TEAM_FAILURE_STREAK_PAUSE,
+  type ChatStatusDto,
+} from '@shared/contracts';
+import { chatRefusalCopyOf } from './chat-refusal';
 import { chatElapsedOf, type ChatTurnClock } from './chat-turn';
 
 /** The runners' pause as the owner's line words it (#571): the reason and a local time; `null` when not known. */
@@ -24,6 +32,7 @@ export const CHAT_RUNNERS_URL = '/settings/runners';
  * - `team-paused` | `budget` | `failure-streak` — the team is paused, the message waits;
  * - `no-answer` — the last turn ended without a reply, or the wake did not take: Retry wakes it again;
  * - `console-blocked` — the PM's calls got a sign-in page instead of the console (#1616): what to open, and Retry;
+ * - `launch-refused` — the runner would not start the job (#1612): what is wrong and what to do, and no Retry;
  * - `role-disabled` — the team configuration has the PM switched off;
  * - `wake-failed` — the wake itself was refused (a 429, no network), worded by its failure;
  * - `none` — nothing to say.
@@ -41,6 +50,7 @@ export type ChatWakeView =
   | 'failure-streak'
   | 'no-answer'
   | 'console-blocked'
+  | 'launch-refused'
   | 'role-disabled'
   | 'wake-failed';
 
@@ -90,7 +100,14 @@ export function chatWakeViewOf(
       if (isWaking) {
         return 'none';
       }
-      return isChatTurnFailure(status.failure) ? status.failure : 'no-answer';
+      // Another try would only wait: the team stopped itself, and the line says after what (#1612).
+      if (status.pausedBy === 'system:failure-streak') {
+        return 'failure-streak';
+      }
+      if (isRunnerLaunchRefusal(status.failure)) {
+        return 'launch-refused';
+      }
+      return isChatTurnFailure(status.failure) ? 'console-blocked' : 'no-answer';
     case 'stale':
     case 'stalled':
       return isWaking ? 'none' : 'no-answer';
@@ -141,7 +158,7 @@ export const CHAT_TURN_TICK_MS = 1_000;
  */
 @Component({
   selector: 'tc-chat-wake',
-  imports: [Button, Icon, LiveDot, RouterLink, TranslocoPipe],
+  imports: [AcceptRepository, Button, NgTemplateOutlet, Icon, LiveDot, RouterLink, TranslocoPipe],
   templateUrl: './chat-wake-line.html',
   styleUrl: './chat-wake-line.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -163,7 +180,13 @@ export class ChatWakeLine {
   readonly resumeHint = input<ChatResumeHint>('none');
   /** Since when the running turn counts (`nextChatTurnClock`); `null` shows no seconds. */
   readonly clock = input<ChatTurnClock | null>(null);
+  /** `owner/name` the project is linked to, for the command that accepts it; `null` while not known. */
+  readonly repo = input<string | null>(null);
+  readonly slug = input('');
+  /** The reader is an owner, who is shown the command, the runners and Resume. */
+  readonly canManage = input(false);
   readonly retry = output<void>();
+  readonly resumeRequest = output<void>();
 
   private readonly now = signal(Date.now());
 
@@ -172,6 +195,13 @@ export class ChatWakeLine {
   protected readonly view = computed(() =>
     chatWakeViewOf(this.status(), this.wakeFailure(), this.isWaking()),
   );
+  /** What the runner refused, for the failed turn or for the failure that paused the team. */
+  protected readonly refusal = computed(() => {
+    const status = this.status();
+    const reason = this.view() === 'launch-refused' ? status?.failure : status?.pauseCause?.failure;
+    return isRunnerLaunchRefusal(reason) ? { code: reason, copy: chatRefusalCopyOf(reason) } : null;
+  });
+  protected readonly canResume = computed(() => this.canManage() && this.status()?.accountStopped !== true);
   protected readonly turn = computed<ChatTurnLine | null>(() => {
     const view = this.view();
     return view === 'queued' || view === 'typing' ? view : null;

@@ -31,6 +31,9 @@ const meta: Meta<Args> = {
           [isWaking]="isWaking"
           [clock]="clock"
           name="Storify"
+          slug="storify"
+          repo="acme/storify"
+          [canManage]="true"
         />
       </div>
     `,
@@ -79,6 +82,24 @@ export const NoAnswer: Story = { args: { status: chatStatusFixture({ wake: 'fail
 /** The PM's calls got a sign-in page instead of the console (#1616). */
 export const ConsoleBlocked: Story = {
   args: { status: chatStatusFixture({ wake: 'failed', failure: 'console-blocked', pending: 1 }) },
+};
+/** The runner refused a changed repository (#1612): what to check, the exact command, no Retry. */
+export const RepositoryRefused: Story = {
+  args: { status: chatStatusFixture({ wake: 'failed', failure: 'repository-changed', pending: 1 }) },
+};
+/** The runner's computer may not read the repository, such as a private one (#1612). */
+export const RepositoryNoAccess: Story = {
+  args: { status: chatStatusFixture({ wake: 'failed', failure: 'repository-no-access', pending: 1 }) },
+};
+/** The team stopped itself after three failures (#1612): what failed last, and Resume for the owner. */
+export const FailureStreak: Story = {
+  args: {
+    status: queued({
+      runnerAvailability: 'team-paused',
+      pausedBy: 'system:failure-streak',
+      pauseCause: { kind: 'chat', failure: 'credential-missing' },
+    }),
+  },
 };
 /** The team configuration has the PM switched off. */
 export const RoleDisabled: Story = {

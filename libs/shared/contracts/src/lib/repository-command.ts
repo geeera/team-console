@@ -22,6 +22,6 @@ export function acceptRepositoryCommandOf(
   const runner =
     platform === 'mac'
       ? `sudo ${RUNNER_INSTALLED_LAUNCHER}`
-      : `sudo -u ${LINUX_RUNNER_USER} -H podman --remote --url=unix://${LINUX_PODMAN_SOCKET} exec ${LINUX_RUNNER_CONTAINER} node ${RUNNER_BUNDLE_IN_IMAGE}`;
+      : `sudo -u ${LINUX_RUNNER_USER} -H podman --remote --url=unix://${LINUX_PODMAN_SOCKET} exec -it ${LINUX_RUNNER_CONTAINER} node ${RUNNER_BUNDLE_IN_IMAGE}`;
   return `${runner} repository accept ${projectSlug} ${fullName}`;
 }
