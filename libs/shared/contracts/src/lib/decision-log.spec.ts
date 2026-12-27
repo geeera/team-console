@@ -165,6 +165,11 @@ describe('the DTO guards', () => {
     ).toBe(true);
     expect(isDecisionLogListDto({ decisions: [], next: null, prev: null, total: 0 })).toBe(true);
     expect(isDecisionLogEntryDto({ ...ENTRY, editedAfter: '2026-12-02T10:00:00.000Z' })).toBe(true);
+    // #1553 slice 4: given in the PM chat, with the owner message that authorised it.
+    expect(
+      isDecisionLogEntryDto({ ...ENTRY, channel: 'chat', chatMessageId: '01M6YSNJ0000000000000CHAT1' }),
+    ).toBe(true);
+    expect(isDecisionLogEntryDto({ ...ENTRY, channel: 'phone' })).toBe(false);
   });
 
   it('refuse an entry without provenance, with an unknown kind, or a page with a malformed cursor', () => {

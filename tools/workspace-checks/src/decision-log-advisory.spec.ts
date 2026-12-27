@@ -26,7 +26,7 @@ const REPO_CALLERS: readonly string[] = [
   `${API_SRC}/decision-log/sweep.ts`,
   `${API_SRC}/routes/decision-log-import.ts`,
   `${API_SRC}/routes/decision-log.ts`,
-  `${API_SRC}/routes/tracker/decisions.ts`,
+  `${API_SRC}/tracker/decision-judge.ts`,
   `${HOOKS_SRC}/routes/decision-log-capture.ts`,
 ];
 
