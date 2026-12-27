@@ -150,7 +150,12 @@ export function jobSummaryOf(job: JobDto): string | null {
   return plainLine(job.result?.['summary']) ?? plainLine(job.result?.['reason']);
 }
 
-/** "Stop everything" (#1559) cancelled the job; `finishedAt` is then the moment of the stop. */
+/** When "Stop everything" (#1559) cancelled the job; `null` for every other one. */
+export function cancelledByStopAt(job: Pick<JobDto, 'state' | 'result' | 'finishedAt'>): string | null {
+  return isCancelledByStop(job) ? job.finishedAt : null;
+}
+
+/** "Stop everything" (#1559) cancelled the job. */
 export function isCancelledByStop(job: Pick<JobDto, 'state' | 'result'>): boolean {
   return job.state === 'cancelled' && job.result?.['reason'] === 'account-stopped';
 }

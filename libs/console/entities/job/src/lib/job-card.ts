@@ -20,7 +20,13 @@ import { finishCostOf, type JobDto, type JobEventDto, type JobState } from '@sha
 import { JobEventTail } from './job-event-tail';
 import { JobHeldLine } from './job-held-line';
 import { heldOf } from './job-held.model';
-import { isActionsSetupFailure, isCancelledByStop, JOB_STATE_ICONS, jobSummaryOf } from './job.model';
+import {
+  cancelledByStopAt,
+  isActionsSetupFailure,
+  isCancelledByStop,
+  JOB_STATE_ICONS,
+  jobSummaryOf,
+} from './job.model';
 
 const TONES: Readonly<Record<JobState, StatusCardTone & ChipTone>> = {
   queued: 'neutral',
@@ -207,10 +213,7 @@ export class JobCard {
   );
   protected readonly setupLinkShown = computed(() => isActionsSetupFailure(this.job()));
   protected readonly summary = computed(() => jobSummaryOf(this.job()));
-  /** When "Stop everything" cancelled the job (#1559); `null` for every other one. */
-  protected readonly stoppedAt = computed(() =>
-    isCancelledByStop(this.job()) ? this.job().finishedAt : null,
-  );
+  protected readonly stoppedAt = computed(() => cancelledByStopAt(this.job()));
   protected readonly held = computed(() => heldOf(this.job()));
   /** A finished job's reported cost, in the language's money form; `null` hides the row. */
   protected readonly cost = computed(() => {

@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   OrchestrationApi,
@@ -128,12 +137,18 @@ export class OrchestrationWait {
   readonly wait = input.required<OrchestrationWaitInput>();
   /** The run moved on (or the row was stale): the host reads Needs you again. */
   readonly resolved = output<void>();
+  /** Refused with 409 `account-stopped`: the host reads the stop again. */
+  readonly refusedByStop = output<void>();
 
   protected readonly titleId = `tc-orchestration-wait-${nextWaitId}`;
   protected readonly failureId = `tc-orchestration-wait-failure-${nextWaitId++}`;
   protected readonly reasonId = `${this.failureId}-reason`;
   protected readonly isPending = signal(false);
-  protected readonly failureKey = signal<string | null>(null);
+  /** Cleared when the reason changes: the reason then says the same, and after a resume it is no longer true. */
+  protected readonly failureKey = linkedSignal<string | null, string | null>({
+    source: this.offReason,
+    computation: () => null,
+  });
   protected readonly isStalled = computed(
     () => this.wait().reason === 'next-missing' && this.wait().stall !== undefined,
   );
@@ -155,6 +170,9 @@ export class OrchestrationWait {
         return;
       }
       this.failureKey.set(orchestrationFailureKeyOf(result.failure));
+      if (result.failure.kind === 'account-stopped') {
+        this.refusedByStop.emit();
+      }
     } finally {
       this.isPending.set(false);
     }

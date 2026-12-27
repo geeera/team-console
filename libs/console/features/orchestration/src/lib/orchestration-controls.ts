@@ -6,6 +6,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
   untracked,
@@ -187,7 +188,11 @@ export class OrchestrationControls {
   protected readonly titleId = `tc-orchestration-${nextControlsId}`;
   protected readonly reasonId = `tc-orchestration-reason-${nextControlsId++}`;
   protected readonly isPending = signal(false);
-  protected readonly outcome = signal<ControlsOutcome | null>(null);
+  /** Cleared when the reason changes: the reason then says the same, and after a resume it is no longer true. */
+  protected readonly outcome = linkedSignal<string | null, ControlsOutcome | null>({
+    source: this.offReason,
+    computation: () => null,
+  });
 
   protected readonly view = computed(() =>
     controlsViewOf({

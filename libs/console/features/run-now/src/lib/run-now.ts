@@ -4,6 +4,7 @@ import {
   computed,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
   viewChild,
@@ -175,7 +176,11 @@ export class RunNow {
   });
   protected readonly selected = signal<RunNowKind>(RUN_NOW_KINDS[0]);
   protected readonly submitting = signal(false);
-  protected readonly failure = signal<JobFailure | null>(null);
+  /** Cleared when the reason changes: the reason then says the same, and after a resume it is no longer true. */
+  protected readonly failure = linkedSignal<string | null, JobFailure | null>({
+    source: this.offReason,
+    computation: () => null,
+  });
   protected readonly queuedKind = signal<RunNowKind | null>(null);
   protected readonly queuedKey = computed(() => {
     const wait = this.waiting();
