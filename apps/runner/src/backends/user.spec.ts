@@ -116,6 +116,7 @@ describe('user backend', () => {
       '/usr/bin/id -g _tcjob',
       SUDO('reap'),
       '/usr/bin/pgrep -u _tcjob',
+      SUDO('scheduled'),
       SUDO('sweep'),
       SUDO('run'), // mkdir HOME and TMPDIR as _tcjob
       SUDO('run'), // the CLI
@@ -129,23 +130,23 @@ describe('user backend', () => {
     ]);
     // sudo finds node for job-exec on this PATH; nothing of the runner's env goes along.
     expect(calls.filter((call) => call.line.startsWith('/usr/bin/sudo')).map((call) => call.env)).toEqual(
-      Array.from({ length: 10 }, () => ({ PATH: `${NODE_DIR}:${SYSTEM_PATH}` })),
+      Array.from({ length: 11 }, () => ({ PATH: `${NODE_DIR}:${SYSTEM_PATH}` })),
     );
-    expect(JSON.parse(calls[4]?.stdin ?? '')).toEqual({
+    expect(JSON.parse(calls[5]?.stdin ?? '')).toEqual({
       command: '/bin/mkdir',
       argv: ['-m', '700', sandbox.home, sandbox.tmp],
       env: { PATH: SYSTEM_PATH },
       cwd: sandbox.root,
     });
     // The job's env and token travel on stdin only, never in argv.
-    expect(JSON.parse(calls[5]?.stdin ?? '')).toEqual({
+    expect(JSON.parse(calls[6]?.stdin ?? '')).toEqual({
       command: 'claude',
       argv: ['-p', 'prompt'],
       env: { HOME: sandbox.home, TMPDIR: sandbox.tmp, TC_JOB_TOKEN: 'tcj_secret' },
       cwd: sandbox.clone,
     });
     expect(calls.map((call) => call.line).join('\n')).not.toContain('tcj_secret');
-    expect(JSON.parse(calls[9]?.stdin ?? '').argv).toEqual([
+    expect(JSON.parse(calls[10]?.stdin ?? '').argv).toEqual([
       sandbox.root,
       '-mindepth',
       '1',
@@ -189,6 +190,21 @@ describe('user backend', () => {
     answer(SUDO('reap'), { code: 0, stdout: '' });
     answer('/usr/bin/pgrep -u _tcjob', { code: 3, stdout: '' });
     await expect(backend().preflight()).rejects.toThrow(/pgrep exited 3/);
+  });
+
+  // #1567: a kill does not reach work that cron or at starts later.
+  it.each([
+    ['crontab\n', /_tcjob may use crontab; no job starts/],
+    ['crontab\nat\n', /_tcjob may use crontab and at; no job starts/],
+  ])('refuses to start a job while _tcjob may schedule work (%j)', async (stdout, message) => {
+    answer(SUDO('scheduled'), { code: 0, stdout });
+    await expect(backend().preflight()).rejects.toThrow(message);
+    expect(calls.map((call) => call.line)).not.toContain(SUDO('sweep'));
+  });
+
+  it('refuses when job-exec cannot say whether _tcjob may schedule work (an older job-exec)', async () => {
+    answer(SUDO('scheduled'), { code: 2, stdout: '' });
+    await expect(backend().preflight()).rejects.toThrow(/job-exec scheduled exited 2/);
   });
 
   it('refuses without a _tcjob user', async () => {
@@ -327,6 +343,7 @@ describe('user backend', () => {
       '/usr/bin/id -g _tcjob',
       SUDO('reap'),
       '/usr/bin/pgrep -u _tcjob',
+      SUDO('scheduled'),
       SUDO('sweep'),
       SUDO('run'), // mkdir HOME and TMPDIR as _tcjob
       SUDO('run'), // claude --version
@@ -338,7 +355,7 @@ describe('user backend', () => {
     ]);
     expect(stderrOption).toBe('ignore');
     const sandbox = join(home, 'jobs', CHECK_ID);
-    expect(JSON.parse(calls[5]?.stdin ?? '')).toEqual({
+    expect(JSON.parse(calls[6]?.stdin ?? '')).toEqual({
       command: '/opt/homebrew/bin/claude',
       argv: ['--version'],
       env: {

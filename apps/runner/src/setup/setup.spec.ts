@@ -56,6 +56,8 @@ interface World {
   readonly opened: string[];
   claudeRuns: number;
   sudoRules: string;
+  /** What `job-exec scheduled` prints as the job user: the tools it may still use. */
+  scheduled: string;
   /** What `claude --version` prints as the job user (#1567). */
   claudeVersion: string;
 }
@@ -110,6 +112,7 @@ describe('setup (#634 PR 2)', () => {
       opened,
       claudeRuns: 0,
       sudoRules: `    (_tcjob) NOPASSWD: ${PREFIX}/bin/job-exec\n`,
+      scheduled: '',
       claudeVersion: '2.1.325 (Claude Code)\n',
     };
 
@@ -248,6 +251,12 @@ describe('setup (#634 PR 2)', () => {
       if (command === '/bin/ls' && args[0] === '-lde') {
         // The release's files carry no ACL entry (#894): the entry's own line and nothing under it.
         return { code: 0, stdout: `-r-xr-xr-x  1 root  wheel  0 Nov 22 00:00 ${args[1] ?? ''}\n` };
+      }
+      if (line === '/usr/bin/find /usr/lib/cron/jobs/ -user _tcjob') {
+        return { code: 0, stdout: '' };
+      }
+      if (line.startsWith('/usr/bin/sudo -n -u _tcjob -- ') && line.endsWith('/bin/job-exec scheduled')) {
+        return { code: 0, stdout: state.scheduled };
       }
       if (line === '/usr/bin/sudo -n -l -U _tcrunner') {
         return {
@@ -483,6 +492,15 @@ describe('setup (#634 PR 2)', () => {
     expect(mac.rootOut.some((line) => line.startsWith('enrol:'))).toBe(false);
     expect(mac.rootOut.at(-1)).toBe('Готово: раннер «Owner Mac» на связи.');
     await expect(loadRunnerConfig(home)).resolves.toMatchObject({ apiUrl: API, runnerId: RUNNER_ID });
+  });
+
+  it('self-check fails while the job user may schedule work (#1567)', async () => {
+    const check = world();
+    check.scheduled = 'crontab\n';
+    await expect(run(check, { only: ['check'] })).resolves.toBe(false);
+    expect(check.rootOut).toContain(
+      'FAIL scheduled work: _tcjob may still schedule work, so no job starts: run setup --only install',
+    );
   });
 
   it('self-check fails on a second sudoers rule and names it', async () => {

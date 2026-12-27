@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import {
   DOCUMENTED_DEFAULTS,
@@ -37,12 +37,13 @@ describe('service files', () => {
     ]);
   });
 
-  it('job-exec offers run, reap and sweep only, and reaps with the pkill exec’d in place', () => {
+  it('job-exec offers run, reap, scheduled and sweep only, and reaps with the pkill exec’d in place', () => {
     const script = read('bin/job-exec');
     expect(script.startsWith('#!/bin/sh\n')).toBe(true);
     expect([...script.matchAll(/^ {2}([a-z*]+)\)$/gm)].map((match) => match[1])).toEqual([
       'run',
       'reap',
+      'scheduled',
       'sweep',
       '*',
     ]);
@@ -108,6 +109,77 @@ describe('job-exec sweep', () => {
     mkdirSync(planted);
     expect(sweptDirs(planted)).not.toContain(planted);
   });
+});
+
+/** #1567: which of the two tools the job user may still use, by each tool's own answer. */
+describe('job-exec scheduled', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'job-exec-'));
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const tool = (name: string, says: string, code: number): void => {
+    writeFileSync(join(dir, name), `#!/bin/sh\nprintf '%s\\n' "${says}" >&2\nexit ${String(code)}\n`);
+    chmodSync(join(dir, name), 0o755);
+  };
+  const scheduled = (): string => {
+    const script = join(dir, 'job-exec');
+    writeFileSync(script, read('bin/job-exec').replaceAll('/usr/bin/$tool', `${dir}/$tool`));
+    return execFileSync('/bin/sh', [script, 'scheduled'], { encoding: 'utf8' });
+  };
+
+  it.each([
+    [
+      'both refuse (macOS)',
+      ['crontab: you (_tcjob) are not allowed to use this program', 1],
+      ['at: you do not have permission to use this program', 1],
+      '',
+    ],
+    [
+      'both refuse (Linux)',
+      ['You (_tcjob) are not allowed to use this program (crontab)', 1],
+      ['You do not have permission to use at.', 1],
+      '',
+    ],
+    ['no crontab yet, but allowed', ['no crontab for _tcjob', 1], ['', 0], 'crontab\nat\n'],
+    ['a crontab that holds the refusal', ['# not allowed to use this program', 0], ['', 0], 'crontab\nat\n'],
+    ['an answer it does not know', ['something else', 1], ['something else', 1], 'crontab\nat\n'],
+  ] as const)('%s', (_name, [crontabSays, crontabCode], [atSays, atCode], expected) => {
+    tool('crontab', crontabSays, crontabCode);
+    tool('at', atSays, atCode);
+    expect(scheduled()).toBe(expected);
+  });
+
+  it('asks nothing of a tool the host does not have', () => {
+    expect(scheduled()).toBe('');
+  });
+
+  // The real tools and lists, on CI's throwaway Mac only: it writes to /usr/lib/cron as root.
+  it.runIf(process.platform === 'darwin' && process.env['CI'] === 'true')(
+    'reads the refusal of the real crontab and at once the user is in the deny lists',
+    () => {
+      const ask = (): string =>
+        execFileSync('/bin/sh', [join(app, 'bin/job-exec'), 'scheduled'], { encoding: 'utf8' });
+      const asRoot = (script: string): string =>
+        execFileSync('/usr/bin/sudo', ['-n', '/bin/sh', '-c', script], { encoding: 'utf8' });
+      expect(ask()).toBe('crontab\nat\n');
+      asRoot(
+        `for f in cron at; do cp -p /usr/lib/cron/$f.deny "${dir}/$f.deny"; echo "${userInfo().username}" >> /usr/lib/cron/$f.deny; done`,
+      );
+      try {
+        expect(ask()).toBe('');
+      } finally {
+        asRoot(
+          `for f in cron at; do cat "${dir}/$f.deny" > /usr/lib/cron/$f.deny; rm -f "${dir}/$f.deny"; done`,
+        );
+      }
+    },
+  );
 });
 
 /** #772: the runner process's PATH keeps the node's own directory first and adds Homebrew's bin for its tools. */

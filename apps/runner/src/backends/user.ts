@@ -21,7 +21,8 @@ import { createSandboxRoot, jobsRootOf } from './sandbox';
 /**
  * The `user` backend (ADR 0008 decisions 3 and 11, threat model L3 and C3 cross-job rows (c)–(e)): the runner is
  * `_tcrunner`, every job runs as `_tcjob` through the one sudoers rule (`sudo -u _tcjob <prefix>/bin/job-exec`).
- * Before and after every job `pkill -9 -u _tcjob` runs, and no job launches while a `_tcjob` process remains; the
+ * Before and after every job `pkill -9 -u _tcjob` runs, and no job launches while a `_tcjob` process remains or while
+ * `_tcjob` may schedule work with `crontab` or `at`, which a kill does not reach (#1567); the
  * job's stray files in the shared temp directories are swept with a `notice`. The job owns its HOME, TMPDIR and clone
  * (made as `_tcjob` in a sticky `jobs/<id>`); it reaches the runner only through `sock/` (`_tcrunner:_tcjob 0750`,
  * the socket 0660), reads the mirror and plugin through group 0750 directories, and can write nothing of the runner's.
@@ -77,11 +78,11 @@ export class UserBackend implements IsolationBackend {
     return { PATH: `${this.options.nodeDir}:${SYSTEM_PATH}` };
   }
 
-  private sudoArgs(mode: 'run' | 'reap' | 'sweep'): string[] {
+  private sudoArgs(mode: 'run' | 'reap' | 'scheduled' | 'sweep'): string[] {
     return ['-n', '-u', JOB_USER, '--', this.options.jobExec, mode];
   }
 
-  private async asJob(mode: 'reap' | 'sweep', stdin?: string): Promise<ExecResult> {
+  private async asJob(mode: 'reap' | 'scheduled' | 'sweep', stdin?: string): Promise<ExecResult> {
     return await this.exec(SUDO, this.sudoArgs(mode), { env: this.sudoEnv, stdin });
   }
 
@@ -139,6 +140,20 @@ export class UserBackend implements IsolationBackend {
       .split('\n')
       .filter((line) => /^\d+$/.test(line.trim()))
       .map(Number);
+  }
+
+  /** The installer bars both tools for the job user; asked as that user, so the answer is the system's own. */
+  private async assertNoScheduling(): Promise<void> {
+    const { code, stdout } = await this.asJob('scheduled');
+    if (code !== 0) {
+      throw new BackendError(`sudo -u ${JOB_USER} job-exec scheduled exited ${String(code)}`);
+    }
+    const tools = stdout.split('\n').filter((line) => line !== '');
+    if (tools.length > 0) {
+      throw new BackendError(
+        `${JOB_USER} may use ${tools.join(' and ')}; no job starts (run "team-console-runner install --backend user --yes", which bars it)`,
+      );
+    }
   }
 
   private async sweep(): Promise<string[]> {
@@ -209,6 +224,7 @@ export class UserBackend implements IsolationBackend {
         `a ${JOB_USER} process is still running (pid ${left.join(', ')}); no job starts`,
       );
     }
+    await this.assertNoScheduling();
     await this.sweep();
     const jobsRoot = jobsRootOf(home);
     // A sandbox left by a crash: its job is gone, so it is wiped before any new job starts.
