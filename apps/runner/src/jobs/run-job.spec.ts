@@ -23,7 +23,7 @@ import {
   runnerConfigFor,
 } from '../testing/job-fixture';
 import { HANDOFF_PROMPT, RESTART_LINE, SILENT_PROMPT, STALL_PROMPT } from '../watch/prompts';
-import { END_STEP_MS } from './job-end';
+import { JobEnd } from './job-end';
 import { runJob, type JobRunDeps } from './run-job';
 import { specLaunchControls } from '../testing/launch-controls';
 
@@ -752,24 +752,14 @@ describe('runJob for a console run’s step and child (#1039)', () => {
       30_000,
     );
 
-    it('is waited for past the limit of the other steps: a sweep still running could touch the next job', async () => {
-      const realSetTimeout = globalThis.setTimeout;
-      const limitMs = 1_000;
-      const timers = vi
-        .spyOn(globalThis, 'setTimeout')
-        .mockImplementation(((run: () => void, ms?: number) =>
-          realSetTimeout(run, ms === END_STEP_MS ? limitMs : ms)) as typeof setTimeout);
+    // `job-end.spec.ts` shows that a step without a limit is waited for.
+    it('has no time limit: a sweep still running could touch the next job', async () => {
+      const add = vi.spyOn(JobEnd.prototype, 'add');
       try {
-        const { events } = await replay('task', {
-          settle: async () => {
-            await new Promise<void>((done) => realSetTimeout(done, 2 * limitMs));
-            return [{ sweep: 'removed', count: 1 }];
-          },
-        });
-        // The finish came after it: what it answered is among the job's events.
-        expect(events.filter((event) => event.payload['sweep'] === 'removed')).toHaveLength(1);
+        await replay('task', { settle: () => Promise.resolve([]) });
+        expect(add).toHaveBeenCalledWith('settling the sandbox', expect.any(Function), null);
       } finally {
-        timers.mockRestore();
+        add.mockRestore();
       }
     }, 30_000);
   });
