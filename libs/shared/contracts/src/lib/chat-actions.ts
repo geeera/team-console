@@ -547,12 +547,15 @@ export function chatDecisionWordOf(body: string): ChatDecisionWord | null {
 export const isChatDecisionKeyOf = (key: string, itemKey: string): boolean =>
   key === itemKey.normalize('NFKC').toLowerCase();
 
+// A key's shape: a project's prefix is 2-5 letters. Any letters and any dash, so a look-alike is a key too.
+const LEADING_KEY = /^(\p{L}{2,5})[\p{Pd}−](\p{Nd}+)/u;
+
 /**
  * The reason of a reject: the owner's whole message, invisible characters out, minus only a leading «отклоняю» (with
  * this item's key after it) and what separates it from the rest. The words stay the owner's, a «не» included; `''` when
- * the message gives no reason.
+ * the message gives no reason, `null` when the key after «отклоняю» is not this item's.
  */
-export function chatRejectReasonOf(body: string, itemKey: string): string {
+export function chatRejectReasonOf(body: string, itemKey: string): string | null {
   const text = withoutInvisibles(body).trim();
   const words = CHAT_DECISION_WORDS['decision.reject'].join('|');
   const lead = new RegExp(`^(?:${words})(?![\\p{L}\\p{N}_-])`, 'iu').exec(text);
@@ -561,10 +564,15 @@ export function chatRejectReasonOf(body: string, itemKey: string): string {
   }
   const separators = /^[\s:,.;!…—–-]+/u;
   const rest = text.slice(lead[0].length).replace(separators, '');
-  const isKeyed =
-    rest.slice(0, itemKey.length).toLowerCase() === itemKey.toLowerCase() &&
-    !/^[\p{L}\p{N}_-]/u.test(rest.slice(itemKey.length));
-  return (isKeyed ? rest.slice(itemKey.length).replace(separators, '') : rest).trim();
+  const key = LEADING_KEY.exec(rest);
+  if (key === null) {
+    return rest.trim();
+  }
+  const after = rest.slice(key[0].length);
+  const isOwn =
+    isChatDecisionKeyOf(`${key[1] ?? ''}-${key[2] ?? ''}`.normalize('NFKC').toLowerCase(), itemKey) &&
+    !/^[\p{L}\p{N}_]/u.test(after);
+  return isOwn ? after.replace(separators, '').trim() : null;
 }
 
 /** Whether the whole body, trailing punctuation off, is a confirmation word: «да», never «да, но потом». */

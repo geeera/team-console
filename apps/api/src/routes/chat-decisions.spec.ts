@@ -494,12 +494,29 @@ describe('the reason of a reject', () => {
     const turn = await seedChatTurn(project, `Отклоняю ${item.key.toLowerCase()} — рано`);
     const own = await propose(project, turn, 'decision.reject', { item: item.number, version: item.version });
     expect(own.decision?.reason).toBe('рано');
-    const longer = { ...turn, messageId: await ownerMessageId(project, `Отклоняю ${item.key}9 — рано`) };
-    const other = await propose(project, longer, 'decision.reject', {
-      item: item.number,
-      version: item.version,
-    });
-    expect(other.decision?.reason).toBe(`${item.key}9 — рано`);
+    const other = { ...turn, messageId: await ownerMessageId(project, `Отклоняю ${item.key}9 — рано`) };
+    const refused = await sendAction(
+      project,
+      other,
+      decisionBody(other, 'decision.reject', { item: item.number, version: item.version }),
+    );
+    expect(refused.status).toBe(422);
+    expect(await slugOf(refused)).toBe('decision-reason-invalid');
+    expect(await problemOf(refused)).toMatchObject({ reason: 'other-item' });
+  });
+
+  it('is judged again at the confirmation for the item it names', async () => {
+    const project = await seedTrackerProject();
+    const item = await seeded(project, { kind: 'question' });
+    const turn = await seedChatTurn(project, `Отклоняю ${item.key} — рано`);
+    const seed = { item: item.number, version: item.version };
+    const action = await propose(project, turn, 'decision.reject', seed);
+    // The one thing that can change under a stored message: the project's own prefix.
+    await env.DB.prepare(`UPDATE projects SET key_prefix = 'ZZZZZ' WHERE slug = ?1`).bind(project.slug).run();
+    const refused = await tap(project, action.id);
+    expect(refused.status).toBe(422);
+    expect(await problemOf(refused)).toMatchObject({ reason: 'other-item' });
+    await nothingDecided({ project, turn, item, action });
   });
 });
 
@@ -802,6 +819,114 @@ describe('an item the owner did not write', () => {
   });
 });
 
+describe('an item somebody edited', () => {
+  const PM = { role: 'pm', items: [] } as const;
+
+  /** A plain approve card on an item the owner made and `editor` then changed. */
+  async function editedCard(change: Record<string, unknown>, editor?: typeof PM): Promise<Card> {
+    const project = await seedTrackerProject();
+    const made = await seeded(project, ITEM_OF['decision.approve'] ?? {});
+    const edited = await send('PATCH', itemPath(project, made.number), change, {
+      ifMatch: `"${String(made.version)}"`,
+      ...(editor === undefined ? {} : { job: editor }),
+    });
+    expect(edited.status, await edited.clone().text()).toBe(200);
+    const item = await itemOf(project, made.number);
+    const turn = await seedChatTurn(project, 'Что скажешь про эту задачу? Я за.');
+    const action = await propose(project, turn, 'decision.approve', {
+      item: item.number,
+      version: item.version,
+    });
+    return { project, turn, item, action };
+  }
+
+  it.each([
+    ['body', { body: 'XLSX first.' }],
+    ['title', { title: 'Board export to XLSX' }],
+    ['title beside its kind', { title: 'Board export to XLSX', kind: 'chore' }],
+  ])('takes a tap alone once a job wrote its %s', async (_name, change) => {
+    const made = await editedCard(change, PM);
+    expect(made.action.confirmWith).toBe('tap');
+    const word = await sendOwnerMessage(made.project, 'одобряю', made.action.id);
+    expect(word.status).toBe(422);
+    expect(await problemOf(word)).toMatchObject({ confirm: 'tap' });
+    await nothingDecided(made);
+    expect((await tap(made.project, made.action.id)).status).toBe(200);
+  });
+
+  it('stays tap-only when the owner masks the job’s edit in the history', async () => {
+    const made = await editedCard({ body: 'XLSX first.' }, PM);
+    const scrubbed = await send('POST', `${itemPath(made.project, made.item.number)}/events/scrub`, {});
+    expect(scrubbed.status).toBe(201);
+    const word = await sendOwnerMessage(made.project, 'одобряю', made.action.id);
+    expect(await problemOf(word)).toMatchObject({ confirm: 'tap' });
+  });
+
+  it.each<[string, Record<string, unknown>, typeof PM | undefined]>([
+    ['a job changed only its labels', { addLabels: ['epic'] }, PM],
+    ['a job changed only its size', { tier: 'light' }, PM],
+    ['the owner edited it', { title: 'Board export to XLSX', body: 'XLSX first.' }, undefined],
+  ])('still takes the word when %s', async (_name, change, editor) => {
+    const made = await editedCard(change, editor);
+    expect(made.action.confirmWith).toBe('word');
+    expect((await sendOwnerMessage(made.project, 'одобряю', made.action.id)).status).toBe(201);
+    expect((await itemOf(made.project, made.item.number)).status).toBe('approved');
+  });
+
+  it('refuses options a job wrote into an item the owner made', async () => {
+    const project = await seedTrackerProject();
+    const made = await seeded(project, { kind: 'chore', labels: ['needs:owner', 'owner:scope'] });
+    const edited = await send(
+      'PATCH',
+      itemPath(project, made.number),
+      { body: QUESTIONS },
+      { ifMatch: `"${String(made.version)}"`, job: PM },
+    );
+    expect(edited.status, await edited.clone().text()).toBe(200);
+    const item = await itemOf(project, made.number);
+    const turn = await seedChatTurn(project, 'По хранилищу первый вариант, по телефону второй.');
+    const refused = await sendAction(
+      project,
+      turn,
+      decisionBody(turn, 'decision.approve', {
+        item: item.number,
+        version: item.version,
+        revision: REVISION,
+        choices: CHOICES,
+      }),
+    );
+    expect(await slugOf(refused)).toBe('decision-console-only');
+    expect(await problemOf(refused)).toMatchObject({ reason: 'untrusted-options' });
+  });
+});
+
+describe('an answer on a protected item', () => {
+  it.each(['security', 'release-blocker'])(
+    'approves a question on a %s item by a tap alone',
+    async (label) => {
+      const project = await seedTrackerProject();
+      const item = await seeded(project, { kind: 'question', labels: [label] });
+      const turn = await seedChatTurn(project, 'Делаем.');
+      const seed = { item: item.number, version: item.version };
+      const action = await propose(project, turn, 'decision.approve', seed);
+      expect(action.confirmWith).toBe('tap');
+      const word = await sendOwnerMessage(project, 'одобряю', action.id);
+      expect(word.status).toBe(422);
+      expect(await problemOf(word)).toMatchObject({ confirm: 'tap' });
+      await nothingDecided({ project, turn, item, action });
+      expect((await tap(project, action.id)).status).toBe(200);
+    },
+  );
+
+  it('still rejects one by its word', async () => {
+    const project = await seedTrackerProject();
+    const item = await seeded(project, { kind: 'question', labels: ['security'] });
+    const turn = await seedChatTurn(project, 'Не делаем: рано.');
+    const seed = { item: item.number, version: item.version };
+    expect((await propose(project, turn, 'decision.reject', seed)).confirmWith).toBe('word');
+  });
+});
+
 describe('an item that moved since the card', () => {
   const stale: readonly (readonly [string, (made: Card) => Promise<unknown>])[] = [
     [
@@ -841,7 +966,26 @@ describe('an item that moved since the card', () => {
         return send('PUT', `${itemPath(project, item.number)}/links/blocked-by/${blocker.key}`);
       },
     ],
-    ['a file', async ({ project, item }) => linkFile(project, item.number)],
+    [
+      'a child added to it',
+      async ({ project, item }) => {
+        const child = await seeded(project, { kind: 'feature' });
+        return send('PUT', `${itemPath(project, child.number)}/links/parent/${item.key}`);
+      },
+    ],
+    [
+      'an item it blocks from now on',
+      async ({ project, item }) => {
+        const blocked = await seeded(project, { kind: 'feature' });
+        return send('PUT', `${itemPath(project, blocked.number)}/links/blocked-by/${item.key}`);
+      },
+    ],
+    [
+      'a file',
+      async ({ project, item }) => {
+        await linkFile(project, item.number);
+      },
+    ],
     [
       'a new question in place of the old one',
       ({ project, item }) => seedAsk(itemPath(project, item.number), { ask: 'Another question?' }),
@@ -877,6 +1021,20 @@ describe('an item that moved since the card', () => {
     expect(await slugOf(refused)).toBe('chat-action-stale');
     expect(await stateOf(project, action.id)).toBe('stale');
     expect(await countRows('owner_decisions', project.slug)).toBe(before);
+  });
+
+  it('ends the card stale when a file it was shown with is deleted', async () => {
+    const project = await seedTrackerProject();
+    const item = await seeded(project, { kind: 'question' });
+    const fileId = await linkFile(project, item.number);
+    const turn = await seedChatTurn(project, 'Делаем.');
+    const seed = { item: item.number, version: item.version };
+    const action = await propose(project, turn, 'decision.approve', seed);
+    const deleted = await send('DELETE', `${P}/${project.slug}/attachments/${fileId}`);
+    expect(deleted.ok, await deleted.clone().text()).toBe(true);
+    expect(await slugOf(await tap(project, action.id))).toBe('chat-action-stale');
+    expect(await stateOf(project, action.id)).toBe('stale');
+    await nothingDecided({ project, turn, item, action });
   });
 
   it('is judged again for what the console keeps, even when no version moved', async () => {
@@ -1200,7 +1358,7 @@ describe('what a decision leaves behind', () => {
 });
 
 /** A ready file linked to the item, as the PM job's own route links one: no version moves. */
-async function linkFile(project: SeededProject, number: number): Promise<void> {
+async function linkFile(project: SeededProject, number: number): Promise<string> {
   const file = await uploadFile(project.slug, pngOf());
   await env.DB.prepare(
     `INSERT INTO attachment_links (attachment_id, item_id, created_at)
@@ -1208,4 +1366,5 @@ async function linkFile(project: SeededProject, number: number): Promise<void> {
   )
     .bind(file.id, project.slug, number)
     .run();
+  return file.id;
 }

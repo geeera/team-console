@@ -1265,7 +1265,7 @@ async function decisionWordRefusal(
   }
   const facts = await chatDecisionFactsOf(c.env.DB, project.slug, record.target.item ?? 0);
   // A card whose item moved is judged, and ended, by the confirmation itself.
-  return facts !== null && isChatDecisionCurrent(kind, record.binding, facts) && isTapOnly(facts)
+  return facts !== null && isChatDecisionCurrent(kind, record.binding, facts) && isTapOnly(kind, facts)
     ? refusal('tap', 'This decision is confirmed by the card’s button only')
     : null;
 }

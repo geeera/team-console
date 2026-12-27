@@ -21,6 +21,7 @@ import {
   AsksRepo,
   ChatActionsRepo,
   ChatMessagesRepo,
+  ItemEventsRepo,
   ItemsRepo,
   OwnerDecisionsRepo,
   type AskRecord,
@@ -52,7 +53,7 @@ export interface ChatDecisionFacts {
   readonly extrasText: string;
   /** The digest a card binds: files, links and the newest decision, none of which moves the item's version. */
   readonly extras: string;
-  /** Written by the owner themself: not by a job, an import, or the chat on their word. */
+  /** All of its text is the owner's: neither made nor edited by a job, an import, or the chat on their word. */
   readonly isOwnerMade: boolean;
 }
 
@@ -71,11 +72,12 @@ export async function chatDecisionFactsOf(
   const actions = new ChatActionsRepo(db);
   // The newest decision is read before the item it was made on, so one that lands in between fails the write.
   const newestDecisionId = await new OwnerDecisionsRepo(db).newestIdOf(slug, early.id);
-  const [item, open, extrasText, isChatMade] = await Promise.all([
+  const [item, open, extrasText, isChatMade, hasTextByOthers] = await Promise.all([
     items.findByNumber(slug, number),
     new AsksRepo(db).findOpen(early.id),
     actions.itemExtrasOf(early.id),
     actions.isChatMadeItem(slug, number),
+    new ItemEventsRepo(db).hasTextByOthers(early.id),
   ]);
   if (item === null) {
     return null;
@@ -91,7 +93,7 @@ export async function chatDecisionFactsOf(
     newestDecisionId,
     extrasText,
     extras: (await sha256Hex(`${extrasText}|${String(newestDecisionId ?? 0)}`)).slice(0, EXTRAS_LENGTH),
-    isOwnerMade: item.createdByKind === 'owner' && !isChatMade,
+    isOwnerMade: item.createdByKind === 'owner' && !isChatMade && !hasTextByOthers,
   };
 }
 
@@ -133,6 +135,11 @@ export function isChatDecisionCurrent(
 
 const PROTECTED_LABELS: readonly string[] = ['security', 'release-blocker'];
 
+function isProtected(item: ItemRecord): boolean {
+  const labels = labelsOf(item);
+  return PROTECTED_LABELS.some((label) => labels.includes(label));
+}
+
 /** Why the decision is the console's alone, judged at the proposal and again at the confirmation; `null` when it is not. */
 export function chatDecisionConsoleOnlyOf(
   kind: ChatDecisionKind,
@@ -156,10 +163,7 @@ export function chatDecisionConsoleOnlyOf(
   if (kind === 'decision.approve' && facts.questions !== null && !facts.isOwnerMade) {
     return 'untrusted-options';
   }
-  const labels = labelsOf(item);
-  return isPlainApprove(kind, facts) && PROTECTED_LABELS.some((label) => labels.includes(label))
-    ? 'protected'
-    : null;
+  return isPlainApprove(kind, facts) && isProtected(item) ? 'protected' : null;
 }
 
 export const chatDecisionConsoleOnly = (c: Context, reason: ChatDecisionConsoleOnlyReason): Response =>
@@ -171,13 +175,18 @@ export const chatDecisionConsoleOnly = (c: Context, reason: ChatDecisionConsoleO
     extensions: { reason },
   });
 
-/** Cards only a tap confirms: one with options, and one about an item the owner did not write themself. */
-export const isTapOnly = (facts: ChatDecisionFacts): boolean => facts.revision !== null || !facts.isOwnerMade;
+/**
+ * Cards only a tap confirms: one with options, one about an item whose text is not all the owner's, and an approve on a
+ * protected item (a plain one of those is the console's alone).
+ */
+export const isTapOnly = (kind: ChatDecisionKind, facts: ChatDecisionFacts): boolean =>
+  facts.revision !== null || !facts.isOwnerMade || (kind === 'decision.approve' && isProtected(facts.item));
 
 const SCRUBBED = '[scrubbed]';
 
 export type ChatRejectReason =
-  { readonly kind: 'reason'; readonly text: string } | { readonly kind: 'missing' | 'too-long' | 'scrubbed' };
+  | { readonly kind: 'reason'; readonly text: string }
+  | { readonly kind: 'missing' | 'too-long' | 'other-item' | 'scrubbed' };
 
 /** The reason a reject records, from the owner message that authorised it: whole, never cut, never the PM's. */
 export function chatRejectReason(messageBody: string, itemKey: string): ChatRejectReason {
@@ -185,21 +194,27 @@ export function chatRejectReason(messageBody: string, itemKey: string): ChatReje
     return { kind: 'scrubbed' };
   }
   const text = chatRejectReasonOf(messageBody, itemKey);
+  if (text === null) {
+    return { kind: 'other-item' };
+  }
   if (text === '') {
     return { kind: 'missing' };
   }
   return [...text].length > DECISION_TEXT_MAX_LENGTH ? { kind: 'too-long' } : { kind: 'reason', text };
 }
 
-export const chatDecisionReasonInvalid = (c: Context, reason: 'missing' | 'too-long'): Response =>
+const REASON_REFUSALS = {
+  missing: 'The owner’s message gives no reason for the reject; ask the owner for one',
+  'too-long': `A reason is at most ${String(DECISION_TEXT_MAX_LENGTH)} characters; it is never cut`,
+  'other-item': 'The owner’s message rejects another item than this one',
+} as const;
+
+export const chatDecisionReasonInvalid = (c: Context, reason: keyof typeof REASON_REFUSALS): Response =>
   problem(c, {
     type: 'decision-reason-invalid',
     title: 'Invalid request',
     status: 422,
-    detail:
-      reason === 'missing'
-        ? 'The owner’s message gives no reason for the reject; ask the owner for one'
-        : `A reason is at most ${String(DECISION_TEXT_MAX_LENGTH)} characters; it is never cut`,
+    detail: REASON_REFUSALS[reason],
     extensions: { reason },
   });
 
@@ -283,7 +298,7 @@ async function openCardOf(
   if (chatDecisionConsoleOnlyOf(kind, facts) !== null) {
     return { decision, confirmWith: 'console' };
   }
-  return { decision, confirmWith: isTapOnly(facts) ? 'tap' : 'word' };
+  return { decision, confirmWith: isTapOnly(kind, facts) ? 'tap' : 'word' };
 }
 
 /** The DTOs of `records` in order, each open decision card with what it decides, read now. */

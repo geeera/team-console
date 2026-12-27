@@ -724,7 +724,8 @@ describe('the owner’s decisions (#1553 slice 4)', () => {
   it.each([
     ['Отклоняю TC-12: дорого', 'дорого'],
     ['отклоняю — не нужно', 'не нужно'],
-    ['Отклоняю TC-123: дорого', 'TC-123: дорого'],
+    ['Отклоняю TC\u201112: дорого', 'дорого'],
+    ['Отклоняю 2-3 месяца: рано', '2-3 месяца: рано'],
     ['отклоняющий ответ', 'отклоняющий ответ'],
     ['не отклоняю', 'не отклоняю'],
     ['Дорого\nи рано', 'Дорого\nи рано'],
@@ -732,6 +733,18 @@ describe('the owner’s decisions (#1553 slice 4)', () => {
     ['reject.', ''],
   ])('takes the reason of %j', (body, reason) => {
     expect(chatRejectReasonOf(body, 'TC-12')).toBe(reason);
+  });
+
+  it.each([
+    'Отклоняю TC-123: дорого',
+    'отклоняю tc-1 — рано',
+    'Отклоняю, TC-13',
+    'reject AB-12: no',
+    // Cyrillic letters that look the same, and a key that runs on.
+    'отклоняю ТС-12: дорого',
+    'отклоняю TC-12а: дорого',
+  ])('takes no reason from a reject of another item: %j', (body) => {
+    expect(chatRejectReasonOf(body, 'TC-12')).toBeNull();
   });
 
   it('takes a plain approve, and an option card with its choices in question order', () => {
