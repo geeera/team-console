@@ -24,9 +24,9 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   (`team-config-invalid` refusal otherwise; no view at all → `ROLE_MODELS`), launches with the role's `--model` and
   `--max-turns` as argv and `effortLevel` from the enum in the job's settings file, refuses a credential kind that does
   not match `access.source` (`credential-source-mismatch`; `api_key` needs an `api-key` credential, `subscription` a
-  Claude login or none) and strips the other source's variables, gives every job the
-  full clone (`reviewer_context` only tells the reviewer how much to read, #1567), applies `cost.*` under `api_key` only and reports each lever in a per-job `notice`;
-  `config.json` `roles` is refused; `run-job.spec.ts` replays `claim.with-config.json`.
+  Claude login or none) and strips the other source's variables, gives every job the full clone (`reviewer_context`
+  only tells the reviewer how much to read, #1567), applies `cost.*` under `api_key` only and reports each lever in a
+  per-job `notice`; `config.json` `roles` is refused; `run-job.spec.ts` replays `claim.with-config.json`.
 - Budget stop and role limits (#684, migration 0033): `finish` adds `metrics.total_cost_usd` (else the legacy
   `costUsd`; finite, `[0, 10000]`, else 422) to `project_spend` for the UTC month in its own batch, and pauses the
   team by `system:budget` once the month reaches `budget.monthly_usd`. One admission (`claim-admission.ts`: role on,
