@@ -324,6 +324,13 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   (`GET …/orchestration`, with `pausedBy` from `CHAT_TEAM_PAUSERS`, both read with the run's row; the guard takes an
   answer without them). `ChatStatusDto.pluginUpdate` and the PR refresh
   on a queueing send (`chat-pr-refresh.ts`, `waitUntil`, 12 subrequests, its own cache key) sit beside it.
+  Decisions (#1553 slice 4, ADR 0011 "As built (slice 4)", migration 0082; the server only, no screen and no plugin yet):
+  kinds `decision.approve|reject|done` (tier `owner`), proposed by the PM as `{version, askId, revision}` and run only by
+  the owner's tap or that kind's own word (`CHAT_DECISION_WORDS`, the item key once two cards are open) through
+  `tracker/decision-judge.ts`, the one judge and batch, shared with `routes/tracker/decisions.ts`. Release, design,
+  sensitive categories and options the owner did not write are `decision-console-only` (`chat/chat-decisions.ts`), judged
+  twice. `via` stays `web`; `chat_actions.decision_id` alone says a decision came from the chat (`channel: 'chat'` on the
+  DTOs). A reject's reason is the owner's cited message, never a text of the PM.
 - Verdicts and role keys (#1102, Phase 2-C S1, ADR 0006 "Amendment (#1102)" and "(#1567)", migrations 0055 and 0080; `VerdictsRepo` the only
   reader and writer of `verdicts`, `RoleKeysRepo` the only writer of `role_keys`): a verdict is a row only a
   console-enqueued `review` job could write. `POST /runner/keys` (runner JWT alone, `routes/runner-keys.ts`) registers

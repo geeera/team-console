@@ -169,7 +169,7 @@ design more strictly, or a condition of the approval adds to it:
   screen without a message being rewritten. Expiry is derived from `expiresAt`; nothing sweeps it.
 - **The card DTO carries `text`** as plain text, to be rendered by interpolation only (d.8 "shown as plain text only");
   the threat model's "never text" is corrected to that. Audit rows and logs carry ids, enums and numbers only.
-- **`owner_decisions.via = 'chat'`** comes with the decision kinds; this migration only creates `decision_id`.
+- **`decision_id`** is only created here; slice 4 fills it and keeps `owner_decisions.via` as it is (see below).
 
 ### As built (slice 2b, #1553): the console
 
@@ -322,6 +322,50 @@ design more strictly, or a condition of the approval adds to it:
   the project's open pull requests in `waitUntil` through the existing sync (12 GitHub subrequests, only with a
   registered installation, never failing the send, under its own cache key so it never answers a full sync), so the PM's `GET …/prs` shows a new head's CI; the job gains no
   right.
+
+### As built (slice 4, #1553): approve, reject and done from the chat (the server)
+
+The server only: the PM cannot propose these kinds until the plugin learns them, and the console draws no decision card
+until its screens land (`isChatActionUnderstood` is false for them), so nothing changes for the owner yet.
+
+- **Kinds** `decision.approve`, `decision.reject`, `decision.done`, tier `owner` (migration `0082_chat_decisions`), on
+  console-tracker projects. The PM only proposes; the owner's tap or word decides, through the decisions route's own
+  judge and batch (`tracker/decision-judge.ts`, taken out of `routes/tracker/decisions.ts` and used by both).
+- **What stays the console's** (409 `decision-console-only` with `reason`, judged at the proposal and again at the
+  confirmation): the whole release section (`go`, `no-go`, `override` are no kind here), the whole design section (the
+  owner approves a design in the viewer), any sensitive category (money, access, legal, release — the item's or its open
+  question's), an approve with options on an item the owner did not write (`untrusted-options`), and a plain approve of a
+  `security` or `release-blocker` item (`protected`).
+- **Provenance: a departure from d.7 and the data model above.** They planned `via = 'chat'` by rebuilding
+  `owner_decisions`. That table is not rebuilt: it is append-only behind its own guards, other tables name its rows, and
+  a copy would put the owner's whole record at risk for one label. `via` stays `web`, and
+  `chat_actions.decision_id` (UNIQUE) is the record that a decision came from the chat. Triggers hold it: it is set only
+  as the card goes `proposed → executed`, and names a decision of the same project, item, command and moment, made by
+  the owner for this very card; a decision card never ends `executed` without one, but for the plain approve. Every read
+  joins it: `DecisionDto`, the project's decisions feed and the decision log's entry carry `channel: 'chat'` and
+  `chatMessageId`, the owner message that authorised it.
+- **What a card binds.** The PM sends `{version, askId, revision}`; the Worker checks them against the item and adds
+  `extras`, a digest of the item's files, its links and its newest decision (none of these moves the version), and
+  `plain`. Any difference at the confirmation ends the card `stale`; the version, the newest decision, files and links
+  are also judged inside the batch, so a decision made at the same moment in the console leaves exactly one. The
+  console's own decision takes the same guard: overtaken, it answers 409 `already-answered`. **Comments are not bound**:
+  the team comments all the time, and a decision answers the item and its question, not the discussion.
+- **A plain approve** is an approve of an open `proposed` item with no section and no open question: it does what the
+  console's status change does (`status: approved`, the owner's event) and leaves no decision row. The DTO says so
+  (`decision.isPlainApprove`) and carries the item's whole body, because approving releases that text to a developer.
+- **The words** (`CHAT_DECISION_WORDS`): `одобряю`/`утверждаю`/`approve`, `отклоняю`/`reject`, `готово`/`сделано`/`done`,
+  alone or followed by the item's key, with `confirms`. A general «да» or another kind's word is 422
+  `chat-confirm-word` and nothing is stored. With two or more decision cards open the key is required; it is compared
+  letter for letter after NFKC, so a longer number or Cyrillic letters never match. The answer's `confirm` says what is
+  missing (`word`, `key` or `tap`). A card with options, and any card about an item the owner did not write themself
+  (made by a job, an import or the chat), is confirmed by a tap alone. A decision word without `confirms` is an ordinary
+  message, answered with `commandRefused: 'decision-needs-card'`. A send with files never confirms.
+- **The reason of a reject** is the owner's whole message that the PM cites, less a leading «отклоняю» and the item's
+  key. The PM cannot send a reason or any text. An empty one or one over the limit is 422 `decision-reason-invalid`;
+  it is never cut. `reversesCommentId` is always null: reversing a decision stays the console's.
+- **Who.** `projectOwnerRefusal`, as on the decisions route: the service identity, a member and any job are refused.
+- **After the batch** the waiting run is woken (`answer`), and a failing wake never fails the decision. Audit rows and
+  logs carry ids, enums and the matched word, never the reason or the question; no push is sent.
 
 ## References
 
