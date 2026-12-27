@@ -145,6 +145,43 @@ describe('projectRepositoryOf (#1612)', () => {
     );
   });
 
+  // A computer set up by hand has addresses in config.json and nothing remembered yet.
+  it('accepts only the owners config.json names, once it names a GitHub repository', async () => {
+    const configured = { app: 'https://github.com/Acme/app.git', tools: 'https://GitHub.com/umbrella/tools' };
+    github[9] = { fullName: 'mallory/x', ownerId: 90 };
+    github[12] = { fullName: 'umbrella/new', ownerId: 120 };
+    const refused = refusal('repository-owner-changed');
+    await expect(resolve({ id: 9, fullName: 'mallory/x' }, { slug: 'x', configured })).rejects.toEqual(
+      refused,
+    );
+    await expect(resolve({ id: 10, fullName: 'mallory/private' }, { slug: 'x', configured })).rejects.toEqual(
+      refused,
+    );
+    await expect(pathExists(pinsPath())).resolves.toBe(false);
+
+    await expect(resolve({ id: 7, fullName: 'acme/product' }, { configured })).resolves.toBe(
+      'https://github.com/acme/product.git',
+    );
+    await expect(resolve({ id: 12, fullName: 'umbrella/new' }, { slug: 'new', configured })).resolves.toBe(
+      'https://github.com/umbrella/new.git',
+    );
+    expect(JSON.parse(await pins())).toMatchObject({ owner: { id: 70, login: 'acme' } });
+    await expect(resolve({ id: 9, fullName: 'mallory/x' }, { slug: 'x', configured })).rejects.toEqual(
+      refused,
+    );
+  });
+
+  it('does not let config.json excuse an accepted login that someone else took over', async () => {
+    await resolve(PRODUCT);
+    github[11] = { fullName: 'Acme/taken', ownerId: 91 };
+    await expect(
+      resolve(
+        { id: 11, fullName: 'Acme/taken' },
+        { slug: 'x', configured: { app: 'https://github.com/acme/app.git' } },
+      ),
+    ).rejects.toEqual(refusal('repository-owner-changed'));
+  });
+
   it('refuses a known repository that moved to another owner', async () => {
     await resolve(PRODUCT);
     github[7] = { fullName: 'mallory/product', ownerId: 90 };

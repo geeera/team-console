@@ -239,8 +239,8 @@ applies to what a job runs as well.
 job's project, and the runner builds the `https://github.com/<owner>/<name>.git` address itself.
 
 - `config.json` → `repositories` (`{"<project slug>": "<https URL or absolute path>"}`) wins when it names the project.
-- The runner remembers what it accepted in `repositories.json` in its home (0600). It accepts repositories of one GitHub
-  owner, the first one it was given, and follows a rename only when GitHub confirms it.
+- The runner remembers what it accepted in `repositories.json` in its home (0600). It accepts repositories of the
+  GitHub owners that `repositories` names; when it names none, of the first owner the console gave it. It follows a rename only when GitHub confirms it.
 - `repository-changed`: the console names another repository for a known project. `repository-owner-changed`: the
   repository belongs to another GitHub owner. If you did not expect it, find out why before you do anything else. To
   accept it, set the project's address in `repositories`, remove `work/<slug>` in the runner's home and restart.

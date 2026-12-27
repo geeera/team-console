@@ -13,7 +13,7 @@ import { mirrorPathOf, removeTree } from './workspace';
 /**
  * Which repository a project's job runs on (#1612). Its code runs with the owner's Claude credential, so the console
  * does not simply choose it: `config.json` wins, and a repository the console names is held to what this computer
- * accepted first. One GitHub owner is accepted, the first one named; the pins live in the runner's home, 0600, where
+ * accepted first. The accepted GitHub owners are those config.json names, else the first one the console names; the pins live in the runner's home, 0600, where
  * no job can read or write. One job at a time writes them: the loop resolves a job before it claims the next.
  */
 
@@ -49,6 +49,36 @@ function loginOf(fullName: string): string {
     throw new Error('not a repository name');
   }
   return parts.owner;
+}
+
+/** The GitHub owners of the addresses in config.json, lower case: the operator vouched for them by hand. */
+function configuredOwnersOf(configured: Readonly<Record<string, string>>): ReadonlySet<string> {
+  const owners = new Set<string>();
+  for (const address of Object.values(configured)) {
+    const url = URL.canParse(address) ? new URL(address) : null;
+    const owner = url?.pathname.split('/')[1];
+    if ((url?.hostname === 'github.com' || url?.hostname === 'www.github.com') && owner) {
+      owners.add(owner.toLowerCase());
+    }
+  }
+  return owners;
+}
+
+/** Whether this computer takes repositories of the owner: the remembered one, one config.json names, or a first use. */
+function isOwnerAccepted(
+  owner: { readonly id: number | null; readonly login: string },
+  remembered: RepositoryPins['owner'] | undefined,
+  configuredOwners: ReadonlySet<string>,
+): boolean {
+  const isConfigured = configuredOwners.has(owner.login.toLowerCase());
+  if (remembered === undefined) {
+    return isConfigured || configuredOwners.size === 0;
+  }
+  if (remembered.id !== null && owner.id !== null) {
+    // The remembered login under another id was taken over, which config.json cannot have vouched for.
+    return remembered.id === owner.id || (isConfigured && !sameName(remembered.login, owner.login));
+  }
+  return isConfigured || sameName(remembered.login, owner.login);
 }
 
 function isPins(value: unknown): value is RepositoryPins {
@@ -138,16 +168,11 @@ export async function projectRepositoryOf(input: ProjectRepositoryInput): Promis
   }
   const login = loginOf(offered.fullName);
   const ownerId = confirmed?.ownerId ?? null;
-  if (pins !== null) {
-    const { owner } = pins;
-    const isSameOwner =
-      owner.id !== null && ownerId !== null ? owner.id === ownerId : sameName(owner.login, login);
-    if (!isSameOwner) {
-      throw new LaunchRefusal(
-        'repository-owner-changed',
-        `the repository of ${slug} belongs to another GitHub owner than the ones this computer accepted; to accept it, set repositories.${slug} in config.json`,
-      );
-    }
+  if (!isOwnerAccepted({ id: ownerId, login }, pins?.owner, configuredOwnersOf(configured))) {
+    throw new LaunchRefusal(
+      'repository-owner-changed',
+      `the repository of ${slug} belongs to another GitHub owner than the ones this computer accepted; to accept it, set repositories.${slug} in config.json`,
+    );
   }
 
   const accepted: ClaimRepositoryDto = { id: offered.id, fullName: offered.fullName };
@@ -155,9 +180,15 @@ export async function projectRepositoryOf(input: ProjectRepositoryInput): Promis
     // The mirror still names the old address; the next fetch clones it again.
     await removeTree(mirrorPathOf(home, slug));
   }
+  const isRememberedOwner =
+    pins === null ||
+    (ownerId !== null && pins.owner.id !== null
+      ? pins.owner.id === ownerId
+      : sameName(pins.owner.login, login));
   const next: RepositoryPins = {
     schema: 1,
-    owner: { id: pins?.owner.id ?? ownerId, login: ownerId === null ? (pins?.owner.login ?? login) : login },
+    // An owner accepted through config.json never replaces the remembered one.
+    owner: isRememberedOwner ? { id: ownerId ?? pins?.owner.id ?? null, login } : pins.owner,
     repositories: { ...pins?.repositories, [slug]: accepted },
   };
   await replacePrivateFile(join(home, REPOSITORY_PINS_FILE), `${JSON.stringify(next)}\n`, { replace: true });
