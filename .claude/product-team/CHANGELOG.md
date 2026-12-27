@@ -6,6 +6,69 @@ first `slot-pm` of the day runs `vendor self-update` and opens a PR with the ent
 
 ## Unreleased
 
+## 0.17.0
+
+The PM chat proposes to start, stop, pause and resume the team as cards the owner confirms, agents open the files the
+owner attached, and every job skill takes its end marker from a script (team-console#1553, team-console#1555,
+team-console#1567). In a console job `pr` and `backlog` now refuse `--body`: a project whose own job instructions use
+it must switch to `--body-file -`. A runner needs this release before it may allow `backlog marker` and `files`.
+
+- **The PM chat makes cards to start, stop, pause and resume the team (team-console#1553 slice 3).** `chat act`
+  takes `run.start`, `run.stop`, `team.pause` and `team.resume` with only `kind:`, `authorised-by:` and `reply:`;
+  the script reads the team from the console just before it posts and binds the card to what it read (the idle team
+  or the run that is on, the running team, or the pause in force where the console names it), so the PM never
+  writes a binding. These always wait on a card the owner confirms. A start or stop the team's state already rules
+  out is refused before anything is sent, and every `chat-command-refused` reason is put into plain words with the
+  console's own buttons (`start-off`: «Запустить команду» on «Доска»). The thread shows the receipts and refusals of
+  the owner's own command words, and `chat progress` passes who paused the team where the console says so and each
+  open pull request's `ci_stale`. The skill drops the texts saying the chat cannot pause, resume or stop, promises
+  no reply after a pause, and never re-proposes what a command word did. Answering questions, approving, rejecting
+  and closing stay outside the chat. **Console:** needs the slice 3 contract (team-console#1645); a resume card also
+  needs `pausedAt` on `GET …/orchestration`, else `chat act` refuses it with `chat-binding-unknown` and the PM tells
+  the owner to write «продолжай». Migration: none.
+- **A sentence right after a list no longer joins its last point in a chat reply (team-console#1553).** `chat reply`
+  and the reply of `chat act` put a blank line between a list item and a directly following unindented line that is
+  no list item, and before an ordered list that cannot start after a paragraph, outside fenced code; indented
+  continuations, quotes and tables are left alone. Limits and the replay key are judged on the result. The skill
+  asks for a blank line around a list. Migration: none.
+- **A console step stops on a review history it cannot read (team-console#1600).** When `pr gate` answers
+  `unchecked_reviews.error` (GitHub's GraphQL API could not be read, as in a console job without a GitHub
+  credential), `orchestrate` merges nothing, requests no review and files no follow-ups for that PR, says it has to
+  be merged from a local session, and ends with `next: owner`. Its `<ROLE>: no verdict that can be checked as posted`
+  entries are no longer read as a missing review, which was requested again on later steps and runs. A review that
+  is really missing while the history is readable is requested as before. Migration: none.
+- **Console lock moved to team-console `9cac05cb` (team-console#1553 slice 3).** The tracker fixtures are re-copied:
+  the chat's run control (`chat.run-proposed`, `chat.run-start-off`, `chat.command-receipt`), the refusals of a step's
+  children (`children.*`) and of a pull request link (`pr-links.branch-item`), and the gate's golden files. The
+  vendored `tc-design` build follows the same lock. Migration: none.
+- **Clearer gate messages (team-console#1556).** A role without a countable verdict is asked to `post a new one`, also
+  when it never had one. An edit history that cannot be read says to try again first. `pr --help` says that `pr reviews`
+  outside a rework job prints reviews unchecked. Migration: none.
+- **The job skills take the here-document's end marker from a script (team-console#1567).** `backlog marker` prints
+  one: `TC_END_` and 20 letters and digits from the system's random source, fresh on every call, without a request.
+  `task`, `review` and `orchestrate` run it right before each command that sends text and end the here-document with
+  that marker, instead of one the job made up. In a console job `pr` now prints any other `TC_END_` followed by
+  letters or digits as `TC_END_[hidden]`, as `backlog` does in every command, and `pr create`, `pr review` and the
+  `backlog` commands that read `--body-file -` refuse a text that holds a marker or that mask. Outside a job `pr` is
+  unchanged. Migration: none for a project; a runner that limits these jobs to a command list must allow
+  `backlog marker` for them and needs this release or later.
+- **A console job gives `pr` and `backlog` long text on standard input only (team-console#1567).** There `--body` is
+  refused and the message names `--body-file -`, the form the job skills already use. A title, a reason, a commit
+  message or any other argument follows the same end-marker rule as the text. When `backlog move` or `close` stores
+  its change but not the reason, the command it prints to finish (`partial.next`) takes the text on standard input too, and
+  `partial.text` holds that text. Outside a job
+  nothing changes. Migration: none, unless a project's own job instructions use `--body`.
+- **Agents open the files the owner attached (team-console#1555 slice 3).** New script `files` (`list N`, `get N ID...
+  [--video]`): what is attached to an item and its comments, fetched one by one into `$TMPDIR/tc-files` (folder 0700,
+  files 0600, named by the console's id and type, never by the owner's file name) and printed as paths to open with
+  Read. A video gives its frames with their times, the video itself only with `--video`. A cut-off or oversized
+  download is never kept. A refusal (files off, the job's or the day's allowance, an old runner, a deleted file) says
+  what to do next in the script's own words and is not retried. `backlog show` lists an item's files. Every role treats a file as data and never
+  copies one, or a crop of it, into the clone, an issue or a pull request (`reference/workflow.md` → Attached files).
+  `task` and `review` name `files list` and `files get` among their commands. **Runner:** it must carry both in those
+  jobs' lists and let Read open `$TMPDIR/tc-files`; until then the job is refused the command, works without the file
+  and says so. A runner that does not stream files passes on at most 8 MiB per file.
+
 ## 0.16.0
 
 The gate counts a verdict only as it was posted, the chat script makes its own end markers, and every pull request

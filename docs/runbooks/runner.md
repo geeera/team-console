@@ -146,7 +146,7 @@ pid past its first claim; the credential file is `_tcrunner`'s, 0600, and its le
 read), and every project the runner serves fits its kind; `claude`, `git` and `node` run as `_tcjob` (a `warn` names a
 tool another user owns, see S2 below); and the L3 checks 1–4 and 8: `_tcjob` has home `/var/empty` and shell
 `/usr/bin/false`, neither user is an admin, the home is 0710 with `credentials` and `logs` 0700 and no symlinks,
-`_tcjob` cannot list it, the managed settings are root's and unchanged, `_tcrunner` has exactly the one sudoers rule,
+`_tcjob` cannot list it, `_tcjob` may use neither `crontab` nor `at`, the managed settings are root's and unchanged, `_tcrunner` has exactly the one sudoers rule,
 and the release files are root's alone. L3 checks 5–7 need a running job: see the manual check at the end.
 
 An already enrolled Mac (the owner's «Mac»): `sudo … setup --only toolchain,credential,service,check`.
@@ -198,6 +198,11 @@ What `--yes` does. It writes only these paths (decision 11, threat model C11):
   it never sets a mode through a link (#598).
 - It writes `/Library/Application Support/ClaudeCode/managed-settings.json` as `root:wheel 0644`. All hooks are off,
   and the runner refuses to start a job when this file is not root-owned or has changed.
+- It adds `_tcjob` to `/usr/lib/cron/cron.deny` and `at.deny`, so that a job cannot leave work for later with `crontab`
+  or `at` (#1567); every other line stays. If `_tcjob` already has a crontab or an `at` job, the installer ends with an
+  error that names it and removes nothing; it also ends with one when a tool still accepts `_tcjob` (an allow list, or a
+  deny list that is missing). The runner asks both tools as `_tcjob` before every claim and starts no job unless both
+  refuse and no `at` job of `_tcjob` waits. A macOS update that puts the lists back is repaired by `install --yes`.
 - It writes `/etc/sudoers.d/team-console-runner` as `0440`, checked with `visudo -c` first. It holds one rule:
   `_tcrunner ALL=(_tcjob) NOPASSWD: <prefix>/bin/job-exec`.
 - It writes `/Library/LaunchDaemons/com.team-console.runner.plist`, which runs `run --loop` as `_tcrunner` with
@@ -566,16 +571,17 @@ its target (every claim since #1102) as an unexpected answer: the job lapses bac
 the second lapse. Until a release with #1104 is the console's `RUNNER_MINIMUM_VERSION`, keep review jobs to runners
 that run it.
 
-**The GitHub-era gate in a console job (plugin 0.16.0, #1553).** Since 0.16.0 `pr gate` counts a GitHub review as a
+**The GitHub-era gate in a console job (since plugin 0.16.0, #1553).** Since 0.16.0 `pr gate` counts a GitHub review as a
 verdict only when its edit history, read through GitHub's GraphQL API, shows it was never edited. Nothing in the
 runner's network blocks that API, but a console job gets no GitHub credential, so the read fails: `pr gate` then
 answers `passed: false` with `unchecked_reviews.error` set and every required role missing as `<ROLE>: no verdict that
 can be checked as posted (…)`. On a project whose `gate_source` is still `github`, a console job therefore counts no
-verdict and merges nothing. Plugin 0.16.0's run step may read that as a missing review and ask for the same reviews
-again on a later step or in a new run, so do not start console runs there with it: see the plugin's changelog for the
-release after it, whose step stops with `next: owner`. Merge such a PR from a local session (the owner's machine, with
-its own GitHub sign-in), or switch the project's gate to the console (Settings › Team) once it is ready. Do not hand a
-job a GitHub token, pass one through the job's environment or open a network path for it: that is not the fix.
+verdict and merges nothing. Since plugin 0.17.0 the run step merges nothing for such a PR, asks for no review and ends
+with `next: owner`; 0.16.0's step may read it as a missing review and ask for the same reviews again on a later step or
+in a new run, so do not start console runs there on a project that still vendors it. Merge such a PR from a local
+session (the owner's machine, with its own GitHub sign-in), or switch the project's gate to the console (Settings ›
+Team) once it is ready. Do not hand a job a GitHub token, pass one through the job's environment or open a network path
+for it: that is not the fix.
 
 ## Credentials: a location or a token, and how to revoke each (RR11, decision 5)
 
@@ -836,7 +842,8 @@ with a redirect, so a chat job ends without a reply.
   job fails with `metrics.reason` `console-blocked`, and the chat says what to open.
 - **No answer from the console at all** (network, 429, 5xx): the job goes on while heartbeats fail for up to 90 % of its
   lease (about 4.5 minutes), then the runner stops it with `metrics.reason` `console-unreachable`. The console gives a job
-  whose lease ran out to another runner, so running on would do the work twice.
+  whose lease ran out to another runner, so running on would do the work twice. The runner judges this by the computer's
+  clock: setting it forward by a few minutes during a job can stop a healthy job with the same reason. Start the job again.
 - **The runner check** on Settings › Runners makes one such call without credentials. If it does not reach the console the
   check fails with `host-not-ready`, and the runner's log names what answered.
 
@@ -928,6 +935,10 @@ the right step 3 for its version, each step one copyable block. The steps below 
   `GH_*`, `PT_GITHUB_API`, `PT_REPO`, `PT_NTFY_SERVER` and `PT_NTFY_TOPIC` (the job's tools must not be pointed at
   another endpoint or trust store by the runner's environment); remove them from `config.json`, or every job is refused.
   `PT_TEAM_APP_*` and `PT_REVIEW_APP_*` still pass.
+
+- **To the release that bars `crontab` and `at` for `_tcjob` (#1567): run `install --backend user --yes` after the
+  update** (`user` backend). Until then the runner starts no job and `logs/runner.log` names that command. This also
+  holds for `update.policy: auto`, which installs the release but does not run `install`.
 
 - **To the release with the runner's push (#1371): the LaunchDaemon's plist changed** (`user` backend). `ExitTimeOut` gives
   a stopped service 180 seconds to end its job and revoke a push token; without it launchd kills the runner sooner, and

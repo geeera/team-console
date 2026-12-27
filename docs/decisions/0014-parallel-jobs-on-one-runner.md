@@ -128,7 +128,8 @@ for Linux (owner question 5).
   while any registration kind is neither denied nor proven cleared for each job, S1c stays shut. Slot uids kept for
   the verdict roles would not be enough: `qa` runs the pull request's own code, so one review could plant a
   registration for the next review on that uid. If launchd cannot be cleared without root, parallel jobs on the Mac
-  need another option (F or C) and this ADR comes back for a decision. **This exists today at concurrency 1** and
+  need another option (F or C) and this ADR comes back for a decision. Since #1567 the installer names `_tcjob` in both
+  lists, and the runner starts no job while `crontab` or `at` accepts it. **This exists today at concurrency 1** and
   deserves its own issue regardless of this ADR.
 - *A failing slot quarantines itself.* A `BackendError` from slot N marks it `quarantined` in memory; the loop stops
   polling for it, others go on, the next start-up recovery retries it, and the claim body reports `slots:
