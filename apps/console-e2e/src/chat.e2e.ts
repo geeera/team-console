@@ -24,6 +24,34 @@ async function pollNow(page: Page): Promise<void> {
 
 const messages = (page: Page) => page.getByTestId('chat-messages').locator('tc-chat-message');
 const wake = (page: Page) => page.locator('tc-chat-wake');
+/** The thread's one polite region (#1644): what a screen reader was last told. */
+const announced = (page: Page) => page.getByTestId('chat-announce');
+
+/** The seconds the working line shows now; NaN while it shows none. */
+async function elapsedSeconds(page: Page): Promise<number> {
+  const text = (await page.getByTestId('chat-elapsed').textContent()) ?? '';
+  const match = /(?:(\d+) мин )?(\d+) с/.exec(text);
+  return match === null ? Number.NaN : Number(match[1] ?? 0) * 60 + Number(match[2]);
+}
+
+/** Holds the owner's next send for `ms`, so the row on its way can be looked at; the send itself is untouched. */
+async function holdNextSend(page: Page, ms: number): Promise<void> {
+  await page.route(
+    `**${CHAT}`,
+    async (route) => {
+      if (route.request().method() !== 'POST') {
+        await route.fallback();
+        return;
+      }
+      await new Promise((done) => setTimeout(done, ms));
+      await route.fallback();
+    },
+    { times: 1 },
+  );
+}
+
+const animationOf = (locator: Locator): Promise<string> =>
+  locator.evaluate((element) => getComputedStyle(element).animationName);
 
 /** Crockford's base32, the ULID alphabet; a seeded row's id is a fixed prefix plus its index, so ids ascend. */
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -46,7 +74,7 @@ test.beforeEach(({ stack }) => {
   requireLocalStack(stack);
 });
 
-test('send: queued, then the PM types and its reply appears without a reload; a double tap sends once', async ({
+test('send: the row rises, queued, then the PM works with the seconds counting and its reply appears without a reload; a double tap sends once', async ({
   page,
   stack,
 }) => {
@@ -66,15 +94,23 @@ test('send: queued, then the PM types and its reply appears without a reload; a 
     await expect(field).toHaveAttribute('placeholder', ru('chat.composer.placeholder', { name }));
     await expectAccessible(page, 'Chat, empty thread');
 
-    // 1. A double tap on Send: one request, one row (the composer is off while the first is on its way).
+    // 1. A double tap on Send: one request, one row (the composer is off while the first is on its way). The row on
+    // its way rises into place (#1644: 18 px over --dur-slow), and a screen reader hears that it is being sent.
     await field.fill('Что нового в спринте?');
+    await holdNextSend(page, 1_500);
     await page.getByTestId('chat-send').dblclick();
+    const onItsWay = page.getByTestId('chat-pending');
+    await expect(onItsWay).toHaveCount(1);
+    expect(await animationOf(onItsWay)).toBe('m-rise');
+    await expect(announced(page)).toHaveText(ru('chat.live.sending'));
     await expect(messages(page)).toHaveCount(1);
     await expect(messages(page).first()).toHaveAttribute('data-state', 'sent');
     await expect(messages(page).first()).toHaveAttribute('data-author', 'owner');
     await expect(field).toHaveValue('');
     await expect(wake(page)).toHaveAttribute('data-wake', 'queued');
-    await expect(wake(page)).toHaveText(ru('jobs.state.queued'));
+    // The queue says what happens next, not only «В очереди» (#1611), and is told once.
+    await expect(wake(page)).toHaveText(ru('chat.turn.queued'));
+    await expect(announced(page)).toHaveText(ru('chat.live.queued'));
     const stored = await api.get(CHAT);
     expect(stored.status(), await stored.text()).toBe(200);
     expect(((await stored.json()) as ChatPageDto).messages).toHaveLength(1);
@@ -86,9 +122,21 @@ test('send: queued, then the PM types and its reply appears without a reload; a 
     await asRunner(api, runner, `/jobs/${claim.job.id}/events`, {
       events: [{ level: 'info', kind: 'started', payload: { skill: 'pm-chat' } }],
     });
+    const turnLine = page.getByTestId('chat-turn');
+    const queuedLine = await turnLine.elementHandle();
     await pollNow(page);
-    await expect(page.getByTestId('chat-typing')).toContainText(ru('chat.typing'));
+    await expect(page.getByTestId('chat-typing')).toHaveText(ru('chat.turn.working'));
     await expect(wake(page)).toHaveAttribute('data-wake', 'typing');
+    // One line changes its words (the same element), and only the dot of real work breathes.
+    expect(await turnLine.evaluate((line, before) => line === before, queuedLine)).toBe(true);
+    expect(await animationOf(turnLine.locator('tc-live-dot'))).toMatch(/tc-live-dot$/);
+    await expect(page.locator('tc-chat-wake tc-spinner')).toHaveCount(0);
+    await expect(announced(page)).toHaveText(ru('chat.live.working'));
+    // The seconds count, from when this page saw the turn start; the announcement does not follow them.
+    const first = await elapsedSeconds(page);
+    expect(first).toBeGreaterThanOrEqual(0);
+    await expect.poll(() => elapsedSeconds(page), { timeout: 5_000 }).toBeGreaterThan(first);
+    await expect(announced(page)).toHaveText(ru('chat.live.working'));
     await expectAccessible(page, 'Chat, the PM is typing');
 
     // 3. The job replies with its token (ADR 0011 decision 1) and finishes; the reply arrives without a reload.
@@ -103,6 +151,10 @@ test('send: queued, then the PM types and its reply appears without a reload; a 
     await expect(messages(page).last()).toHaveAttribute('data-author', 'pm');
     await expect(messages(page).last().locator('strong')).toHaveText('Всё по плану.');
     await expect(wake(page)).toHaveAttribute('data-wake', 'none');
+    // The line gives way to the answer, which rises into place under a reader at the end; no «Новый ответ».
+    await expect(page.locator('[data-message-id]').last()).toHaveClass(/\bm-rise\b/);
+    await expect(announced(page)).toHaveText(ru('chat.live.answered'));
+    await expect(page.getByTestId('chat-new-reply')).toHaveCount(0);
     await expectAccessible(page, 'Chat, the PM replied');
   } finally {
     await api.dispose();
@@ -146,6 +198,231 @@ test('a thread of two pages opens at its newest message and loads the older page
   const bodies = await messages(page).getByTestId('chat-body').allTextContents();
   expect(bodies).toEqual(Array.from({ length: 60 }, (_, index) => `Message ${String(index + 1)}`));
   await expectAccessible(page, 'Chat, two pages');
+});
+
+/** A ready runner on a fresh project; the owner's API client is the caller's to dispose. */
+async function readyChat(
+  stack: Parameters<typeof apiClient>[0],
+): Promise<{ api: APIRequestContext; runner: E2eRunner }> {
+  await seed(stack, ['geeera/team-console']);
+  const api = await apiClient(stack);
+  const runner = await enrolRunner(api, SLUG);
+  expect(await claimStatus(api, runner)).toBe(204);
+  return { api, runner };
+}
+
+/** The runner claims the waiting chat job and says it started. */
+async function startTurn(api: APIRequestContext, runner: E2eRunner): Promise<ClaimResponse> {
+  const claim = (await asRunner(api, runner, '/jobs/claim', {})) as ClaimResponse;
+  expect(claim.job.kind).toBe('chat');
+  await asRunner(api, runner, `/jobs/${claim.job.id}/events`, {
+    events: [{ level: 'info', kind: 'started', payload: { skill: 'pm-chat' } }],
+  });
+  return claim;
+}
+
+/** The started turn replies with `body` and finishes. */
+async function replyAs(
+  api: APIRequestContext,
+  runner: E2eRunner,
+  claim: ClaimResponse,
+  body: string,
+): Promise<void> {
+  const reply = await api.post(`${CHAT}/replies`, {
+    data: { body, clientKey: `${claim.job.id}:1` },
+    headers: { Authorization: `Bearer ${claim.jobToken}`, 'X-Runner-Jwt': runnerJwt(runner) },
+  });
+  expect(reply.status(), await reply.text()).toBe(201);
+  await asRunner(api, runner, `/jobs/${claim.job.id}/finish`, { result: 'finished', summary: 'replied' });
+}
+
+test('a turn that fails says what failed with «Повторить», without shaking; Retry queues it again (#1644)', async ({
+  page,
+  stack,
+}) => {
+  test.setTimeout(90_000);
+  const { api, runner } = await readyChat(stack);
+  try {
+    await page.goto(`/p/${SLUG}/chat`);
+    await page.getByTestId('chat-field').fill('Соберите, пожалуйста, итоги недели.');
+    await page.getByTestId('chat-send').click();
+    await expect(wake(page)).toHaveAttribute('data-wake', 'queued');
+
+    const claim = await startTurn(api, runner);
+    await pollNow(page);
+    await expect(wake(page)).toHaveAttribute('data-wake', 'typing');
+    await asRunner(api, runner, `/jobs/${claim.job.id}/finish`, { result: 'failed', summary: 'no reply' });
+    await pollNow(page);
+
+    const failed = page.getByTestId('chat-no-answer');
+    await expect(failed).toContainText(ru('chat.noAnswer'));
+    const retry = failed.getByRole('button', { name: ru('ui.error.retry') });
+    await expect(retry).toBeVisible();
+    // It fades in like any line; nothing slides or shakes it.
+    expect(await animationOf(failed)).toBe('m-fade');
+    expect(await failed.evaluate((line) => getComputedStyle(line).transform)).toBe('none');
+    await expect(announced(page)).toHaveText(ru('chat.live.failed'));
+    await expectAccessible(page, 'Chat, the PM did not answer');
+
+    await retry.click();
+    await expect(wake(page)).toHaveAttribute('data-wake', 'queued');
+    await expect(page.getByTestId('chat-queued')).toHaveText(ru('chat.turn.queued'));
+    await expect(announced(page)).toHaveText(ru('chat.live.queued'));
+  } finally {
+    await api.dispose();
+  }
+});
+
+test('a reply while the owner reads above moves nothing; «Новый ответ» brings them to its first line (#1644)', async ({
+  page,
+  stack,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  const { api, runner } = await readyChat(stack);
+  try {
+    // A thread longer than any window: 40 earlier owner rows, then a question that wakes the PM.
+    const rows = Array.from({ length: 40 }, (_, index) => {
+      const minute = String(index).padStart(2, '0');
+      return `('${seededIdOf(index)}', (SELECT account_id FROM projects WHERE slug = '${SLUG}'), '${SLUG}', 'owner', NULL, NULL, 'Заметка ${String(index + 1)}', NULL, '2026-11-30T08:${minute}:00.000Z')`;
+    });
+    await localD1(
+      testInfo.workerIndex,
+      `INSERT INTO chat_messages (id, account_id, project_slug, author_kind, author_user_id, job_id, body, client_key, created_at) VALUES ${rows.join(', ')}`,
+    );
+    const asked = await api.post(CHAT, {
+      data: { body: 'Что с демо?', clientKey: `owner-${crypto.randomUUID()}` },
+    });
+    expect(asked.status(), await asked.text()).toBe(201);
+
+    await page.goto(`/p/${SLUG}/chat`);
+    await expect(messages(page)).toHaveCount(41);
+    await expect(messages(page).last()).toBeInViewport();
+
+    // The owner scrolls up to read an earlier row.
+    const reading = page.locator(`[data-message-id="${seededIdOf(15)}"]`);
+    await reading.evaluate((row) => row.scrollIntoView({ block: 'center' }));
+    await expect(reading).toBeInViewport();
+    const before = await reading.boundingBox();
+
+    const paragraph = 'Демо остаётся в пятницу, всё по плану; ниже — подробности по каждой задаче спринта.';
+    const claim = await startTurn(api, runner);
+    await replyAs(api, runner, claim, Array.from({ length: 12 }, () => paragraph).join('\n\n'));
+    await pollNow(page);
+    await expect(messages(page)).toHaveCount(42);
+
+    // Nothing the owner reads moved.
+    const after = await reading.boundingBox();
+    expect(Math.abs((after?.y ?? 0) - (before?.y ?? 0)), 'the row being read stays put').toBeLessThanOrEqual(
+      1,
+    );
+
+    // «Новый ответ» is a real button above the composer, in view and uncovered, and covers neither the text being
+    // read nor the field (nor, on the phone, the tab bar under the composer).
+    const fresh = page.getByRole('button', { name: ru('chat.newReply') });
+    await expect(fresh).toBeVisible();
+    await expectUncovered(fresh);
+    const freshBox = await fresh.boundingBox();
+    const fieldBox = await page.getByTestId('chat-field').boundingBox();
+    const readingBox = await reading.boundingBox();
+    expect((freshBox?.y ?? 0) + (freshBox?.height ?? 0), 'above the field').toBeLessThanOrEqual(
+      fieldBox?.y ?? 0,
+    );
+    const overlapsReading =
+      (freshBox?.y ?? 0) < (readingBox?.y ?? 0) + (readingBox?.height ?? 0) &&
+      (readingBox?.y ?? 0) < (freshBox?.y ?? 0) + (freshBox?.height ?? 0);
+    expect(overlapsReading, 'the button does not lie over the row being read').toBe(false);
+    expect(await fresh.evaluate((button) => button.closest('.thread__composer') !== null)).toBe(true);
+    await expect(announced(page)).toHaveText(ru('chat.live.newReply'));
+    await expectAccessible(page, 'Chat, a new reply below');
+
+    // The owner goes down on their own: once the reply shows above the composer, the button goes.
+    const reply = page.locator('[data-message-id]').last();
+    await reply.evaluate((row) => row.scrollIntoView({ block: 'center' }));
+    await expect(fresh).toHaveCount(0);
+
+    // A second reply while reading above again; this time the button takes them there.
+    await reading.evaluate((row) => row.scrollIntoView({ block: 'center' }));
+    const again = await api.post(CHAT, {
+      data: { body: 'А что с оплатой?', clientKey: `owner-${crypto.randomUUID()}` },
+    });
+    expect(again.status(), await again.text()).toBe(201);
+    const second = await startTurn(api, runner);
+    await replyAs(api, runner, second, Array.from({ length: 12 }, () => paragraph).join('\n\n'));
+    await pollNow(page);
+    await expect(messages(page)).toHaveCount(44);
+    await expect(fresh).toBeVisible();
+    await fresh.click();
+    await expect(fresh).toHaveCount(0);
+    const newest = page.locator('[data-message-id]').last();
+    // Its first line is on screen, near the top and clear of the phone's top bar, and focus is on it.
+    await expect(newest).toBeFocused();
+    const landed = await newest.evaluate((row) => {
+      const rect = row.getBoundingClientRect();
+      const x = rect.left + Math.min(40, rect.width / 2);
+      const hit = document.elementFromPoint(x, rect.top + 12);
+      return { top: rect.top, height: window.innerHeight, firstLineShown: hit !== null && row.contains(hit) };
+    });
+    expect(landed.top).toBeGreaterThanOrEqual(0);
+    expect(landed.top, 'the reply starts in the upper half').toBeLessThan(landed.height / 2);
+    expect(landed.firstLineShown, 'nothing lies over the reply’s first line').toBe(true);
+    await expectAccessible(page, 'Chat, at the new reply');
+  } finally {
+    await api.dispose();
+  }
+});
+
+test.describe('reduced motion (#1644)', () => {
+  test('the system’s setting: nothing moves, every state is in words, the seconds still count', async ({
+    page,
+    stack,
+  }) => {
+    test.setTimeout(90_000);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const { api, runner } = await readyChat(stack);
+    try {
+      await page.goto(`/p/${SLUG}/chat`);
+      await page.getByTestId('chat-field').fill('Как идёт спринт?');
+      await holdNextSend(page, 1_500);
+      await page.getByTestId('chat-send').click();
+      await expect(page.getByTestId('chat-pending')).toHaveCount(1);
+      expect(await animationOf(page.getByTestId('chat-pending'))).toBe('none');
+      await expect(page.getByTestId('chat-queued')).toHaveText(ru('chat.turn.queued'));
+      expect(await animationOf(page.getByTestId('chat-queued'))).toBe('none');
+
+      await startTurn(api, runner);
+      await pollNow(page);
+      await expect(page.getByTestId('chat-typing')).toHaveText(ru('chat.turn.working'));
+      expect(await animationOf(page.locator('tc-chat-wake tc-live-dot'))).toBe('none');
+      expect(await animationOf(page.getByTestId('chat-typing'))).toBe('none');
+      const first = await elapsedSeconds(page);
+      await expect.poll(() => elapsedSeconds(page), { timeout: 5_000 }).toBeGreaterThan(first);
+      await expect(announced(page)).toHaveText(ru('chat.live.working'));
+    } finally {
+      await api.dispose();
+    }
+  });
+
+  test('the app’s own setting stops the chat’s motion without the system’s', async ({ page, stack }) => {
+    test.setTimeout(90_000);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const { api, runner } = await readyChat(stack);
+    try {
+      await page.goto(`/p/${SLUG}/chat`);
+      await page.evaluate(() => document.documentElement.setAttribute('data-motion', 'reduce'));
+      await page.getByTestId('chat-field').fill('Что в работе?');
+      await holdNextSend(page, 1_500);
+      await page.getByTestId('chat-send').click();
+      await expect(page.getByTestId('chat-pending')).toHaveCount(1);
+      expect(await animationOf(page.getByTestId('chat-pending'))).toBe('none');
+      await expect(wake(page)).toHaveAttribute('data-wake', 'queued');
+      await startTurn(api, runner);
+      await pollNow(page);
+      await expect(page.getByTestId('chat-typing')).toHaveText(ru('chat.turn.working'));
+      expect(await animationOf(page.locator('tc-chat-wake tc-live-dot'))).toBe('none');
+    } finally {
+      await api.dispose();
+    }
+  });
 });
 
 /**
