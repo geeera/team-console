@@ -153,8 +153,11 @@ export class AppShell {
     const at = stops.store.stoppedAt();
     return { entry, when: at === null ? '' : stops.words.when(at) };
   });
-  /** #1559: some account the reader sees is stopped; the banner's chunk loads only then. */
-  protected readonly hasStopped = computed(() => this.stops()?.store.hasStopped() ?? false);
+  /** #1559: what the banner reads while an account the reader sees is stopped; its chunk loads only then. */
+  protected readonly stoppedWork = computed(() => {
+    const stops = this.stops();
+    return stops?.store.hasStopped() === true ? stops : null;
+  });
   private readonly runnerHelp = inject(RunnerHelpEntry);
   /** #1552: the runner help's entry label (an i18n key) while a runner problem lasts; `null` hides the entry. */
   protected readonly runnerHelpLabel = computed(() => {

@@ -1,13 +1,15 @@
 import { ApplicationInitStatus } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { ACCOUNT_FIXTURE_ID, AccountStopsStore, membershipFixture } from '@console/entities/account-stop';
 import { ProjectsStore } from '@console/entities/project';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import type { AccountMembershipDto } from '@shared/contracts';
 import { StoppedBanner } from './stopped-banner';
 
 const at = new Date().toISOString();
+// The shell's lazy chunk, never a static import of it here (#123).
+const { ACCOUNT_FIXTURE_ID, AccountStopsStore, membershipFixture, StopWords } =
+  await import('@console/entities/account-stop');
 
 describe('StoppedBanner', () => {
   async function show(
@@ -27,8 +29,10 @@ describe('StoppedBanner', () => {
       ],
     });
     await TestBed.inject(ApplicationInitStatus).donePromise;
-    TestBed.inject(AccountStopsStore).memberships.set(accounts);
+    const store = TestBed.inject(AccountStopsStore);
+    store.memberships.set(accounts);
     const fixture = TestBed.createComponent(StoppedBanner);
+    fixture.componentRef.setInput('stops', { store, words: TestBed.inject(StopWords) });
     fixture.componentRef.setInput('slug', slug);
     await fixture.whenStable();
     return fixture.nativeElement as HTMLElement;

@@ -1,9 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { AccountStopsStore, isStopped, StopWords } from '@console/entities/account-stop';
+import type { AccountStopsStore, StopWords } from '@console/entities/account-stop';
 import { ProjectsStore } from '@console/entities/project';
 import { TranslocoPipe } from '@console/shared/i18n';
 import { Banner, Button, Icon } from '@console/shared/ui';
+
+/** The shell's lazily loaded part (#1559), handed in: a static import of it here would load it with the app. */
+export interface ShellStops {
+  readonly store: Pick<AccountStopsStore, 'owned' | 'stopOf'>;
+  readonly words: Pick<StopWords, 'when'>;
+}
 
 /**
  * The strip over every screen while work is stopped (#1559): one per stopped account the reader owns, with the way to
@@ -57,25 +63,24 @@ import { Banner, Button, Icon } from '@console/shared/ui';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StoppedBanner {
-  private readonly stops = inject(AccountStopsStore);
   private readonly projects = inject(ProjectsStore);
-  private readonly words = inject(StopWords);
 
+  readonly stops = input.required<ShellStops>();
   /** The project on screen; `null` on a cross-project screen. */
   readonly slug = input<string | null>(null);
 
   protected readonly owned = computed(() => {
-    const owned = this.stops.owned();
-    return owned.filter(isStopped).map(({ id, name, stoppedAt }) => ({
-      id,
-      name,
-      when: this.words.when(stoppedAt ?? ''),
-      key: owned.length > 1 ? 'stop.banner.leadNamed' : 'stop.banner.lead',
-    }));
+    const { store, words } = this.stops();
+    const owned = store.owned();
+    const key = owned.length > 1 ? 'stop.banner.leadNamed' : 'stop.banner.lead';
+    return owned.flatMap(({ id, name, stoppedAt }) =>
+      stoppedAt === null || stoppedAt === undefined ? [] : [{ id, name, key, when: words.when(stoppedAt) }],
+    );
   });
   protected readonly memberWhen = computed(() => {
+    const { store, words } = this.stops();
     const slug = this.slug();
-    const stop = slug === null ? null : this.stops.stopOf(this.projects.bySlug(slug)?.accountId);
-    return stop === null || stop.isOwner ? null : this.words.when(stop.stoppedAt);
+    const stop = slug === null ? null : store.stopOf(this.projects.bySlug(slug)?.accountId);
+    return stop === null || stop.isOwner ? null : words.when(stop.stoppedAt);
   });
 }

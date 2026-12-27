@@ -80,3 +80,14 @@ export const Lost: Story = {
 };
 /** The last events read failed: the log shown may be behind. */
 export const EventsStale: Story = { args: { eventsFailed: true } };
+/** #1559: cancelled by "Stop everything" before its computer said what it cost. */
+export const Stopped: Story = {
+  args: {
+    job: jobFixture({
+      state: 'cancelled',
+      finishedAt: '2026-11-11T09:12:00.000Z',
+      result: { reason: 'account-stopped' },
+    }),
+    events: [],
+  },
+};

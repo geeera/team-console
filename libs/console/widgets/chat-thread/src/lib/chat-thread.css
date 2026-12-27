@@ -92,3 +92,7 @@
   font-size: var(--fs-sm);
   color: var(--text-2);
 }
+
+.thread__composer > .thread__notice {
+  margin-block: var(--space-2);
+}
