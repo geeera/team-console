@@ -202,17 +202,22 @@ export function isPersistedStateV1(value: unknown): value is PersistedStateV1 {
 
 /** Whatever storage gives back becomes a valid state: garbage, an old version or a wrong shape start fresh. */
 export function parsePersistedState(raw: string | null): PersistedStateV1 {
+  return storedStateOf(raw) ?? emptyPersistedState();
+}
+
+/** The state storage holds; `null` when it holds none that is valid. */
+export function storedStateOf(raw: string | null): PersistedStateV1 | null {
   if (raw === null || raw === '') {
-    return emptyPersistedState();
+    return null;
   }
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
     // Not JSON at all (a truncated write, another app's value): nothing to restore.
-    return emptyPersistedState();
+    return null;
   }
-  return isPersistedStateV1(parsed) ? withoutRetiredKeys(parsed) : emptyPersistedState();
+  return isPersistedStateV1(parsed) ? withoutRetiredKeys(parsed) : null;
 }
 
 /**

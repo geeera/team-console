@@ -1,5 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import { emptyPersistedState, parsePersistedState, TASK_DRAFTS_MAX } from './persisted-state.model';
+import {
+  emptyPersistedState,
+  parsePersistedState,
+  TASK_DRAFTS_MAX,
+  type PersistedStateV1,
+} from './persisted-state.model';
 import {
   memoryPersistedStateStorage,
   PERSISTED_STATE_STORAGE,
@@ -343,5 +348,62 @@ describe('PersistedStateStore', () => {
     expect(kept).not.toHaveProperty('ownsAccount');
     expect(kept).not.toHaveProperty('showsStop');
     expect(kept.teamView).toBe('steps');
+  });
+
+  describe('two tabs of one browser (#1689)', () => {
+    const inOtherTab = (storage: PersistedStateStorage, change: Partial<PersistedStateV1>): void =>
+      storage.write(JSON.stringify({ ...parsePersistedState(storage.read()), ...change }));
+
+    it('a late write leaves what the other tab chose since, also when the page is left before the write', () => {
+      const { store, storage } = setup();
+      store.setSkin('classic');
+      store.setOwnsAccount(true);
+      inOtherTab(storage, { skin: 'pult', teamView: 'steps' });
+      window.dispatchEvent(new Event('pagehide'));
+      expect(parsePersistedState(storage.read())).toMatchObject({
+        skin: 'pult',
+        teamView: 'steps',
+        ownsAccount: true,
+      });
+    });
+
+    it('a draft written here leaves the other tab’s draft of another project', () => {
+      const { store, storage } = setup();
+      store.setChatDraft('a', 'mine');
+      inOtherTab(storage, {
+        projects: {
+          ...parsePersistedState(storage.read()).projects,
+          b: { lastPath: '', scroll: {}, chatDraft: 'theirs' },
+        },
+      });
+      store.setChatDraft('a', 'mine, longer');
+      const { projects } = parsePersistedState(storage.read());
+      expect(projects['a']?.chatDraft).toBe('mine, longer');
+      expect(projects['b']?.chatDraft).toBe('theirs');
+    });
+
+    it('a project pinned in both tabs stays pinned, once', () => {
+      const { store, storage } = setup();
+      store.setCollapsed(true);
+      store.togglePin('a');
+      inOtherTab(storage, { pinned: ['a', 'b'] });
+      vi.runAllTimers();
+      expect(parsePersistedState(storage.read()).pinned).toEqual(['a', 'b']);
+    });
+  });
+
+  it('after a failed write the next one brings everything the failed one held', () => {
+    const { store, storage } = setup();
+    store.setChatDraft('a', 'kept');
+    vi.spyOn(console, 'warn').mockReturnValue();
+    vi.spyOn(storage, 'write').mockImplementationOnce(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    store.setSkin('classic');
+    store.setChatDraft('a', 'kept, longer');
+    expect(parsePersistedState(storage.read())).toMatchObject({
+      skin: 'classic',
+      projects: { a: { chatDraft: 'kept, longer' } },
+    });
   });
 });
