@@ -334,8 +334,11 @@ until its screens land (`isChatActionUnderstood` is false for them), so nothing 
 - **What stays the console's** (409 `decision-console-only` with `reason`, judged at the proposal and again at the
   confirmation): the whole release section (`go`, `no-go`, `override` are no kind here), the whole design section (the
   owner approves a design in the viewer), any sensitive category (money, access, legal, release — the item's or its open
-  question's), an approve with options on an item the owner did not write (`untrusted-options`), and a plain approve of a
-  `security` or `release-blocker` item (`protected`).
+  question's), an approve with options on an item whose text is not all the owner's (`untrusted-options`), and a plain
+  approve of a `security` or `release-blocker` item (`protected`).
+- **Whose text it is.** An item's text is the owner's only when the owner made the item, the chat did not, and no event of
+  the item by anyone but the owner carries a `title` or `body` (`ItemEventsRepo.hasTextByOthers`). A masked edit still
+  counts, and so does an event that cannot be read. A later edit by the owner does not undo an earlier one by a job.
 - **Provenance: a departure from d.7 and the data model above.** They planned `via = 'chat'` by rebuilding
   `owner_decisions`. That table is not rebuilt: it is append-only behind its own guards, other tables name its rows, and
   a copy would put the owner's whole record at risk for one label. `via` stays `web`, and
@@ -345,7 +348,8 @@ until its screens land (`isChatActionUnderstood` is false for them), so nothing 
   joins it: `DecisionDto`, the project's decisions feed and the decision log's entry carry `channel: 'chat'` and
   `chatMessageId`, the owner message that authorised it.
 - **What a card binds.** The PM sends `{version, askId, revision}`; the Worker checks them against the item and adds
-  `extras`, a digest of the item's files, its links and its newest decision (none of these moves the version), and
+  `extras`, a digest of the item's files, its links both ways (its parent and blockers, its children and the items it
+  blocks, the latter two through `item_links_target`) and its newest decision (none of these moves the version), and
   `plain`. Any difference at the confirmation ends the card `stale`; the version, the newest decision, files and links
   are also judged inside the batch, so a decision made at the same moment in the console leaves exactly one. The
   console's own decision takes the same guard: overtaken, it answers 409 `already-answered`. **Comments are not bound**:
@@ -357,12 +361,14 @@ until its screens land (`isChatActionUnderstood` is false for them), so nothing 
   alone or followed by the item's key, with `confirms`. A general «да» or another kind's word is 422
   `chat-confirm-word` and nothing is stored. With two or more decision cards open the key is required; it is compared
   letter for letter after NFKC, so a longer number or Cyrillic letters never match. The answer's `confirm` says what is
-  missing (`word`, `key` or `tap`). A card with options, and any card about an item the owner did not write themself
-  (made by a job, an import or the chat), is confirmed by a tap alone. A decision word without `confirms` is an ordinary
-  message, answered with `commandRefused: 'decision-needs-card'`. A send with files never confirms.
+  missing (`word`, `key` or `tap`). A tap alone confirms a card with options, any card about an item whose text is not
+  all the owner's (made or edited by a job, an import or the chat), and an approve that answers a question on a
+  `security` or `release-blocker` item. A decision word without `confirms` is an ordinary message, answered with `commandRefused: 'decision-needs-card'`. A send with files never confirms.
 - **The reason of a reject** is the owner's whole message that the PM cites, less a leading «отклоняю» and the item's
-  key. The PM cannot send a reason or any text. An empty one or one over the limit is 422 `decision-reason-invalid`;
-  it is never cut. `reversesCommentId` is always null: reversing a decision stays the console's.
+  key. The PM cannot send a reason or any text; it does choose which owner message of the last 30 minutes to cite, and
+  the card shows the reason that makes. An empty reason, one over the limit (it is never cut) and a message whose
+  «отклоняю» is followed by another item's key are 422 `decision-reason-invalid` with `reason` `missing`, `too-long` or
+  `other-item`, judged again at the confirmation. `reversesCommentId` is always null: reversing a decision stays the console's.
 - **Who.** `projectOwnerRefusal`, as on the decisions route: the service identity, a member and any job are refused.
 - **After the batch** the waiting run is woken (`answer`), and a failing wake never fails the decision. Audit rows and
   logs carry ids, enums and the matched word, never the reason or the question; no push is sent.
