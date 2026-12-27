@@ -109,6 +109,29 @@ describe('chat DTO guards', () => {
     expect(isChatMessageDto({ ...OWNER_ROW, createdAt: 'later' })).toBe(false);
   });
 
+  it('check each file of a message, with its frames (#1555)', () => {
+    const file = {
+      id: '01M6YSNJ0000000000000F11E1',
+      name: 'photo.png',
+      sizeBytes: 12,
+      mediaType: 'image/png',
+      kind: 'image',
+      state: 'ready',
+      deletedReason: null,
+      parentId: null,
+      frameMs: null,
+      createdAt: '2026-11-30T09:59:00.000Z',
+      readyAt: '2026-11-30T09:59:01.000Z',
+      deletedAt: null,
+    };
+    const withFiles = (attachments: unknown) => isChatMessageDto({ ...OWNER_ROW, attachments });
+    expect(withFiles([{ ...file, frames: [] }])).toBe(true);
+    expect(withFiles([{ ...file, frames: [file] }])).toBe(true);
+    expect(withFiles([file])).toBe(false);
+    expect(withFiles([{ ...file, frames: [{ ...file, id: 'nope' }] }])).toBe(false);
+    expect(withFiles({})).toBe(false);
+  });
+
   it('check a page and the unanswered list, bounded by the page cap', () => {
     expect(isChatPageDto({ messages: [PM_ROW, OWNER_ROW], nextCursor: OWNER_ROW.id })).toBe(true);
     expect(isChatPageDto({ messages: [], nextCursor: null })).toBe(true);
