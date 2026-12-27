@@ -1,6 +1,7 @@
 import type { ReviewJobRole } from '@shared/contracts';
 import { auditedWrite, type NewAuditEvent } from '../accounts/audit.repo';
-import { JOB_COLUMNS, jobRecordOf, type JobRecord, type JobRow } from './jobs.repo';
+import { changesRequestedHoldsSql } from '../verdicts/verdict-in-force';
+import { JOB_COLUMNS, jobRecordOf, type JobInsertCondition, type JobRecord, type JobRow } from './jobs.repo';
 import { CANCEL_SET, cancelledResult } from './orchestration.repo';
 
 /**
@@ -13,9 +14,47 @@ const REVIEW_MOVED = `kind = 'review' AND state IN ('queued', 'claimed', 'runnin
     AND (p.head_sha IS NOT json_extract(jobs.payload, '$.head_sha')
       OR p.base_ref IS NOT json_extract(jobs.payload, '$.base_ref')))`;
 
+/** A pull request as a review of it is bound: its head and base now. */
+export interface ReviewTarget {
+  readonly projectSlug: string;
+  readonly number: number;
+  readonly headSha: string;
+  readonly baseRef: string;
+}
+
+/**
+ * A verdict that answers a run's request for a review of `head` onto `base` (#1636, #1567): one given for both, or
+ * "changes requested" that still holds on the head. `roles` is what follows `role`; the rest are placeholders.
+ */
+const answeredSql = (
+  roles: string,
+  at: { readonly slug: string; readonly number: string; readonly head: string; readonly base: string },
+): string => `EXISTS (SELECT 1 FROM verdicts g
+  WHERE g.pull_request_id = (SELECT id FROM pull_requests WHERE project_slug = ${at.slug} AND number = ${at.number})
+    AND g.role ${roles} AND g.head_sha = ${at.head}
+    AND (g.base_ref = ${at.base} OR ${changesRequestedHoldsSql('g')}))`;
+
+/** Admits a run's review jobs only while none of `roles` has answered, judged inside their insert. */
+export const reviewsUnanswered = (
+  target: ReviewTarget,
+  roles: readonly ReviewJobRole[],
+): JobInsertCondition => ({
+  sql: (first) => {
+    const [slug, number, head, base, wanted] = [0, 1, 2, 3, 4].map((n) => `?${String(first + n)}`) as [
+      string,
+      string,
+      string,
+      string,
+      string,
+    ];
+    return `NOT ${answeredSql(`IN (SELECT value FROM json_each(${wanted}))`, { slug, number, head, base })}`;
+  },
+  extra: [target.projectSlug, target.number, target.headSha, target.baseRef, JSON.stringify(roles)],
+});
+
 /** What the reviews of one role on one head and base came to (#1636). */
 export interface ReviewHistoryRecord {
-  /** The role's verdict on this head and base is recorded, whichever run asked for it. */
+  /** The role's verdict on this head and base is recorded, whichever run asked for it, or its "changes requested" holds. */
   readonly hasVerdict: boolean;
   /** Reviews that ended by themselves; a cancelled one is somebody's stop or a moved pull request, not a try. */
   readonly ended: number;
@@ -53,22 +92,11 @@ export class ReviewJobsRepo {
   }
 
   /** The history of `role` on the pull request as it stands; `dedupeKey` names the project, number, head and role. */
-  async historyOf(
-    pull: {
-      readonly projectSlug: string;
-      readonly number: number;
-      readonly headSha: string;
-      readonly baseRef: string;
-    },
-    role: ReviewJobRole,
-    dedupeKey: string,
-  ): Promise<ReviewHistoryRecord> {
+  async historyOf(pull: ReviewTarget, role: ReviewJobRole, dedupeKey: string): Promise<ReviewHistoryRecord> {
     const row = await this.db
       .prepare(
         `SELECT
-           EXISTS (SELECT 1 FROM verdicts
-             WHERE pull_request_id = (SELECT id FROM pull_requests WHERE project_slug = ?1 AND number = ?6)
-               AND role = ?2 AND head_sha = ?3 AND base_ref = ?4) AS has_verdict,
+           ${answeredSql('= ?2', { slug: '?1', number: '?6', head: '?3', base: '?4' })} AS has_verdict,
            (SELECT COUNT(*) FROM jobs
              WHERE kind = 'review' AND dedupe_key = ?5 AND state IN ('finished', 'failed', 'lost')
                AND json_extract(payload, '$.base_ref') = ?4) AS ended`,

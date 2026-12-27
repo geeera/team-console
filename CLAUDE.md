@@ -123,8 +123,8 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   most `TEAM_GRAPH_QUERY_BUDGET` (6) queries: the run (`window` `run` from the run id's ULID time while one is on, else
   `today` from `startOfLocalDayOf(tz)`, default UTC; `tz` shape-checked by `isTimezone`, 400 `query-invalid`), the
   per-role job tally (`JobsRepo.roleTallyOf`: live jobs whenever enqueued, `failed`/`lost` ended in the window, up to 3
-  live item numbers), the pull requests open or changed in the window with each role's newest verdict in one read
-  (`VerdictsRepo.latestPerRoleOfProject`; enums and instants only), `availabilityOf`, and on the console tracker the
+  live item numbers), the pull requests open or changed in the window with each role's verdict in force in one read
+  (`VerdictsRepo.inForcePerRoleOfProject`; enums and instants only), `availabilityOf`, and on the console tracker the
   open questions (`TrackerReads.questions`) and approved queue (`ItemsRepo.countApprovedOpen`), `null` on GitHub
   Issues. `merge` is the D1-only approximation documented on `TeamGraphMergeDto`; `GET …/prs/:n/gate` stays the
   authority. Never a runner, verdict text, title or other free text. Fixture `apps/api/fixtures/team-graph.json`.
@@ -335,8 +335,8 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   judges in the order its doc comment lists, one slug each, nothing written on a refusal; replay, head, base, job and key are
   judged again inside the INSERT's batch. One verdict per review job (0080's trigger): the same submission again is
   answered 200 with the stored row before its age and key are judged, another one is 409 `verdict-given`. The row's
-  `base_ref` is the job payload's, never sent by the job; `isVerdictCurrent` (head and base) is the one test of
-  "current", and a row without a base (before 0080) never passes it. Lineage is kind-based until 3b (any ancestor but `orchestrate` → 403
+  `base_ref` is the job payload's, never sent by the job; `isVerdictCurrent` is the one test of
+  "current": an approval counts for its head and base (never without a base, before 0080), changes requested for its head. Lineage is kind-based until 3b (any ancestor but `orchestrate` → 403
   `verdict-lineage`). `JobDto.review` comes from the job's payload only; a review's `requested_by` is `job:<id>`. The
   verdict text is data: never parse a verdict out of `body`. `verdict-kit.ts` runs the real flow in specs; fixtures
   `verdicts.*.json` (stand-in refusals in `contract-fixtures.spec.ts`, the signed ones in `pr-verdicts.spec.ts`).
@@ -731,8 +731,8 @@ with the live jobs (200). The request carries no text (#1567): a member besides 
 audit row carries ids and enums only. `cancelMovedReviews` (`@worker/orchestration`) cancels a project's live reviews whose
 pull request has another head or base (`review-target-moved`) and wakes the run: call it after every
 `PullRequestsRepo.upsert`; the hooks delivery, both provider syncs and the review request do. A run is refused a repeat (#1636):
-409 `review-repeated` naming the roles, nothing enqueued, once the role's verdict on this head and base is recorded
-(`verdictGiven`) or `REVIEW_TRIES_MAX` (3) of its reviews ended without one (`triesUsed`; a cancelled one is no try). The owner's request skips that rule: no parent, `requested_by` `owner`, no page sends it yet.
+409 `review-repeated` naming the roles, nothing enqueued, once the role's verdict on this head and base is recorded or
+its changes requested holds on the head (`verdictGiven`, judged again inside the insert: `reviewsUnanswered`) or `REVIEW_TRIES_MAX` (3) of its reviews ended without one (`triesUsed`; a cancelled one is no try). The owner's request skips that rule: no parent, `requested_by` `owner`, no page sends it yet.
 Linked items (#627, the merge gate; #628 item 1): `GET prs/:number/items` (`routes/pull-requests.ts`, matrix `READ`)
 answers `PullRequestItemsDto` — the items whose `pr-linked` events name that number (`ItemFilter.pullRequest` in
 `ItemsRepo.list`, over migration 0025's index), closed ones included, as `ItemSummaryDto`s with their labels, paged
@@ -751,7 +751,9 @@ recorded in the fixtures. Regenerate from a fresh plugin clone, never from `.cla
 - one page of changed files: an old path counts, and a longer list is taken for code with SECURITY required;
 - linked items: no item, or a `security` one, requires SECURITY;
 - CI: `pull_requests.ci_state`, re-read with `ci.status` only when stale or `unknown`;
-- verdicts: `VerdictsRepo.latestPerRole`, `current` = given for the PR's head and base (`isVerdictCurrent`).
+- verdicts: `VerdictsRepo.inForcePerRole` (`verdictInForceSql`), `current` by `isVerdictCurrent`. Changes requested stays
+  in force on its commit, whatever the base, until a later verdict of a review the owner asked for (#1567); never read a
+  role's newest verdict instead.
 A fork head (`head_fork`, set by `isForkHead` of `@worker/vcs` in the hooks delivery and the sync; a deleted fork
 counts), a head never judged and a head branch naming no linked item are in `missing` and never pass. Budget: 4 D1
 queries, and 3 provider reads (4 with stale CI) plus the token mint. `PUT gate-source {gateSource}` is owner-only,
