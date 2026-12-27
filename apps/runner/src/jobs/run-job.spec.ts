@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { chmod, mkdir, readdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import {
+  isClaimRepository,
   isResolvedTeamConfig,
   type JobDto,
   type JobEventInput,
@@ -23,6 +24,7 @@ import {
   runnerConfigFor,
 } from '../testing/job-fixture';
 import { HANDOFF_PROMPT, RESTART_LINE, SILENT_PROMPT, STALL_PROMPT } from '../watch/prompts';
+import { JobEnd } from './job-end';
 import { runJob, type JobRunDeps } from './run-job';
 import { specLaunchControls } from '../testing/launch-controls';
 
@@ -38,7 +40,13 @@ const CLAIM_FIXTURE = resolve(
 );
 
 interface ClaimFixture {
-  readonly response: { readonly body: { readonly job: JobDto; readonly teamConfig: ResolvedTeamConfigDto } };
+  readonly response: {
+    readonly body: {
+      readonly job: JobDto;
+      readonly teamConfig: ResolvedTeamConfigDto;
+      readonly repository: unknown;
+    };
+  };
 }
 
 const claim = JSON.parse(readFileSync(CLAIM_FIXTURE, 'utf8')) as ClaimFixture;
@@ -148,6 +156,7 @@ describe('runJob with the claim’s team configuration (#685)', () => {
 
   it('feeds a fixture the shared guard accepts', () => {
     expect(isResolvedTeamConfig(claim.response.body.teamConfig)).toBe(true);
+    expect(isClaimRepository(claim.response.body.repository)).toBe(true);
   });
 
   it('launches with the view’s model, turn limit and effort, as separate argv elements', async () => {
@@ -750,6 +759,17 @@ describe('runJob for a console run’s step and child (#1039)', () => {
       },
       30_000,
     );
+
+    // `job-end.spec.ts` shows that a step without a limit is waited for.
+    it('has no time limit: a sweep still running could touch the next job', async () => {
+      const add = vi.spyOn(JobEnd.prototype, 'add');
+      try {
+        await replay('task', { settle: () => Promise.resolve([]) });
+        expect(add).toHaveBeenCalledWith('settling the sandbox', expect.any(Function), null);
+      } finally {
+        add.mockRestore();
+      }
+    }, 30_000);
   });
 
   describe('a refused heartbeat is the cancel path', () => {

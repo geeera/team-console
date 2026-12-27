@@ -1,4 +1,10 @@
-import { NOT_SNOOZED, type ProjectDto, type SnoozeDto, type TrackerMode } from '@shared/contracts';
+import {
+  NOT_SNOOZED,
+  type ClaimRepositoryDto,
+  type ProjectDto,
+  type SnoozeDto,
+  type TrackerMode,
+} from '@shared/contracts';
 import { isConstraintError } from './tracker/constraint-error';
 
 /** One row of `projects` (migrations 0001, 0006, 0011, 0013, 0018); column names as in SQL. */
@@ -152,6 +158,21 @@ export class ProjectsRepo {
       .prepare(`SELECT ${COLUMNS} FROM projects WHERE archived_at IS NULL AND slug = ?1`)
       .bind(slug)
       .first<ProjectRow>();
+  }
+
+  /**
+   * The GitHub repository linked to a project of this account, for the runner that claimed its job (#1612); `null` while
+   * its id is not recorded, or for another account's project.
+   */
+  async linkedRepositoryOf(accountId: string, slug: string): Promise<ClaimRepositoryDto | null> {
+    const row = await this.db
+      .prepare(
+        `SELECT repo_id, repo FROM projects
+         WHERE slug = ?2 AND account_id = ?1 AND provider = 'github' AND repo_id IS NOT NULL AND archived_at IS NULL`,
+      )
+      .bind(accountId, slug)
+      .first<{ repo_id: number; repo: string }>();
+    return row === null ? null : { id: row.repo_id, fullName: row.repo };
   }
 
   /**

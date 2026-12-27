@@ -68,7 +68,23 @@
       "placeholder": "Nachricht an den PM von {{name}}",
       "send": "Senden"
     },
-    "typing": "PM schreibt",
+    "turn": {
+      "queued": "Eingereiht: Der Runner übernimmt die Nachricht, sobald er frei ist.",
+      "working": "Der PM liest das Projekt und schreibt eine Antwort",
+      "seconds": "{{s}} s",
+      "minutes": "{{m}} min {{s}} s",
+      "atLeast": "mindestens {{time}}"
+    },
+    "live": {
+      "sending": "Ihre Nachricht wird gesendet.",
+      "queued": "Ihre Nachricht ist gesendet und wartet in der Warteschlange.",
+      "waiting": "Die Antwort verzögert sich. Der Grund steht unter der letzten Nachricht.",
+      "working": "Der PM hat begonnen, eine Antwort zu schreiben.",
+      "failed": "Der PM hat nicht geantwortet. Der Grund und die Schaltfläche „Erneut versuchen“ stehen unter der letzten Nachricht.",
+      "answered": "Der PM hat geantwortet.",
+      "newReply": "Der PM hat geantwortet. Die Schaltfläche „Neue Antwort“ unten führt zu ihr."
+    },
+    "newReply": "Neue Antwort",
     "paused": "{{name}} ist pausiert. Das Team arbeitet nicht, Ihre Nachrichten warten.",
     "pausedLead": "{{name}} ist pausiert.",
     "pausedStreak": "Das Team hat nach {{n}} fehlgeschlagenen Läufen in Folge von selbst angehalten.",

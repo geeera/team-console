@@ -531,10 +531,12 @@ describe('ItemsRepo', () => {
       (name) => name !== 'constructor',
     );
     // #445: `prLinkStatement` appends a `pr-linked` event and `findPrLink` reads one; #529: `linkPr` appends one too.
-    // #780 S4: `linkedPullRequestsOf` reads the links of many items. None changes a row.
+    // #780 S4: `linkedPullRequestsOf` reads the links of many items. #1553: `hasTextByOthers` reads whether anyone but
+    // the owner wrote the item's text. None changes a row.
     expect(methods.sort()).toEqual([
       'find',
       'findPrLink',
+      'hasTextByOthers',
       'linkPr',
       'linkedPullRequestsOf',
       'list',

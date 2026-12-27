@@ -88,7 +88,7 @@ export type { CommentRecord } from './lib/tracker/comments.repo';
 export { batchUnlessConflict, isAppendOnlyConflict, isRevisionTaken } from './lib/tracker/constraint-error';
 export { AsksRepo } from './lib/tracker/asks.repo';
 export type { AskRecord, NewAsk } from './lib/tracker/asks.repo';
-export { OwnerDecisionsRepo } from './lib/tracker/owner-decisions.repo';
+export { OwnerDecisionsRepo, isDecisionOvertaken } from './lib/tracker/owner-decisions.repo';
 export type {
   DecisionFilter,
   DecisionRecord,
@@ -187,7 +187,7 @@ export { JOB_LINEAGE_MAX_DEPTH, VerdictsRepo, isVerdictCurrent } from './lib/ver
 export type {
   GraphPullRequestRecord,
   JobAncestorRecord,
-  LatestVerdictRecord,
+  VerdictInForceRecord,
   NewVerdict,
   VerdictRecord,
   VerdictTargetRecord,
@@ -283,7 +283,7 @@ export type {
   OrchestrationRunRecord,
   TeamStateRecord,
 } from './lib/jobs/team-state.repo';
-export { ReviewJobsRepo } from './lib/jobs/review-jobs.repo';
+export { ReviewJobsRepo, reviewsUnanswered } from './lib/jobs/review-jobs.repo';
 export { OrchestrationRepo } from './lib/jobs/orchestration.repo';
 export type {
   ChildItemRefused,
@@ -338,6 +338,7 @@ export {
   chatActionRefusalOf,
   chatActionTargetText,
   isChatCommandNotTaken,
+  chatDecisionKeyOf,
   type ChatActionExecution,
   type ChatResumeLift,
   type ChatRunEffectProof,

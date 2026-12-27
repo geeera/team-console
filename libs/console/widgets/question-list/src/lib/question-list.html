@@ -266,6 +266,7 @@
         [wait]="wait"
         [offReason]="stops.offReasonOf(wait.project.slug)"
         (resolved)="reload()"
+        (refusedByStop)="stops.refresh()"
       />
     </li>
     } @for (stalled of stalledJobs(); track stalled.jobId) {
@@ -275,6 +276,7 @@
         [offReason]="stops.offReasonOf(stalled.project.slug)"
         (queued)="onStalledQueued($event, stalled.project.slug)"
         (resolved)="reload()"
+        (refusedByStop)="stops.refresh()"
       />
     </li>
     } @for (stop of concurrencyStops(); track stop.project.slug) {

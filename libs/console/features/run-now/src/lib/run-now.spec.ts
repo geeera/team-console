@@ -192,5 +192,13 @@ describe('RunNow', () => {
     await settle(fixture);
     expect(root.querySelector('[data-testid="run-now-error"]')?.textContent).toContain('Работа остановлена');
     expect(fixture.componentInstance.refused).toBe(1);
+
+    // The host has read the stop: the reason says the same, so the refusal goes, for good.
+    fixture.componentInstance.off.set('stop.off.owner');
+    await settle(fixture);
+    expect(root.querySelector('[data-testid="run-now-error"]')).toBeNull();
+    fixture.componentInstance.off.set(null);
+    await settle(fixture);
+    expect(root.querySelector('[data-testid="run-now-error"]')).toBeNull();
   });
 });

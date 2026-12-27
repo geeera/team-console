@@ -21,6 +21,7 @@ const refused = (kind: OrchestrationFailureKind): Answer => ({ ok: false, failur
     [wait]="wait()"
     [offReason]="off()"
     (resolved)="resolved = resolved + 1"
+    (refusedByStop)="refused = refused + 1"
   />`,
 })
 class Host {
@@ -31,6 +32,7 @@ class Host {
   });
   readonly off = signal<string | null>(null);
   resolved = 0;
+  refused = 0;
 }
 
 describe('OrchestrationWait (#1035)', () => {
@@ -148,5 +150,22 @@ describe('OrchestrationWait (#1035)', () => {
     ).toContain('Сначала возобновите её');
     button?.click();
     expect(api.continue).not.toHaveBeenCalled();
+  });
+
+  it('refused because work is stopped, tells the host; the reason then says it once, and not after a resume', async () => {
+    const { fixture, text, button, settle } = await setup(refused('account-stopped'));
+    button()?.click();
+    await settle();
+    expect(text('orchestration-wait-failure')).toBe('Работа остановлена. Сначала возобновите её.');
+    expect(fixture.componentInstance.refused).toBe(1);
+    expect(fixture.componentInstance.resolved).toBe(0);
+
+    fixture.componentInstance.off.set('stop.off.owner');
+    fixture.detectChanges();
+    expect(text('orchestration-wait-reason')).toBe('Работа остановлена. Сначала возобновите её.');
+    expect(text('orchestration-wait-failure')).toBe('');
+    fixture.componentInstance.off.set(null);
+    fixture.detectChanges();
+    expect(text('orchestration-wait-failure')).toBe('');
   });
 });

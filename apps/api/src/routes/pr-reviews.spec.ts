@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:test';
-import { OWNER_ACCOUNT_ID, REVIEW_TRIES_MAX, type ReviewRequestDto } from '@shared/contracts';
+import { OWNER_ACCOUNT_ID, REVIEW_TRIES_MAX, type ReviewRequestDto, type Verdict } from '@shared/contracts';
+import { ReviewJobsRepo } from '@worker/db';
 import {
   cancelJob,
   commitDuringAuthentication,
@@ -299,10 +300,10 @@ describe('POST …/prs/:number/reviews refuses a run a review it had (#1636)', (
       .run();
 
   /** A review that gave its verdict and ended, and the step of the run that asked for it, still running. */
-  async function reviewed() {
+  async function reviewed(verdict: Verdict = 'changes-requested') {
     await cancelJobsInFlight();
     const world = await seedReviewWorld({ role: 'qa' });
-    const given = await submitVerdict(world, await signedSubmission(world, { verdict: 'changes-requested' }));
+    const given = await submitVerdict(world, await signedSubmission(world, { verdict }));
     expect(given.status).toBe(201);
     await endJob(world.reviewJobId);
     const path = `/api/v1/projects/${world.project.slug}/prs/5/reviews`;
@@ -327,8 +328,8 @@ describe('POST …/prs/:number/reviews refuses a run a review it had (#1636)', (
   it.each([
     ['head', `head_sha = '${'d'.repeat(40)}'`],
     ['base', `base_ref = 'main'`],
-  ])('starts afresh on a new %s', async (_name, change) => {
-    const { world, path } = await reviewed();
+  ])('starts afresh on a new %s after an approval', async (_name, change) => {
+    const { world, path } = await reviewed('approved');
     await env.DB.prepare(`UPDATE pull_requests SET ${change} WHERE project_slug = ?1`)
       .bind(world.project.slug)
       .run();
@@ -336,6 +337,48 @@ describe('POST …/prs/:number/reviews refuses a run a review it had (#1636)', (
       roles: ['qa'],
     });
     expect(response.status).toBe(201);
+  });
+
+  // #1567: only a new commit or the owner lifts "changes requested".
+  it('refuses a run after changes requested on a new base, and gives the review on a new head', async () => {
+    const { world, path } = await reviewed();
+    const ask = () => sendAsJob(world.parent.runner, world.parent.jobToken, 'POST', path, { roles: ['qa'] });
+    const move = (change: string) =>
+      env.DB.prepare(`UPDATE pull_requests SET ${change} WHERE project_slug = ?1`)
+        .bind(world.project.slug)
+        .run();
+    await move(`base_ref = 'main'`);
+    const refused = await ask();
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({ verdictGiven: ['qa'], triesUsed: [] });
+    await move(`head_sha = '${'d'.repeat(40)}'`);
+    expect((await ask()).status).toBe(201);
+  });
+
+  it('judges a verdict of its own role only', async () => {
+    const { world, path } = await reviewed();
+    const response = await sendAsJob(world.parent.runner, world.parent.jobToken, 'POST', path, {
+      roles: ['reviewer', 'security'],
+    });
+    expect(response.status).toBe(201);
+  });
+
+  it('refuses a verdict recorded between the read and the write, enqueuing nothing', async () => {
+    const { world, path } = await reviewed();
+    const read = vi
+      .spyOn(ReviewJobsRepo.prototype, 'historyOf')
+      .mockResolvedValueOnce({ hasVerdict: false, ended: 0 });
+    try {
+      const response = await sendAsJob(world.parent.runner, world.parent.jobToken, 'POST', path, {
+        roles: ['qa'],
+      });
+      expect(response.status).toBe(409);
+      expect(await slugOf(response)).toBe('review-repeated');
+      expect(await response.json()).toMatchObject({ verdictGiven: ['qa'] });
+      expect(await reviewRows(world.project.slug)).toHaveLength(1);
+    } finally {
+      read.mockRestore();
+    }
   });
 
   it('gives a review that ended without a verdict again, up to the limit', async () => {
@@ -376,10 +419,11 @@ describe('POST …/prs/:number/reviews refuses a run a review it had (#1636)', (
     expect((await request({ roles: ['security'] })).status).toBe(201);
   });
 
-  it('answers a live review after the limit: a repeat of it is no new one', async () => {
-    const { project, request } = await seeded();
-    await endTries(project.slug, REVIEW_TRIES_MAX - 1);
-    expect((await request({ roles: ['qa'] })).status).toBe(201);
+  it('answers a live review the owner asked for after the limit: a repeat of it is no new one', async () => {
+    const { project, path, request } = await seeded();
+    await endTries(project.slug, REVIEW_TRIES_MAX);
+    expect((await request({ roles: ['qa'] })).status).toBe(409);
+    expect((await send('POST', path, { roles: ['qa'] })).status).toBe(201);
     expect((await request({ roles: ['qa'] })).status).toBe(200);
   });
 

@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { jobFailureKeyOf, JobsApi, RUN_NOW_KINDS, type RunNowKind } from '@console/entities/job';
 import { BOARD_RUNS_QUERY, projectBoardRouteOf } from '@console/entities/project';
@@ -128,13 +137,19 @@ export class StalledJob {
   readonly queued = output<RunNowKind>();
   /** The row was stale (a newer job exists): the host reads Needs you again. */
   readonly resolved = output<void>();
+  /** Refused with 409 `account-stopped`: the host reads the stop again. */
+  readonly refusedByStop = output<void>();
 
   protected readonly titleId = `tc-stalled-job-${nextStalledId}`;
   protected readonly failureId = `tc-stalled-job-failure-${nextStalledId++}`;
   protected readonly boardQuery = BOARD_RUNS_QUERY;
   protected readonly reasonId = `${this.failureId}-reason`;
   protected readonly isPending = signal(false);
-  protected readonly failureKey = signal<string | null>(null);
+  /** Cleared when the reason changes: the reason then says the same, and after a resume it is no longer true. */
+  protected readonly failureKey = linkedSignal<string | null, string | null>({
+    source: this.offReason,
+    computation: () => null,
+  });
   protected readonly againKind = computed(() => {
     const kind = this.job().kind;
     return isRunNowKind(kind) ? kind : null;
@@ -163,6 +178,9 @@ export class StalledJob {
         this.resolved.emit();
       } else {
         this.failureKey.set(jobFailureKeyOf(result.failure));
+        if (result.failure.kind === 'account-stopped') {
+          this.refusedByStop.emit();
+        }
       }
     } finally {
       this.isPending.set(false);

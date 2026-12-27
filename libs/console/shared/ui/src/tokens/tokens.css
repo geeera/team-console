@@ -256,9 +256,11 @@
 :root {
   --dur-instant: 0ms;
   --dur-fade: 120ms; /* reduced-motion stand-in for the stamp */
-  --dur-fast: 140ms;
-  --dur-base: 240ms;
-  --dur-slow: 380ms;
+  /* #1618 «Разбор» §Motion: fast for a press or a value that changes in place, base for content that replaces
+     content, slow for the next item, a message or a sheet */
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
   --dur-sig: 620ms;
   /* a run in progress breathes slowly (#114); never collapsed — under reduced motion the dot stands still */
   --dur-pulse: 1600ms;
@@ -268,12 +270,13 @@
   --stagger: 30ms; /* 0 under reduced motion */
   --stagger-max: 7; /* the last staggered place (0-based), so 8 rows; `STAGGER_MAX_INDEX` in TS, kept equal by a test */
   --motion-shift: 8px; /* = --space-2; 0 under reduced motion, the single switch that removes movement */
+  --motion-rise: 18px; /* #1618: a sent message or an arriving reply rises this far (`.m-rise`); 0 under reduced motion */
   --press-scale: 0.98; /* 1 under reduced motion */
   --fan-tilt: 2deg; /* the previews on a question card lie in a small fan (#350); 0 under reduced motion */
   /* #409: how long Undo stays offered after a move (the toast's hairline); `UNDO_DURATION_MS` in TS */
   --undo-ms: 10000ms;
 
-  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1); /* #1618: everything that enters or moves */
   --ease-enter: cubic-bezier(0, 0, 0.2, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
   --ease-emph: cubic-bezier(0.3, 0, 0, 1);
@@ -786,6 +789,7 @@
     --seal-recoil: 1;
     --stagger: 0ms;
     --motion-shift: 0px;
+    --motion-rise: 0px;
     --press-scale: 1;
     --fan-tilt: 0deg;
   }
@@ -800,6 +804,7 @@
   --seal-recoil: 1;
   --stagger: 0ms;
   --motion-shift: 0px;
+  --motion-rise: 0px;
   --press-scale: 1;
   --fan-tilt: 0deg;
 }

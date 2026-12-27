@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { githubPullRequestUrlOf } from '@console/entities/gate';
 import {
+  cancelledByStopAt,
   heldOf,
-  isCancelledByStop,
   JOB_STATE_ICONS,
   JobEventTail,
   JobHeldLine,
@@ -208,10 +208,7 @@ export class RunChild {
    */
   private readonly jobs = inject(JobsStore, { optional: true });
   private readonly runners = inject(RunnersStore);
-  /** When "Stop everything" cancelled the job (#1559). */
-  protected readonly stoppedAt = computed(() =>
-    isCancelledByStop(this.job()) ? this.job().finishedAt : null,
-  );
+  protected readonly stoppedAt = computed(() => cancelledByStopAt(this.job()));
   protected readonly held = computed(() => heldOf(this.job()));
   protected readonly isOwner = computed(() => this.jobs?.canRunNow() ?? false);
   protected readonly limitsLink = LIMITS_PAGE_ROUTE;

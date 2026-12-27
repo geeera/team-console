@@ -361,6 +361,11 @@ describe('isOidcExchangeResponse', () => {
     expect(isOidcExchangeResponse(null)).toBe(false);
   });
 
+  // The job's own end is timed from it: with no real lease it would stop at once or never.
+  it.each([0, -300, 1.5, Number.NaN, '300', undefined])('refuses a lease of %s seconds', (leaseSeconds) => {
+    expect(isOidcExchangeResponse({ ...answer, leaseSeconds })).toBe(false);
+  });
+
   it('requires a team configuration to be present (#687) but leaves its shape to the job loop (#741)', () => {
     expect(isOidcExchangeResponse({ ...answer, teamConfigRevision: 3 })).toBe(true);
     expect(isOidcExchangeResponse({ ...answer, teamConfig: undefined })).toBe(false);

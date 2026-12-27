@@ -140,7 +140,13 @@ async function recordVerdict(
   gate: Gate,
   role: 'qa' | 'reviewer' | 'security',
   verdict: 'approved' | 'changes-requested',
-  options: { readonly headSha?: string; readonly createdAt?: string } = {},
+  options: {
+    readonly headSha?: string;
+    readonly baseRef?: string;
+    readonly createdAt?: string;
+    /** Who asked for the review; a run unless a case is about the owner's second look. */
+    readonly askedBy?: 'run' | 'owner';
+  } = {},
 ): Promise<void> {
   counter += 1;
   const tag = String(counter).padStart(6, '0');
@@ -171,9 +177,18 @@ async function recordVerdict(
   await env.DB.prepare(
     `INSERT INTO jobs (id, account_id, project_slug, kind, role, requested_by, state, runner_id, lease_until, token_hash,
        created_at)
-     VALUES (?1, ?2, ?3, 'review', ?4, 'owner', 'running', ?5, '2999-01-01T00:00:00.000Z', ?6, ?7)`,
+     VALUES (?1, ?2, ?3, 'review', ?4, ?8, 'running', ?5, '2999-01-01T00:00:00.000Z', ?6, ?7)`,
   )
-    .bind(jobId, OWNER_ACCOUNT_ID, gate.project.slug, role, runnerId, tokenHash, AT)
+    .bind(
+      jobId,
+      OWNER_ACCOUNT_ID,
+      gate.project.slug,
+      role,
+      runnerId,
+      tokenHash,
+      AT,
+      options.askedBy === 'owner' ? 'owner' : 'job:step',
+    )
     .run();
   const pr = await env.DB.prepare(
     `SELECT id, head_sha FROM pull_requests WHERE project_slug = ?1 AND number = ?2`,
@@ -192,7 +207,7 @@ async function recordVerdict(
       pullRequestId: pr?.id ?? 0,
       prNumber: NUMBER,
       headSha,
-      baseRef: 'dev',
+      baseRef: options.baseRef ?? 'dev',
       role,
       verdict,
       body: 'Checked.',
@@ -372,7 +387,7 @@ describe('GET …/prs/:number/gate', () => {
     );
   });
 
-  it('counts the newest verdict per role on the current head only; changes requested fails', async () => {
+  it('counts the verdict in force per role on the current head only; changes requested fails', async () => {
     const gate = await gateWorld();
     await recordVerdict(gate, 'qa', 'approved', { headSha: OLD_HEAD });
     expect((await gateOf(gate)).missing).toEqual(['QA: approved an older commit']);
@@ -381,7 +396,51 @@ describe('GET …/prs/:number/gate', () => {
     expect((await gateOf(gate)).missing).toEqual(['QA: changes requested']);
 
     await recordVerdict(gate, 'qa', 'approved', { createdAt: '2026-12-02T10:10:00.000Z' });
+    expect((await gateOf(gate)).missing).toEqual(['QA: changes requested']);
+
+    await recordVerdict(gate, 'qa', 'approved', { createdAt: '2026-12-02T10:15:00.000Z', askedBy: 'owner' });
     expect((await gateOf(gate)).passed).toBe(true);
+
+    await recordVerdict(gate, 'qa', 'changes-requested', { createdAt: '2026-12-02T10:20:00.000Z' });
+    expect((await gateOf(gate)).missing).toEqual(['QA: changes requested']);
+  });
+
+  it('keeps changes requested in force on its commit whatever the base, and lifts it with a new commit', async () => {
+    const gate = await gateWorld();
+    await recordVerdict(gate, 'qa', 'changes-requested');
+    const set = (column: 'base_ref' | 'head_sha', value: string) =>
+      env.DB.prepare(`UPDATE pull_requests SET ${column} = ?2 WHERE project_slug = ?1`)
+        .bind(gate.project.slug, value)
+        .run();
+    await set('base_ref', 'main');
+    await recordVerdict(gate, 'qa', 'approved', { baseRef: 'main', createdAt: '2026-12-02T10:05:00.000Z' });
+    const retargeted = await gateOf(gate);
+    expect(retargeted.missing).toEqual(['QA: changes requested']);
+    expect(retargeted.verdicts.QA).toMatchObject({ verdict: 'CHANGES REQUESTED', current: true, at: AT });
+
+    await set('head_sha', OLD_HEAD);
+    await recordVerdict(gate, 'qa', 'approved', {
+      headSha: OLD_HEAD,
+      baseRef: 'main',
+      createdAt: '2026-12-02T10:10:00.000Z',
+    });
+    expect((await gateOf(gate)).verdicts.QA).toMatchObject({ verdict: 'APPROVED', current: true });
+
+    // Pushed back to the refused commit: its answer is there again.
+    await set('head_sha', HEAD);
+    expect((await gateOf(gate)).missing).toEqual(['QA: changes requested']);
+  });
+
+  it('lifts changes requested only for the role and by a later verdict', async () => {
+    const gate = await gateWorld();
+    await recordVerdict(gate, 'reviewer', 'approved', {
+      askedBy: 'owner',
+      createdAt: '2026-12-02T10:09:00.000Z',
+    });
+    await recordVerdict(gate, 'qa', 'approved', { askedBy: 'owner' });
+    await recordVerdict(gate, 'qa', 'changes-requested', { createdAt: '2026-12-02T10:05:00.000Z' });
+    await recordVerdict(gate, 'qa', 'approved', { createdAt: '2026-12-02T10:10:00.000Z' });
+    expect((await gateOf(gate)).missing).toEqual(['QA: changes requested']);
   });
 
   it('counts no verdict given for another base, or recorded before verdicts named one', async () => {

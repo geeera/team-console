@@ -120,6 +120,12 @@ describe('JobHeldLine', () => {
     expect(root.querySelector('tc-icon')?.getAttribute('aria-hidden')).toBe('true');
   });
 
+  it('gives nobody the limits link for a stop: the limits do not explain it (#1559)', () => {
+    const root = render((host) => host.held.set(held({ reason: 'account-stopped', until: null, cap: null })));
+    expect(root.querySelector('[data-testid="job-held"]')).not.toBeNull();
+    expect(root.querySelector('[data-testid="job-held-more"]')).toBeNull();
+  });
+
   it('gives a member the same time without the link', () => {
     const root = render((host) => host.isOwner.set(false));
     expect(root.textContent).toMatch(/Ждёт сброса лимита в \d{2}:\d{2}/);

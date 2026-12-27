@@ -5,6 +5,7 @@ import { ItemEventsRepo } from './item-events.repo';
 import {
   ITEM_LINK_DEPTH_MAX,
   ItemLinksRepo,
+  itemLinksTextSql,
   type ItemLinkKind,
   type ItemLinksRecord,
   type ItemLinkTarget,
@@ -188,6 +189,31 @@ describe('ItemLinksRepo', () => {
     const goal = await links().goalLinksOf(slug);
     expect(goal.children).toEqual(new Map([[1, { done: 1, total: 2 }]]));
     expect(goal.openBlockers).toEqual(new Map([[2, [{ number: 5, title: 'Item 5' }]]]));
+  });
+
+  it('names an item’s links in both directions, each side through an index', async () => {
+    const { slug, ids } = await seedItems(5);
+    const [item, epic, child, blocked, other] = ids as [number, number, number, number, number];
+    const sql = `SELECT ${itemLinksTextSql('?1')} AS links`;
+    const textOf = async (): Promise<unknown> =>
+      JSON.parse((await env.DB.prepare(sql).bind(item).first<string>('links')) ?? 'null') as unknown;
+    expect(await textOf()).toEqual([]);
+    await change(slug, item, 'parent', epic);
+    await change(slug, child, 'parent', item);
+    await change(slug, blocked, 'blocked-by', item);
+    await change(slug, other, 'blocked-by', blocked);
+    expect(await textOf()).toEqual([
+      `blocked-by<${String(blocked)}`,
+      `parent<${String(child)}`,
+      `parent>${String(epic)}`,
+    ]);
+
+    const { results } = await env.DB.prepare(`EXPLAIN QUERY PLAN ${sql}`)
+      .bind(item)
+      .all<{ detail: string }>();
+    const plan = results.map((row) => row.detail).join('\n');
+    expect(plan).toContain('item_links_target (project_slug=? AND kind=? AND target_id=?)');
+    expect(plan).not.toMatch(/SCAN item_links/);
   });
 
   it('reads nothing for a project without links', async () => {

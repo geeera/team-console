@@ -2,6 +2,7 @@ import { isUlid } from './account';
 import { isCount, isDisplayName, isNullable, isString, isTimestamp } from './guards';
 import { JOB_MODEL_USAGE_METRIC } from './job-usage';
 import { isJobWatchDto, type JobWatchDto } from './job-watch';
+import { isRepoFullName } from './repo-name';
 import type { RunnerScopeDto } from './runner';
 import type { ResolvedTeamConfigDto } from './team-config';
 import { InputError, checked, isRecord, oneOf, record, text, type InputCheck } from './tracker/inputs';
@@ -709,6 +710,25 @@ export function isJobEventListDto(value: unknown): value is JobEventListDto {
   );
 }
 
+/** A GitHub repository as a claim names it: never an address, which the runner builds itself. */
+export interface ClaimRepositoryDto {
+  readonly id: number;
+  /** `owner/name`. */
+  readonly fullName: string;
+}
+
+export function isClaimRepository(value: unknown): value is ClaimRepositoryDto {
+  return (
+    isRecord(value) &&
+    Object.keys(value).length === 2 &&
+    Number.isSafeInteger(value['id']) &&
+    (value['id'] as number) > 0 &&
+    isRepoFullName(value['fullName']) &&
+    // GitHub never names a repository `x.git`; the runner adds the suffix.
+    !value['fullName'].toLowerCase().endsWith('.git')
+  );
+}
+
 /** `POST /api/v1/runner/jobs/claim` → 200 with this, or 204 with `Retry-After`. */
 export interface ClaimResponse {
   readonly job: JobDto;
@@ -727,6 +747,11 @@ export interface ClaimResponse {
   readonly teamConfig: ResolvedTeamConfigDto;
   /** `jobs.team_config_revision`: `null` while the project has no stored configuration (`recommended`). */
   readonly teamConfigRevision: number | null;
+  /**
+   * The GitHub repository linked to the job's project (#1612); absent while the console does not know its id. The
+   * runner decides whether to accept it, and a repository set in its `config.json` wins.
+   */
+  readonly repository?: ClaimRepositoryDto;
 }
 
 export interface HeartbeatResponse {

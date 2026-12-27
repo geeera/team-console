@@ -123,8 +123,8 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   most `TEAM_GRAPH_QUERY_BUDGET` (6) queries: the run (`window` `run` from the run id's ULID time while one is on, else
   `today` from `startOfLocalDayOf(tz)`, default UTC; `tz` shape-checked by `isTimezone`, 400 `query-invalid`), the
   per-role job tally (`JobsRepo.roleTallyOf`: live jobs whenever enqueued, `failed`/`lost` ended in the window, up to 3
-  live item numbers), the pull requests open or changed in the window with each role's newest verdict in one read
-  (`VerdictsRepo.latestPerRoleOfProject`; enums and instants only), `availabilityOf`, and on the console tracker the
+  live item numbers), the pull requests open or changed in the window with each role's verdict in force in one read
+  (`VerdictsRepo.inForcePerRoleOfProject`; enums and instants only), `availabilityOf`, and on the console tracker the
   open questions (`TrackerReads.questions`) and approved queue (`ItemsRepo.countApprovedOpen`), `null` on GitHub
   Issues. `merge` is the D1-only approximation documented on `TeamGraphMergeDto`; `GET …/prs/:n/gate` stays the
   authority. Never a runner, verdict text, title or other free text. Fixture `apps/api/fixtures/team-graph.json`.
@@ -332,6 +332,16 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   (`GET …/orchestration`, with `pausedBy` from `CHAT_TEAM_PAUSERS`, both read with the run's row; the guard takes an
   answer without them). `ChatStatusDto.pluginUpdate` and the PR refresh
   on a queueing send (`chat-pr-refresh.ts`, `waitUntil`, 12 subrequests, its own cache key) sit beside it.
+  Decisions (#1553 slice 4, ADR 0011 "As built (slice 4)", migration 0082; the server only, no screen and no plugin yet):
+  kinds `decision.approve|reject|done` (tier `owner`), proposed by the PM as `{version, askId, revision}` and run only by
+  the owner's tap or that kind's own word (`CHAT_DECISION_WORDS`, the item key once two cards are open) through
+  `tracker/decision-judge.ts`, the one judge and batch, shared with `routes/tracker/decisions.ts`. Release, design,
+  sensitive categories and options the owner did not write are `decision-console-only` (`chat/chat-decisions.ts`), judged
+  twice. The text is the owner's only if they made the item and no event by another carries a `title` or `body`
+  (`hasTextByOthers`); else, for options, and for an approve answering a `security`/`release-blocker` item, only a tap
+  confirms. A card binds files, links both ways and the newest decision (`extras`). `via` stays `web`;
+  `chat_actions.decision_id` alone says a decision came from the chat (`channel: 'chat'` on the DTOs). A reject's
+  reason is the owner's cited message, never a text of the PM; one naming another item's key is refused.
 - Verdicts and role keys (#1102, Phase 2-C S1, ADR 0006 "Amendment (#1102)" and "(#1567)", migrations 0055 and 0080; `VerdictsRepo` the only
   reader and writer of `verdicts`, `RoleKeysRepo` the only writer of `role_keys`): a verdict is a row only a
   console-enqueued `review` job could write. `POST /runner/keys` (runner JWT alone, `routes/runner-keys.ts`) registers
@@ -343,8 +353,8 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   judges in the order its doc comment lists, one slug each, nothing written on a refusal; replay, head, base, job and key are
   judged again inside the INSERT's batch. One verdict per review job (0080's trigger): the same submission again is
   answered 200 with the stored row before its age and key are judged, another one is 409 `verdict-given`. The row's
-  `base_ref` is the job payload's, never sent by the job; `isVerdictCurrent` (head and base) is the one test of
-  "current", and a row without a base (before 0080) never passes it. Lineage is kind-based until 3b (any ancestor but `orchestrate` → 403
+  `base_ref` is the job payload's, never sent by the job; `isVerdictCurrent` is the one test of
+  "current": an approval counts for its head and base (never without a base, before 0080), changes requested for its head. Lineage is kind-based until 3b (any ancestor but `orchestrate` → 403
   `verdict-lineage`). `JobDto.review` comes from the job's payload only; a review's `requested_by` is `job:<id>`. The
   verdict text is data: never parse a verdict out of `body`. `verdict-kit.ts` runs the real flow in specs; fixtures
   `verdicts.*.json` (stand-in refusals in `contract-fixtures.spec.ts`, the signed ones in `pr-verdicts.spec.ts`).
@@ -739,8 +749,8 @@ with the live jobs (200). The request carries no text (#1567): a member besides 
 audit row carries ids and enums only. `cancelMovedReviews` (`@worker/orchestration`) cancels a project's live reviews whose
 pull request has another head or base (`review-target-moved`) and wakes the run: call it after every
 `PullRequestsRepo.upsert`; the hooks delivery, both provider syncs and the review request do. A run is refused a repeat (#1636):
-409 `review-repeated` naming the roles, nothing enqueued, once the role's verdict on this head and base is recorded
-(`verdictGiven`) or `REVIEW_TRIES_MAX` (3) of its reviews ended without one (`triesUsed`; a cancelled one is no try). The owner's request skips that rule: no parent, `requested_by` `owner`, no page sends it yet.
+409 `review-repeated` naming the roles, nothing enqueued, once the role's verdict on this head and base is recorded or
+its changes requested holds on the head (`verdictGiven`, judged again inside the insert: `reviewsUnanswered`) or `REVIEW_TRIES_MAX` (3) of its reviews ended without one (`triesUsed`; a cancelled one is no try). The owner's request skips that rule: no parent, `requested_by` `owner`, no page sends it yet.
 Linked items (#627, the merge gate; #628 item 1): `GET prs/:number/items` (`routes/pull-requests.ts`, matrix `READ`)
 answers `PullRequestItemsDto` — the items whose `pr-linked` events name that number (`ItemFilter.pullRequest` in
 `ItemsRepo.list`, over migration 0025's index), closed ones included, as `ItemSummaryDto`s with their labels, paged
@@ -759,7 +769,9 @@ recorded in the fixtures. Regenerate from a fresh plugin clone, never from `.cla
 - one page of changed files: an old path counts, and a longer list is taken for code with SECURITY required;
 - linked items: no item, or a `security` one, requires SECURITY;
 - CI: `pull_requests.ci_state`, re-read with `ci.status` only when stale or `unknown`;
-- verdicts: `VerdictsRepo.latestPerRole`, `current` = given for the PR's head and base (`isVerdictCurrent`).
+- verdicts: `VerdictsRepo.inForcePerRole` (`verdictInForceSql`), `current` by `isVerdictCurrent`. Changes requested stays
+  in force on its commit, whatever the base, until a later verdict of a review the owner asked for (#1567); never read a
+  role's newest verdict instead.
 A fork head (`head_fork`, set by `isForkHead` of `@worker/vcs` in the hooks delivery and the sync; a deleted fork
 counts), a head never judged and a head branch naming no linked item are in `missing` and never pass. Budget: 4 D1
 queries, and 3 provider reads (4 with stale CI) plus the token mint. `PUT gate-source {gateSource}` is owner-only,
@@ -779,9 +791,10 @@ cache 60 s per project, PR, head and base; `?fresh=1` skips it; a judgement on a
 `GITHUB_GATE_BUDGET`. A job keeps the 409 `tracker-not-cut-over` the plugin relies on. Both trackers add `mergeable`,
 `draft`, `judged_at`, `base_sha`, `missing_codes`/`security_codes` (index for index with the texts) and
 `merge_blockers` (`['off']` until the console merges).
-Plugin 0.16.0's GitHub-era `pr gate` counts a review only after reading its edit history through GraphQL; a console
-job has no GitHub credential, so on `gate_source: github` it counts no verdict and merges nothing (runbook › "The
-GitHub-era gate in a console job"; never fixed by giving a job a token).
+Since plugin 0.16.0 the GitHub-era `pr gate` counts a review only after reading its edit history through GraphQL; a
+console job has no GitHub credential, so on `gate_source: github` it counts no verdict and merges nothing, and since
+0.17.0 its run step ends with `next: owner` instead of asking for the reviews again (runbook › "The GitHub-era gate in
+a console job"; never fixed by giving a job a token).
 
 Console gate UI (#1106, 2-C S5; UX spec and owner decisions Q1–Q3 (a) on the issue): two reads beside S2's routes in
 `routes/pr-gate.ts`. `GET prs/:number/verdicts` (matrix `ACCOUNT_READ`: no job reads another role's text) answers
