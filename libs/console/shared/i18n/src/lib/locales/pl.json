@@ -2238,6 +2238,11 @@
       "open": "Otwórz zadania"
     }
   },
+  "when": {
+    "today": "dzisiaj o {{time}}",
+    "yesterday": "wczoraj o {{time}}",
+    "day": "{{day}} o {{time}}"
+  },
   "ui": {
     "close": "Zamknij",
     "back": "Wstecz",
@@ -3539,7 +3544,7 @@
       "noEvents": "Runner nie przysłał jeszcze zdarzeń.",
       "eventsFailed": "Nie udało się odświeżyć zdarzeń — widoczne są ostatnio pobrane.",
       "checkActionsSetup": "Sprawdź konfigurację GitHub Actions",
-      "stopped": "Anulowano: praca zatrzymana {{day}} o {{time}}",
+      "stopped": "Anulowano: praca zatrzymana {{when}}",
       "costUnknown": "nieznany"
     },
     "view": {
@@ -3720,6 +3725,7 @@
     "title": "Przebieg zespołu",
     "openRun": "Otwórz przebieg",
     "boardLine": "Trwa · krok {{n}} z {{max}}",
+    "boardLineStopped": "Czeka na wznowienie · krok {{n}} z {{max}}",
     "state": {
       "starting": "Przebieg się rozpoczyna: pierwszy krok jest w kolejce.",
       "startingOffline": "Pierwszy krok ruszy, gdy runner wróci.",
@@ -6166,9 +6172,6 @@
       "stoppedAria": "Praca zatrzymana {{when}}. Otwórz szczegóły"
     },
     "when": {
-      "today": "dzisiaj o {{time}}",
-      "yesterday": "wczoraj o {{time}}",
-      "day": "{{day}} o {{time}}",
       "other": "{{day}}, {{time}}"
     },
     "confirm": {

@@ -2238,6 +2238,11 @@
       "open": "Open jobs"
     }
   },
+  "when": {
+    "today": "today at {{time}}",
+    "yesterday": "yesterday at {{time}}",
+    "day": "{{day}} at {{time}}"
+  },
   "ui": {
     "close": "Close",
     "back": "Back",
@@ -3539,7 +3544,7 @@
       "noEvents": "The runner has sent no events yet.",
       "eventsFailed": "Could not refresh the events — showing the last ones received.",
       "checkActionsSetup": "Check the GitHub Actions setup",
-      "stopped": "Cancelled: work stopped {{day}} at {{time}}",
+      "stopped": "Cancelled: work stopped {{when}}",
       "costUnknown": "unknown"
     },
     "view": {
@@ -3720,6 +3725,7 @@
     "title": "Team run",
     "openRun": "Open the run",
     "boardLine": "Running · step {{n}} of {{max}}",
+    "boardLineStopped": "Waiting to be resumed · step {{n}} of {{max}}",
     "state": {
       "starting": "The run is starting: its first step is queued.",
       "startingOffline": "The first step begins when the runner is back.",
@@ -6166,9 +6172,6 @@
       "stoppedAria": "Work stopped {{when}}. Open details"
     },
     "when": {
-      "today": "today at {{time}}",
-      "yesterday": "yesterday at {{time}}",
-      "day": "{{day}} at {{time}}",
       "other": "{{day}}, {{time}}"
     },
     "confirm": {

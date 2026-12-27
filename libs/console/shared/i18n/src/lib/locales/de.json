@@ -2238,6 +2238,11 @@
       "open": "Aufträge öffnen"
     }
   },
+  "when": {
+    "today": "heute um {{time}}",
+    "yesterday": "gestern um {{time}}",
+    "day": "am {{day}} um {{time}}"
+  },
   "ui": {
     "close": "Schließen",
     "back": "Zurück",
@@ -3539,7 +3544,7 @@
       "noEvents": "Der Runner hat noch keine Ereignisse gesendet.",
       "eventsFailed": "Ereignisse konnten nicht aktualisiert werden – die zuletzt empfangenen werden angezeigt.",
       "checkActionsSetup": "GitHub-Actions-Setup prüfen",
-      "stopped": "Abgebrochen: Arbeit angehalten, {{day}}, {{time}}",
+      "stopped": "Abgebrochen: Arbeit angehalten, {{when}}",
       "costUnknown": "unbekannt"
     },
     "view": {
@@ -3720,6 +3725,7 @@
     "title": "Teamlauf",
     "openRun": "Lauf öffnen",
     "boardLine": "Läuft · Schritt {{n}} von {{max}}",
+    "boardLineStopped": "Wartet auf Fortsetzung · Schritt {{n}} von {{max}}",
     "state": {
       "starting": "Der Lauf beginnt: Der erste Schritt ist in der Warteschlange.",
       "startingOffline": "Der erste Schritt beginnt, sobald der Runner wieder verbunden ist.",
@@ -6166,9 +6172,6 @@
       "stoppedAria": "Arbeit angehalten: {{when}}. Details öffnen"
     },
     "when": {
-      "today": "heute um {{time}}",
-      "yesterday": "gestern um {{time}}",
-      "day": "am {{day}} um {{time}}",
       "other": "{{day}}, {{time}}"
     },
     "confirm": {

@@ -1,0 +1,6 @@
+Error: /private/tmp/claude-501/s/879272176943/scratchpad/tc-1700/libs/console/widgets/run-view/apps/console-e2e/playwright.config.ts does not exist
+    at resolveConfigFile2 (/private/tmp/claude-501/s/879272176943/scratchpad/tc-1559-s2/node_modules/playwright/lib/common/index.js:1480:11)
+    at resolveConfigLocation (/private/tmp/claude-501/s/879272176943/scratchpad/tc-1559-s2/node_modules/playwright/lib/common/index.js:1461:30)
+    at Object.loadConfigFromFile (/private/tmp/claude-501/s/879272176943/scratchpad/tc-1559-s2/node_modules/playwright/lib/common/index.js:1490:27)
+    at runTests (/private/tmp/claude-501/s/879272176943/scratchpad/tc-1559-s2/node_modules/playwright/lib/cli/testActions.js:46:51)
+    at async _Command.<anonymous> (/private/tmp/claude-501/s/879272176943/scratchpad/tc-1559-s2/node_modules/playwright/lib/program.js:55:7)

@@ -6,6 +6,7 @@ import {
   OUTSIDE_PROJECT,
   reportEnded,
   seedRunningWork,
+  seedRunUnderWay,
   STOP_PROJECT,
 } from './support/account-stop';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
@@ -118,6 +119,44 @@ test('while work is stopped every screen says so and nothing can be started', as
 
   await banner.getByRole('link').click();
   await expect(page).toHaveURL(/\/stop$/);
+});
+
+test('a run under way waits for the resume: no screen names its step as running', async ({
+  page,
+  stack,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  await seedRunningWork(stack, testInfo.workerIndex);
+  await seedRunUnderWay(stack, testInfo.workerIndex);
+  const going = ru('run.boardLine', { n: 1, max: 20 });
+  const waiting = ru('run.boardLineStopped', { n: 1, max: 20 });
+
+  await page.goto(`/p/${STOP_PROJECT}/run`);
+  const chip = page.getByTestId('run-chip');
+  await expect(chip).toHaveText(going);
+
+  await stopThroughApi(stack);
+  await page.reload();
+  await expect(chip).toHaveText(waiting);
+  await expect(chip.locator('tc-live-dot')).toHaveCount(0);
+  await expect(page.getByTestId('run-stopped')).toBeVisible();
+  await expect(page.getByTestId('run-view')).not.toContainText(/идёт/i);
+  await expectAccessible(page, 'run while stopped');
+  await testInfo.attach('run-stopped', { body: await page.screenshot(), contentType: 'image/png' });
+
+  await page.goto(`/p/${STOP_PROJECT}/board?tab=runs`);
+  const line = page.getByTestId('run-board-line-state');
+  await expect(line).toHaveText(waiting);
+
+  await page.getByTestId('stopped-banner').getByRole('link').click();
+  await page.getByTestId('stop-resume').click();
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: ru('stop.resume.ok') })
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name: ru('stop.page.resumed.title') })).toBeFocused();
+  await page.goto(`/p/${STOP_PROJECT}/run`);
+  await expect(chip).toContainText(/^\s*Идёт · шаг/);
 });
 
 test('without the switch there is no control, but stopped work still leads to its page', async ({
