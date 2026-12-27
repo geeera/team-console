@@ -351,6 +351,18 @@ export class VerdictsRepo {
     return [...pulls.values()];
   }
 
+  /** One role's verdicts on one pull request, on whatever commit, newest first, at most `limit`. */
+  async listOfRole(pullRequestId: number, role: ReviewJobRole, limit: number): Promise<VerdictRecord[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT ${COLUMNS} FROM verdicts WHERE pull_request_id = ?1 AND role = ?2
+         ORDER BY created_at DESC, id DESC LIMIT ?3`,
+      )
+      .bind(pullRequestId, role, limit)
+      .all<VerdictRow>();
+    return results.map(toRecord);
+  }
+
   /** Every verdict on one pull request, newest first: the audit's read. */
   async listForPullRequest(pullRequestId: number): Promise<VerdictRecord[]> {
     const { results } = await this.db

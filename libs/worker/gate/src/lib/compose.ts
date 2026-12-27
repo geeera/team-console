@@ -185,6 +185,18 @@ function policyOf(input: GateInput): ConsoleReviewPolicy | ProjectReviewPolicy {
   return input.reviewPolicy ?? policyFromGates(input.gates, input.revision);
 }
 
+/** Why SECURITY reviews the pull request, in the gate's order: the paths and labels, then what could not be told. */
+export function securityReasonsOf(
+  input: Pick<GateFacts, 'paths' | 'labels' | 'unknownReasons' | 'baseProjectYml'>,
+): SecurityReason[] {
+  const project = baseSecurityPaths(input.baseProjectYml);
+  return [
+    ...codedSecurityReasons(input.paths, input.labels, project.globs),
+    ...input.unknownReasons,
+    ...project.reasons,
+  ];
+}
+
 /** `pr gate` over inputs already read, with the code of every reason: the policy, the security check, verdicts, CI. */
 export function judgeGate(input: GateInput, what = 'pr gate'): JudgedGate {
   let policy: ConsoleReviewPolicy | ProjectReviewPolicy;
@@ -196,12 +208,7 @@ export function judgeGate(input: GateInput, what = 'pr gate'): JudgedGate {
     }
     throw error;
   }
-  const project = baseSecurityPaths(input.baseProjectYml);
-  const reasons = [
-    ...codedSecurityReasons(input.paths, input.labels, project.globs),
-    ...input.unknownReasons,
-    ...project.reasons,
-  ];
+  const reasons = securityReasonsOf(input);
   const texts = reasons.map((reason) => reason.text);
   let required: ReturnType<typeof requiredVerdicts>;
   try {
