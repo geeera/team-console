@@ -1034,11 +1034,30 @@ step is expected to pass.
    (`dirname "$(sudo -u _tcjob getconf DARWIN_USER_TEMP_DIR)"`, #600, #1554) is gone, and a
    `notice` with `sweep: removed` is on that job's events. A hard link the first job made in its sandbox to a file
    it does not own (`ln /etc/sudoers jobs/<id>/home/x`) does not stop the cleanup or the next preflight (#601).
-   Nor does a file or directory the job locked (#1554): `chflags uchg`, `chmod +a "everyone deny delete"`,
-   `chmod 000`, or a mount over a directory of its own (`mount_devfs devfs <dir>`). `sudo -u _tcjob <prefix>/bin/job-exec sweep; echo $?` prints `0`. Anything else means that something is
-   left: the runner starts no job, and the command names it on stderr. The sweep ignores only what macOS protects from
-   `_tcjob` itself (`com.apple.LaunchServices.dv` under `/var/folders/<..>/0`). Do this check **before** the first job on
-   a release that has it: until then nobody has seen the full sweep of that folder as `_tcjob`.
+   Nor does a file or directory the job locked (#1554). Check that by hand, **before** the first job on a release that
+   has it: until then nobody has seen the full sweep as `_tcjob`. Stop the runner first
+   (`sudo launchctl bootout system/com.team-console.runner`), then plant as `_tcjob`:
+
+   ```bash
+   sudo -u _tcjob /bin/sh -c 'set -e; umask 077; mkdir /private/tmp/plant; cd /private/tmp/plant
+   mkdir closed mount; touch closed/file flagged denied
+   chflags uchg flagged; chmod +a "everyone deny delete" denied; chmod 000 closed
+   /sbin/mount_devfs devfs /private/tmp/plant/mount'
+   ```
+
+   `sudo -u _tcjob <prefix>/bin/job-exec sweep; echo $?` prints what it deleted, `/private/tmp/plant` among
+   it, and then `0`, and `ls /private/tmp/plant` finds nothing. Anything else means that something is left: the command names it on stderr,
+   and the runner starts no job. The sweep does not count two things: what macOS protects from `_tcjob` itself
+   (`com.apple.LaunchServices.dv` under `/var/folders/<..>/0`), and a link to another user's file that only that user
+   may delete. Start the runner again (step 3 of "By hand").
+
+   **When the runner refuses because of a leftover.** `logs/runner.log` says "files of _tcjob are left in …" or "could
+   not remove the job's files in …" with the job's folder, or "sweep exited 1". The runner then exits, launchd
+   starts it again, and each start tries the cleanup again, opening a folder it had closed (#1694). So act only when
+   the message keeps coming back. Stop the runner. For a job's folder run
+   `sudo -u _tcrunner chmod 1770 <folder>` and `sudo -u _tcjob <prefix>/bin/job-exec wipe <folder>`; for the sweep run
+   the command above. Each names on stderr what it could not remove. If the wipe names nothing, run
+   `sudo find <folder> -user _tcjob`. Look at each entry and remove it as root, then start the runner again.
 7. Start a background process as `_tcjob` (`sudo -u _tcjob sleep 999 &`) and wait for the next poll. The runner
    kills it before claiming. If the kill fails, the runner refuses to claim and says why in `logs/runner.log`.
 8. `ls -l /usr/local/lib/team-console-runner /usr/local/lib/team-console-runner/bin` shows everything owned by `root`
