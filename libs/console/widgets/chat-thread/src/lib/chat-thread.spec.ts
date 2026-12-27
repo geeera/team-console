@@ -413,6 +413,33 @@ describe('ChatThread', () => {
       );
     }
 
+    it('forgets what it said, the new reply and the clock on a switch to another project', async () => {
+      const { root, host, settle, scrollUp, replyArrives, announced, fixture } = await opened({
+        wake: 'running',
+        pending: 1,
+        job: { id: CHAT_FIXTURE_IDS.job, state: 'running' },
+      });
+      scrollUp();
+      await replyArrives();
+      expect(announced()).not.toBe('');
+      expect(root.querySelector('[data-testid="chat-new-reply"]')).not.toBeNull();
+
+      host.slug.set('other-project');
+      fixture.detectChanges();
+      http
+        .expectOne((r) => r.url === projectChatUrl('other-project'))
+        .flush({ messages: [ownerMessageFixture()], nextCursor: null });
+      http.expectOne(chatStatusUrl('other-project')).flush(chatStatusFixture());
+      await settle();
+      expect(announced()).toBe('');
+      expect(root.querySelector('[data-testid="chat-new-reply"]')).toBeNull();
+      expect(root.querySelectorAll('.thread__row.m-rise')).toHaveLength(0);
+      const thread = fixture.debugElement.query(By.directive(ChatThread)).componentInstance as {
+        turnClock: () => unknown;
+      };
+      expect(thread.turnClock()).toEqual({ jobId: null, runningSince: null, sawStart: true });
+    });
+
     it('keeps the working line until the reply is in, so the line gives way to the answer in one change', async () => {
       const { root, store, settle } = await opened({
         wake: 'running',
