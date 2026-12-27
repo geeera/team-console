@@ -165,10 +165,10 @@ describe('withoutMarkdownSection', () => {
     ).toBe(['## Summary', 'One', '', '### Next', 'Two <!-- seen -->'].join('\n'));
   });
 
-  it('takes out every such section, also two in a row', () => {
-    expect(
-      without(['## For the owner', 'A', '## For the owner', 'B', '# Keep', '## For the owner', 'C']),
-    ).toBe('# Keep');
+  it('takes out only the section markdownSectionOf reads, so a second one stays visible', () => {
+    const lines = ['## For the owner', 'A', '## For the owner', 'B', '# Keep'];
+    expect(markdownSectionOf(lines.join('\n'), HEADING)).toBe('A');
+    expect(without(lines)).toBe('## For the owner\nB\n# Keep');
   });
 
   it('keeps the setext heading that ends the section', () => {

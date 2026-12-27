@@ -222,12 +222,14 @@ describe('GET …/prs/:number/review-input', () => {
     const world = await seedReviewWorld();
     const input = await inputOf(world, {
       title: `Use ${GITHUB_TOKEN}`,
-      body: `## Summary\nToken ${GITHUB_TOKEN}\n\n## For the owner\nOnly for you.\n\n## Tests\nRan them.`,
+      body: `## Summary\nToken ${GITHUB_TOKEN}\n\n## For the owner\nOnly for you.\n\n## Tests\nRan them.\n\n## For the owner\nNot shown to you.`,
     });
     expect(JSON.stringify(input)).not.toContain(GITHUB_TOKEN);
     expect(input.body).toContain('[redacted:');
     expect(input.body).toContain('## Tests\nRan them.');
-    expect(input.body).not.toMatch(/owner|Only for you/);
+    expect(input.body).not.toContain('Only for you');
+    // The page shows the owner the first section alone, so a second one is the reviewer's to see.
+    expect(input.body).toContain('Not shown to you.');
   });
 
   it('cuts a long body and says so; an empty one is empty', async () => {

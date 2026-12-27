@@ -72,6 +72,7 @@ async function job(
   runnerId: string | null,
   parent: string | null = null,
   role: 'qa' | 'reviewer' | 'security' = 'reviewer',
+  requestedBy = 'owner',
 ): Promise<string> {
   const id = ulid('JB');
   const live = runnerId !== null;
@@ -81,7 +82,7 @@ async function job(
   await env.DB.prepare(
     `INSERT INTO jobs (id, account_id, project_slug, kind, role, requested_by, state, runner_id, lease_until, token_hash,
        created_at, parent_job_id)
-     VALUES (?1, ?2, ?3, ?4, ?11, 'owner', ?5, ?6, ?7, ?8, ?9, ?10)`,
+     VALUES (?1, ?2, ?3, ?4, ?11, ?12, ?5, ?6, ?7, ?8, ?9, ?10)`,
   )
     .bind(
       id,
@@ -95,6 +96,7 @@ async function job(
       AT,
       parent,
       role,
+      requestedBy,
     )
     .run();
   if (live) {
@@ -283,7 +285,7 @@ describe('VerdictsRepo.record', () => {
   });
 });
 
-describe('VerdictsRepo.latestPerRole', () => {
+describe('VerdictsRepo.inForcePerRole', () => {
   it('answers the newest verdict of each role, an older one of the same role left out', async () => {
     const w = await world();
     const older = verdictOf(w, { createdAt: '2026-11-04T10:00:00.000Z' });
@@ -302,7 +304,7 @@ describe('VerdictsRepo.latestPerRole', () => {
     const qa = verdictOf(w, { role: 'qa', jobId: qaJob, roleKeyId: qaKey });
     expect(await repo.record(qa, TOKENS.get(qaJob) ?? '', { ...audit, target: qa.id })).toBe('recorded');
 
-    const latest = await repo.latestPerRole(w.pullRequestId);
+    const latest = await repo.inForcePerRole(w.pullRequestId);
     expect(latest.map((v) => [v.role, v.id])).toEqual([
       ['qa', qa.id],
       ['reviewer', newer.id],
@@ -311,17 +313,17 @@ describe('VerdictsRepo.latestPerRole', () => {
 
   it('answers nothing for a pull request without verdicts', async () => {
     const w = await world();
-    expect(await repo.latestPerRole(w.pullRequestId)).toEqual([]);
+    expect(await repo.inForcePerRole(w.pullRequestId)).toEqual([]);
   });
 });
 
-describe('VerdictsRepo.latestPerRoleOfProject', () => {
+describe('VerdictsRepo.inForcePerRoleOfProject', () => {
   it('counts a verdict as current on the head and the base it was given for', async () => {
     const w = await world();
     const verdict = verdictOf(w);
     await repo.record(verdict, w.tokenHash, { ...audit, target: verdict.id });
     const current = async () =>
-      (await repo.latestPerRoleOfProject(w.slug, AT)).flatMap((pull) => pull.verdicts.map((v) => v.current));
+      (await repo.inForcePerRoleOfProject(w.slug, AT)).flatMap((pull) => pull.verdicts.map((v) => v.current));
     expect(await current()).toEqual([true]);
     await env.DB.prepare(`UPDATE pull_requests SET base_ref = 'main' WHERE id = ?1`)
       .bind(w.pullRequestId)
@@ -329,7 +331,26 @@ describe('VerdictsRepo.latestPerRoleOfProject', () => {
     expect(await current()).toEqual([false]);
   });
 
-  it('never counts a row without a base as current', async () => {
+  it('answers the changes requested in force, as the gate does, not a later approval of a run', async () => {
+    const w = await world();
+    const refused = verdictOf(w, { verdict: 'changes-requested', createdAt: '2026-11-04T10:00:00.000Z' });
+    const later = verdictOf(w, {
+      jobId: await job(w.slug, 'review', w.runnerId, null, 'reviewer', 'job:step'),
+      createdAt: '2026-11-04T10:05:00.000Z',
+    });
+    for (const verdict of [refused, later]) {
+      expect(
+        await repo.record(verdict, TOKENS.get(verdict.jobId) ?? '', { ...audit, target: verdict.id }),
+      ).toBe('recorded');
+    }
+    const [pull] = await repo.inForcePerRoleOfProject(w.slug, AT);
+    expect(pull?.verdicts).toEqual([
+      { role: 'reviewer', verdict: 'changes-requested', current: true, createdAt: refused.createdAt },
+    ]);
+    expect((await repo.inForcePerRole(w.pullRequestId)).map((v) => v.id)).toEqual([refused.id]);
+  });
+
+  it('never counts an approval without a base as current', async () => {
     const w = await world();
     const verdict = verdictOf(w);
     await repo.record(verdict, w.tokenHash, { ...audit, target: verdict.id });
@@ -343,7 +364,7 @@ describe('VerdictsRepo.latestPerRoleOfProject', () => {
     )
       .bind(verdict.id, ulid('VD'), await job(w.slug, 'review', null), 'z'.repeat(22))
       .run();
-    const [pull] = await repo.latestPerRoleOfProject(w.slug, AT);
+    const [pull] = await repo.inForcePerRoleOfProject(w.slug, AT);
     expect(pull?.verdicts).toMatchObject([{ createdAt: '2099-01-01T00:00:00.000Z', current: false }]);
   });
 });
@@ -354,8 +375,20 @@ describe('isVerdictCurrent', () => {
     ['another head', { headSha: 'd'.repeat(40), baseRef: 'dev' }, false],
     ['another base', { headSha: HEAD, baseRef: 'main' }, false],
     ['no recorded base (a row before 0080)', { headSha: HEAD, baseRef: null }, false],
-  ])('judges a verdict given for %s', (_name, given, expected) => {
-    expect(isVerdictCurrent(given, { headSha: HEAD, baseRef: 'dev' })).toBe(expected);
+  ])('judges an approval given for %s', (_name, given, expected) => {
+    expect(isVerdictCurrent({ ...given, verdict: 'approved' }, { headSha: HEAD, baseRef: 'dev' })).toBe(
+      expected,
+    );
+  });
+
+  it.each([
+    ['its commit onto another base', { headSha: HEAD, baseRef: 'main' }, true],
+    ['its commit without a recorded base', { headSha: HEAD, baseRef: null }, true],
+    ['another commit', { headSha: 'd'.repeat(40), baseRef: 'dev' }, false],
+  ])('judges changes requested on %s', (_name, given, expected) => {
+    expect(
+      isVerdictCurrent({ ...given, verdict: 'changes-requested' }, { headSha: HEAD, baseRef: 'dev' }),
+    ).toBe(expected);
   });
 });
 

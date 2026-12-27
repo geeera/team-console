@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import {
   REVIEW_INPUT_BODY_MAX_CODE_POINTS,
   REVIEW_INPUT_VERDICTS_MAX,
+  VERDICT_BODY_MAX_BYTES,
   type ReviewInputChecksDto,
   type ReviewInputDto,
 } from '@shared/contracts';
@@ -202,7 +203,7 @@ async function readReviewInput(
     body: text.text,
     body_truncated: text.truncated,
     base: pull.baseRef,
-    branch: pull.headRef,
+    branch: lineOf(pull.headRef),
     head_sha: pull.headSha,
     draft: pull.draft,
     checks: await checksOf(vcs, ref, pull.headSha),
@@ -212,7 +213,7 @@ async function readReviewInput(
       verdict: row.verdict,
       head_sha: row.headSha,
       base: row.baseRef,
-      body: row.body,
+      body: cleaned(row.body, VERDICT_BODY_MAX_BYTES).text,
       created_at: row.createdAt,
     })),
     previous_verdicts_more: own.length > REVIEW_INPUT_VERDICTS_MAX,

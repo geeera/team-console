@@ -187,7 +187,7 @@ export { JOB_LINEAGE_MAX_DEPTH, VerdictsRepo, isVerdictCurrent } from './lib/ver
 export type {
   GraphPullRequestRecord,
   JobAncestorRecord,
-  LatestVerdictRecord,
+  VerdictInForceRecord,
   NewVerdict,
   VerdictRecord,
   VerdictTargetRecord,
@@ -283,7 +283,7 @@ export type {
   OrchestrationRunRecord,
   TeamStateRecord,
 } from './lib/jobs/team-state.repo';
-export { ReviewJobsRepo } from './lib/jobs/review-jobs.repo';
+export { ReviewJobsRepo, reviewsUnanswered } from './lib/jobs/review-jobs.repo';
 export { OrchestrationRepo } from './lib/jobs/orchestration.repo';
 export type {
   ChildItemRefused,

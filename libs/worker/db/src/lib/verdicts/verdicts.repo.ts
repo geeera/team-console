@@ -1,6 +1,7 @@
 import type { ReviewJobRole, SprintCiState, Verdict } from '@shared/contracts';
 import { auditEventStatement, type NewAuditEvent } from '../accounts/audit.repo';
 import { isConstraintError } from '../tracker/constraint-error';
+import { verdictInForceSql } from './verdict-in-force';
 
 /**
  * Review verdicts (#1102, Phase 2-C S1; migration 0055): the only reader and writer of `verdicts`. A row is written
@@ -47,16 +48,22 @@ export interface VerdictRecord extends Omit<
   'accountId' | 'projectSlug' | 'pullRequestId' | 'baseRef'
 > {
   readonly pullRequestId: number;
-  /** `null` on a row written before migration 0080: it never counts as current. */
+  /** `null` on a row written before migration 0080: such an approval never counts as current. */
   readonly baseRef: string | null;
 }
 
-/** Whether a verdict was given for the pull request as it stands: this head, onto this base. */
+/**
+ * Whether a verdict counts for the pull request as it stands: given for this head and, unless it asks for changes,
+ * onto this base. "Changes requested" holds on its commit whatever the base (#1567).
+ */
 export function isVerdictCurrent(
-  verdict: Pick<VerdictRecord, 'headSha' | 'baseRef'>,
+  verdict: Pick<VerdictRecord, 'headSha' | 'baseRef' | 'verdict'>,
   target: { readonly headSha: string; readonly baseRef: string },
 ): boolean {
-  return verdict.headSha === target.headSha && verdict.baseRef === target.baseRef;
+  return (
+    verdict.headSha === target.headSha &&
+    (verdict.verdict === 'changes-requested' || verdict.baseRef === target.baseRef)
+  );
 }
 
 /**
@@ -67,20 +74,20 @@ export function isVerdictCurrent(
  */
 export type VerdictWrite = 'recorded' | 'given' | 'replay' | 'key' | 'stale' | 'binding';
 
-/** A role's newest verdict on one pull request, without its text or signer (#1153). */
-export interface LatestVerdictRecord {
+/** A role's verdict in force on one pull request, without its text or signer (#1153). */
+export interface VerdictInForceRecord {
   readonly role: ReviewJobRole;
   readonly verdict: Verdict;
-  /** Given for the pull request's head and base now. */
+  /** `isVerdictCurrent` for the pull request now. */
   readonly current: boolean;
   readonly createdAt: string;
 }
 
-/** A pull request of the team graph with its newest verdict per role. */
+/** A pull request of the team graph with each role's verdict in force. */
 export interface GraphPullRequestRecord {
   readonly state: 'open' | 'closed' | 'merged';
   readonly ciState: SprintCiState;
-  readonly verdicts: readonly LatestVerdictRecord[];
+  readonly verdicts: readonly VerdictInForceRecord[];
 }
 
 /** An ancestor of a job, nearest first. */
@@ -287,16 +294,16 @@ export class VerdictsRepo {
   }
 
   /**
-   * The newest verdict of each role on one pull request (the gate, #1103), over the 0055 `verdicts_latest` index;
-   * whether it was given for the current head and base is the caller's to ask (`isVerdictCurrent`).
+   * The verdict of each role in force on one pull request (the gate, #1103; `verdictInForceSql`), over the 0055
+   * `verdicts_latest` index; whether it counts for the current head and base is the caller's to ask
+   * (`isVerdictCurrent`).
    */
-  async latestPerRole(pullRequestId: number): Promise<VerdictRecord[]> {
+  async inForcePerRole(pullRequestId: number): Promise<VerdictRecord[]> {
     const { results } = await this.db
       .prepare(
         `SELECT ${COLUMNS} FROM verdicts v
          WHERE v.pull_request_id = ?1 AND v.id = (
-           SELECT w.id FROM verdicts w WHERE w.pull_request_id = v.pull_request_id AND w.role = v.role
-           ORDER BY w.created_at DESC, w.id DESC LIMIT 1)
+           SELECT ${verdictInForceSql('p', 'v.role')} FROM pull_requests p WHERE p.id = v.pull_request_id)
          ORDER BY v.role`,
       )
       .bind(pullRequestId)
@@ -306,18 +313,15 @@ export class VerdictsRepo {
 
   /**
    * The team graph's pull requests (#1153): every open one and those merged or closed since `since`, each with the
-   * newest verdict of each role (`latestPerRole`'s choice over `verdicts_latest`), in one read for the project, never
-   * one per pull request. Enums and instants only: no body, runner or key.
+   * verdict of each role in force (`inForcePerRole`'s choice), in one read for the project, never one per pull request. Enums and instants only: no body, runner or key.
    */
-  async latestPerRoleOfProject(slug: string, since: string): Promise<GraphPullRequestRecord[]> {
+  async inForcePerRoleOfProject(slug: string, since: string): Promise<GraphPullRequestRecord[]> {
     const { results } = await this.db
       .prepare(
         `SELECT p.id, p.state, p.ci_state, v.role, v.verdict, v.created_at,
-           v.head_sha = p.head_sha AND v.base_ref = p.base_ref AS current
+           v.head_sha = p.head_sha AND (v.verdict = 'changes-requested' OR v.base_ref = p.base_ref) AS current
          FROM pull_requests p
-         LEFT JOIN verdicts v ON v.pull_request_id = p.id AND v.id = (
-           SELECT w.id FROM verdicts w WHERE w.pull_request_id = p.id AND w.role = v.role
-           ORDER BY w.created_at DESC, w.id DESC LIMIT 1)
+         LEFT JOIN verdicts v ON v.pull_request_id = p.id AND v.id = ${verdictInForceSql('p', 'v.role')}
          WHERE p.project_slug = ?1
            AND (p.state = 'open' OR (p.state IN ('merged', 'closed') AND p.updated_at >= ?2))
          ORDER BY p.id, v.role`,
@@ -334,7 +338,7 @@ export class VerdictsRepo {
       }>();
     const pulls = new Map<
       number,
-      { state: GraphPullRequestRecord['state']; ciState: SprintCiState; verdicts: LatestVerdictRecord[] }
+      { state: GraphPullRequestRecord['state']; ciState: SprintCiState; verdicts: VerdictInForceRecord[] }
     >();
     for (const row of results) {
       const pull = pulls.get(row.id) ?? { state: row.state, ciState: row.ci_state, verdicts: [] };

@@ -295,26 +295,14 @@ export function markdownSectionOf(markdown: string, heading: string): string | n
 }
 
 /**
- * `markdown` without every section `markdownSectionOf` would take for `heading`, its heading line included. The rest
- * is as written, HTML comments too: text a reader of the page would not see stays visible to one of the source. Reads
- * at most `MARKDOWN_MAX_LENGTH` characters.
+ * `markdown` without the one section `markdownSectionOf` takes for `heading`, its heading line included. A second section
+ * of that name stays, and the rest is as written, HTML comments too: what the first reader is not shown stays visible to
+ * this one. Reads at most `MARKDOWN_MAX_LENGTH` characters.
  */
 export function withoutMarkdownSection(markdown: string, heading: string): string {
   const wanted = headingKeyOf(heading);
   const lines = markdownLinesOf(markdown);
-  const kept: string[] = [];
-  let index = 0;
-  while (index < lines.length) {
-    const line = lines[index];
-    if (line === undefined) {
-      break;
-    }
-    if (isSectionHeading(line, wanted)) {
-      index = sectionEndOf(lines, index);
-    } else {
-      kept.push(line.raw);
-      index += 1;
-    }
-  }
-  return kept.join('\n');
+  const start = lines.findIndex((line) => isSectionHeading(line, wanted));
+  const kept = start === -1 ? lines : [...lines.slice(0, start), ...lines.slice(sectionEndOf(lines, start))];
+  return kept.map((line) => line.raw).join('\n');
 }
