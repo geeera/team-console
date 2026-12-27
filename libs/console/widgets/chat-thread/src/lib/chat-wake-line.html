@@ -59,7 +59,7 @@
   >
   }
   <ng-container [ngTemplateOutlet]="refused" />
-  @if (canResume()) {
+  @if (canStartWork()) {
   <button tc-button size="sm" type="button" data-testid="chat-resume" (click)="resumeRequest.emit()">
     {{ 'commands.banner.resume' | transloco }}
   </button>
@@ -88,7 +88,7 @@
 <div class="wake__line wake__line--paused m-swap" data-testid="chat-launch-refused">
   <ng-container [ngTemplateOutlet]="refused" />
   <span>{{ 'chat.refusal.after' | transloco }}</span>
-  @if (canManage()) {
+  @if (canStartWork()) {
   <button tc-button size="sm" type="button" data-testid="chat-refusal-retry" (click)="retry.emit()">
     {{ 'chat.refusal.retry' | transloco }}
   </button>

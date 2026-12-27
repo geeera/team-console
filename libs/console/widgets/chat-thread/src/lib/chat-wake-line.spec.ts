@@ -421,8 +421,17 @@ describe('ChatWakeLine’s paused lines', () => {
       },
     );
 
-    it('offers a member no new start', () => {
-      expect(refused('repository-changed', false).querySelector('button')).toBeNull();
+    it('offers no new start to a member, nor while all work is stopped (#1559)', () => {
+      const again = '[data-testid="chat-refusal-retry"]';
+      expect(refused('repository-changed', false).querySelector(again)).toBeNull();
+      TestBed.resetTestingModule();
+      const stopped = render(
+        { wake: 'failed', failure: 'repository-changed', accountStopped: true },
+        'none',
+        true,
+      );
+      expect(text(stopped)).toContain('Ваше сообщение сохранено.');
+      expect(stopped.querySelector(again)).toBeNull();
     });
 
     it.each(['mac', 'linux'] as const)(

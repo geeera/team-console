@@ -211,7 +211,10 @@ export class ChatWakeLine {
       ? { code: reason, copy: chatRefusalCopyOf(reason), platform: from?.refusedOn ?? null }
       : null;
   });
-  protected readonly canResume = computed(() => this.canManage() && this.status()?.accountStopped !== true);
+  /** Nothing starts while all of the account's work is stopped, so no button promises it. */
+  protected readonly canStartWork = computed(
+    () => this.canManage() && this.status()?.accountStopped !== true,
+  );
   protected readonly turn = computed<ChatTurnLine | null>(() => {
     const view = this.view();
     return view === 'queued' || view === 'typing' ? view : null;
