@@ -201,7 +201,7 @@ export class ChatThread {
       const replyOnItsWay =
         status?.wake === 'idle' &&
         status.latestMessageId !== null &&
-        status.latestMessageId !== newest &&
+        status.latestMessageId > (newest ?? '') &&
         held?.wake === 'running';
       return replyOnItsWay ? held : status;
     },
@@ -280,7 +280,7 @@ export class ChatThread {
     });
 
     effect(() => {
-      const status = this.store.wake();
+      const status = this.shownWake();
       untracked(() => this.turnClock.update((clock) => nextChatTurnClock(clock, status, Date.now())));
     });
 
@@ -299,7 +299,10 @@ export class ChatThread {
       const phase = this.turnPhase();
       // The status is read apart from the rows: the phase counts as on screen once both are.
       const shown = this.store.status() === 'ready' && this.store.wake() !== null;
-      const refusal = this.store.wakeFailureFrom() === 'wake' ? this.store.wakeFailure() : null;
+      const failure = this.store.wakeFailureFrom() === 'wake' ? this.store.wakeFailure() : null;
+      // Only what the line shows as a refusal: «nothing to wake» or a PM switched off is no failure of the turn.
+      const refusal =
+        chatWakeViewOf(this.shownWake(), failure, this.store.isWaking()) === 'wake-failed' ? failure : null;
       untracked(() => this.tellPhase(phase, shown, refusal));
     });
 

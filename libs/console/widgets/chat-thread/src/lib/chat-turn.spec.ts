@@ -151,6 +151,15 @@ describe('narrateChatTurn (#1644)', () => {
     return out;
   }
 
+  it('stays quiet when the job is still running a read after its answer, and tells the turn that follows', () => {
+    expect(said(['queued', 'working', 'answered', 'working', 'working', 'none'])).toEqual(['working']);
+    expect(said(['queued', 'working', 'answered', 'working', 'queued', 'working'])).toEqual([
+      'working',
+      'queued',
+      'working',
+    ]);
+  });
+
   it('says nothing of the phase the thread opens in', () => {
     expect(said(['working'])).toEqual([]);
   });

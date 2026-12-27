@@ -115,7 +115,8 @@ export const CHAT_TURN_UNTOLD: ChatTurnNarration = { told: null, last: null };
  * The next narration for `phase`, and what to say, if anything. `phase` is `null` when nothing is known of the turn
  * (a status read that did not answer): nothing is said and nothing forgotten. The phase the thread opens in is on
  * screen already. A send on its way is said, but does not replace the phase told, so working → sending → working says
- * «working» once. Queued right after the owner's own send is not said again: the composer has just said «sent».
+ * «working» once. The phase seen last is never said again: a job still running a read after its answer is no new turn.
+ * Queued right after the owner's own send is not said again: the composer has just said «sent».
  */
 export function narrateChatTurn(
   narration: ChatTurnNarration,
@@ -131,7 +132,12 @@ export function narrateChatTurn(
   if (phase === 'sending') {
     return { next: { ...narration, last: phase }, say: last === 'sending' ? null : 'sending' };
   }
-  if (phase === 'none' || phase === narration.told || (last === 'sending' && phase === 'queued')) {
+  if (
+    phase === 'none' ||
+    phase === last ||
+    phase === narration.told ||
+    (last === 'sending' && phase === 'queued')
+  ) {
     return { next: { told: phase, last: phase }, say: null };
   }
   return { next: { told: phase, last: phase }, say: phase };

@@ -516,10 +516,24 @@ describe('ChatThread', () => {
       store.wake.set(chatStatusFixture({ latestMessageId: REPLY }));
       await settle();
       expect(line()).toBe('typing');
+      // The held line keeps its seconds too, so it does not get shorter before the answer.
+      expect(root.querySelector('[data-testid="chat-elapsed"]')).not.toBeNull();
       store.messages.update((held) => [...held, pmMessageFixture({ id: REPLY, body: 'All on track.' })]);
       await settle();
       expect(line()).toBe('none');
       expect(root.querySelector(`[data-message-id="${REPLY}"]`)).not.toBeNull();
+    });
+
+    it('does not hold the working line when the thread is already past the message the status names', async () => {
+      const { root, store, settle } = await opened({
+        wake: 'running',
+        pending: 1,
+        job: { id: CHAT_FIXTURE_IDS.job, state: 'running' },
+      });
+      store.messages.update((held) => [...held, ownerMessageFixture({ id: REPLY })]);
+      store.wake.set(chatStatusFixture({ latestMessageId: CHAT_FIXTURE_IDS.second }));
+      await settle();
+      expect(root.querySelector('tc-chat-wake')?.getAttribute('data-wake')).toBe('none');
     });
 
     it('counts a reader scrolled up by less than the composer band as away: a reply moves nothing', async () => {
@@ -684,6 +698,33 @@ describe('ChatThread', () => {
       expect(scrollTo).toHaveBeenCalledOnce();
       expect(view.root.querySelector('[data-testid="chat-new-reply"]')).toBeNull();
       expect(view.root.querySelector('.thread__composer')).toBeNull();
+    });
+
+    it('leaves «PM ответил» as the last word while the job that answered is still running', async () => {
+      const { store, settle, announced } = await opened({
+        wake: 'running',
+        pending: 1,
+        job: { id: CHAT_FIXTURE_IDS.job, state: 'running' },
+      });
+      store.messages.update((held) => [...held, pmMessageFixture({ id: REPLY, body: 'All on track.' })]);
+      await settle();
+      store.wake.set({ ...RUNNING(), latestMessageId: REPLY });
+      await settle();
+      expect(announced()).toBe('PM ответил.');
+    });
+
+    it('says no failure for a Retry with nothing left to wake', async () => {
+      const { store, settle, announced } = await opened({ wake: 'failed', pending: 1 });
+      const retry = store.wakePm();
+      http
+        .expectOne(chatWakeUrl(SLUG))
+        .flush(
+          { type: `${PROBLEM_TYPE_PREFIX}chat-nothing-pending`, title: 'Nothing pending', status: 409 },
+          { status: 409, statusText: 'Conflict' },
+        );
+      await retry;
+      await settle();
+      expect(announced()).toBe('');
     });
 
     it('tells the next turn after an answer, though the last one also worked', async () => {
