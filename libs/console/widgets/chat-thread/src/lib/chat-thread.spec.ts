@@ -440,6 +440,44 @@ describe('ChatThread', () => {
       expect(thread.turnClock()).toEqual({ jobId: null, runningSince: null, sawStart: true });
     });
 
+    it('notes every reply of one read, one followed by the owner’s row too; «Новый ответ» leads to the first', async () => {
+      const { root, store, settle, scrollUp, announced } = await opened();
+      scrollUp();
+      const second = '01M6YSNJ00000000000000C006';
+      const owners = '01M6YSNJ00000000000000C007';
+      store.wake.set(chatStatusFixture({ latestMessageId: owners }));
+      store.messages.update((held) => [
+        ...held,
+        pmMessageFixture({ id: REPLY, body: 'First part.' }),
+        pmMessageFixture({ id: second, body: 'Second part.' }),
+        ownerMessageFixture({ id: owners, body: 'Thanks, one more question.' }),
+      ]);
+      await settle();
+      expect(announced()).toBe('PM ответил. Кнопка «Новый ответ» внизу ведёт к ответу.');
+      const first = rowOf(root, REPLY) as HTMLElement;
+      const top = vi
+        .spyOn(first, 'getBoundingClientRect')
+        .mockReturnValue(DOMRect.fromRect({ x: 0, y: 1500, width: 600, height: 100 }));
+      root.querySelector<HTMLButtonElement>('[data-testid="chat-new-reply"]')?.click();
+      await settle();
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 1500 });
+      top.mockRestore();
+    });
+
+    it('lets every reply of one read rise under a reader at the end', async () => {
+      const { root, store, settle } = await opened();
+      const second = '01M6YSNJ00000000000000C006';
+      store.messages.update((held) => [
+        ...held,
+        pmMessageFixture({ id: REPLY, body: 'First part.' }),
+        pmMessageFixture({ id: second, body: 'Second part.' }),
+        ownerMessageFixture({ id: '01M6YSNJ00000000000000C007', body: 'Thanks.' }),
+      ]);
+      await settle();
+      expect(rowOf(root, REPLY)?.classList).toContain('m-rise');
+      expect(rowOf(root, second)?.classList).toContain('m-rise');
+    });
+
     it('keeps the working line until the reply is in, so the line gives way to the answer in one change', async () => {
       const { root, store, settle } = await opened({
         wake: 'running',

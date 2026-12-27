@@ -241,8 +241,8 @@ export class ChatThread {
   /** The newest row before a change, so a reply or a send scrolls the thread only when the reader was at its end. */
   private wasAtEnd = true;
   private newestKey: string | null = null;
-  /** The newest PM reply this view has accounted for: a different one at the end is a reply that just arrived. */
-  private newestReplyId: string | null = null;
+  /** The newest row this view has accounted for: any PM reply after it is one that just arrived. */
+  private newestSeenId: string | null = null;
   /** The turn's phase last told; `null` until the thread is on screen, so opening it says nothing. */
   private narration: ChatTurnNarration = CHAT_TURN_UNTOLD;
   /** The refused wake last said: a Retry refused again is news even when the line already said a failure. */
@@ -257,7 +257,7 @@ export class ChatThread {
         this.scrolledFor = null;
         this.anchor = null;
         this.newestKey = null;
-        this.newestReplyId = null;
+        this.newestSeenId = null;
         this.narration = CHAT_TURN_UNTOLD;
         this.toldRefusal = null;
         this.announcement.set(null);
@@ -615,25 +615,26 @@ export class ChatThread {
    * are never news.
    */
   private noteArrivedReply(messages: readonly Pick<ChatMessageView, 'id' | 'authorKind'>[]): void {
-    const newest = messages.at(-1);
-    const replyId = newest?.authorKind === 'pm' ? newest.id : null;
-    if (this.scrolledFor !== this.slug() || replyId === null || replyId === this.newestReplyId) {
-      if (this.scrolledFor !== this.slug()) {
-        this.newestReplyId = replyId;
-      }
+    const seen = this.newestSeenId;
+    this.newestSeenId = messages.at(-1)?.id ?? seen;
+    if (this.scrolledFor !== this.slug()) {
       return;
     }
-    this.newestReplyId = replyId;
+    // Ids ascend: everything after the newest row accounted for is new, an owner's row after a reply included.
+    const replies = messages.filter((message) => message.id > (seen ?? '') && message.authorKind === 'pm');
+    const first = replies[0];
+    if (first === undefined) {
+      return;
+    }
+    this.narration = closeChatTurn(this.narration);
     if (this.wasAtEnd) {
-      this.risingIds.update((ids) => new Set(ids).add(replyId));
-      this.narration = closeChatTurn(this.narration);
+      this.risingIds.update((ids) => new Set([...ids, ...replies.map((reply) => reply.id)]));
       this.announce('answered');
       return;
     }
     if (this.newReplyId() === null) {
-      this.newReplyId.set(replyId);
+      this.newReplyId.set(first.id);
     }
-    this.narration = closeChatTurn(this.narration);
     this.announce('new-reply');
   }
 
