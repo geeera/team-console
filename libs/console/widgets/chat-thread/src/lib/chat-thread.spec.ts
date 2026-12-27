@@ -186,6 +186,23 @@ describe('ChatThread', () => {
       expect(observer?.disconnected).toBe(true);
     });
 
+    it('keeps a reader at the end there when the turn’s line comes or grows under the rows after the opening', async () => {
+      const { scrollTo, root } = await opened();
+      const tail = root.querySelector('tc-chat-wake')?.parentElement;
+      const observer = FakeResizeObserver.instances.find((candidate) =>
+        candidate.observed.includes(tail as Element),
+      );
+      observer?.resize(20);
+      observer?.resize(116);
+      expect(scrollTo).toHaveBeenCalledTimes(2);
+
+      vi.spyOn(root.querySelector('.thread__end') as HTMLElement, 'getBoundingClientRect').mockReturnValue(
+        DOMRect.fromRect({ x: 0, y: window.innerHeight + 2000, width: 1, height: 1 }),
+      );
+      observer?.resize(200);
+      expect(scrollTo).toHaveBeenCalledTimes(2);
+    });
+
     it('leaves a reader who scrolled up where they are', async () => {
       const { observer, scrollTo, root } = await opened();
       const end = root.querySelector<HTMLElement>('.thread__end');
@@ -562,6 +579,7 @@ describe('ChatThread', () => {
         candidate.observed.includes(box as Element),
       );
       observer?.resize(120);
+      scrollTo.mockClear();
       // At the end above the old 120 px band; the band has just grown to 260 and covers the end.
       placeEnd(root, 260, 125);
       observer?.resize(260);

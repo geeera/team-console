@@ -56,6 +56,12 @@ interface LoadedNotices {
   readonly badgeTextOf: (count: number, format: (n: number) => string) => string;
 }
 
+/**
+ * Screens that decide themselves where they open, so no place is kept for them: the chat opens at its end or at the
+ * first line of a long reply (#1643), and a place put back after that would hide the newest message (#1555).
+ */
+const SELF_PLACED_SCREENS: ReadonlySet<string> = new Set(['chat']);
+
 /** The shell's row of «Остановить всё» (#1559): the control, or since when the work is stopped. */
 export interface ShellStop {
   readonly entry: Exclude<AccountStopEntry, null>;
@@ -347,6 +353,7 @@ export class AppShell {
       // sheet is open they are the lock pinning the page.
       if (
         location !== null &&
+        !SELF_PLACED_SCREENS.has(scrollKeyOf(location.path)) &&
         this.scrollRestore?.isPending() !== true &&
         !isPageScrollLocked(this.document)
       ) {
@@ -361,7 +368,8 @@ export class AppShell {
     if (location !== null && this.projects.isActive(location.slug)) {
       this.state.setActiveSlug(location.slug);
       this.state.setLastPath(location.slug, location.path);
-      top = this.state.scrollOf(location.slug, scrollKeyOf(location.path));
+      const screen = scrollKeyOf(location.path);
+      top = SELF_PLACED_SCREENS.has(screen) ? 0 : this.state.scrollOf(location.slug, screen);
     }
     this.scrollRestore?.cancel();
     // A screen opened with a fragment (a tapped notification's `#n`, #36) brings its own target into view;

@@ -184,6 +184,22 @@ test.describe('with a file store', () => {
     await page.reload();
     await expect(sent.getByTestId('attachment-tile')).toHaveCount(3);
     await expect.poll(isEndClear).toBe(true);
+
+    // The turn's line comes under the rows after the chat has opened at its end: the end stays in view all the same.
+    let release = (): void => undefined;
+    const late = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/chat/status', async (route) => {
+      await late;
+      await route.continue();
+    });
+    await page.reload();
+    await expect(sent.getByTestId('attachment-tile')).toHaveCount(3);
+    await expect.poll(isEndClear).toBe(true);
+    const line = page.locator('tc-chat-wake');
+    const before = (await line.boundingBox())?.height ?? 0;
+    release();
+    await expect.poll(async () => (await line.boundingBox())?.height ?? 0).toBeGreaterThan(before);
+    await expect.poll(isEndClear).toBe(true);
   });
 
   test('sends files alone as a comment, turns through them, and lets the owner delete one', async ({

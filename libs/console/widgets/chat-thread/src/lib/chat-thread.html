@@ -87,20 +87,22 @@
       </li>
       }
     </ol>
-    <tc-chat-wake
-      [status]="shownWake()"
-      [wakeFailure]="store.wakeFailure()"
-      [isWaking]="store.isWaking()"
-      [name]="name()"
-      [pause]="pause()"
-      [resumeHint]="resumeHint()"
-      [clock]="turnClock()"
-      (retry)="store.wakePm()"
-    />
-    @if (store.wake()?.pluginUpdate && showsComposer()) {
-    <!-- #1553: the runner held the PM's actions back for an old plugin; the cure is the owner's update. -->
-    <p class="thread__notice" data-testid="chat-plugin-update">{{ 'chat.pluginUpdate' | transloco }}</p>
-    }
+    <div #tail>
+      <tc-chat-wake
+        [status]="shownWake()"
+        [wakeFailure]="store.wakeFailure()"
+        [isWaking]="store.isWaking()"
+        [name]="name()"
+        [pause]="pause()"
+        [resumeHint]="resumeHint()"
+        [clock]="turnClock()"
+        (retry)="store.wakePm()"
+      />
+      @if (store.wake()?.pluginUpdate && showsComposer()) {
+      <!-- #1553: the runner held the PM's actions back for an old plugin; the cure is the owner's update. -->
+      <p class="thread__notice" data-testid="chat-plugin-update">{{ 'chat.pluginUpdate' | transloco }}</p>
+      }
+    </div>
     <div #end class="thread__end" aria-hidden="true"></div>
     }
   </div>
