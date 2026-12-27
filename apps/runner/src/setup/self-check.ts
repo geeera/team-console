@@ -414,10 +414,10 @@ async function isolationLines(
   const scheduled = await host.exec(SUDO, ['-n', '-u', JOB_USER, '--', jobExecOf(prefix), 'scheduled']);
   lines.push(
     scheduled.code === 0 && scheduled.stdout.trim() === ''
-      ? ok('scheduled work', `${JOB_USER} may use neither crontab nor at`)
+      ? ok('scheduled work', `${JOB_USER} may use neither crontab nor at and left no at job`)
       : fail(
           'scheduled work',
-          `${JOB_USER} may still schedule work, so no job starts: run setup --only install`,
+          `${JOB_USER} may still schedule work or left some, so no job starts: run setup --only install`,
         ),
   );
 

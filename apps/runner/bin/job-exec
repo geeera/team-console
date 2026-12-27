@@ -4,7 +4,8 @@
 # Root-owned and read-only next to the bundle, so neither the runner nor a job can change what it runs.
 #   run    the launch spec arrives as JSON on stdin and runs with exactly its env (the bundle's `job-exec`)
 #   reap   SIGKILL every process of this user (C3 cross-job row (c)); exec'd, so it never kills this script
-#   scheduled  print each of crontab and at that this user may still use: work left there outlives a reap
+#   scheduled  print each of crontab and at that this user may still use, and at-jobs when some of its wait: work
+#          left there outlives a reap
 #   sweep  delete this user's files left in the shared temp directories and print each path (C3 row (d))
 set -eu
 # Group-readable so the runner (a member of the job group) can judge the clone; never readable by others.
@@ -32,7 +33,12 @@ case "${1:-}" in
         *'not allowed to use this program'* | *'not have permission to use'*) ;;
         *) echo "$tool" ;;
       esac
-    done ;;
+    done
+    # A bar does not end what was there before it. macOS lets any user list this folder; crontabs only root.
+    if [ -d /usr/lib/cron/jobs ]; then
+      waiting=$(/usr/bin/find /usr/lib/cron/jobs/ -mindepth 1 -user "$uid")
+      [ -z "$waiting" ] || echo at-jobs
+    fi ;;
   sweep)
     # This user's Darwin per-user temp and cache dirs under /var/folders persist across jobs too (#600). They are
     # confstr values, so getconf fails on Linux and the loop skips them there. `set --` drops any extra argument, so

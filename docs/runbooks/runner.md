@@ -200,8 +200,9 @@ What `--yes` does. It writes only these paths (decision 11, threat model C11):
   and the runner refuses to start a job when this file is not root-owned or has changed.
 - It adds `_tcjob` to `/usr/lib/cron/cron.deny` and `at.deny`, so that a job cannot leave work for later with `crontab`
   or `at` (#1567); every other line stays. If `_tcjob` already has a crontab or an `at` job, the installer ends with an
-  error that names it and removes nothing. The runner asks both tools as `_tcjob` before every claim and starts no job
-  unless both refuse; a macOS update that puts the lists back is repaired by `install --yes`.
+  error that names it and removes nothing; it also ends with one when a tool still accepts `_tcjob` (an allow list, or a
+  deny list that is missing). The runner asks both tools as `_tcjob` before every claim and starts no job unless both
+  refuse and no `at` job of `_tcjob` waits. A macOS update that puts the lists back is repaired by `install --yes`.
 - It writes `/etc/sudoers.d/team-console-runner` as `0440`, checked with `visudo -c` first. It holds one rule:
   `_tcrunner ALL=(_tcjob) NOPASSWD: <prefix>/bin/job-exec`.
 - It writes `/Library/LaunchDaemons/com.team-console.runner.plist`, which runs `run --loop` as `_tcrunner` with

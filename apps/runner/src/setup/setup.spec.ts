@@ -499,7 +499,7 @@ describe('setup (#634 PR 2)', () => {
     check.scheduled = 'crontab\n';
     await expect(run(check, { only: ['check'] })).resolves.toBe(false);
     expect(check.rootOut).toContain(
-      'FAIL scheduled work: _tcjob may still schedule work, so no job starts: run setup --only install',
+      'FAIL scheduled work: _tcjob may still schedule work or left some, so no job starts: run setup --only install',
     );
   });
 

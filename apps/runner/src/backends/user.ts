@@ -148,10 +148,10 @@ export class UserBackend implements IsolationBackend {
     if (code !== 0) {
       throw new BackendError(`sudo -u ${JOB_USER} job-exec scheduled exited ${String(code)}`);
     }
-    const tools = stdout.split('\n').filter((line) => line !== '');
-    if (tools.length > 0) {
+    const found = stdout.split('\n').filter((line) => line !== '');
+    if (found.length > 0) {
       throw new BackendError(
-        `${JOB_USER} may use ${tools.join(' and ')}; no job starts (run "team-console-runner install --backend user --yes", which bars it)`,
+        `${JOB_USER} may schedule work or left some (${found.join(', ')}); no job starts (run "team-console-runner install --backend user --yes")`,
       );
     }
   }

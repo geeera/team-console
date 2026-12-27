@@ -342,8 +342,9 @@ export async function assertRootOwnedPrefix(host: InstallHost, prefix: string): 
 /**
  * The deny lists do not stop work that was scheduled before the job user was named in them (#1567), so what is there is
  * looked for and never removed here. The crontab's file is read directly: `crontab -u` may refuse a barred user's.
+ * Then the tools themselves are asked as the job user, since an allow list or a missing deny list changes what counts.
  */
-async function assertNothingScheduled(host: InstallHost): Promise<void> {
+async function assertNothingScheduled(host: InstallHost, prefix: string): Promise<void> {
   const tab = `${CRON_DIR}/tabs/${JOB_USER}`;
   if ((await host.stat(tab)) !== null) {
     throw new InstallError(`${JOB_USER} has a crontab (${tab}): look at it, remove it, run install again`);
@@ -357,6 +358,20 @@ async function assertNothingScheduled(host: InstallHost): Promise<void> {
       `${JOB_USER} has at jobs in ${CRON_DIR}/jobs: look at them, remove them, run install again`,
     );
   }
+  const barred = await host.exec('/usr/bin/sudo', [
+    '-n',
+    '-u',
+    JOB_USER,
+    '--',
+    jobExecOf(prefix),
+    'scheduled',
+  ]);
+  if (barred.code !== 0 || barred.stdout.trim() !== '') {
+    throw new InstallError(
+      `${JOB_USER} may still schedule work (${barred.stdout.trim().replaceAll('\n', ', ') || 'no answer'}), so no job would start: ` +
+        `check cron.allow, cron.deny, at.allow and at.deny in ${CRON_DIR}`,
+    );
+  }
 }
 
 /** The deny lists with the job user added. One that is absent is left so: creating it would change who else may. */
@@ -364,8 +379,13 @@ async function denyListSteps(host: InstallHost): Promise<InstallStep[]> {
   const steps: InstallStep[] = [];
   for (const path of DENY_LISTS) {
     const listed = await host.read(path);
-    if (listed !== null && !listed.split('\n').includes(JOB_USER)) {
-      const content = `${listed}${listed === '' || listed.endsWith('\n') ? '' : '\n'}${JOB_USER}\n`;
+    if (listed === null) {
+      continue;
+    }
+    // `at` reads a name only when a line break follows it, the last one included.
+    const lines = listed === '' || listed.endsWith('\n') ? listed : `${listed}\n`;
+    const content = lines.split('\n').includes(JOB_USER) ? lines : `${lines}${JOB_USER}\n`;
+    if (content !== listed) {
       steps.push({ kind: 'write', path, mode: 0o644, owner: ROOT_OWNER, content });
     }
   }
@@ -635,7 +655,7 @@ export async function runInstall(
   }
   if (options.apply && options.backend === 'user') {
     // After the lists are in place, so nothing can be added behind the look.
-    await assertNothingScheduled(host);
+    await assertNothingScheduled(host, options.prefix);
   }
   if (display.showNext) {
     out('Then, by hand:');

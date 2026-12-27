@@ -32,6 +32,7 @@ const SETTINGS = '/Library/Application Support/ClaudeCode/managed-settings.json'
 const CRON_DENY = '/usr/lib/cron/cron.deny';
 const AT_DENY = '/usr/lib/cron/at.deny';
 const AT_JOBS_OF_JOB_USER = '/usr/bin/find /usr/lib/cron/jobs/ -user _tcjob';
+const SCHEDULED = `/usr/bin/sudo -n -u _tcjob -- ${PREFIX}/bin/job-exec scheduled`;
 const ROOT_DIR: PathFacts = { uid: 0, mode: 0o755, kind: 'directory' };
 const ROOT_FILE: PathFacts = { uid: 0, mode: 0o555, kind: 'file' };
 const IMAGE = `ghcr.io/geeera/team-console-runner:0.1.0@sha256:${'b'.repeat(64)}`;
@@ -86,6 +87,7 @@ function fakeHost(
       stdout: overrides.groups ?? 'wheel 0\nstaff 20\nbar 401\n',
     },
     [AT_JOBS_OF_JOB_USER]: { code: 0, stdout: '' },
+    [SCHEDULED]: { code: 0, stdout: '' },
     ...overrides.exec,
   };
   // As macOS ships them.
@@ -309,10 +311,14 @@ describe('install --backend user (macOS)', () => {
   it('adds the job user to a list without a final line break, on a line of its own', async () => {
     const { steps } = await planInstall(
       userOptions(),
-      fakeHost({ files: { [CRON_DENY]: 'Guest\n_tcjobs', [AT_DENY]: '_tcjob' } }),
+      fakeHost({ files: { [CRON_DENY]: 'Guest\n_tcjobs', [AT_DENY]: 'x\n_tcjob' } }),
     );
     const lists = steps.filter((step) => step.kind === 'write' && step.path.startsWith('/usr/lib/cron/'));
-    expect(lists).toMatchObject([{ path: CRON_DENY, content: 'Guest\n_tcjobs\n_tcjob\n' }]);
+    expect(lists).toMatchObject([
+      { path: CRON_DENY, content: 'Guest\n_tcjobs\n_tcjob\n' },
+      // `at` needs the line break; the name is there once.
+      { path: AT_DENY, content: 'x\n_tcjob\n' },
+    ]);
   });
 
   it('creates no deny list where there is none: that would change who else may schedule work', async () => {
@@ -336,6 +342,16 @@ describe('install --backend user (macOS)', () => {
       'an answer it cannot get',
       { exec: { [AT_JOBS_OF_JOB_USER]: { code: 1, stdout: '' } } },
       /could not look for at jobs/,
+    ],
+    [
+      'a bar that does not hold (an allow list names the user)',
+      { exec: { [SCHEDULED]: { code: 0, stdout: 'crontab\nat\n' } } },
+      /may still schedule work \(crontab, at\).*cron\.allow/,
+    ],
+    [
+      'a job-exec that gives no answer',
+      { exec: { [SCHEDULED]: { code: 2, stdout: '' } } },
+      /may still schedule work \(no answer\)/,
     ],
   ])(
     'ends with an error on %s of the job user, after the lists are written',

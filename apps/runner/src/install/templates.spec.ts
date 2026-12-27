@@ -129,7 +129,12 @@ describe('job-exec scheduled', () => {
   };
   const scheduled = (): string => {
     const script = join(dir, 'job-exec');
-    writeFileSync(script, read('bin/job-exec').replaceAll('/usr/bin/$tool', `${dir}/$tool`));
+    writeFileSync(
+      script,
+      read('bin/job-exec')
+        .replaceAll('/usr/bin/$tool', `${dir}/$tool`)
+        .replaceAll('/usr/lib/cron/jobs', `${dir}/jobs`),
+    );
     return execFileSync('/bin/sh', [script, 'scheduled'], { encoding: 'utf8' });
   };
 
@@ -155,12 +160,19 @@ describe('job-exec scheduled', () => {
     expect(scheduled()).toBe(expected);
   });
 
+  it('names at jobs of this user that were there before the bar', () => {
+    mkdirSync(join(dir, 'jobs'));
+    expect(scheduled()).toBe('');
+    writeFileSync(join(dir, 'jobs', 'a0001'), '');
+    expect(scheduled()).toBe('at-jobs\n');
+  });
+
   it('asks nothing of a tool the host does not have', () => {
     expect(scheduled()).toBe('');
   });
 
   // The real tools and lists, on CI's throwaway Mac only: it writes to /usr/lib/cron as root.
-  it.runIf(process.platform === 'darwin' && process.env['CI'] === 'true')(
+  it.runIf(process.platform === 'darwin' && process.env['RUNNER_ENVIRONMENT'] === 'github-hosted')(
     'reads the refusal of the real crontab and at once the user is in the deny lists',
     () => {
       const ask = (): string =>

@@ -194,8 +194,9 @@ describe('user backend', () => {
 
   // #1567: a kill does not reach work that cron or at starts later.
   it.each([
-    ['crontab\n', /_tcjob may use crontab; no job starts/],
-    ['crontab\nat\n', /_tcjob may use crontab and at; no job starts/],
+    ['crontab\n', /may schedule work or left some \(crontab\); no job starts/],
+    ['at-jobs\n', /\(at-jobs\); no job starts/],
+    ['crontab\nat\n', /may schedule work or left some \(crontab, at\); no job starts/],
   ])('refuses to start a job while _tcjob may schedule work (%j)', async (stdout, message) => {
     answer(SUDO('scheduled'), { code: 0, stdout });
     await expect(backend().preflight()).rejects.toThrow(message);
