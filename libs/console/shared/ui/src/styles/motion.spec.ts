@@ -91,8 +91,19 @@ describe('motion classes (#506, #964)', () => {
     );
   });
 
+  it('.m-rise lifts a message by --motion-rise over --dur-slow; .m-swap cross-fades a value over --dur-fast (#1618)', () => {
+    expect(rule('.m-rise')).toMatch(
+      /animation:\s*m-rise var\(--dur-slow\) var\(--ease-standard\) backwards;/,
+    );
+    expect(keyframes('m-rise')).toMatch(/from \{[^}]*opacity: 0;/);
+    expect(keyframes('m-rise')).toContain('transform: translateY(var(--motion-rise));');
+    expect(rule('.m-swap')).toMatch(
+      /animation:\s*m-fade var\(--dur-fast\) var\(--ease-standard\) backwards;/,
+    );
+  });
+
   it('only transform and opacity move (iPhone budget)', () => {
-    for (const name of ['m-enter', 'm-push', 'm-fade', 'm-leave', 'm-leave-slide']) {
+    for (const name of ['m-enter', 'm-push', 'm-fade', 'm-leave', 'm-leave-slide', 'm-rise']) {
       const properties = [...keyframes(name).matchAll(/([a-z-]+):/g)].map((match) => match[1]);
       expect(properties.filter((property) => property !== 'opacity' && property !== 'transform')).toEqual([]);
     }
@@ -115,6 +126,21 @@ describe('motion classes (#506, #964)', () => {
         new RegExp(
           `:root\\[data-motion='reduce'\\] :is\\(${escapeRegExp(enters)}\\) \\{\\s*animation-duration: var\\(--dur-fade\\);`,
         ),
+      );
+    });
+
+    // #1618: the chat's own moves are instant under reduced motion, not shortened: the words carry every state.
+    it('stops .m-rise and .m-swap outright, by the media query and by data-motion', () => {
+      const medias = [
+        ...motionCss.matchAll(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/g),
+      ].map((match) => match[1] ?? '');
+      expect(
+        medias.some((media) =>
+          /:root:not\(\[data-motion='full'\]\) :is\(\.m-rise, \.m-swap\) \{\s*animation: none;/.test(media),
+        ),
+      ).toBe(true);
+      expect(motionCss).toMatch(
+        /:root\[data-motion='reduce'\] :is\(\.m-rise, \.m-swap\) \{\s*animation: none;/,
       );
     });
   });
