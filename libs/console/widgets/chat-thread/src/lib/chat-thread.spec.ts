@@ -637,21 +637,53 @@ describe('ChatThread', () => {
       field.dispatchEvent(new Event('input'));
       (root.querySelector('[data-testid="chat-send"]') as HTMLButtonElement).click();
       await settle();
-      http
-        .expectOne(CHAT)
-        .flush(
-          {
-            message: ownerMessageFixture({ id: REPLY }),
-            status: chatStatusFixture({ wake: 'queued', pending: 1 }),
-          },
-          { status: 201, statusText: 'Created' },
-        );
+      http.expectOne(CHAT).flush(
+        {
+          message: ownerMessageFixture({ id: REPLY }),
+          status: chatStatusFixture({ wake: 'queued', pending: 1 }),
+        },
+        { status: 201, statusText: 'Created' },
+      );
       await settle();
       expect(announced()).toBe('Сообщение отправляется.');
 
       store.wake.set(chatStatusFixture({ wake: 'queued', pending: 1, runnerAvailability: 'offline' }));
       await settle();
       expect(announced()).toBe('Ответ задерживается. Причина написана под последним сообщением.');
+    });
+
+    it('offers a member without a composer «Новый ответ» too: it shows, takes them there and goes', async () => {
+      const view = await render();
+      view.host.canWrite.set(false);
+      http
+        .expectOne((r) => r.url === CHAT)
+        .flush({
+          messages: [pmMessageFixture(), ownerMessageFixture({ id: CHAT_FIXTURE_IDS.fourth })],
+          nextCursor: null,
+        });
+      http.expectOne(STATUS).flush(chatStatusFixture());
+      await view.settle();
+      const store = view.fixture.debugElement.query(By.directive(ChatThread)).injector.get(ChatStore);
+      expect(view.root.querySelector('.thread__composer')).toBeNull();
+      const end = view.root.querySelector<HTMLElement>('.thread__end') as HTMLElement;
+      vi.spyOn(end, 'getBoundingClientRect').mockReturnValue(
+        DOMRect.fromRect({ x: 0, y: window.innerHeight + 2000, width: 1, height: 1 }),
+      );
+      scrollTo.mockClear();
+      store.wake.set(chatStatusFixture({ latestMessageId: REPLY }));
+      store.messages.update((held) => [...held, pmMessageFixture({ id: REPLY, body: 'All on track.' })]);
+      await view.settle();
+      expect(scrollTo).not.toHaveBeenCalled();
+      const band = view.root.querySelector('.thread__composer');
+      expect(band?.classList).toContain('thread__composer--bare');
+      expect(view.root.querySelector('[data-testid="chat-field"]')).toBeNull();
+      const button = view.root.querySelector<HTMLButtonElement>('[data-testid="chat-new-reply"]');
+      expect(button).not.toBeNull();
+      button?.click();
+      await view.settle();
+      expect(scrollTo).toHaveBeenCalledOnce();
+      expect(view.root.querySelector('[data-testid="chat-new-reply"]')).toBeNull();
+      expect(view.root.querySelector('.thread__composer')).toBeNull();
     });
 
     it('tells the next turn after an answer, though the last one also worked', async () => {
