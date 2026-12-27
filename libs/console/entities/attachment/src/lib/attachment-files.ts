@@ -78,7 +78,11 @@ export class AttachmentFiles {
   protected readonly gone = computed(() => this.files().filter((file) => file.state === 'deleted'));
 
   private readonly grid = viewChild<ElementRef<HTMLElement>>('grid');
-  private readonly columns = signal(typeof ResizeObserver === 'function' ? 1 : DEFAULT_COLUMNS);
+  /**
+   * Two until measured: in two or three columns that draws the grid at its final height from the first render, so a
+   * chat that has just scrolled to its end stays there.
+   */
+  private readonly columns = signal(typeof ResizeObserver === 'function' ? 2 : DEFAULT_COLUMNS);
   protected readonly isFull = signal(false);
   protected readonly shown = computed(() => {
     const media = this.media();

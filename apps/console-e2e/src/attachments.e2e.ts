@@ -148,6 +148,41 @@ test.describe('with a file store', () => {
     await expect(sent.last().getByTestId('chat-command-with-files')).toBeVisible();
   });
 
+  test('shows a refused file in the composer, and keeps the end of the chat in view under many files', async ({
+    page,
+  }) => {
+    await page.goto(`/p/${SLUG}/chat`);
+    const composer = page.locator('tc-send-message');
+    const row = (state: string): Locator =>
+      composer.locator(`[data-testid="attach-row"][data-state="${state}"]`);
+    const photos = await Promise.all(
+      ['navy', 'teal', 'olive'].map((colour) => photoWithPlace(page, `${colour}.jpg`, colour)),
+    );
+    await attach(page, composer, ...photos, notes);
+    await expect(row('ready')).toHaveCount(4);
+    // An empty file is refused; on the phone its row stands past the edge until the list scrolls to it.
+    await attach(page, composer, { ...notes, name: 'empty.txt', buffer: Buffer.alloc(0) });
+    await expect(row('failed')).toBeInViewport({ ratio: 0.9 });
+    await row('failed').getByTestId('attach-remove').click();
+
+    // Long enough that the message with its files does not fit the screen.
+    await composer.getByTestId('chat-field').fill('Line\n'.repeat(20));
+    await composer.getByTestId('chat-send').click();
+    const sent = page.getByTestId('chat-messages').locator('tc-chat-message').last();
+    await expect(sent).toHaveAttribute('data-state', 'sent');
+    await expect(sent.getByTestId('attachment-tile')).toHaveCount(3);
+    const isEndClear = (): Promise<boolean> =>
+      page.evaluate(() => {
+        const end = document.querySelector('.thread__end')?.getBoundingClientRect().bottom;
+        const box = document.querySelector('.thread__composer')?.getBoundingClientRect().top;
+        return end !== undefined && box !== undefined && end <= box;
+      });
+    await expect.poll(isEndClear).toBe(true);
+    await page.reload();
+    await expect(sent.getByTestId('attachment-tile')).toHaveCount(3);
+    await expect.poll(isEndClear).toBe(true);
+  });
+
   test('sends files alone as a comment, turns through them, and lets the owner delete one', async ({
     page,
   }) => {

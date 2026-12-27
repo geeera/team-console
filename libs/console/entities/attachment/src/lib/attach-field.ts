@@ -268,10 +268,13 @@ export class AttachField {
       return;
     }
     const fallback = this.t('attachments.unnamed');
+    const known = this.rows().length;
     const left = this.uploads.add(
       files.map(({ file, name }) => ({ file, name: uploadNameOf(name, fallback) })),
       limits,
     );
+    const added = this.rows().slice(known);
+    this.revealRow(added.find((row) => row.state.kind === 'failed') ?? added.at(-1));
     this.notice.set(left > 0 ? 'too-many' : hasFolder ? 'folder' : null);
     const said = [
       ...(files.length > left ? [this.t('attachments.count', { n: this.count() })] : []),
@@ -288,6 +291,9 @@ export class AttachField {
         ? this.t('attachments.said.ready', { name: row.name })
         : this.t('attachments.said.failed', { name: row.name, reason: this.failureText(row) });
     this.announcements.say(text);
+    if (kind === 'failed') {
+      this.revealRow(row);
+    }
   }
 
   private listenOn(area: HTMLElement): () => void {
@@ -360,6 +366,28 @@ export class AttachField {
     }
   }
 
+  /** The list scrolls by itself, so a new file or a refusal could stand outside it, unseen. Only the list moves. */
+  private revealRow(row: UploadRow | undefined): void {
+    if (row === undefined) {
+      return;
+    }
+    afterNextRender(
+      () => {
+        const index = this.rows().findIndex((entry) => entry.key === row.key);
+        const element = this.host.nativeElement.querySelectorAll('.attach__row')[index];
+        const list = element?.parentElement;
+        if (element === undefined || list === null || list === undefined) {
+          return;
+        }
+        const at = element.getBoundingClientRect();
+        const view = list.getBoundingClientRect();
+        list.scrollLeft += overflowOf(at.left, at.right, view.left, view.right);
+        list.scrollTop += overflowOf(at.top, at.bottom, view.top, view.bottom);
+      },
+      { injector: this.injector },
+    );
+  }
+
   private focusRow(index: number): void {
     if (index < 0) {
       return;
@@ -376,6 +404,11 @@ export class AttachField {
   private t(key: string, params?: Record<string, unknown>): string {
     return this.transloco.translate(key, params);
   }
+}
+
+/** How far to scroll so that `start..end` stands inside `from..to`; its start wins when it is longer than the view. */
+function overflowOf(start: number, end: number, from: number, to: number): number {
+  return start < from ? start - from : Math.min(Math.max(0, end - to), start - from);
 }
 
 function carriesFiles(event: DragEvent): boolean {
