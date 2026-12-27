@@ -385,6 +385,9 @@ export function isReviewTargetDto(value: unknown): value is ReviewTargetDto {
   );
 }
 
+/** The reviews one role gets on one head and base at a run's request while none gives a verdict (#1636): one and two more. */
+export const REVIEW_TRIES_MAX = 3;
+
 /** The answer of `POST …/prs/:number/reviews`: the pull request's head the jobs are bound to, and the jobs. */
 export interface ReviewRequestDto {
   readonly number: number;

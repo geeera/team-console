@@ -95,6 +95,7 @@ import prLinksNotHeld from '../../../fixtures/tracker/pr-links.not-held.json';
 import requestsPending from '../../../fixtures/tracker/requests.pending.json';
 import requestsQueryInvalid from '../../../fixtures/tracker/requests.query-invalid.json';
 import reviewsInvalid from '../../../fixtures/tracker/reviews.invalid.json';
+import reviewsRepeated from '../../../fixtures/tracker/reviews.repeated.json';
 import reviewsRequested from '../../../fixtures/tracker/reviews.requested.json';
 import reviewsRole from '../../../fixtures/tracker/reviews.role.json';
 import verdictsBinding from '../../../fixtures/tracker/verdicts.binding.json';
@@ -108,6 +109,7 @@ import { env } from 'cloudflare:test';
 import {
   ORCHESTRATE_RUN_CHILDREN_MAX,
   OWNER_ACCOUNT_ID,
+  REVIEW_TRIES_MAX,
   TEAM_CONFIG_SCHEMA,
   type ChatSendDto,
   type ClaimResponse,
@@ -118,6 +120,7 @@ import {
   enrolRunner,
   seedClaimedJob,
   seedClaimedRunStep,
+  seedEndedReview,
   sendAsRunner,
 } from '../../testing/runner-kit';
 import {
@@ -193,6 +196,14 @@ type Setup = (project: SeededProject) => Promise<{
 const seedReviewable: Setup = async (project) => {
   await seedPullRequest(project.slug, 57, { headSha: '5'.repeat(40) });
   return { jobId: (await seedClaimedJob(project.slug)).jobId };
+};
+
+const seedReviewsEnded: Setup = async (project) => {
+  const requester = await seedReviewable(project);
+  for (let n = 0; n < REVIEW_TRIES_MAX; n += 1) {
+    await seedEndedReview(project.slug, { number: 57, headSha: '5'.repeat(40), role: 'qa' });
+  }
+  return requester;
 };
 
 const startRun = async (project: SeededProject): Promise<void> => {
@@ -628,6 +639,8 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
   'reviews.requested': [reviewsRequested, seedReviewable],
   'reviews.role': [reviewsRole, seedReviewable],
   'reviews.invalid': [reviewsInvalid, seedReviewable],
+  // #1636: a run is refused a review that ended without a verdict too often.
+  'reviews.repeated': [reviewsRepeated, seedReviewsEnded],
   // #1102: the refusals a review job meets before its signature is judged; the 201 and the refusals that need a real
   // token and key are `verdicts.*.json` replayed by `routes/pr-verdicts.spec.ts`, which signs for real.
   'verdicts.role': [verdictsRole, seedReviewable],

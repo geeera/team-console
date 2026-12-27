@@ -722,15 +722,17 @@ on it and the loser answers like a repeat. `JOB_READ_MODEL_ROUTES` (`auth/tracke
 are the read models a job reads besides the matrix, through the scoped `findProject` (another project 404); every other
 read model refuses a job in `jobScopeMiddleware`.
 Review requests (#612, `pr request-reviews` of `slot-qa`): `POST prs/:number/reviews {roles}` (`routes/pull-requests.ts`)
-is the orchestrator job's alone (matrix row, 403 `review-request-role` to the owner and every other role). The parent is
-the requester's own job, from the identity, never the body: a claimed or running `orchestrator` job of the project, else
+is the orchestrator job's and the owner's (matrix row, 403 `review-request-role` to every other role). A job's request has as
+its parent the requester's own job, from the identity, never the body: a claimed or running `orchestrator` job of the project, else
 403 `review-lineage`. It enqueues one `review` job per role (`qa|reviewer|security`, `REVIEW_JOB_ROLES`) with `parent_job_id`
 and payload `{pr, head_sha, base_ref, role}`, head and base from `pull_requests` (404 `pull-request-not-found`, 409
 `pull-request-not-open`), in one batch (`JobsRepo.enqueueAll`); the dedupe key `slug:review:N:head:role` answers a repeat
 with the live jobs (200). The request carries no text (#1567): a member besides `roles` is 422 `review-request-invalid`. The
 audit row carries ids and enums only. `cancelMovedReviews` (`@worker/orchestration`) cancels a project's live reviews whose
 pull request has another head or base (`review-target-moved`) and wakes the run: call it after every
-`PullRequestsRepo.upsert`; the hooks delivery, both provider syncs and the review request do.
+`PullRequestsRepo.upsert`; the hooks delivery, both provider syncs and the review request do. A run is refused a repeat (#1636):
+409 `review-repeated` naming the roles, nothing enqueued, once the role's verdict on this head and base is recorded
+(`verdictGiven`) or `REVIEW_TRIES_MAX` (3) of its reviews ended without one (`triesUsed`; a cancelled one is no try). The owner's request skips that rule: no parent, `requested_by` `owner`, no page sends it yet.
 Linked items (#627, the merge gate; #628 item 1): `GET prs/:number/items` (`routes/pull-requests.ts`, matrix `READ`)
 answers `PullRequestItemsDto` — the items whose `pr-linked` events name that number (`ItemFilter.pullRequest` in
 `ItemsRepo.list`, over migration 0025's index), closed ones included, as `ItemSummaryDto`s with their labels, paged

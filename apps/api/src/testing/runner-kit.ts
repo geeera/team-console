@@ -9,6 +9,7 @@ import {
   type EnrolmentCodeDto,
   type EnrolmentIntentCreatedDto,
   type EnrolmentIsolation,
+  type ReviewJobRole,
   type RunnerProjectScope,
   type StartEnrolmentInput,
   type StartEnrolmentResponse,
@@ -496,6 +497,44 @@ export async function setProjectAccessSource(
 }
 
 /** The runner's stored allow-list becomes `slugs` (the row only; no cancel batch rides along). */
+let endedReviews = 0;
+
+/** A `review` job that ended by itself without a verdict, as the reviews route would have written it (#1636). */
+export async function seedEndedReview(
+  slug: string,
+  target: {
+    readonly number: number;
+    readonly headSha: string;
+    readonly role: ReviewJobRole;
+    readonly baseRef?: string;
+    readonly state?: 'finished' | 'failed' | 'lost' | 'cancelled';
+  },
+): Promise<void> {
+  endedReviews += 1;
+  const at = '2026-11-12T10:00:00.000Z';
+  await env.DB.prepare(
+    `INSERT INTO jobs (id, account_id, project_slug, kind, role, requested_by, state, dedupe_key, payload, created_at,
+       finished_at)
+     VALUES (?1, ?2, ?3, 'review', ?4, 'orchestrator', ?5, ?6, ?7, ?8, ?8)`,
+  )
+    .bind(
+      `01M6YSNJ0000000000ER${String(endedReviews).padStart(6, '0')}`,
+      OWNER_ACCOUNT_ID,
+      slug,
+      target.role,
+      target.state ?? 'finished',
+      `${slug}:review:${String(target.number)}:${target.headSha}:${target.role}`,
+      JSON.stringify({
+        pr: target.number,
+        head_sha: target.headSha,
+        base_ref: target.baseRef ?? 'dev',
+        role: target.role,
+      }),
+      at,
+    )
+    .run();
+}
+
 export const narrowRunner = (runnerId: string, slugs: readonly string[]) => () =>
   env.DB.prepare(`UPDATE runners SET allowed_projects = ?2 WHERE id = ?1`)
     .bind(runnerId, JSON.stringify(slugs))

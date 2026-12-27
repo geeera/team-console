@@ -351,6 +351,19 @@ describe('POST /api/v1/projects/:slug/prs/:number/verdicts', () => {
       expect(results).toEqual([{ id: first.id, verdict: 'approved', base_ref: 'dev' }]);
     });
 
+    it('answers 409 verdict-given for the stored text under another signature', async () => {
+      const world = await seedReviewWorld();
+      const submission = await signedSubmission(world);
+      expect((await submitVerdict(world, submission)).status).toBe(201);
+      const other = await signedSubmission(world, { key: await generateRoleKey() });
+      const second = await submitVerdict(world, { ...submission, signature: other.signature });
+      expect({ status: second.status, slug: await slugOf(second) }).toEqual({
+        status: 409,
+        slug: 'verdict-given',
+      });
+      expect(await verdictCount(world.project.slug)).toBe(1);
+    });
+
     it('answers a submission sent twice at the same time with one row', async () => {
       const world = await seedReviewWorld();
       const submission = await signedSubmission(world);
