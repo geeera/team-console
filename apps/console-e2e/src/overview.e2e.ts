@@ -4,6 +4,7 @@ import { contextDay } from './support/dates';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { tokenPx } from './support/geometry';
 import { ru } from './support/i18n';
+import { switchLanguage } from './support/language';
 import { apiClient, seed, seedFakeRunLog } from './support/stack';
 import { rewriteJson } from './support/route-body';
 import { controlPxFor, EPSILON_PX, meetsMinTap } from './support/tap-target';
@@ -107,6 +108,28 @@ test.describe('with two active projects', () => {
     await expect(page).toHaveURL(/\/p\/team-console\/board$/);
     await expect(page.getByTestId('stats').or(page.getByTestId('no-sprint'))).toBeVisible();
   });
+
+  // #1649: a card's two-part footer (setup, goal) never cuts either half; short of room they stack, as on the phone.
+  for (const lang of ['ru', 'de'] as const) {
+    test(`the setup and goal halves of a card's footer are whole (${lang})`, async ({ page }) => {
+      if (lang !== 'ru') {
+        await page.goto('/settings');
+        await switchLanguage(page, lang);
+      }
+      await page.goto('/overview');
+      await expect(page.getByTestId('overview-row')).toHaveCount(2);
+      const split = page.locator('.ov-goal--split');
+      await expect(split.first()).toBeVisible();
+      const cut = await split
+        .locator('.ov-goal__text')
+        .evaluateAll((texts) =>
+          texts
+            .filter((text) => text.scrollWidth > text.clientWidth + 1)
+            .map((text) => `«${text.textContent?.trim()}» ${text.clientWidth} of ${text.scrollWidth} px`),
+        );
+      expect(cut, 'footer halves cut').toEqual([]);
+    });
+  }
 
   test('#1423 O2: projects only, one card grid; «Доступны на GitHub: N» opens the Add project sheet', async ({
     page,

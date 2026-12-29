@@ -207,30 +207,26 @@
   transition: background-color var(--dur-fast) var(--ease-standard);
 }
 
-/* Two halves share the row: a hairline between them, each shrinking with an ellipsis so neither hides the other. */
-.ov-goal--split .ov-goal__half:not(:first-child) {
-  border-inline-start: var(--border-w) solid var(--border);
-  padding-inline-start: var(--space-3);
+/*
+ * #1649: two halves share the row while both fit whole (each from its own width, so the wrap follows the text);
+ * short of room (ru in a desktop card, every phone) they stack. The hairline between them is a shadow on the start and top edges of each half: the row clips
+ * the ones on its own edges, so it shows beside a half that shares the line and above one that wrapped.
+ */
+.ov-goal--split {
+  flex-wrap: wrap;
 }
 
-.ov-goal--split .ov-goal__half:not(:last-child) {
-  padding-inline-end: var(--space-3);
+.ov-goal--split .ov-goal__half {
+  flex: 1 1 auto;
+  min-block-size: var(--control-h);
+  box-shadow:
+    calc(var(--border-w) * -1) 0 0 var(--border),
+    0 calc(var(--border-w) * -1) 0 var(--border);
 }
 
-/* #1649: on the phone a card is alone on its row, so the two halves stack and neither is cut («До цели · ни…»). */
 @media (max-width: 519.98px) {
   .ov-goal--split {
     flex-direction: column;
-  }
-
-  .ov-goal--split .ov-goal__half {
-    min-block-size: var(--control-h);
-    padding-inline: var(--space-4);
-  }
-
-  .ov-goal--split .ov-goal__half:not(:first-child) {
-    border-inline-start: 0;
-    border-block-start: var(--border-w) solid var(--border);
   }
 }
 
