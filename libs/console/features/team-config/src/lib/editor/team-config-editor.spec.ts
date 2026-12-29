@@ -115,6 +115,14 @@ describe('TeamConfigEditor', () => {
     expect(architect.querySelector('[data-testid="role-model"] .role-row__hue')).not.toBeNull();
   });
 
+  it('reads a role’s limits as one line and wraps them only between their parts (#1649)', async () => {
+    const { el } = await open(teamConfigViewOf(stored));
+    const limits = testId(testId(el, 'role-qa') as HTMLElement, 'role-limits') as HTMLElement;
+    const parts = [...limits.querySelectorAll('.role-row__limit')].map((part) => part.textContent);
+    expect(parts).toHaveLength(3);
+    expect(limits.textContent?.replace(/\s+/g, ' ').trim()).toBe(parts.join(' · '));
+  });
+
   it('shows a member every value as text: no switch, no input, no save bar, the read-only note', async () => {
     const { el, t } = await open(teamConfigViewOf(stored, { canManage: false }));
     expect(el.querySelectorAll('[role="switch"], input, textarea, button[tc-picker]').length).toBe(0);

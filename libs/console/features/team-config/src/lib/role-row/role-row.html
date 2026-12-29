@@ -75,9 +75,11 @@
     [attr.aria-describedby]="limitsDescribedBy()"
     (click)="editLimits.emit()"
   >
+    <!-- #1649: a long value wraps between its parts («… · 400 шагов ·» / «5 сразу»), never inside one. -->
     <span
-      >{{ 'teamConfig.role.limits' | transloco: { minutes: settings().max_minutes, turns:
-      settings().max_turns, parallel: settings().max_parallel } }}</span
+      >@for (part of ('teamConfig.role.limits' | transloco: { minutes: settings().max_minutes, turns:
+      settings().max_turns, parallel: settings().max_parallel }).split(' · '); track $index) { @if (!$first) {
+      · }<span class="role-row__limit">{{ part }}</span>}</span
     >
     <tc-icon name="chevron-right" size="sm" />
   </button>
