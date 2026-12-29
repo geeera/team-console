@@ -124,13 +124,13 @@ describe('what a job reads is in its own folder (#1554)', { timeout: 30_000 }, (
     readonly atOpening: readonly string[];
   }
 
-  const prepared = async (name: string, jobGit?: GitRunner): Promise<Prepared> => {
+  const prepared = async (name: string, jobGit?: GitRunner, slug = 'team-console'): Promise<Prepared> => {
     const root = join(fixture.root, name);
     await mkdir(root);
     let atOpening: string[] = [];
     const code = await prepareJobCode({
       home: fixture.home,
-      slug: 'team-console',
+      slug,
       upstream: fixture.repo,
       sandbox: { root, clone: join(root, 'clone') },
       envs: { ...envs, jobGit },
@@ -179,6 +179,17 @@ describe('what a job reads is in its own folder (#1554)', { timeout: 30_000 }, (
     const { root, atOpening } = await prepared('job-a');
     expect(atOpening).toEqual(['clone', 'plugin']);
     expect((await readdir(root)).sort()).toEqual(['clone', 'plugin']);
+  });
+
+  it('lets the first jobs of two projects start together: no lock is shared, so both may make `work/`', async () => {
+    const jobs = await Promise.all([
+      prepared('job-a', undefined, 'team-console'),
+      prepared('job-b', undefined, 'another'),
+    ]);
+    expect(jobs.map(({ code }) => code.mirror)).toEqual([
+      mirrorPathOf(fixture.home, 'team-console'),
+      mirrorPathOf(fixture.home, 'another'),
+    ]);
   });
 
   it('lets jobs of one project start together, and a removal of the mirror wait its turn', async () => {
