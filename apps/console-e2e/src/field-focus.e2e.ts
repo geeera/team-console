@@ -25,7 +25,9 @@ const boxOf = (field: Locator): Locator =>
 const lookOf = (box: Locator) =>
   box.evaluate((element) => {
     const { outlineStyle, outlineWidth, outlineOffset, outlineColor, boxShadow } = getComputedStyle(element);
-    const { x, y, width, height } = element.getBoundingClientRect();
+    // In page coordinates: focusing a field below the fold scrolls it into view, which is no shift of the field.
+    const { left, top, width, height } = element.getBoundingClientRect();
+    const [x, y] = [left + window.scrollX, top + window.scrollY];
     return {
       outlineStyle,
       outlineWidth,
@@ -37,18 +39,19 @@ const lookOf = (box: Locator) =>
   });
 
 /**
- * An outline width as this page computes it: the browser snaps it to whole device pixels, so 1.5 px reads 1 px on a
- * 1x screen and 1.33 px on the 3x phone.
+ * An outline's width and offset as this browser computes them for `width`: Chromium floors 1.5 px to 1 px at any
+ * density, WebKit keeps it on a retina screen, so the expectation comes from the token, not from a copied number.
  */
-const outlineWidthOf = (page: Page, value: string): Promise<string> =>
-  page.evaluate((width) => {
+const outlineOf = (page: Page, width: string): Promise<{ width: string; offset: string }> =>
+  page.evaluate((value) => {
     const probe = document.createElement('span');
-    probe.style.outline = `${width} solid`;
+    probe.style.outline = `${value} solid`;
+    probe.style.outlineOffset = `calc(${value} * -1)`;
     document.body.append(probe);
-    const computed = getComputedStyle(probe).outlineWidth;
+    const { outlineWidth, outlineOffset } = getComputedStyle(probe);
     probe.remove();
-    return computed;
-  }, value);
+    return { width: outlineWidth, offset: outlineOffset };
+  }, width);
 
 async function expectCalmEdge(page: Page, field: Locator): Promise<void> {
   const box = boxOf(field);
@@ -57,10 +60,11 @@ async function expectCalmEdge(page: Page, field: Locator): Promise<void> {
   expect(resting.outlineStyle).toBe('none');
   await field.focus();
   const focused = await lookOf(box);
+  const calm = await outlineOf(page, 'var(--field-focus-w)');
   expect(focused).toEqual({
     outlineStyle: 'solid',
-    outlineWidth: await outlineWidthOf(page, 'var(--field-focus-w)'),
-    outlineOffset: '-1.5px',
+    outlineWidth: calm.width,
+    outlineOffset: calm.offset,
     outlineColor: await tokenColorOf(page, 'var(--accent)'),
     boxShadow: resting.boxShadow,
     rect: resting.rect,
@@ -92,6 +96,6 @@ test('forced colours keep a visible outline on a focused input', async ({ page }
   await expect(boxOf(composer)).toHaveCSS('outline-style', 'solid');
   await expect(boxOf(composer)).toHaveCSS(
     'outline-width',
-    await outlineWidthOf(page, 'var(--field-focus-w)'),
+    (await outlineOf(page, 'var(--field-focus-w)')).width,
   );
 });
