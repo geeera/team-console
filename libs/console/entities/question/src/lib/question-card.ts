@@ -92,7 +92,7 @@ function isActionSection(section: Section): boolean {
         @if (showProject()) {
           <tc-chip tone="accent" data-testid="project-tag">{{ item().project.name }}</tc-chip>
         }
-        {{ 'questions.section.' + item().section | transloco }}
+        <span class="question__kind">{{ 'questions.section.' + item().section | transloco }}</span>
         @for (category of sensitiveCategories(); track category) {
           <tc-chip tone="warning" data-testid="category-chip" [attr.data-category]="category">{{
             'questions.category.' + category | transloco

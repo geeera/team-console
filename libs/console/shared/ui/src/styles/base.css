@@ -167,6 +167,15 @@ textarea {
 }
 
 /*
+ * #1649: the kit's link, the accent's text colour (system.md), never the browser's blue or visited purple. No
+ * specificity, so a link styled as a button, a row or a tab keeps its own colour; only a bare link takes this.
+ */
+:where(a:any-link) {
+  color: var(--accent-text);
+  text-underline-offset: var(--space-1);
+}
+
+/*
  * #1423 S8 (UX audit F1, UI audit V9): a screen's heading takes focus on arrival (`tabindex="-1"`), for screen
  * readers. After a click or a tap that focus shows no ring: the browsers' own `:focus-visible` guess for a scripted
  * focus differs (WebKit shows it after a tap), so `provideInputModality()` says which input came last. After a key

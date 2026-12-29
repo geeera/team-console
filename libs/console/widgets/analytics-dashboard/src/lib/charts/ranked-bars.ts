@@ -113,7 +113,8 @@ export function rankedTipTextOf(row: RankedBarRow): string {
 
     .rank__row {
       display: grid;
-      grid-template-columns: minmax(0, 6fr) minmax(0, 4fr) minmax(var(--space-10), auto);
+      /* #1649: the name gets the larger share and two lines, so «Opus 5.5» and a runner's name read whole. */
+      grid-template-columns: minmax(0, 7fr) minmax(0, 3fr) minmax(var(--space-10), auto);
       align-items: center;
       gap: var(--space-3);
       inline-size: 100%;
@@ -146,9 +147,12 @@ export function rankedTipTextOf(row: RankedBarRow): string {
     }
 
     .rank__name {
+      display: -webkit-box;
       overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      overflow-wrap: anywhere;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
     }
 
     .rank__track {

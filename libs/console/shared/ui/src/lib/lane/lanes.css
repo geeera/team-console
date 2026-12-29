@@ -54,7 +54,8 @@
   justify-items: center;
   gap: var(--space-px);
   min-height: var(--lane-cell-h);
-  padding: var(--space-1) var(--space-3);
+  /* #1649: one step tighter than a chip, so five lanes fit at 390 in Plex in ru and de; the scroll stays for more. */
+  padding: var(--space-1) var(--space-2);
   border: 0;
   font: inherit;
   line-height: var(--lh-tight);

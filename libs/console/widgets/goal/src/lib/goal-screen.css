@@ -360,9 +360,9 @@
   border-block-start: none;
 }
 
+/* #1649: the icon stays beside a long name; the words wrap, not the icon. */
 .g-group__title {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   margin: 0;

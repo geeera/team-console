@@ -217,6 +217,23 @@
   padding-inline-end: var(--space-3);
 }
 
+/* #1649: on the phone a card is alone on its row, so the two halves stack and neither is cut («До цели · ни…»). */
+@media (max-width: 519.98px) {
+  .ov-goal--split {
+    flex-direction: column;
+  }
+
+  .ov-goal--split .ov-goal__half {
+    min-block-size: var(--control-h);
+    padding-inline: var(--space-4);
+  }
+
+  .ov-goal--split .ov-goal__half:not(:first-child) {
+    border-inline-start: 0;
+    border-block-start: var(--border-w) solid var(--border);
+  }
+}
+
 /* The last row of a card with no actions keeps the card's lower corners. */
 :host(:not(:has([tc-tile-actions]))) .ov-goal:last-child {
   border-end-start-radius: var(--r-surface);

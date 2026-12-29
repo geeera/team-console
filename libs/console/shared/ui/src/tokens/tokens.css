@@ -34,6 +34,9 @@
   /* #1423 S8 (B5): a hero tile's value follows its tile (`cqi`), from --fs-lg in a narrow tile up to --fs-2xl, so a
      long word such as «неизвестно» shrinks with the tile instead of being cut by it. Needs an inline-size container. */
   --fs-tile-value: clamp(var(--fs-lg), 14cqi, var(--fs-2xl));
+  /* #1649: a stage's name in a tight node follows the node, so «Безопасность» fits whole in a third of a 390 phone.
+     Needs an inline-size container. */
+  --fs-node-name: clamp(var(--fs-2xs), 14cqi, var(--fs-md));
 
   --lh-none: 1;
   --lh-title: 1.12;
@@ -172,7 +175,7 @@
   --pane-w: 392px;
   --task-pane-w: 480px; /* #409: the task screen beside the board on a Mac; #114's pane is too narrow for its ledger */
   --menu-w: 320px; /* #409: the Move menu and the field pickers as a popover */
-  --ledger-label: 112px; /* #409: the label column of a field ledger */
+  --ledger-label: 120px; /* #409: the label column of a field ledger; #1649: «WARTESCHLANGE» in Plex caps */
   --yml-max: 240px; /* #759: the height of an inline file region (the runner workflow's Copy path) */
   /* #766: the one cap of every project page and Needs you from 900 px, padding included. 1920 less the sidebar was
      the approved 1664; the owner asked for less empty space on the largest screens, so it ends at 2048. */
