@@ -17,6 +17,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { deletedByOwner } from '@console/entities/attachment';
 import {
   ChatActionCard,
   ChatMessageRow,
@@ -36,6 +37,7 @@ import {
   StateBlock,
   ToggleChipGroup,
 } from '@console/shared/ui';
+import { chatCommandOf, type ChatMessageDto, type ChatRunKind, type ChatStatusDto } from '@shared/contracts';
 import {
   applySuggestion,
   canApplySuggestion,
@@ -43,6 +45,7 @@ import {
   CHAT_SUGGESTION_KEYS,
   type ChatSuggestionAction,
 } from './chat-suggestions';
+import { ChatFiles } from './chat-files';
 import {
   CHAT_ANNOUNCEMENT_KEYS,
   CHAT_TURN_UNTOLD,
@@ -55,7 +58,6 @@ import {
   type ChatTurnNarration,
   type ChatTurnPhase,
 } from './chat-turn';
-import type { ChatStatusDto } from '@shared/contracts';
 import { ChatWakeLine, chatResumeHintOf, chatWakeViewOf, type ChatPauseLine } from './chat-wake-line';
 import {
   firstLineScrollTopOf,
@@ -121,6 +123,7 @@ interface Announcement {
     ActionChip,
     Button,
     ChatActionCard,
+    ChatFiles,
     ChatMessageRow,
     ChatWakeLine,
     Icon,
@@ -146,6 +149,10 @@ export class ChatThread {
   /** Counts the thread's own scrolls; the cards re-arm their tap guard on each. */
   protected readonly scrollEpoch = signal(0);
   private readonly composerBox = viewChild<ElementRef<HTMLElement>>('composerBox');
+  /** What stands between the rows and the end: the turn's line and a notice. */
+  private readonly tail = viewChild<ElementRef<HTMLElement>>('tail');
+  /** The last known height of the composer and the tail, for `followGrowth`. */
+  private readonly heights = new WeakMap<Element, number>();
   private readonly transloco = inject(TranslocoService);
   private readonly injector = inject(Injector);
 
@@ -178,6 +185,18 @@ export class ChatThread {
   protected readonly resumeHint = computed(() =>
     chatResumeHintOf(this.showsComposer(), this.takesCommandWords(), this.store.wake()),
   );
+  /**
+   * The command word a stored message carried beside a file (#1555), told only to who could send the word alone and
+   * have it run. Its `run.start` copy points at the Board while the Worker's `CHAT_RUN_START_ENABLED` is off: change
+   * the text together with that switch.
+   */
+  protected commandWithFilesOf(message: ChatMessageDto): ChatRunKind | null {
+    const carriesFiles = (message.attachments?.length ?? 0) > 0;
+    return carriesFiles && message.authorKind === 'owner' && this.takesCommandWords() && this.showsComposer()
+      ? (chatCommandOf(message.body)?.kind ?? null)
+      : null;
+  }
+
   protected readonly pendingViews = computed(() =>
     this.store.pending().map((send) => ({ send, view: viewOf(send) })),
   );
@@ -335,6 +354,7 @@ export class ChatThread {
           this.scrolledFor = slug;
           this.newestKey = newestKeyOf(messages, pending);
           this.opened = { key: this.newestKey, at: Date.now() };
+          this.noteHeights();
           this.open(pending.length === 0 && messages.at(-1)?.authorKind === 'pm');
           this.observeTop();
           return;
@@ -377,30 +397,31 @@ export class ChatThread {
       this.observeTop();
     });
 
-    effect((onCleanup) => this.followComposer(onCleanup));
+    effect((onCleanup) => this.followGrowth(this.composerBox()?.nativeElement, onCleanup));
+    effect((onCleanup) => this.followGrowth(this.tail()?.nativeElement, onCleanup));
   }
 
   private observer: IntersectionObserver | null = null;
 
   /**
-   * The composer is sticky over the thread's end: when it grows (a chip, a longer draft, an error line) under a reader
-   * at the end, the thread goes on to its end so the newest row, a card's buttons included, stays above it. A reader
-   * who scrolled up is not moved. Only growth acts, and scrolling never resizes the composer, so this cannot loop.
+   * What stands under the rows can hide the thread's end: the sticky composer over it, and the turn's line that pushes
+   * it down. Both may come or grow after the thread has opened (a late read, a chip, a longer draft): under a reader
+   * at the end the thread then goes on to its end, so the newest row, a card's buttons and files included, stays above
+   * them. A reader who scrolled up, or was put at a long reply's first line, is not moved. Only growth acts, and
+   * scrolling resizes neither, so this cannot loop.
    */
-  private followComposer(onCleanup: (cleanup: () => void) => void): void {
-    const box = this.composerBox()?.nativeElement;
+  private followGrowth(box: HTMLElement | undefined, onCleanup: (cleanup: () => void) => void): void {
     if (box === undefined || typeof ResizeObserver === 'undefined') {
       return;
     }
-    let height: number | null = null;
     const observer = new ResizeObserver((entries) => {
-      const next = entries.at(-1)?.contentRect.height ?? height;
-      const grownBy = height !== null && next !== null ? next - height : 0;
-      height = next;
+      const height = entries.at(-1)?.contentRect.height ?? 0;
+      const grownBy = height - (this.heights.get(box) ?? 0);
+      this.heights.set(box, height);
       const end = this.end()?.nativeElement;
-      // At the end as it was before the growth: the grown composer itself now covers the end.
+      // At the end as it was before the growth, which itself now hides the end. Under a pixel is rounding.
       if (
-        grownBy > 0 &&
+        grownBy >= 1 &&
         this.scrolledFor === this.slug() &&
         end !== undefined &&
         this.isAtEnd(end, grownBy)
@@ -411,6 +432,25 @@ export class ChatThread {
     });
     observer.observe(box);
     onCleanup(() => observer.disconnect());
+  }
+
+  /** The heights the opening is measured with: only what grows after it counts as growth. */
+  private noteHeights(): void {
+    for (const box of [this.composerBox()?.nativeElement, this.tail()?.nativeElement]) {
+      if (box !== undefined) {
+        const { paddingTop, paddingBottom } = getComputedStyle(box);
+        this.heights.set(
+          box,
+          box.getBoundingClientRect().height - pixelsOf(paddingTop) - pixelsOf(paddingBottom),
+        );
+      }
+    }
+  }
+
+  /** The server has deleted it already; the line says so without another read. */
+  protected onFileRemoved(messageId: string, id: string): void {
+    const now = new Date();
+    this.store.updateFile(messageId, id, (file) => deletedByOwner(file, now));
   }
 
   /** A suggested first message, tapped: into the composer (and sent, if the switch says so). */
@@ -741,7 +781,13 @@ export class ChatThread {
 }
 
 function viewOf(send: PendingSend): ChatMessageView {
-  return { id: send.clientKey, authorKind: 'owner', body: send.body, createdAt: send.startedAt };
+  return {
+    id: send.clientKey,
+    authorKind: 'owner',
+    body: send.body,
+    createdAt: send.startedAt,
+    attachments: send.files,
+  };
 }
 
 /** The vertical shift a running transform gives `element` now (the computed `matrix(…)`/`matrix3d(…)`); 0 for none. */

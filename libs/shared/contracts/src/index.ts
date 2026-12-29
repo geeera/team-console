@@ -15,6 +15,7 @@ export * from './lib/account-stop';
 export * from './lib/guards.public';
 export * from './lib/runner.public';
 export * from './lib/verdict';
+export * from './lib/review-input';
 export * from './lib/runner-check';
 export * from './lib/enrolment-intent';
 export * from './lib/runner-release';

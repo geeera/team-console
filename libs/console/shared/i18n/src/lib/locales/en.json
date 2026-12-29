@@ -66,7 +66,8 @@
     "composer": {
       "label": "Message",
       "placeholder": "Message the {{name}} PM",
-      "send": "Send"
+      "send": "Send",
+      "filesNote": "With files this is an ordinary message to the PM: it confirms nothing and is not a command. To confirm an action or give a command, send the text without files."
     },
     "turn": {
       "queued": "Queued: the runner takes the message as soon as it is free.",
@@ -257,6 +258,16 @@
         "budget-stop": "The monthly budget stopped the team. Only the console can lift that pause — on the Board or in Needs you.",
         "pause-changed": "The pause is no longer the one you saw when you wrote, so nothing was lifted. Check why the team is paused and write “продолжай” again.",
         "account-stopped": "All work of the account is stopped. Only the console can resume it; start the team after that."
+      },
+      "withFiles": {
+        "run": {
+          "start": "This message did not start the team: it has a file. Start the team with “Start the team” on the Board.",
+          "stop": "This message did not stop the team: it has a file. Send the word alone."
+        },
+        "team": {
+          "pause": "This message did not pause the team: it has a file. Send the word alone.",
+          "resume": "This message did not lift the pause: it has a file. Send the word alone."
+        }
       }
     },
     "pluginUpdate": "The PM can only answer for now: the team’s plugin in this project is out of date, so the console lets the PM change nothing from the chat. Update the team’s plugin to bring the chat’s actions back.",
@@ -6079,6 +6090,7 @@
     "unnamed": "File",
     "list": "Attached files",
     "count": "Files attached: {{n}}",
+    "inStrip": "Files: {{n}}",
     "sendWaiting": "Will send after the upload",
     "blocked": "One of the files didn’t upload. Try it again or remove it",
     "onlyFiles": "Files attached",

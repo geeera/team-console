@@ -642,6 +642,13 @@ const ROWS: readonly Row[] = [
     expect: (who) => (who === 'owner' ? refused('pull-request-number', 400) : refused('owner-only')),
     admittedRead: refused('pull-request-number', 400),
   },
+  // #1567: the review roles reach the route, which answers its own 403 to a job that reviews nothing; every other actor
+  // gets the same one from the row (routes/pr-review-input.spec.ts has the 200).
+  {
+    route: `GET ${P}/:slug/prs/:number/review-input`,
+    setup: async (project) => ({ method: 'GET', path: `${P}/${project.slug}/prs/404/review-input` }),
+    expect: () => refused('review-input-refused'),
+  },
   {
     route: `POST ${P}/:slug/prs/:number/reviews`,
     setup: async (project) => {
@@ -1039,6 +1046,8 @@ const PR_LINK_ROW: TrackerRoute = `POST ${P}/:slug/items/:key/pr-links`;
 const REVIEW_ROW: TrackerRoute = `POST ${P}/:slug/prs/:number/reviews`;
 // #1102: verdicts are the review roles' to record.
 const VERDICT_ROW: TrackerRoute = `POST ${P}/:slug/prs/:number/verdicts`;
+// #1567: a review job's read of its own pull request.
+const REVIEW_INPUT_ROW: TrackerRoute = `GET ${P}/:slug/prs/:number/review-input`;
 // #1039: child jobs are the orchestrator's to mint.
 const CHILD_ROW: TrackerRoute = `POST ${P}/:slug/jobs/:id/children`;
 // #17: the thread, what is unanswered and the reply are the `pm` job's among the roles.
@@ -1065,7 +1074,7 @@ const TEAM_REFUSED: readonly TrackerRoute[] = [
 ];
 const NON_LINKERS: readonly TrackerRoute[] = [...TEAM_REFUSED, PR_LINK_ROW, REVIEW_ROW, CHILD_ROW];
 
-const NON_LINKERS_AND_VERDICT: readonly TrackerRoute[] = [...NON_LINKERS, VERDICT_ROW];
+const NON_LINKERS_AND_VERDICT: readonly TrackerRoute[] = [...NON_LINKERS, VERDICT_ROW, REVIEW_INPUT_ROW];
 const UI_DESIGNER_REFUSED: readonly TrackerRoute[] = NON_LINKERS_AND_VERDICT.filter(
   (route) => !DESIGN_ROWS.includes(route),
 );
@@ -1074,19 +1083,35 @@ const UI_DESIGNER_REFUSED: readonly TrackerRoute[] = NON_LINKERS_AND_VERDICT.fil
 const FILE_LINK_ROW: TrackerRoute = `POST ${P}/:slug/items/:key/attachments`;
 
 const REFUSED_ROWS: Readonly<Record<JobRole, readonly TrackerRoute[]>> = {
-  pm: [...OWNER_ROWS, ...DESIGN_ROWS, PR_LINK_ROW, REVIEW_ROW, CHILD_ROW, VERDICT_ROW],
-  architect: [...NON_LINKERS, VERDICT_ROW, FILE_LINK_ROW],
-  orchestrator: [...TEAM_REFUSED, VERDICT_ROW, FILE_LINK_ROW],
-  dev: [...TEAM_REFUSED, ASK_ROW, REVIEW_ROW, CHILD_ROW, VERDICT_ROW, FILE_LINK_ROW],
-  'dev-light': [...TEAM_REFUSED, ASK_ROW, REVIEW_ROW, CHILD_ROW, VERDICT_ROW, FILE_LINK_ROW],
-  'dev-heavy': [...TEAM_REFUSED, ASK_ROW, REVIEW_ROW, CHILD_ROW, VERDICT_ROW, FILE_LINK_ROW],
+  pm: [...OWNER_ROWS, ...DESIGN_ROWS, PR_LINK_ROW, REVIEW_ROW, CHILD_ROW, VERDICT_ROW, REVIEW_INPUT_ROW],
+  architect: [...NON_LINKERS, VERDICT_ROW, REVIEW_INPUT_ROW, FILE_LINK_ROW],
+  orchestrator: [...TEAM_REFUSED, VERDICT_ROW, REVIEW_INPUT_ROW, FILE_LINK_ROW],
+  dev: [...TEAM_REFUSED, ASK_ROW, REVIEW_ROW, CHILD_ROW, VERDICT_ROW, REVIEW_INPUT_ROW, FILE_LINK_ROW],
+  'dev-light': [
+    ...TEAM_REFUSED,
+    ASK_ROW,
+    REVIEW_ROW,
+    CHILD_ROW,
+    VERDICT_ROW,
+    REVIEW_INPUT_ROW,
+    FILE_LINK_ROW,
+  ],
+  'dev-heavy': [
+    ...TEAM_REFUSED,
+    ASK_ROW,
+    REVIEW_ROW,
+    CHILD_ROW,
+    VERDICT_ROW,
+    REVIEW_INPUT_ROW,
+    FILE_LINK_ROW,
+  ],
   qa: [...NON_LINKERS, FILE_LINK_ROW],
   reviewer: [...NON_LINKERS, FILE_LINK_ROW],
   security: [...NON_LINKERS, FILE_LINK_ROW],
-  devops: [...NON_LINKERS, VERDICT_ROW, FILE_LINK_ROW],
-  analyst: [...NON_LINKERS, VERDICT_ROW, FILE_LINK_ROW],
-  scribe: [...NON_LINKERS, VERDICT_ROW, FILE_LINK_ROW],
-  'ux-designer': [...NON_LINKERS, VERDICT_ROW, FILE_LINK_ROW],
+  devops: [...NON_LINKERS, VERDICT_ROW, REVIEW_INPUT_ROW, FILE_LINK_ROW],
+  analyst: [...NON_LINKERS, VERDICT_ROW, REVIEW_INPUT_ROW, FILE_LINK_ROW],
+  scribe: [...NON_LINKERS, VERDICT_ROW, REVIEW_INPUT_ROW, FILE_LINK_ROW],
+  'ux-designer': [...NON_LINKERS, VERDICT_ROW, REVIEW_INPUT_ROW, FILE_LINK_ROW],
   'ui-designer': [...UI_DESIGNER_REFUSED, FILE_LINK_ROW],
 };
 
@@ -1097,11 +1122,13 @@ describe('the member actor is decided on every row', () => {
 
   // #759 PR 3: the one read a member may not make, because each call mints a token at GitHub.
   // #17: what the PM has not answered is the owner's and the PM's, not a member's.
-  const ownerOnlyReads: ReadonlySet<string> = new Set([
+  const readsRefusedToMembers: ReadonlySet<string> = new Set([
     `GET ${P}/:slug/actions-setup`,
     `GET ${P}/:slug/chat/unanswered`,
     // #1106: the gate-source switch's readiness names the account's runners; it is the owner's.
     `GET ${P}/:slug/gate-source`,
+    // #1567: a review job's own read; people read the pull request itself.
+    `GET ${P}/:slug/prs/:number/review-input`,
     // #1171: design revisions are owner text the designer acts on; members only look at the board (addendum §0 Q10).
     `GET ${P}/:slug/designs/:issue/revisions`,
     `GET ${P}/:slug/designs/:issue/revisions/:id`,
@@ -1109,8 +1136,8 @@ describe('the member actor is decided on every row', () => {
 
   it.each(routes)('%s', (route) => {
     const rule = TRACKER_MATRIX[route];
-    const isRead = route.startsWith('GET ') && !ownerOnlyReads.has(route);
-    expect(rule.member, 'a member reads everything but the owner-only reads, and writes nothing yet').toBe(
+    const isRead = route.startsWith('GET ') && !readsRefusedToMembers.has(route);
+    expect(rule.member, 'a member reads everything but the reads named above, and writes nothing yet').toBe(
       isRead,
     );
     expect(matrixRefusal(rule, member)).toBe(isRead ? null : rule.refusal);

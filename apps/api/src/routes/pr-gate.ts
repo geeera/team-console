@@ -18,7 +18,6 @@ import { problem, type ProblemExtensionValue, type WorkerContext, type WorkerHon
 import {
   GateReadinessRepo,
   GateSourceRepo,
-  ItemsRepo,
   admittedReviewRunners,
   effectivePolicyOf,
   missingRolesOf,
@@ -34,11 +33,9 @@ import {
   coded,
   itemRefs,
   judgeGate,
-  linkedItemReasons,
   namesItem,
   type GateRole,
   type MissingReason,
-  type SecurityReason,
   type VerdictMap,
   type VerdictState,
 } from '@worker/gate';
@@ -50,9 +47,9 @@ import {
   trackerAccess,
   trackerProjectOfContext,
 } from '../auth/tracker-access.middleware';
-import { changedPathsOf } from '../gate/changed-files';
 import { gateDtoOf } from '../gate/gate-dto';
 import { judgeGitHubPullRequest } from '../gate/github-judgement';
+import { linkedItemsOf, securityReadsOf } from '../gate/security-reads';
 import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
 import { jsonBody } from '../json-body';
@@ -60,9 +57,7 @@ import { repoOf, trackerProjectOf } from '../projects/lookup';
 import type { OwnerConnectionSource } from '../projects/owner-connection';
 import { repoIdOf } from '../read-models/repo-id';
 import { SubrequestBudget } from '../read-models/subrequest-budget';
-import { TEAM_CONFIG_IMPORT_MAX_BYTES, TEAM_CONFIG_IMPORT_PATH } from '../team-config/import-draft';
-import { keyPrefixOf, trackerWriteRefusal } from '../tracker/context';
-import { labelsOf } from '../tracker/dto';
+import { trackerWriteRefusal } from '../tracker/context';
 import { SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
 import { jobAuditOf } from './jobs';
 import { freshOf, pullRequestNumberOf } from './pull-requests';
@@ -78,8 +73,6 @@ const P = '/api/v1/projects/:slug';
  * role in force — 4 queries. The GitHub-tracker judgement has its own, `GITHUB_GATE_BUDGET`.
  */
 export const GATE_READ_BUDGET = 6;
-/** Linked items read in one page; more than this is judged fail-closed. */
-const LINKED_ITEMS_PAGE = 100;
 
 const ROLE_OF_VERDICT: Readonly<Record<VerdictRecord['role'], GateRole>> = {
   qa: 'QA',
@@ -136,73 +129,23 @@ function verdictMapOf(
   return map;
 }
 
-/** The provider reads the gate needs, each failing closed into a reason instead of failing the read. */
-interface ProviderReads {
-  readonly baseProjectYml: string;
-  readonly paths: readonly string[];
-  readonly unlistedFiles?: string;
-  readonly unknownReasons: readonly SecurityReason[];
-  readonly ci: GateCiDto['state'];
-}
-
-async function providerReads(
+/** The head's CI: the mirror's while it is fresh, else read from the provider; a failed read is `unknown`. */
+async function ciStateOf(
   vcs: VcsAdapter,
   ref: RepoRef,
   target: PullRequestGateTarget,
-): Promise<ProviderReads> {
-  const unknownReasons: SecurityReason[] = [];
-  let baseProjectYml = '';
+): Promise<GateCiDto['state']> {
+  if (!target.ciStale && target.ciState !== 'unknown') {
+    return GATE_CI_OF[target.ciState];
+  }
   try {
-    // The base branch, never the head: a PR cannot drop its own `security_paths` by editing them.
-    const file = await vcs.files.read(
-      ref,
-      TEAM_CONFIG_IMPORT_PATH,
-      target.baseRef,
-      TEAM_CONFIG_IMPORT_MAX_BYTES,
-    );
-    if (file === 'too-large' || (file !== 'not-found' && file.text === null)) {
-      unknownReasons.push(
-        coded(
-          'security-paths-unreadable',
-          `project.yml on the base branch ${target.baseRef} cannot be read (${file === 'too-large' ? 'too large' : 'not UTF-8'}): review required`,
-        ),
-      );
-    } else if (file !== 'not-found') {
-      baseProjectYml = file.text ?? '';
-    }
+    return GATE_CI_OF[await vcs.ci.status(ref, target.headSha)];
   } catch (error: unknown) {
     if (!(error instanceof VcsError)) {
       throw error;
     }
-    unknownReasons.push(
-      coded(
-        'security-paths-unreadable',
-        `security_paths could not be read from project.yml on the base branch ${target.baseRef} (${error.kind}): review required`,
-      ),
-    );
+    return 'unknown';
   }
-
-  const files = await changedPathsOf(vcs, ref, target.number);
-  unknownReasons.push(...files.reasons);
-
-  let ci = GATE_CI_OF[target.ciState];
-  if (target.ciStale || target.ciState === 'unknown') {
-    try {
-      ci = GATE_CI_OF[await vcs.ci.status(ref, target.headSha)];
-    } catch (error: unknown) {
-      if (!(error instanceof VcsError)) {
-        throw error;
-      }
-      ci = 'unknown';
-    }
-  }
-  return {
-    baseProjectYml,
-    paths: files.paths,
-    ...(files.unlistedFiles === undefined ? {} : { unlistedFiles: files.unlistedFiles }),
-    unknownReasons,
-    ci,
-  };
 }
 
 /** What blocks the merge besides CI and the verdicts. */
@@ -328,12 +271,7 @@ async function readConsoleGate(
     revision: current?.revision ?? 0,
     accessSource: 'subscription',
   });
-  const linked = await new ItemsRepo(c.env.DB).list(
-    project.slug,
-    { state: 'all', pullRequest: number },
-    0,
-    LINKED_ITEMS_PAGE,
-  );
+  const linked = await linkedItemsOf(c.env.DB, project, number);
   const verdicts = verdictMapOf(await new VerdictsRepo(c.env.DB).inForcePerRole(target.id), target);
 
   const repo = repoOf(c, project);
@@ -348,22 +286,8 @@ async function readConsoleGate(
   const ref: RepoRef = { provider: 'github', owner: repo.owner, name: repo.name, externalId: String(repoId) };
   // The registered repository by id: a name that now answers another repository is refused before any read.
   await vcs.repository(ref);
-  const reads = await providerReads(vcs, ref, target);
-
-  const prefix = keyPrefixOf(trackerProjectOf(project));
-  const linkedKeys = linked.items.map((item) => `${prefix}-${String(item.number)}`);
-  const unknownReasons: SecurityReason[] = [
-    ...linkedItemReasons(number, linked.items.length),
-    ...(linked.next === null
-      ? []
-      : [
-          coded(
-            'links-too-many',
-            `PR #${String(number)} is linked to more than ${String(LINKED_ITEMS_PAGE)} items: review required`,
-          ),
-        ]),
-    ...reads.unknownReasons,
-  ];
+  const reads = await securityReadsOf(vcs, ref, target);
+  const ci = await ciStateOf(vcs, ref, target);
   const judged = judgeGate(
     {
       number,
@@ -372,18 +296,18 @@ async function readConsoleGate(
       gates,
       revision,
       paths: reads.paths,
-      labels: linked.items.flatMap((item) => labelsOf(item)),
-      unknownReasons,
+      labels: linked.labels,
+      unknownReasons: [...linked.reasons, ...reads.unknownReasons],
       baseProjectYml: reads.baseProjectYml,
       verdicts,
-      ci: { state: reads.ci },
+      ci: { state: ci },
       ...(reads.unlistedFiles === undefined ? {} : { unlistedFiles: reads.unlistedFiles }),
-      blockers: blockersOf(target, linkedKeys),
+      blockers: blockersOf(target, linked.keys),
     },
     'the console gate',
   );
   const body: GateDto = gateDtoOf(judged, {
-    ci: reads.ci,
+    ci,
     base: target.baseRef,
     headSha: target.headSha,
     source: 'console',

@@ -105,3 +105,35 @@
     overscroll-behavior: contain;
   }
 }
+
+/* Side by side (`strip`): as many columns as fit, up to three lines, and one line that pans sideways on the phone. */
+:host(.tc-attach-field--strip) .attach__rows {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--space-16) * 3)), 1fr));
+  align-items: start;
+  max-height: calc((var(--control-h) + var(--space-6)) * 3);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.attach__count {
+  display: none;
+}
+
+@media (max-width: 519.98px) {
+  .attach__count {
+    display: block;
+    margin: 0;
+    font-size: var(--fs-xs);
+    color: var(--text-2);
+  }
+
+  :host(.tc-attach-field--strip) .attach__rows {
+    display: flex;
+  }
+
+  :host(.tc-attach-field--strip) .attach__row {
+    flex: none;
+    width: calc(var(--space-16) * 4);
+    max-width: 100%;
+  }
+}

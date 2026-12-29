@@ -414,7 +414,7 @@ export async function runJob(
       job: jobGitEnvOf(runnerGit, sandbox.home),
     };
     const mirror = await syncMirror(deps.home, job.projectSlug, upstream, gitEnvs);
-    await cloneForJob(mirror, sandbox.clone, upstream, gitEnvs, plan.clone);
+    await cloneForJob(mirror, sandbox.clone, upstream, gitEnvs);
     await refuseProjectSettingsCommands(sandbox.clone);
     const pluginSource = await vendorPluginSource(deps.home, mirror, gitEnvs.job, backend.sharedDirMode);
     const pluginRoot = pluginSource.root;

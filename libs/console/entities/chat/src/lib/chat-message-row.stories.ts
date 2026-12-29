@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/angular';
+import type { ChatRunKind } from '@shared/contracts';
 import { moduleMetadata } from '@storybook/angular';
 import { ChatMessageRow, type ChatMessageView, type ChatSendState } from './chat-message-row';
 import { ownerMessageFixture, pmMessageFixture } from './chat.fixture';
@@ -6,6 +7,7 @@ import { ownerMessageFixture, pmMessageFixture } from './chat.fixture';
 interface Args {
   readonly message: ChatMessageView;
   readonly state: ChatSendState;
+  readonly commandWithFiles: ChatRunKind | null;
 }
 
 const meta: Meta<Args> = {
@@ -15,11 +17,11 @@ const meta: Meta<Args> = {
     props: args,
     template: `
       <div style="max-width: var(--log-max)">
-        <tc-chat-message [message]="message" [state]="state" />
+        <tc-chat-message [message]="message" [state]="state" [commandWithFiles]="commandWithFiles" />
       </div>
     `,
   }),
-  args: { message: pmMessageFixture(), state: 'sent' },
+  args: { message: pmMessageFixture(), state: 'sent', commandWithFiles: null },
 };
 
 export default meta;
@@ -123,4 +125,9 @@ export const OwnerSending: Story = {
 /** Did not arrive: the text stays and Retry resends it under the same key. */
 export const OwnerNotSent: Story = {
   args: { message: ownerMessageFixture(), state: 'failed' },
+};
+
+/** A command word sent with a file is a message for the PM, and the line under it says so (#1555). */
+export const OwnerCommandWithFiles: Story = {
+  args: { message: ownerMessageFixture({ body: 'пауза' }), commandWithFiles: 'team.pause' },
 };

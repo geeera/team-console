@@ -187,7 +187,6 @@ describe('runJob with the claim’s team configuration (#685)', () => {
         model: 'claude-sonnet-5',
         maxTurns: 400,
         effort: 'medium',
-        clone: 'full',
       },
       cost: { prompt_caching: 'applied', batch_api: 'off', reviewer_context: 'not-applicable' },
     });
@@ -312,17 +311,16 @@ describe('runJob with the claim’s team configuration (#685)', () => {
     }, 30_000);
   });
 
-  describe('T11: reviewer_context diff narrows the reviewer’s clone only', () => {
-    it('a reviewer job gets a blob-less, one-commit clone and the status says applied', async () => {
+  describe('reviewer_context is told to the reviewer and never changes the clone', () => {
+    it('a reviewer job gets the full clone and the status says applied', async () => {
       const { client, report } = await launch(claim.response.body.teamConfig, { role: 'reviewer' });
       expect(report).toMatchObject({
-        shallow: true,
-        promisor: 'true',
+        shallow: false,
+        promisor: null,
         readme: true,
         model: 'claude-sonnet-5',
       });
       expect(teamNoticeOf(client)).toMatchObject({
-        teamConfig: { clone: 'diff' },
         cost: { reviewer_context: 'applied' },
       });
     }, 30_000);
@@ -333,7 +331,6 @@ describe('runJob with the claim’s team configuration (#685)', () => {
         const { client, report } = await launch(claim.response.body.teamConfig, { role });
         expect(report).toMatchObject({ shallow: false, promisor: null, readme: true });
         expect(teamNoticeOf(client)).toMatchObject({
-          teamConfig: { clone: 'full' },
           cost: { reviewer_context: 'not-applicable' },
         });
       },
