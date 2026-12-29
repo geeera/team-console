@@ -239,4 +239,3 @@ export const FilterChipsOpen: StoryObj<SelectChipsStory> = {
 /** On the phone the chips wrap and the list opens as a bottom sheet. */
 export const FilterChipsPhone: StoryObj<SelectChipsStory> = { ...FilterChips, ...phoneViewport };
 export const FilterChipsDark: StoryObj<SelectChipsStory> = { ...FilterChips, ...darkTheme };
-export const FilterChipsDark: StoryObj<SelectChipsStory> = { ...FilterChips, ...darkTheme };

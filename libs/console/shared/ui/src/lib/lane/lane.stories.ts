@@ -109,15 +109,9 @@ export const PhoneReducedMotion: Story = {
   render: () => ({ template: board }),
 };
 export const PhoneSingleLane: Story = { ...phoneViewport, render: () => ({ template: single }) };
-/** Five lanes stay one row at 390 px; the empty one is dimmed. */
-export const PhoneFiveLanes: Story = { ...phoneViewport, render: () => ({ template: fiveLanes }) };
 /** A wide screen stacks them; a lane can carry an action beside its heading (Done's Show). */
 export const FiveLanes: Story = { render: () => ({ template: fiveLanes }) };
 
-export const PhoneFiveLanesDark: Story = {
-  globals: { ...phoneViewport.globals, ...darkTheme.globals },
-  render: () => ({ template: fiveLanes }),
-};
 /** #1145 X5: five lanes on the phone scroll sideways under a fade; each cell is as wide as its name. */
 export const PhoneFiveLanes: Story = { ...phoneViewport, render: () => ({ template: fiveLanes }) };
 export const PhoneFiveLanesDark: Story = {

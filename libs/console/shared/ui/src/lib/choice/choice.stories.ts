@@ -134,8 +134,3 @@ export const OffWithReasonDark: Story = {
   decorators: [withChip],
   render: () => ({ template: offWithReason }),
 };
-export const GlyphStatesDark: Story = {
-  ...darkTheme,
-  render: () => ({ template: glyphStates }),
-  play: markIndeterminate,
-};
