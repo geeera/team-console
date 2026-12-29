@@ -335,6 +335,7 @@ describe('the api-key credential from TC_INFERENCE_API_KEY', () => {
           dispatch: 'actions',
           credential,
           accessSource: null,
+          givesPassthrough: true,
           passthrough: [],
           source: {},
         }),
