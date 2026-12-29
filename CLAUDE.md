@@ -1,8 +1,8 @@
 # Team Console — guidance for coding agents
 
 A control panel for the product team (the product-team plugin): questions, PM chat, sprint board, designs — as a
-PWA on iPhone and Mac. Read first: `docs/product-brief.md`, `docs/decisions/` (0001 stack and architecture, 0012
-visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the source of truth — the #309 target architecture), `.product-team/project.yml`. Deploy and rollback: `docs/runbooks/deploy-and-rollback.md`.
+PWA on iPhone and Mac. Read first: `docs/product-brief.md`, `docs/decisions/` (0001 stack and architecture, 0017
+visual direction «Разбор» (supersedes 0002 §1 and 0012), 0006 the console as the source of truth — the #309 target architecture), `.product-team/project.yml`. Deploy and rollback: `docs/runbooks/deploy-and-rollback.md`.
 
 ## Rules
 - The team works through `.claude/product-team/` (vendored plugin) — backlog in GitHub Issues, every change a PR to
@@ -46,7 +46,7 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   entry comes as `{ path, ownerOnly: true }`) are absent for a member — absent is hidden, `budgetUsd: null` stays the
   owner's "no budget"; one helper, `ownerMoneyOf` in `apps/api/src/projects/owner-money.ts`. Enqueue refuses a switched-off role (409 `role-disabled`) and sets
   `jobs.max_minutes = min(role.max_minutes, requested)`.
-- Design tokens only («Пульт», ADR 0012); no raw colours, spacing, durations or z-index in components —
+- Design tokens only («Разбор», ADR 0017); no raw colours, spacing, durations or z-index in components —
   `tools/design-lint` (part of `nx run-many -t lint`) fails on one in any `libs/console/**` or `apps/console` css.
 - Accounts are the tenant (ADR 0008, #466): every account-level table carries `account_id`; every route registered on
   the api Worker declares a scope rule in `apps/api/src/auth/route-scope.ts` and `route-scope.spec.ts` fails on one
@@ -530,7 +530,7 @@ then delete the generated placeholder component, keep `src/index.ts` as the only
 `angular({ tsconfig: 'tsconfig.spec.json' })` in the lib's `vite.config.mts` (see an existing lib). Generators emit
 an explicit `lint` target in `project.json`; remove it — `@nx/eslint/plugin` infers it.
 
-Shared libs that exist: `@console/shared/ui` (the kit, «Пульт» by default with Paper Desk as the classic skin — tokens in `src/tokens/tokens.css` + `breakpoints.ts`,
+Shared libs that exist: `@console/shared/ui` (the kit, one look «Разбор» in a light and a dark theme, IBM Plex Sans — tokens in `src/tokens/tokens.css` + `breakpoints.ts`,
 global `src/styles/base.css` (the one page frame, #1423 S2: `.tc-page` is as wide as the main column up to `--page-w-full`,
 `--wide`/`--read` cap it at `--page-w-wide`/`--page-w-read`; inside it text reads at `--measure`, a collection sits in a `.tc-grid`
 of `--grid-min-tile`/`--grid-min-card` tracks, a form row in `.tc-form-row`; `--log-max`/`--cards-max` are deprecated aliases),

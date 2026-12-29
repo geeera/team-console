@@ -176,7 +176,7 @@ test.describe('with two active projects', () => {
     const allowed = new Set([
       'GET /api/v1/projects',
       'GET /api/v1/needs-you',
-      // With the «Пульт» hero's merged figures in it (#1257, #1299): no read of their own.
+      // With the overview hero's merged figures in it (#1257, #1299): no read of their own.
       'GET /api/v1/overview',
       // All projects' GitHub line (#194, #1423 O2): the connection, then the installation's repositories.
       'GET /api/v1/github/connection',
