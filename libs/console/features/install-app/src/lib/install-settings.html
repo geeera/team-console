@@ -8,7 +8,8 @@
       >{{ subtitleKey() | transloco: { app: appName() } }}</span
     >
     @if (chip(); as state) {
-    <tc-chip tc-row-trailing data-testid="install-entry-chip" [tone]="state === 'on' ? 'success' : 'neutral'">
+    <!-- #1649: under the title, never beside it: a trailing chip squeezed the words into six lines at 390. -->
+    <tc-chip tc-row-subtitle data-testid="install-entry-chip" [tone]="state === 'on' ? 'success' : 'neutral'">
       {{ (state === 'on' ? 'settings.app.chipOn' : 'settings.app.chipOff') | transloco }}
     </tc-chip>
     }

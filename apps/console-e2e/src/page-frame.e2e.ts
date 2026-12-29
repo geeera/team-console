@@ -19,8 +19,6 @@ const WIDE = 1280;
 const HEIGHT = 1000;
 /** `--grid-min-tile`. */
 const TILE_MIN = 288;
-/** An upper bound for `--measure` (72ch) in px, whatever the UI face measures. */
-const MEASURE_MAX = 720;
 
 interface Screen {
   readonly path: string;
@@ -174,10 +172,20 @@ test.describe('the one page frame (#1423 S2)', () => {
         }
         const prose = page.locator(note).first();
         await expect(prose).toBeVisible();
-        const measure = await prose.evaluate((el) => parseFloat(getComputedStyle(el).maxWidth));
+        const { measure, ownMeasure } = await prose.evaluate((el) => {
+          // `--measure` (68ch) resolved in the prose's own font: a probe child inherits it.
+          const probe = document.createElement('span');
+          probe.style.cssText = 'display:block;position:absolute;visibility:hidden;width:var(--measure)';
+          el.append(probe);
+          const own = probe.getBoundingClientRect().width;
+          probe.remove();
+          return { measure: parseFloat(getComputedStyle(el).maxWidth), ownMeasure: own };
+        });
         const box = await boxOf(prose);
-        // 72ch of the UI face is under 720 px; the frame's content column is wider at both sizes.
-        expect(measure, `${note} max-width at ${width}`).toBeLessThan(MEASURE_MAX);
+        // #1649: was "under 720 px". From 1700 px the body type is 19 px (ADR 0017), so 68 characters of Plex are
+        // 748–775 px there: the claim is the kit's measure in the prose's own type, well inside the frame's column.
+        expect(Math.abs(measure - ownMeasure), `${note} reads at --measure at ${width}`).toBeLessThan(1);
+        expect(measure, `${note} max-width at ${width}`).toBeLessThan((frame.width - 2 * PAD_X) * 0.7);
         expect(box.width, `${note} width at ${width}`).toBeLessThanOrEqual(Math.ceil(measure));
       }
     }

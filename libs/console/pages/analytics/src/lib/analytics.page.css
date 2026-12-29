@@ -58,6 +58,12 @@
 /* #1523: with the title visually hidden the period line is the row's first line, so it drops the gap that set it
    under the title and, where the row is a row, centres on the controls beside it instead of their bottom edge. */
 @media (min-width: 520px) {
+  /* #1649: the heading takes the room the controls leave and its line wraps there, so at 768 the head stays one row. */
+  .page__heading {
+    flex: 1 1 0;
+    min-width: 12rem;
+  }
+
   .page__heading:has(> .page__title.tc-sr-only) {
     align-self: center;
   }

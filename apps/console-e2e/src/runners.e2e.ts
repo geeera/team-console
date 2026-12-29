@@ -444,15 +444,29 @@ test('an online runner is live and an offline one is dashed', async ({ page }, t
   );
   await expect(gone).toHaveCSS('border-top-style', 'dashed');
   await expect(live).toHaveCSS('border-top-style', 'solid');
-  // #1259: the offline card's presence, mark and dashed edge are in warning ink, in each scheme.
+  // #1259: the offline card's presence, mark and dashed edge are in warning ink, in each scheme. Since #1649
+  // (system.md: success and warning have no hue) both presences read in ink, so the colour tells them apart no more.
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
     await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme);
     const warning = await tokenColorOf(page, 'var(--warning-text)');
     await expect(gone.getByTestId('runner-presence')).toHaveCSS('color', warning);
     await expect(gone).toHaveCSS('border-top-color', warning);
-    await expect(live.getByTestId('runner-presence')).not.toHaveCSS('color', warning);
   }
+  // What tells them apart without colour, also with forced colours: the words, the mark, the live dot and the edge.
+  const markOf = (card: typeof live) => card.locator('[tc-status-card-mark] tc-icon path');
+  for (const forcedColors of ['none', 'active'] as const) {
+    await page.emulateMedia({ colorScheme: 'light', forcedColors });
+    await expect(live.getByTestId('runner-live')).toBeVisible();
+    await expect(gone.getByTestId('runner-live')).toHaveCount(0);
+    await expect(markOf(live)).toHaveAttribute('d', 'M5 12.5l4.5 4.5L19 7.5');
+    await expect(markOf(gone)).toHaveAttribute('d', 'M12 20a8 8 0 100-16 8 8 0 000 16zM12 7.5V12l3 2');
+    await expect(markOf(live)).toBeVisible();
+    await expect(markOf(gone)).toBeVisible();
+    await expect(gone).toHaveCSS('border-top-style', 'dashed');
+    await expect(live).toHaveCSS('border-top-style', 'solid');
+  }
+  await page.emulateMedia({ forcedColors: 'none' });
 });
 
 // #827 (owner decision (a)): a runner enrolled before enrollers were recorded says so, and the account's sole owner

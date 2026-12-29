@@ -113,7 +113,7 @@ function wrappedLabelsOf({ root, skip }: { root: string; skip: string }): string
     'tc-chip',
     '[role="tab"]',
     '.tc-stat__label',
-    '.tc-stat__text',
+    // #1649: a tile's value may wrap at words in a narrow tile (Plex is wider); it is never cut (cutTileValuesOf).
     '.tc-stat__sub',
     '.tc-lanes__cell-name',
     '.shell__switch-name',
@@ -242,6 +242,7 @@ for (const lang of LANGUAGES) {
     }
     await openBoard(page);
     expect(await page.evaluate(wrappedLabelsOf, BOARD_SCOPE), 'the board').toEqual([]);
+    expect(await page.evaluate(cutTileValuesOf), 'no tile value cut').toEqual([]);
     if (isPhone(page)) {
       for (const tab of ['board.tabs.pulls', 'board.tabs.runs']) {
         const copy = copyIn(lang);

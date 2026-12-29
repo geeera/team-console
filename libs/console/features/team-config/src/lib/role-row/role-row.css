@@ -17,15 +17,17 @@
 .role-row__name {
   grid-area: name;
   display: flex;
-  flex-wrap: wrap;
+  /* #1649: the glyph never wraps above a long name («Разработчик, сложные задачи»); the name wraps at its words. */
+  flex-wrap: nowrap;
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
 }
 
 .role-row__title {
+  min-width: 0;
   font-weight: var(--fw-semibold);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 /* «Пульт» (#1183): a dot in the role's family hue on its model, the hue the graph gives the role. */
@@ -80,7 +82,9 @@
 }
 
 .role-row__limits-button span {
-  overflow-wrap: anywhere;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: break-word;
   text-align: start;
 }
 
@@ -137,9 +141,9 @@
  */
 @container team-roles (min-width: 680px) {
   :host {
-    /* Fixed tracks after the name (a short field wide, the limits a quarter more), so every row lines up. */
+    /* Fixed tracks after the name (a short field wide, the limits half more), so every row lines up. */
     grid-template-columns: minmax(0, 1fr) var(--switch-w) var(--field-w-short) calc(
-        var(--field-w-short) * 1.25
+        var(--field-w-short) * 1.5
       );
     grid-template-areas:
       'name switch model limits'
@@ -158,12 +162,12 @@
 
   /* The glyph stays beside the name: in a 1280–1366 px window the name wraps inside its own words instead. */
   .role-row__name {
-    flex-wrap: nowrap;
     align-self: end;
   }
 
+  /* #1649: a list row's title (Plex at body size made 14 roles taller than two screens at 1440). */
   .role-row__title {
-    min-width: 0;
+    font: var(--type-row-title);
   }
 
   .role-row__reason {

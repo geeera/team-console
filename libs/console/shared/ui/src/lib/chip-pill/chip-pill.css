@@ -42,6 +42,14 @@
   outline-offset: var(--focus-offset);
 }
 
+/* #1649: a phone's filter bar keeps three chips on one row in ru and de; Plex is wider than the old face. */
+@media (max-width: 519.98px) {
+  :host(.tc-chip-pill),
+  .tc-chip-pill {
+    padding: 0 var(--space-2);
+  }
+}
+
 /* Doubled, so the on state outranks the hover above it. */
 :host(.tc-chip-pill.tc-chip-pill--on),
 .tc-chip-pill.tc-chip-pill--on {
