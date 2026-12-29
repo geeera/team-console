@@ -6,6 +6,41 @@ first `slot-pm` of the day runs `vendor self-update` and opens a PR with the ent
 
 ## Unreleased
 
+## 0.18.0
+
+A console `review` job reads its pull request and answers without GitHub, the PM chat can propose to resume a paused
+team, and a run no longer asks again for a review it already has (team-console#1567, team-console#1553,
+team-console#1677). A console must have team-console#1687 deployed before it uses this release for review jobs, and a
+runner needs this release before it may allow `review` or `task` jobs. No migration.
+
+- **A console `review` job reads and answers without GitHub (team-console#1567).** There `pr view`, `checks` and
+  `security-check` print the console's new `GET …/prs/:number/review-input`; `pr diff` (in pages, `--page P`) and `pr
+  files` (now `{merge_base, head_sha, files, not_shown}`) come from the job's clone at the commit it is bound to; `pr
+  review` records the signed verdict row and posts no GitHub review. They take only the job's own pull request, and a
+  refusal is final: no command falls back to GitHub. A review job without a target gives no verdict (the one-release
+  fallback is gone), and `pr reviews` is refused there. The `review` skill drops `PR list`, `PR gate`, `PR reviews`,
+  `B list` and `git diff`. `pr follow-ups` still reads GitHub reviews, so it finds none of these verdicts yet. In the
+  other kinds of job `view`, `checks`, `diff`, `files`, `security-check` and `review` read the job from the console
+  first and stop when it does not answer; then they work as before. Nothing changes outside a job. **Console:** needs
+  team-console#1687. Runner: a review job needs a clone with full history. Migration: none.
+- **The PM can make a resume card, and refuses a pause card for a paused team (team-console#1553).** The console now
+  names the pause to the PM's job (team-console#1669), so `chat act` binds `team.resume` to it and `chat progress` says
+  who paused. `team.pause` reads the team like the other three kinds: already paused → refused before anything is sent
+  (`team-already-paused`). A console before #1669 still gets a pause card and no resume card. Console lock moved to
+  team-console `0ecf2fc1`: the `orchestration.*` tracker fixtures; the `tc-design` build is unchanged. Migration: none.
+- **A run ends its step when the console does not repeat a review (team-console#1677).** The console gives a run each
+  review once per head and base (team-console#1636) and answers `review-repeated`. `pr request-reviews` now names the
+  roles that gave a verdict and those out of tries, and `orchestrate` does not ask for them again: it asks once for the
+  other roles, names the PR for the owner and ends with `next: owner` when nothing else is running. `pr review`
+  words `verdict-given`. `pr request-reviews` has no `--note` any more: the console takes roles alone, and no skill
+  sent one. Console lock moved to team-console `e8047d70`: the `reviews.*` and `verdicts.*` tracker fixtures and the
+  `tc-design` renderer. Migration: none.
+- **The `task` skill spells git and nx the way the runner's list does (team-console#1567).** A branch starts with `git
+  switch -c`, also in a rework; `git merge --no-edit`, `add`, `rm` and `mv` take `--` before their names; nx runs `lint`,
+  `typecheck`, `test`, `build`, `e2e`, `run-many -t` and `affected -t`. The skill names the files such a job leaves alone
+  (`.claude/`, `CLAUDE.md`, `.github/`, `.product-team/`, `.npmrc` and the like): an item that needs one ends `blocked`. The
+  runner still starts no `task` job. Migration: none.
+
 ## 0.17.0
 
 The PM chat proposes to start, stop, pause and resume the team as cards the owner confirms, agents open the files the

@@ -75,6 +75,10 @@ describe('runJob under the launch controls (#1567)', () => {
 
   it.each<[JobKind, string]>([
     ['task', 'the runner does not run task jobs: the kind is not enabled in this runner release'],
+    [
+      'orchestrate',
+      'the runner does not run orchestrate jobs: the kind is not enabled in this runner release',
+    ],
     ['slot-dev', 'the runner does not run slot-dev jobs: the kind is not supported'],
   ])('refuses a %s job before anything is cloned', async (kind, detail) => {
     const outcome = await run(
