@@ -162,6 +162,7 @@ creates a row (24 h), `If-Match: "<version>"` on item updates (412 `item-version
 | `POST …/items/:key/decisions`, `…/requests` | **owner only** | — | — |
 | `POST …/requests/:id/handled` | — | `pm` | — |
 | `POST …/prs/:number/verdicts` | — | `qa`, `reviewer`, `security` (signed) | — |
+| `GET …/prs/:number/review-input` | — | `qa`, `reviewer`, `security` (the running review job's own pull request) | — |
 | `GET …/prs/:number/gate`; `POST …/prs/:number/merge` | yes (read) | `orchestrator` (merge, after the gate) | — |
 | `POST …/jobs` (Run now), `POST …/team/pause|resume` | yes | `orchestrator` (`pause` on the failure streak) | — |
 | `POST /runner/enrol` | — | — | enrolment code |
@@ -362,6 +363,9 @@ Amendment (#1567, migration `0080_verdict_base_once_per_job`):
   409 `verdict-given`. A changed mind is a new review.
 - **A review request carries roles only.** `POST …/prs/:number/reviews` takes no `note`; a reviewer reads the pull request
   and its item.
+- **A review job reads its pull request from the console** (#1567). `GET …/prs/:number/review-input` answers the text, the
+  checks and the reasons for a SECURITY review of the job's own pull request, and its role's own earlier verdicts; the
+  code comes from the job's clone. The job needs no GitHub key, and the console no new permission.
 - **A review of an earlier head or base is cancelled** (`review-target-moved`) when the pull request moves, whether queued
   or running, and the run is woken to ask for a new one.
 - **A run gets a review once per head and base** (#1636, migration `0081_review_jobs_by_target`, an index). Once the role's

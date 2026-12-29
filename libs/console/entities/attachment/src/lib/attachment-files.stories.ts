@@ -33,6 +33,7 @@ const gone = (file: AttachmentDto, deletedReason: 'owner' | 'expired'): Attachme
 interface Args {
   readonly files: readonly AttachmentDto[];
   readonly canRemove: boolean;
+  readonly edge: 'start' | 'end';
 }
 
 const meta: Meta<Args> = {
@@ -51,10 +52,10 @@ const meta: Meta<Args> = {
       ],
     },
     template: `<div style="max-width: var(--measure)">
-      <tc-attachment-files slug="tc" [files]="files" [canRemove]="canRemove" />
+      <tc-attachment-files slug="tc" [files]="files" [canRemove]="canRemove" [edge]="edge" />
     </div>`,
   }),
-  args: { files: [picture(1), picture(2), CLIP, REPORT], canRemove: true },
+  args: { files: [picture(1), picture(2), CLIP, REPORT], canRemove: true, edge: 'start' },
 };
 
 export default meta;
@@ -70,6 +71,8 @@ export const ManyPhone: Story = {
   args: { files: Array.from({ length: 10 }, (_, n) => picture(n + 1)) },
   globals: { viewport: { value: 'iphone', isRotated: false } },
 };
+/** One picture and a file by the end edge, as in the owner's chat message. */
+export const AtTheEnd: Story = { args: { files: [picture(1), REPORT], edge: 'end' } };
 /** «Не удалось показать»; a second failed try finds the day's reads spent. */
 export const NotShown: Story = { args: { files: [picture(99)] } };
 export const Deleted: Story = { args: { files: [gone(picture(1), 'owner'), gone(REPORT, 'expired')] } };

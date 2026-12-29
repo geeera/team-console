@@ -21,8 +21,8 @@ import { specLaunchControls } from '../testing/launch-controls';
 /**
  * #685 end to end: the owner saves a team configuration through the console's own route, Run now queues jobs, and
  * the real runner CLI (`run-once`, backend `none`) claims them from the api Worker on a fresh local D1 and launches
- * the fake CLI with what the claim's resolved view says — model, turn limit, effort, the reviewer's diff clone — or
- * refuses a credential that does not match `access.source`. Everything is read back through the console's API.
+ * the fake CLI with what the claim's resolved view says — model, turn limit, effort — or refuses
+ * a credential that does not match `access.source`. Everything is read back through the console's API.
  */
 
 const SLUG = 'team-console';
@@ -215,12 +215,12 @@ describe('integration: team configuration → claim → runner launch (#685)', (
       outputTokens: 340,
     });
 
-    // 3. T11: a reviewer gets the blob-less diff clone, security and qa the full one.
+    // 3. Every review role gets the full clone; only the reviewer's notice says the lever applies.
     const reviewer = await runOnce({ kind: 'review', role: 'reviewer' });
     expect(reportOf(reviewer.job)).toMatchObject({
       model: 'claude-sonnet-5',
-      shallow: true,
-      promisor: 'true',
+      shallow: false,
+      promisor: null,
     });
     expect(teamNoticeOf(reviewer.events)).toMatchObject({ cost: { reviewer_context: 'applied' } });
     for (const role of ['security', 'qa']) {

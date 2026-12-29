@@ -1,11 +1,9 @@
 import { spawn } from 'node:child_process';
 import { chmod, lstat, mkdir, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import type { CloneContext } from '../claude/job-team-config';
 import { ensurePrivateDir, pathExists } from '../config/private-files';
 import { LaunchRefusal } from '../jobs/refusal';
-import { assertCleanGitConfig, MIRROR_REFSPEC, PARTIAL_CLONE_FILTER } from './git-config';
+import { assertCleanGitConfig, MIRROR_REFSPEC } from './git-config';
 import { GitError, runGit, type GitRunner } from './git';
 
 /**
@@ -116,38 +114,20 @@ export async function syncMirror(home: string, slug: string, url: string, envs: 
   return mirror;
 }
 
-/** POSIX single quotes: git runs `--upload-pack` through `sh -c`. */
-const shellQuoted = (text: string): string => `'${text.replaceAll("'", `'\\''`)}'`;
-
 /**
- * The clone's argv after `git`. `full` copies the mirror as a local clone. `diff` (`cost.reviewer_context: diff`, a
- * `reviewer` job only, ADR 0009 d.5 and T11) is blob-less and one commit deep on every branch: the reviewer reads the
- * diff and the criteria through the console and never walks the tree. Filters and depth need the transport, so that
- * clone goes over `file://` with an upload-pack that allows the filter; the mirror's own config is never touched, and
- * the `-c` pair also serves the checkout's own lazy fetch of the head's blobs.
+ * The clone's argv after `git`: a local copy of the mirror with its whole history, for every job. A review reads its
+ * pull request from it, from the commit the branch left its base at (#1567).
  */
-export function cloneArgsOf(mirror: string, clone: string, context: CloneContext): string[] {
-  const safe = `safe.directory=${mirror}`;
-  if (context === 'full') {
-    return ['-c', safe, 'clone', '--no-hardlinks', '--quiet', '--template=', '--', mirror, clone];
-  }
-  const uploadPack = `git -c ${shellQuoted(safe)} -c uploadpack.allowFilter=true upload-pack`;
+export function cloneArgsOf(mirror: string, clone: string): string[] {
   return [
     '-c',
-    safe,
-    '-c',
-    `remote.origin.uploadpack=${uploadPack}`,
+    `safe.directory=${mirror}`,
     'clone',
+    '--no-hardlinks',
     '--quiet',
     '--template=',
-    `--filter=${PARTIAL_CLONE_FILTER}`,
-    '--depth',
-    '1',
-    '--no-single-branch',
-    '--upload-pack',
-    uploadPack,
     '--',
-    pathToFileURL(mirror).href,
+    mirror,
     clone,
   ];
 }
@@ -158,43 +138,58 @@ export async function cloneForJob(
   clone: string,
   upstream: string,
   envs: GitEnvs,
-  context: CloneContext = 'full',
 ): Promise<void> {
   const git = envs.jobGit ?? runGit;
   // A mirror owned by another uid (the runner, on `user`) is cloned only when named safe on the command line.
-  await git(cloneArgsOf(mirror, clone, context), envs.job);
+  await git(cloneArgsOf(mirror, clone), envs.job);
   await git(['-C', clone, 'remote', 'set-url', 'origin', upstream], envs.job);
   await assertNoHooks(join(clone, '.git', 'hooks'));
   await assertCleanGitConfig(
     join(clone, '.git'),
     envs.job,
-    { kind: 'clone', originUrl: upstream, allowedHelper: null, partial: context === 'diff' },
+    { kind: 'clone', originUrl: upstream, allowedHelper: null },
     git,
   );
 }
 
-async function setTreeMode(path: string, writable: boolean): Promise<void> {
+/** Makes a tree the runner itself wrote read-only; never one a job could write to (see `openDirectories`). */
+async function makeReadOnly(path: string): Promise<void> {
   const stats = await lstat(path);
   if (stats.isSymbolicLink()) {
     return;
   }
   if (stats.isDirectory()) {
-    await chmod(path, writable ? 0o755 : 0o555);
     for (const entry of await readdir(path)) {
-      await setTreeMode(join(path, entry), writable);
+      await makeReadOnly(join(path, entry));
     }
+    await chmod(path, 0o555);
     return;
   }
-  const executable = (stats.mode & 0o111) !== 0;
-  await chmod(path, writable ? 0o644 | (executable ? 0o111 : 0) : executable ? 0o555 : 0o444);
+  await chmod(path, (stats.mode & 0o111) !== 0 ? 0o555 : 0o444);
 }
 
-/** Removes a tree the runner made read-only. */
+/** Directories only: a file may be a job's hard link to one of the runner's, whose mode must stay (C14). */
+async function openDirectories(path: string, device?: number): Promise<void> {
+  const stats = await lstat(path);
+  if (!stats.isDirectory()) {
+    return;
+  }
+  // A job may have mounted a file system it controls there.
+  if (device !== undefined && stats.dev !== device) {
+    throw new Error(`${path} is on another file system; unmount it, nothing was deleted`);
+  }
+  await chmod(path, 0o700);
+  for (const entry of await readdir(path)) {
+    await openDirectories(join(path, entry), stats.dev);
+  }
+}
+
+/** Removes a tree, read-only directories included. A file needs no mode of its own to be unlinked. */
 export async function removeTree(path: string): Promise<void> {
   if (!(await pathExists(path))) {
     return;
   }
-  await setTreeMode(path, true);
+  await openDirectories(path);
   await rm(path, { recursive: true, force: true });
 }
 
@@ -255,7 +250,7 @@ export async function vendorPluginSource(
   } finally {
     await rm(archive, { force: true });
   }
-  await setTreeMode(target, false);
+  await makeReadOnly(target);
   return { root: target, commit, tree };
 }
 

@@ -18,6 +18,7 @@ import { env } from 'cloudflare:test';
 import { vi } from 'vitest';
 import { RunnersRepo, rateWindowOf } from '@worker/db';
 import type { ApiEnv } from '../env';
+import type { ApiGitHub } from '../github';
 import { fetchApi, type ApiRequest } from './access-kit';
 import { localEnv } from './github-kit';
 import { sendAsSession, type SessionUser } from './session-kit';
@@ -362,6 +363,7 @@ export async function sendAsJob(
     headers?: Record<string, string>;
     bindings?: ApiEnv;
     logSink?: (line: string) => void;
+    github?: ApiGitHub;
   } = {},
 ): Promise<Response> {
   const token = await runnerJwt(runner, options.jwt);
@@ -375,6 +377,7 @@ export async function sendAsJob(
     },
     ...(body === undefined ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) }),
     ...(options.logSink === undefined ? {} : { logSink: options.logSink }),
+    ...(options.github === undefined ? {} : { github: options.github }),
   });
 }
 

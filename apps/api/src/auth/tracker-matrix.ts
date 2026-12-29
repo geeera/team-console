@@ -23,6 +23,7 @@ export type TrackerRefusalType =
   | 'pr-link-role'
   | 'review-request-role'
   | 'verdict-role'
+  | 'review-input-refused'
   | 'child-role'
   | 'chat-role'
   | 'chat-reply-role'
@@ -108,6 +109,10 @@ const QUEUE_WRITE: TrackerRouteRule = {
  */
 const ITEM_TEXT_READ = READ;
 
+/** One sentence for every refusal of `GET …/review-input`, the row's and the route's. */
+export const REVIEW_INPUT_REFUSED_DETAIL =
+  'Read by the running review job of this pull request, in its own role';
+
 const P = '/api/v1/projects/:slug';
 
 export const TRACKER_MATRIX = {
@@ -149,6 +154,15 @@ export const TRACKER_MATRIX = {
     job: roleDecisions((role) => REVIEWER_ROLES.has(role)),
     refusal: 'verdict-role',
     detail: 'A verdict is recorded by a qa, reviewer or security review job',
+  },
+  // #1567: what a review job reads of its pull request; the route binds it to the job's own target and answers the
+  // same 403 for any other, so a job learns nothing from asking. People read the pull request itself.
+  [`GET ${P}/prs/:number/review-input`]: {
+    owner: false,
+    member: false,
+    job: roleDecisions((role) => REVIEWER_ROLES.has(role)),
+    refusal: 'review-input-refused',
+    detail: REVIEW_INPUT_REFUSED_DETAIL,
   },
   // #1103 (2-C): the console's merge gate; read by the account and any job of the project, like `pr gate`.
   [`GET ${P}/prs/:number/gate`]: READ,

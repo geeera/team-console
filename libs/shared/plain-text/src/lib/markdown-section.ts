@@ -201,6 +201,80 @@ function withoutComments(
   return { visible, inComment: open };
 }
 
+/** One line of the source and what it is to a reader of the rendered page. */
+interface MarkdownLine {
+  readonly raw: string;
+  /** The line without its HTML comment parts; a fenced line as written. */
+  readonly visible: string;
+  readonly heading: AtxHeading | null;
+  readonly setextUnderline: boolean;
+  /** Paragraph text: with an underline below it, it is a setext heading. */
+  readonly paragraph: boolean;
+}
+
+function markdownLinesOf(markdown: string): MarkdownLine[] {
+  const source = markdown.length > MARKDOWN_MAX_LENGTH ? markdown.slice(0, MARKDOWN_MAX_LENGTH) : markdown;
+  const lines: MarkdownLine[] = [];
+  let fence: Fence | null = null;
+  let inComment = false;
+  for (const raw of linesOf(source)) {
+    const fenced: MarkdownLine = {
+      raw,
+      visible: raw,
+      heading: null,
+      setextUnderline: false,
+      paragraph: false,
+    };
+    if (fence !== null) {
+      if (closesFence(raw, fence)) {
+        fence = null;
+      }
+      lines.push(fenced);
+      continue;
+    }
+    const startedInComment = inComment;
+    const opened = startedInComment ? null : fenceOpenOf(raw);
+    if (opened !== null) {
+      fence = opened;
+      lines.push(fenced);
+      continue;
+    }
+    const stripped = withoutComments(raw, inComment);
+    inComment = stripped.inComment;
+    const indent = indentOf(raw);
+    // A line that opens or closes an HTML block (a comment at its start) is never a heading.
+    const structural = !startedInComment && !(indent !== null && raw.startsWith(COMMENT_OPEN, indent));
+    lines.push({
+      raw,
+      visible: stripped.visible,
+      heading: structural ? atxHeadingOf(stripped.visible) : null,
+      setextUnderline: structural && isSetextUnderline(stripped.visible),
+      paragraph: structural && isParagraphLine(stripped.visible),
+    });
+  }
+  return lines;
+}
+
+/** Where the section under the heading at `start` ends: the index of the next heading's first line, or the end. */
+function sectionEndOf(lines: readonly MarkdownLine[], start: number): number {
+  let paragraphs = 0;
+  for (let index = start + 1; index < lines.length; index += 1) {
+    const line = lines[index];
+    if (line === undefined || line.heading !== null) {
+      return index;
+    }
+    if (line.setextUnderline && paragraphs > 0) {
+      // The underline makes a heading of the paragraph above it, which is then not the section's text.
+      return index - paragraphs;
+    }
+    paragraphs = line.paragraph ? paragraphs + 1 : 0;
+  }
+  return lines.length;
+}
+
+const isSectionHeading = (line: MarkdownLine, wanted: string): boolean =>
+  line.heading?.level === 2 && headingKeyOf(line.heading.text) === wanted;
+
 /**
  * The body of the first level-2 section of `markdown` whose heading reads `heading` (case and runs of blanks aside,
  * closing hashes dropped): from the line after that heading up to the next heading of any level (ATX or setext) or
@@ -210,61 +284,25 @@ function withoutComments(
  */
 export function markdownSectionOf(markdown: string, heading: string): string | null {
   const wanted = headingKeyOf(heading);
-  const lines = linesOf(
-    markdown.length > MARKDOWN_MAX_LENGTH ? markdown.slice(0, MARKDOWN_MAX_LENGTH) : markdown,
-  );
-  const section: string[] = [];
-  // Which collected lines are paragraph text, so a setext underline takes its heading's lines back out.
-  const paragraph: boolean[] = [];
-  let collecting = false;
-  let fence: Fence | null = null;
-  let inComment = false;
+  const lines = markdownLinesOf(markdown);
+  const start = lines.findIndex((line) => isSectionHeading(line, wanted));
+  return start === -1
+    ? null
+    : lines
+        .slice(start + 1, sectionEndOf(lines, start))
+        .map((line) => line.visible)
+        .join('\n');
+}
 
-  for (const line of lines) {
-    if (fence !== null) {
-      if (closesFence(line, fence)) {
-        fence = null;
-      }
-      if (collecting) {
-        section.push(line);
-        paragraph.push(false);
-      }
-      continue;
-    }
-    const startedInComment = inComment;
-    if (!startedInComment) {
-      const opened = fenceOpenOf(line);
-      if (opened !== null) {
-        fence = opened;
-        if (collecting) {
-          section.push(line);
-          paragraph.push(false);
-        }
-        continue;
-      }
-    }
-    const stripped = withoutComments(line, inComment);
-    inComment = stripped.inComment;
-    const indent = indentOf(line);
-    // A line that opens or closes an HTML block (a comment at its start) is never a heading.
-    const structural = !startedInComment && !(indent !== null && line.startsWith(COMMENT_OPEN, indent));
-    const atx = structural ? atxHeadingOf(stripped.visible) : null;
-    if (collecting) {
-      if (atx !== null) {
-        break;
-      }
-      if (structural && isSetextUnderline(stripped.visible) && paragraph.at(-1) === true) {
-        while (paragraph.at(-1) === true) {
-          section.pop();
-          paragraph.pop();
-        }
-        break;
-      }
-      section.push(stripped.visible);
-      paragraph.push(structural && isParagraphLine(stripped.visible));
-    } else if (atx !== null && atx.level === 2 && headingKeyOf(atx.text) === wanted) {
-      collecting = true;
-    }
-  }
-  return collecting ? section.join('\n') : null;
+/**
+ * `markdown` without the one section `markdownSectionOf` takes for `heading`, its heading line included. A second section
+ * of that name stays, and the rest is as written, HTML comments too: what the first reader is not shown stays visible to
+ * this one. Reads at most `MARKDOWN_MAX_LENGTH` characters.
+ */
+export function withoutMarkdownSection(markdown: string, heading: string): string {
+  const wanted = headingKeyOf(heading);
+  const lines = markdownLinesOf(markdown);
+  const start = lines.findIndex((line) => isSectionHeading(line, wanted));
+  const kept = start === -1 ? lines : [...lines.slice(0, start), ...lines.slice(sectionEndOf(lines, start))];
+  return kept.map((line) => line.raw).join('\n');
 }
