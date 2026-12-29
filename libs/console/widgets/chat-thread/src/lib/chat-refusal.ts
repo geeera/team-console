@@ -1,11 +1,19 @@
 import type { RunnerLaunchRefusal } from '@shared/contracts';
 
-/** How a project gets the team's plugin, and a newer one; the plugin's repository is public. */
-export const PLUGIN_INSTALL_URL = 'https://github.com/geeera/product-team-plugin#install';
+/** Run in the project's folder: the project's own copy of the team's plugin brings itself up to date. */
+export const PLUGIN_UPDATE_COMMAND = 'python3 .claude/product-team/scripts/vendor self-update';
 
 /** What is wrong and what to do, in the owner's words (`chat.refusal.*`): several refusals share one remedy. */
 export type ChatRefusalCopy =
-  'address' | 'repository' | 'access' | 'project' | 'credential' | 'tools' | 'plugin' | 'other';
+  | 'address'
+  | 'repository'
+  | 'access'
+  | 'project'
+  | 'credential'
+  | 'tools'
+  | 'pluginMissing'
+  | 'pluginOld'
+  | 'other';
 
 export function chatRefusalCopyOf(refusal: RunnerLaunchRefusal): ChatRefusalCopy {
   switch (refusal) {
@@ -28,8 +36,9 @@ export function chatRefusalCopyOf(refusal: RunnerLaunchRefusal): ChatRefusalCopy
     case 'git-too-old':
       return 'tools';
     case 'plugin-missing':
+      return 'pluginMissing';
     case 'plugin-too-old':
-      return 'plugin';
+      return 'pluginOld';
     default:
       return 'other';
   }

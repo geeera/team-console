@@ -107,9 +107,10 @@
       "project": "Der Runner hat den Auftrag nicht gestartet: Dieses Projekt ist auf seinem Computer nicht erlaubt. Erlauben Sie das Projekt in den Einstellungen des Runners auf diesem Computer.",
       "credential": "Der Runner hat den Auftrag nicht gestartet: Er konnte sich nicht bei Claude anmelden. Prüfen Sie die Claude-Anmeldung auf dem Computer des Runners.",
       "tools": "Der Runner hat den Auftrag nicht gestartet: Die Version von Claude Code oder git auf seinem Computer passt nicht. Aktualisieren Sie sie.",
-      "plugin": "Der Runner hat den Auftrag nicht gestartet: Im Repository des Projekts fehlt das Team-Plugin oder es ist veraltet. Installieren oder aktualisieren Sie es nach der Anleitung und übernehmen Sie die Änderung in den Hauptzweig.",
+      "pluginMissing": "Der Runner hat den Auftrag nicht gestartet: Im Hauptzweig des Projekts fehlt das Team-Plugin. Verbinden Sie das Team in diesem Repository und nehmen Sie seinen PR an.",
+      "pluginOld": "Der Runner hat den Auftrag nicht gestartet: Das Team-Plugin des Projekts ist veraltet. Führen Sie den Befehl im Projektordner aus und übernehmen Sie die Änderung in den Hauptzweig.",
       "other": "Der Runner hat den Auftrag wegen seiner Einstellungen nicht gestartet, Code „{{code}}“. Ein neuer Versuch ohne Korrektur hilft nicht: Prüfen Sie den Runner auf der Seite „Runner“.",
-      "pluginLink": "Plugin installieren und aktualisieren",
+      "pluginCopyAria": "Befehl zum Aktualisieren des Plugins kopieren",
       "after": "Ihre Nachricht ist gespeichert.",
       "retry": "Behoben, erneut versuchen"
     },

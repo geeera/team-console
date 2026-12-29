@@ -4,14 +4,14 @@ import { RouterLink } from '@angular/router';
 import { chatFailureKeyOf, type ChatFailure } from '@console/entities/chat';
 import { AcceptRepository } from '@console/entities/runner';
 import { TranslocoPipe } from '@console/shared/i18n';
-import { Button, Icon, LiveDot } from '@console/shared/ui';
+import { Button, CopyCode, Icon, LiveDot } from '@console/shared/ui';
 import {
   isChatTurnFailure,
   isRunnerLaunchRefusal,
   TEAM_FAILURE_STREAK_PAUSE,
   type ChatStatusDto,
 } from '@shared/contracts';
-import { chatRefusalCopyOf, PLUGIN_INSTALL_URL } from './chat-refusal';
+import { chatRefusalCopyOf, PLUGIN_UPDATE_COMMAND } from './chat-refusal';
 import { chatElapsedOf, type ChatTurnClock } from './chat-turn';
 
 /** The runners' pause as the owner's line words it (#571): the reason and a local time; `null` when not known. */
@@ -164,7 +164,7 @@ export const CHAT_TURN_TICK_MS = 1_000;
  */
 @Component({
   selector: 'tc-chat-wake',
-  imports: [AcceptRepository, Button, NgTemplateOutlet, Icon, LiveDot, RouterLink, TranslocoPipe],
+  imports: [AcceptRepository, Button, CopyCode, NgTemplateOutlet, Icon, LiveDot, RouterLink, TranslocoPipe],
   templateUrl: './chat-wake-line.html',
   styleUrl: './chat-wake-line.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -197,7 +197,7 @@ export class ChatWakeLine {
   private readonly now = signal(Date.now());
 
   protected readonly runnersUrl = CHAT_RUNNERS_URL;
-  protected readonly pluginUrl = PLUGIN_INSTALL_URL;
+  protected readonly pluginUpdateCommand = PLUGIN_UPDATE_COMMAND;
   protected readonly failureStreak = TEAM_FAILURE_STREAK_PAUSE;
   protected readonly view = computed(() =>
     chatWakeViewOf(this.status(), this.wakeFailure(), this.isWaking()),

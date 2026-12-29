@@ -107,9 +107,10 @@
       "project": "El runner no inició el trabajo: este proyecto no está permitido en su ordenador. Permita el proyecto en la configuración del runner en ese ordenador.",
       "credential": "El runner no inició el trabajo: no pudo iniciar sesión en Claude. Compruebe la sesión de Claude en el ordenador del runner.",
       "tools": "El runner no inició el trabajo: la versión de Claude Code o git de su ordenador no es adecuada. Actualícelas.",
-      "plugin": "El runner no inició el trabajo: el repositorio del proyecto no tiene el plugin del equipo o está anticuado. Instálelo o actualícelo según las instrucciones e incorpore el cambio a la rama principal.",
+      "pluginMissing": "El runner no inició el trabajo: la rama principal del proyecto no tiene el plugin del equipo. Conecte el equipo en este repositorio y acepte su PR.",
+      "pluginOld": "El runner no inició el trabajo: el plugin del equipo del proyecto está anticuado. Ejecute el comando en la carpeta del proyecto e incorpore el cambio a la rama principal.",
       "other": "El runner no inició el trabajo por su configuración, código «{{code}}». Reintentar sin corregirlo no servirá: compruebe el runner en la página «Runners».",
-      "pluginLink": "Cómo instalar y actualizar el plugin",
+      "pluginCopyAria": "Copiar el comando que actualiza el plugin",
       "after": "Su mensaje está guardado.",
       "retry": "Corregido, reintentar"
     },

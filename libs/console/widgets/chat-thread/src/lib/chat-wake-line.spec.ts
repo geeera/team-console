@@ -404,7 +404,8 @@ describe('ChatWakeLine’s paused lines', () => {
       ['project-not-allowed', 'этот проект не разрешён', 'Разрешите проект'],
       ['credential-missing', 'не смог войти в Claude', 'Проверьте вход в Claude'],
       ['git-too-old', 'не подходит версия', 'Обновите их'],
-      ['plugin-missing', 'нет плагина команды', 'обновите его по инструкции'],
+      ['plugin-missing', 'нет плагина команды', '/adopt для существующего кода'],
+      ['plugin-too-old', 'плагин команды в проекте устарел', 'Выполните команду в папке проекта'],
       ['git-config-refused', 'код «git-config-refused»', 'проверьте раннер'],
     ])(
       '%s: says what is wrong and what to do, and starts the message again once fixed',
@@ -446,11 +447,13 @@ describe('ChatWakeLine’s paused lines', () => {
       },
     );
 
-    it('links the plugin’s own instructions where the plugin is the reason', () => {
-      const link = refused('plugin-too-old').querySelector('a');
-      expect(link?.textContent?.trim()).toBe('Как установить и обновить плагин');
-      expect(link?.getAttribute('href')).toBe('https://github.com/geeera/product-team-plugin#install');
-      expect(link?.getAttribute('rel')).toContain('noopener');
+    it('gives the owner the command that updates an old plugin, and a member none', () => {
+      const code = '[data-testid="copy-code-text"]';
+      expect(refused('plugin-too-old').querySelector(code)?.textContent).toBe(
+        'python3 .claude/product-team/scripts/vendor self-update',
+      );
+      TestBed.resetTestingModule();
+      expect(refused('plugin-too-old', false).querySelector(code)).toBeNull();
     });
 
     it('gives the owner the exact command for a refused repository, and a member none', () => {

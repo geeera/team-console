@@ -110,10 +110,17 @@
   >
   @if (canManage()) { @if (refusal.copy === 'repository') { @if (repo(); as repo) {
   <tc-accept-repository class="wake__commands" [slug]="slug()" [repo]="repo" [platform]="refusal.platform" />
-  } } @if (refusal.copy === 'plugin') {
-  <a class="wake__link" [href]="pluginUrl" target="_blank" rel="noopener noreferrer"
-    >{{ 'chat.refusal.pluginLink' | transloco }}</a
-  >
+  } } @if (refusal.copy === 'pluginMissing') {
+  <span>{{ 'settings.step.yml.how' | transloco }}</span>
+  } @else if (refusal.copy === 'pluginOld') {
+  <tc-copy-code
+    class="wake__commands"
+    [code]="pluginUpdateCommand"
+    [ariaLabel]="'chat.refusal.pluginCopyAria' | transloco"
+    [copyLabel]="'runners.enrol.copy' | transloco"
+    [copiedLabel]="'runners.enrol.copied' | transloco"
+    [failedNote]="'runners.enrol.copyFailed' | transloco"
+  />
   } @else {
   <a class="wake__link" [routerLink]="runnersUrl">{{ 'jobs.none.open' | transloco }}</a>
   } } }
