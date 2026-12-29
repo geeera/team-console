@@ -173,9 +173,10 @@ export class UserBackend implements IsolationBackend {
    * ADR 0014 section 1, in this order: the job user removes its own entries while it can still reach them; the runner
    * closes the root, so nothing can be put there again; the runner checks that nothing of the job user's is left;
    * only then does it delete the rest. A failed check or a crash leaves the root closed, so each try opens it again
-   * first (#1694); every caller has killed the job user's processes by then.
+   * first (#1694); every caller kills the job user's processes before.
    */
   private async wipe(root: string): Promise<void> {
+    // chmod follows links, so what is opened must be the directory itself.
     if (!(await lstat(root)).isDirectory()) {
       throw new BackendError(`${root} is not a directory; nothing was deleted`);
     }

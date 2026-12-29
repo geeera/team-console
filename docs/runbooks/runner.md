@@ -1036,7 +1036,8 @@ step is expected to pass.
    it does not own (`ln /etc/sudoers jobs/<id>/home/x`) does not stop the cleanup or the next preflight (#601).
    Nor does a file or directory the job locked (#1554). Check that by hand, **before** the first job on a release that
    has it: until then nobody has seen the full sweep as `_tcjob`. Stop the runner first
-   (`sudo launchctl bootout system/com.team-console.runner`), then plant as `_tcjob`:
+   (`sudo launchctl bootout system/com.team-console.runner`), then plant as `_tcjob` (a plant from an earlier try must
+   be gone first):
 
    ```bash
    sudo -u _tcjob /bin/sh -c 'set -e; umask 077; mkdir /private/tmp/plant; cd /private/tmp/plant
@@ -1046,18 +1047,41 @@ step is expected to pass.
    ```
 
    `sudo -u _tcjob <prefix>/bin/job-exec sweep; echo $?` prints what it deleted, `/private/tmp/plant` among
-   it, and then `0`, and `ls /private/tmp/plant` finds nothing. Anything else means that something is left: the command names it on stderr,
-   and the runner starts no job. The sweep does not count two things: what macOS protects from `_tcjob` itself
-   (`com.apple.LaunchServices.dv` under `/var/folders/<..>/0`), and a link to another user's file that only that user
-   may delete. Start the runner again (step 3 of "By hand").
+   it, and then `0`, and the folder `/private/tmp/plant` is gone. Anything else means that something is left: the
+   command names it on stderr, and the runner starts no job. The sweep does not count two things: what macOS protects
+   from `_tcjob` itself (`com.apple.LaunchServices.dv` under `/var/folders/<..>/0`), and a link to another user's file
+   that only that user may delete. Start the runner again (step 3 of "By hand").
 
    **When the runner refuses because of a leftover.** `logs/runner.log` says "files of _tcjob are left in …" or "could
    not remove the job's files in …" with the job's folder, or "sweep exited 1". The runner then exits, launchd
    starts it again, and each start tries the cleanup again, opening a folder it had closed (#1694). So act only when
-   the message keeps coming back. Stop the runner. For a job's folder run
-   `sudo -u _tcrunner chmod 1770 <folder>` and `sudo -u _tcjob <prefix>/bin/job-exec wipe <folder>`; for the sweep run
-   the command above. Each names on stderr what it could not remove. If the wipe names nothing, run
-   `sudo find <folder> -user _tcjob`. Look at each entry and remove it as root, then start the runner again.
+   the message keeps coming back. What is left was written by a job, so end the job user's processes before anything
+   else, and never paste a name you find there into a command unquoted.
+
+   1. Stop the runner, then `sudo -u _tcjob <prefix>/bin/job-exec reap`. `pgrep -u _tcjob` must print nothing. If it
+      prints a pid, stop here: a live process can swap a path for a link while root deletes it.
+   2. `mount | grep -e _tcrunner -e _tcjob` must show no mount. If it shows one, restart the Mac, which ends it; the
+      runner then starts by itself and tries again.
+   3. For a job's folder, remove all of it: nothing in it is kept, and its name is only the job's id. Unlock only what
+      `_tcjob` owns, never with `-R`: the folder may hold a hard link to a system file, which would lose its own flags
+      and ACL.
+
+      ```bash
+      sudo find -x /Users/_tcrunner/jobs/<job id> -user _tcjob -exec chflags -h nouchg,noschg {} +
+      ```
+
+      ```bash
+      sudo find -x /Users/_tcrunner/jobs/<job id> -user _tcjob -exec chmod -h -N {} +
+      ```
+
+      ```bash
+      sudo rm -rfx /Users/_tcrunner/jobs/<job id>
+      ```
+
+   4. For the sweep, `sudo -u _tcjob <prefix>/bin/job-exec sweep` names on stderr what it could not remove. Look at it
+      with `ls -lab`, then use the same three commands on that one path, in single quotes.
+   5. Start the runner again.
+
 7. Start a background process as `_tcjob` (`sudo -u _tcjob sleep 999 &`) and wait for the next poll. The runner
    kills it before claiming. If the kill fails, the runner refuses to claim and says why in `logs/runner.log`.
 8. `ls -l /usr/local/lib/team-console-runner /usr/local/lib/team-console-runner/bin` shows everything owned by `root`
