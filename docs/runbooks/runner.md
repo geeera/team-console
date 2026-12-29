@@ -647,6 +647,10 @@ skill, run from the runner's read-only plugin copy; `pr commit -m` and `pr link-
 `CLAUDE.md`, `.mcp.json`, `.npmrc`, `.husky`, `.vscode`, `.github` and `.product-team`: a change to those is not a
 developer job's. Reading a pull request, pushing and opening one are not in it yet. It needs plugin 0.18.0 or later.
 
+The list for `orchestrate` is written and tested the same way, and the kind stays refused: `backlog
+job|next|marker|children|list|show|move|label|link|create|dispatch` and `pr request-reviews`, with Bash and Read only.
+Reading pull requests and their gate, and merging, are not in it.
+
 Before every session of a kind with a list, fresh, resumed or restarted, the runner checks:
 
 - **The Claude CLI version.** It runs `<toolchain.claude> --version` as the job will (same command, PATH, user and
