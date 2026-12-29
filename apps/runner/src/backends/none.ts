@@ -16,7 +16,7 @@ import {
   type RunningProcess,
   type Sandbox,
 } from './backend';
-import { createPrivateSandbox, jobsRootOf } from './sandbox';
+import { createPrivateSandbox, jobsRootOf, openPrivateSandbox } from './sandbox';
 
 /**
  * The `none` backend (ADR 0008 decision 3): the job runs as the runner's own user — fixtures and local development
@@ -130,6 +130,10 @@ export class NoneBackend implements IsolationBackend {
 
   async prepare(job: JobContext): Promise<Sandbox> {
     return await createPrivateSandbox(this.home, job);
+  }
+
+  async open(sandbox: Sandbox): Promise<void> {
+    await openPrivateSandbox(sandbox);
   }
 
   async launch(_sandbox: Sandbox, spec: LaunchSpec): Promise<RunningJob> {

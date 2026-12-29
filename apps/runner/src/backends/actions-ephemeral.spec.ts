@@ -33,6 +33,7 @@ describe('ActionsEphemeralBackend', () => {
     const backend = new ActionsEphemeralBackend(home, exec);
     await backend.preflight();
     const sandbox = await backend.prepare({ jobId: JOB_ID, projectSlug: 'team-console' });
+    await backend.open(sandbox);
     expect(sandbox.root).toBe(join(home, 'jobs', JOB_ID));
     for (const dir of [sandbox.home, sandbox.tmp]) {
       expect((await stat(dir)).mode & 0o777).toBe(0o700);
@@ -50,6 +51,7 @@ describe('ActionsEphemeralBackend', () => {
     const backend = new ActionsEphemeralBackend(home, exec);
     await backend.preflight();
     const sandbox = await backend.prepare({ jobId: JOB_ID, projectSlug: 'team-console' });
+    await backend.open(sandbox);
     const running = await backend.launch(sandbox, {
       command: process.execPath,
       argv: ['-e', 'process.stdout.write(JSON.stringify(Object.keys(process.env).sort()))'],

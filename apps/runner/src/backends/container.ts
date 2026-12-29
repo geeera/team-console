@@ -16,7 +16,7 @@ import {
   type Sandbox,
 } from './backend';
 import { jobExecSpecOf } from './job-exec';
-import { createPrivateSandbox, jobsRootOf } from './sandbox';
+import { createPrivateSandbox, jobsRootOf, openPrivateSandbox } from './sandbox';
 
 /**
  * The `container` backend (ADR 0008 decision 12, threat model C3 cross-job rows and L4): one container per job from
@@ -107,6 +107,10 @@ export class ContainerBackend implements IsolationBackend {
 
   async prepare(job: JobContext): Promise<Sandbox> {
     return await createPrivateSandbox(this.options.home, job);
+  }
+
+  async open(sandbox: Sandbox): Promise<void> {
+    await openPrivateSandbox(sandbox);
   }
 
   /**

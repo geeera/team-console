@@ -82,6 +82,7 @@ describe('container backend', () => {
 
   it('runs one locked-down container per job with exactly these arguments', async () => {
     const sandbox = await backend().prepare({ jobId: JOB_ID, projectSlug: 'team-console' });
+    await backend().open(sandbox);
     const name = containerNameOf(JOB_ID);
     const tmpfs = 'rw,nosuid,nodev,mode=0700,uid=1001,gid=1001';
     expect(backend().runArgs(sandbox, spec(sandbox))).toEqual([
@@ -131,6 +132,7 @@ describe('container backend', () => {
   it('keeps the runner’s own uid inside a rootless podman job, and only there (#634 PR 7)', async () => {
     const podman = backend({ settings: { image: IMAGE, runtime: 'podman' } });
     const sandbox = await podman.prepare({ jobId: JOB_ID, projectSlug: 'team-console' });
+    await podman.open(sandbox);
     const args = podman.runArgs(sandbox, spec(sandbox));
     expect(args.slice(args.indexOf('--user'), args.indexOf('--read-only'))).toEqual([
       '--user',
@@ -144,6 +146,7 @@ describe('container backend', () => {
   it('mounts the clone as the only writable volume and never TC_RUNNER_HOME, its secrets or role keys', async () => {
     const user = backend({ credential: { kind: 'claude-config-dir', path: '/Users/me/.claude' } });
     const sandbox = await user.prepare({ jobId: JOB_ID, projectSlug: 'team-console' });
+    await user.open(sandbox);
     const args = user.runArgs(sandbox, spec(sandbox));
     const mounts = args.filter((_, at) => args[at - 1] === '--mount');
     expect(mounts.filter((mount) => !mount.endsWith(',readonly'))).toEqual([
@@ -172,6 +175,7 @@ describe('container backend', () => {
   it('sends the env on stdin, never in argv, and kills and removes the container', async () => {
     const user = backend();
     const sandbox = await user.prepare({ jobId: JOB_ID, projectSlug: 'team-console' });
+    await user.open(sandbox);
     const running = await user.launch(sandbox, spec(sandbox));
     await user.kill(running);
     answers.set(`docker ps -aq --filter label=${JOB_LABEL}=${JOB_ID}`, [
@@ -218,6 +222,7 @@ describe('container backend', () => {
       credential: { kind: 'claude-config-dir', path: '/Users/me/.claude' },
     });
     const sandbox = await configured.prepare({ jobId: CHECK_ID, projectSlug: null });
+    await configured.open(sandbox);
     const tmpfs = 'rw,nosuid,nodev,mode=0700,uid=1001,gid=1001';
     const args = configured.checkRunArgs(sandbox, {
       command: '/usr/local/bin/claude',
@@ -339,12 +344,14 @@ describe('container backend', () => {
 
     it('a mount path with a comma', async () => {
       const sandbox = await backend().prepare({ jobId: JOB_ID, projectSlug: 'team-console' });
+      await backend().open(sandbox);
       const bad = { ...spec(sandbox), readOnly: { plugin: '/a,dst=/etc', managedSettings: '/s' } };
       expect(() => backend().runArgs(sandbox, bad)).toThrow(/no comma/);
     });
 
     it('cleanup when the container survives rm', async () => {
       const sandbox = await backend().prepare({ jobId: JOB_ID, projectSlug: 'team-console' });
+      await backend().open(sandbox);
       answers.set(`docker ps -aq --filter label=${JOB_LABEL}=${JOB_ID}`, [
         { code: 0, stdout: 'abcdef123456\n' },
       ]);

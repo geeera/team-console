@@ -34,6 +34,10 @@ export class ActionsEphemeralBackend implements IsolationBackend {
     return await this.none.prepare(job);
   }
 
+  async open(sandbox: Sandbox): Promise<void> {
+    await this.none.open(sandbox);
+  }
+
   async launch(sandbox: Sandbox, spec: LaunchSpec): Promise<RunningJob> {
     return await this.none.launch(sandbox, spec);
   }

@@ -43,6 +43,7 @@ function probeBackend(plan: Plan): IsolationBackend & { specs: CheckLaunchSpec[]
     kills: 0,
     preflight: async () => undefined,
     prepare: async () => SANDBOX,
+    open: async () => undefined,
     launch: async () => {
       throw new Error('the probe never launches a job');
     },
@@ -175,8 +176,8 @@ describe('assertCliFloor', () => {
   });
 
   it('refuses on a backend that cannot run the probe', async () => {
-    const { kind, preflight, prepare, launch, kill, cleanup } = probeBackend({});
-    const backend: IsolationBackend = { kind, preflight, prepare, launch, kill, cleanup };
+    const { kind, preflight, prepare, open, launch, kill, cleanup } = probeBackend({});
+    const backend: IsolationBackend = { kind, preflight, prepare, open, launch, kill, cleanup };
     const refusal = await refusalOf(assertCliFloor(probe(backend), '2.1.325'));
     expect(refusal.message).toContain("the user backend cannot read the CLI's version");
   });

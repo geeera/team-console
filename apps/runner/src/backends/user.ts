@@ -1,4 +1,4 @@
-import { chmod, chown, lstat, mkdir, readdir, readFile } from 'node:fs/promises';
+import { chmod, chown, lstat, mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { MANAGED_SETTINGS } from '../claude/managed-settings';
 import { assertPrivateDir, lstatOrNull, pathExists } from '../config/private-files';
@@ -40,7 +40,7 @@ import { createSandboxRoot, jobsRootOf } from './sandbox';
 export const JOB_USER = '_tcjob';
 export const RUNNER_USER = '_tcrunner';
 /**
- * `_tcrunner:_tcjob 0710` (#599): the job group may only traverse the home to `jobs/`, `work/` and `plugin/`, never
+ * `_tcrunner:_tcjob 0710` (#599): the job group may only traverse the home to `jobs/`, never
  * list it or read what a tool left there with a default mode.
  */
 export const RUNNER_HOME_MODE = 0o710;
@@ -51,6 +51,25 @@ const FIND = '/usr/bin/find';
 const PGREP = '/usr/bin/pgrep';
 const ID = '/usr/bin/id';
 const SWEEP_NOTICE_PATHS = 10;
+const LEFTOVER_LINES = 10;
+const LEFTOVER_LENGTH = 200;
+
+/** What could not be removed, for the runner's own log. A job chose the names, so only printable ASCII goes as it is. */
+function leftoversOf(output: string | undefined): string {
+  const lines = (output ?? '').split('\n').filter((line) => line !== '');
+  if (lines.length === 0) {
+    return '';
+  }
+  const shown = lines
+    .slice(0, LEFTOVER_LINES)
+    .map((line) =>
+      line
+        .slice(0, LEFTOVER_LENGTH)
+        .replace(/[^\x20-\x7e]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`),
+    );
+  const more = lines.length - shown.length;
+  return `: ${shown.join(' | ')}${more > 0 ? ` | and ${String(more)} more` : ''}`;
+}
 
 /** Where Claude Code reads managed settings it lets nothing override (decision 8). */
 export const SYSTEM_MANAGED_SETTINGS_PATH = {
@@ -94,7 +113,10 @@ export class UserBackend implements IsolationBackend {
   }
 
   private async asJob(mode: 'reap' | 'scheduled' | 'sweep' | 'wipe', ...args: string[]): Promise<ExecResult> {
-    return await this.exec(SUDO, [...this.sudoArgs(mode), ...args], { env: this.sudoEnv });
+    return await this.exec(SUDO, [...this.sudoArgs(mode), ...args], {
+      env: this.sudoEnv,
+      captureStderr: mode === 'sweep' || mode === 'wipe',
+    });
   }
 
   /** Runs one command as the job user with exactly `env`. */
@@ -181,10 +203,10 @@ export class UserBackend implements IsolationBackend {
   }
 
   private async sweep(): Promise<string[]> {
-    const { code, stdout } = await this.asJob('sweep');
+    const { code, stdout, stderr } = await this.asJob('sweep');
     if (code !== 0) {
       throw new BackendError(
-        `sudo -u ${JOB_USER} job-exec sweep exited ${String(code)}; run by hand it names what it could not remove`,
+        `sudo -u ${JOB_USER} job-exec sweep exited ${String(code)}${leftoversOf(stderr)}`,
       );
     }
     return stdout.split('\n').filter((line) => line !== '');
@@ -202,14 +224,18 @@ export class UserBackend implements IsolationBackend {
       throw new BackendError(`${root} is not a directory; nothing was deleted`);
     }
     await chmod(root, SANDBOX_ROOT_MODE);
-    const { code } = await this.asJob('wipe', root);
+    const { code, stderr } = await this.asJob('wipe', root);
     if (code !== 0) {
-      throw new BackendError(`could not remove the job's files in ${root} (exit ${String(code)})`);
+      throw new BackendError(
+        `could not remove the job's files in ${root} (exit ${String(code)})${leftoversOf(stderr)}`,
+      );
     }
     await chmod(root, 0o700);
     const left = await this.exec(FIND, [root, '-user', JOB_USER]);
     if (left.code !== 0 || left.stdout !== '') {
-      throw new BackendError(`files of ${JOB_USER} are left in ${root} (find exited ${String(left.code)})`);
+      throw new BackendError(
+        `files of ${JOB_USER} are left in ${root} (find exited ${String(left.code)})${leftoversOf(left.stdout)}`,
+      );
     }
     await removeTree(root);
   }
@@ -232,6 +258,17 @@ export class UserBackend implements IsolationBackend {
     }
   }
 
+  /** Releases before #1554 left these in the home, open to the job user. */
+  private async closeEarlierLayout(): Promise<void> {
+    const { home } = this.options;
+    const work = join(home, 'work');
+    if (await pathExists(work)) {
+      await chmod(work, 0o700);
+    }
+    await removeTree(join(home, 'plugin'));
+    await rm(join(home, 'managed-settings.json'), { force: true });
+  }
+
   async preflight(): Promise<void> {
     await this.assertManagedSettings();
     const { home } = this.options;
@@ -242,6 +279,7 @@ export class UserBackend implements IsolationBackend {
         `${home} must be ${RUNNER_USER}:${JOB_USER} 0${RUNNER_HOME_MODE.toString(8)} (re-run "team-console-runner install --backend user --yes", which sets it)`,
       );
     }
+    await this.closeEarlierLayout();
     await this.reap();
     const left = await this.remaining();
     if (left.length > 0) {
@@ -260,11 +298,17 @@ export class UserBackend implements IsolationBackend {
 
   async prepare(job: JobContext): Promise<Sandbox> {
     const gid = await this.jobGid();
-    const sandbox = await createSandboxRoot(this.options.home, job, SANDBOX_ROOT_MODE, 0o750);
+    const sandbox = await createSandboxRoot(this.options.home, job, 0o700, 0o750);
     const uid = process.getuid?.() ?? -1;
+    // The group while it is still closed: what the runner makes in it takes the folder's group (macOS).
     await chown(sandbox.root, uid, gid);
     await mkdir(sandbox.socketDir, { mode: 0o750 });
     await chown(sandbox.socketDir, uid, gid);
+    return { ...sandbox, socketMode: 0o660 };
+  }
+
+  async open(sandbox: Sandbox): Promise<void> {
+    await chmod(sandbox.root, SANDBOX_ROOT_MODE);
     const made = await this.runAsJob(
       '/bin/mkdir',
       ['-m', '700', sandbox.home, sandbox.tmp],
@@ -274,7 +318,6 @@ export class UserBackend implements IsolationBackend {
     if (made.code !== 0) {
       throw new BackendError(`could not create the job's HOME and TMPDIR as ${JOB_USER}`);
     }
-    return { ...sandbox, socketMode: 0o660 };
   }
 
   async launch(_sandbox: Sandbox, spec: LaunchSpec): Promise<RunningJob> {
