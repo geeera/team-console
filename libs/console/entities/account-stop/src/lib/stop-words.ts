@@ -1,6 +1,12 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { localDayOf, localDaysBetween, localTimeOf, TranslocoService } from '@console/shared/i18n';
+import {
+  localDayOf,
+  localDaysBetween,
+  localTimeOf,
+  localWhenOf,
+  TranslocoService,
+} from '@console/shared/i18n';
 import type { JobKind } from '@shared/contracts';
 import { catchError, map, of, switchMap } from 'rxjs';
 
@@ -34,12 +40,7 @@ export class StopWords {
 
   /** «сегодня в 14:05», «вчера в 23:10», «24 декабря в 14:05». */
   when(at: string): string {
-    const time = localTimeOf(at, this.lang());
-    const days = localDaysBetween(Date.now(), at);
-    if (days === 0 || days === -1) {
-      return this.t(days === 0 ? 'when.today' : 'when.yesterday', { time });
-    }
-    return this.t('when.day', { day: localDayOf(at, this.lang()), time });
+    return localWhenOf(at, this.lang(), (key, params) => this.transloco.translate(key, params, this.lang()));
   }
 
   /** «14:05» today, «24 декабря, 14:05» on another day: for a moment inside a sentence. */
