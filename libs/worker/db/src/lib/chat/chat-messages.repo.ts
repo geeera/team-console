@@ -4,9 +4,11 @@ import {
   CHAT_REPLIES_PER_JOB,
   type ChatAuthorKind,
   type JobState,
+  type RunnerPlatform,
 } from '@shared/contracts';
 import { auditedWrite, type NewAuditEvent } from '../accounts/audit.repo';
 import { isConstraintError } from '../tracker/constraint-error';
+import { platformOfRow, type RunnerSystemRow } from '../jobs/runner-system';
 
 /**
  * The PM chat (#17, ADR 0011, migration 0053): the only reader and writer of `chat_messages`. Project and account come
@@ -71,6 +73,8 @@ export interface ChatJobRef {
   readonly createdAt: string;
   /** `metrics.reason` as the runner sent it: data to match against a closed list, never to show. */
   readonly reason: string | null;
+  /** The system of the computer that ran it last; `null` when no runner took it or its system is not known. */
+  readonly platform: RunnerPlatform | null;
 }
 
 export interface ChatPageQuery {
@@ -343,16 +347,23 @@ export class ChatMessagesRepo {
   async lastChatJobOf(projectSlug: string): Promise<ChatJobRef | null> {
     const row = await this.db
       .prepare(
-        `SELECT id, state, created_at,
+        `SELECT jobs.id, state, created_at, r.isolation, json_extract(r.host, '$.os') AS os,
            CASE WHEN json_valid(result) AND json_type(result, '$.metrics.reason') = 'text'
              THEN json_extract(result, '$.metrics.reason') END AS reason
-         FROM jobs WHERE project_slug = ?1 AND kind = 'chat' ORDER BY id DESC LIMIT 1`,
+         FROM jobs LEFT JOIN runners r ON r.id = jobs.runner_id
+         WHERE project_slug = ?1 AND kind = 'chat' ORDER BY jobs.id DESC LIMIT 1`,
       )
       .bind(projectSlug)
-      .first<{ id: string; state: JobState; created_at: string; reason: string | null }>();
+      .first<{ id: string; state: JobState; created_at: string; reason: string | null } & RunnerSystemRow>();
     return row === null
       ? null
-      : { id: row.id, state: row.state, createdAt: row.created_at, reason: row.reason };
+      : {
+          id: row.id,
+          state: row.state,
+          createdAt: row.created_at,
+          reason: row.reason,
+          platform: platformOfRow(row),
+        };
   }
 
   /**
