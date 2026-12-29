@@ -124,7 +124,8 @@ for Linux (owner question 5).
   entitlement (**Assumed**). The same holds for a link to another user's file that nobody but that user may delete. A
   job can also mount a file system over a directory of its own (**Verified** `mount_devfs`), so both modes first unmount
   that user's mounts under the directory, fail if one stays, and never delete on another device; `removeTree` refuses
-  one too. `sweep` also covers `/Library/Caches`. *Start-up recovery* runs
+  one too. `sweep` also covers `/Library/Caches`. A failed check or a crash leaves the root closed, so each wipe
+  opens it again first; the slot's processes were killed before that, and `preflight` also checks that none is left. *Start-up recovery* runs
   it for every installed slot before the first claim (sudo's children outlive the runner; launchd restarts it within
   30 s, **Verified** `templates.ts:108-110`); roots whose group is no slot's (a crash between `mkdir` and `chown`)
   and plugin or mirror copies of no known job are wiped **there only**.

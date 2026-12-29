@@ -1,4 +1,4 @@
-import { chmod, mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -466,6 +466,48 @@ describe('user backend', () => {
       answer(LEFT(root()), result);
       await expect(backend().preflight()).rejects.toBeInstanceOf(BackendError);
       await expect(stat(root())).resolves.toBeDefined();
+    });
+
+    // The real `job-exec wipe` runs as another user, which only the group bits of the root let in.
+    const jobUserRemoves = (leftover: string): void => {
+      answer(LEFT(root()), { code: 0, stdout: `${leftover}\n` });
+      onCall = async (line) => {
+        if (line === SUDO(`wipe ${root()}`) && ((await stat(root())).mode & 0o070) === 0o070) {
+          await rm(leftover);
+          answer(LEFT(root()), { code: 0, stdout: '' });
+        }
+      };
+    };
+
+    it('recovers a root that a failed check left closed with a file of the job user in it (#1694)', async () => {
+      const leftover = join(root(), 'left');
+      await writeFile(leftover, '');
+      answer(LEFT(root()), { code: 0, stdout: `${leftover}\n` });
+      await expect(backend().preflight()).rejects.toThrow(/files of _tcjob are left/);
+      expect((await stat(root())).mode & 0o7777).toBe(0o700);
+
+      jobUserRemoves(leftover);
+      await backend().preflight();
+      await expect(stat(root())).rejects.toMatchObject({ code: 'ENOENT' });
+    });
+
+    it('recovers a root that a crash left closed before it was deleted (#1694)', async () => {
+      const leftover = join(root(), 'left');
+      await writeFile(leftover, '');
+      await chmod(root(), 0o700);
+      jobUserRemoves(leftover);
+      await backend().preflight();
+      await expect(stat(root())).rejects.toMatchObject({ code: 'ENOENT' });
+    });
+
+    it('opens nothing through a link in place of a root', async () => {
+      const target = join(home, 'target');
+      await mkdir(target);
+      await chmod(target, 0o700);
+      await rm(root(), { recursive: true });
+      await symlink(target, root());
+      await expect(backend().preflight()).rejects.toThrow(/is not a directory/);
+      expect((await stat(target)).mode & 0o7777).toBe(0o700);
     });
   });
 
