@@ -104,7 +104,7 @@ for Linux (owner question 5).
   only** it additionally refuses to run unless `id -un` is one of the five fixed names compiled into the release —
   the same script is the container image's entrypoint, where the user is `job` (**Verified** C14, `Dockerfile`). It
   is root-owned under the root-owned prefix and reads nothing from the runner's home (0710, `config.json` 0600).
-- *Reap, sweep, preflight per slot.* `job-exec reap` is `pkill -9 -u "$uid"` of the user it runs as; `sweep` removes
+- *Reap, sweep, preflight per slot.* `job-exec reap` is `pkill -9` of the user it runs as, by the real and by the effective user id; `sweep` removes
   that user's files from `/tmp`, `/private/var/tmp`, `/Users/Shared`, `/dev/shm` and its `/var/folders` directories
   (**Verified** `bin/job-exec:21-31`): run as `_tcjobN` they act on slot N. `UserBackend` becomes
   `SlotBackend(slot)`: `preflight(slot)` reaps, requires no `_tcjobN` process (`pgrep -U` as well as `-u`, so a
@@ -127,7 +127,11 @@ for Linux (owner question 5).
   opens it again first; the slot's processes were killed before that, and `preflight` also checks that none is left. *Start-up recovery* runs
   it for every installed slot before the first claim (sudo's children outlive the runner; launchd restarts it within
   30 s, **Verified** `templates.ts:108-110`); roots whose group is no slot's (a crash between `mkdir` and `chown`)
-  and plugin or mirror copies of no known job are wiped **there only**.
+  and plugin or mirror copies of no known job are wiped **there only**. **As built (S1a):** each slot is a backend
+  instance of its own (`jobs/slots.ts`), so a kill, a reap and the job user's git are per slot already; `preflight(keep)`
+  wipes every root but those of jobs in other slots, live or quarantined. Sorting left roots by their slot's group comes
+  with the groups (S1b): until then the start-up pass of one slot would try the roots of all. `sweep` and `wipe` end
+  after 10 minutes, by a reap, and count as failed.
 - *Registrations the uid kill does not reach (C14, High until proven closed).* `launchctl submit`, `launchctl
   bootstrap user/<uid>`, `crontab` and `at` outlive `pkill` and start inside the next job of the same slot — if that
   is a review, a forged verdict. `crontab` and `at` are setuid root and `cron.deny` does not name the job users
@@ -384,6 +388,12 @@ C14 holds.
 | S4 | **Limits with several jobs.** Pause once per event; the forecast (normal work only, clamped, per account, per-project cap) with its floor and the switch; the estimate before a start; the 75–90 % default (decision 2); the Limits page's two columns. | M | yes | only lowers `sessions` | C14 "S4": a spec with costs 0 and 10 000; four jobs failing inside one pause → streak 1; no `k` → measured cap; the switch removes the forecast term; the replay's median error is recorded |
 | S5 | **Resources and power.** Admission; `taskpolicy`, `ulimit -u` in `job-exec`; `caffeinate`; battery; `peakRssMb`. | S | **yes** (changes `job-exec`, the sudoers command) | local admission only | specs on `none`; `job-exec` keeps env, cwd, signals through the wrapper |
 | S6 | **Runbook and rendered fixtures.** | S | no | docs | the runbook states RR24–RR28 in plain words (C14) |
+
+S1a as built differs from its row in one part: `attempt` on heartbeat, events and finish is **not** in it. It does
+nothing until the server compares it, so it comes as a change of its own with S2. The runner's half that needs no server
+is built: a job handed out again ends its older attempt completely, without a finish, before the new one starts
+(`superseded`), and the new one's lease counts from its claim. Also built ahead of S4, because two slots would lose a
+pause without it: a pause outlives the end of the jobs beside the one that met the limit, and counts once.
 
 Order with ADR 0015's slices: **S1a → S1b → S2 → S1c → S3 → N1 → N2 → S4 → N3 → S5 → S6 → N4** (N2's root step
 joins S1b's `install --yes` when both land in one release).

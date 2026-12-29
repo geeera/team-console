@@ -199,6 +199,17 @@ describe('container backend', () => {
     await expect(stat(sandbox.root)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
+  it('leaves the container and folder of another slot’s job alone in preflight (#1554)', async () => {
+    await mkdir(join(home, 'jobs', JOB_ID), { recursive: true });
+    answers.set(`docker ps -aq --filter label=${JOB_LABEL}`, [{ code: 0, stdout: 'abcdef123456\n' }]);
+    answers.set(`docker ps -aq --filter label=${JOB_LABEL}=${JOB_ID}`, [
+      { code: 0, stdout: 'abcdef123456\n' },
+    ]);
+    await backend().preflight(new Set([JOB_ID]));
+    expect(calls.some((call) => call.line.startsWith('docker rm'))).toBe(false);
+    expect((await stat(join(home, 'jobs', JOB_ID))).isDirectory()).toBe(true);
+  });
+
   it('removes a crashed job’s leftover container and sandbox in preflight', async () => {
     await mkdir(join(home, 'jobs', JOB_ID), { recursive: true });
     answers.set(`docker ps -aq --filter label=${JOB_LABEL}`, [

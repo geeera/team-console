@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir, userInfo } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -37,7 +37,7 @@ describe('service files', () => {
     ]);
   });
 
-  it('job-exec offers run, reap, scheduled, wipe and sweep only, and reaps with the pkill exec’d in place', () => {
+  it('job-exec offers run, reap, scheduled, wipe and sweep only, and reaps by the real and the effective user id', () => {
     const script = read('bin/job-exec');
     expect(script.startsWith('#!/bin/sh\n')).toBe(true);
     expect([...script.matchAll(/^ {2}([a-z*]+)\)$/gm)].map((match) => match[1])).toEqual([
@@ -52,7 +52,8 @@ describe('service files', () => {
     expect(script.indexOf('exec "$prefix/node"')).toBeLessThan(
       script.indexOf('exec node "$prefix/team-console-runner.mjs"'),
     );
-    expect(script).toContain('exec /usr/bin/pkill -9 -u "$uid"');
+    expect(script).toContain('/usr/bin/pkill -9 -U "$uid" || real=$?');
+    expect(script).toContain('/usr/bin/pkill -9 -u "$uid" || effective=$?');
     for (const dir of ['/tmp', '/private/var/tmp', '/Users/Shared']) {
       expect(script).toContain(` ${dir} `);
     }
@@ -114,6 +115,41 @@ describe('job-exec sweep', () => {
     const planted = join(dir, 'planted');
     mkdirSync(planted);
     expect(sweptDirs(planted)).not.toContain(planted);
+  });
+});
+
+/** The runner reads the exit code as pkill's own: 0 killed some, 1 found none, anything else is a failure. */
+describe('job-exec reap', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'job-exec-'));
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it.each([
+    [0, 0, 0],
+    [0, 1, 0],
+    [1, 0, 0],
+    [1, 1, 1],
+    [2, 0, 2],
+    [1, 3, 3],
+  ])('real user id %i, effective user id %i: exits %i', (real, effective, expected) => {
+    const fakePkill = join(dir, 'pkill');
+    writeFileSync(
+      fakePkill,
+      `#!/bin/sh\ncase "$2" in -U) exit ${String(real)} ;; -u) exit ${String(effective)} ;; esac\nexit 9\n`,
+    );
+    chmodSync(fakePkill, 0o755);
+    const source = read('bin/job-exec');
+    const script = join(dir, 'job-exec');
+    writeFileSync(script, source.replaceAll('/usr/bin/pkill', fakePkill));
+    // Never the real one here: it would end every process of whoever runs the specs.
+    expect(readFileSync(script, 'utf8')).not.toContain('/usr/bin/pkill');
+    expect(spawnSync('/bin/sh', [script, 'reap']).status).toBe(expected);
   });
 });
 

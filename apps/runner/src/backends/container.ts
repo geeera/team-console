@@ -1,7 +1,4 @@
-import { readdir } from 'node:fs/promises';
-import { join } from 'node:path';
 import type { ContainerSettings } from '../config/config';
-import { pathExists } from '../config/private-files';
 import { CONTAINER_CLAUDE_CONFIG_DIR, type CredentialConfig } from '../env/credential';
 import { removeTree } from '../git/workspace';
 import { hostExec, hostSpawn, type Exec, type Spawn } from '../host/exec';
@@ -16,7 +13,7 @@ import {
   type Sandbox,
 } from './backend';
 import { jobExecSpecOf } from './job-exec';
-import { createPrivateSandbox, jobsRootOf, openPrivateSandbox } from './sandbox';
+import { createPrivateSandbox, leftoverRootsOf, openPrivateSandbox } from './sandbox';
 
 /**
  * The `container` backend (ADR 0008 decision 12, threat model C3 cross-job rows and L4): one container per job from
@@ -80,7 +77,17 @@ export class ContainerBackend implements IsolationBackend {
     return stdout.split('\n').filter((line) => /^[0-9a-f]{12,64}$/.test(line.trim()));
   }
 
-  async preflight(): Promise<void> {
+  private async leftContainers(keep: ReadonlySet<string> = new Set()): Promise<string[]> {
+    const kept = new Set<string>();
+    for (const jobId of keep) {
+      for (const container of await this.containersOf(`${JOB_LABEL}=${jobId}`)) {
+        kept.add(container);
+      }
+    }
+    return (await this.containersOf(JOB_LABEL)).filter((container) => !kept.has(container));
+  }
+
+  async preflight(keep?: ReadonlySet<string>): Promise<void> {
     if (this.options.settings === undefined) {
       throw new BackendError('config.json has no container.image (an image pinned by digest)');
     }
@@ -92,16 +99,15 @@ export class ContainerBackend implements IsolationBackend {
     if ((await this.runtimeCall(['version'])).code !== 0) {
       throw new BackendError(`${this.runtime} is not installed or its daemon is not running`);
     }
-    const left = await this.containersOf(JOB_LABEL);
+    const left = await this.leftContainers(keep);
     if (left.length > 0 && (await this.runtimeCall(['rm', '-f', ...left])).code !== 0) {
       throw new BackendError(`a previous job's container could not be removed (${left.join(', ')})`);
     }
-    if ((await this.containersOf(JOB_LABEL)).length > 0) {
+    if ((await this.leftContainers(keep)).length > 0) {
       throw new BackendError("a previous job's container is still there; no job starts");
     }
-    const jobsRoot = jobsRootOf(this.options.home);
-    for (const entry of (await pathExists(jobsRoot)) ? await readdir(jobsRoot) : []) {
-      await removeTree(join(jobsRoot, entry));
+    for (const root of await leftoverRootsOf(this.options.home, keep)) {
+      await removeTree(root);
     }
   }
 

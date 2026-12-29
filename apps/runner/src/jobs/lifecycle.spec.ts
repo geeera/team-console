@@ -454,7 +454,7 @@ describe('job lifecycle', () => {
     // No heartbeat is due within two seconds, so only the claim's lease can end this job.
     const end = await runLoop('once', {
       ...depsFor(client),
-      backend: new NoneBackend(fixture.home),
+      slots: [new NoneBackend(fixture.home)],
       timing: { flushMs: 20 },
     });
     expect(end).toBe('ran');
@@ -493,7 +493,7 @@ describe('job lifecycle', () => {
     const deps = depsFor(client);
     const end = await runLoop('once', {
       ...deps,
-      backend: new NoneBackend(fixture.home),
+      slots: [new NoneBackend(fixture.home)],
       timing: { flushMs: 20 },
     });
     expect(end).toBe('ran');
@@ -517,7 +517,7 @@ describe('job lifecycle', () => {
     expect(pausesAtFinish).toBe(1);
 
     // A restart reads state.json and claims nothing until retryAt.
-    const again = await runLoop('once', { ...deps, backend: new NoneBackend(fixture.home) });
+    const again = await runLoop('once', { ...deps, slots: [new NoneBackend(fixture.home)] });
     expect(again).toBe('paused');
     expect(client.claims).toBe(1);
     // A new process mirrors the pause from state.json again: a post lost before the restart is made good.
@@ -540,7 +540,11 @@ describe('job lifecycle', () => {
       }),
     });
     const before = Date.now();
-    await runLoop('once', { ...depsFor(client), timing: { flushMs: 20 } });
+    await runLoop('once', {
+      ...depsFor(client),
+      slots: [new NoneBackend(fixture.home)],
+      timing: { flushMs: 20 },
+    });
     const state = await loadRunnerState(fixture.home);
     expect(state.limitStreak).toBe(3);
     const pausedFor = Date.parse(state.pause?.until ?? '') - before;
@@ -549,7 +553,11 @@ describe('job lifecycle', () => {
 
     await saveRunnerState(fixture.home, { ...state, pause: null });
     next = SCENARIO.ok;
-    await runLoop('once', { ...depsFor(client), timing: { flushMs: 20 } });
+    await runLoop('once', {
+      ...depsFor(client),
+      slots: [new NoneBackend(fixture.home)],
+      timing: { flushMs: 20 },
+    });
     expect(await loadRunnerState(fixture.home)).toEqual({ schema: 1, pause: null, limitStreak: 0 });
   }, 30_000);
 
@@ -562,7 +570,11 @@ describe('job lifecycle', () => {
         leaseSeconds: 300,
       }),
     });
-    await runLoop('once', { ...depsFor(client), timing: { flushMs: 20 } });
+    await runLoop('once', {
+      ...depsFor(client),
+      slots: [new NoneBackend(fixture.home)],
+      timing: { flushMs: 20 },
+    });
     expect(client.finished[0]).toMatchObject({ result: 'failed', metrics: { reason: 'exit', exitCode: 3 } });
     expect(client.sent.some((event) => event.kind === 'paused')).toBe(false);
     expect(await loadRunnerState(fixture.home)).toEqual({ schema: 1, pause: null, limitStreak: 0 });
@@ -794,7 +806,7 @@ describe('job lifecycle', () => {
           credential: { kind: 'api-key', file: 'credentials/anthropic.key' },
         },
       }),
-      backend,
+      slots: [backend],
       shutdown: shutdown.signal,
       timing: { flushMs: 20 },
     });

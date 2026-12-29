@@ -1084,7 +1084,7 @@ step is expected to pass.
    the message keeps coming back. What is left was written by a job, so end the job user's processes before anything
    else, and never paste a name you find there into a command unquoted.
 
-   1. Stop the runner, then `sudo -u _tcjob <prefix>/bin/job-exec reap`. `pgrep -u _tcjob` must print nothing. If it
+   1. Stop the runner, then `sudo -u _tcjob <prefix>/bin/job-exec reap`. `pgrep -u _tcjob` and `pgrep -U _tcjob` must print nothing. If one
       prints a pid, stop here: a live process can swap a path for a link while root deletes it.
    2. `mount | grep -e _tcrunner -e _tcjob` must show no mount. If it shows one, restart the Mac, which ends it; the
       runner then starts by itself and tries again.

@@ -1,4 +1,4 @@
-import { chmod, chown, lstat, mkdir, readdir, readFile, rm } from 'node:fs/promises';
+import { chmod, chown, lstat, mkdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { MANAGED_SETTINGS } from '../claude/managed-settings';
 import { assertPrivateDir, lstatOrNull, pathExists } from '../config/private-files';
@@ -24,12 +24,12 @@ import {
   type Sandbox,
 } from './backend';
 import { jobExecSpecOf } from './job-exec';
-import { createSandboxRoot, jobsRootOf } from './sandbox';
+import { createSandboxRoot, leftoverRootsOf } from './sandbox';
 
 /**
  * The `user` backend (ADR 0008 decisions 3 and 11, threat model L3 and C3 cross-job rows (c)–(e)): the runner is
  * `_tcrunner`, every job runs as `_tcjob` through the one sudoers rule (`sudo -u _tcjob <prefix>/bin/job-exec`).
- * Before and after every job `pkill -9 -u _tcjob` runs, and no job launches while a `_tcjob` process remains or while
+ * Before and after every job `job-exec reap` runs, and no job launches while a `_tcjob` process remains or while
  * `_tcjob` may schedule work with `crontab` or `at`, which a kill does not reach (#1567); the
  * job's stray files in the shared temp directories are swept with a `notice`. The job owns its HOME, TMPDIR and clone
  * (made as `_tcjob` in a sticky `jobs/<id>`); it reaches the runner only through `sock/` (`_tcrunner:_tcjob 0750`,
@@ -49,6 +49,8 @@ const SANDBOX_ROOT_MODE = 0o1770;
 const SUDO = '/usr/bin/sudo';
 const FIND = '/usr/bin/find';
 const PGREP = '/usr/bin/pgrep';
+/** A wipe of a clone with its packages takes a minute at most; past this it hangs. */
+const CLEANING_TIMEOUT_MS = 10 * 60_000;
 const ID = '/usr/bin/id';
 const SWEEP_NOTICE_PATHS = 10;
 const LEFTOVER_LINES = 10;
@@ -113,10 +115,23 @@ export class UserBackend implements IsolationBackend {
   }
 
   private async asJob(mode: 'reap' | 'scheduled' | 'sweep' | 'wipe', ...args: string[]): Promise<ExecResult> {
-    return await this.exec(SUDO, [...this.sudoArgs(mode), ...args], {
-      env: this.sudoEnv,
-      captureStderr: mode === 'sweep' || mode === 'wipe',
-    });
+    const isCleaning = mode === 'sweep' || mode === 'wipe';
+    try {
+      return await this.exec(SUDO, [...this.sudoArgs(mode), ...args], {
+        env: this.sudoEnv,
+        captureStderr: isCleaning,
+        timeoutMs: isCleaning ? CLEANING_TIMEOUT_MS : undefined,
+      });
+    } catch (error: unknown) {
+      if (error instanceof ExecTimeoutError) {
+        // As for git below: only the job user can end what sudo started.
+        await this.reap();
+        throw new BackendError(
+          `job-exec ${mode} did not end in ${String(CLEANING_TIMEOUT_MS / 60_000)} minutes`,
+        );
+      }
+      throw error;
+    }
   }
 
   /** Runs one command as the job user with exactly `env`. */
@@ -178,14 +193,20 @@ export class UserBackend implements IsolationBackend {
   }
 
   private async remaining(): Promise<number[]> {
-    const { code, stdout } = await this.exec(PGREP, ['-u', JOB_USER]);
-    if (code !== 0 && code !== 1) {
-      throw new BackendError(`pgrep exited ${String(code)}`);
+    const pids = new Set<number>();
+    // Both user ids: a set-user-id program the job started runs as its owner and keeps only the real one.
+    for (const flag of ['-u', '-U']) {
+      const { code, stdout } = await this.exec(PGREP, [flag, JOB_USER]);
+      if (code !== 0 && code !== 1) {
+        throw new BackendError(`pgrep exited ${String(code)}`);
+      }
+      for (const line of stdout.split('\n')) {
+        if (/^\d+$/.test(line.trim())) {
+          pids.add(Number(line));
+        }
+      }
     }
-    return stdout
-      .split('\n')
-      .filter((line) => /^\d+$/.test(line.trim()))
-      .map(Number);
+    return [...pids];
   }
 
   /** The installer bars both tools for the job user; asked as that user, so the answer is the system's own. */
@@ -269,7 +290,7 @@ export class UserBackend implements IsolationBackend {
     await rm(join(home, 'managed-settings.json'), { force: true });
   }
 
-  async preflight(): Promise<void> {
+  async preflight(keep?: ReadonlySet<string>): Promise<void> {
     await this.assertManagedSettings();
     const { home } = this.options;
     await assertPrivateDir(home);
@@ -289,10 +310,9 @@ export class UserBackend implements IsolationBackend {
     }
     await this.assertNoScheduling();
     await this.sweep();
-    const jobsRoot = jobsRootOf(home);
     // A sandbox left by a crash: its job is gone, so it is wiped before any new job starts.
-    for (const entry of (await pathExists(jobsRoot)) ? await readdir(jobsRoot) : []) {
-      await this.wipe(join(jobsRoot, entry));
+    for (const root of await leftoverRootsOf(home, keep)) {
+      await this.wipe(root);
     }
   }
 
