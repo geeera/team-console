@@ -163,3 +163,13 @@ describe('team view (#1155)', () => {
     expect(isPersistedStateV1({ ...valid, teamView: 'list' })).toBe(false);
   });
 });
+
+describe('the hints for the shell’s layout (#1689)', () => {
+  it('are absent until known, and a state with anything but a boolean is refused', () => {
+    expect(emptyPersistedState().ownsAccount).toBeUndefined();
+    expect(isPersistedStateV1({ ...valid, ownsAccount: false })).toBe(true);
+    expect(isPersistedStateV1({ ...valid, ownsAccount: 'yes' })).toBe(false);
+    expect(isPersistedStateV1({ ...valid, showsStop: true })).toBe(true);
+    expect(isPersistedStateV1({ ...valid, showsStop: 1 })).toBe(false);
+  });
+});

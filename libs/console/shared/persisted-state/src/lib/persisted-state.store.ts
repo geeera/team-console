@@ -4,6 +4,7 @@ import {
   DEFAULT_TEAM_VIEW,
   emptyProjectUiState,
   parsePersistedState,
+  storedStateOf,
   PersistedStateV1,
   ProjectUiState,
   QuickTaskDraft,
@@ -22,6 +23,8 @@ type Updater = (state: PersistedStateV1) => PersistedStateV1;
  * Device-local UI state behind signals. Screens read and write here and never touch storage:
  * the store versions, validates, debounces and flushes (`visibilitychange` → hidden, `pagehide`).
  * The chat draft is written immediately because iOS may evict a backgrounded PWA at any time.
+ * Another tab writes the same key, so a write makes this tab's changes on what is stored then: writing this tab's whole
+ * state would undo what the other one chose since (#1689).
  */
 @Injectable({ providedIn: 'root' })
 export class PersistedStateStore {
@@ -30,7 +33,10 @@ export class PersistedStateStore {
 
   private readonly state = signal<PersistedStateV1>(parsePersistedState(this.storage.read()));
   private pendingWrite: ReturnType<typeof setTimeout> | null = null;
-  private dirty = false;
+  /** This tab's changes since its last write, in order. */
+  private unwritten: Updater[] = [];
+  /** Storage lacks changes a failed write dropped: the next write takes the whole state from memory. */
+  private hasLostWrite = false;
   private reportedWriteFailure = false;
 
   readonly activeSlug = computed(() => this.state().activeSlug);
@@ -39,6 +45,10 @@ export class PersistedStateStore {
   readonly projects = computed(() => this.state().projects);
   readonly quickTaskDraft = computed(() => this.state().quickTaskDraft);
   readonly teamView = computed<TeamView>(() => this.state().teamView ?? DEFAULT_TEAM_VIEW);
+
+  /** `undefined` on a device that has not learned it yet. */
+  readonly ownsAccount = computed(() => this.state().ownsAccount);
+  readonly showsStop = computed(() => this.state().showsStop === true);
 
   constructor() {
     const flushWhenHidden = (): void => {
@@ -188,11 +198,38 @@ export class PersistedStateStore {
     );
   }
 
+  /** What the last answered owner-only read said (#1689). */
+  setOwnsAccount(ownsAccount: boolean): void {
+    this.update((state) => (state.ownsAccount === ownsAccount ? state : { ...state, ownsAccount }));
+  }
+
+  /** Whether the last answered read of the accounts gave the shell its stop row (#1559). */
+  setShowsStop(showsStop: boolean): void {
+    this.update((state) => (state.showsStop === showsStop ? state : { ...state, showsStop }));
+  }
+
+  /** Whoever signs in next may be another person (#1689): what the shell remembers of the last one goes. */
+  forgetReader(): void {
+    this.update((state) => {
+      const next: { -readonly [K in keyof PersistedStateV1]: PersistedStateV1[K] } = { ...state };
+      delete next.ownsAccount;
+      delete next.showsStop;
+      return next;
+    });
+  }
+
   togglePin(slug: string): void {
-    this.update((state) => ({
-      ...state,
-      pinned: state.pinned.includes(slug) ? state.pinned.filter((s) => s !== slug) : [...state.pinned, slug],
-    }));
+    // Decided once, by what the reader saw: made again on the stored state, a toggle could turn the other way.
+    const pins = !this.isPinned(slug);
+    this.update((state) => {
+      if (state.pinned.includes(slug) === pins) {
+        return state;
+      }
+      return {
+        ...state,
+        pinned: pins ? [...state.pinned, slug] : state.pinned.filter((pinned) => pinned !== slug),
+      };
+    });
   }
 
   setCollapsed(collapsed: boolean): void {
@@ -220,13 +257,18 @@ export class PersistedStateStore {
       clearTimeout(this.pendingWrite);
       this.pendingWrite = null;
     }
-    if (!this.dirty) {
+    if (this.unwritten.length === 0) {
       return;
     }
-    this.dirty = false;
+    const changes = this.unwritten;
+    this.unwritten = [];
+    const stored = this.hasLostWrite ? null : storedStateOf(this.storage.read());
+    const next = stored === null ? this.state() : changes.reduce((state, change) => change(state), stored);
     try {
-      this.storage.write(JSON.stringify(this.state()));
+      this.storage.write(JSON.stringify(next));
+      this.hasLostWrite = false;
     } catch (error: unknown) {
+      this.hasLostWrite = true;
       // Quota or a disabled storage: the UI keeps working from memory; say so once, never throw.
       if (!this.reportedWriteFailure) {
         this.reportedWriteFailure = true;
@@ -254,7 +296,7 @@ export class PersistedStateStore {
       return;
     }
     this.state.set(after);
-    this.dirty = true;
+    this.unwritten.push(updater);
     if (options.immediate) {
       this.flush();
       return;

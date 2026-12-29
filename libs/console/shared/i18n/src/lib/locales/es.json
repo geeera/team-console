@@ -66,7 +66,8 @@
     "composer": {
       "label": "Mensaje",
       "placeholder": "Escribir al PM de {{name}}",
-      "send": "Enviar"
+      "send": "Enviar",
+      "filesNote": "Con archivos es un mensaje normal para el PM: no confirma nada ni es una orden. Para confirmar una acción o dar una orden, envíe el texto sin archivos."
     },
     "turn": {
       "queued": "En cola: el runner tomará el mensaje en cuanto quede libre.",
@@ -257,6 +258,16 @@
         "budget-stop": "El presupuesto mensual detuvo al equipo. Solo la consola puede levantar esa pausa: en el Tablero o en Pendientes.",
         "pause-changed": "La pausa ya no es la que vio al escribir, así que no se levantó nada. Revise por qué el equipo está en pausa y vuelva a escribir «продолжай».",
         "account-stopped": "Todo el trabajo de la cuenta está detenido. Solo la consola puede reanudarlo; después inicie el equipo."
+      },
+      "withFiles": {
+        "run": {
+          "start": "Este mensaje no inició el equipo: tiene un archivo. Inícielo con «Iniciar el equipo» en el Tablero.",
+          "stop": "Este mensaje no detuvo el equipo: tiene un archivo. Envíe la palabra sola."
+        },
+        "team": {
+          "pause": "Este mensaje no puso el equipo en pausa: tiene un archivo. Envíe la palabra sola.",
+          "resume": "Este mensaje no quitó la pausa: tiene un archivo. Envíe la palabra sola."
+        }
       }
     },
     "pluginUpdate": "Por ahora el PM solo puede responder: el plugin del equipo en este proyecto está desactualizado, así que la consola no deja que el PM cambie nada desde el chat. Actualice el plugin del equipo para recuperar las acciones del chat.",
@@ -6073,6 +6084,7 @@
     "unnamed": "Archivo",
     "list": "Archivos adjuntos",
     "count": "Archivos adjuntos: {{n}}",
+    "inStrip": "Archivos: {{n}}",
     "sendWaiting": "Se enviará al terminar la carga",
     "blocked": "Uno de los archivos no se cargó. Vuelva a intentarlo o quítelo",
     "onlyFiles": "Archivos adjuntos",

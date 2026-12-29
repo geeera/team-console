@@ -12,6 +12,14 @@
   min-width: 0;
 }
 
+/*
+ * Every action of such a bar can fold, so it never needs a second row. Without this it takes one until it is measured,
+ * and the page under a sticky header moves by that row (#1555).
+ */
+:host(.tc-action-bar--one-row) {
+  flex-wrap: nowrap;
+}
+
 /* An action keeps its own width; it never shrinks into a truncated label (#1423 D4). */
 :host ::ng-deep > * {
   flex: none;

@@ -66,7 +66,8 @@
     "composer": {
       "label": "Nachricht",
       "placeholder": "Nachricht an den PM von {{name}}",
-      "send": "Senden"
+      "send": "Senden",
+      "filesNote": "Mit Dateien ist das eine gewöhnliche Nachricht an den PM: Sie bestätigt nichts und ist kein Befehl. Um eine Aktion zu bestätigen oder einen Befehl zu geben, senden Sie den Text ohne Dateien."
     },
     "turn": {
       "queued": "Eingereiht: Der Runner übernimmt die Nachricht, sobald er frei ist.",
@@ -257,6 +258,16 @@
         "budget-stop": "Das Monatsbudget hat das Team gestoppt. Nur die Konsole kann diese Pause aufheben – auf dem Board oder unter „Wartet auf Sie“.",
         "pause-changed": "Die Pause ist nicht mehr die, die Sie beim Schreiben gesehen haben; nichts wurde aufgehoben. Prüfen Sie, warum das Team pausiert ist, und schreiben Sie „продолжай“ erneut.",
         "account-stopped": "Die gesamte Arbeit des Kontos ist gestoppt. Nur die Konsole kann sie fortsetzen; starten Sie das Team danach."
+      },
+      "withFiles": {
+        "run": {
+          "start": "Diese Nachricht hat das Team nicht gestartet: Sie enthält eine Datei. Starten Sie es mit „Team starten“ auf dem Board.",
+          "stop": "Diese Nachricht hat das Team nicht gestoppt: Sie enthält eine Datei. Senden Sie das Wort allein."
+        },
+        "team": {
+          "pause": "Diese Nachricht hat das Team nicht pausiert: Sie enthält eine Datei. Senden Sie das Wort allein.",
+          "resume": "Diese Nachricht hat die Pause nicht aufgehoben: Sie enthält eine Datei. Senden Sie das Wort allein."
+        }
       }
     },
     "pluginUpdate": "Der PM kann gerade nur antworten: Das Team-Plugin in diesem Projekt ist veraltet, daher lässt die Konsole den PM aus dem Chat nichts ändern. Aktualisieren Sie das Team-Plugin, dann gibt es die Chat-Aktionen wieder.",
@@ -6073,6 +6084,7 @@
     "unnamed": "Datei",
     "list": "Angehängte Dateien",
     "count": "Angehängte Dateien: {{n}}",
+    "inStrip": "Dateien: {{n}}",
     "sendWaiting": "Wird nach dem Hochladen gesendet",
     "blocked": "Eine der Dateien wurde nicht hochgeladen. Versuchen Sie es erneut oder entfernen Sie sie",
     "onlyFiles": "Dateien angehängt",

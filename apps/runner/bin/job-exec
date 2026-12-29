@@ -6,12 +6,136 @@
 #   reap   SIGKILL every process of this user (C3 cross-job row (c)); exec'd, so it never kills this script
 #   scheduled  print each of crontab and at that this user may still use, and at-jobs when some of its wait: work
 #          left there outlives a reap
+#   wipe   delete this user's entries of the one directory named, a job's root (ADR 0014 section 1)
 #   sweep  delete this user's files left in the shared temp directories and print each path (C3 row (d))
+# wipe and sweep exit 1 when anything of this user's is left, and name it on stderr.
 set -eu
 # Group-readable so the runner (a member of the job group) can judge the clone; never readable by others.
 umask 027
 prefix=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)
 uid=$(/usr/bin/id -u)
+# This user's folder under /var/folders (macOS); set by sweep.
+per_user=
+
+if [ "$(/usr/bin/uname)" = Darwin ]; then
+  is_mac=1 device_format='-f %d' one_device=-x
+else
+  is_mac='' device_format='-c %d' one_device=--one-file-system
+fi
+
+# Any user may mount a file system over a directory of its own (macOS), and rm cannot pass it. Unmounts this user's
+# mounts at or under $1; prints each that stays and fails, as it does when the mounts cannot be read.
+unmount_own() {
+  [ -n "$is_mac" ] || return 0
+  /usr/bin/perl - "$1" <<'PERL'
+use strict;
+use Cwd ();
+my ($getfsstat, $unmount, $force, $nowait) = (347, 159, 0x80000, 2);
+# struct statfs: its size; offsets of f_owner and f_mntonname
+my ($size, $owner_at, $name_at) = (2168, 56, 88);
+my $dir = Cwd::realpath($ARGV[0]) or die "job-exec: cannot resolve $ARGV[0]\n";
+sub own_mounts {
+  my $count = syscall($getfsstat, 0, 0, $nowait);
+  die "job-exec: cannot read the mounts\n" if $count < 1;
+  my $buffer = "\0" x ($size * ($count + 64));
+  $count = syscall($getfsstat, $buffer, length $buffer, $nowait);
+  die "job-exec: cannot read the mounts\n" if $count < 1;
+  my @found;
+  for my $entry (map { substr $buffer, $_ * $size, $size } 0 .. $count - 1) {
+    my $owner = unpack 'L', substr $entry, $owner_at, 4;
+    my $name = unpack 'Z*', substr $entry, $name_at, 1024;
+    push @found, $name if $owner == $< && ($name eq $dir || index($name, "$dir/") == 0);
+  }
+  return @found;
+}
+# The latest first: a mount may stand on another.
+for my $name (reverse own_mounts()) {
+  my $path = "$name";
+  syscall($unmount, $path, $force);
+}
+my @left = own_mounts();
+print STDERR "job-exec: could not unmount:\n", map { "$_\n" } @left if @left;
+exit(@left ? 1 : 0);
+PERL
+}
+
+# The topmost entries of this user under $1, each deleted whole: what others own inside goes with its directory.
+# Never on another device: a volume that ignores ownership shows everyone's files as this user's.
+# The four directories the system keeps in $per_user stay, and only their contents go.
+delete_own() {
+  # shellcheck disable=SC2016,SC2086 # expanded by the inner sh; the format is two words
+  /usr/bin/find "$1" -xdev -mindepth 1 ! -path "$per_user/[0CTX]" -user "$uid" -prune -exec /bin/sh -c '
+    device=$1 one_device=$2 format=$3
+    shift 3
+    for entry; do
+      [ "$(/usr/bin/stat $format "$entry")" = "$device" ] || continue
+      printf "%s\n" "$entry"
+      /bin/rm -rf "$one_device" "$entry"
+    done' sh "$(/usr/bin/stat $device_format "$1")" "$one_device" "$device_format" {} + 2>/dev/null || :
+}
+
+# A job can lock its own files against rm (C14): a closed directory, an immutable flag, an ACL that denies even
+# stat, which chflags(1) and chmod(1) need. Only directories change mode, never a file: it may be a hard link.
+unlock_own() {
+  /usr/bin/find "$1" -xdev -mindepth 1 -type d -user "$uid" ! -perm -0700 -exec /bin/chmod u+rwx {} \; 2>/dev/null || :
+  [ -n "$is_mac" ] || return 0
+  # setattrlist(2) clears flags and ACL in one call, without a stat and without following a link.
+  /usr/bin/perl - "$1" 2>/dev/null <<'PERL' || :
+use strict;
+no warnings 'recursion';
+my ($setattrlist, $nofollow, $eacces) = (221, 1, 13);
+# struct attrlist: ATTR_CMN_FLAGS | ATTR_CMN_EXTENDED_SECURITY
+my $attributes = pack('S2 L5', 5, 0, 0x00040000 | 0x00400000, 0, 0, 0, 0);
+# flags 0; attrreference (offset 8, 44 bytes); kauth_filesec: magic, no owner or group, KAUTH_FILESEC_NOACL, 0
+my $values = pack('L l L L x32 l L', 0, 8, 44, 0x012cc16d, -1, 0);
+sub unlock_in {
+  my ($device) = @_;
+  opendir(my $handle, '.') or return;
+  my @names = map { "./$_" } grep { $_ ne '.' && $_ ne '..' } readdir $handle;
+  closedir $handle;
+  for my $name (@names) {
+    my @stat = lstat $name;
+    next if @stat && $stat[0] != $device;
+    # An entry that refuses stat may be ours; the system lets only its owner unlock it.
+    if (@stat ? $stat[4] == $< : $! == $eacces) {
+      my $path = "$name";
+      syscall($setattrlist, $path, $attributes, $values, length $values, $nofollow);
+      @stat = lstat $name;
+    }
+    next unless @stat && -d _ && $stat[0] == $device;
+    chmod($stat[2] & 07777 | 0700, $name) if $stat[4] == $< && ($stat[2] & 0700) != 0700;
+    next unless chdir $name;
+    unlock_in($device);
+    chdir '..' or die "cannot leave $name\n";
+  }
+}
+chdir $ARGV[0] or exit 1;
+unlock_in((lstat '.')[0]);
+PERL
+}
+
+# Not counted: an open directory whose remaining entries are not this user's or refuse stat. Those are what macOS
+# protects from their owner too (data vaults under /var/folders/<..>/0) and links to files others own.
+left_own() {
+  /usr/bin/find "$1" -xdev -mindepth 1 ! -path "$per_user/[0CTX]" -user "$uid" \
+    \( ! -type d -o -empty -o ! -perm -0700 \) -print 2>/dev/null || :
+}
+
+# Prints what it deleted. Unlocking is the second try: a usual job leaves nothing for it.
+remove_own() {
+  unmount_own "$1" || return 1
+  removed=$(delete_own "$1")
+  unlock_own "$1"
+  removed=$removed'
+'$(delete_own "$1")
+  printf '%s\n' "$removed" | /usr/bin/sort -u | /usr/bin/sed '/^$/d'
+  left=$(left_own "$1")
+  [ -z "$left" ] || {
+    printf 'job-exec: could not remove:\n%s\n' "$left" >&2
+    return 1
+  }
+}
+
 case "${1:-}" in
   run)
     # The release's own root-owned node (#634 PR 5); the runner image, which ships none in its prefix, uses PATH's.
@@ -39,21 +163,41 @@ case "${1:-}" in
       waiting=$(/usr/bin/find /usr/lib/cron/jobs/ -mindepth 1 -user "$uid")
       [ -z "$waiting" ] || echo at-jobs
     fi ;;
+  wipe)
+    root=${2:-}
+    case "$root" in
+      /*) ;;
+      *) echo 'usage: job-exec wipe <absolute path>' >&2; exit 2 ;;
+    esac
+    if [ ! -d "$root" ] || [ -L "$root" ]; then
+      echo "job-exec: $root is not a directory" >&2
+      exit 2
+    fi
+    remove_own "$root" >/dev/null ;;
   sweep)
-    # This user's Darwin per-user temp and cache dirs under /var/folders persist across jobs too (#600). They are
-    # confstr values, so getconf fails on Linux and the loop skips them there. `set --` drops any extra argument, so
-    # the caller never adds a path of its own.
+    # This user's own folder under /var/folders persists across jobs too (#600): the temp, cache and user directories
+    # getconf names (C, T, 0) and whatever a job made beside them. getconf fails on Linux, which has none. `set --`
+    # drops any extra argument, so the caller never adds a path of its own.
     set --
-    for name in DARWIN_USER_TEMP_DIR DARWIN_USER_CACHE_DIR; do
-      darwin_dir=$(/usr/bin/getconf "$name" 2>/dev/null) || continue
-      set -- "$@" "${darwin_dir%/}"
-    done
-    for dir in /tmp /private/tmp /private/var/tmp /var/tmp /Users/Shared /dev/shm "$@"; do
-      if [ -n "$dir" ] && [ -d "$dir" ] && [ ! -L "$dir" ]; then
-        /usr/bin/find "$dir" -xdev -mindepth 1 -user "$uid" -print -delete 2>/dev/null || :
+    if temp=$(/usr/bin/getconf DARWIN_USER_TEMP_DIR 2>/dev/null); then
+      case "$temp" in
+        /var/folders/*/*/T/)
+          per_user=${temp%/T/}
+          set -- "$per_user" ;;
+        *) echo "job-exec: unexpected temp directory $temp" >&2; exit 1 ;;
+      esac
+    elif [ -n "$is_mac" ]; then
+      echo 'job-exec: getconf names no temp directory' >&2
+      exit 1
+    fi
+    status=0
+    for dir in /tmp /private/tmp /private/var/tmp /var/tmp /Users/Shared /Library/Caches /dev/shm "$@"; do
+      if [ -d "$dir" ] && [ ! -L "$dir" ]; then
+        remove_own "$dir" || status=1
       fi
-    done ;;
+    done
+    exit "$status" ;;
   *)
-    echo 'usage: job-exec run|reap|scheduled|sweep' >&2
+    echo 'usage: job-exec run|reap|scheduled|wipe <root>|sweep' >&2
     exit 2 ;;
 esac

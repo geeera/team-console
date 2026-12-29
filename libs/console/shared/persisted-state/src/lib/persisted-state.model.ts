@@ -71,6 +71,13 @@ export interface PersistedStateV1 {
   readonly quickTaskDraft?: QuickTaskDraft;
   /** Absent means the default (`graph`): a state written before #1155 stays valid. */
   readonly teamView?: TeamView;
+  /**
+   * Whether the reader owned an account when last seen on this device (#1689); absent until known. A hint for the
+   * shell's layout alone, never for access: the Worker decides that on every read.
+   */
+  readonly ownsAccount?: boolean;
+  /** Whether the shell showed the row of «Остановить всё» (#1559) when last seen here; the same kind of hint. */
+  readonly showsStop?: boolean;
 }
 
 export function emptyProjectUiState(): ProjectUiState {
@@ -170,23 +177,30 @@ export function isPersistedStateV1(value: unknown): value is PersistedStateV1 {
     isRecord(projects) &&
     Object.values(projects).every(isProjectUiState) &&
     (value['quickTaskDraft'] === undefined || isQuickTaskDraft(value['quickTaskDraft'])) &&
-    (value['teamView'] === undefined || isTeamView(value['teamView']))
+    (value['teamView'] === undefined || isTeamView(value['teamView'])) &&
+    (value['ownsAccount'] === undefined || typeof value['ownsAccount'] === 'boolean') &&
+    (value['showsStop'] === undefined || typeof value['showsStop'] === 'boolean')
   );
 }
 
 /** Whatever storage gives back becomes a valid state: garbage, an old version or a wrong shape start fresh. */
 export function parsePersistedState(raw: string | null): PersistedStateV1 {
+  return storedStateOf(raw) ?? emptyPersistedState();
+}
+
+/** The state storage holds; `null` when it holds none that is valid. */
+export function storedStateOf(raw: string | null): PersistedStateV1 | null {
   if (raw === null || raw === '') {
-    return emptyPersistedState();
+    return null;
   }
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
     // Not JSON at all (a truncated write, another app's value): nothing to restore.
-    return emptyPersistedState();
+    return null;
   }
-  return isPersistedStateV1(parsed) ? withoutRetiredKeys(parsed) : emptyPersistedState();
+  return isPersistedStateV1(parsed) ? withoutRetiredKeys(parsed) : null;
 }
 
 /**

@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { attachmentFixture, LIMITS_FIXTURE, uploadFixture } from '@console/entities/attachment';
 import {
   CHAT_FIXTURE_IDS,
   chatActionFixture,
@@ -502,6 +503,182 @@ describe('SendMessage', () => {
       expect(error?.textContent).toContain('Ничего не сделано');
       expect(error?.textContent).toContain('текст остался в поле');
       expect(chip(root)).toBeNull();
+    });
+  });
+
+  describe('with files (#1555)', () => {
+    const FILES_URL = `/api/v1/projects/${SLUG}/attachments`;
+    const PHOTO = attachmentFixture({ mediaType: 'image/png' });
+
+    async function settle({ fixture }: Pick<ReturnType<typeof setup>, 'fixture'>): Promise<void> {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      fixture.detectChanges();
+    }
+
+    async function withFiles() {
+      const kit = setup();
+      kit.http.expectOne(`${FILES_URL}/limits`).flush(LIMITS_FIXTURE);
+      await settle(kit);
+      const pick = async (name = 'photo.png') => {
+        const input = kit.root.querySelector<HTMLInputElement>('[data-testid="attach-input"]');
+        const file = new File(['photo'], name, { type: 'image/png' });
+        Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+        input?.dispatchEvent(new Event('change'));
+        await settle(kit);
+      };
+      const finish = async (attachment = PHOTO) => {
+        kit.http
+          .expectOne(FILES_URL)
+          .flush(uploadFixture({ id: attachment.id }), { status: 201, statusText: 'Created' });
+        await settle(kit);
+        kit.http.expectOne(`${FILES_URL}/${attachment.id}/parts/1`).flush({ n: 1, etag: 'e' });
+        await settle(kit);
+        kit.http.expectOne(`${FILES_URL}/${attachment.id}/complete`).flush(attachment);
+        await settle(kit);
+      };
+      const rows = () => kit.root.querySelectorAll('[data-testid="attach-row"]').length;
+      const has = (id: string) => kit.root.querySelector(`[data-testid="${id}"]`) !== null;
+      return { ...kit, pick, finish, rows, has };
+    }
+
+    const stored = (request: { flush: (body: object, options: object) => void }, body: string) =>
+      request.flush(
+        {
+          message: ownerMessageFixture({ body, attachments: [{ ...PHOTO, frames: [] }] }),
+          status: chatStatusFixture(),
+        },
+        { status: 201, statusText: 'Created' },
+      );
+
+    afterEach(() => vi.useRealTimers());
+
+    it('waits for the upload, then sends the file alone and empties the field', async () => {
+      const kit = await withFiles();
+      await kit.pick();
+      const sent = kit.fixture.componentInstance.send();
+      await settle(kit);
+      expect(kit.has('chat-files-waiting')).toBe(true);
+      kit.http.expectNone(URL);
+      await kit.finish();
+      const request = kit.http.expectOne(URL);
+      expect(request.request.body).toMatchObject({ body: '', attachments: [PHOTO.id] });
+      expect(kit.store.pending()[0]?.files).toEqual([PHOTO]);
+      stored(request, '[files]');
+      await sent;
+      await settle(kit);
+      expect(kit.rows()).toBe(0);
+      expect(kit.has('chat-files-waiting')).toBe(false);
+      expect(kit.store.messages()).toHaveLength(1);
+    });
+
+    it('repeats a dropped send with the same files and key, and empties the field when the row’s Retry lands', async () => {
+      const kit = await withFiles();
+      await kit.pick();
+      await kit.finish();
+      kit.type('See this');
+      const first = kit.fixture.componentInstance.send();
+      const dropped = kit.http.expectOne(URL);
+      dropped.error(new ProgressEvent('error'), { status: 0 });
+      await first;
+      const key = (dropped.request.body as { clientKey: string }).clientKey;
+      const retried = kit.store.retry(key);
+      const second = kit.http.expectOne(URL);
+      expect(second.request.body).toEqual({ body: 'See this', clientKey: key, attachments: [PHOTO.id] });
+      stored(second, 'See this');
+      await retried;
+      await settle(kit);
+      expect(kit.rows()).toBe(0);
+      expect(kit.field.value).toBe('');
+      // The file belongs to the message now: leaving the chat deletes nothing.
+      kit.fixture.destroy();
+      kit.http.expectNone(`${FILES_URL}/${PHOTO.id}`);
+    });
+
+    it.each(['attachment-not-found', 'attachment-not-linkable'])(
+      'keeps the text and asks for the file again on %s, leaving no unsent row',
+      async (slug) => {
+        const kit = await withFiles();
+        await kit.pick();
+        await kit.finish();
+        kit.type('See this');
+        const sent = kit.fixture.componentInstance.send();
+        const refusal = problem(slug === 'attachment-not-found' ? 404 : 409, slug);
+        kit.http.expectOne(URL).flush(refusal.body, refusal);
+        await sent;
+        await settle(kit);
+        expect(kit.field.value).toBe('See this');
+        expect(kit.store.pending()).toEqual([]);
+        expect(kit.has('attach-retry')).toBe(true);
+        expect(kit.has('chat-send-error')).toBe(false);
+      },
+    );
+
+    it('never confirms the chip’s card with files, and says so', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-11-30T10:45:00.000Z'));
+      const kit = await withFiles();
+      kit.store.messages.set([pmMessageFixture({ action: chatActionFixture() })]);
+      await settle(kit);
+      expect(kit.has('chat-confirm-chip')).toBe(true);
+      expect(kit.has('chat-files-note')).toBe(false);
+      await kit.pick();
+      await kit.finish();
+      kit.type('да');
+      expect(kit.has('chat-files-note')).toBe(true);
+      const sent = kit.fixture.componentInstance.send();
+      const request = kit.http.expectOne(URL);
+      expect(request.request.body).not.toHaveProperty('confirms');
+      expect(request.request.body).toMatchObject({ body: 'да', attachments: [PHOTO.id] });
+      stored(request, 'да');
+      await sent;
+    });
+
+    it('says a command word with files is not a command', async () => {
+      const kit = await withFiles();
+      kit.type('пауза');
+      expect(kit.has('chat-files-note')).toBe(false);
+      await kit.pick();
+      expect(kit.has('chat-files-note')).toBe(true);
+    });
+
+    it('sends nothing over a refused file, and says what to do about it', async () => {
+      const kit = await withFiles();
+      await kit.pick();
+      await kit.finish();
+      await kit.pick('second.png');
+      expect(kit.root.querySelector('[data-testid="attach-count"]')?.textContent?.trim()).toBe('Файлов: 2');
+      const refusal = problem(409, 'attachment-quota');
+      kit.http.expectOne(FILES_URL).flush(refusal.body, refusal);
+      await settle(kit);
+      kit.type('See this');
+      await kit.fixture.componentInstance.send();
+      await settle(kit);
+      kit.http.expectNone(URL);
+      expect(kit.store.pending()).toEqual([]);
+      expect(kit.has('attach-reason')).toBe(true);
+      expect(kit.root.querySelector('[data-testid="attach-notice"]')?.textContent).toContain(
+        'Один из файлов не загрузился',
+      );
+      expect(kit.rows()).toBe(2);
+    });
+
+    it('sends nothing when a file is refused while Send waits for it', async () => {
+      const kit = await withFiles();
+      kit.type('See this');
+      await kit.pick();
+      const sent = kit.fixture.componentInstance.send();
+      await settle(kit);
+      expect(kit.has('chat-files-waiting')).toBe(true);
+      const refusal = problem(409, 'attachment-quota');
+      kit.http.expectOne(FILES_URL).flush(refusal.body, refusal);
+      await sent;
+      await settle(kit);
+      kit.http.expectNone(URL);
+      expect(kit.has('chat-files-waiting')).toBe(false);
+      expect(kit.has('attach-notice')).toBe(true);
+      expect(kit.root.querySelector<HTMLTextAreaElement>('[data-testid="chat-field"]')?.value).toBe(
+        'See this',
+      );
     });
   });
 });

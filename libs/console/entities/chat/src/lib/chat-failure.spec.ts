@@ -32,6 +32,9 @@ describe('chatFailureOf', () => {
     ['a write that raced the card', http(409, 'chat-action-conflict'), 'action-conflict', null],
     ['a card that is not there', http(404, 'chat-action-not-found'), 'action-not-found', null],
     ['more than the word with a card', http(422, 'chat-confirm-word'), 'confirm-word', null],
+    ['a file that is gone', http(404, 'attachment-not-found'), 'files-refused', null],
+    ['a file already sent', http(409, 'attachment-not-linkable'), 'files-refused', null],
+    ['files that are off', http(503, 'attachments-off'), 'files-off', null],
   ] as const)('maps %s', (_, error, kind, field) => {
     const failure = chatFailureOf(error);
     expect(failure.kind).toBe(kind);
