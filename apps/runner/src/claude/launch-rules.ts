@@ -29,11 +29,37 @@ export function isCloneGlob(glob: string): boolean {
   return segments.every((segment) => SEGMENT.test(segment) && !DOTS_ONLY.test(segment));
 }
 
+/** The folder `files get` stores a job's attached files in, under the job's `TMPDIR` (the plugin's `ptlib/files.py`). */
+export const JOB_FILES_FOLDER = 'tc-files';
+
+/** An absolute folder of plain segments, `*` included in none: the runner's own path, judged like every rule. */
+const PLAIN_SEGMENT = /^[A-Za-z0-9._-]{1,128}$/;
+const FOLDER_MAX = 1024;
+
+/**
+ * The one read rule outside the clone (#1567): what is under `<temp folder>/tc-files`, by its absolute path (`//` is
+ * how the CLI spells one; a single `/` would mean the settings file's folder). Nothing else of the temp folder.
+ */
+export function jobFilesRuleOf(tempFolder: string): string {
+  const segments = tempFolder.split('/');
+  if (
+    tempFolder.length > FOLDER_MAX ||
+    segments.length < 3 ||
+    segments[0] !== '' ||
+    !segments.slice(1).every((segment) => PLAIN_SEGMENT.test(segment) && !DOTS_ONLY.test(segment))
+  ) {
+    throw new RangeError('the job temp folder must be an absolute path of plain segments');
+  }
+  return `Read(/${tempFolder}/${JOB_FILES_FOLDER}/**)`;
+}
+
 export interface ConfinedToolSet {
   /** The `--tools` value. */
   readonly tools: string;
   /** `Edit(<glob>)` rules, before the command rules in `--allowedTools`. */
   readonly editRules: readonly string[];
+  /** `Edit(<glob>)` rules for `--disallowedTools`: closed whatever `editRules` opens. */
+  readonly closedRules: readonly string[];
 }
 
 /**
@@ -44,6 +70,7 @@ export function confinedToolSetOf(
   tools: readonly string[],
   edits: readonly string[],
   disallowedTools: readonly string[],
+  closedToEdits: readonly string[] = [],
 ): ConfinedToolSet {
   if (tools.length === 0 || !tools.every((tool) => TOOL_NAME.test(tool))) {
     throw new RangeError('tools must be tool names');
@@ -54,15 +81,16 @@ export function confinedToolSetOf(
   if (tools.some((tool) => disallowedTools.includes(tool))) {
     throw new RangeError('tools must not name a disallowed tool');
   }
-  if (!edits.every(isCloneGlob)) {
+  if (![...edits, ...closedToEdits].every(isCloneGlob)) {
     throw new RangeError('edits must be ./-relative globs inside the clone');
   }
   const writes = tools.some((tool) => WRITE_TOOLS.includes(tool));
   if (writes && edits.length === 0) {
     throw new RangeError('a write tool needs at least one edit glob');
   }
-  if (!writes && edits.length > 0) {
+  if (!writes && edits.length + closedToEdits.length > 0) {
     throw new RangeError('an edit glob needs a write tool');
   }
-  return { tools: tools.join(','), editRules: edits.map((glob) => `Edit(${glob})`) };
+  const ruleOf = (glob: string): string => `Edit(${glob})`;
+  return { tools: tools.join(','), editRules: edits.map(ruleOf), closedRules: closedToEdits.map(ruleOf) };
 }

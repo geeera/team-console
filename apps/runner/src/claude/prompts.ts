@@ -28,6 +28,17 @@ export interface KindLaunch {
   readonly tools?: readonly string[];
   /** Clone-relative path globs the write tools may change, rendered as `Edit(<glob>)` (#1567). */
   readonly edits?: readonly string[];
+  /** Clone-relative path globs no write tool may change, whatever `edits` opens (#1567). */
+  readonly closedToEdits?: readonly string[];
+  /** The kind opens the owner's attached files: Read reaches the job's own `tc-files` folder too (#1567). */
+  readonly opensJobFiles?: boolean;
+  /**
+   * The kind runs the scripts of the runner's read-only plugin copy, not the clone's (#1567): its commands and its
+   * prompt name them by that path.
+   */
+  readonly runsPluginCopy?: boolean;
+  /** The operator's `env.passthrough` variables reach the kind; absent gives it none of them (#1567). */
+  readonly takesPassthrough?: boolean;
   /** The oldest vendored plugin the kind's list was checked against (#1567); absent checks none. */
   readonly minPlugin?: string;
 }
@@ -41,7 +52,8 @@ export type NoCommandList = 'not-enabled' | 'not-supported';
 /** A kind the runner launches: its commands are a list. */
 export type ListedKindLaunch = KindLaunch & { readonly commands: readonly AllowedCommand[] };
 
-const SCRIPTS = '.claude/product-team/scripts';
+const PLUGIN_IN_CLONE = '.claude/product-team';
+const SCRIPTS = `${PLUGIN_IN_CLONE}/scripts`;
 
 /** The one chat command that changes items: allowed only with a plugin that makes its own end marker (`plugin-version.ts`). */
 export const CHAT_ACT_COMMAND = `${SCRIPTS}/chat act --body-file -`;
@@ -60,6 +72,100 @@ const CHAT_COMMANDS: readonly AllowedCommand[] = [
   { command: `${SCRIPTS}/backlog list`, anyArguments: true },
 ];
 
+/** What decides how a session, a hook, a package manager or CI behaves: a developer job proposes no change to these. */
+const TASK_CLOSED_TO_EDITS: readonly string[] = [
+  './**/.git/**',
+  './**/.gitmodules',
+  './**/.claude/**',
+  './**/CLAUDE.md',
+  './**/.mcp.json',
+  './**/.npmrc',
+  './**/.husky/**',
+  './**/.vscode/**',
+  './.github/**',
+  './.product-team/**',
+];
+
+/** The nx targets a developer job runs: the project's contract commands, by name. */
+const NX = 'npx --no-install nx';
+const TASK_NX_COMMANDS: readonly AllowedCommand[] = [
+  'run-many -t',
+  'affected -t',
+  'lint',
+  'typecheck',
+  'test',
+  'build',
+  'e2e',
+].map((target) => ({ command: `${NX} ${target}`, anyArguments: true }));
+
+/**
+ * What a developer job runs (#1567). The git rows that take a path or a ref end in `--`: what follows is a name, never
+ * an option. Reading a pull request, pushing and opening one are not here: they come with their own routes.
+ */
+const TASK_COMMANDS: readonly AllowedCommand[] = [
+  { command: `${SCRIPTS}/backlog job` },
+  { command: `${SCRIPTS}/backlog next` },
+  { command: `${SCRIPTS}/backlog marker` },
+  { command: `${SCRIPTS}/backlog show`, anyArguments: true },
+  { command: `${SCRIPTS}/backlog move`, anyArguments: true },
+  { command: `${SCRIPTS}/backlog comment`, anyArguments: true },
+  { command: `${SCRIPTS}/files list`, anyArguments: true },
+  { command: `${SCRIPTS}/files get`, anyArguments: true },
+  { command: `${SCRIPTS}/pr commit -m`, anyArguments: true },
+  { command: `${SCRIPTS}/pr link-pr`, anyArguments: true },
+  { command: 'git switch -c', anyArguments: true },
+  { command: 'git merge --no-edit --', anyArguments: true },
+  { command: 'git add --', anyArguments: true },
+  { command: 'git rm --', anyArguments: true },
+  { command: 'git mv --', anyArguments: true },
+  { command: 'npm ci' },
+  ...TASK_NX_COMMANDS,
+];
+
+/** The launch of a `task` job, checked by `task-launch.spec.ts`; the table below still refuses the kind. */
+export const TASK_LAUNCH: ListedKindLaunch = {
+  skill: 'task',
+  subagents: false,
+  commands: TASK_COMMANDS,
+  tools: ['Bash', 'Read', 'Glob', 'Grep', 'Write', 'Edit'],
+  edits: ['./**'],
+  closedToEdits: TASK_CLOSED_TO_EDITS,
+  opensJobFiles: true,
+  runsPluginCopy: true,
+  // The first plugin release whose skill spells the git commands this way.
+  minPlugin: '0.18.0',
+};
+
+/**
+ * What a step of a run does (#1567): it reads and moves items, starts developer jobs and asks for reviews, all through
+ * the console. It runs no code of the repository. Reading pull requests, their gate and follow-ups, and merging, are not
+ * here: each comes with its own route.
+ */
+const ORCHESTRATE_COMMANDS: readonly AllowedCommand[] = [
+  { command: `${SCRIPTS}/backlog job` },
+  { command: `${SCRIPTS}/backlog next` },
+  { command: `${SCRIPTS}/backlog marker` },
+  { command: `${SCRIPTS}/backlog children`, anyArguments: true },
+  { command: `${SCRIPTS}/backlog list`, anyArguments: true },
+  { command: `${SCRIPTS}/backlog show`, anyArguments: true },
+  { command: `${SCRIPTS}/backlog move`, anyArguments: true },
+  { command: `${SCRIPTS}/backlog label`, anyArguments: true },
+  { command: `${SCRIPTS}/backlog link`, anyArguments: true },
+  { command: `${SCRIPTS}/backlog create`, anyArguments: true },
+  { command: `${SCRIPTS}/backlog dispatch`, anyArguments: true },
+  { command: `${SCRIPTS}/pr request-reviews`, anyArguments: true },
+];
+
+/** The launch of an `orchestrate` job, checked by `orchestrate-launch.spec.ts`; the table below still refuses the kind. */
+export const ORCHESTRATE_LAUNCH: ListedKindLaunch = {
+  skill: 'orchestrate',
+  subagents: false,
+  commands: ORCHESTRATE_COMMANDS,
+  runsPluginCopy: true,
+  // The first plugin whose step reads pull requests and their gate from the console.
+  minPlugin: '0.19.0',
+};
+
 /** One row per kind this build can launch: a kind added to the contract does not compile until it has one. */
 const KIND_LAUNCH: Readonly<Record<JobKind, KindLaunch>> = {
   'slot-pm': { skill: 'slot-pm', subagents: true, commands: 'not-supported' },
@@ -68,12 +174,12 @@ const KIND_LAUNCH: Readonly<Record<JobKind, KindLaunch>> = {
   burn: { skill: 'slot-dev', subagents: true, commands: 'not-supported' },
   audit: { skill: 'audit', subagents: true, commands: 'not-supported' },
   review: { skill: 'review', subagents: false, commands: 'not-enabled' },
-  chat: { skill: 'pm-chat', subagents: false, commands: CHAT_COMMANDS },
+  chat: { skill: 'pm-chat', subagents: false, commands: CHAT_COMMANDS, takesPassthrough: true },
   kickoff: { skill: 'kickoff', subagents: true, commands: 'not-supported' },
   import: { skill: 'import', subagents: true, commands: 'not-supported' },
   digest: { skill: 'digest', subagents: true, commands: 'not-supported' },
-  orchestrate: { skill: 'orchestrate', subagents: false, commands: 'not-enabled' },
-  task: { skill: 'task', subagents: false, commands: 'not-enabled' },
+  orchestrate: { ...ORCHESTRATE_LAUNCH, commands: 'not-enabled' },
+  task: { ...TASK_LAUNCH, commands: 'not-enabled' },
   'design-revision': { skill: 'design-revision', subagents: false, commands: 'not-enabled' },
 };
 
@@ -107,19 +213,49 @@ export function withoutChatAct(launch: ListedKindLaunch): ListedKindLaunch {
   return { ...launch, commands: launch.commands.filter(({ command }) => command !== CHAT_ACT_COMMAND) };
 }
 
+/** Where one job finds what its kind's launch names. */
+export interface LaunchPaths {
+  /** The runner's read-only plugin copy. */
+  readonly pluginRoot: string;
+  /** The job's temp folder, links resolved. */
+  readonly tempFolder: string;
+}
+
 /** The tool controls of a kind's launch, for `claudeLaunchArgv`. */
-export function toolControlsOf({ subagents, commands, tools, edits }: ListedKindLaunch): {
+export function toolControlsOf(
+  { subagents, commands, tools, edits, closedToEdits, opensJobFiles, runsPluginCopy }: ListedKindLaunch,
+  { pluginRoot, tempFolder }: LaunchPaths,
+): {
   readonly disallowedTools: readonly string[];
   readonly allowedCommands: readonly AllowedCommand[];
   readonly tools?: readonly string[];
   readonly edits?: readonly string[];
+  readonly closedToEdits?: readonly string[];
+  readonly jobFilesIn?: string;
 } {
   return {
     disallowedTools: [...(subagents ? [] : SUBAGENT_TOOLS), ...WEB_TOOLS],
-    allowedCommands: commands,
+    allowedCommands:
+      runsPluginCopy === true
+        ? commands.map((allowed) => ({ ...allowed, command: inPluginCopy(allowed.command, pluginRoot) }))
+        : commands,
+    ...(opensJobFiles === true ? { jobFilesIn: tempFolder } : {}),
     ...(tools === undefined ? {} : { tools }),
     ...(edits === undefined ? {} : { edits }),
+    ...(closedToEdits === undefined ? {} : { closedToEdits }),
   };
+}
+
+/** A clone-relative plugin script as the same script of the runner's copy; a program found on `PATH` stays as it is. */
+function inPluginCopy(command: string, pluginRoot: string): string {
+  if (command.startsWith(`${PLUGIN_IN_CLONE}/`)) {
+    return `${pluginRoot}${command.slice(PLUGIN_IN_CLONE.length)}`;
+  }
+  const [program = ''] = command.split(' ', 1);
+  if (program.includes('/')) {
+    throw new RangeError('a kind that runs the plugin copy names no other script by its path');
+  }
+  return command;
 }
 
 export interface PromptInput {
@@ -131,7 +267,7 @@ export interface PromptInput {
 }
 
 export function promptOf({ job, pluginRoot, launch }: PromptInput): string {
-  const { skill, commands } = launch ?? kindLaunchOf(job.kind);
+  const { skill, commands, runsPluginCopy } = launch ?? kindLaunchOf(job.kind);
   const items = job.items.filter((n) => Number.isSafeInteger(n) && n > 0).map((n) => `#${String(n)}`);
   // Job-invariant lines first, the job's own last (ADR 0009 d.5 `prompt_caching`): every job on the same plugin tree
   // shares the prompt's prefix byte for byte.
@@ -142,7 +278,11 @@ export function promptOf({ job, pluginRoot, launch }: PromptInput): string {
     ...(typeof commands === 'string'
       ? []
       : [
-          `Its instructions are in .claude/skills/${skill}/SKILL.md: read that file first and follow it. Run its commands exactly as it spells them.`,
+          `Its instructions are in .claude/skills/${skill}/SKILL.md: read that file first and follow it. Run its commands exactly as it spells them${
+            runsPluginCopy === true
+              ? `, with one change: where it writes ${SCRIPTS}/, write ${pluginRoot}/scripts/ instead. The runner refuses the other path.`
+              : '.'
+          }`,
         ]),
     items.length === 0 ? 'No items were named.' : `Items: ${items.join(', ')}.`,
   ].join('\n');

@@ -116,6 +116,15 @@ describe('role keyring (#1104)', () => {
     expect(await thumbprintOf(qa.key.privateKey)).not.toBe(await thumbprintOf(security.key.privateKey));
   });
 
+  it('makes one key when two reviews of a role start together', async () => {
+    const fake = consoleFake();
+    const keyring = new RoleKeyring(new MemoryRoleKeyStore(), fake);
+    const [first, second] = await Promise.all([keyring.keyFor('qa'), keyring.keyFor('qa')]);
+    expect(await thumbprintOf(second.key.privateKey)).toBe(await thumbprintOf(first.key.privateKey));
+    expect(second.key.id).toBe(first.key.id);
+    expect(fake.registered).toHaveLength(1);
+  });
+
   it('registers a stored key the console does not list (an older console, or a lost answer), idempotently', async () => {
     const store = new MemoryRoleKeyStore();
     const { privateKey } = generateRunnerKey();

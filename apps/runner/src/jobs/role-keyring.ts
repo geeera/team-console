@@ -9,6 +9,7 @@ import {
 import { RunnerApiError } from '../client/runner-client';
 import type { RoleKeyStore } from '../config/role-key';
 import { generateRunnerKey, publicJwkOf } from '../config/runner-key';
+import { KeyedLock } from '../host/keyed-lock';
 
 /**
  * The runner's role keys at work (#1104, Phase 2-C S3): the key a `review` job of a role signs its verdict with, made
@@ -48,6 +49,9 @@ export class RoleKeyError extends Error {
 export type RoleKeyReadiness = 'live' | 'registered';
 
 export class RoleKeyring {
+  // Two reviews of one role that start together would else make and store a key each (ADR 0014 section 1).
+  private readonly lock = new KeyedLock();
+
   constructor(
     private readonly store: RoleKeyStore,
     private readonly console: RoleKeyConsole,
@@ -59,6 +63,10 @@ export class RoleKeyring {
 
   /** The role's key, registered and live on the console, ready to sign. */
   async keyFor(role: ReviewJobRole): Promise<{ key: SigningKey; readiness: RoleKeyReadiness }> {
+    return await this.lock.run(role, () => this.readyKeyOf(role));
+  }
+
+  private async readyKeyOf(role: ReviewJobRole): Promise<{ key: SigningKey; readiness: RoleKeyReadiness }> {
     const local = await this.load(role);
     if (local === null) {
       return { key: await this.create(role, { replace: false }), readiness: 'registered' };

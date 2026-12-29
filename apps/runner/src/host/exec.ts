@@ -16,11 +16,21 @@ export interface ExecOptions {
   /** Written to the command's stdin, then closed; a launch spec travels here, never in argv. */
   readonly stdin?: string | undefined;
   readonly env?: Readonly<Record<string, string>> | undefined;
+  /** Past it the call fails with `ExecTimeoutError`; absent waits for the command to end. */
+  readonly timeoutMs?: number | undefined;
+}
+
+/** The command may still run: a child of another user (sudo) cannot be signalled, so the caller ends it its own way. */
+export class ExecTimeoutError extends Error {
+  constructor(command: string) {
+    super(`${command} did not finish in time`);
+    this.name = 'ExecTimeoutError';
+  }
 }
 
 export type Exec = (command: string, args: readonly string[], options?: ExecOptions) => Promise<ExecResult>;
 
-export interface SpawnOptions extends ExecOptions {
+export interface SpawnOptions extends Omit<ExecOptions, 'timeoutMs'> {
   /** `ignore` discards stderr at spawn (a runner check, S6): never piped, so an unread pipe cannot block the child. */
   readonly stderr?: 'pipe' | 'ignore' | undefined;
 }
@@ -55,8 +65,24 @@ export const hostExec: Exec = (command, args, options = {}) =>
         stdout += chunk;
       }
     });
-    child.once('error', reject);
-    child.once('close', (code) => resolve({ code, stdout }));
+    const timer =
+      options.timeoutMs === undefined
+        ? undefined
+        : setTimeout(() => {
+            reject(new ExecTimeoutError(command));
+            child.kill('SIGKILL');
+            // Whatever the command started may hold the pipe open; nobody reads it any more.
+            child.stdout.destroy();
+          }, options.timeoutMs);
+    // `on`: a refused kill (EPERM) is an `error` event too, after the call has already failed.
+    child.on('error', (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
+    child.once('close', (code) => {
+      clearTimeout(timer);
+      resolve({ code, stdout });
+    });
     child.stdin.on('error', () => undefined);
     child.stdin.end(options.stdin ?? '');
   });

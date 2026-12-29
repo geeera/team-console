@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -12,11 +12,12 @@ import {
   plantedSecondCommand,
   scriptOf,
 } from '../testing/chat-skill-commands';
-import { runScriptedBash, SETTINGS } from '../testing/cli-standin';
+import { hasRealClaude, runScriptedBash, SETTINGS } from '../testing/cli-standin';
 import { claudeLaunchArgv, EMPTY_MCP_CONFIG, SUBAGENT_TOOLS } from './launch-argv';
 import { listedLaunchOf } from './listed-launch';
 import { toolControlsOf } from './prompts';
 
+const PATHS = { pluginRoot: '/r/plugin/t', tempFolder: '/r/jobs/J/tmp' };
 const argv = claudeLaunchArgv({ prompt: 'P', model: 'm', settingsPath: '/s.json' });
 
 describe('claudeLaunchArgv on a resume (#1320)', () => {
@@ -182,14 +183,7 @@ describe('claudeLaunchArgv (#639)', () => {
   });
 });
 
-const hasClaude = ((): boolean => {
-  try {
-    execFileSync('claude', ['--version'], { stdio: 'ignore' });
-    return true;
-  } catch {
-    return false;
-  }
-})();
+const hasClaude = hasRealClaude();
 
 // Marker-file probe from #639, against the real CLI (skipped where it is not installed).
 describe.skipIf(!hasClaude)('a project .mcp.json server with the real CLI (#639)', () => {
@@ -318,7 +312,7 @@ describe.skipIf(!hasClaude)('the subagent tool with the real CLI (#1039)', () =>
  */
 describe.skipIf(!hasClaude)('the chat allow-list with the real CLI (#1553)', () => {
   const SCRIPTS = '.claude/product-team/scripts';
-  const controls = toolControlsOf(listedLaunchOf('chat'));
+  const controls = toolControlsOf(listedLaunchOf('chat'), PATHS);
   const allowed = controls.allowedCommands;
   const argv = claudeLaunchArgv({
     prompt: 'go',

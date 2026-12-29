@@ -2,9 +2,17 @@ import { chmod, chown, lstat, mkdir, readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path';
 import { MANAGED_SETTINGS } from '../claude/managed-settings';
 import { assertPrivateDir, lstatOrNull, pathExists } from '../config/private-files';
-import { GitError, type GitRunner } from '../git/git';
+import { GIT_TIMEOUT_MS, GitError, type GitRunner } from '../git/git';
 import { removeTree } from '../git/workspace';
-import { SYSTEM_PATH, hostExec, hostSpawn, type Exec, type ExecResult, type Spawn } from '../host/exec';
+import {
+  ExecTimeoutError,
+  SYSTEM_PATH,
+  hostExec,
+  hostSpawn,
+  type Exec,
+  type ExecResult,
+  type Spawn,
+} from '../host/exec';
 import {
   BackendError,
   type CheckLaunchSpec,
@@ -36,6 +44,8 @@ export const RUNNER_USER = '_tcrunner';
  * list it or read what a tool left there with a default mode.
  */
 export const RUNNER_HOME_MODE = 0o710;
+/** Sticky and group-writable: the job user makes its HOME, TMPDIR and clone in its root but cannot touch `sock/`. */
+const SANDBOX_ROOT_MODE = 0o1770;
 const SUDO = '/usr/bin/sudo';
 const FIND = '/usr/bin/find';
 const PGREP = '/usr/bin/pgrep';
@@ -93,19 +103,32 @@ export class UserBackend implements IsolationBackend {
     argv: readonly string[],
     env: Readonly<Record<string, string>>,
     cwd: string,
+    timeoutMs?: number,
   ): Promise<ExecResult> {
     return await this.exec(SUDO, this.sudoArgs('run'), {
       env: this.sudoEnv,
       stdin: jobExecSpecOf({ command, argv, env, cwd }),
+      timeoutMs,
     });
   }
 
   readonly jobGit: GitRunner = async (args, env) => {
-    const { code, stdout } = await this.runAsJob('git', args, env, '/');
-    if (code !== 0) {
-      throw new GitError(args.find((arg) => !arg.startsWith('-') && !arg.includes('=')) ?? 'git', code);
+    const subcommand = args.find((arg) => !arg.startsWith('-') && !arg.includes('=')) ?? 'git';
+    let result: ExecResult;
+    try {
+      result = await this.runAsJob('git', args, env, '/', GIT_TIMEOUT_MS);
+    } catch (error: unknown) {
+      if (error instanceof ExecTimeoutError) {
+        // sudo runs as root, out of the runner's reach: killing the job user's git is what ends it.
+        await this.reap();
+        throw new GitError(subcommand, null);
+      }
+      throw error;
     }
-    return stdout;
+    if (result.code !== 0) {
+      throw new GitError(subcommand, result.code);
+    }
+    return result.stdout;
   };
 
   private async jobGid(): Promise<number> {
@@ -170,9 +193,15 @@ export class UserBackend implements IsolationBackend {
   /**
    * ADR 0014 section 1, in this order: the job user removes its own entries while it can still reach them; the runner
    * closes the root, so nothing can be put there again; the runner checks that nothing of the job user's is left;
-   * only then does it delete the rest.
+   * only then does it delete the rest. A failed check or a crash leaves the root closed, so each try opens it again
+   * first (#1694); every caller kills the job user's processes before.
    */
   private async wipe(root: string): Promise<void> {
+    // chmod follows links, so what is opened must be the directory itself.
+    if (!(await lstat(root)).isDirectory()) {
+      throw new BackendError(`${root} is not a directory; nothing was deleted`);
+    }
+    await chmod(root, SANDBOX_ROOT_MODE);
     const { code } = await this.asJob('wipe', root);
     if (code !== 0) {
       throw new BackendError(`could not remove the job's files in ${root} (exit ${String(code)})`);
@@ -231,8 +260,7 @@ export class UserBackend implements IsolationBackend {
 
   async prepare(job: JobContext): Promise<Sandbox> {
     const gid = await this.jobGid();
-    // Sticky and group-writable: the job user creates its own HOME, TMPDIR and clone here but cannot touch `sock/`.
-    const sandbox = await createSandboxRoot(this.options.home, job, 0o1770, 0o750);
+    const sandbox = await createSandboxRoot(this.options.home, job, SANDBOX_ROOT_MODE, 0o750);
     const uid = process.getuid?.() ?? -1;
     await chown(sandbox.root, uid, gid);
     await mkdir(sandbox.socketDir, { mode: 0o750 });

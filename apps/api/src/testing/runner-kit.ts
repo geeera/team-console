@@ -105,19 +105,20 @@ export function enrolBodyOf(
 const DOOR_WINDOW_SECONDS = 60;
 
 /**
- * Runs `body` until one run starts and ends inside one rate window. The door counters are fixed wall-clock minutes
- * (`rateWindowOf`), so a case that counts to a limit would otherwise flake when it straddles a boundary (#702).
- * `body` must make its own addresses and fixtures, as it may run again.
+ * Runs `body` with `Date` standing still, so all of it falls in one rate window, whatever the window's length. The
+ * counters use fixed wall-clock windows (`rateWindowOf`): a case that counts to a limit on the real clock gets a fresh
+ * count when it straddles a boundary (#702).
  */
 export async function inOneRateWindow<T>(body: () => Promise<T>): Promise<T> {
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    const window = rateWindowOf(Date.now(), DOOR_WINDOW_SECONDS);
-    const result = await body();
-    if (rateWindowOf(Date.now(), DOOR_WINDOW_SECONDS) === window) {
-      return result;
-    }
+  if (vi.isFakeTimers()) {
+    throw new Error('the case already holds the clock');
   }
-  throw new Error('a rate window ended inside every run of the case');
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.now() });
+  try {
+    return await body();
+  } finally {
+    vi.useRealTimers();
+  }
 }
 
 /**
