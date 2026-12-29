@@ -20,6 +20,7 @@ const base: JobEnvInput = {
   credential: null,
   accessSource: null,
   passthrough: [],
+  givesPassthrough: true,
   source: {
     PATH: '/runner/own/path',
     HOME: '/Users/runner',
@@ -88,6 +89,14 @@ describe('env-builder (ADR 0008 decision 4)', () => {
     expect(env['PT_TEAM_APP_ID']).toBe('1234567');
     expect('PT_UNSET' in env).toBe(false);
     expect(passedThrough).toEqual(['PT_TEAM_APP_ID']);
+  });
+
+  it('gives a job that takes no passthrough none of the names, and still refuses a refused one (#1567)', () => {
+    const none = { ...base, givesPassthrough: false };
+    const { env, passedThrough } = buildJobEnv({ ...none, passthrough: ['PT_TEAM_APP_ID'] });
+    expect('PT_TEAM_APP_ID' in env).toBe(false);
+    expect(passedThrough).toEqual([]);
+    expect(refusalOf({ ...none, passthrough: ['GH_TOKEN'] }).reason).toBe('env-passthrough-refused');
   });
 
   it.each([
