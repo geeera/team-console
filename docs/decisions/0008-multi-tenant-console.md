@@ -333,6 +333,27 @@ does; no runner starts `task` jobs yet.
   Long-lived branches stay protected by the repository's own rules (R1). Merges are the owner's, through the
   console's gate (#1556).
 
+### Amendment (#1695, 2026-12-29): read tokens for a runner's git
+
+Slice 1 ships the console's half, **switched off in every environment**. No runner asks for a token yet.
+
+- **Why.** A runner connected through the console fetches a private repository with no git access set up by hand.
+- **Who may get one.** The runner that holds a job's live lease, on its own runner JWT, for any kind of job, on a runner
+  whose isolation is `user`. Other isolations are refused until a test shows that a job there cannot see the token.
+- **What it can do.** Read the contents of one repository, named by the id in the project's row (scoped mint kind
+  `job-read`: `contents: read`). A project's repository id never
+  changes once set (migration 0018). The request names nothing. The runner checks the answer against its claim.
+- **Consent.** Once switched on, a runner can read every repository of the projects in its scope. The runner-scope screen
+  says so before the switch is turned on in any environment.
+- **Limits.** One token per attempt of a job that its runner held, one live token per job, an hourly cap, and a wait
+  after repeated lost answers, all judged inside the insert. The hand-over judges again the lease, the scope, the
+  repository, the installation, the account's stop and the operator's. A token that fails it is revoked, not handed out.
+- **The record.** `job_read_tokens` (migration 0084), a table of its own: push tokens hang on a branch. Never the token.
+  Outcomes: `fetched`, `failed`, `unused`, `unknown` (lost on the way, possibly used).
+- **Switching.** `ALLOW_JOB_READ_TOKENS` and the operator's stop `job-read-token`, both apart from the push's (runbook:
+  deploy-and-rollback, "Job read tokens").
+- **Accepted.** A token whose revoke failed lives until GitHub's expiry, within the hour: read-only, one repository.
+
 ## Delivery
 
 Rows are in build order; ids are the ones the child issues of #446 carry; tiers are the architect's
