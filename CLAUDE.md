@@ -229,7 +229,10 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   marker or over `JPEG_CLEAN_MAX_BYTES` (F16 says what stays). A file any send without a clear answer carried is never
   deleted by the client (`AttachmentUploads.maybeSent`, per id). Announcements go through `PoliteQueue`; the viewer and
   the delete confirm return the focus by name (`returnFocus`, `opener`), since Safari focuses no pressed button. `limits`
-  carries `accountUsedBytes` for the account's owner alone; an item's list is in link order. `[files]` is never drawn. E2e: `seed(stack, repos, { files: true })` gives the api a local bucket; without it files are off.
+  carries `accountUsedBytes` for the account's owner alone; an item's list is in link order. `[files]` is never drawn. In the chat (slice 4b)
+  `SendMessage` holds the strip and the paperclip in its box and never sends without a file it shows (Send waits for an
+  upload, a refused file holds it), a send with files never carries `confirms`, and `ChatThread` puts `ChatFiles` under
+  the owner's words, with one line where a command word came beside a file and so ran nothing. E2e: `seed(stack, repos, { files: true })` gives the api a local bucket; without it files are off.
 - Account notices (#793, migrations 0050 and 0051, `AccountNoticesRepo` the only reader and writer of
   `account_notices`): the durable record that every owner of an account must be told of something; push is a nudge
   towards it, never the record. A trigger (`project.created` with `all` runners serving, a hosted → subscription save

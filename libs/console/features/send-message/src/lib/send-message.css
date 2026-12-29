@@ -4,20 +4,33 @@
 }
 
 .composer {
+  /* The drop target of `tc-attach-field` covers it. */
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
 }
 
 .composer__box {
-  display: flex;
-  align-items: flex-end;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
   background: var(--surface);
   border: var(--border-w) solid var(--border-strong);
   border-radius: var(--r-surface);
   box-shadow: var(--shadow-1);
+}
+
+/* The paperclip starts the line, so the text's own inset goes. */
+.composer__box:has(.tc-attach-button--on) {
+  padding-inline-start: var(--space-2);
+}
+
+.composer__line {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
 }
 
 .composer__box--invalid {

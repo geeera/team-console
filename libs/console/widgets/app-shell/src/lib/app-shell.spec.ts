@@ -524,6 +524,25 @@ describe('AppShell', () => {
     }
   });
 
+  it('keeps no place for the chat, which decides itself where it opens (#1643, #1555)', async () => {
+    await setup(true);
+    state.setScroll('a', 'chat', 426);
+    const page = document.scrollingElement ?? document.documentElement;
+    Object.defineProperty(page, 'scrollTop', { value: 0, writable: true, configurable: true });
+    try {
+      await router.navigateByUrl('/p/a/chat');
+      await fixture.whenStable();
+      expect(page.scrollTop).toBe(0);
+
+      page.scrollTop = 90;
+      window.dispatchEvent(new Event('scroll'));
+      await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+      expect(state.scrollOf('a', 'chat')).toBe(426);
+    } finally {
+      delete (page as { scrollTop?: number }).scrollTop;
+    }
+  });
+
   it('does not record the position a sheet pins the page at', async () => {
     await setup(true);
     await router.navigateByUrl('/p/a/questions');
