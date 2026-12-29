@@ -1,5 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import { emptyPersistedState, parsePersistedState, TASK_DRAFTS_MAX } from './persisted-state.model';
+import {
+  emptyPersistedState,
+  parsePersistedState,
+  TASK_DRAFTS_MAX,
+  type PersistedStateV1,
+} from './persisted-state.model';
 import {
   memoryPersistedStateStorage,
   PERSISTED_STATE_STORAGE,
@@ -309,6 +314,96 @@ describe('PersistedStateStore', () => {
       vi.runAllTimers();
       expect(store.teamView()).toBe('steps');
       expect(parsePersistedState(storage.read()).teamView).toBe('steps');
+    });
+  });
+
+  it('keeps for the device whether the reader owns an account, and writes only a change (#1689)', () => {
+    const { store, storage } = setup();
+    expect(store.ownsAccount()).toBeUndefined();
+    store.setOwnsAccount(false);
+    vi.runAllTimers();
+    expect(parsePersistedState(storage.read()).ownsAccount).toBe(false);
+    const write = vi.spyOn(storage, 'write');
+    store.setOwnsAccount(false);
+    vi.runAllTimers();
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it('keeps for the device whether the shell showed the stop row (#1689)', () => {
+    const { store, storage } = setup();
+    expect(store.showsStop()).toBe(false);
+    store.setShowsStop(true);
+    vi.runAllTimers();
+    expect(parsePersistedState(storage.read()).showsStop).toBe(true);
+  });
+
+  it('forgets what it kept about the reader, and nothing else (#1689)', () => {
+    const { store, storage } = setup();
+    store.setTeamView('steps');
+    store.setOwnsAccount(false);
+    store.setShowsStop(true);
+    store.forgetReader();
+    vi.runAllTimers();
+    const kept = parsePersistedState(storage.read());
+    expect(kept).not.toHaveProperty('ownsAccount');
+    expect(kept).not.toHaveProperty('showsStop');
+    expect(kept.teamView).toBe('steps');
+  });
+
+  describe('two tabs of one browser (#1689)', () => {
+    const inOtherTab = (storage: PersistedStateStorage, change: Partial<PersistedStateV1>): void =>
+      storage.write(JSON.stringify({ ...parsePersistedState(storage.read()), ...change }));
+
+    it('a late write leaves what the other tab chose since, also when the page is left before the write', () => {
+      const { store, storage } = setup();
+      store.setSkin('classic');
+      store.setOwnsAccount(true);
+      inOtherTab(storage, { skin: 'pult', teamView: 'steps' });
+      window.dispatchEvent(new Event('pagehide'));
+      expect(parsePersistedState(storage.read())).toMatchObject({
+        skin: 'pult',
+        teamView: 'steps',
+        ownsAccount: true,
+      });
+    });
+
+    it('a draft written here leaves the other tab’s draft of another project', () => {
+      const { store, storage } = setup();
+      store.setChatDraft('a', 'mine');
+      inOtherTab(storage, {
+        projects: {
+          ...parsePersistedState(storage.read()).projects,
+          b: { lastPath: '', scroll: {}, chatDraft: 'theirs' },
+        },
+      });
+      store.setChatDraft('a', 'mine, longer');
+      const { projects } = parsePersistedState(storage.read());
+      expect(projects['a']?.chatDraft).toBe('mine, longer');
+      expect(projects['b']?.chatDraft).toBe('theirs');
+    });
+
+    it('a project pinned in both tabs stays pinned, once', () => {
+      const { store, storage } = setup();
+      store.setCollapsed(true);
+      store.togglePin('a');
+      inOtherTab(storage, { pinned: ['a', 'b'] });
+      vi.runAllTimers();
+      expect(parsePersistedState(storage.read()).pinned).toEqual(['a', 'b']);
+    });
+  });
+
+  it('after a failed write the next one brings everything the failed one held', () => {
+    const { store, storage } = setup();
+    store.setChatDraft('a', 'kept');
+    vi.spyOn(console, 'warn').mockReturnValue();
+    vi.spyOn(storage, 'write').mockImplementationOnce(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    store.setSkin('classic');
+    store.setChatDraft('a', 'kept, longer');
+    expect(parsePersistedState(storage.read())).toMatchObject({
+      skin: 'classic',
+      projects: { a: { chatDraft: 'kept, longer' } },
     });
   });
 });

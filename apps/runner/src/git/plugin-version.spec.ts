@@ -309,9 +309,9 @@ describe('the chat act version check', () => {
       expect(lines).toEqual(['plugin version check failed: GitError']);
     });
 
-    it('reads the same commit whatever the mirror does after the copy (a review’s blob-less clone included)', async () => {
+    it('reads the same commit whatever the mirror does after the copy', async () => {
       const mirror = await syncMirror(fixture.home, 'team-console', fixture.repo, envs);
-      await cloneForJob(mirror, clone, fixture.repo, envs, 'diff');
+      await cloneForJob(mirror, clone, fixture.repo, envs);
       const source = await vendorPluginSource(fixture.home, mirror, envs.job);
       await commitPlugin({ manifest: JSON.stringify({ version: '0.15.0' }) }, 'older again');
       await syncMirror(fixture.home, 'team-console', fixture.repo, envs);

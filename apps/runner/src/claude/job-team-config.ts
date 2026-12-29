@@ -19,14 +19,12 @@ import { jobRoleOf } from './roles';
  * enum value in the settings file.
  */
 
-/** `full`: today's clone; `diff`: blob-less and one commit deep, for a `reviewer` job on `cost.reviewer_context: diff`. */
-export type CloneContext = 'full' | 'diff';
-
 /**
  * Each `cost.*` lever's status for the job's event: `applied`; `off` (the owner switched it off); `unsupported`
  * (`batch_api` has no execution path under `api_key` — every job is an interactive agent loop, ADR 0009 d.5
  * addendum, #689); `not-applied` (the project runs on a subscription, where the levers are ignored, or the claim
- * had no view); `not-applicable` (`reviewer_context` on a role other than `reviewer`).
+ * had no view); `not-applicable` (`reviewer_context` on a role other than `reviewer`). `reviewer_context` tells the
+ * reviewer how much to read (the plugin's `pr review-context`); its clone is the same as every job's.
  */
 export type CostLeverStatus = 'applied' | 'off' | 'unsupported' | 'not-applied' | 'not-applicable';
 export type CostLever = 'prompt_caching' | 'batch_api' | 'reviewer_context';
@@ -39,7 +37,6 @@ export interface JobLaunchPlan {
   readonly settings: JobSettings;
   /** `null` without a view: no credential-kind check, as before. */
   readonly accessSource: AccessSource | null;
-  readonly clone: CloneContext;
   readonly cost: Readonly<Record<CostLever, CostLeverStatus>>;
   readonly revision: number | null;
 }
@@ -92,7 +89,6 @@ export function launchPlanOf(role: string, teamConfig: unknown): JobLaunchPlan {
       maxTurns: null,
       settings: DEFAULT_JOB_SETTINGS,
       accessSource: null,
-      clone: 'full',
       cost: NOT_APPLIED,
       revision: null,
     };
@@ -113,7 +109,6 @@ export function launchPlanOf(role: string, teamConfig: unknown): JobLaunchPlan {
     maxTurns: entry.max_turns,
     settings: { effort: entry.effort, promptCaching: cost.prompt_caching !== 'off' },
     accessSource: teamConfig.access.source,
-    clone: cost.reviewer_context === 'applied' ? 'diff' : 'full',
     cost,
     revision: teamConfig.revision,
   };
@@ -131,7 +126,6 @@ export function teamConfigNoticeOf(plan: JobLaunchPlan): Record<string, unknown>
             model: plan.model,
             maxTurns: plan.maxTurns,
             effort: plan.settings.effort,
-            clone: plan.clone,
           },
     cost: { ...plan.cost },
   };

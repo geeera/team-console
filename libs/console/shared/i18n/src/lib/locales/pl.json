@@ -66,7 +66,8 @@
     "composer": {
       "label": "Wiadomość",
       "placeholder": "Wiadomość do PM projektu {{name}}",
-      "send": "Wyślij"
+      "send": "Wyślij",
+      "filesNote": "Z plikami to zwykła wiadomość do PM: niczego nie potwierdza i nie jest poleceniem. Aby potwierdzić działanie lub wydać polecenie, wyślij tekst bez plików."
     },
     "turn": {
       "queued": "W kolejce: runner przejmie wiadomość, gdy tylko będzie wolny.",
@@ -269,6 +270,16 @@
         "budget-stop": "Miesięczny budżet zatrzymał zespół. Taką pauzę może zdjąć tylko konsola — na Tablicy lub w ekranie Do odpowiedzi.",
         "pause-changed": "Pauza nie jest już tą, którą widziano przy pisaniu, więc nic nie zdjęto. Sprawdź, dlaczego zespół jest wstrzymany, i napisz „продолжай” jeszcze raz.",
         "account-stopped": "Cała praca konta jest zatrzymana. Wznowić ją może tylko konsola; potem uruchom zespół."
+      },
+      "withFiles": {
+        "run": {
+          "start": "Ta wiadomość nie uruchomiła zespołu: zawiera plik. Uruchom go przyciskiem „Uruchom zespół” na Tablicy.",
+          "stop": "Ta wiadomość nie zatrzymała zespołu: zawiera plik. Wyślij samo słowo."
+        },
+        "team": {
+          "pause": "Ta wiadomość nie wstrzymała zespołu: zawiera plik. Wyślij samo słowo.",
+          "resume": "Ta wiadomość nie zdjęła pauzy: zawiera plik. Wyślij samo słowo."
+        }
       }
     },
     "pluginUpdate": "PM może teraz tylko odpowiadać: wtyczka zespołu w tym projekcie jest nieaktualna, więc konsola nie pozwala PM niczego zmieniać z czatu. Zaktualizuj wtyczkę zespołu, aby przywrócić działania z czatu.",
@@ -6095,6 +6106,7 @@
     "unnamed": "Plik",
     "list": "Załączone pliki",
     "count": "Załączone pliki: {{n}}",
+    "inStrip": "Pliki: {{n}}",
     "sendWaiting": "Wyślemy po przesłaniu plików",
     "blocked": "Jeden z plików nie został przesłany. Należy spróbować ponownie albo go usunąć",
     "onlyFiles": "Załączono pliki",

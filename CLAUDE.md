@@ -24,9 +24,9 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   (`team-config-invalid` refusal otherwise; no view at all → `ROLE_MODELS`), launches with the role's `--model` and
   `--max-turns` as argv and `effortLevel` from the enum in the job's settings file, refuses a credential kind that does
   not match `access.source` (`credential-source-mismatch`; `api_key` needs an `api-key` credential, `subscription` a
-  Claude login or none) and strips the other source's variables, gives only a `reviewer` job on `reviewer_context:
-  diff` a blob-less depth-1 clone, applies `cost.*` under `api_key` only and reports each lever in a per-job `notice`;
-  `config.json` `roles` is refused; `run-job.spec.ts` replays `claim.with-config.json`.
+  Claude login or none) and strips the other source's variables, gives every job the full clone (`reviewer_context`
+  only tells the reviewer how much to read, #1567), applies `cost.*` under `api_key` only and reports each lever in a
+  per-job `notice`; `config.json` `roles` is refused; `run-job.spec.ts` replays `claim.with-config.json`.
 - Budget stop and role limits (#684, migration 0033): `finish` adds `metrics.total_cost_usd` (else the legacy
   `costUsd`; finite, `[0, 10000]`, else 422) to `project_spend` for the UTC month in its own batch, and pauses the
   team by `system:budget` once the month reaches `budget.monthly_usd`. One admission (`claim-admission.ts`: role on,
@@ -229,7 +229,10 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   marker or over `JPEG_CLEAN_MAX_BYTES` (F16 says what stays). A file any send without a clear answer carried is never
   deleted by the client (`AttachmentUploads.maybeSent`, per id). Announcements go through `PoliteQueue`; the viewer and
   the delete confirm return the focus by name (`returnFocus`, `opener`), since Safari focuses no pressed button. `limits`
-  carries `accountUsedBytes` for the account's owner alone; an item's list is in link order. `[files]` is never drawn. E2e: `seed(stack, repos, { files: true })` gives the api a local bucket; without it files are off.
+  carries `accountUsedBytes` for the account's owner alone; an item's list is in link order. `[files]` is never drawn. In the chat (slice 4b)
+  `SendMessage` holds the strip and the paperclip in its box and never sends without a file it shows (Send waits for an
+  upload, a refused file holds it), a send with files never carries `confirms`, and `ChatThread` puts `ChatFiles` under
+  the owner's words, with one line where a command word came beside a file and so ran nothing. E2e: `seed(stack, repos, { files: true })` gives the api a local bucket; without it files are off.
 - Account notices (#793, migrations 0050 and 0051, `AccountNoticesRepo` the only reader and writer of
   `account_notices`): the durable record that every owner of an account must be told of something; push is a nudge
   towards it, never the record. A trigger (`project.created` with `all` runners serving, a hosted → subscription save
@@ -557,7 +560,7 @@ guarded by `isPersistedStateV1`, debounced writes, immediate for the chat draft,
 never sent to the Worker), `@console/entities/project` (`ProjectsStore` — `ready()` gates the `p/:slug` `canMatch`
 guard; `NeedsYouCounts` polls `GET /api/v1/needs-you` per minute while visible; `spaceUrlOf`/`spaceLocationOf`),
 `@console/features/project-switcher` (pinned first, the rest collapsible, badge), `@console/widgets/app-shell` (sidebar
-≥ 900 px, top bar + `Sheet` below; owns the scrolling `<main>` and restores its position per project screen), pages
+≥ 900 px, top bar + `Sheet` below; owns the scrolling `<main>` and restores its position per project screen; a sidebar row that waits for a read has its place kept, as this device last knew the reader, #1689), pages
 `project-space` (tabs; every section maps to its page in `SECTION_PAGES`; chat since #17), `project-not-found`,
 `needs-you`, `overview`, `settings` (language switch). Routes and the two guards live in `apps/console/src/app/`.
 
@@ -751,6 +754,13 @@ pull request has another head or base (`review-target-moved`) and wakes the run:
 `PullRequestsRepo.upsert`; the hooks delivery, both provider syncs and the review request do. A run is refused a repeat (#1636):
 409 `review-repeated` naming the roles, nothing enqueued, once the role's verdict on this head and base is recorded or
 its changes requested holds on the head (`verdictGiven`, judged again inside the insert: `reviewsUnanswered`) or `REVIEW_TRIES_MAX` (3) of its reviews ended without one (`triesUsed`; a cancelled one is no try). The owner's request skips that rule: no parent, `requested_by` `owner`, no page sends it yet.
+Review input (#1567): `GET prs/:number/review-input` (`routes/pr-review-input.ts`, matrix: the review roles) answers a
+running `review` job, on its own pull request only (`runningReviewOf`, `gate/review-job.ts`, shared with `POST verdicts`),
+`ReviewInputDto`: title, body, checks, why SECURITY is needed (`securityReadsOf`, shared with the gate), linked keys and
+its own role's earlier verdicts. Read live, not cached; 20 reads per job and hour. It never answers another role's
+verdict, GitHub's comments or the *For the owner* section, and answers no text once the head or the base moved. Every
+other caller gets one and the same 403 `review-input-refused`.
+
 Linked items (#627, the merge gate; #628 item 1): `GET prs/:number/items` (`routes/pull-requests.ts`, matrix `READ`)
 answers `PullRequestItemsDto` — the items whose `pr-linked` events name that number (`ItemFilter.pullRequest` in
 `ItemsRepo.list`, over migration 0025's index), closed ones included, as `ItemSummaryDto`s with their labels, paged

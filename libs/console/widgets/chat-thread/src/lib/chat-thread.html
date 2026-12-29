@@ -43,9 +43,18 @@
         <tc-chat-message
           [message]="message"
           [commandRefused]="store.commandRefusalOf(message.id)"
+          [commandWithFiles]="commandWithFilesOf(message)"
           (rendered)="onRendered(message.id)"
         >
-          @if (message.action; as action) {
+          @if (message.attachments; as files) {
+          <tc-chat-files
+            tcChatFiles
+            [slug]="slug()"
+            [files]="files"
+            [canRemove]="showsComposer()"
+            (removed)="onFileRemoved(message.id, $event)"
+          />
+          } @if (message.action; as action) {
           <tc-chat-action-card
             [action]="action"
             [state]="store.stateOf(action)"
@@ -70,28 +79,34 @@
           [message]="item.view"
           [state]="item.send.state"
           (retry)="store.retry(item.send.clientKey)"
-        />
+        >
+          @if (item.send.files.length > 0) {
+          <tc-chat-files tcChatFiles [slug]="slug()" [files]="item.send.files" />
+          }
+        </tc-chat-message>
       </li>
       }
     </ol>
-    <tc-chat-wake
-      [status]="shownWake()"
-      [wakeFailure]="refusedWake()"
-      [isWaking]="store.isWaking()"
-      [name]="name()"
-      [pause]="pause()"
-      [resumeHint]="resumeHint()"
-      [clock]="turnClock()"
-      [slug]="slug()"
-      [repo]="repo()"
-      [canManage]="showsComposer()"
-      (retry)="store.wakePm()"
-      (resumeRequest)="resumeTeam()"
-    />
-    @if (store.wake()?.pluginUpdate && showsComposer()) {
-    <!-- #1553: the runner held the PM's actions back for an old plugin; the cure is the owner's update. -->
-    <p class="thread__notice" data-testid="chat-plugin-update">{{ 'chat.pluginUpdate' | transloco }}</p>
-    }
+    <div #tail>
+      <tc-chat-wake
+        [status]="shownWake()"
+        [wakeFailure]="refusedWake()"
+        [isWaking]="store.isWaking()"
+        [name]="name()"
+        [pause]="pause()"
+        [resumeHint]="resumeHint()"
+        [clock]="turnClock()"
+        [slug]="slug()"
+        [repo]="repo()"
+        [canManage]="showsComposer()"
+        (retry)="store.wakePm()"
+        (resumeRequest)="resumeTeam()"
+      />
+      @if (store.wake()?.pluginUpdate && showsComposer()) {
+      <!-- #1553: the runner held the PM's actions back for an old plugin; the cure is the owner's update. -->
+      <p class="thread__notice" data-testid="chat-plugin-update">{{ 'chat.pluginUpdate' | transloco }}</p>
+      }
+    </div>
     <div #end class="thread__end" aria-hidden="true"></div>
     }
   </div>

@@ -8,6 +8,7 @@ export {
   linkedItemReasons,
   refusedGate,
   refusedJudgement,
+  securityReasonsOf,
 } from './lib/compose';
 export type { GateCi, GateInput, GateReport, JudgedGate, VerdictCheck } from './lib/compose';
 export { GateConfigError, GatePolicyInvalid } from './lib/errors';

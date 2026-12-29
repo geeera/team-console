@@ -72,11 +72,23 @@ export class ChatApi {
 
   /**
    * The Worker trims and bounds the body; the same `clientKey` with the same text answers the first row (200). With
-   * `confirms` the send answers that proposal card (ADR 0011 d.9): judged before anything is stored.
+   * `confirms` the send answers that proposal card (ADR 0011 d.9): judged before anything is stored. `attachments` are
+   * the ids of uploaded files (#1555), enough without a text; the Worker links them with the message or stores neither.
    */
-  send(slug: string, body: string, clientKey: string, confirms?: string): Promise<ChatResult<ChatSendDto>> {
+  send(
+    slug: string,
+    body: string,
+    clientKey: string,
+    confirms?: string,
+    attachments: readonly string[] = [],
+  ): Promise<ChatResult<ChatSendDto>> {
     const url = projectChatUrl(slug);
-    const request = confirms === undefined ? { body, clientKey } : { body, clientKey, confirms };
+    const request = {
+      body,
+      clientKey,
+      ...(confirms === undefined ? {} : { confirms }),
+      ...(attachments.length === 0 ? {} : { attachments }),
+    };
     return this.call(url, this.http.post<unknown>(url, request), isChatSendDto);
   }
 

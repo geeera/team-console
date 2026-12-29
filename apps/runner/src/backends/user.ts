@@ -1,4 +1,4 @@
-import { chown, lstat, mkdir, readdir, readFile } from 'node:fs/promises';
+import { chmod, chown, lstat, mkdir, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { MANAGED_SETTINGS } from '../claude/managed-settings';
 import { assertPrivateDir, lstatOrNull, pathExists } from '../config/private-files';
@@ -37,6 +37,7 @@ export const RUNNER_USER = '_tcrunner';
  */
 export const RUNNER_HOME_MODE = 0o710;
 const SUDO = '/usr/bin/sudo';
+const FIND = '/usr/bin/find';
 const PGREP = '/usr/bin/pgrep';
 const ID = '/usr/bin/id';
 const SWEEP_NOTICE_PATHS = 10;
@@ -78,12 +79,12 @@ export class UserBackend implements IsolationBackend {
     return { PATH: `${this.options.nodeDir}:${SYSTEM_PATH}` };
   }
 
-  private sudoArgs(mode: 'run' | 'reap' | 'scheduled' | 'sweep'): string[] {
+  private sudoArgs(mode: 'run' | 'reap' | 'scheduled' | 'sweep' | 'wipe'): string[] {
     return ['-n', '-u', JOB_USER, '--', this.options.jobExec, mode];
   }
 
-  private async asJob(mode: 'reap' | 'scheduled' | 'sweep', stdin?: string): Promise<ExecResult> {
-    return await this.exec(SUDO, this.sudoArgs(mode), { env: this.sudoEnv, stdin });
+  private async asJob(mode: 'reap' | 'scheduled' | 'sweep' | 'wipe', ...args: string[]): Promise<ExecResult> {
+    return await this.exec(SUDO, [...this.sudoArgs(mode), ...args], { env: this.sudoEnv });
   }
 
   /** Runs one command as the job user with exactly `env`. */
@@ -159,32 +160,27 @@ export class UserBackend implements IsolationBackend {
   private async sweep(): Promise<string[]> {
     const { code, stdout } = await this.asJob('sweep');
     if (code !== 0) {
-      throw new BackendError(`sudo -u ${JOB_USER} job-exec sweep exited ${String(code)}`);
+      throw new BackendError(
+        `sudo -u ${JOB_USER} job-exec sweep exited ${String(code)}; run by hand it names what it could not remove`,
+      );
     }
     return stdout.split('\n').filter((line) => line !== '');
   }
 
-  /** The job's own entries of `root` go as the job user (the runner may not delete them), the rest as the runner. */
+  /**
+   * ADR 0014 section 1, in this order: the job user removes its own entries while it can still reach them; the runner
+   * closes the root, so nothing can be put there again; the runner checks that nothing of the job user's is left;
+   * only then does it delete the rest.
+   */
   private async wipe(root: string): Promise<void> {
-    const env = { PATH: SYSTEM_PATH };
-    const ownEntries = [root, '-mindepth', '1', '-maxdepth', '1', '-user', JOB_USER];
-    // Best effort (#601): a hard link the job made to a runner file it can reach fails the chmod with EPERM, and
-    // macOS has no protected_hardlinks. The rm below only needs the job's own directories opened, which the chmod
-    // always manages, and its exit (then removeTree as the runner) is what decides whether the root is gone.
-    await this.runAsJob(
-      '/usr/bin/find',
-      [...ownEntries, '-exec', '/bin/chmod', '-R', 'u+rwX', '{}', '+'],
-      env,
-      '/',
-    );
-    const { code } = await this.runAsJob(
-      '/usr/bin/find',
-      [...ownEntries, '-exec', '/bin/rm', '-rf', '{}', '+'],
-      env,
-      '/',
-    );
+    const { code } = await this.asJob('wipe', root);
     if (code !== 0) {
       throw new BackendError(`could not remove the job's files in ${root} (exit ${String(code)})`);
+    }
+    await chmod(root, 0o700);
+    const left = await this.exec(FIND, [root, '-user', JOB_USER]);
+    if (left.code !== 0 || left.stdout !== '') {
+      throw new BackendError(`files of ${JOB_USER} are left in ${root} (find exited ${String(left.code)})`);
     }
     await removeTree(root);
   }

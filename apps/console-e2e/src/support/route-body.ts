@@ -1,4 +1,4 @@
-import type { APIResponse, Route } from '@playwright/test';
+import type { APIResponse, Page, Route } from '@playwright/test';
 
 /**
  * The one way a spec reads the Worker's answer as it passes through `page.route` or `context.route`.
@@ -59,4 +59,20 @@ export async function rewriteJson<T>(
 ): Promise<void> {
   const fetched = await fetchRoute(route);
   await route.fulfill({ response: fetched.response, json: change(fetched.json<T>(), fetched) });
+}
+
+/** Holds one read of `/api/v1` back until the returned function is called; a `status` then answers it instead. */
+export async function holdRead(page: Page, path: string, status?: number): Promise<() => void> {
+  let release = (): void => undefined;
+  const isReleased = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    (url) => url.pathname === `/api/v1/${path}`,
+    async (route) => {
+      await isReleased;
+      await (status === undefined ? route.continue() : route.fulfill({ status, json: {} }));
+    },
+  );
+  return release;
 }
