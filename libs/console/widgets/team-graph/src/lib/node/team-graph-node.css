@@ -145,6 +145,12 @@
   font-size: var(--fs-xs);
 }
 
+/* #1649: the phone's gate row is compact and tight at once; its name still follows the stage, so a long word
+   («Безопасность») shrinks to fit whole instead of breaking, never above the compact size. */
+:host(.tg-node--compact.tg-node--tight) .tg-node__name {
+  font-size: min(var(--fs-xs), var(--fs-node-name));
+}
+
 :host(.tg-node--tight) .tg-node__head {
   flex-direction: column;
   align-items: flex-start;
