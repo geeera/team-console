@@ -311,6 +311,54 @@ describe('GitHubVcsAdapter error kinds', () => {
     expect(error.problem.type).toBe('github-auth');
   });
 
+  describe('the merge base of a head and its base branch (#1567)', () => {
+    const HEAD = 'a'.repeat(40);
+    const BASE = 'b'.repeat(40);
+
+    async function comparing(status: number, body: unknown) {
+      const mock = await createMockGitHub(edgeFixtures);
+      const asked: string[] = [];
+      const adapter = new GitHubVcsAdapter({
+        auth: new GitHubAppAuth(mock.credentials, { fetch: mock.fetch }),
+        fetch: async (input) => {
+          const url = new URL(input);
+          asked.push(`${url.pathname}${url.search}`);
+          return new Response(JSON.stringify(body), {
+            status,
+            headers: { 'content-type': 'application/json' },
+          });
+        },
+      });
+      return { adapter, asked };
+    }
+
+    it('reads it without the changed files, the branch name as one path segment', async () => {
+      const { adapter, asked } = await comparing(200, { merge_base_commit: { sha: BASE }, commits: [] });
+      await expect(adapter.pullRequests.mergeBase(TC, 'release/1.x', HEAD)).resolves.toBe(BASE);
+      expect(asked).toEqual([`/repos/geeera/team-console/compare/release%2F1.x...${HEAD}?per_page=1&page=2`]);
+    });
+
+    it('is null when GitHub finds none', async () => {
+      const { adapter } = await comparing(404, { message: 'No common ancestor' });
+      await expect(adapter.pullRequests.mergeBase(TC, 'dev', HEAD)).resolves.toBeNull();
+    });
+
+    it('refuses an answer without a commit sha', async () => {
+      for (const body of [{}, { merge_base_commit: null }, { merge_base_commit: { sha: 'dev' } }]) {
+        const { adapter } = await comparing(200, body);
+        const error = await vcsError(adapter.pullRequests.mergeBase(TC, 'dev', HEAD));
+        expect(error.problem).toMatchObject({ type: 'github-unexpected', status: 502 });
+      }
+    });
+
+    it('asks nothing for a bad branch name or sha', async () => {
+      const { adapter, asked } = await comparing(200, {});
+      await expect(adapter.pullRequests.mergeBase(TC, 'dev...main', HEAD)).rejects.toThrow(RangeError);
+      await expect(adapter.pullRequests.mergeBase(TC, 'dev', 'main')).rejects.toThrow(RangeError);
+      expect(asked).toEqual([]);
+    });
+  });
+
   it('answers github-unexpected for a next link off api.github.com, never a last page (#481)', async () => {
     const mock = await createMockGitHub(edgeFixtures);
     const auth = new GitHubAppAuth(mock.credentials, { fetch: mock.fetch });
