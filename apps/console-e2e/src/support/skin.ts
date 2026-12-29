@@ -1,11 +1,8 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, expectAccessible } from './fixtures';
 
-/** The device-local UI state key (`PERSISTED_STATE_KEY` in `persisted-state.model.ts`). */
-const PERSISTED_STATE_KEY = 'tc.state.v1';
-
-/** A device that has made no choice yet: what `emptyPersistedState()` stores. */
-const EMPTY_STATE = { version: 1, activeSlug: null, pinned: [], collapsed: false, projects: {} };
+/** The device's look (`SKIN_KEY` in `skin.store.ts`). */
+export const SKIN_KEY = 'tc.skin.v1';
 
 /**
  * Starts the page on Paper Desk, for a test that checks the classic look before «Пульт»: «Пульт» is the default since
@@ -13,32 +10,17 @@ const EMPTY_STATE = { version: 1, activeSlug: null, pinned: [], collapsed: false
  * choice in the test (`turnOnPult`, Settings) still wins across reloads.
  */
 export async function startOnPaperDesk(page: Page): Promise<void> {
-  await page.addInitScript(
-    ({ key, empty }) => {
-      // about:blank has no storage of its own; only the console's pages count.
-      if (!window.location.protocol.startsWith('http')) {
-        return;
-      }
-      const raw = window.localStorage.getItem(key);
-      const state = raw !== null ? JSON.parse(raw) : empty;
-      if (state.skin === undefined) {
-        window.localStorage.setItem(key, JSON.stringify({ ...state, skin: 'classic' }));
-      }
-    },
-    { key: PERSISTED_STATE_KEY, empty: EMPTY_STATE },
-  );
+  await page.addInitScript((key) => {
+    // about:blank has no storage of its own; only the console's pages count.
+    if (window.location.protocol.startsWith('http') && window.localStorage.getItem(key) === null) {
+      window.localStorage.setItem(key, 'classic');
+    }
+  }, SKIN_KEY);
 }
 
 /** Chooses «Пульт» in storage, as Settings › App would, and reloads so `skin-init.js` applies it before the first paint. */
 export async function turnOnPult(page: Page): Promise<void> {
-  await page.evaluate(
-    ({ key, empty }) => {
-      const raw = localStorage.getItem(key);
-      const state = raw !== null ? JSON.parse(raw) : empty;
-      localStorage.setItem(key, JSON.stringify({ ...state, skin: 'pult' }));
-    },
-    { key: PERSISTED_STATE_KEY, empty: EMPTY_STATE },
-  );
+  await page.evaluate((key) => localStorage.setItem(key, 'pult'), SKIN_KEY);
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-skin', 'pult');
 }

@@ -4,6 +4,7 @@ import { Platform, type WebPushSupport } from '@console/shared/platform';
 import type { PushDeviceDto } from '@shared/contracts';
 import { deviceIdOf, PushApi } from './push.api';
 import { PushDevice } from './push-device';
+import { PushHold } from './push-hold';
 import { PushStore } from './push.store';
 
 const ENDPOINT = 'https://fcm.googleapis.com/fcm/send/device-1';
@@ -310,6 +311,32 @@ describe('PushStore', () => {
       api.sendTest.mockResolvedValueOnce({ sent: 0, pruned: 1, failed: 0 });
       await store.sendTest('ru');
       expect(store.testOutcome()).toEqual({ kind: 'failed' });
+    });
+  });
+
+  describe('while a subscription from before a change of person may remain', () => {
+    afterEach(() => localStorage.clear());
+
+    it('is held: nothing is read, asked for or saved, until it is free again', async () => {
+      const { store, device, api } = setUp();
+      TestBed.inject(PushHold).hold();
+      await store.refresh();
+      await store.enable('ru');
+      expect(store.view()).toBe('held');
+      expect(store.isOn()).toBe(false);
+      expect(device.subscribe).not.toHaveBeenCalled();
+      expect(api.devices).not.toHaveBeenCalled();
+    });
+
+    it('reads its state by itself once the hold a start began with is gone', async () => {
+      localStorage.setItem('tc.push-hold.v1', '1');
+      const { store } = setUp();
+      await store.refresh();
+      TestBed.tick();
+      expect(store.view()).toBe('held');
+      TestBed.inject(PushHold).release();
+      TestBed.tick();
+      await vi.waitFor(() => expect(store.view()).toBe('off'));
     });
   });
 });

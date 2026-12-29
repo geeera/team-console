@@ -470,7 +470,8 @@
       "title": "Powiadomienia tu nie działają",
       "old-ios": "Powiadomienia internetowe wymagają iOS 16.4 lub nowszego. Aktualizacja: Ustawienia → Ogólne → Uaktualnienie oprogramowania.",
       "in-app": "Team Console jest otwarte wewnątrz innej aplikacji. Należy otworzyć link w Safari i dodać do ekranu początkowego.",
-      "no-push": "Ta przeglądarka nie obsługuje powiadomień internetowych. Team Console należy otworzyć w Safari, Chrome lub Firefox."
+      "no-push": "Ta przeglądarka nie obsługuje powiadomień internetowych. Team Console należy otworzyć w Safari, Chrome lub Firefox.",
+      "held": "Przeglądarka wciąż ma wcześniejszą subskrypcję powiadomień, dlatego na tym urządzeniu są one wyłączone. Należy zamknąć Team Console i otworzyć ponownie."
     },
     "error": {
       "title": "Nie udało się włączyć powiadomień",

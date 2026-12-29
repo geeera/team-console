@@ -470,7 +470,8 @@
       "title": "Aquí las notificaciones no funcionan",
       "old-ios": "Las notificaciones web requieren iOS 16.4 o posterior. Actualice el iPhone en Configuración → General → Actualización de software.",
       "in-app": "Team Console está abierto dentro de otra app. Abra el enlace en Safari y añádalo a la pantalla de inicio.",
-      "no-push": "Este navegador no admite notificaciones web. Abra Team Console en Safari, Chrome o Firefox."
+      "no-push": "Este navegador no admite notificaciones web. Abra Team Console en Safari, Chrome o Firefox.",
+      "held": "El navegador aún conserva una suscripción anterior a las notificaciones, por eso están desactivadas en este dispositivo. Cierre Team Console y vuelva a abrirlo."
     },
     "error": {
       "title": "No se pudieron activar las notificaciones",

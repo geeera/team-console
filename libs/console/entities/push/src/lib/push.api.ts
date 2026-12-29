@@ -13,6 +13,7 @@ import { firstValueFrom } from 'rxjs';
 
 export const PUSH_CONFIG_URL = '/api/v1/push/config';
 export const PUSH_SUBSCRIPTIONS_URL = '/api/v1/push/subscriptions';
+export const PUSH_RELEASE_URL = '/api/v1/push/release';
 export const PUSH_TEST_URL = '/api/v1/push/test';
 
 /** The answer did not have the shape #11 promises; nothing of it is used. */
@@ -116,6 +117,13 @@ export class PushApi {
   async remove(endpoint: string): Promise<void> {
     await firstValueFrom(
       this.http.delete(PUSH_SUBSCRIPTIONS_URL, { body: { endpoint }, responseType: 'text' }),
+    );
+  }
+
+  /** Ends `subscription` whoever turned it on: holding it is the proof. Outlives the page, which may reload next. */
+  async release({ endpoint, keys }: PushSubscriptionRequest): Promise<void> {
+    await firstValueFrom(
+      this.http.post(PUSH_RELEASE_URL, { endpoint, keys }, { responseType: 'text', keepalive: true }),
     );
   }
 
