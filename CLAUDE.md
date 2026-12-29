@@ -560,7 +560,8 @@ under `tc.person.<reader>.` (`storageOf(name)`: use it for anything that belongs
 prefix is the device's own). `readerInterceptor` hands it `X-Console-Reader` of each fresh 2xx `/api` answer. Only a
 different, present id is another person: `ReaderHandover` (`apps/console/src/app/`) then ends the browser's
 push subscription (`EarlierPush`; while one may remain, `PushHold` keeps push off with one line in Settings and later
-starts retry), deletes the prefix and reloads once. After an expired session nothing stored is read until an answer names
+starts retry), names the new reader, deletes every other reader's keys and reloads once. A tab that learns of the change
+from another tab only reloads; each start also removes other readers' leftovers (`ReaderUpkeep`). After an expired session nothing stored is read until an answer names
 its reader. The id is a storage label: never branch on it for access, never log it. The look has its own device key
 (`SkinStore`, `tc.skin.v1`).
 
