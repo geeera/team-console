@@ -152,7 +152,7 @@ async function ciStateOf(
 }
 
 /** The state as judged, with the names that explain anything but a pass. */
-async function ciDtoOf(
+async function liveCiDtoOf(
   vcs: VcsAdapter,
   ref: RepoRef,
   headSha: string,
@@ -325,7 +325,7 @@ async function readConsoleGate(
   const reads = await securityReadsOf(vcs, ref, target);
   const ci = await ciStateOf(vcs, ref, target);
   const [ciDto, mergeable] = await Promise.all([
-    ciDtoOf(vcs, ref, target.headSha, ci),
+    liveCiDtoOf(vcs, ref, target.headSha, ci),
     liveMergeableOf(vcs, ref, target),
   ]);
   const judged = judgeGate(
