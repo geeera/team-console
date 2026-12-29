@@ -65,24 +65,29 @@ describe('AnalyticsFormat', () => {
 
   it('words a delta with an arrow and a word, never by tone alone', () => {
     expect(en.delta('spend', delta({}), '30d')).toEqual({
-      text: '↓ 12% · analytics.delta.less',
+      arrow: 'arrow-down',
+      text: '12% · analytics.delta.less',
       sr: 'analytics.delta.sr(word=analytics.delta.less,delta=12%,compare=analytics.compare.30d)',
     });
     expect(
-      en.delta('rework', delta({ kind: 'points', direction: 'up', tone: 'bad', magnitude: 3 }), '7d').text,
-    ).toBe('↑ analytics.unit.points(n=3) · analytics.delta.worse');
-    expect(en.delta('lead', delta({ kind: 'days', magnitude: 0.4 }), '30d').text).toBe(
-      '↓ analytics.unit.days(n=0.4) · analytics.delta.faster',
-    );
+      en.delta('rework', delta({ kind: 'points', direction: 'up', tone: 'bad', magnitude: 3 }), '7d'),
+    ).toMatchObject({ arrow: 'arrow-up', text: 'analytics.unit.points(n=3) · analytics.delta.worse' });
+    expect(en.delta('lead', delta({ kind: 'days', magnitude: 0.4 }), '30d')).toMatchObject({
+      arrow: 'arrow-down',
+      text: 'analytics.unit.days(n=0.4) · analytics.delta.faster',
+    });
     expect(
-      en.delta('spend', delta({ kind: 'absolute', direction: 'up', tone: 'bad', magnitude: 5 }), '7d').text,
-    ).toBe('↑ $5 · analytics.delta.more');
+      en.delta('spend', delta({ kind: 'absolute', direction: 'up', tone: 'bad', magnitude: 5 }), '7d'),
+    ).toMatchObject({ arrow: 'arrow-up', text: '$5 · analytics.delta.more' });
   });
 
   it('says «no change» for a flat delta', () => {
-    expect(en.delta('merged', delta({ direction: 'flat', tone: 'neutral', magnitude: 0 }), '90d').text).toBe(
-      '→ analytics.delta.same',
-    );
+    expect(
+      en.delta('merged', delta({ direction: 'flat', tone: 'neutral', magnitude: 0 }), '90d'),
+    ).toMatchObject({
+      arrow: 'arrow-right',
+      text: 'analytics.delta.same',
+    });
   });
 
   it('names a known model as the team settings do and leaves any other id as it is', () => {

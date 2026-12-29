@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
 import { LocalTimePipe, TranslocoPipe } from '@console/shared/i18n';
-import { Callout, CopyCode, Segment, SegmentedRadio, Spinner } from '@console/shared/ui';
+import { Callout, CopyCode, Icon, Segment, SegmentedRadio, Spinner } from '@console/shared/ui';
 import {
   LINUX_PODMAN_SOCKET,
   LINUX_RUNNER_USER,
@@ -20,7 +20,7 @@ let nextCommandId = 0;
  */
 @Component({
   selector: 'tc-add-runner-command-step',
-  imports: [Callout, CopyCode, LocalTimePipe, Segment, SegmentedRadio, Spinner, TranslocoPipe],
+  imports: [Callout, CopyCode, Icon, LocalTimePipe, Segment, SegmentedRadio, Spinner, TranslocoPipe],
   template: `
     <h3 class="step__heading" tabindex="-1" data-step-heading>
       {{
@@ -124,7 +124,9 @@ let nextCommandId = 0;
         <li>
           {{ 'runners.wizard.command.runbookStep1' | transloco: { version: releaseVersion() ?? '' } }}
           <a [href]="runbookUrl" target="_blank" rel="noopener noreferrer" data-testid="wizard-runbook-link"
-            >{{ 'runners.wizard.command.runbookLink' | transloco }} ↗<span class="tc-sr-only">
+            >{{ 'runners.wizard.command.runbookLink' | transloco }} <tc-icon name="external" size="sm" /><span
+              class="tc-sr-only"
+            >
               {{ 'runners.wizard.newTab' | transloco }}</span
             ></a
           >

@@ -188,15 +188,21 @@ const ALPHABETS: Record<string, string> = {
   'pt-BR': upperAndLower('ÀÁÂÃÇÉÊÍÓÔÕÚ'),
 };
 
-// Every arrow the interface writes (templates, copy and code; comments and tests excluded), checked on 2026-12-29.
-const ARROWS = '↑→↓↗↩';
+// Every arrow the interface writes as text (templates, copy and code; comments and tests excluded), checked on
+// 2026-12-29. ADR 0017: a trailing ↗ or → on a link and a trend's ↑ ↓ → are `tc-icon`s, not text.
+const ARROWS = '→↩';
 
 /**
- * What Plex's @fontsource subsets leave out, so the system face draws it. The latin subset carries only ↑ and ↓ of the
- * arrows; the rest are symbols no subset claims, and the non-breaking hyphen (U+2011) is claimed by the latin range
- * but has no glyph in its file. A change here is a decision: say it on the PR.
+ * What Plex's @fontsource subsets leave out, so the system face draws it where it is text between values (ADR 0017).
+ * A change here is a decision: say it on the PR.
  */
-const FALLS_BACK = ['\u2011', '↗', '↩', '→', '≈', '≤', '≥', '⋮', '⋯', '⌘', '✓'];
+const FALLS_BACK = ['↩', '→', '≈', '≤', '≥', '⋮', '⋯', '⌘', '✓'];
+
+/**
+ * The non-breaking hyphen (U+2011) is claimed by Plex's latin range but has no glyph in its file, and Linux Chromium
+ * then draws it over the next letter: the copy uses a plain hyphen.
+ */
+const NEVER_IN_COPY = ['\u2011'];
 
 /** Every character of the console's own copy: the i18n catalogues and the entities' copy files. */
 function copyCharacters(): string[] {
@@ -224,8 +230,13 @@ describe('IBM Plex Sans in the console (#1649)', () => {
     expect(missingOf('№₽')).toEqual([]);
   });
 
-  it('draws ↑ and ↓ in Plex; the other arrows fall back to the system face', () => {
-    expect(missingOf(ARROWS)).toEqual(['↗', '↩', '→'].sort());
+  it('draws ↑ and ↓ in Plex, but no → or ↗: those are icons wherever they are not text between values', () => {
+    expect(missingOf('↑↓')).toEqual([]);
+    expect(missingOf('↗→')).toEqual(['↗', '→'].sort());
+  });
+
+  it('has no non-breaking hyphen in the copy', () => {
+    expect(copyCharacters().filter((char) => NEVER_IN_COPY.includes(char))).toEqual([]);
   });
 
   it('falls back only for the characters named here, across all the copy and the arrows', () => {

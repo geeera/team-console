@@ -12,7 +12,7 @@ import {
   untracked,
 } from '@angular/core';
 import type { KpiId, KpiTile } from '@console/entities/analytics';
-import { Monitor, prefersReducedMotion } from '@console/shared/ui';
+import { Icon, Monitor, prefersReducedMotion } from '@console/shared/ui';
 import type { AnalyticsRange } from '@shared/contracts';
 import type { AnalyticsFormat } from '../analytics-format';
 import { sparkOf } from '../charts/chart-geometry';
@@ -39,7 +39,7 @@ const COUNT_UP_MS = 900;
  */
 @Component({
   selector: 'tc-analytics-monitor',
-  imports: [Monitor],
+  imports: [Icon, Monitor],
   templateUrl: './analytics-monitor.html',
   styleUrl: './analytics-monitor.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
