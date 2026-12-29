@@ -159,7 +159,10 @@ export class Markdown {
     return hiddenLinkRowCount(rows, this.expanded().has(segment));
   }
 
-  /** The renderer's own rule: an in-page link and a mail link open no tab. */
+  /**
+   * Only a web link opens a tab from a link row; an in-page or a mail link opens in place. The prose renderer's rule
+   * (`hardenLinks`) differs: it gives every link but an in-page one a tab, a mail link included.
+   */
   protected isOutside(href: string): boolean {
     return href.startsWith('https:');
   }

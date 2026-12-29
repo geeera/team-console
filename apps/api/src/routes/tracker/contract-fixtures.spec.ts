@@ -16,6 +16,10 @@ import chatActionUnauthorised from '../../../fixtures/tracker/chat.action-unauth
 import chatActions from '../../../fixtures/tracker/chat.actions.json';
 import chatKindRefused from '../../../fixtures/tracker/chat.kind-refused.json';
 import chatCommandReceipt from '../../../fixtures/tracker/chat.command-receipt.json';
+import chatDecisionConsoleOnly from '../../../fixtures/tracker/chat.decision-console-only.json';
+import chatDecisionProposed from '../../../fixtures/tracker/chat.decision-proposed.json';
+import chatDecisionReasonMissing from '../../../fixtures/tracker/chat.decision-reason-missing.json';
+import chatDecisionRejectProposed from '../../../fixtures/tracker/chat.decision-reject-proposed.json';
 import chatRunProposed from '../../../fixtures/tracker/chat.run-proposed.json';
 import chatRunStartOff from '../../../fixtures/tracker/chat.run-start-off.json';
 import chatUnanswered from '../../../fixtures/tracker/chat.unanswered.json';
@@ -114,6 +118,7 @@ import {
   TEAM_CONFIG_SCHEMA,
   type ChatSendDto,
   type ClaimResponse,
+  type CreateItemInput,
 } from '@shared/contracts';
 import {
   cancelJobsInFlight,
@@ -269,6 +274,19 @@ const seedChatTurn: Setup = seedChatTurnSaying('What is left in the sprint?');
 
 /** #1553: a chat turn whose owner message asks for an item, so the PM's `item.create` runs as a receipt. */
 const seedChatAsk: Setup = seedChatTurnSaying('Create a task: export the board to CSV');
+
+const OPTION_CARD_BODY =
+  'Groomed by the PM.\n\n## Questions for the owner\n\n**Q1. Which storage do we use?**\n' +
+  '- (a) Cloudflare R2, free up to 10 GB (recommended)\n- (b) Self-hosted SeaweedFS\n\n' +
+  '**Q2. Who can answer from the phone?**\n- (a) The owner only (recommended)\n- (b) The owner and an approver\n';
+
+/** #1553 slice 4: an item the owner wrote (the project's next), then the owner message the PM's decision card cites. */
+const seedDecisionTurn =
+  (message: string, item: Partial<CreateItemInput>): Setup =>
+  async (project) => {
+    await seedItem(project, { title: 'Storage for the exports', ...item });
+    return seedChatTurnSaying(message)(project);
+  };
 
 /** #1553 slice 3: a chat turn, then the owner's own «pause», whose receipt the cards' read lists with no job. */
 const seedChatCommand: Setup = async (project) => {
@@ -708,6 +726,27 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
   // The chat's start ships switched off: the PM's start card is refused with `start-off`, which it relays.
   'chat.run-start-off': [chatRunStartOff, seedChatTurn],
   'chat.command-receipt': [chatCommandReceipt, seedChatCommand],
+  // #1553 slice 4: a decision card (proposed only), a decision that stays the console's, and a reject without a reason.
+  'chat.decision-proposed': [
+    chatDecisionProposed,
+    seedDecisionTurn('R2 for storage, and the approver answers too', {
+      kind: 'chore',
+      labels: ['needs:owner', 'owner:scope'],
+      body: OPTION_CARD_BODY,
+    }),
+  ],
+  'chat.decision-reject-proposed': [
+    chatDecisionRejectProposed,
+    seedDecisionTurn('Not this quarter: it does not pay off', { kind: 'question' }),
+  ],
+  'chat.decision-console-only': [
+    chatDecisionConsoleOnly,
+    seedDecisionTurn('Buy it', { kind: 'question', labels: ['owner:money'] }),
+  ],
+  'chat.decision-reason-missing': [
+    chatDecisionReasonMissing,
+    seedDecisionTurn('reject', { kind: 'question' }),
+  ],
   'children.created': [childrenCreated, seedParent],
   'children.role': [childrenRole, seedParent],
   'children.not-own-job': [

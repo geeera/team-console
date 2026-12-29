@@ -25,6 +25,12 @@ const held = (overrides: Partial<JobHeldDto> = {}): JobHeldDto => ({
 
 describe('jobHeldLineOf', () => {
   it.each<[string, JobHeldDto, string, number | null]>([
+    [
+      'stopped work',
+      held({ reason: 'account-stopped', until: null, cap: null }),
+      'jobs.hold.accountStopped',
+      null,
+    ],
     ['a reset today', held(), 'jobs.hold.limitReset', null],
     ['a reset another day', held({ until: TOMORROW }), 'jobs.hold.limitResetDay', null],
     ['a reset not known', held({ until: null }), 'jobs.hold.limitUnknown', null],
@@ -112,6 +118,12 @@ describe('JobHeldLine', () => {
     expect(root.querySelector('[data-testid="job-held-more"]')?.getAttribute('href')).toBe('/limits');
     // The icon is decorative; the words carry the state.
     expect(root.querySelector('tc-icon')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('gives nobody the limits link for a stop: the limits do not explain it (#1559)', () => {
+    const root = render((host) => host.held.set(held({ reason: 'account-stopped', until: null, cap: null })));
+    expect(root.querySelector('[data-testid="job-held"]')).not.toBeNull();
+    expect(root.querySelector('[data-testid="job-held-more"]')).toBeNull();
   });
 
   it('gives a member the same time without the link', () => {

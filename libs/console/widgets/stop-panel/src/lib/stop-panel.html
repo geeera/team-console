@@ -38,10 +38,12 @@
 </header>
 <p class="tc-sr-only" role="status" data-testid="stop-news">{{ announcement() }}</p>
 
-@if (hasStopFailed() && view() !== 'stopped') {
+@if (view() !== 'stopped' && stopFailure(); as failure) {
 <div tc-banner tone="danger" data-testid="stop-account-failed">
   <tc-icon tc-banner-icon name="alert" />
-  <p tc-banner-text>{{ 'stop.page.accountFailed' | transloco }}</p>
+  <p tc-banner-text>
+    {{ (failure === 'unknown' ? 'stop.page.accountUnknown' : 'stop.page.accountFailed') | transloco }}
+  </p>
 </div>
 } @if (reader.status() === 'ready' && (!network.online() || reader.failure() !== null)) {
 <div tc-banner tone="warning" role="status" data-testid="stop-stale">

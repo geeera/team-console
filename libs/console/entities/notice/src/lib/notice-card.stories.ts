@@ -83,6 +83,25 @@ export const UnreadRescopedMany: Story = {
     }),
   },
 };
+/** #1612: a runner refused the project's repository. */
+export const UnreadRepositoryChanged: Story = {
+  args: {
+    projectNames: ['Storify'],
+    notice: notice({
+      kind: 'runner.repository_refused',
+      payload: { projectSlug: 'storify', trigger: 'repository-changed' },
+    }),
+  },
+};
+export const UnreadRepositoryOwnerChanged: Story = {
+  args: {
+    projectNames: ['Storify'],
+    notice: notice({
+      kind: 'runner.repository_refused',
+      payload: { projectSlug: 'storify', trigger: 'repository-owner-changed' },
+    }),
+  },
+};
 /** #1559: an owner stopped all work of the account. */
 export const UnreadWorkStopped: Story = {
   args: { projectNames: [], notice: notice({ kind: 'account.stop', payload: { trigger: 'stopped' } }) },

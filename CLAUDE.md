@@ -151,12 +151,20 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
 - Stop everything (#1559, migrations 0075 and 0078, `docs/security/1559-stop-everything.md`; `AccountStopsRepo` the only writer
   of `account_stops`): `GET`/`POST /api/v1/accounts/:id/stop` and `…/resume {stopId}` (account owner; a member reads only since when; every
   owner gets an `account.stop` notice of both, migration 0078). `GET /accounts` says since when each account is stopped
-  and whether owners are offered the button (`ACCOUNT_STOP_OFFERED`, `false` everywhere; it closes no route). The stop
+  and whether owners are offered the button (`ACCOUNT_STOP_OFFERED`, `false` everywhere; off, a new stop is 409
+  `account-stop-off`, a resume always works). The stop
   cancels the account's work under way in one batch and holds the rest; the resume closes exactly the stop named, lifts nothing else and wakes the held runs (`account-resume`). Run
   now, Continue, a routine and a runner check answer 409 `account-stopped` (`accountStopRefusal`). Every statement
   that hands out a job, starts a run, takes a step or looks for stalled runs carries `accountNotStoppedSql`
   (`claim-admission.ts`); `account-stop-term.spec.ts` fails without it. A new job write takes the job's hold
   (`withJobTokenHold`) and gets a case in `account-stop.spec.ts`.
+  Console: `@console/entities/account-stop` (`AccountStopsStore`: which owned accounts are stopped, loaded lazily by the
+  eager shell; `AccountStopReader` polls one stop), `@console/features/stop-account` (`StopEverything`, `ResumeWork`: one
+  `Sheet.confirm` each), `@console/widgets/stop-panel`, `@console/pages/stop` (`/stop`). No answer (`no-answer`) is never
+  told as "not stopped", and a job counts as ended only when its computer said so. While work is stopped the shell's
+  `StoppedBanner` says so, and every control that starts work takes its `offReason` from `ProjectStops`: focusable, off,
+  with the reason; a new one does the same. The confirm's lists, progress line and
+  next step after a failure are the kit's `ConfirmItem`, `ConfirmProgress` and `ConfirmFailureNext`.
 - Runner checks (#1059, migration 0049, `RunnerChecksRepo` the only reader and writer of `runner_checks`): a check is
   never a job. It is delivered in the claim handler before `jobs.claim`, only to a poll whose body declares the kind
   (`capabilities.checks` stored by `json_set` gates the enqueue alone), as exactly `{check: {id, kind,
@@ -324,6 +332,16 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   (`GET …/orchestration`, with `pausedBy` from `CHAT_TEAM_PAUSERS`, both read with the run's row; the guard takes an
   answer without them). `ChatStatusDto.pluginUpdate` and the PR refresh
   on a queueing send (`chat-pr-refresh.ts`, `waitUntil`, 12 subrequests, its own cache key) sit beside it.
+  Decisions (#1553 slice 4, ADR 0011 "As built (slice 4)", migration 0082; the server only, no screen and no plugin yet):
+  kinds `decision.approve|reject|done` (tier `owner`), proposed by the PM as `{version, askId, revision}` and run only by
+  the owner's tap or that kind's own word (`CHAT_DECISION_WORDS`, the item key once two cards are open) through
+  `tracker/decision-judge.ts`, the one judge and batch, shared with `routes/tracker/decisions.ts`. Release, design,
+  sensitive categories and options the owner did not write are `decision-console-only` (`chat/chat-decisions.ts`), judged
+  twice. The text is the owner's only if they made the item and no event by another carries a `title` or `body`
+  (`hasTextByOthers`); else, for options, and for an approve answering a `security`/`release-blocker` item, only a tap
+  confirms. A card binds files, links both ways and the newest decision (`extras`). `via` stays `web`;
+  `chat_actions.decision_id` alone says a decision came from the chat (`channel: 'chat'` on the DTOs). A reject's
+  reason is the owner's cited message, never a text of the PM; one naming another item's key is refused.
 - Verdicts and role keys (#1102, Phase 2-C S1, ADR 0006 "Amendment (#1102)" and "(#1567)", migrations 0055 and 0080; `VerdictsRepo` the only
   reader and writer of `verdicts`, `RoleKeysRepo` the only writer of `role_keys`): a verdict is a row only a
   console-enqueued `review` job could write. `POST /runner/keys` (runner JWT alone, `routes/runner-keys.ts`) registers

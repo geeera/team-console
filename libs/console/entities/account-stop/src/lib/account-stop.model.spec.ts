@@ -1,5 +1,6 @@
+import type { AccountStopJobState } from '@shared/contracts';
 import { stopDetailsFixture, stopJobFixture, minutesFrom } from './account-stop.fixture';
-import { accountStopGroupsOf, accountStopNewsOf, waitingStateOf } from './account-stop.model';
+import { accountStopGroupsOf, accountStopNewsOf, mayStillRun, waitingStateOf } from './account-stop.model';
 
 const now = new Date('2026-12-25T12:10:00.000Z');
 
@@ -47,11 +48,27 @@ describe('accountStopNewsOf', () => {
       ended: 1,
       runners: ['mac-studio'],
       stillWaiting: 1,
+      inActions: 1,
     });
   });
 
   it('is silent when nothing changed or the stop is another one', () => {
     expect(accountStopNewsOf(before, before)).toBeNull();
     expect(accountStopNewsOf({ ...before, id: 'other' }, answer(['job-1']))).toBeNull();
+  });
+});
+
+describe('mayStillRun', () => {
+  const job = (state: AccountStopJobState, limit: number | null) =>
+    mayStillRun({ state, deadlineAt: limit === null ? null : minutesFrom(now, limit) }, now.getTime());
+
+  it('is a job nobody reported ended, until its own time limit passes', () => {
+    expect([job('waiting', 5), job('waiting', null), job('actions', 5)]).toEqual([true, true, true]);
+    expect([job('waiting', -1), job('actions', -1), job('ended', 5), job('not-started', null)]).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
   });
 });

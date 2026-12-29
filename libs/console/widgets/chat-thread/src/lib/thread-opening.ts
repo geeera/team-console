@@ -30,7 +30,12 @@ export function opensAtFirstLine(opening: ThreadOpening): boolean {
   );
 }
 
+/** The `scrollTop` that puts the row's first line under what stays clear at the top: «Новый ответ» goes there too. */
+export function firstLineScrollTopOf(opening: ThreadOpening): number {
+  return Math.max(0, opening.rowTop - opening.clearTop);
+}
+
 /** The `scrollTop` the thread opens at. */
 export function openingScrollTopOf(opening: ThreadOpening): number {
-  return opensAtFirstLine(opening) ? Math.max(0, opening.rowTop - opening.clearTop) : opening.scrollHeight;
+  return opensAtFirstLine(opening) ? firstLineScrollTopOf(opening) : opening.scrollHeight;
 }

@@ -240,6 +240,24 @@ must be readable and executable by `_tcjob`: check with `sudo -u _tcjob /opt/hom
 `_tcjob`; install Claude Code system-wide (Homebrew). These tools belong to the login user too, so the S2 note above
 applies to what a job runs as well.
 
+**Which repository a project's jobs use (#1612).** Nothing to set: each claim names the GitHub repository linked to the
+job's project, and the runner builds the `https://github.com/<owner>/<name>.git` address itself.
+
+- `config.json` → `repositories` (`{"<project slug>": "<https URL or absolute path>"}`) wins when it names the project.
+- The runner remembers what it accepted in `repositories.json` in its home (0600). It accepts repositories of the
+  GitHub owners that `repositories` names; when it names none, of the first owner the console gave it. It follows a
+  rename only when GitHub confirms it.
+- `repository-changed`: the console names another repository for a known project, or GitHub knows it by another name
+  (it was renamed). `repository-owner-changed`: the repository belongs to another GitHub owner. If you did not expect
+  it, find out why before you do anything else. To accept it, run
+  `sudo /usr/local/lib/team-console-runner/bin/team-console-runner repository accept <project> <owner>/<name>` on the
+  Mac; the notice in the console shows the full command for a Mac and for Linux. Compare the repository's name before you
+  run it. It writes the address into `repositories`, which accepts the owner too, and the next job uses it: no restart.
+  The account's owners get a notice of both refusals, at most once a day per project.
+- `repository-pins-unreadable`: `repositories.json` is damaged or readable by others. Check what happened first. Removing
+  the file makes the next repository of every project a first one again.
+- A private repository also needs git access for the runner's own user; the address alone does not give it.
+
 ## Linux: one command (#634 PR 7)
 
 On Settings › Runners › Add runner, choose **Linux**. When the console names a runner image (release 0.2.0 or later,

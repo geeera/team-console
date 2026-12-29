@@ -116,6 +116,7 @@ export default defineConfig(async () => {
             MIGRATION_DB_0073: 'migration-steps-0073',
             MIGRATION_DB_0076: 'migration-steps-0076',
             MIGRATION_DB_0079: 'migration-steps-0079',
+            MIGRATION_DB_0083: 'migration-steps-0083',
             // The step test of 0080 (#1567): verdict rows from before a verdict named its base.
             MIGRATION_DB_0080: 'migration-steps-0080',
             MIGRATION_DB_0050_NO_OWNER: 'migration-steps-0050-no-owner',
@@ -130,6 +131,8 @@ export default defineConfig(async () => {
             // and the Dockerfile do. auth.middleware.spec.ts overrides these per case.
             ENVIRONMENT: 'local',
             AUTH_MODE: 'local',
+            // Off in every environment (#1559); the specs of the stop need it on, and those of the switch set it themselves.
+            ACCOUNT_STOP_OFFERED: 'true',
             GITHUB_APP_ID: '123456',
             GITHUB_APP_PRIVATE_KEY: appKey.pem,
             TEST_GITHUB_APP_PUBLIC_JWK: appKey.publicJwk,

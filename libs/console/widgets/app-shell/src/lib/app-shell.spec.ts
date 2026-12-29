@@ -304,9 +304,15 @@ describe('AppShell', () => {
       await setup(true, undefined, 403, { accounts: accounts('2026-12-25T12:05:00.000Z', false) });
       const link = root().querySelector('a[href="/stop"]');
       expect(link?.getAttribute('aria-label')).toMatch(
-        /^Работа остановлена с \d{2}:\d{2}\. Открыть подробности$/,
+        /^Работа остановлена \S.* в \d{2}:\d{2}\. Открыть подробности$/,
       );
       expect(row()?.textContent).toContain('Стоп');
+      // Its own chunk, loaded only while something is stopped.
+      await vi.waitFor(() =>
+        expect(root().querySelector('main [data-testid="stopped-banner"]')?.textContent).toContain(
+          'Новые задания не начинаются',
+        ),
+      );
     });
 
     it('phone: the row in «Меню» closes the sheet before the confirmation opens', async () => {

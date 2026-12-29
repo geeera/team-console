@@ -109,6 +109,11 @@ export class ChatStore {
   /** The PM's turn as last read; `null` until the first status answered. */
   readonly wake = signal<ChatStatusDto | null>(null);
   readonly wakeFailure = signal<ChatFailure | null>(null);
+  /**
+   * Where `wakeFailure` came from (#1644): `status` — a status read that did not answer, which says nothing about the
+   * PM's turn; `wake` — the wake itself (Retry, or the wake of a stale status) was refused. `null` with no failure.
+   */
+  readonly wakeFailureFrom = signal<'status' | 'wake' | null>(null);
   readonly isWaking = signal(false);
   /** A send the Worker refused with 403: a member reads the chat and never writes it, so the composer goes. */
   readonly writeRefused = signal(false);
@@ -235,9 +240,11 @@ export class ChatStore {
     }
     if (!read.ok) {
       this.wakeFailure.set(read.failure);
+      this.wakeFailureFrom.set('status');
       return;
     }
     this.wakeFailure.set(null);
+    this.wakeFailureFrom.set(null);
     this.wake.set(read.value);
     await this.firstLoad;
     if (ticket !== this.ticket) {
@@ -379,8 +386,10 @@ export class ChatStore {
       if (read.ok) {
         this.wake.set(read.value);
         this.wakeFailure.set(null);
+        this.wakeFailureFrom.set(null);
       } else {
         this.wakeFailure.set(read.failure);
+        this.wakeFailureFrom.set('wake');
       }
     } finally {
       if (ticket === this.ticket) {
@@ -400,6 +409,7 @@ export class ChatStore {
     this.olderStatus.set('idle');
     this.wake.set(null);
     this.wakeFailure.set(null);
+    this.wakeFailureFrom.set(null);
     this.isWaking.set(false);
     this.writeRefused.set(false);
     this.pendingByKey.set(new Map());

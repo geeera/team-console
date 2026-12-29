@@ -88,3 +88,28 @@ export async function sendAction(
 export async function actionOf(response: Response): Promise<ChatActionDto> {
   return (await response.clone().json()) as ChatActionDto;
 }
+
+/** What a decision proposal binds, as the PM reads it: the item's version, its open question and its option card. */
+export interface DecisionSeed {
+  readonly item: number;
+  readonly version: number;
+  readonly askId?: number | null;
+  readonly revision?: string | null;
+  readonly choices?: readonly { readonly number: number; readonly letter: string }[];
+}
+
+/** A decision proposal (#1553 slice 4). */
+export const decisionBody = (
+  turn: ChatTurn,
+  kind: string,
+  seed: DecisionSeed,
+  members: Record<string, unknown> = {},
+): Record<string, unknown> =>
+  actionBody(turn, {
+    kind,
+    target: { item: seed.item },
+    binding: { version: seed.version, askId: seed.askId ?? null, revision: seed.revision ?? null },
+    ...(seed.choices === undefined ? {} : { change: { choices: seed.choices } }),
+    reply: 'Подтвердите решение на карточке.',
+    ...members,
+  });

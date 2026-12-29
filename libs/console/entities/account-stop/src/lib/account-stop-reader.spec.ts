@@ -76,7 +76,7 @@ describe('AccountStopReader', () => {
     };
     await reader.refresh();
     expect(reader.failure()).toBeNull();
-    expect(reader.news()).toEqual({ ended: 1, runners: ['mac-studio'], stillWaiting: 0 });
+    expect(reader.news()).toEqual({ ended: 1, runners: ['mac-studio'], stillWaiting: 0, inActions: 0 });
   });
 
   it('says when the first read failed', async () => {

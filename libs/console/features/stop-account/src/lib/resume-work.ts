@@ -103,6 +103,10 @@ export class ResumeWork {
       throw this.refreshFailure(this.t('err.superseded', { when: this.words.moment(details.stoppedAt) }));
     }
     if (details.resumedAt === null) {
+      // Without an answer the request may still arrive after this read.
+      if (resumed.failure === 'no-answer') {
+        throw this.refreshFailure(this.t('err.unknown'));
+      }
       throw new ConfirmFailure(this.t('err.notResumed'));
     }
     if (resumed.failure === 'already-resumed') {

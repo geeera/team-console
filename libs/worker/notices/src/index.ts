@@ -16,3 +16,7 @@ export type {
   RunnerScopeNoticeOutcome,
   WidenedRunnerNoticeInput,
 } from './lib/runner-scope-notice';
+export {
+  noticeOwnersOfRefusedRepository,
+  type RepositoryRefusedNoticeInput,
+} from './lib/repository-refused-notice';

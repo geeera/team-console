@@ -65,7 +65,8 @@
         "ALLOW_ACTIONS_SETUP_WRITE": "true",
         // #1371: push tokens for `task` jobs; "false" in every environment until a reviewed change turns one on.
         "ALLOW_JOB_PUSH_TOKENS": "false",
-        // #1559: whether owners see the "Stop everything" button; "false" until a reviewed change turns it on.
+        // #1559: whether owners see the "Stop everything" button and the server takes a new stop (a resume always works);
+        // "false" until a reviewed change turns it on.
         "ACCOUNT_STOP_OFFERED": "false",
         // #759: the origin baked into the rendered runner workflow; must equal the origin requests arrive on.
         "CONSOLE_PUBLIC_ORIGIN": "https://team-console-dev.geeera.workers.dev",
@@ -112,7 +113,8 @@
         "ALLOW_ACTIONS_SETUP_WRITE": "false",
         // #1371: push tokens for `task` jobs; "false" in every environment until a reviewed change turns one on.
         "ALLOW_JOB_PUSH_TOKENS": "false",
-        // #1559: whether owners see the "Stop everything" button; "false" until a reviewed change turns it on.
+        // #1559: whether owners see the "Stop everything" button and the server takes a new stop (a resume always works);
+        // "false" until a reviewed change turns it on.
         "ACCOUNT_STOP_OFFERED": "false",
         // #759: the origin baked into the rendered runner workflow; must equal the origin requests arrive on.
         "CONSOLE_PUBLIC_ORIGIN": "https://team-console-stage.geeera.workers.dev",
@@ -153,7 +155,8 @@
         "ALLOW_ACTIONS_SETUP_WRITE": "false",
         // #1371: push tokens for `task` jobs; "false" in every environment until a reviewed change turns one on.
         "ALLOW_JOB_PUSH_TOKENS": "false",
-        // #1559: whether owners see the "Stop everything" button; "false" until a reviewed change turns it on.
+        // #1559: whether owners see the "Stop everything" button and the server takes a new stop (a resume always works);
+        // "false" until a reviewed change turns it on.
         "ACCOUNT_STOP_OFFERED": "false",
         // #759: the workers.dev origin, deterministic from the name above; a custom domain changes it here.
         "CONSOLE_PUBLIC_ORIGIN": "https://team-console-production.geeera.workers.dev",

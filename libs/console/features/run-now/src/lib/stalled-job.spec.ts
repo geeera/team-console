@@ -15,8 +15,10 @@ const refused = (kind: JobFailureKind): Answer => ({ ok: false, failure: { kind,
   imports: [StalledJob],
   template: `<tc-stalled-job
     [job]="job()"
+    [offReason]="off()"
     (queued)="queued.push($event)"
     (resolved)="resolved = resolved + 1"
+    (refusedByStop)="refused = refused + 1"
   />`,
 })
 class Host {
@@ -27,7 +29,9 @@ class Host {
     since: SINCE,
   });
   readonly queued: string[] = [];
+  readonly off = signal<string | null>(null);
   resolved = 0;
+  refused = 0;
 }
 
 describe('StalledJob (#1320 S3)', () => {
@@ -124,5 +128,35 @@ describe('StalledJob (#1320 S3)', () => {
     expect(text('stalled-job-failure')).not.toBe('');
     expect(again()?.getAttribute('aria-describedby')).toMatch(/^tc-stalled-job-failure-/);
     expect(again()?.getAttribute('aria-busy')).toBeNull();
+  });
+
+  it('off while the account’s work is stopped (#1559): says why and sends nothing', async () => {
+    const { fixture, api, root } = await setup();
+    fixture.componentInstance.off.set('stop.off.owner');
+    fixture.detectChanges();
+    const button = root.querySelector<HTMLButtonElement>('[data-testid="stalled-job-again"]');
+    expect(button?.getAttribute('aria-disabled')).toBe('true');
+    expect(
+      root.querySelector(`#${button?.getAttribute('aria-describedby') ?? 'none'}`)?.textContent,
+    ).toContain('Сначала возобновите её');
+    button?.click();
+    expect(api.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('refused because work is stopped, tells the host; the reason then says it once, and not after a resume', async () => {
+    const { fixture, text, again, settle } = await setup(refused('account-stopped'));
+    again()?.click();
+    await settle();
+    expect(text('stalled-job-failure')).toBe('Работа остановлена. Сначала возобновите её.');
+    expect(fixture.componentInstance.refused).toBe(1);
+    expect(fixture.componentInstance.resolved).toBe(0);
+
+    fixture.componentInstance.off.set('stop.off.owner');
+    fixture.detectChanges();
+    expect(text('stalled-job-reason')).toBe('Работа остановлена. Сначала возобновите её.');
+    expect(text('stalled-job-failure')).toBe('');
+    fixture.componentInstance.off.set(null);
+    fixture.detectChanges();
+    expect(text('stalled-job-failure')).toBe('');
   });
 });

@@ -80,7 +80,7 @@
       link="/stop"
       data-testid="sheet-stop"
       [current]="data.area() === 'stop'"
-      [label]="'stop.entry.stoppedAria' | transloco: { time: stop.time }"
+      [label]="'stop.entry.stoppedAria' | transloco: { when: stop.when }"
       (click)="pick($event)"
     >
       <tc-icon tc-row-leading name="stop" />

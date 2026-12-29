@@ -68,7 +68,23 @@
       "placeholder": "Nachricht an den PM von {{name}}",
       "send": "Senden"
     },
-    "typing": "PM schreibt",
+    "turn": {
+      "queued": "Eingereiht: Der Runner übernimmt die Nachricht, sobald er frei ist.",
+      "working": "Der PM liest das Projekt und schreibt eine Antwort",
+      "seconds": "{{s}} s",
+      "minutes": "{{m}} min {{s}} s",
+      "atLeast": "mindestens {{time}}"
+    },
+    "live": {
+      "sending": "Ihre Nachricht wird gesendet.",
+      "queued": "Ihre Nachricht ist gesendet und wartet in der Warteschlange.",
+      "waiting": "Die Antwort verzögert sich. Der Grund steht unter der letzten Nachricht.",
+      "working": "Der PM hat begonnen, eine Antwort zu schreiben.",
+      "failed": "Der PM hat nicht geantwortet. Der Grund und die Schaltfläche „Erneut versuchen“ stehen unter der letzten Nachricht.",
+      "answered": "Der PM hat geantwortet.",
+      "newReply": "Der PM hat geantwortet. Die Schaltfläche „Neue Antwort“ unten führt zu ihr."
+    },
+    "newReply": "Neue Antwort",
     "paused": "{{name}} ist pausiert. Das Team arbeitet nicht, Ihre Nachrichten warten.",
     "pausedLead": "{{name}} ist pausiert.",
     "pausedStreak": "Das Team hat nach {{n}} fehlgeschlagenen Läufen in Folge von selbst angehalten.",
@@ -258,6 +274,10 @@
         "failed": "Es ließ sich nicht feststellen, was in Arbeit ist."
       },
       "offline": "Offline. Angezeigt wird, was zuvor geladen wurde."
+    },
+    "stopped": {
+      "note": "Die Arbeit ist angehalten. Der PM antwortet nach dem Fortsetzen; Ihre Nachricht bleibt erhalten.",
+      "answer": "Antwort nach dem Fortsetzen"
     }
   },
   "notFound": {
@@ -327,6 +347,12 @@
       },
       "resumed": {
         "title": "Die Arbeit läuft wieder"
+      },
+      "repository-changed": {
+        "title": "Ein Runner hat das Repository eines Projekts abgelehnt"
+      },
+      "repository-owner-changed": {
+        "title": "Ein Runner hat das Repository eines Projekts abgelehnt"
       }
     },
     "body": "Das Projekt „{{project}}“ wird jetzt von Runnern mit Zugriff auf alle Projekte des Kontos bedient: {{n}}. Sie laufen unter der Anmeldung des Runner-Inhabers. Falls Sie das nicht erwartet haben, prüfen Sie die Runner.",
@@ -337,6 +363,12 @@
     "accountStop": {
       "stopped": "Laufende Aufträge wurden abgebrochen, neue starten erst, wenn ein Kontoinhaber die Arbeit fortsetzt. Falls Sie das nicht erwartet haben, sehen Sie auf der Stoppseite nach, wer es wann getan hat.",
       "resumed": "Aufträge starten wieder. Die beim Stopp abgebrochenen sind nicht in die Warteschlange zurückgekehrt. Falls Sie das nicht erwartet haben, sehen Sie auf der Stoppseite nach, wer es wann getan hat."
+    },
+    "repositoryRefused": {
+      "command": "Befehl für {{os}}",
+      "copyAria": "Befehl für {{os}} kopieren",
+      "repository-changed": "Das Projekt „{{project}}“ verweist jetzt auf ein anderes Repository als das, das der Computer mit dem Runner akzeptiert hat. Aufträge des Projekts starten dort nicht. Falls Sie das nicht erwartet haben, prüfen Sie, wer das Projekt geändert hat. Falls es stimmt, akzeptieren Sie das Repository auf dem Computer.",
+      "repository-owner-changed": "Das Repository des Projekts „{{project}}“ gehört einem GitHub-Inhaber, den der Computer mit dem Runner noch nicht akzeptiert hat. Aufträge des Projekts starten dort nicht. Falls Sie das nicht erwartet haben, prüfen Sie, wer das Projekt geändert hat. Falls es stimmt, akzeptieren Sie das Repository auf dem Computer."
     },
     "openRunners": "Runner öffnen",
     "openStop": "Stoppseite öffnen",
@@ -3506,7 +3538,9 @@
       "events": "Job-Ereignisse",
       "noEvents": "Der Runner hat noch keine Ereignisse gesendet.",
       "eventsFailed": "Ereignisse konnten nicht aktualisiert werden – die zuletzt empfangenen werden angezeigt.",
-      "checkActionsSetup": "GitHub-Actions-Setup prüfen"
+      "checkActionsSetup": "GitHub-Actions-Setup prüfen",
+      "stopped": "Abgebrochen: Arbeit angehalten, {{day}}, {{time}}",
+      "costUnknown": "unbekannt"
     },
     "view": {
       "title": "Team-Jobs",
@@ -3622,7 +3656,8 @@
         "other": "Wartet auf einen Platz auf {{runner}}: bis zu {{n}} gleichzeitig"
       },
       "slot": "Wartet auf einen freien Platz",
-      "more": "Details"
+      "more": "Details",
+      "accountStopped": "Wartet: Arbeit ist angehalten"
     }
   },
   "orchestration": {
@@ -4841,7 +4876,8 @@
       "fri": "Freitag",
       "sat": "Samstag",
       "sun": "Sonntag"
-    }
+    },
+    "stopped": "Solange die Arbeit angehalten ist, werden geplante Läufe übersprungen."
   },
   "teamGraph": {
     "title": "Team",
@@ -6127,7 +6163,7 @@
       "stop": "Alles anhalten",
       "stopped": "Arbeit ist angehalten",
       "chip": "Stopp",
-      "stoppedAria": "Arbeit ist angehalten seit {{time}}. Details öffnen"
+      "stoppedAria": "Arbeit angehalten: {{when}}. Details öffnen"
     },
     "when": {
       "today": "heute um {{time}}",
@@ -6159,7 +6195,8 @@
         "notStopped": "Die Arbeit wurde nicht angehalten: Die Konsole hat die Anfrage nicht angenommen. Versuchen Sie es erneut, das ist sicher.",
         "unknown": "Wir wissen nicht, ob die Arbeit angehalten wurde: Die Verbindung ist abgebrochen. Drücken Sie erneut. Ist die Arbeit bereits angehalten, ändert sich nichts.",
         "forbidden": "Nur der Kontoinhaber kann alle Arbeit anhalten. Nichts wurde geändert.",
-        "session": "Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an und wiederholen Sie es."
+        "session": "Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an und wiederholen Sie es.",
+        "off": "Das Anhalten aller Arbeit ist in dieser Konsole derzeit ausgeschaltet. Nichts wurde angehalten."
       }
     },
     "resume": {
@@ -6238,6 +6275,7 @@
       "nothingRan": "Es lief nichts, also wurde nichts abgebrochen. Neue Aufträge starten erst, wenn Sie die Arbeit fortsetzen.",
       "more": "{{shown}} von {{n}} abgebrochenen Aufträgen werden angezeigt.",
       "accountFailed": "Die Arbeit in diesem Konto konnte nicht angehalten werden. Versuchen Sie es erneut, das ist sicher.",
+      "accountUnknown": "Wir wissen nicht, ob die Arbeit in diesem Konto angehalten wurde. Versuchen Sie es erneut, das ist sicher.",
       "stale": "Aktualisierung fehlgeschlagen. Angezeigt wird der Stand von {{time}}.",
       "offline": "Keine Verbindung. Angezeigt wird der Stand von {{time}}.",
       "error": "Der Stopp konnte nicht gelesen werden",
@@ -6254,7 +6292,8 @@
     "news": {
       "ended": "{{runners}}: beendete Aufträge: {{n}}.",
       "waiting": "Wir warten noch auf: {{n}}.",
-      "all": "Alle Computer haben geantwortet."
+      "all": "Alle Computer haben geantwortet.",
+      "actions": "In GitHub Actions laufen möglicherweise noch Aufträge: {{n}}."
     },
     "section": {
       "waiting": "Warten auf Antwort",
@@ -6312,6 +6351,18 @@
       "offline": "Keine Verbindung: Sie können fortsetzen, sobald Sie wieder online sind.",
       "open": "Arbeit fortsetzen…",
       "openNamed": "Arbeit im Konto „{{account}}“ fortsetzen…"
+    },
+    "off": {
+      "owner": "Die Arbeit ist angehalten. Setzen Sie sie zuerst fort.",
+      "member": "Der Eigentümer hat die Arbeit in diesem Konto angehalten.",
+      "run": "Die Arbeit im Konto ist angehalten. Der aktuelle Schritt wurde abgebrochen; der Lauf geht nach dem Fortsetzen weiter."
+    },
+    "banner": {
+      "lead": "Arbeit angehalten: {{when}}.",
+      "leadNamed": "{{name}}: Arbeit angehalten, {{when}}.",
+      "rest": "Neue Aufträge starten nicht, Zeitpläne überspringen ihre Läufe.",
+      "more": "Details",
+      "member": "Der Kontoinhaber hat die gesamte Arbeit angehalten: {{when}}. Neue Aufgaben starten nicht. Ihre laufenden Aufträge wurden abgebrochen."
     }
   }
 }

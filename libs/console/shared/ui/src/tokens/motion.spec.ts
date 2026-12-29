@@ -35,3 +35,17 @@ describe('stagger cap (#968)', () => {
     expect(staggerIndex(STAGGER_MAX_INDEX + 20)).toBe(STAGGER_MAX_INDEX);
   });
 });
+
+describe('motion values of «Разбор» (#1618, system.md §Motion)', () => {
+  const root = /\/\* 7 · motion[\s\S]*?:root \{([^}]*)\}/.exec(tokensCss)?.[1] ?? '';
+
+  it.each([
+    ['--dur-fast', '120ms'],
+    ['--dur-base', '200ms'],
+    ['--dur-slow', '320ms'],
+    ['--ease-standard', 'cubic-bezier(0.2, 0.8, 0.2, 1)'],
+    ['--motion-rise', '18px'],
+  ])('%s is %s', (token, value) => {
+    expect(root).toMatch(new RegExp(`${escapeRegExp(token)}:\\s*${escapeRegExp(value)};`));
+  });
+});

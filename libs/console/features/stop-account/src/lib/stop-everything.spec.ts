@@ -29,6 +29,7 @@ describe('StopEverything', () => {
   const online = signal(true);
   let stop: ReturnType<typeof vi.fn<(id: string) => Promise<AccountStopResult<PressedStop>>>>;
   let read: ReturnType<typeof vi.fn<(id: string) => Promise<AccountStopResult<AccountStopStatusDto>>>>;
+  let accounts: ReturnType<typeof vi.fn<AccountStopApi['accounts']>>;
   let navigateByUrl: ReturnType<typeof vi.fn>;
   let options: ConfirmOptions;
   /** What Confirm's action ended with: `null` for success. */
@@ -40,12 +41,13 @@ describe('StopEverything', () => {
     online.set(true);
     stop = vi.fn();
     read = vi.fn();
+    accounts = vi.fn().mockResolvedValue(lost);
     navigateByUrl = vi.fn().mockResolvedValue(true);
     checking = [];
     TestBed.configureTestingModule({
       providers: [
         provideConsoleI18n(),
-        { provide: AccountStopApi, useValue: { stop, read } },
+        { provide: AccountStopApi, useValue: { stop, read, accounts } },
         { provide: NetworkStatus, useValue: { online } },
         { provide: Router, useValue: { navigateByUrl } },
         {
@@ -170,6 +172,51 @@ describe('StopEverything', () => {
     stop.mockImplementation((id) => Promise.resolve(id === SECOND_ID ? lost : stopped));
     read.mockResolvedValue(lost);
     await expect(press()).resolves.toBe(true);
-    expect([...stops.stopFailures().keys()]).toEqual([SECOND_ID]);
+    expect([...stops.stopFailures()]).toEqual([[SECOND_ID, 'unknown']]);
+  });
+
+  it('says of the other account that it goes on only when that is known', async () => {
+    stops.memberships.set([membershipFixture(), membershipFixture({ id: SECOND_ID, name: 'Личный' })]);
+    stop.mockImplementation((id) => Promise.resolve(id === SECOND_ID ? lost : stopped));
+    read.mockResolvedValue({ ok: true, value: { stoppedAt: null, details: null } });
+    await press();
+    expect([...stops.stopFailures()]).toEqual([[SECOND_ID, 'failed']]);
+  });
+
+  it('after no answer at all a read that shows no stop proves nothing: the request may yet arrive', async () => {
+    stop.mockResolvedValue({ ok: false, failure: 'no-answer' });
+    read.mockResolvedValue({ ok: true, value: { stoppedAt: null, details: null } });
+    await press();
+    expect(failed().message).toContain('Не знаем, остановилась ли работа');
+  });
+
+  it('says that the stop is switched off, offers no retry and reads again whether it is offered', async () => {
+    stop.mockResolvedValue({ ok: false, failure: 'switched-off' });
+    accounts.mockResolvedValue({
+      ok: true,
+      value: { accounts: [membershipFixture()], isStopOffered: false },
+    });
+    stops.isOffered.set(true);
+    await press();
+    expect(failed().message).toContain('Ничего не остановлено');
+    expect(failed().next?.confirm).toBe('none');
+    expect(read).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(stops.entry()).toBeNull());
+  });
+
+  it('shows an account that became the person’s own since the last read, still at work', async () => {
+    stop.mockResolvedValue(stopped);
+    accounts.mockResolvedValue({
+      ok: true,
+      value: {
+        accounts: [membershipFixture({ stoppedAt: at }), membershipFixture({ id: SECOND_ID, name: 'Новый' })],
+        isStopOffered: true,
+      },
+    });
+    await press();
+    await vi.waitFor(() =>
+      expect(stops.owned().map(({ id }) => id)).toEqual([ACCOUNT_FIXTURE_ID, SECOND_ID]),
+    );
+    expect(stops.owned().map(({ stoppedAt }) => stoppedAt)).toEqual([at, null]);
   });
 });
