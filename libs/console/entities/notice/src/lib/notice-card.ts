@@ -16,9 +16,11 @@ interface NoticeBody {
  * One owner notice (#793 slice 5, UX note "Copy"): a title by what made the account-wide runners serve the project,
  * the body with the project's name and how many runners, and when it happened. A `runner.scope_widened` notice
  * (#1085: a runner enrolled with, or re-scoped to, every project) names the projects it now serves instead, and how
- * many more past the listed ones; an `account.stop` notice (#1559) names no project. Unread is a bold title, the warning
+ * many more past the listed ones; an `account.stop` notice (#1559) names no project; a
+ * `runner.repository_refused` one (#1612) says what the runner refused and what to do. Unread is a bold title, the warning
  * edge and a word for assistive tech; read is regular weight and neutral. The project name is interpolated only.
- * Actions are projected (`[tc-notice-actions]`).
+ * Actions are projected (`[tc-notice-actions]`), and so are the commands of a notice that has some
+ * (`[tc-notice-commands]`).
  */
 @Component({
   selector: 'tc-notice-card',
@@ -51,6 +53,7 @@ interface NoticeBody {
       <p tc-status-card-body dir="auto" data-testid="notice-body">
         {{ body().key | transloco: body().params }}
       </p>
+      <ng-content select="[tc-notice-commands]" />
       <div tc-status-card-actions class="notice-card__actions">
         <ng-content select="[tc-notice-actions]" />
       </div>
@@ -87,6 +90,9 @@ export class NoticeCard {
         return 'stop';
       case 'resumed':
         return 'play';
+      case 'repository-changed':
+      case 'repository-owner-changed':
+        return 'lock';
       default:
         return 'stack';
     }
@@ -94,6 +100,12 @@ export class NoticeCard {
   protected readonly body = computed((): NoticeBody => {
     const payload = this.notice().payload;
     const names = this.projectNames();
+    if ('projectSlug' in payload && !('runnerCount' in payload)) {
+      return {
+        key: `notices.repositoryRefused.${payload.trigger}`,
+        params: { project: names[0] ?? payload.projectSlug },
+      };
+    }
     if ('projectSlug' in payload) {
       return {
         key: 'notices.body',

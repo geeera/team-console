@@ -131,4 +131,31 @@ describe('JobCard', () => {
     TestBed.resetTestingModule();
     expect(failed('dispatch-failed', 'pull').querySelector('[data-testid="job-actions-setup"]')).toBeNull();
   });
+
+  // #1559: cut off before its computer said what it cost.
+  it('says when "Stop everything" cancelled the job, and never that it was free', () => {
+    const stopped = jobFixture({
+      state: 'cancelled',
+      startedAt: '2026-12-25T10:00:00.000Z',
+      finishedAt: '2026-12-25T11:05:00.000Z',
+      result: { reason: 'account-stopped' },
+    });
+    const show = (job: JobDto) =>
+      render((host) => {
+        host.job.set(job);
+        host.showsCost.set(true);
+      });
+    const root = show(stopped);
+    expect(text(root, 'job-stopped')).toMatch(/^Отменено: работа остановлена 25 декабря в \d{2}:05$/);
+    expect(text(root, 'job-cost')).toBe('неизвестна');
+    expect(root.textContent).not.toContain('account-stopped');
+    TestBed.resetTestingModule();
+    const reported = show({
+      ...stopped,
+      result: { reason: 'account-stopped', metrics: { total_cost_usd: 2.1 } },
+    });
+    expect(text(reported, 'job-cost').replace(/\s/g, ' ')).toBe('2,10 $');
+    TestBed.resetTestingModule();
+    expect(show({ ...stopped, startedAt: null }).querySelector('[data-testid="job-cost"]')).toBeNull();
+  });
 });

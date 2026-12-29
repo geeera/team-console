@@ -4,7 +4,12 @@
 >
 
 @if (hasSidebar()) {
-<nav class="shell__sidebar tc-page-scroll" [attr.aria-label]="'shell.nav' | transloco">
+<nav
+  class="shell__sidebar tc-page-scroll"
+  [attr.aria-label]="'shell.nav' | transloco"
+  (pointerover)="onSidebarPointed($event)"
+  (pointerleave)="onRowLeft()"
+>
   <p class="shell__brand">
     <tc-icon name="stack" />
     {{ 'app.name' | transloco }}
@@ -33,6 +38,8 @@
         [label]="'shell.noticesBadge' | translocoPlural: noticeCount()"
       />
     </tc-list-row>
+    } @else if (keepsOwnerPlaces()) {
+    <div class="shell__place" aria-hidden="true"></div>
     }
     <tc-list-row link="/decisions" data-testid="sidebar-decisions" [current]="area() === 'decisions'">
       <tc-icon tc-row-leading name="decisions" />
@@ -51,6 +58,8 @@
       <tc-icon tc-row-leading name="gauge" />
       <span tc-row-title>{{ 'shell.limits' | transloco }}</span>
     </tc-list-row>
+    } @else if (keepsOwnerPlaces()) {
+    <div class="shell__place" aria-hidden="true"></div>
     }
   </tc-list>
 
@@ -109,8 +118,9 @@
       <span tc-row-title>{{ 'shell.settings' | transloco }}</span>
     </tc-list-row>
   </tc-list>
+  <!-- #1559: apart from the rest and in the same quiet tone; the danger tone is the confirmation's.
+       #1689: where it was last shown its place is kept, or it would lift the rows above from under a press. -->
   @if (stop(); as stop) {
-  <!-- #1559: apart from the rest and in the same quiet tone; the danger tone is the confirmation's. -->
   <div class="shell__stop">
     <tc-list plain>
       @if (stop.entry === 'stopped') {
@@ -118,7 +128,7 @@
         link="/stop"
         data-testid="sidebar-stop"
         [current]="area() === 'stop'"
-        [label]="'stop.entry.stoppedAria' | transloco: { time: stop.time }"
+        [label]="'stop.entry.stoppedAria' | transloco: { when: stop.when }"
       >
         <tc-icon tc-row-leading name="stop" />
         <span tc-row-title>{{ 'stop.entry.stopped' | transloco }}</span>
@@ -132,6 +142,8 @@
       }
     </tc-list>
   </div>
+  } @else if (keepsStopPlace()) {
+  <div class="shell__stop shell__stop--place" aria-hidden="true"></div>
   }
 </nav>
 } @else {
@@ -233,7 +245,9 @@
       {{ 'ui.error.retry' | transloco }}
     </button>
   </tc-state-block>
-  } @else {
+  } @else { @if (stoppedWork(); as stopped) { @defer (on immediate) {
+  <tc-stopped-banner [stops]="stopped" [slug]="space()?.slug ?? null" />
+  } }
   <router-outlet />
   }
 </main>

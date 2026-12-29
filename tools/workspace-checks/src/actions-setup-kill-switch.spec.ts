@@ -141,6 +141,17 @@ describe('the operator’s stop is written by the operator alone (#759 SEC 4)', 
   });
 });
 
+/** #1559: the server takes no new "Stop everything" until a reviewed change of wrangler.jsonc switches it on. */
+describe('ACCOUNT_STOP_OFFERED is off everywhere and set by the reviewed wrangler.jsonc alone (#1559)', () => {
+  it.each(DEPLOY_ENVIRONMENTS)('is the literal false for %s', (env) => {
+    expect(readWorkerConfig('api', env).vars['ACCOUNT_STOP_OFFERED']).toBe('false');
+  });
+
+  it('is named by nothing that deploys or configures a Worker', () => {
+    expect(DEPLOY_SURFACE.filter((file) => read(file).includes('ACCOUNT_STOP_OFFERED'))).toEqual([]);
+  });
+});
+
 /**
  * #1371 (ADR 0008 "Amendment (#1371)"): push tokens for `task` jobs run only while `ALLOW_JOB_PUSH_TOKENS` is exactly
  * `true` in the reviewed wrangler.jsonc and no operator stop `job-push-token` is in D1. Off in every environment.

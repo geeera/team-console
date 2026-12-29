@@ -3,12 +3,14 @@ import {
   CHAT_PROPOSAL_TTL_MINUTES,
   chatActionConfirmPathOf,
   chatNoteBodyOf,
+  isChatDecisionKind,
   type ChatActionChange,
   type ChatActionDto,
   type ChatActionKind,
   type ChatActionTarget,
   type ChatActionText,
   type ChatActionUnauthorisedReason,
+  type ChatDecisionKind,
 } from '@shared/contracts';
 import { withoutInvisibles } from '@shared/plain-text';
 import { problem, type WorkerContext } from '@worker/core';
@@ -54,6 +56,10 @@ export const isExpired = (record: ChatActionRecord, now: Date): boolean =>
 export const isMessageRecent = (createdAt: string, now: Date): boolean =>
   now.getTime() - Date.parse(createdAt) <= CHAT_ACTION_MESSAGE_MAX_AGE_MINUTES * MINUTE_MS;
 
+/**
+ * The DTO of a row alone. An open decision card needs its item to say what it decides (`chatActionDtosOf`): from here it
+ * says nothing and offers no confirmation.
+ */
 export function chatActionDtoOf(record: ChatActionRecord, keyPrefix: string, now: Date): ChatActionDto {
   const expired = isExpired(record, now);
   const itemNumber = record.target.item ?? record.resultItemNumber;
@@ -64,7 +70,10 @@ export function chatActionDtoOf(record: ChatActionRecord, keyPrefix: string, now
     change: record.change,
     text: record.text,
     state: expired ? 'expired' : record.state,
-    confirmWith: record.state === 'proposed' && !expired ? chatActionConfirmPathOf(record.kind) : null,
+    confirmWith:
+      record.state === 'proposed' && !expired && !isChatDecisionKind(record.kind)
+        ? chatActionConfirmPathOf(record.kind)
+        : null,
     link:
       itemNumber === null || itemNumber === undefined
         ? null
@@ -80,6 +89,7 @@ export function chatActionDtoOf(record: ChatActionRecord, keyPrefix: string, now
     changedAt: record.changedAt,
     ...(record.liftedPause === null ? {} : { liftedPause: record.liftedPause }),
     ...(record.liftedWhileAccountStopped ? { liftedWhileAccountStopped: true as const } : {}),
+    ...(isChatDecisionKind(record.kind) ? { decision: null } : {}),
   };
 }
 
@@ -159,7 +169,8 @@ export const chatActionCap = (c: Context, cap: 'message' | 'job'): Response =>
 
 /** What a kind needs from its row or request to plan the effect. */
 export interface ChatActionShape {
-  readonly kind: ChatActionKind;
+  /** A decision's effect is the tracker's own (`tracker/decision-judge.ts`), never the job's. */
+  readonly kind: Exclude<ChatActionKind, ChatDecisionKind>;
   readonly target: ChatActionTarget;
   readonly change: ChatActionChange;
   readonly text: ChatActionText | null;

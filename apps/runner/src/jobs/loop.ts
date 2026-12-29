@@ -58,6 +58,10 @@ export interface LoopDeps {
   readonly checkTiming?: Pick<CheckRunDeps, 'clock' | 'armTimeout'>;
   /** What a job's launch is judged against (#1567); the runner's own when absent. */
   readonly launchControls?: JobRunDeps['launchControls'];
+  /** Read before each job (#1612): `repository accept` works while the service runs. */
+  readonly readRepositories?: JobRunDeps['readRepositories'];
+  /** GitHub's word on a repository the console names (#1612); the live lookup when absent. */
+  readonly repositoryLookup?: JobRunDeps['repositoryLookup'];
 }
 
 export type LoopEnd = 'ran' | 'idle' | 'paused' | 'shutdown' | 'updated';
@@ -239,9 +243,12 @@ export async function runLoop(mode: 'once' | 'loop', deps: LoopDeps): Promise<Lo
         limitStreak: state.limitStreak,
         leaseMs: claim.leaseSeconds * 1000,
         scope,
+        repository: claim.repository,
         ...(deps.reviewSigning === undefined ? {} : { reviewSigning: deps.reviewSigning }),
         ...(deps.pushing === undefined ? {} : { pushing: deps.pushing }),
         ...(deps.launchControls === undefined ? {} : { launchControls: deps.launchControls }),
+        ...(deps.readRepositories === undefined ? {} : { readRepositories: deps.readRepositories }),
+        ...(deps.repositoryLookup === undefined ? {} : { repositoryLookup: deps.repositoryLookup }),
         announcePause: async (limitPause) => {
           mirrored = await mirrorPause(deps, limitPause, mirrored);
         },

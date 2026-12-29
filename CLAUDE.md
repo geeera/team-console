@@ -24,9 +24,9 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   (`team-config-invalid` refusal otherwise; no view at all → `ROLE_MODELS`), launches with the role's `--model` and
   `--max-turns` as argv and `effortLevel` from the enum in the job's settings file, refuses a credential kind that does
   not match `access.source` (`credential-source-mismatch`; `api_key` needs an `api-key` credential, `subscription` a
-  Claude login or none) and strips the other source's variables, gives only a `reviewer` job on `reviewer_context:
-  diff` a blob-less depth-1 clone, applies `cost.*` under `api_key` only and reports each lever in a per-job `notice`;
-  `config.json` `roles` is refused; `run-job.spec.ts` replays `claim.with-config.json`.
+  Claude login or none) and strips the other source's variables, gives every job the full clone (`reviewer_context`
+  only tells the reviewer how much to read, #1567), applies `cost.*` under `api_key` only and reports each lever in a
+  per-job `notice`; `config.json` `roles` is refused; `run-job.spec.ts` replays `claim.with-config.json`.
 - Budget stop and role limits (#684, migration 0033): `finish` adds `metrics.total_cost_usd` (else the legacy
   `costUsd`; finite, `[0, 10000]`, else 422) to `project_spend` for the UTC month in its own batch, and pauses the
   team by `system:budget` once the month reaches `budget.monthly_usd`. One admission (`claim-admission.ts`: role on,
@@ -151,12 +151,20 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
 - Stop everything (#1559, migrations 0075 and 0078, `docs/security/1559-stop-everything.md`; `AccountStopsRepo` the only writer
   of `account_stops`): `GET`/`POST /api/v1/accounts/:id/stop` and `…/resume {stopId}` (account owner; a member reads only since when; every
   owner gets an `account.stop` notice of both, migration 0078). `GET /accounts` says since when each account is stopped
-  and whether owners are offered the button (`ACCOUNT_STOP_OFFERED`, `false` everywhere; it closes no route). The stop
+  and whether owners are offered the button (`ACCOUNT_STOP_OFFERED`, `false` everywhere; off, a new stop is 409
+  `account-stop-off`, a resume always works). The stop
   cancels the account's work under way in one batch and holds the rest; the resume closes exactly the stop named, lifts nothing else and wakes the held runs (`account-resume`). Run
   now, Continue, a routine and a runner check answer 409 `account-stopped` (`accountStopRefusal`). Every statement
   that hands out a job, starts a run, takes a step or looks for stalled runs carries `accountNotStoppedSql`
   (`claim-admission.ts`); `account-stop-term.spec.ts` fails without it. A new job write takes the job's hold
   (`withJobTokenHold`) and gets a case in `account-stop.spec.ts`.
+  Console: `@console/entities/account-stop` (`AccountStopsStore`: which owned accounts are stopped, loaded lazily by the
+  eager shell; `AccountStopReader` polls one stop), `@console/features/stop-account` (`StopEverything`, `ResumeWork`: one
+  `Sheet.confirm` each), `@console/widgets/stop-panel`, `@console/pages/stop` (`/stop`). No answer (`no-answer`) is never
+  told as "not stopped", and a job counts as ended only when its computer said so. While work is stopped the shell's
+  `StoppedBanner` says so, and every control that starts work takes its `offReason` from `ProjectStops`: focusable, off,
+  with the reason; a new one does the same. The confirm's lists, progress line and
+  next step after a failure are the kit's `ConfirmItem`, `ConfirmProgress` and `ConfirmFailureNext`.
 - Runner checks (#1059, migration 0049, `RunnerChecksRepo` the only reader and writer of `runner_checks`): a check is
   never a job. It is delivered in the claim handler before `jobs.claim`, only to a poll whose body declares the kind
   (`capabilities.checks` stored by `json_set` gates the enqueue alone), as exactly `{check: {id, kind,
@@ -221,7 +229,10 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   marker or over `JPEG_CLEAN_MAX_BYTES` (F16 says what stays). A file any send without a clear answer carried is never
   deleted by the client (`AttachmentUploads.maybeSent`, per id). Announcements go through `PoliteQueue`; the viewer and
   the delete confirm return the focus by name (`returnFocus`, `opener`), since Safari focuses no pressed button. `limits`
-  carries `accountUsedBytes` for the account's owner alone; an item's list is in link order. `[files]` is never drawn. E2e: `seed(stack, repos, { files: true })` gives the api a local bucket; without it files are off.
+  carries `accountUsedBytes` for the account's owner alone; an item's list is in link order. `[files]` is never drawn. In the chat (slice 4b)
+  `SendMessage` holds the strip and the paperclip in its box and never sends without a file it shows (Send waits for an
+  upload, a refused file holds it), a send with files never carries `confirms`, and `ChatThread` puts `ChatFiles` under
+  the owner's words, with one line where a command word came beside a file and so ran nothing. E2e: `seed(stack, repos, { files: true })` gives the api a local bucket; without it files are off.
 - Account notices (#793, migrations 0050 and 0051, `AccountNoticesRepo` the only reader and writer of
   `account_notices`): the durable record that every owner of an account must be told of something; push is a nudge
   towards it, never the record. A trigger (`project.created` with `all` runners serving, a hosted → subscription save
@@ -324,6 +335,16 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   (`GET …/orchestration`, with `pausedBy` from `CHAT_TEAM_PAUSERS`, both read with the run's row; the guard takes an
   answer without them). `ChatStatusDto.pluginUpdate` and the PR refresh
   on a queueing send (`chat-pr-refresh.ts`, `waitUntil`, 12 subrequests, its own cache key) sit beside it.
+  Decisions (#1553 slice 4, ADR 0011 "As built (slice 4)", migration 0082; the server only, no screen and no plugin yet):
+  kinds `decision.approve|reject|done` (tier `owner`), proposed by the PM as `{version, askId, revision}` and run only by
+  the owner's tap or that kind's own word (`CHAT_DECISION_WORDS`, the item key once two cards are open) through
+  `tracker/decision-judge.ts`, the one judge and batch, shared with `routes/tracker/decisions.ts`. Release, design,
+  sensitive categories and options the owner did not write are `decision-console-only` (`chat/chat-decisions.ts`), judged
+  twice. The text is the owner's only if they made the item and no event by another carries a `title` or `body`
+  (`hasTextByOthers`); else, for options, and for an approve answering a `security`/`release-blocker` item, only a tap
+  confirms. A card binds files, links both ways and the newest decision (`extras`). `via` stays `web`;
+  `chat_actions.decision_id` alone says a decision came from the chat (`channel: 'chat'` on the DTOs). A reject's
+  reason is the owner's cited message, never a text of the PM; one naming another item's key is refused.
 - Verdicts and role keys (#1102, Phase 2-C S1, ADR 0006 "Amendment (#1102)" and "(#1567)", migrations 0055 and 0080; `VerdictsRepo` the only
   reader and writer of `verdicts`, `RoleKeysRepo` the only writer of `role_keys`): a verdict is a row only a
   console-enqueued `review` job could write. `POST /runner/keys` (runner JWT alone, `routes/runner-keys.ts`) registers
@@ -539,7 +560,7 @@ guarded by `isPersistedStateV1`, debounced writes, immediate for the chat draft,
 never sent to the Worker), `@console/entities/project` (`ProjectsStore` — `ready()` gates the `p/:slug` `canMatch`
 guard; `NeedsYouCounts` polls `GET /api/v1/needs-you` per minute while visible; `spaceUrlOf`/`spaceLocationOf`),
 `@console/features/project-switcher` (pinned first, the rest collapsible, badge), `@console/widgets/app-shell` (sidebar
-≥ 900 px, top bar + `Sheet` below; owns the scrolling `<main>` and restores its position per project screen), pages
+≥ 900 px, top bar + `Sheet` below; owns the scrolling `<main>` and restores its position per project screen; a sidebar row that waits for a read has its place kept, as this device last knew the reader, #1689), pages
 `project-space` (tabs; every section maps to its page in `SECTION_PAGES`; chat since #17), `project-not-found`,
 `needs-you`, `overview`, `settings` (language switch). Routes and the two guards live in `apps/console/src/app/`.
 
@@ -733,6 +754,13 @@ pull request has another head or base (`review-target-moved`) and wakes the run:
 `PullRequestsRepo.upsert`; the hooks delivery, both provider syncs and the review request do. A run is refused a repeat (#1636):
 409 `review-repeated` naming the roles, nothing enqueued, once the role's verdict on this head and base is recorded or
 its changes requested holds on the head (`verdictGiven`, judged again inside the insert: `reviewsUnanswered`) or `REVIEW_TRIES_MAX` (3) of its reviews ended without one (`triesUsed`; a cancelled one is no try). The owner's request skips that rule: no parent, `requested_by` `owner`, no page sends it yet.
+Review input (#1567): `GET prs/:number/review-input` (`routes/pr-review-input.ts`, matrix: the review roles) answers a
+running `review` job, on its own pull request only (`runningReviewOf`, `gate/review-job.ts`, shared with `POST verdicts`),
+`ReviewInputDto`: title, body, checks, why SECURITY is needed (`securityReadsOf`, shared with the gate), linked keys and
+its own role's earlier verdicts. Read live, not cached; 20 reads per job and hour. It never answers another role's
+verdict, GitHub's comments or the *For the owner* section, and answers no text once the head or the base moved. Every
+other caller gets one and the same 403 `review-input-refused`.
+
 Linked items (#627, the merge gate; #628 item 1): `GET prs/:number/items` (`routes/pull-requests.ts`, matrix `READ`)
 answers `PullRequestItemsDto` — the items whose `pr-linked` events name that number (`ItemFilter.pullRequest` in
 `ItemsRepo.list`, over migration 0025's index), closed ones included, as `ItemSummaryDto`s with their labels, paged

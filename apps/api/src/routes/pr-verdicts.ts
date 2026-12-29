@@ -4,7 +4,6 @@ import {
   VERDICT_MAX_SKEW_SECONDS,
   checkSubmitVerdictInput,
   isCanonicalVerdictText,
-  isReviewTargetDto,
   runnerAudienceOf,
   verdictPullRequestRefOf,
   type SubmitVerdictInput,
@@ -20,7 +19,6 @@ import {
 } from '@worker/core';
 import {
   JOB_LINEAGE_MAX_DEPTH,
-  JobsRepo,
   RoleKeysRepo,
   VerdictsRepo,
   type NewVerdict,
@@ -32,6 +30,7 @@ import {
   trackerProjectOfContext,
 } from '../auth/tracker-access.middleware';
 import type { ApiEnv } from '../env';
+import { runningReviewOf } from '../gate/review-job';
 import { jsonBody } from '../json-body';
 import { trackerProjectOf } from '../projects/lookup';
 import { bodySecretRefusal } from '../tracker/body-secret';
@@ -190,27 +189,12 @@ async function recordVerdict(c: Context, now: () => number): Promise<Response> {
   }
 
   // 4. The binding to the token's own review job.
-  const job = await new JobsRepo(c.env.DB).findInProject(project.slug, identity.jobId);
-  const review = job?.payload ?? null;
-  // The base is the console's own word in the payload, never the job's or the runner's (`JobDto.review` omits it).
-  const baseRef = review?.['base_ref'];
-  const reviewTarget =
-    review === null ? null : { pr: review['pr'], head_sha: review['head_sha'], role: review['role'] };
+  const review = await runningReviewOf(c.env.DB, project.slug, identity, number);
   if (
-    job === null ||
-    identity.source !== 'token' ||
-    identity.runnerId === undefined ||
-    identity.tokenHash === undefined ||
-    job.kind !== 'review' ||
-    job.state !== 'running' ||
-    job.runnerId !== identity.runnerId ||
-    !isReviewTargetDto(reviewTarget) ||
-    typeof baseRef !== 'string' ||
-    reviewTarget.pr !== number ||
-    reviewTarget.head_sha !== signed.head_sha ||
-    reviewTarget.role !== signed.role ||
-    signed.role !== actor.role ||
-    signed.job_id !== job.id ||
+    review === null ||
+    review.target.head_sha !== signed.head_sha ||
+    review.target.role !== signed.role ||
+    signed.job_id !== review.jobId ||
     signed.pr !== verdictPullRequestRefOf(project.repo, number)
   ) {
     return refused(
@@ -221,13 +205,13 @@ async function recordVerdict(c: Context, now: () => number): Promise<Response> {
     );
   }
 
-  const given = await verdicts.findByJob(job.id);
+  const given = await verdicts.findByJob(review.jobId);
   if (given !== null) {
     return answerGiven(c, given, submission);
   }
 
   // 5. The lineage: nothing above the review may have pushed to the head.
-  const ancestors = await verdicts.ancestorsOf(project.slug, job.id);
+  const ancestors = await verdicts.ancestorsOf(project.slug, review.jobId);
   if (
     ancestors.length > JOB_LINEAGE_MAX_DEPTH ||
     ancestors.some((ancestor) => !NON_PUSHING_ANCESTOR_KINDS.has(ancestor.kind))
@@ -251,7 +235,7 @@ async function recordVerdict(c: Context, now: () => number): Promise<Response> {
   }
 
   // 7. The key, 8. the signature.
-  const key = await new RoleKeysRepo(c.env.DB).findOfRunner(identity.runnerId, submission.roleKeyId);
+  const key = await new RoleKeysRepo(c.env.DB).findOfRunner(review.runnerId, submission.roleKeyId);
   if (key === null || key.role !== signed.role || key.revokedAt !== null) {
     return refused(c, 'verdict-key', 403, 'The key is not the runner’s live key for this role');
   }
@@ -268,13 +252,13 @@ async function recordVerdict(c: Context, now: () => number): Promise<Response> {
     pullRequestId: target.id,
     prNumber: number,
     headSha: signed.head_sha,
-    baseRef,
+    baseRef: review.baseRef,
     role: signed.role,
     verdict: signed.verdict,
     body: submission.body,
     bodySha256: signed.body_sha256,
-    jobId: job.id,
-    runnerId: identity.runnerId,
+    jobId: review.jobId,
+    runnerId: review.runnerId,
     roleKeyId: key.id,
     payload: submission.payload,
     signature: submission.signature,
@@ -285,14 +269,14 @@ async function recordVerdict(c: Context, now: () => number): Promise<Response> {
   };
   const outcome = await verdicts.record(
     verdict,
-    identity.tokenHash,
+    review.tokenHash,
     // Ids and enums only (CLAUDE.md): never the body, the payload or the signature.
     jobAuditOf(c, project.account_id, createdAt, 'verdict.recorded', verdict.id, {
       slug: project.slug,
       pr: number,
       role: verdict.role,
       verdict: verdict.verdict,
-      job: job.id,
+      job: review.jobId,
       runner: verdict.runnerId,
       roleKeyId: key.id,
     }),
@@ -302,7 +286,7 @@ async function recordVerdict(c: Context, now: () => number): Promise<Response> {
     case 'replay': {
       // A concurrent submission of this job won between the read above and the write; which of the two guards spoke
       // first says nothing, so the job's row decides. Without one, the nonce is another job's.
-      const winner = await verdicts.findByJob(job.id);
+      const winner = await verdicts.findByJob(review.jobId);
       return winner === null
         ? refused(
             c,

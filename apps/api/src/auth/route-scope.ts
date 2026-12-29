@@ -138,6 +138,8 @@ export const ROUTE_SCOPES = {
   [`POST ${P}/prs/:number/reviews`]: PROJECT,
   // #1102 (2-C): a review job's signed verdict; its job, the pull request and the key are read within the project.
   [`POST ${P}/prs/:number/verdicts`]: PROJECT,
+  // #1567: a review job's read of its own pull request, live by repository id.
+  [`GET ${P}/prs/:number/review-input`]: PROJECT,
   // #1103 (2-C): the merge gate and its source, read and written within the project.
   [`GET ${P}/prs/:number/gate`]: PROJECT,
   [`GET ${P}/prs/:number/verdicts`]: PROJECT,

@@ -4,6 +4,11 @@
 <div class="attach__drop" data-testid="attach-drop" aria-hidden="true">
   {{ 'attachments.drop' | transloco }}
 </div>
+} @if (strip() && rows().length > 1) {
+<!-- On the phone the list pans sideways: the number says there is more than shows. A screen reader hears each addition. -->
+<p class="attach__count" aria-hidden="true" data-testid="attach-count">
+  {{ 'attachments.inStrip' | transloco: { n: rows().length } }}
+</p>
 } @if (rows().length > 0) {
 <!-- `data-unsaved`: an app update must not reload the page over files on their way (`hasUnsavedField`). -->
 <ul

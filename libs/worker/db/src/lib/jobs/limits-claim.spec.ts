@@ -210,6 +210,7 @@ describe('hold facts and limited availability (#1326 §4.3, §4.4)', () => {
       {
         id: queued,
         needsLocal: false,
+        isAccountStopped: false,
         isAdmitted: true,
         roleLive: 1,
         roleMaxParallel: expect.any(Number) as unknown,

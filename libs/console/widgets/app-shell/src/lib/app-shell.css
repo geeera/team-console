@@ -78,6 +78,11 @@
   gap: var(--space-px);
 }
 
+/* As tall as the row it waits for (#1689). */
+.shell__place {
+  min-height: var(--control-h);
+}
+
 .shell__projects {
   flex: 1;
   min-height: 0;
@@ -90,8 +95,15 @@
 }
 
 .shell__stop {
+  box-sizing: border-box;
+  flex: none;
+  min-height: calc(var(--border-w) + var(--space-2) + var(--control-h));
   padding-top: var(--space-2);
   border-top: var(--border-w) solid var(--border);
+}
+
+.shell__stop--place {
+  border-top-color: transparent;
 }
 
 .shell__bar {

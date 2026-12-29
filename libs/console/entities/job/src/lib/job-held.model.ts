@@ -30,6 +30,8 @@ function isSameLocalDay(instant: string, nowMs: number): boolean {
 export function jobHeldLineOf(held: JobHeldDto, runnerName: string, nowMs: number): JobHeldText {
   const plain = (key: string): JobHeldText => ({ key, count: null, runner: null, until: null });
   switch (held.reason) {
+    case 'account-stopped':
+      return plain('jobs.hold.accountStopped');
     case 'limit-reset':
       if (held.until === null) {
         return plain('jobs.hold.limitUnknown');

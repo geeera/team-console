@@ -23,6 +23,7 @@ import { createRunnerSelfRoutes } from './routes/runner-self';
 import { createAccountRoleKeyRoutes, createRunnerKeyRoutes } from './routes/runner-keys';
 import { createVerdictRoutes } from './routes/pr-verdicts';
 import { createGateRoutes } from './routes/pr-gate';
+import { createReviewInputRoutes } from './routes/pr-review-input';
 import { createPullRequestSummaryRoutes } from './routes/pr-summary';
 import { createRunnerOidcRoutes } from './routes/runner-oidc';
 import { createAttachmentRoutes } from './routes/attachments';
@@ -197,6 +198,8 @@ export function createApiApp(options: CreateApiAppOptions = {}): Hono<WorkerHono
   // #1103 (2-C): the console's merge gate over verdict rows, and the owner's switch of which gate decides.
   v1.route('/projects', createGateRoutes(github, owners));
   v1.route('/projects', createPullRequestSummaryRoutes(github, owners));
+  // #1567: what a review job reads of its own pull request.
+  v1.route('/projects', createReviewInputRoutes(github, owners));
   // Before the connection routes: their owner-only `use('*')` would otherwise also guard this read (#194), which
   // the service identity may make on dev/stage like every other read (installation-repositories.spec.ts proves it).
   v1.route('/github', createInstallationRepositoriesRoutes(github, owners));
@@ -246,7 +249,7 @@ export function createApiApp(options: CreateApiAppOptions = {}): Hono<WorkerHono
   v1.route('/projects', createProjectDispatchRoutes(github));
   // The customer's Actions setup (#759): this console's rendering of the runner workflow and the readiness check.
   v1.route('/projects', createActionsSetupRoutes(github));
-  v1.route('/runner', createRunnerJobRoutes(github));
+  v1.route('/runner', createRunnerJobRoutes(github, pushOptions));
   // #1371: a push token for the runner's live `task` job, and its report; switched off by `ALLOW_JOB_PUSH_TOKENS`.
   v1.route('/runner', createRunnerPushTokenRoutes(github));
   // Runner checks (#1059): the owner starts and reads one; the runner's claim delivers it and `finish` reports it.

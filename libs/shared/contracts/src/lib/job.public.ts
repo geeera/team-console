@@ -32,6 +32,8 @@ export {
   finishCostOf,
   checkJobEventsInput,
   checkRunnerPolicy,
+  isClaimRepository,
+  isClaimRepositoryName,
   isJobDto,
   isJobEventDto,
   isJobEventKind,
@@ -55,6 +57,7 @@ export {
   runnerIdsOfPolicy,
 } from './job';
 export type {
+  ClaimRepositoryDto,
   ClaimResponse,
   CreateJobInput,
   FinishJobInput,

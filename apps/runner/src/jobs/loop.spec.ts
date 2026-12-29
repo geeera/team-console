@@ -3,12 +3,22 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import type { IsolationBackend } from '../backends/backend';
+import { NoneBackend } from '../backends/none';
 import { createPrivateSandbox } from '../backends/sandbox';
 import { RunnerClient } from '../client/runner-client';
 import type { RunnerConfig } from '../config/config';
 import { removeTree } from '../git/workspace';
-import { CHECK_ID, RUNNER_ID, fakeConsole, json, problem, sentinels } from '../testing/fake-console';
-import { makeRunnerHome, recordingConsole, runnerConfigFor } from '../testing/job-fixture';
+import {
+  CHECK_ID,
+  RUNNER_ID,
+  fakeConsole,
+  jobFixture,
+  json,
+  problem,
+  sentinels,
+} from '../testing/fake-console';
+import { SCENARIO, makeRunnerHome, recordingConsole, runnerConfigFor } from '../testing/job-fixture';
+import { specLaunchControls } from '../testing/launch-controls';
 import { runLoop } from './loop';
 
 /** #592 item 4: the loop's own log lines pass the redactor, as the job's do. */
@@ -52,6 +62,87 @@ describe('the job loop log', () => {
     expect(claimLine).toContain('[redacted:');
     expect(claimLine).not.toContain(sentinels.githubToken);
     expect(claimLine).not.toContain(sentinels.anthropicKey);
+  });
+});
+
+/** #1612: the config enrolment writes names no repository; only the console's answers do. */
+describe('a computer connected and never edited', () => {
+  let fixture: Awaited<ReturnType<typeof makeRunnerHome>>;
+
+  beforeEach(async () => {
+    fixture = await makeRunnerHome();
+  });
+
+  afterEach(async () => {
+    await fixture.done();
+  });
+
+  it('runs its first project, and one added later', async () => {
+    const operator = join(fixture.root, 'operator');
+    await mkdir(operator);
+    // Sends both GitHub addresses to the fixture, so nothing leaves the machine.
+    await writeFile(
+      join(operator, '.gitconfig'),
+      `[url "${fixture.repo}"]\n\tinsteadOf = https://github.com/acme/first.git\n\tinsteadOf = https://github.com/acme/later.git\n`,
+    );
+    const claimOf = (id: string, slug: string, repository: unknown, projects: string[]) =>
+      json(200, {
+        job: { ...jobFixture({ items: [SCENARIO.ok] }), id, projectSlug: slug },
+        jobToken: sentinels.jobToken,
+        leaseSeconds: 300,
+        scope: { projectScope: 'all', allowedProjects: [], projects },
+        repository,
+      });
+    const answers = [
+      claimOf('01JD0000000000000000000001', 'first', { id: 7, fullName: 'acme/first' }, ['first']),
+      claimOf('01JD0000000000000000000002', 'later', { id: 8, fullName: 'acme/later' }, ['first', 'later']),
+    ];
+    const shutdown = new AbortController();
+    const fake = fakeConsole((request) => {
+      if (request.url.endsWith('/api/v1/runner/jobs/claim')) {
+        const answer = answers.shift();
+        if (answer === undefined) {
+          shutdown.abort();
+        }
+        return answer ?? new Response(null, { status: 204 });
+      }
+      if (request.url.endsWith('/runner/self')) {
+        return problem(404, 'not-found');
+      }
+      if (request.url.endsWith('/heartbeat')) {
+        return json(200, { leaseUntil: '2099-01-01T00:00:00.000Z' });
+      }
+      return request.url.endsWith('/events') ? json(201, { lastSeq: 1, capped: false }) : json(200, {});
+    });
+    const { repositories: _, ...config } = runnerConfigFor(fixture.repo, {
+      projectScope: 'all',
+      allowedProjects: [],
+    });
+    await runLoop('loop', {
+      home: fixture.home,
+      config,
+      client: new RunnerClient({
+        apiUrl: 'https://console.example',
+        runnerId: RUNNER_ID,
+        audience: 'team-console:dev',
+        privateKey: generateKeyPairSync('ed25519').privateKey,
+        fetch: fake.fetch,
+      }),
+      backend: new NoneBackend(fixture.home),
+      sourceEnv: { PATH: process.env['PATH'], HOME: operator },
+      log: () => undefined,
+      now: () => new Date(),
+      shutdown: shutdown.signal,
+      sleep: async () => undefined,
+      launchControls: specLaunchControls(fixture.root),
+      repositoryLookup: async (id) => ({ fullName: id === 7 ? 'acme/first' : 'acme/later', ownerId: 70 }),
+    });
+
+    const finishes = fake.requests.filter((request) => request.url.endsWith('/finish'));
+    expect(finishes.map((request) => JSON.parse(request.body ?? '') as unknown)).toEqual([
+      expect.objectContaining({ result: 'finished' }),
+      expect.objectContaining({ result: 'finished' }),
+    ]);
   });
 });
 

@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideConsoleI18n } from '@console/shared/i18n';
-import type { ChatCommandRefusedDto } from '@shared/contracts';
+import type { ChatCommandRefusedDto, ChatRunKind } from '@shared/contracts';
 import { ChatMessageRow, type ChatMessageView, type ChatSendState } from './chat-message-row';
 import { ownerMessageFixture, pmMessageFixture } from './chat.fixture';
 
@@ -11,6 +11,7 @@ import { ownerMessageFixture, pmMessageFixture } from './chat.fixture';
     [message]="message()"
     [state]="state()"
     [commandRefused]="refused()"
+    [commandWithFiles]="withFiles()"
     (retry)="retried = retried + 1"
     ><i data-testid="projected">card</i></tc-chat-message
   >`,
@@ -19,6 +20,7 @@ class Host {
   readonly message = signal<ChatMessageView>(pmMessageFixture());
   readonly state = signal<ChatSendState>('sent');
   readonly refused = signal<ChatCommandRefusedDto | null>(null);
+  readonly withFiles = signal<ChatRunKind | null>(null);
   retried = 0;
 }
 
@@ -98,6 +100,14 @@ describe('ChatMessageRow', () => {
     );
   });
 
+  it('shows no line for a decision word that names no card: the PM answers it with one (#1553 slice 4)', async () => {
+    const { root } = await render((host) => {
+      host.message.set(ownerMessageFixture({ body: 'одобряю' }));
+      host.refused.set({ kind: 'decision.approve', reason: 'decision-needs-card' });
+    });
+    expect(root.querySelector('[data-testid="chat-command-refused"]')).toBeNull();
+  });
+
   it('shows no refusal line without one, and projects a card under either author', async () => {
     const owner = await render((host) => host.message.set(ownerMessageFixture()));
     expect(owner.root.querySelector('[data-testid="chat-command-refused"]')).toBeNull();
@@ -105,5 +115,31 @@ describe('ChatMessageRow', () => {
     TestBed.resetTestingModule();
     const pm = await render();
     expect(pm.root.querySelector('[data-testid="projected"]')?.textContent).toBe('card');
+  });
+
+  it.each([
+    ['team.pause', 'не поставило команду на паузу'],
+    ['team.resume', 'не сняло паузу'],
+    ['run.stop', 'не остановило команду'],
+    ['run.start', 'кнопкой «Запустить команду»'],
+  ] as const)('says that %s sent with a file ran nothing (#1555)', async (kind, words) => {
+    const { fixture, root } = await render((host) => host.message.set(ownerMessageFixture()));
+    expect(root.querySelector('[data-testid="chat-command-with-files"]')).toBeNull();
+    fixture.componentInstance.withFiles.set(kind);
+    fixture.detectChanges();
+    const line = root.querySelector('[data-testid="chat-command-with-files"]') as HTMLElement;
+    expect(line.getAttribute('data-kind')).toBe(kind);
+    expect(line.textContent).toContain(words);
+  });
+
+  it('draws no text for files sent alone, and names them only when they are not shown (#1555)', async () => {
+    const file = { id: '01KD0000000000000000000001' };
+    const { fixture, root } = await render((host) =>
+      host.message.set({ ...ownerMessageFixture({ body: '[files]' }), attachments: [file] as never }),
+    );
+    expect(root.querySelector('[data-testid="chat-body"]')).toBeNull();
+    fixture.componentInstance.message.set(ownerMessageFixture({ body: '[files]' }));
+    fixture.detectChanges();
+    expect(root.querySelector('[data-testid="chat-body"]')?.textContent).toBe('Приложены файлы');
   });
 });

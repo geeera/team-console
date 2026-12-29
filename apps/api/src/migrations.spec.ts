@@ -181,6 +181,8 @@ describe('migrations on a fresh D1', () => {
       '0079_job_push_outcome_unknown.sql',
       '0080_verdict_base_once_per_job.sql',
       '0081_review_jobs_by_target.sql',
+      '0082_chat_decisions.sql',
+      '0083_repository_refused_notices.sql',
     ]);
   });
 
@@ -2766,6 +2768,78 @@ describe('the 0078 notices and schedules rebuild', () => {
       db.prepare(`UPDATE schedules SET last_outcome = ?1 WHERE project_slug = 'm78'`).bind(value).run();
     await outcome('account-stopped');
     await expect(outcome('stopped')).rejects.toThrow(/CHECK/);
+  });
+});
+
+// #1612: 0083 rebuilds the notices as 0078 did, to widen the kind's CHECK only.
+describe('the 0083 notices rebuild', () => {
+  const T0 = '2026-12-27T10:00:00.000Z';
+
+  it('keeps every row, read mark, index and trigger, then takes the new kind', async () => {
+    const db = env.MIGRATION_DB_0083;
+    await applyD1Migrations(
+      db,
+      env.TEST_MIGRATIONS.filter((migration) => migration.name < '0083'),
+    );
+    const insert = (id: string, kind: string, key: string, payload: string) =>
+      db
+        .prepare(
+          `INSERT INTO account_notices (id, account_id, kind, dedupe_key, payload, created_at)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6)`,
+        )
+        .bind(id, OWNER_ACCOUNT_ID, kind, key, payload, T0)
+        .run();
+    await db
+      .prepare(
+        `INSERT INTO users (id, provider, provider_user_id, login, created_at, last_seen_at)
+         VALUES (?1, 'github', '83', 'owner', ?2, ?2)`,
+      )
+      .bind(OWNER_USER_ID, T0)
+      .run();
+    await db
+      .prepare(
+        `INSERT INTO account_members (account_id, user_id, role, joined_at) VALUES (?1, ?2, 'owner', ?3)`,
+      )
+      .bind(OWNER_ACCOUNT_ID, OWNER_USER_ID, T0)
+      .run();
+    await insert('01M6YSNJ00000000000083N001', 'account.stop', 'stopped:s1', '{"trigger":"stopped"}');
+    await db
+      .prepare(`INSERT INTO account_notice_reads (notice_id, user_id, read_at) VALUES (?1, ?2, ?3)`)
+      .bind('01M6YSNJ00000000000083N001', OWNER_USER_ID, T0)
+      .run();
+    const stateOf = async () => ({
+      schema: (
+        await db
+          .prepare(
+            `SELECT name, sql FROM sqlite_master WHERE type IN ('index', 'trigger') AND sql IS NOT NULL
+               AND tbl_name IN ('account_notices', 'account_notice_reads') ORDER BY name`,
+          )
+          .all<{ name: string; sql: string }>()
+      ).results.map((row) => ({ name: row.name, sql: row.sql.replace(/\s+/g, ' ') })),
+      notices: (await db.prepare('SELECT * FROM account_notices').all()).results,
+      reads: (await db.prepare('SELECT * FROM account_notice_reads').all()).results,
+    });
+    const before = await stateOf();
+    expect([before.notices.length, before.reads.length]).toEqual([1, 1]);
+
+    await applyD1Migrations(db, env.TEST_MIGRATIONS);
+
+    expect(await stateOf()).toEqual(before);
+    expect((await db.prepare('PRAGMA foreign_key_check').all()).results).toEqual([]);
+    const refused = (id: string, key: string, payload: string) =>
+      insert(id, 'runner.repository_refused', key, payload);
+    await refused(
+      '01M6YSNJ00000000000083N002',
+      'repository-changed:m83:2026-12-27',
+      '{"projectSlug":"m83","trigger":"repository-changed"}',
+    );
+    for (const payload of [
+      '{"projectSlug":"m83","trigger":"created"}',
+      '{"trigger":"repository-changed"}',
+      '{}',
+    ]) {
+      await expect(refused('01M6YSNJ00000000000083N003', 'k:1', payload)).rejects.toThrow(/CHECK/);
+    }
   });
 });
 

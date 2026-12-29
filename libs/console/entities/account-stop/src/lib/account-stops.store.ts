@@ -9,6 +9,15 @@ export const ACCOUNT_STOPS_POLL_MS = 5 * 60_000;
 /** What the shell's one row is: the control, the way to the stop page, or nothing. */
 export type AccountStopEntry = 'stop' | 'stopped' | null;
 
+/** `failed`: the account's work goes on; `unknown`: nobody could say whether it does. */
+export type StopFailure = 'failed' | 'unknown';
+
+export interface AccountStopView {
+  readonly stoppedAt: string;
+  /** The reader owns the account and can resume it. */
+  readonly isOwner: boolean;
+}
+
 export type AccountStopsStatus = 'idle' | 'loading' | 'ready' | 'error';
 
 /**
@@ -29,10 +38,11 @@ export class AccountStopsStore {
   readonly isOffered = signal(false);
   /** The stops pressed in this tab, by account: how each was answered. */
   readonly pressed = signal<ReadonlyMap<string, PressedStop>>(new Map());
-  /** Accounts whose stop failed while another one's succeeded. */
-  readonly stopFailures = signal<ReadonlyMap<string, AccountStopFailure>>(new Map());
+  /** Accounts not known to be stopped after a press that stopped another one. */
+  readonly stopFailures = signal<ReadonlyMap<string, StopFailure>>(new Map());
 
   readonly owned = computed(() => this.memberships().filter((account) => account.role === 'owner'));
+  readonly hasStopped = computed(() => this.memberships().some(isStopped));
   readonly entry = computed((): AccountStopEntry => {
     const owned = this.owned();
     if (owned.some((account) => isStopped(account))) {
@@ -47,6 +57,15 @@ export class AccountStopsStore {
         .flatMap(({ stoppedAt }) => (stoppedAt === null || stoppedAt === undefined ? [] : [stoppedAt]))
         .sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null,
   );
+
+  /** The stop of one account as this reader sees it; `null` while it works and for an account that is not theirs. */
+  stopOf(accountId: string | null | undefined): AccountStopView | null {
+    const account = this.memberships().find(({ id }) => id === accountId);
+    const stoppedAt = account?.stoppedAt ?? null;
+    return account === undefined || stoppedAt === null
+      ? null
+      : { stoppedAt, isOwner: account.role === 'owner' };
+  }
 
   /** Keeps the state current for the shell; returns the stop. */
   start(): () => void {
@@ -89,7 +108,7 @@ export class AccountStopsStore {
     );
   }
 
-  setStopFailure(accountId: string, failure: AccountStopFailure | null): void {
+  setStopFailure(accountId: string, failure: StopFailure | null): void {
     this.stopFailures.update((failures) => {
       const next = new Map(failures);
       if (failure === null) {

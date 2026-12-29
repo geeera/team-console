@@ -360,8 +360,10 @@ describe('an open stop holds all work', () => {
     const id = await queued(w);
     await stop(w);
     expect(await claim(w)).toBeNull();
-    expect((await jobs.heldJobFactsOf(w.slug, [id], T0))[0]?.isAdmitted).toBe(false);
+    const facts = async () => (await jobs.heldJobFactsOf(w.slug, [id], T0))[0];
+    expect(await facts()).toMatchObject({ isAdmitted: false, isAccountStopped: true });
     await resume(w);
+    expect(await facts()).toMatchObject({ isAdmitted: true, isAccountStopped: false });
     expect((await claim(w))?.id).toBe(id);
   });
 

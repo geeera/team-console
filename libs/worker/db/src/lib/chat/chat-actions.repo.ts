@@ -13,7 +13,9 @@ import {
   auditedWrite,
   type NewAuditEvent,
 } from '../accounts/audit.repo';
+import { itemFilesTextSql } from '../attachments/attachments.repo';
 import { isConstraintError } from '../tracker/constraint-error';
+import { itemLinksTextSql } from '../tracker/item-links.repo';
 
 /**
  * Actions from the PM chat (#1553, ADR 0011 amendment, migration 0072): the only reader and writer of `chat_actions`.
@@ -97,7 +99,19 @@ export interface ChatActionExecution {
   readonly proof?: ChatRunEffectProof;
   /** A `team.resume`'s lift, stored as the row runs. */
   readonly lifted?: ChatResumeLift;
+  /**
+   * A decision card (#1553 slice 4), after its decision in the batch: the item has no open question left and the same
+   * files and links as judged (`itemExtrasOf`), and the row names the decision written under `chatDecisionKeyOf`.
+   */
+  readonly decision?: { readonly itemId: number; readonly extras: string };
 }
+
+/** The `Idempotency-Key` of the owner decision a card makes: the row and its decision name each other. */
+export const chatDecisionKeyOf = (actionId: string): string => `chat:${actionId}`;
+
+/** What of an item a decision card binds although it moves no version: the item's own files and links. */
+const itemExtrasSql = (itemId: string): string =>
+  `json_object('files', json(${itemFilesTextSql(itemId)}), 'links', json(${itemLinksTextSql(itemId)}))`;
 
 /**
  * What a run or team effect leaves behind when it took (#1553 slice 3), read in the same batch right after it: the
@@ -212,7 +226,7 @@ function toRecord(row: ChatActionRow): ChatActionRecord {
     kind: row.kind,
     target: objectOf<ChatActionTarget>(row.target),
     binding: objectOf<ChatActionBinding>(row.binding),
-    change: objectOf<ChatActionChange>(row.change),
+    change: changeOf(row.change),
     text: row.text === null ? null : objectOf<ChatActionText>(row.text),
     matchedWord: row.matched_word,
     state: row.state,
@@ -234,6 +248,31 @@ export function chatActionTargetText(target: ChatActionTarget): string {
   return target.item === undefined ? '{}' : JSON.stringify({ item: target.item });
 }
 
+/** The stored form of a change: an option card's choices in one short text (`1a2c`), so 20 fit the column's bound. */
+function changeText(change: ChatActionChange): string {
+  const { choices, ...rest } = change;
+  return JSON.stringify(
+    choices === undefined
+      ? rest
+      : { ...rest, choices: choices.map((choice) => `${String(choice.number)}${choice.letter}`).join('') },
+  );
+}
+
+function changeOf(stored: string): ChatActionChange {
+  const { choices, ...rest } = objectOf<Omit<ChatActionChange, 'choices'> & { readonly choices?: string }>(
+    stored,
+  );
+  return choices === undefined
+    ? rest
+    : {
+        ...rest,
+        choices: [...choices.matchAll(/(\d+)([a-h])/g)].map(([, number, letter = '']) => ({
+          number: Number(number),
+          letter,
+        })),
+      };
+}
+
 const REFUSALS: readonly (readonly [string, ChatActionRefusal])[] = [
   ['a chat message authorises at most 3 chat actions', 'message-cap'],
   ['a chat job writes at most 5 chat actions', 'job-cap'],
@@ -245,6 +284,8 @@ const REFUSALS: readonly (readonly [string, ChatActionRefusal])[] = [
   ['UNIQUE constraint failed: chat_actions.project_slug, chat_actions.kind', 'open-conflict'],
   ['a chat action moves forward only', 'state'],
   ['NOT NULL constraint failed: chat_actions.state', 'state'],
+  // 0082: a decision card's own guard speaks first when its state is NULL.
+  ['a chat decision names the owner decision it made', 'state'],
 ];
 
 /** Which chat action guard refused a failed batch. */
@@ -284,7 +325,7 @@ export class ChatActionsRepo {
           action.kind,
           chatActionTargetText(action.target),
           JSON.stringify(action.binding),
-          JSON.stringify(action.change),
+          changeText(action.change),
           action.text === null ? null : JSON.stringify(action.text),
           action.matchedWord,
           action.state,
@@ -374,6 +415,8 @@ export class ChatActionsRepo {
   executeStatement(execution: ChatActionExecution): D1PreparedStatement {
     const proof =
       execution.proof === undefined ? null : proofSqlOf(execution.projectSlug, execution.proof, 14);
+    const { decision } = execution;
+    const p = (offset: number): string => `?${String(14 + (proof?.params.length ?? 0) + offset)}`;
     return this.db
       .prepare(
         `UPDATE chat_actions SET
@@ -381,11 +424,23 @@ export class ChatActionsRepo {
              AND (?7 IS NULL OR (SELECT version FROM items WHERE project_slug = ?8 AND number = ?9) = ?7)
              AND (?10 IS NULL OR EXISTS (SELECT 1 FROM chat_messages WHERE id = ?10 AND project_slug = ?2))
              ${proof === null ? '' : `AND ${proof.sql}`}
+             ${
+               decision === undefined
+                 ? ''
+                 : `AND ${itemExtrasSql(p(0))} = ${p(1)} AND NOT EXISTS (
+                      SELECT 1 FROM asks
+                      WHERE item_id = ${p(0)} AND answered_by_decision_id IS NULL AND withdrawn_at IS NULL)`
+             }
              THEN 'executed' ELSE NULL END,
            confirmed_by_message_id = ?4, confirmed_by_user_id = ?5, result_item_number = ?6,
            confirmed_at = ?11, ended_at = ?11, changed_at = ?11,
            lifted_pause = COALESCE(?12, lifted_pause),
            lifted_while_account_stopped = COALESCE(?13, lifted_while_account_stopped)
+           ${
+             decision === undefined
+               ? ''
+               : `, decision_id = (SELECT id FROM owner_decisions WHERE idempotency_key = ${p(2)})`
+           }
          WHERE id = ?1 AND project_slug = ?2`,
       )
       .bind(
@@ -403,7 +458,43 @@ export class ChatActionsRepo {
         execution.lifted?.pause ?? null,
         execution.lifted?.accountStopped === true ? 1 : null,
         ...(proof?.params ?? []),
+        ...(decision === undefined
+          ? []
+          : [decision.itemId, decision.extras, chatDecisionKeyOf(execution.id)]),
       );
+  }
+
+  /** The item's files and links as a decision card binds them, one canonical text (`itemExtrasSql`). */
+  async itemExtrasOf(itemId: number): Promise<string> {
+    const row = await this.db
+      .prepare(`SELECT ${itemExtrasSql('?1')} AS extras`)
+      .bind(itemId)
+      .first<{ extras: string }>();
+    return row?.extras ?? '';
+  }
+
+  /** Whether an action of the chat made the item. */
+  async isChatMadeItem(projectSlug: string, number: number): Promise<boolean> {
+    const row = await this.db
+      .prepare(
+        `SELECT 1 AS made FROM chat_actions
+         WHERE project_slug = ?1 AND result_item_number = ?2 AND kind = 'item.create' LIMIT 1`,
+      )
+      .bind(projectSlug, number)
+      .first<{ made: number }>();
+    return row !== null;
+  }
+
+  /** The project's decision cards still open: created after `expiredAtOrBefore`. */
+  async openDecisionCount(projectSlug: string, expiredAtOrBefore: string): Promise<number> {
+    const row = await this.db
+      .prepare(
+        `SELECT count(*) AS open FROM chat_actions
+         WHERE project_slug = ?1 AND kind GLOB 'decision.*' AND state = 'proposed' AND created_at > ?2`,
+      )
+      .bind(projectSlug, expiredAtOrBefore)
+      .first<{ open: number }>();
+    return row?.open ?? 0;
   }
 
   /** Ends an open proposal as `to` (stale or dismissed), with its audit row only when it moved. */

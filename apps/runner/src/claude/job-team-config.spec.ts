@@ -55,7 +55,6 @@ describe('launchPlanOf', () => {
       maxTurns: null,
       settings: { effort: null, promptCaching: true },
       accessSource: null,
-      clone: 'full',
       cost: { prompt_caching: 'not-applied', batch_api: 'not-applied', reviewer_context: 'not-applied' },
       revision: null,
     });
@@ -87,12 +86,10 @@ describe('launchPlanOf', () => {
     it('diff context narrows the reviewer’s clone only', () => {
       const view = viewOf('api_key', { reviewer_context: 'diff' });
       expect(launchPlanOf('reviewer', view)).toMatchObject({
-        clone: 'diff',
         cost: { reviewer_context: 'applied' },
       });
       for (const role of ['security', 'qa', 'pm', 'orchestrator']) {
         expect(launchPlanOf(role, view)).toMatchObject({
-          clone: 'full',
           cost: { reviewer_context: 'not-applicable' },
         });
       }
@@ -100,7 +97,6 @@ describe('launchPlanOf', () => {
 
     it('repo context keeps the full clone and says off', () => {
       expect(launchPlanOf('reviewer', viewOf('api_key', { reviewer_context: 'repo' }))).toMatchObject({
-        clone: 'full',
         cost: { reviewer_context: 'off' },
       });
     });
@@ -123,7 +119,6 @@ describe('launchPlanOf', () => {
       );
       expect(plan).toMatchObject({
         accessSource: 'subscription',
-        clone: 'full',
         settings: { promptCaching: true },
         cost: { prompt_caching: 'not-applied', batch_api: 'not-applied', reviewer_context: 'not-applied' },
       });
@@ -138,7 +133,6 @@ describe('launchPlanOf', () => {
         model: 'claude-sonnet-5',
         maxTurns: 400,
         effort: 'medium',
-        clone: 'diff',
       },
       cost: { prompt_caching: 'applied', batch_api: 'off', reviewer_context: 'applied' },
     });

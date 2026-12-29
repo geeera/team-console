@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
-export type LiveDotTone = 'accent' | 'success';
+/** `ink` is work going on that waits for nobody (#1644, design 1618: accent means «this waits for you»). */
+export type LiveDotTone = 'accent' | 'success' | 'ink';
 export type LiveDotDepth = 'soft' | 'deep';
 
 /**
@@ -16,6 +17,7 @@ export type LiveDotDepth = 'soft' | 'deep';
   host: {
     class: 'tc-live-dot',
     '[class.tc-live-dot--success]': 'tone() === "success"',
+    '[class.tc-live-dot--ink]': 'tone() === "ink"',
     '[class.tc-live-dot--deep]': 'depth() === "deep"',
     '[class.tc-live-dot--paused]': 'paused()',
     'aria-hidden': 'true',

@@ -169,6 +169,30 @@ describe('NoticeList (#793 slice 5)', () => {
     expect(stopped?.querySelector('[data-testid="notice-mark-read"]')).not.toBeNull();
   });
 
+  it('says that a runner refused a repository, and what to do about it (#1612)', async () => {
+    await load({
+      notices: [
+        notice(2, {
+          kind: 'runner.repository_refused',
+          payload: { projectSlug: 'storify', trigger: 'repository-changed' },
+        }),
+      ],
+      unreadCount: 1,
+    });
+    const [card] = cards();
+    expect(card?.querySelector('h3')?.textContent).toContain('Раннер не принял репозиторий проекта');
+    expect(card?.querySelector('[data-testid="notice-body"]')?.textContent).toContain(
+      'примите репозиторий на компьютере',
+    );
+    const codes = [...(card?.querySelectorAll('[data-testid="copy-code-text"]') ?? [])].map(
+      (code) => code.textContent,
+    );
+    expect(codes).toHaveLength(2);
+    for (const code of codes) {
+      expect(code).toMatch(/^sudo .* repository accept storify g\/storify$/);
+    }
+  });
+
   it('puts a burst under one heading with its count', async () => {
     await load({
       notices: [

@@ -1,7 +1,12 @@
 import type { AnswerCommand } from './answer';
 import type { OwnerCategory } from './batch-answer';
 import { isCount, isNullable, isOneOf, isString, isTimestamp } from './guards';
-import { isDecisionRevision, type DecidedQuestion, type DecisionChannel } from './owner-decision';
+import {
+  isDecisionRevision,
+  type ChatDecisionChannel,
+  type DecidedQuestion,
+  type DecisionChannel,
+} from './owner-decision';
 import { isValidSlug } from './project-slug';
 import { InputError, checked, isRecord, type InputCheck } from './tracker/inputs';
 import { ASK_CATEGORIES, isAskCategory } from './tracker/vocabulary';
@@ -30,7 +35,10 @@ export const DECISION_LOG_FORMS: readonly DecisionLogForm[] = Object.freeze([
 export type DecisionLogVia = 'web' | 'push' | 'github' | 'import';
 export const DECISION_LOG_VIA: readonly DecisionLogVia[] = Object.freeze(['web', 'push', 'github', 'import']);
 
+/** The channel an entry stores. */
 export type DecisionLogChannel = DecisionChannel | 'other';
+/** The channel an entry shows: `chat` is derived from the chat action behind the decision (#1553), never stored. */
+export type DecisionLogEntryChannel = DecisionLogChannel | ChatDecisionChannel;
 
 export const DECISION_LOG_PAGE_MAX = 50;
 /** The search query's bounds, in code points and in terms after normalisation. */
@@ -88,7 +96,9 @@ export interface DecisionLogEntryDto {
   };
   readonly decidedAt: string;
   readonly via: DecisionLogVia;
-  readonly channel: DecisionLogChannel | null;
+  readonly channel: DecisionLogEntryChannel | null;
+  /** With `channel: 'chat'`: the owner message the PM's card cited; absent otherwise. */
+  readonly chatMessageId?: string;
   readonly imported: boolean;
   readonly sourceUrl: string | null;
   readonly supersededBy: readonly DecisionLogRef[];
@@ -300,7 +310,7 @@ function isQuestion(value: unknown): value is DecidedQuestion {
 }
 
 const ANSWER_COMMANDS_LOGGED: readonly unknown[] = ['approve', 'reject', 'go', 'no-go', 'done', 'override'];
-const CHANNELS: readonly unknown[] = ['team console', 'hub chat', 'team chat', 'other'];
+const CHANNELS: readonly unknown[] = ['team console', 'hub chat', 'team chat', 'other', 'chat'];
 
 export function isDecisionLogEntryDto(value: unknown): value is DecisionLogEntryDto {
   if (!isRecord(value)) {
@@ -335,6 +345,7 @@ export function isDecisionLogEntryDto(value: unknown): value is DecisionLogEntry
     isTimestamp(value['decidedAt']) &&
     (DECISION_LOG_VIA as readonly unknown[]).includes(value['via']) &&
     (value['channel'] === null || CHANNELS.includes(value['channel'])) &&
+    (value['chatMessageId'] === undefined || isString(value['chatMessageId'])) &&
     typeof value['imported'] === 'boolean' &&
     isNullable(value['sourceUrl'], isString) &&
     Array.isArray(supersededBy) &&

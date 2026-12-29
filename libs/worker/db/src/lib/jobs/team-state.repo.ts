@@ -4,6 +4,7 @@ import {
   TEAM_FAILURE_STREAK_PAUSE,
   entitlementsOf,
   isRunnerLimitReason,
+  isRunnerSetupReason,
   type OrchestrationEndReason,
 } from '@shared/contracts';
 import { NO_WRAP, batchWrapped, type BatchWrap } from '../batch-wrap';
@@ -99,7 +100,10 @@ export const RUNNER_PAUSE_GRACE_MS = 2 * 60 * 1000;
 export const RUNNER_EXCLUSION_BUDGET = 5;
 export const RUNNER_EXCLUSION_WINDOW_MS = 60 * 60 * 1000;
 
-/** A failure the runner says hit a usage or rate limit (#571): `reason` is `metrics.reason` from its finish. */
+/**
+ * A failure the runner puts down to a usage or rate limit (#571) or to its own setup (#1612): `reason` is
+ * `metrics.reason` from its finish.
+ */
 export interface StreakLimitClaim {
   readonly reason: unknown;
   readonly runnerId: string;
@@ -111,7 +115,7 @@ export interface StreakLimitClaim {
 export interface StreakOutcome {
   readonly failedStreak: number;
   readonly paused: boolean;
-  /** The failure was a limit backed by the runner's pause, and the streak left it out. */
+  /** The streak left it out: a limit backed by the runner's pause, or a setup refusal, within the budget. */
   readonly excluded: boolean;
 }
 
@@ -126,7 +130,8 @@ const excludedInWindow = (accountId: string, windowFrom: string, scope: string):
       AND at > ${windowFrom} AND ${scope})`;
 
 /**
- * The finishing runner holds a pause in force, or one that lapsed inside the grace window, and neither it nor the
+ * The finishing runner holds a pause in force, or one that lapsed inside the grace window (`needsPause` 0 skips this: a
+ * setup refusal, #1612, has no pause to show), and neither it nor the
  * project has used up its exclusion budget (#658, #701, #705). The runner's declared concurrency is read from its own
  * row, never from the caller, and both counts are judged by the statement that writes, so two racing finishes cannot
  * both pass a read-then-write check.
@@ -138,9 +143,10 @@ const heldPauseOf = (
   windowFrom: string,
   projectSlug: string,
   entitledConcurrency: string,
+  needsPause: string,
 ): string =>
   `SELECT 1 FROM runners WHERE id = ${runnerId} AND account_id = ${accountId} AND revoked_at IS NULL
-     AND paused_until IS NOT NULL AND julianday(paused_until) > julianday(${graceFrom})
+     AND (${needsPause} = 0 OR (paused_until IS NOT NULL AND julianday(paused_until) > julianday(${graceFrom})))
      AND ${excludedInWindow(accountId, windowFrom, `actor_kind = 'runner' AND actor = ${runnerId}`)}
        < MAX(${RUNNER_EXCLUSION_BUDGET}, MIN(COALESCE(json_extract(capabilities, '$.maxConcurrency'), 1), ${entitledConcurrency}))
      AND ${excludedInWindow(accountId, windowFrom, `json_extract(details, '$.slug') = ${projectSlug}`)}
@@ -384,7 +390,9 @@ export class TeamStateRepo {
     limit?: StreakLimitClaim,
   ): Promise<StreakOutcome> {
     const failed = outcome === 'failed';
-    const claim = failed && limit !== undefined && isRunnerLimitReason(limit.reason) ? limit : null;
+    const isSetup = isRunnerSetupReason(limit?.reason);
+    const claim =
+      failed && limit !== undefined && (isSetup || isRunnerLimitReason(limit.reason)) ? limit : null;
     // Read only for a limit claim. A plan change between this read and the write is harmless: the counts stay inside it.
     const entitledConcurrency =
       claim === null
@@ -398,13 +406,14 @@ export class TeamStateRepo {
       new Date(Date.parse(now) - RUNNER_EXCLUSION_WINDOW_MS).toISOString(),
       projectSlug,
       entitledConcurrency,
+      isSetup ? 0 : 1,
     ] as const;
     const statements: D1PreparedStatement[] = [
       this.db
         .prepare(
           `INSERT INTO team_state (project_slug, paused_at, paused_by, failed_streak, updated_at)
            SELECT ?1, CASE WHEN ?2 >= ?3 THEN ?4 END, CASE WHEN ?2 >= ?3 THEN ?5 END, ?2, ?4
-           WHERE ?6 IS NULL OR NOT EXISTS (${heldPauseOf('?6', '?7', '?8', '?9', '?10', '?11')})
+           WHERE ?6 IS NULL OR NOT EXISTS (${heldPauseOf('?6', '?7', '?8', '?9', '?10', '?11', '?12')})
            ON CONFLICT (project_slug) DO UPDATE SET
              failed_streak = CASE WHEN ?2 = 0 THEN 0 ELSE failed_streak + 1 END,
              paused_at = CASE WHEN ?2 <> 0 AND failed_streak + 1 >= ?3 AND paused_at IS NULL THEN ?4 ELSE paused_at END,
@@ -427,7 +436,7 @@ export class TeamStateRepo {
         auditEventStatement(this.db, pauseAudit, {
           // ?1-?8 are the audit row's own values; the held-pause test reuses its parameters in several places.
           exists: `SELECT 1 FROM team_state WHERE project_slug = ?9 AND failed_streak = ?10 AND paused_by = ?11 AND paused_at = ?12
-                   AND (?13 IS NULL OR NOT EXISTS (${heldPauseOf('?13', '?14', '?15', '?16', '?17', '?18')}))`,
+                   AND (?13 IS NULL OR NOT EXISTS (${heldPauseOf('?13', '?14', '?15', '?16', '?17', '?18', '?19')}))`,
           params: [projectSlug, TEAM_FAILURE_STREAK_PAUSE, FAILURE_STREAK_PAUSER, now, ...heldPause],
         }),
       );
@@ -440,7 +449,7 @@ export class TeamStateRepo {
       };
       statements.push(
         auditEventStatement(this.db, excludedAudit, {
-          exists: heldPauseOf('?9', '?10', '?11', '?12', '?13', '?14'),
+          exists: heldPauseOf('?9', '?10', '?11', '?12', '?13', '?14', '?15'),
           params: [...heldPause],
         }),
       );

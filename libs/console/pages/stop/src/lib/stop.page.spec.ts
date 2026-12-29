@@ -60,6 +60,11 @@ describe('StopPage', () => {
     expect(document.activeElement).toBe(element.querySelector('h1'));
   });
 
+  it('puts it on the page’s own title when there are several accounts', async () => {
+    await open([stopped, membershipFixture({ id: 'second', name: 'Личный' })], { focusHeading: true });
+    expect(document.activeElement).toBe(element.querySelector('h1'));
+  });
+
   it('leaves focus alone when the page is opened by its address', async () => {
     await open([stopped]);
     expect(document.activeElement).not.toBe(element.querySelector('h1'));

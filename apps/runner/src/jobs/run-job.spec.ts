@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { chmod, mkdir, readdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import {
+  isClaimRepository,
   isResolvedTeamConfig,
   type JobDto,
   type JobEventInput,
@@ -39,7 +40,13 @@ const CLAIM_FIXTURE = resolve(
 );
 
 interface ClaimFixture {
-  readonly response: { readonly body: { readonly job: JobDto; readonly teamConfig: ResolvedTeamConfigDto } };
+  readonly response: {
+    readonly body: {
+      readonly job: JobDto;
+      readonly teamConfig: ResolvedTeamConfigDto;
+      readonly repository: unknown;
+    };
+  };
 }
 
 const claim = JSON.parse(readFileSync(CLAIM_FIXTURE, 'utf8')) as ClaimFixture;
@@ -149,6 +156,7 @@ describe('runJob with the claim’s team configuration (#685)', () => {
 
   it('feeds a fixture the shared guard accepts', () => {
     expect(isResolvedTeamConfig(claim.response.body.teamConfig)).toBe(true);
+    expect(isClaimRepository(claim.response.body.repository)).toBe(true);
   });
 
   it('launches with the view’s model, turn limit and effort, as separate argv elements', async () => {
@@ -179,7 +187,6 @@ describe('runJob with the claim’s team configuration (#685)', () => {
         model: 'claude-sonnet-5',
         maxTurns: 400,
         effort: 'medium',
-        clone: 'full',
       },
       cost: { prompt_caching: 'applied', batch_api: 'off', reviewer_context: 'not-applicable' },
     });
@@ -304,17 +311,16 @@ describe('runJob with the claim’s team configuration (#685)', () => {
     }, 30_000);
   });
 
-  describe('T11: reviewer_context diff narrows the reviewer’s clone only', () => {
-    it('a reviewer job gets a blob-less, one-commit clone and the status says applied', async () => {
+  describe('reviewer_context is told to the reviewer and never changes the clone', () => {
+    it('a reviewer job gets the full clone and the status says applied', async () => {
       const { client, report } = await launch(claim.response.body.teamConfig, { role: 'reviewer' });
       expect(report).toMatchObject({
-        shallow: true,
-        promisor: 'true',
+        shallow: false,
+        promisor: null,
         readme: true,
         model: 'claude-sonnet-5',
       });
       expect(teamNoticeOf(client)).toMatchObject({
-        teamConfig: { clone: 'diff' },
         cost: { reviewer_context: 'applied' },
       });
     }, 30_000);
@@ -325,7 +331,6 @@ describe('runJob with the claim’s team configuration (#685)', () => {
         const { client, report } = await launch(claim.response.body.teamConfig, { role });
         expect(report).toMatchObject({ shallow: false, promisor: null, readme: true });
         expect(teamNoticeOf(client)).toMatchObject({
-          teamConfig: { clone: 'full' },
           cost: { reviewer_context: 'not-applicable' },
         });
       },

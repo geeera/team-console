@@ -30,6 +30,8 @@
       [label]="'shell.noticesBadge' | translocoPlural: notices.count"
     />
   </tc-list-row>
+  } @else if (data.keepsOwnerPlaces) {
+  <div class="sheet__place" aria-hidden="true"></div>
   }
   <tc-list-row
     link="/decisions"
@@ -68,6 +70,8 @@
     <tc-icon tc-row-leading name="gauge" />
     <span tc-row-title>{{ 'shell.limits' | transloco }}</span>
   </tc-list-row>
+  } @else if (data.keepsOwnerPlaces) {
+  <div class="sheet__place" aria-hidden="true"></div>
   }
 </tc-list>
 
@@ -80,7 +84,7 @@
       link="/stop"
       data-testid="sheet-stop"
       [current]="data.area() === 'stop'"
-      [label]="'stop.entry.stoppedAria' | transloco: { time: stop.time }"
+      [label]="'stop.entry.stoppedAria' | transloco: { when: stop.when }"
       (click)="pick($event)"
     >
       <tc-icon tc-row-leading name="stop" />

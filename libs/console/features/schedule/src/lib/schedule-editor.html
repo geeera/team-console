@@ -46,7 +46,9 @@
       (ngModelChange)="setEnabled($event)"
     ></button>
   </div>
-  @if (current.accessSource === 'subscription') {
+  @if (isStopped()) {
+  <p class="schedule__line" data-testid="schedule-stopped">{{ 'schedule.stopped' | transloco }}</p>
+  } @if (current.accessSource === 'subscription') {
   <p tc-callout tone="warning" class="schedule__risk" data-testid="schedule-risk">
     {{ 'schedule.subscriptionNote' | transloco }}
   </p>

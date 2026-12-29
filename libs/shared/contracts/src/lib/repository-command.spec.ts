@@ -1,0 +1,32 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { acceptRepositoryCommandOf } from './repository-command';
+
+describe('acceptRepositoryCommandOf (#1612)', () => {
+  it('names the project and the repository, per platform', () => {
+    expect(acceptRepositoryCommandOf('mac', 'app', 'acme/app')).toBe(
+      'sudo /usr/local/lib/team-console-runner/bin/team-console-runner repository accept app acme/app',
+    );
+    expect(acceptRepositoryCommandOf('linux', 'app', 'acme/app')).toBe(
+      'sudo -u tcrunner -H podman --remote --url=unix:///var/lib/team-console-runner/podman.sock exec team-console-runner node /opt/team-console-runner/team-console-runner.mjs repository accept app acme/app',
+    );
+  });
+
+  it('starts the bundle the image starts', () => {
+    const dockerfile = readFileSync(
+      join(import.meta.dirname, '../../../../../apps/runner/Dockerfile'),
+      'utf8',
+    );
+    expect(dockerfile).toContain('ENTRYPOINT ["node", "/opt/team-console-runner/team-console-runner.mjs"]');
+  });
+
+  it.each([
+    ['App; rm', 'acme/app'],
+    ['app', 'acme/app;id'],
+    ['app', 'acme/$(id)'],
+    ['app', '../app'],
+    ['app', 'acme/app.git'],
+  ])('offers nothing for %s %s', (slug, fullName) => {
+    expect(acceptRepositoryCommandOf('mac', slug, fullName)).toBeNull();
+  });
+});

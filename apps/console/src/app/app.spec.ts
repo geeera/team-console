@@ -278,6 +278,15 @@ describe('App', () => {
     expect(new URL(pageLocation.assigned[0] ?? '').searchParams.get('ngsw-bypass')).toBe('1');
   });
 
+  it('forgets the last reader’s layout once the session expires: the next sign-in may be another person’s (#1689)', async () => {
+    await boot('/p/a/questions');
+    const persisted = TestBed.inject(PersistedStateStore);
+    persisted.setOwnsAccount(false);
+    TestBed.inject(AccessSession).markExpired();
+    await fixture.whenStable();
+    expect(persisted.ownsAccount()).toBeUndefined();
+  });
+
   it('closes every open sheet once the session expires and puts focus on the sign-in (#367)', async () => {
     await boot('/p/a/questions');
     document.body.appendChild(root());

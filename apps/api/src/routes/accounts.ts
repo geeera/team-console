@@ -19,6 +19,11 @@ type Context = WorkerContext<ApiEnv>;
 const CURSOR = /^[1-9][0-9]{0,15}$/;
 const PAGE_DEFAULT = 50;
 
+/** `ACCOUNT_STOP_OFFERED`: off, the console neither shows its owners the button nor takes a new stop. */
+export function isAccountStopOffered(env: Pick<ApiEnv, 'ACCOUNT_STOP_OFFERED'>): boolean {
+  return env.ACCOUNT_STOP_OFFERED === 'true';
+}
+
 function accountNotFound(c: Context): Response {
   return problem(c, { type: 'account-not-found', title: 'Account not found', status: 404 });
 }
@@ -113,7 +118,7 @@ export function createAccountRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
         }
         const body: AccountMembershipListDto = {
           accounts,
-          isStopOffered: c.env.ACCOUNT_STOP_OFFERED === 'true',
+          isStopOffered: isAccountStopOffered(c.env),
         };
         return c.json(body);
       })

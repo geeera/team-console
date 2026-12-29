@@ -3,7 +3,12 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { LocalTimePipe, TranslocoPipe } from '@console/shared/i18n';
 import { Markdown } from '@console/shared/markdown';
 import { Button, Icon, Spinner } from '@console/shared/ui';
-import type { ChatAuthorKind, ChatCommandRefusedDto } from '@shared/contracts';
+import {
+  ATTACHMENT_ONLY_BODY,
+  type ChatAuthorKind,
+  type ChatCommandRefusedDto,
+  type ChatRunKind,
+} from '@shared/contracts';
 
 /** What one row shows: a stored message (`ChatMessageDto` fits) or a send on its way, keyed by its client key. */
 export interface ChatMessageView {
@@ -11,6 +16,8 @@ export interface ChatMessageView {
   readonly authorKind: ChatAuthorKind;
   readonly body: string;
   readonly createdAt: string;
+  /** The message's files (#1555): only whether there are any matters here, the host projects them (`tcChatFiles`). */
+  readonly attachments?: readonly unknown[];
 }
 
 /** The marker of an owner row: the Worker's row is `sent`; a send on its way or one that failed says so. */
@@ -46,10 +53,26 @@ export class ChatMessageRow {
    * in the console's own words keyed by the reason.
    */
   readonly commandRefused = input<ChatCommandRefusedDto | null>(null);
+  /**
+   * The command word this message carried beside a file (#1555), which makes it an ordinary message for the PM: the
+   * line says that nothing ran. The host passes it only where the word alone would work for this reader.
+   */
+  readonly commandWithFiles = input<ChatRunKind | null>(null);
+  /** A decision word alone (#1553 slice 4) has no line yet: the PM's reply with the card is the answer to it. */
+  protected readonly shownRefusal = computed(() => {
+    const refused = this.commandRefused();
+    return refused?.reason === 'decision-needs-card' ? null : refused;
+  });
   /** The owner tapped «Повторить» on a message that did not arrive. */
   readonly retry = output<void>();
   /** A PM reply's prose is on screen (the renderer is lazy): the thread places a long newest reply once it knows its height. */
   readonly rendered = output<void>();
 
   protected readonly isPm = computed(() => this.message().authorKind === 'pm');
+  /** Files sent without words store a constant body, which is never drawn. */
+  protected readonly hasText = computed(() => {
+    const body = this.message().body.trim();
+    return body !== '' && body !== ATTACHMENT_ONLY_BODY;
+  });
+  protected readonly hasFiles = computed(() => (this.message().attachments?.length ?? 0) > 0);
 }

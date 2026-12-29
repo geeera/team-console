@@ -5,6 +5,7 @@ import {
   isActionsSetupFailure,
   JOB_TEXT_MAX_LENGTH,
   jobEventTextOf,
+  cancelledByStopAt,
   jobSummaryOf,
   jobsTileOf,
   recentJobsOf,
@@ -177,5 +178,15 @@ describe('job model', () => {
       });
       expect(actionsFirstJobOf([failedWith('agent-error')])).toEqual({ kind: 'failed', reason: 'other' });
     });
+  });
+});
+
+describe('cancelledByStopAt (#1559)', () => {
+  it('is the end of a job a stop cancelled, and of no other', () => {
+    const finishedAt = '2026-12-25T11:05:00.000Z';
+    const job = jobFixture({ state: 'cancelled', finishedAt, result: { reason: 'account-stopped' } });
+    expect(cancelledByStopAt(job)).toBe(finishedAt);
+    expect(cancelledByStopAt({ ...job, result: null })).toBeNull();
+    expect(cancelledByStopAt({ ...job, state: 'failed' })).toBeNull();
   });
 });

@@ -4,6 +4,7 @@ import { IDLE_POLL_MS, LIVE_POLL_MS, pollWhileVisible } from '@console/shared/ut
 import {
   CHAT_ACTIONS_PAGE_MAX,
   CHAT_PAGE_DEFAULT,
+  type AttachmentDto,
   isChatRunKind,
   type ChatActionDto,
   type ChatActionViewState,
@@ -44,6 +45,8 @@ export interface PendingSend {
   readonly body: string;
   /** The proposal card this send answers (ADR 0011 d.9); a Retry sends it again with the same card. */
   readonly confirms?: string;
+  /** The files it carries (#1555), in their order: shown on its row, and sent again by a Retry. */
+  readonly files: readonly AttachmentDto[];
   readonly state: 'sending' | 'failed';
   readonly failure: ChatFailure | null;
   readonly startedAt: string;
@@ -109,6 +112,11 @@ export class ChatStore {
   /** The PM's turn as last read; `null` until the first status answered. */
   readonly wake = signal<ChatStatusDto | null>(null);
   readonly wakeFailure = signal<ChatFailure | null>(null);
+  /**
+   * Where `wakeFailure` came from (#1644): `status` — a status read that did not answer, which says nothing about the
+   * PM's turn; `wake` — the wake itself (Retry, or the wake of a stale status) was refused. `null` with no failure.
+   */
+  readonly wakeFailureFrom = signal<'status' | 'wake' | null>(null);
   readonly isWaking = signal(false);
   /** A send the Worker refused with 403: a member reads the chat and never writes it, so the composer goes. */
   readonly writeRefused = signal(false);
@@ -235,9 +243,11 @@ export class ChatStore {
     }
     if (!read.ok) {
       this.wakeFailure.set(read.failure);
+      this.wakeFailureFrom.set('status');
       return;
     }
     this.wakeFailure.set(null);
+    this.wakeFailureFrom.set(null);
     this.wake.set(read.value);
     await this.firstLoad;
     if (ticket !== this.ticket) {
@@ -261,9 +271,15 @@ export class ChatStore {
    * The message shows as "sending" at once and as the Worker's row on 201/200; a failed send stays as "not sent"
    * with the failure. Answers the result so the composer clears its draft only on success. With `confirms` the send
    * answers that card: a refusal that stored nothing and would be refused again leaves no "not sent" row (the text
-   * stays in the composer) and brings the card up to date.
+   * stays in the composer) and brings the card up to date. A refusal over `files` leaves no row either: the files have
+   * to be uploaded again, which is the composer's.
    */
-  async send(body: string, clientKey: string, confirms?: string): Promise<ChatResult<ChatSendDto>> {
+  async send(
+    body: string,
+    clientKey: string,
+    confirms?: string,
+    files: readonly AttachmentDto[] = [],
+  ): Promise<ChatResult<ChatSendDto>> {
     const slug = this.slug();
     if (slug === null) {
       return { ok: false, failure: { kind: 'error', slug: null, field: null, retryAfterSeconds: null } };
@@ -271,9 +287,15 @@ export class ChatStore {
     const ticket = this.ticket;
     // A retried send keeps its first place among the pending ones, so a failure never reorders them.
     const startedAt = this.pendingByKey().get(clientKey)?.startedAt ?? new Date().toISOString();
-    const send = { clientKey, body, startedAt, ...(confirms === undefined ? {} : { confirms }) };
+    const send = { clientKey, body, files, startedAt, ...(confirms === undefined ? {} : { confirms }) };
     this.setPending({ ...send, state: 'sending', failure: null });
-    const result = await this.api.send(slug, body, clientKey, confirms);
+    const result = await this.api.send(
+      slug,
+      body,
+      clientKey,
+      confirms,
+      files.map((file) => file.id),
+    );
     if (ticket !== this.ticket) {
       return result;
     }
@@ -281,9 +303,12 @@ export class ChatStore {
       if (result.failure.kind === 'forbidden') {
         this.writeRefused.set(true);
       }
+      if (result.failure.kind === 'files-refused') {
+        this.refuse(clientKey, result.failure);
+        return result;
+      }
       if (confirms !== undefined && endsChatConfirmation(result.failure)) {
-        this.refusedByKey.update((held) => new Map(held).set(clientKey, result.failure));
-        this.dropPending(clientKey);
+        this.refuse(clientKey, result.failure);
         await this.afterCardRefusal(slug, ticket, confirms, result.failure);
         return result;
       }
@@ -310,6 +335,26 @@ export class ChatStore {
     return result;
   }
 
+  /** The send is over without a stored row; the composer that made it finds out why through `takeRefusal`. */
+  private refuse(clientKey: string, failure: ChatFailure): void {
+    this.refusedByKey.update((held) => new Map(held).set(clientKey, failure));
+    this.dropPending(clientKey);
+  }
+
+  /** The owner deleted file `id` of `messageId`: `change` gives the file as it is now, without another read. */
+  updateFile(messageId: string, id: string, change: <T extends AttachmentDto>(file: T) => T): void {
+    this.messages.update((held) =>
+      held.map((message) =>
+        message.id === messageId && message.attachments !== undefined
+          ? {
+              ...message,
+              attachments: message.attachments.map((file) => (file.id === id ? change(file) : file)),
+            }
+          : message,
+      ),
+    );
+  }
+
   /** Why the owner's command word in `messageId` ran nothing, while this screen holds the thread. */
   commandRefusalOf(messageId: string): ChatCommandRefusedDto | null {
     return this.commandRefusals().get(messageId) ?? null;
@@ -327,13 +372,13 @@ export class ChatStore {
     return failure;
   }
 
-  /** Resends a failed send with its own key, text and card, so the Worker stores one row however often this is tapped. */
+  /** Resends a failed send with its own key, text, card and files, so the Worker stores one row however often this is tapped. */
   async retry(clientKey: string): Promise<void> {
     const pending = this.pendingByKey().get(clientKey);
     if (pending === undefined || pending.state === 'sending') {
       return;
     }
-    await this.send(pending.body, clientKey, pending.confirms);
+    await this.send(pending.body, clientKey, pending.confirms, pending.files);
   }
 
   /**
@@ -379,8 +424,10 @@ export class ChatStore {
       if (read.ok) {
         this.wake.set(read.value);
         this.wakeFailure.set(null);
+        this.wakeFailureFrom.set(null);
       } else {
         this.wakeFailure.set(read.failure);
+        this.wakeFailureFrom.set('wake');
       }
     } finally {
       if (ticket === this.ticket) {
@@ -400,6 +447,7 @@ export class ChatStore {
     this.olderStatus.set('idle');
     this.wake.set(null);
     this.wakeFailure.set(null);
+    this.wakeFailureFrom.set(null);
     this.isWaking.set(false);
     this.writeRefused.set(false);
     this.pendingByKey.set(new Map());

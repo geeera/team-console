@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import type { ClaimResponse, JobListDto, OrchestrationDto } from '@shared/contracts';
+import { asMemberOnly } from './support/account-stop';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { asRunner, claimStatus, enrolRunner } from './support/runner';
@@ -10,8 +11,8 @@ import { rewriteJson } from './support/route-body';
  * The team's Start and Stop beside Run now (#1042, ADR 0010) on the real local stack: the owner presses Start, the
  * Worker's `POST …/orchestration/start` takes the run lock and queues a real `orchestrate` step, which «Team jobs»
  * shows; a runner (its own Ed25519 key) claims it; Stop asks first, then hard-cancels it and the card ends
- * `cancelled`. A member's view needs a second identity, so that case alone stubs the jobs answer, as Run now's
- * member case does. Runs at 390 px (iphone) and 1440 px (desktop), light and dark.
+ * `cancelled`. A member's view needs a second identity, so that case alone stubs the jobs and accounts
+ * answers. Runs at 390 px (iphone) and 1440 px (desktop), light and dark.
  */
 
 const SLUG = 'team-console';
@@ -169,21 +170,33 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expectAccessible(page, `Board, no runner, Start held back (${colorScheme})`);
     });
 
-    test('a member sees neither Start nor Stop', async ({ page, stack }) => {
+    test('a member sees neither Start nor Stop, nor "Stop everything"', async ({ page, stack }, testInfo) => {
       await seed(stack, ['geeera/team-console']);
+      await asMemberOnly(page);
       await routeJobs(page, (list) => ({
         jobs: list.jobs,
         nextCursor: list.nextCursor,
         runnerAvailability: 'ready',
         canRunNow: false,
       }));
+      // The control appears only once this has answered: before it, "no button" would prove nothing.
+      const accounts = page.waitForResponse(
+        (answer) => new URL(answer.url()).pathname === '/api/v1/accounts',
+      );
       await page.goto(BOARD);
+      await accounts;
       const runs = page.getByTestId('runs');
       await expect(runs.getByTestId('jobs-member-line')).toHaveText(ru('jobs.member.line'));
       await expect(runs.getByTestId('orchestration')).toHaveCount(0);
       await expect(page.getByRole('button', { name: ru('orchestration.start') })).toHaveCount(0);
-      await expect(page.getByRole('button', { name: ru('orchestration.stop') })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: ru('orchestration.stop'), exact: true })).toHaveCount(0);
       await expectAccessible(page, `Board, member, no team controls (${colorScheme})`);
+      // The account's own stop (#1559) is in the sidebar, on the phone in the menu.
+      if (testInfo.project.name !== 'desktop') {
+        await page.getByRole('button', { name: ru('shell.openSwitcher') }).click();
+        await expect(page.getByRole('dialog')).toBeVisible();
+      }
+      await expect(page.getByRole('button', { name: ru('stop.entry.stop') })).toHaveCount(0);
     });
   });
 }

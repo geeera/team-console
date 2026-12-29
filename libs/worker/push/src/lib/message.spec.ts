@@ -12,6 +12,7 @@ import {
   forEnvironment,
   linkNotification,
   accountStopNotification,
+  repositoryRefusedNotification,
   noticeDigestNotification,
   questionNotification,
   questionPushUrl,
@@ -314,6 +315,18 @@ describe('accountStopNotification (#1559)', () => {
       });
     },
   );
+});
+
+describe('repositoryRefusedNotification (#1612)', () => {
+  it('names the project and nothing else', () => {
+    expect(
+      repositoryRefusedNotification({ language: 'ru', projectName: 'Storify' }).notification,
+    ).toMatchObject({
+      title: 'Раннер не принял репозиторий проекта',
+      body: 'Проект «Storify»: подробности в консоли.',
+      tag: 'account-notice',
+    });
+  });
 });
 
 describe('noticeDigestNotification (#793, decision 6a)', () => {

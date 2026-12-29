@@ -66,9 +66,26 @@
     "composer": {
       "label": "Mensagem",
       "placeholder": "Mensagem para o PM de {{name}}",
-      "send": "Enviar"
+      "send": "Enviar",
+      "filesNote": "Com arquivos, esta é uma mensagem comum para o PM: não confirma nada nem é um comando. Para confirmar uma ação ou dar um comando, envie o texto sem arquivos."
     },
-    "typing": "O PM está digitando",
+    "turn": {
+      "queued": "Na fila: o runner pega a mensagem assim que estiver livre.",
+      "working": "O PM está lendo o projeto e escrevendo uma resposta",
+      "seconds": "{{s}} s",
+      "minutes": "{{m}} min {{s}} s",
+      "atLeast": "pelo menos {{time}}"
+    },
+    "live": {
+      "sending": "Enviando sua mensagem.",
+      "queued": "Sua mensagem foi enviada e espera na fila.",
+      "waiting": "A resposta está atrasada. O motivo está abaixo da última mensagem.",
+      "working": "O PM começou a trabalhar em uma resposta.",
+      "failed": "O PM não respondeu. O motivo e o botão “Tentar de novo” estão abaixo da última mensagem.",
+      "answered": "O PM respondeu.",
+      "newReply": "O PM respondeu. O botão “Nova resposta”, embaixo, leva você até ela."
+    },
+    "newReply": "Nova resposta",
     "paused": "{{name}} está em pausa. A equipe não está trabalhando; suas mensagens ficam na espera.",
     "pausedLead": "{{name}} está em pausa.",
     "pausedStreak": "A equipe parou sozinha depois de {{n}} execuções com falha seguidas.",
@@ -241,6 +258,16 @@
         "budget-stop": "O orçamento mensal parou a equipe. Só o console pode tirar essa pausa — no Quadro ou em Pendências.",
         "pause-changed": "A pausa já não é a que você viu ao escrever, então nada foi suspenso. Veja por que a equipe está em pausa e escreva “продолжай” de novo.",
         "account-stopped": "Todo o trabalho da conta está parado. Só o console pode retomá-lo; depois inicie a equipe."
+      },
+      "withFiles": {
+        "run": {
+          "start": "Esta mensagem não iniciou a equipe: ela tem um arquivo. Inicie-a com “Iniciar a equipe” no Quadro.",
+          "stop": "Esta mensagem não parou a equipe: ela tem um arquivo. Envie só a palavra."
+        },
+        "team": {
+          "pause": "Esta mensagem não pausou a equipe: ela tem um arquivo. Envie só a palavra.",
+          "resume": "Esta mensagem não retirou a pausa: ela tem um arquivo. Envie só a palavra."
+        }
       }
     },
     "pluginUpdate": "Por enquanto o PM só pode responder: o plugin da equipe neste projeto está desatualizado, então o console não deixa o PM mudar nada pelo chat. Atualize o plugin da equipe para recuperar as ações do chat.",
@@ -258,6 +285,10 @@
         "failed": "Não foi possível saber o que está em andamento."
       },
       "offline": "Sem conexão. Mostrando o que carregou antes."
+    },
+    "stopped": {
+      "note": "O trabalho está parado. O PM responde depois de retomar; sua mensagem fica guardada.",
+      "answer": "Resposta depois de retomar"
     }
   },
   "notFound": {
@@ -327,6 +358,12 @@
       },
       "resumed": {
         "title": "O trabalho foi retomado"
+      },
+      "repository-changed": {
+        "title": "Um runner recusou o repositório de um projeto"
+      },
+      "repository-owner-changed": {
+        "title": "Um runner recusou o repositório de um projeto"
       }
     },
     "body": "O projeto “{{project}}” agora é atendido por runners com acesso a todos os projetos da conta: {{n}}. Eles rodam com o login do proprietário do runner. Se você não esperava isso, revise os runners.",
@@ -337,6 +374,12 @@
     "accountStop": {
       "stopped": "Os jobs em andamento foram cancelados e nenhum novo começa até um proprietário da conta retomar o trabalho. Se você não esperava isso, veja na página de parada quem fez isso e quando.",
       "resumed": "Os jobs voltaram a ser iniciados. Os cancelados pela parada não voltaram para a fila. Se você não esperava isso, veja na página de parada quem fez isso e quando."
+    },
+    "repositoryRefused": {
+      "command": "Comando para {{os}}",
+      "copyAria": "Copiar o comando para {{os}}",
+      "repository-changed": "O projeto “{{project}}” agora aponta para um repositório diferente do que o computador do runner aceitou. As tarefas do projeto não iniciam lá. Se você não esperava isso, verifique quem alterou o projeto. Se estiver certo, aceite o repositório no computador.",
+      "repository-owner-changed": "O repositório do projeto “{{project}}” pertence a um proprietário do GitHub que o computador do runner ainda não aceitou. As tarefas do projeto não iniciam lá. Se você não esperava isso, verifique quem alterou o projeto. Se estiver certo, aceite o repositório no computador."
     },
     "openRunners": "Abrir runners",
     "openStop": "Abrir a página de parada",
@@ -3506,7 +3549,9 @@
       "events": "Eventos do job",
       "noEvents": "O runner ainda não enviou eventos.",
       "eventsFailed": "Não foi possível atualizar os eventos — mostrando os últimos recebidos.",
-      "checkActionsSetup": "Verificar a configuração do GitHub Actions"
+      "checkActionsSetup": "Verificar a configuração do GitHub Actions",
+      "stopped": "Cancelado: trabalho parado, {{day}}, {{time}}",
+      "costUnknown": "desconhecido"
     },
     "view": {
       "title": "Jobs da equipe",
@@ -3622,7 +3667,8 @@
         "other": "Aguardando uma vaga em {{runner}}: até {{n}} por vez"
       },
       "slot": "Aguardando uma vaga livre",
-      "more": "Detalhes"
+      "more": "Detalhes",
+      "accountStopped": "Aguardando: o trabalho está parado"
     }
   },
   "orchestration": {
@@ -4841,7 +4887,8 @@
       "fri": "sexta-feira",
       "sat": "sábado",
       "sun": "domingo"
-    }
+    },
+    "stopped": "Enquanto o trabalho está parado, as execuções agendadas são puladas."
   },
   "teamGraph": {
     "title": "Equipe",
@@ -6043,6 +6090,7 @@
     "unnamed": "Arquivo",
     "list": "Arquivos anexados",
     "count": "Arquivos anexados: {{n}}",
+    "inStrip": "Arquivos: {{n}}",
     "sendWaiting": "Enviaremos após o carregamento",
     "blocked": "Um dos arquivos não foi carregado. Tente novamente ou remova-o",
     "onlyFiles": "Arquivos anexados",
@@ -6127,7 +6175,7 @@
       "stop": "Parar tudo",
       "stopped": "O trabalho está parado",
       "chip": "Parado",
-      "stoppedAria": "O trabalho está parado desde {{time}}. Abrir detalhes"
+      "stoppedAria": "Trabalho parado {{when}}. Abrir detalhes"
     },
     "when": {
       "today": "hoje às {{time}}",
@@ -6159,7 +6207,8 @@
         "notStopped": "O trabalho não foi parado: o console não aceitou a solicitação. Tente de novo, é seguro.",
         "unknown": "Não sabemos se o trabalho parou: a conexão caiu. Pressione de novo. Se o trabalho já estiver parado, nada muda.",
         "forbidden": "Só o proprietário da conta pode parar todo o trabalho. Nada mudou.",
-        "session": "Sua sessão expirou. Entre de novo e repita."
+        "session": "Sua sessão expirou. Entre de novo e repita.",
+        "off": "A parada de todo o trabalho está desativada neste console por enquanto. Nada foi parado."
       }
     },
     "resume": {
@@ -6238,6 +6287,7 @@
       "nothingRan": "Nada estava em andamento, então nada foi cancelado. Nenhum job novo começa até você retomar.",
       "more": "Mostrando {{shown}} de {{n}} jobs cancelados.",
       "accountFailed": "Não foi possível parar o trabalho nesta conta. Tente de novo, é seguro.",
+      "accountUnknown": "Não sabemos se o trabalho desta conta parou. Tente de novo, é seguro.",
       "stale": "Não foi possível atualizar. Mostrando o estado de {{time}}.",
       "offline": "Sem conexão. Mostrando o estado de {{time}}.",
       "error": "Não foi possível ler o estado da parada",
@@ -6254,7 +6304,8 @@
     "news": {
       "ended": "{{runners}}: jobs encerrados: {{n}}.",
       "waiting": "Ainda aguardando: {{n}}.",
-      "all": "Todos os computadores responderam."
+      "all": "Todos os computadores responderam.",
+      "actions": "Ainda pode haver jobs em andamento no GitHub Actions: {{n}}."
     },
     "section": {
       "waiting": "Aguardando resposta",
@@ -6312,6 +6363,18 @@
       "offline": "Sem conexão: você pode retomar quando a conexão voltar.",
       "open": "Retomar o trabalho…",
       "openNamed": "Retomar o trabalho na conta “{{account}}”…"
+    },
+    "off": {
+      "owner": "O trabalho está parado. Retome-o primeiro.",
+      "member": "O proprietário parou o trabalho nesta conta.",
+      "run": "O trabalho da conta está parado. A etapa atual foi cancelada; a execução continua depois de retomar."
+    },
+    "banner": {
+      "lead": "Trabalho parado {{when}}.",
+      "leadNamed": "{{name}}: trabalho parado {{when}}.",
+      "rest": "Novos jobs não começam e os agendamentos pulam suas execuções.",
+      "more": "Detalhes",
+      "member": "O proprietário da conta parou todo o trabalho {{when}}. Novas tarefas não começam. Seus jobs em andamento foram cancelados."
     }
   }
 }
