@@ -74,8 +74,6 @@ describe.each(developerDirs)('the system git with $name', { timeout: 60_000 }, (
       const clone = join(fixture.root, 'clone');
       await cloneForJob(mirror, clone, fixture.repo, envs);
       expect(systemGit(['-C', clone, 'log', '-1', '--format=%s']).trim()).toBe('init');
-      const diffClone = join(fixture.root, 'diff-clone');
-      await cloneForJob(mirror, diffClone, fixture.repo, envs, 'diff');
       await expect(vendorPlugin(fixture.home, mirror, envs.job)).resolves.toContain(
         join(fixture.home, 'plugin'),
       );
