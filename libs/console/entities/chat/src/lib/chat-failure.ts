@@ -15,6 +15,9 @@ import { httpFailureOf, kindBySlug, type HttpFailureTable } from '@console/share
  *   `action-conflict` — 409 `chat-action-conflict`: another write changed the item at once, a retry may pass;
  *   `action-not-found` — 404 `chat-action-not-found`; `confirm-word` — 422 `chat-confirm-word`: the text with the
  *   card is not a confirmation word alone;
+ * - `files-refused` — 404 `attachment-not-found` or 409 `attachment-not-linkable`: a file of the message is gone or
+ *   already sent, nothing was stored, and the file has to be uploaded again (#1555); `files-off` — 503
+ *   `attachments-off`: the environment takes no files;
  * - `offline` — no answer; `timeout` — none in `CHAT_CALL_TIMEOUT_MS`;
  * - `session-expired` — Access wants a new login (the app root takes over); `error` — anything else.
  */
@@ -33,6 +36,8 @@ export type ChatFailureKind =
   | 'action-conflict'
   | 'action-not-found'
   | 'confirm-word'
+  | 'files-refused'
+  | 'files-off'
   | 'offline'
   | 'timeout'
   | 'session-expired'
@@ -69,6 +74,9 @@ const CHAT_FAILURES: HttpFailureTable<ChatFailureKind> = {
     'chat-action-conflict': 'action-conflict',
     'chat-action-not-found': 'action-not-found',
     'chat-confirm-word': 'confirm-word',
+    'attachment-not-found': 'files-refused',
+    'attachment-not-linkable': 'files-refused',
+    'attachments-off': 'files-off',
   },
   byStatus: {
     403: 'forbidden',
@@ -116,6 +124,8 @@ const FAILURE_KEYS: Readonly<Record<ChatFailureKind, string>> = {
   'action-conflict': 'chat.actionErr.conflict',
   'action-not-found': 'chat.actionErr.notFound',
   'confirm-word': 'chat.actionErr.confirmWord',
+  'files-refused': 'attachments.blocked',
+  'files-off': 'attachments.err.off',
   offline: 'commands.error.offline',
   timeout: 'jobs.err.timeout',
   'session-expired': 'jobs.err.sessionExpired',

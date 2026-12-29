@@ -134,7 +134,6 @@ describe('what a job reads is in its own folder (#1554)', { timeout: 30_000 }, (
       upstream: fixture.repo,
       sandbox: { root, clone: join(root, 'clone') },
       envs: { ...envs, jobGit },
-      context: 'full',
       open: async () => {
         atOpening = (await readdir(root)).sort();
       },

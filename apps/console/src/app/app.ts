@@ -10,6 +10,7 @@ import {
 import { Meta } from '@angular/platform-browser';
 import { DeploymentStore } from '@console/entities/app-info';
 import { AccessSession } from '@console/shared/api';
+import { PersistedStateStore } from '@console/shared/persisted-state';
 import { OpenSheets } from '@console/shared/ui';
 import { AppShell, syncDocumentTitle } from '@console/widgets/app-shell';
 import { appNameOf } from '@shared/contracts';
@@ -52,12 +53,17 @@ export class App {
     const meta = inject(Meta);
     // Not `Sheet`: that would put the sheet frame and the CDK dialog into the initial bundle (#337).
     const sheets = inject(OpenSheets);
+    const persisted = inject(PersistedStateStore);
     void deployment.ensureLoaded();
     // Sheets live in the overlay container, not in the shell the swap removes: one left open would sit over the
     // sign-in, modal and focus-trapped, still showing the failure of the call Access redirected (#367).
     effect(() => {
       if (this.session.expired()) {
-        untracked(() => sheets.closeAll());
+        untracked(() => {
+          sheets.closeAll();
+          // The next sign-in may be another person's.
+          persisted.forgetReader();
+        });
       }
     });
     // index.html is one static file for every environment (ngsw hashes it), so the window title and the name iOS

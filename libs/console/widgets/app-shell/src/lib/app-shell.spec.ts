@@ -25,7 +25,7 @@ import {
 } from '@console/shared/persisted-state';
 import type { AccountMembershipListDto, AccountNoticeDto, AccountNoticeListDto } from '@shared/contracts';
 import { of } from 'rxjs';
-import { AppShell } from './app-shell';
+import { AppShell, ROW_LEAVE_MS } from './app-shell';
 import { shellAreaOf } from './shell-location';
 
 // jsdom does no layout: the document's scroll position is faked below instead of by tall content.
@@ -289,6 +289,21 @@ describe('AppShell', () => {
     it('shows no row while the console does not offer it, nor to a member', async () => {
       await setup(true, undefined, 403, { accounts: accounts(null, false) });
       expect(row()).toBeNull();
+      expect(root().querySelector('.shell__stop')).toBeNull();
+    });
+
+    it('its place is kept only where this device saw the row last, and goes once it is not offered (#1689)', async () => {
+      const seen = JSON.stringify({ ...emptyPersistedState(), showsStop: true });
+      await setup(true, seen, 403, { accounts: accounts(null, false) });
+      expect(state.showsStop()).toBe(false);
+      expect(root().querySelector('.shell__stop')).toBeNull();
+    });
+
+    it('is remembered on the device once shown, so the next visit keeps its place from the start (#1689)', async () => {
+      await setup(true, undefined, 403, { accounts: accounts(null) });
+      expect(row()).not.toBeNull();
+      expect(root().querySelector('.shell__stop--place')).toBeNull();
+      expect(state.showsStop()).toBe(true);
     });
 
     it('wide: the last row opens the confirmation', async () => {
@@ -509,6 +524,25 @@ describe('AppShell', () => {
     }
   });
 
+  it('keeps no place for the chat, which decides itself where it opens (#1643, #1555)', async () => {
+    await setup(true);
+    state.setScroll('a', 'chat', 426);
+    const page = document.scrollingElement ?? document.documentElement;
+    Object.defineProperty(page, 'scrollTop', { value: 0, writable: true, configurable: true });
+    try {
+      await router.navigateByUrl('/p/a/chat');
+      await fixture.whenStable();
+      expect(page.scrollTop).toBe(0);
+
+      page.scrollTop = 90;
+      window.dispatchEvent(new Event('scroll'));
+      await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+      expect(state.scrollOf('a', 'chat')).toBe(426);
+    } finally {
+      delete (page as { scrollTop?: number }).scrollTop;
+    }
+  });
+
   it('does not record the position a sheet pins the page at', async () => {
     await setup(true);
     await router.navigateByUrl('/p/a/questions');
@@ -531,5 +565,124 @@ describe('AppShell', () => {
       page.removeAttribute('data-tc-scroll-lock');
       delete (page as { scrollTop?: number }).scrollTop;
     }
+  });
+
+  // #1689: a row that arrived later pushed the links below it out from under a press.
+  describe('the places of the owner’s rows', () => {
+    const places = () => root().querySelectorAll('nav .shell__place').length;
+    const turn = async () => {
+      await new Promise((resolve) => setTimeout(resolve));
+      await fixture.whenStable();
+    };
+
+    it('are kept until the read answers, then taken by the rows', async () => {
+      const read = await setup(true, undefined, 403, { holdNotices: true });
+      expect(places()).toBe(2);
+      read.flush({ notices: [], unreadCount: 0 });
+      await turn();
+      expect(places()).toBe(0);
+      expect(root().querySelector('[data-testid="sidebar-limits"]')).not.toBeNull();
+      expect(state.ownsAccount()).toBe(true);
+    });
+
+    /** As a real pointer: the sidebar hears that it came in, and what it is over. */
+    const pointAt = (selector: string) => {
+      root().querySelector('nav')?.dispatchEvent(new Event('pointerenter'));
+      root()
+        .querySelector(selector)
+        ?.dispatchEvent(new Event('pointerover', { bubbles: true }));
+    };
+    const pointAway = () => root().querySelector('nav')?.dispatchEvent(new Event('pointerleave'));
+    const ROW = 'nav a[href="/decisions"] .tc-list-row__title';
+
+    it('close at once for someone who owns no account', async () => {
+      const read = await setup(true, undefined, 403, { holdNotices: true });
+      expect(places()).toBe(2);
+      read.flush(null, { status: 403, statusText: 'Forbidden' });
+      await turn();
+      expect(state.ownsAccount()).toBe(false);
+      expect(places()).toBe(0);
+    });
+
+    it('stay while the pointer is on a row, and close shortly after it leaves', async () => {
+      const read = await setup(true, undefined, 403, { holdNotices: true });
+      pointAt(ROW);
+      read.flush(null, { status: 403, statusText: 'Forbidden' });
+      await turn();
+      expect(places()).toBe(2);
+      pointAway();
+      await turn();
+      // A finger's tap becomes a click only after the finger is gone.
+      expect(places()).toBe(2);
+      await vi.waitFor(() => expect(places()).toBe(0));
+    });
+
+    it('close at once while the pointer rests on no row: there is no press to protect', async () => {
+      const read = await setup(true, undefined, 403, { holdNotices: true });
+      pointAt('nav');
+      read.flush(null, { status: 403, statusText: 'Forbidden' });
+      await turn();
+      expect(places()).toBe(0);
+    });
+
+    it('close shortly after the pointer moves from a row to an empty part of the sidebar', async () => {
+      const read = await setup(true, undefined, 403, { holdNotices: true });
+      pointAt(ROW);
+      read.flush(null, { status: 403, statusText: 'Forbidden' });
+      await turn();
+      pointAt('nav .shell__place');
+      await turn();
+      expect(places()).toBe(2);
+      await vi.waitFor(() => expect(places()).toBe(0));
+    });
+
+    it('stay while the pointer goes from one row to the next', async () => {
+      const read = await setup(true, undefined, 403, { holdNotices: true });
+      pointAt(ROW);
+      read.flush(null, { status: 403, statusText: 'Forbidden' });
+      await turn();
+      pointAt('nav');
+      pointAt('nav a[href="/overview"]');
+      await new Promise((resolve) => setTimeout(resolve, ROW_LEAVE_MS + 100));
+      await fixture.whenStable();
+      expect(places()).toBe(2);
+    });
+
+    it('phone: the menu decides at opening, so its rows never close up under a finger', async () => {
+      const sheetPlaces = () => document.querySelectorAll('.sheet__place').length;
+      const open = async () => {
+        root().querySelector<HTMLButtonElement>('[aria-haspopup="dialog"]')?.click();
+        await vi.waitFor(() =>
+          expect(document.querySelector('[data-testid="sheet-decisions"]')).not.toBeNull(),
+        );
+      };
+      const read = await setup(false, undefined, 403, { holdNotices: true });
+      await open();
+      expect(sheetPlaces()).toBe(2);
+      read.flush(null, { status: 403, statusText: 'Forbidden' });
+      await turn();
+      expect(sheetPlaces()).toBe(2);
+      document
+        .querySelector<HTMLElement>('[role="dialog"]')
+        ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
+      await vi.waitFor(() => expect(document.querySelector('[data-testid="sheet-decisions"]')).toBeNull());
+      await open();
+      expect(sheetPlaces()).toBe(0);
+    });
+
+    it('are not there at all for someone the device knows to own no account', async () => {
+      await setup(true, JSON.stringify({ ...emptyPersistedState(), ownsAccount: false }), 403, {
+        holdNotices: true,
+      });
+      expect(places()).toBe(0);
+    });
+
+    it('stay when the read failed: that says nothing about ownership', async () => {
+      await setup(true, undefined, 503);
+      await router.navigateByUrl('/decisions');
+      await fixture.whenStable();
+      expect(places()).toBe(2);
+      expect(state.ownsAccount()).toBeUndefined();
+    });
   });
 });

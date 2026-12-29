@@ -57,12 +57,21 @@ interface LoadedNotices {
   readonly badgeTextOf: (count: number, format: (n: number) => string) => string;
 }
 
+/**
+ * Screens that decide themselves where they open, so no place is kept for them: the chat opens at its end or at the
+ * first line of a long reply (#1643), and a place put back after that would hide the newest message (#1555).
+ */
+const SELF_PLACED_SCREENS: ReadonlySet<string> = new Set(['chat']);
+
 /** The shell's row of «Остановить всё» (#1559): the control, or since when the work is stopped. */
 export interface ShellStop {
   readonly entry: Exclude<AccountStopEntry, null>;
   /** «сегодня в 14:05»; empty while nothing is stopped. */
   readonly when: string;
 }
+
+/** A finger leaves the row just before its tap becomes a click: the rows hold still until that click has landed. */
+export const ROW_LEAVE_MS = 300;
 
 /**
  * The frame around every screen: the Paper Desk sidebar on wide screens (pinned beside the page), a sticky top bar
@@ -129,6 +138,16 @@ export class AppShell {
   protected readonly showsNotices = computed(() => this.notices()?.store.status() === 'ready');
   /** «Лимиты» are the account owner's too (#1326): the same owner signal, at no extra request. */
   protected readonly showsLimits = this.showsNotices;
+  /**
+   * #1689: the place of the owner's rows is kept until their read has answered, so their arrival moves no link out
+   * from under a press. Someone who turns out to own no account loses the empty places at once, or when the pointer
+   * leaves the sidebar's rows if it is on one, and has none from the start on the next visit.
+   */
+  protected readonly keepsOwnerPlaces = signal(this.state.ownsAccount() !== false);
+  /** The same for the stop row (#1559), where this device saw it last: while it is not offered, nothing is kept. */
+  protected readonly keepsStopPlace = signal(this.state.showsStop());
+  private readonly isPointerOnRow = signal(false);
+  private rowLeaveTimer: ReturnType<typeof setTimeout> | null = null;
   protected readonly noticeCount = computed(() => this.notices()?.store.badgeCount() ?? 0);
   protected readonly noticeBadgeText = computed(() => {
     const loaded = this.notices();
@@ -218,6 +237,33 @@ export class AppShell {
         return store.start();
       };
     });
+    effect(() => {
+      const status = this.notices()?.store.status();
+      if (status === 'ready' || status === 'forbidden') {
+        this.state.setOwnsAccount(status === 'ready');
+      }
+    });
+    effect(() => {
+      const store = this.stops()?.store;
+      if (store?.status() === 'ready') {
+        this.state.setShowsStop(store.entry() !== null);
+      }
+    });
+    // Only ever closes a place: one that opened by itself would move the rows it is there to hold.
+    effect(() => {
+      const closesOwner = this.state.ownsAccount() === false;
+      const closesStop = !this.state.showsStop();
+      if (this.hasSidebar() && this.isPointerOnRow()) {
+        return;
+      }
+      if (closesOwner) {
+        this.keepsOwnerPlaces.set(false);
+      }
+      if (closesStop) {
+        this.keepsStopPlace.set(false);
+      }
+    });
+    destroyRef.onDestroy(() => this.clearRowLeave());
     // The app icon's number is Needs you (#36): set after each refresh (on open, on return to the front, each
     // minute while visible) and cleared at 0. A push itself cannot change it in v1 (ADR 0001, "Not yet").
     effect(() => {
@@ -293,6 +339,7 @@ export class AppShell {
       const { openProjectsSheet } = await import('./projects-sheet');
       openProjectsSheet(this.injector, {
         showsLimits: this.showsLimits,
+        keepsOwnerPlaces: this.keepsOwnerPlaces(),
         notices: this.sheetNotices,
         area: this.area,
         stop: this.stop,
@@ -354,6 +401,7 @@ export class AppShell {
       // sheet is open they are the lock pinning the page.
       if (
         location !== null &&
+        !SELF_PLACED_SCREENS.has(scrollKeyOf(location.path)) &&
         this.scrollRestore?.isPending() !== true &&
         !isPageScrollLocked(this.document)
       ) {
@@ -362,13 +410,45 @@ export class AppShell {
     });
   }
 
+  /**
+   * A press always begins with the pointer on a row, a finger's too. One that rests beside the rows has nothing to
+   * press, so it must not keep the empty places open.
+   */
+  protected onSidebarPointed(event: Event): void {
+    if (event.target instanceof Element && event.target.closest('a, button') !== null) {
+      this.clearRowLeave();
+      this.isPointerOnRow.set(true);
+    } else {
+      this.onRowLeft();
+    }
+  }
+
+  protected onRowLeft(): void {
+    if (this.isPointerOnRow() && this.rowLeaveTimer === null) {
+      this.rowLeaveTimer = setTimeout(() => {
+        this.rowLeaveTimer = null;
+        this.isPointerOnRow.set(false);
+      }, ROW_LEAVE_MS);
+    }
+  }
+
+  private clearRowLeave(): void {
+    if (this.rowLeaveTimer !== null) {
+      clearTimeout(this.rowLeaveTimer);
+      this.rowLeaveTimer = null;
+    }
+  }
+
   private onNavigated(url: string): void {
+    this.keepsOwnerPlaces.set(this.state.ownsAccount() !== false);
+    this.keepsStopPlace.set(this.state.showsStop());
     const location = spaceLocationOf(url);
     let top = 0;
     if (location !== null && this.projects.isActive(location.slug)) {
       this.state.setActiveSlug(location.slug);
       this.state.setLastPath(location.slug, location.path);
-      top = this.state.scrollOf(location.slug, scrollKeyOf(location.path));
+      const screen = scrollKeyOf(location.path);
+      top = SELF_PLACED_SCREENS.has(screen) ? 0 : this.state.scrollOf(location.slug, screen);
     }
     this.scrollRestore?.cancel();
     // A screen opened with a fragment (a tapped notification's `#n`, #36) brings its own target into view;

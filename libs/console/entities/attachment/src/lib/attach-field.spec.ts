@@ -127,6 +127,31 @@ describe('AttachField', () => {
     },
   );
 
+  it('scrolls its own list to the file just added, and back to one that is refused', async () => {
+    const { all, one, pick, api } = await setup();
+    // A phone's strip: 300 px wide, a row every 250 px.
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const row = all('attach-row').indexOf(this);
+      const left = row < 0 ? 0 : row * 250 - (this.parentElement?.scrollLeft ?? 0);
+      return new DOMRect(left, 0, row < 0 ? 300 : 240, 40);
+    });
+    try {
+      let refuse = (): void => undefined;
+      const refused = new Promise<void>((resolve) => (refuse = resolve));
+      api.complete.mockImplementationOnce(async () => {
+        await refused;
+        return { ok: false, failure: attachmentFailureOfKind('error') };
+      });
+      await pick(textFile('a.txt'), textFile('b.txt'), textFile('c.txt'));
+      expect(one('attach-rows')?.scrollLeft).toBe(440);
+      refuse();
+      await vi.waitFor(() => expect(all('attach-row')[0]?.dataset['state']).toBe('failed'));
+      await vi.waitFor(() => expect(one('attach-rows')?.scrollLeft).toBe(0));
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
   it('keeps files in sight, refused, after a move to a project that takes none, and sends them once moved back', async () => {
     const { host, one, all, pick, settle } = await setup();
     await pick(textFile('a.txt'));

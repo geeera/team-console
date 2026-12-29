@@ -2,13 +2,11 @@ import { spawn } from 'node:child_process';
 import { constants } from 'node:fs';
 import { chmod, cp, lstat, mkdir, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import type { Sandbox } from '../backends/backend';
-import type { CloneContext } from '../claude/job-team-config';
 import { ensurePrivateDir, pathExists } from '../config/private-files';
 import { KeyedLock } from '../host/keyed-lock';
 import { LaunchRefusal } from '../jobs/refusal';
-import { assertCleanGitConfig, MIRROR_REFSPEC, PARTIAL_CLONE_FILTER } from './git-config';
+import { assertCleanGitConfig, MIRROR_REFSPEC } from './git-config';
 import { GitError, runGit, type GitRunner } from './git';
 
 /**
@@ -131,38 +129,20 @@ export async function syncMirror(home: string, slug: string, url: string, envs: 
   return mirror;
 }
 
-/** POSIX single quotes: git runs `--upload-pack` through `sh -c`. */
-const shellQuoted = (text: string): string => `'${text.replaceAll("'", `'\\''`)}'`;
-
 /**
- * The clone's argv after `git`. `full` copies the mirror as a local clone. `diff` (`cost.reviewer_context: diff`, a
- * `reviewer` job only, ADR 0009 d.5 and T11) is blob-less and one commit deep on every branch: the reviewer reads the
- * diff and the criteria through the console and never walks the tree. Filters and depth need the transport, so that
- * clone goes over `file://` with an upload-pack that allows the filter; the mirror's own config is never touched, and
- * the `-c` pair also serves the checkout's own lazy fetch of the head's blobs.
+ * The clone's argv after `git`: a local copy of the mirror with its whole history, for every job. A review reads its
+ * pull request from it, from the commit the branch left its base at (#1567).
  */
-export function cloneArgsOf(mirror: string, clone: string, context: CloneContext): string[] {
-  const safe = `safe.directory=${mirror}`;
-  if (context === 'full') {
-    return ['-c', safe, 'clone', '--no-hardlinks', '--quiet', '--template=', '--', mirror, clone];
-  }
-  const uploadPack = `git -c ${shellQuoted(safe)} -c uploadpack.allowFilter=true upload-pack`;
+export function cloneArgsOf(mirror: string, clone: string): string[] {
   return [
     '-c',
-    safe,
-    '-c',
-    `remote.origin.uploadpack=${uploadPack}`,
+    `safe.directory=${mirror}`,
     'clone',
+    '--no-hardlinks',
     '--quiet',
     '--template=',
-    `--filter=${PARTIAL_CLONE_FILTER}`,
-    '--depth',
-    '1',
-    '--no-single-branch',
-    '--upload-pack',
-    uploadPack,
     '--',
-    pathToFileURL(mirror).href,
+    mirror,
     clone,
   ];
 }
@@ -173,17 +153,16 @@ export async function cloneForJob(
   clone: string,
   upstream: string,
   envs: GitEnvs,
-  context: CloneContext = 'full',
 ): Promise<void> {
   const git = envs.jobGit ?? runGit;
   // A mirror owned by another uid (the runner, on `user`) is cloned only when named safe on the command line.
-  await git(cloneArgsOf(mirror, clone, context), envs.job);
+  await git(cloneArgsOf(mirror, clone), envs.job);
   await git(['-C', clone, 'remote', 'set-url', 'origin', upstream], envs.job);
   await assertNoHooks(join(clone, '.git', 'hooks'));
   await assertCleanGitConfig(
     join(clone, '.git'),
     envs.job,
-    { kind: 'clone', originUrl: upstream, allowedHelper: null, partial: context === 'diff' },
+    { kind: 'clone', originUrl: upstream, allowedHelper: null },
     git,
   );
 }
@@ -314,7 +293,6 @@ export interface JobCodeInput {
   readonly upstream: string;
   readonly sandbox: Pick<Sandbox, 'root' | 'clone'>;
   readonly envs: GitEnvs;
-  readonly context: CloneContext;
   /** Hands the job's folder over to the job: from here on the job's user can write in it. */
   readonly open: () => Promise<void>;
 }
@@ -331,13 +309,13 @@ export interface JobCode {
  * of the mirror, after the folder is open; the copy is gone before the job starts.
  */
 export async function prepareJobCode(input: JobCodeInput): Promise<JobCode> {
-  const { home, slug, upstream, sandbox, envs, context } = input;
+  const { home, slug, upstream, sandbox, envs } = input;
   const jobMirror = envs.jobGit === undefined ? null : join(sandbox.root, 'mirror');
   const code = await mirrorLock.run(mirrorPathOf(home, slug), async (): Promise<JobCode> => {
     const mirror = await syncMirror(home, slug, upstream, envs);
     const plugin = await vendorPluginSource(sandbox.root, mirror, envs.job, envs.dirMode);
     if (jobMirror === null) {
-      await cloneForJob(mirror, sandbox.clone, upstream, envs, context);
+      await cloneForJob(mirror, sandbox.clone, upstream, envs);
     } else {
       await copyMirror(mirror, jobMirror);
     }
@@ -345,7 +323,7 @@ export async function prepareJobCode(input: JobCodeInput): Promise<JobCode> {
   });
   await input.open();
   if (jobMirror !== null) {
-    await cloneForJob(jobMirror, sandbox.clone, upstream, envs, context);
+    await cloneForJob(jobMirror, sandbox.clone, upstream, envs);
     // Before anything of the job runs: macOS lets it hard-link a file it can read, and a sweep never finds that link,
     // since its owner is the runner.
     await removeTree(jobMirror);

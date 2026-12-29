@@ -194,6 +194,7 @@ export function actionsToCollapse(
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'tc-action-bar',
+    '[class.tc-action-bar--one-row]': 'collapse() && foldPinned()',
     '[attr.data-collapsed]': 'collapsedCount()',
   },
 })
