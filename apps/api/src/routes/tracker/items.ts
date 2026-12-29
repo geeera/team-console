@@ -33,7 +33,7 @@ import {
 } from '@worker/db';
 import { linkerOf } from '../../attachments/attachment-http';
 import { linkRaceProblem, messageAttachmentsOf } from '../../attachments/attachment-links';
-import { transitionRefusal, type ItemTransition } from '../../auth/policy';
+import { needsMergedPullRequest, transitionRefusal, type ItemTransition } from '../../auth/policy';
 import { policyActorOfContext, trackerAccess } from '../../auth/tracker-access.middleware';
 import type { ApiEnv } from '../../env';
 import type { ApiGitHub } from '../../github';
@@ -166,6 +166,12 @@ async function unknownLabels(
   return missing.length === 0
     ? null
     : invalid(c, 'item-invalid', field, 'A label is not one of the project labels; create it first');
+}
+
+/** Whether a pull request linked to the item is merged in the console's own records. */
+async function hasMergedPullRequest(db: D1Database, slug: string, itemNumber: number): Promise<boolean> {
+  const linked = await new ItemEventsRepo(db).linkedPullRequestsOf(slug, [itemNumber]);
+  return linked.some((pullRequest) => pullRequest.state === 'merged');
 }
 
 /**
@@ -391,6 +397,12 @@ export function createTrackerItemRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<A
             const denied = judge(c, outcome.plan.transition, item.number);
             if (denied !== null) {
               return denied;
+            }
+            if (
+              needsMergedPullRequest(policyActor, outcome.plan.transition) &&
+              !(await hasMergedPullRequest(c.env.DB, project.slug, item.number))
+            ) {
+              return transitionProblem(c, { type: 'transition-role', reason: 'not-merged' });
             }
             // After the transition table (#474 review): a change the role may not make is 403, whatever its text.
             const secret = bodySecretRefusal(c, policyActor, { title: value.title, body: value.body });

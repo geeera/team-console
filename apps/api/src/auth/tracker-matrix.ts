@@ -414,10 +414,32 @@ const JOB_QUERY_REQUIRED: Partial<Readonly<Record<TrackerRoute, string>>> = {
 /**
  * The writes of a job kind that is narrower than its role (#1553, ADR 0011 decision 12). A `chat` job reads the owner's
  * messages and every task text with a `pm` token, so it is assumed steerable: it reads what a `pm` job reads and
- * writes its replies and its chat actions, nothing else (no file link either, #1555). An allow-list: a write row added to the matrix later is refused until it is listed.
+ * writes its replies and its chat actions, nothing else (no file link either, #1555). An allow-list: a write row added
+ * to the matrix later is refused until it is listed.
+ *
+ * An `orchestrate` step and a developer's `task` (#1567) write what their skills' commands write and no more. Both
+ * need comments for the reason of a status change.
  */
 const JOB_KIND_WRITES: ReadonlyMap<string, ReadonlyMap<TrackerRoute, RoutePattern>> = new Map([
   ['chat', routePatternsOf<TrackerRoute>([`POST ${P}/chat/replies`, `POST ${P}/chat/actions`])],
+  [
+    'orchestrate',
+    routePatternsOf<TrackerRoute>([
+      `PATCH ${P}/items/:key`,
+      `PUT ${P}/items/:key/links/:kind/:target`,
+      `POST ${P}/items/:key/comments`,
+      `POST ${P}/prs/:number/reviews`,
+      `POST ${P}/jobs/:id/children`,
+    ]),
+  ],
+  [
+    'task',
+    routePatternsOf<TrackerRoute>([
+      `PATCH ${P}/items/:key`,
+      `POST ${P}/items/:key/comments`,
+      `POST ${P}/items/:key/pr-links`,
+    ]),
+  ],
 ]);
 
 /** Whether `method path` is a write the job's kind does not have, whatever its role's matrix row says. */

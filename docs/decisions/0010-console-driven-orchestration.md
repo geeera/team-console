@@ -339,6 +339,21 @@ Supersedes #1035's rule that a team's resume releases every wait (its acceptance
 - A step "Stop everything" cancelled ends as `account-stopped`: neither a failure nor a wait. After the resume one next
   step is due; the cancelled job itself never returns to the queue.
 
+## Amendment (#1567) — what a step and a task write
+
+Each of the two kinds writes what its skill's commands write, below its role's rows (`JOB_KIND_WRITES`, 403 `job-kind`
+for any other write; a write row added to the matrix later is refused until it is listed). Reads stay the role's.
+
+| Kind | Writes |
+| --- | --- |
+| `orchestrate` | an item's change, a link of an item, a comment, a review request, its children |
+| `task` | a change of the item it holds, a comment, a pull request link |
+
+- Neither writes a team `decision` (403 `comment-kind`); a `note` is what gives a status change its reason.
+- A step finishes or closes an item only when a pull request linked to it is `merged` in `pull_requests` (403
+  `transition-role`, reason `not-merged`). An item without a linked pull request is the owner's to finish. The owner
+  and jobs of other kinds finish items as before.
+
 ## References
 
 - Architect note on #633 (implementation note; §1 decisions 1–7, §3, §4, §5, §7, §9 questions 3 and 4).

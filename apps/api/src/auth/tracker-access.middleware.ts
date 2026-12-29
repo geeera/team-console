@@ -101,7 +101,8 @@ export function policyActorOfContext(c: WorkerContext<ApiEnv>): PolicyActor {
  * mounted once on `/api/*` after the auth seam, it refuses a job on every other route (403 `owner-only`) before that
  * route's code runs — the registry, the owner's answer and connection routes and the other GitHub-backed reads were
  * written for the owner and the service and judge neither the job's role nor its project. A kind narrower than its
- * role (`chat`, #1553) is then refused every write it does not list (403 `chat-kind`).
+ * role is then refused every write it does not list: `chat` (#1553, 403 `chat-kind`), `orchestrate` and `task` (#1567,
+ * 403 `job-kind`).
  */
 export const jobScopeMiddleware: MiddlewareHandler<WorkerHonoEnv<ApiEnv>> = async (c, next) => {
   const identity = c.get('identity');
@@ -119,11 +120,14 @@ export const jobScopeMiddleware: MiddlewareHandler<WorkerHonoEnv<ApiEnv>> = asyn
   }
   if (identity.kind === 'job' && isRefusedToJobKind(identity.jobKind, c.req.method, c.req.path)) {
     c.get('logger').warn('write refused to the job kind', { method: c.req.method, route: routePatternOf(c) });
+    const isChat = identity.jobKind === 'chat';
     return problem(c, {
-      type: 'chat-kind',
+      type: isChat ? 'chat-kind' : 'job-kind',
       title: 'Forbidden',
       status: 403,
-      detail: 'A chat job reads the project and writes its replies only',
+      detail: isChat
+        ? 'A chat job reads the project and writes its replies only'
+        : 'This kind of job does not make this write',
     });
   }
   await next();
