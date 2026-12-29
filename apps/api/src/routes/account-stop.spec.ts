@@ -43,6 +43,7 @@ import {
   commitDuringAuthentication,
   enqueueJob,
   enrolRunner,
+  inOneRateWindow,
   narrowRunner,
   revokeRunner,
   seedClaimedJob,
@@ -299,11 +300,13 @@ describe('POST /accounts/:id/stop', () => {
 
   it('limits the presses of an account', async () => {
     const owner = await seedSessionUser('owner');
-    await withRateBucketAt(`account-stop:${owner.account.id}`, ACCOUNT_STOPS_PER_WINDOW, async () => {
-      const response = await press(owner);
-      expect(response.status).toBe(429);
-      expect(response.headers.get('Retry-After')).not.toBeNull();
-    });
+    await inOneRateWindow(() =>
+      withRateBucketAt(`account-stop:${owner.account.id}`, ACCOUNT_STOPS_PER_WINDOW, async () => {
+        const response = await press(owner);
+        expect(response.status).toBe(429);
+        expect(response.headers.get('Retry-After')).not.toBeNull();
+      }),
+    );
   });
 
   it('answers an error, never a stop, when the database refuses', async () => {
@@ -405,10 +408,12 @@ describe('POST /accounts/:id/resume', () => {
   it('limits the presses of an account, apart from the stop’s', async () => {
     const owner = await seedSessionUser('owner');
     const stopId = await stopOf(owner);
-    await withRateBucketAt(`account-resume:${owner.account.id}`, ACCOUNT_STOPS_PER_WINDOW, async () => {
-      expect((await lift(owner, stopId)).status).toBe(429);
-      expect((await press(owner)).status).toBe(200);
-    });
+    await inOneRateWindow(() =>
+      withRateBucketAt(`account-resume:${owner.account.id}`, ACCOUNT_STOPS_PER_WINDOW, async () => {
+        expect((await lift(owner, stopId)).status).toBe(429);
+        expect((await press(owner)).status).toBe(200);
+      }),
+    );
   });
 });
 

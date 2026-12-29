@@ -66,3 +66,9 @@
 .wake__link {
   color: var(--accent-text);
 }
+
+/* The commands take a row of their own, so a long one scrolls in its box and never widens the thread. */
+.wake__commands {
+  flex: 1 0 100%;
+  min-width: 0;
+}

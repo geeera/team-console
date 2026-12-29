@@ -3,7 +3,7 @@ import type { ReviewInputDto, ReviewJobRole } from '@shared/contracts';
 import { newUlid } from '@worker/core';
 import { ApiGitHub } from '../github';
 import { json, stubGitHub, type GitHubCall, type StubGitHub } from '../testing/github-kit';
-import { cancelJobsInFlight, sendAsJob } from '../testing/runner-kit';
+import { cancelJobsInFlight, inOneRateWindow, sendAsJob } from '../testing/runner-kit';
 import { seedItem, seedPrLink, send, slugOf } from '../testing/tracker-kit';
 import {
   VERDICT_HEAD,
@@ -346,14 +346,16 @@ describe('GET …/prs/:number/review-input', () => {
 
   it('limits the reads of one job', async () => {
     const world = await seedReviewWorld();
-    await inputOf(world);
-    await env.DB.prepare(`UPDATE rate_limits SET count = ?1 WHERE key = ?2`)
-      .bind(REVIEW_INPUT_READS_PER_WINDOW, `review-input:job:${world.reviewJobId}`)
-      .run();
-    const { response, stub } = await read(world);
-    expect(response.status).toBe(429);
-    expect(response.headers.get('Retry-After')).not.toBeNull();
-    expect(stub.calls).toEqual([]);
+    await inOneRateWindow(async () => {
+      await inputOf(world);
+      await env.DB.prepare(`UPDATE rate_limits SET count = ?1 WHERE key = ?2`)
+        .bind(REVIEW_INPUT_READS_PER_WINDOW, `review-input:job:${world.reviewJobId}`)
+        .run();
+      const { response, stub } = await read(world);
+      expect(response.status).toBe(429);
+      expect(response.headers.get('Retry-After')).not.toBeNull();
+      expect(stub.calls).toEqual([]);
+    });
   });
 
   it('answers the job its own verdict once it is given', async () => {

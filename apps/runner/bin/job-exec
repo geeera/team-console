@@ -7,7 +7,7 @@
 #   scheduled  print each of crontab and at that this user may still use, and at-jobs when some of its wait: work
 #          left there outlives a reap
 #   wipe   delete this user's entries of the one directory named, a job's root (ADR 0014 section 1)
-#   sweep  delete this user's files left in the shared temp directories and print each path (C3 row (d))
+#   sweep  delete this user's files left in the shared temp directories and print the topmost of them (C3 row (d))
 # wipe and sweep exit 1 when anything of this user's is left, and name it on stderr.
 set -eu
 # Group-readable so the runner (a member of the job group) can judge the clone; never readable by others.
@@ -176,7 +176,7 @@ case "${1:-}" in
     remove_own "$root" >/dev/null ;;
   sweep)
     # This user's own folder under /var/folders persists across jobs too (#600): the temp, cache and user directories
-    # getconf names (C, T, 0) and whatever a job made beside them. getconf fails on Linux, which has none. `set --`
+    # getconf names (C, T, 0), macOS's own X, and whatever a job made beside them. getconf fails on Linux, which has none. `set --`
     # drops any extra argument, so the caller never adds a path of its own.
     set --
     if temp=$(/usr/bin/getconf DARWIN_USER_TEMP_DIR 2>/dev/null); then

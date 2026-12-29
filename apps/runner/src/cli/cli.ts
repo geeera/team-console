@@ -23,7 +23,7 @@ import {
   type ContainerRuntime,
   type RunnerConfig,
 } from '../config/config';
-import { acceptRepository } from '../git/project-repository';
+import { acceptRepository, acceptedRepositoriesOf } from '../git/project-repository';
 import { SYSTEM_PATH, hostExec, type Exec } from '../host/exec';
 import { InstallError, runInstall, systemInstallHost, type InstallHost } from '../install/install';
 import { DOCUMENTED_DEFAULTS, jobExecOf, nodeOf } from '../install/templates';
@@ -36,6 +36,7 @@ import { openRoleKeyStore } from '../config/role-key';
 import { RUNNER_VERSION } from '../version';
 import { autoUpdater } from '../update/auto-update';
 import { UpdateError, applyUpdate, checkForUpdate, type ApplyDeps } from '../update/update';
+import type { Confirm } from './confirm';
 import { EnrolIntentError, EnrolUsageError, enrol } from './enrol';
 import { ENROL_CODE_STDIN, enrolCodeOf, type ReadCodeLine } from './enrol-code';
 import { REQUEST_TOKEN_STDIN, runOnceOidc } from './run-once-oidc';
@@ -112,6 +113,8 @@ export interface CliDeps {
   readonly terminal?: { readonly stdout: (text: string) => void; readonly stderr: (text: string) => void };
   readonly readHiddenLine?: (prompt: string) => Promise<string>;
   readonly tmpRoot?: string;
+  /** Asks for a yes on the terminal; `null`, or absent, when there is none to answer in. */
+  readonly confirm?: Confirm;
 }
 
 export const EXIT_OK = 0;
@@ -501,7 +504,28 @@ async function runRepository(args: readonly string[], deps: CliDeps): Promise<nu
       const host = deps.setupHost ?? systemSetupHostOf(deps, deps.prefix ?? dirname(process.argv[1] ?? ''));
       return (await host.runAsRunner(['repository', ...args])) === 0 ? EXIT_OK : EXIT_FAILED;
     }
-    await acceptRepository(runnerHomeOf(deps.env, deps.homeDir), slug, fullName);
+    const home = runnerHomeOf(deps.env, deps.homeDir);
+    const [owner = ''] = fullName.split('/');
+    const now = await acceptedRepositoriesOf(home, slug);
+    // This computer's own view: whoever showed the command to the admin may have named a wrong repository.
+    deps.stdout(`Project ${slug} uses here now: ${now.address ?? 'no repository yet'}`);
+    deps.stdout(
+      `GitHub owners accepted here now: ${now.owners.length === 0 ? 'none yet' : now.owners.join(', ')}`,
+    );
+    deps.stdout(`You are about to accept: https://github.com/${fullName}`);
+    deps.stdout(`New projects may then use every repository of ${owner} on this computer.`);
+    const isConfirmed = await deps.confirm?.('Accept it? Type yes: ');
+    if (isConfirmed === undefined || isConfirmed === null) {
+      deps.stderr(
+        'repository accept refused: it asks for a yes, so run it in a terminal. Nothing was changed.',
+      );
+      return EXIT_FAILED;
+    }
+    if (!isConfirmed) {
+      deps.stderr('Nothing was changed.');
+      return EXIT_FAILED;
+    }
+    await acceptRepository(home, slug, fullName);
     deps.stdout(`Jobs of ${slug} use ${fullName} from now on, and this computer accepts its owner.`);
     return EXIT_OK;
   } catch (error: unknown) {

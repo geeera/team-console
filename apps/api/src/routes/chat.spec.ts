@@ -152,7 +152,7 @@ describe('POST …/chat', () => {
   });
 
   it(`limits sends to ${String(CHAT_SENDS_PER_MINUTE)} a minute per project, with Retry-After`, async () => {
-    // A minute boundary between the seed and the send would start a fresh window, so the case reruns then (#959).
+    // A minute boundary between the seed and the send would start a fresh window (#959).
     const { slug, response } = await inOneRateWindow(async () => {
       const seeded = await seedGitHubProject();
       const window = String(Math.floor(Date.now() / 60_000) * 60);
@@ -311,6 +311,50 @@ describe('the wake status and POST …/chat/wake', () => {
     expect(woken.status).toBe(200);
     expect(await woken.json()).toMatchObject({ wake: 'queued' });
     expect(await chatJobsOf(slug)).toHaveLength(2);
+  });
+
+  it('says why the runner refused, and what stopped the team after three failures (#1612)', async () => {
+    const slug = await seedGitHubProject();
+    await sent(slug);
+    for (const reason of ['some-crash', 'some-crash', 'credential-missing']) {
+      const { runner, jobId } = await claimChat(slug);
+      await sendAsRunner(runner, 'POST', `/api/v1/runner/jobs/${jobId}/finish`, {
+        result: 'failed',
+        summary: 'refused',
+        metrics: { reason },
+      });
+      const known = reason === 'credential-missing';
+      expect(await status(slug)).toMatchObject({
+        wake: 'failed',
+        failure: known ? reason : null,
+        pausedBy: known ? 'system:failure-streak' : null,
+        refusedOn: known ? 'mac' : null,
+        pauseCause: known ? { kind: 'chat', failure: reason, refusedOn: 'mac' } : null,
+      });
+      if (!known) {
+        expect((await send('POST', `${P}/${slug}/chat/wake`, {})).status).toBe(200);
+      }
+    }
+  });
+
+  it('starts the same message again after a refusal, says it again, and leaves the streak alone (#1612)', async () => {
+    const slug = await seedGitHubProject();
+    await sent(slug);
+    for (let attempt = 1; attempt <= 4; attempt += 1) {
+      const { runner, jobId } = await claimChat(slug);
+      await sendAsRunner(runner, 'POST', `/api/v1/runner/jobs/${jobId}/finish`, {
+        result: 'failed',
+        summary: 'refused',
+        metrics: { reason: 'repository-changed' },
+      });
+      expect(await status(slug)).toMatchObject({
+        wake: 'failed',
+        failure: 'repository-changed',
+        pending: 1,
+        pausedBy: null,
+      });
+      expect((await send('POST', `${P}/${slug}/chat/wake`, {})).status).toBe(200);
+    }
   });
 
   it('reads stale after a job finished without answering, and a live job is not woken twice', async () => {

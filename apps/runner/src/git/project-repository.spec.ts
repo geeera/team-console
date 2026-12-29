@@ -9,6 +9,7 @@ import { runnerConfigFor } from '../testing/job-fixture';
 import {
   REPOSITORY_PINS_FILE,
   acceptRepository,
+  acceptedRepositoriesOf,
   projectRepositoryOf,
   type ProjectRepositoryInput,
 } from './project-repository';
@@ -232,6 +233,24 @@ describe('projectRepositoryOf (#1612)', () => {
     await expect(resolve({ id: 14, fullName: 'umbrella/y' }, { slug: 'y', configured })).resolves.toBe(
       'https://github.com/umbrella/y.git',
     );
+  });
+
+  it('tells the admin what this computer accepts now: nothing, the remembered address, then config.json’s', async () => {
+    await saveRunnerConfig(home, runnerConfigFor('/unused', { repositories: {} }));
+    await expect(acceptedRepositoriesOf(home, 'product')).resolves.toEqual({ address: null, owners: [] });
+
+    await resolve(PRODUCT);
+    await expect(acceptedRepositoriesOf(home, 'product')).resolves.toEqual({
+      address: URL_OF_PRODUCT,
+      owners: ['acme'],
+    });
+
+    await acceptRepository(home, 'product', 'umbrella/product');
+    await expect(acceptedRepositoriesOf(home, 'product')).resolves.toEqual({
+      address: 'https://github.com/umbrella/product.git',
+      owners: ['acme', 'umbrella'],
+    });
+    await expect(acceptedRepositoriesOf(home, 'constructor')).resolves.toMatchObject({ address: null });
   });
 
   it.each([

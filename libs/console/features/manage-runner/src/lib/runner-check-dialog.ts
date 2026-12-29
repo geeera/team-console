@@ -1,6 +1,8 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ProjectsStore } from '@console/entities/project';
 import {
+  AcceptRepository,
   POLL_FAILURES_SHOWN,
   RunnerCheckFlow,
   RunnerCheckPanel,
@@ -34,7 +36,7 @@ export interface RunnerCheckData {
  */
 @Component({
   selector: 'tc-runner-check-dialog',
-  imports: [Banner, Button, Icon, RunnerCheckPanel, SheetFooter, TranslocoPipe],
+  imports: [AcceptRepository, Banner, Button, Icon, RunnerCheckPanel, SheetFooter, TranslocoPipe],
   providers: [RunnerCheckWatch, RunnerCheckFlow],
   template: `
     <div class="runner-check-dialog">
@@ -73,6 +75,16 @@ export interface RunnerCheckData {
           <p tc-banner-text>{{ key | transloco }}</p>
         </div>
       }
+      @if (projects().length > 0) {
+        <details data-testid="runner-check-repositories">
+          <summary>{{ 'runners.acceptRepository.title' | transloco }}</summary>
+          <p>{{ 'runners.acceptRepository.body' | transloco }}</p>
+          @for (project of projects(); track project.slug) {
+            <h3 class="runner-check-dialog__project">{{ project.displayName }} · {{ project.repo }}</h3>
+            <tc-accept-repository [slug]="project.slug" [repo]="project.repo" [platform]="platform" />
+          }
+        </details>
+      }
     </div>
     <ng-template tcSheetFooter="primary">
       <button tc-button type="button" variant="primary" data-testid="runner-check-close" (click)="close()">
@@ -85,6 +97,11 @@ export interface RunnerCheckData {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
       gap: var(--space-4);
+    }
+
+    .runner-check-dialog__project {
+      margin: var(--space-3) 0 var(--space-1);
+      font-size: var(--fs-sm);
     }
 
     .runner-check-dialog__lead {
@@ -103,6 +120,11 @@ export class RunnerCheckDialog {
   protected readonly network = inject(NetworkStatus);
 
   protected readonly platform = runnerPlatformOf(this.data.runner);
+  private readonly registry = inject(ProjectsStore);
+  /** The projects this runner serves: the smoke check reads no repository, so a refused one is accepted from here. */
+  protected readonly projects = computed(() =>
+    this.data.runner.servedProjects.flatMap(({ slug }) => this.registry.bySlug(slug) ?? []),
+  );
   protected readonly pollFailing = computed(() => this.flow.failedPolls() >= POLL_FAILURES_SHOWN);
 
   constructor() {

@@ -89,18 +89,31 @@
     "paused": "{{name}} is paused. The team does not run; your messages wait.",
     "pausedLead": "{{name}} is paused.",
     "pausedStreak": "The team stopped by itself after {{n}} failed runs in a row.",
+    "pauseCause": "The last job that failed: {{kind}}.",
     "resumeHint": {
       "word": {
-        "resume": "To resume, write “продолжай” (or “resume”).",
-        "continue": "To carry on, write “продолжай” (or “resume”)."
+        "resume": "To resume, write “продолжай” (or “resume”)."
       },
       "actions": {
-        "resume": "To resume, open Actions → Resume.",
-        "continue": "To carry on, open Actions → Resume."
+        "resume": "To resume, open Actions → Resume."
       }
     },
     "noAnswer": "The PM did not answer. Your message is saved — try again.",
     "consoleBlocked": "The PM could not answer: its requests got a sign-in page instead of the console. Let /api/v1/runner/* through without sign-in in the protection in front of the console (for example, Cloudflare Access), then try again. Your message is saved.",
+    "refusal": {
+      "address": "The runner did not start the job: it does not know where the project's code is. Update the runner; the new version gets the address by itself.",
+      "repository": "The runner did not start the job: its computer has not accepted this repository for the project. If you did not expect this, check who changed the project. If it is right, run the command on the runner's computer and answer yes.",
+      "access": "The runner did not start the job: its computer cannot read the project's repository. The repository is private, renamed or deleted. Check its address in the project and give the runner's user read access.",
+      "project": "The runner did not start the job: this project is not allowed on its computer. Allow the project in the runner's settings on that computer.",
+      "credential": "The runner did not start the job: it could not sign in to Claude. Check the Claude sign-in on the runner's computer.",
+      "tools": "The runner did not start the job: the version of Claude Code or git on its computer does not fit. Update them.",
+      "pluginMissing": "The runner did not start the job: the project's main branch has no team plugin. Connect the team in this repository and accept its PR.",
+      "pluginOld": "The runner did not start the job: the project's team plugin is out of date. Run the command in the project's folder and merge the change into the main branch.",
+      "other": "The runner did not start the job because of its settings, code “{{code}}”. Trying again without a fix will not help: check the runner on the Runners page.",
+      "pluginCopyAria": "Copy the command that updates the plugin",
+      "after": "Your message is saved.",
+      "retry": "Fixed, try again"
+    },
     "sent": "Sent",
     "notSent": "Not sent. Retry",
     "emptyTitle": "Nothing here yet",
@@ -376,8 +389,6 @@
       "resumed": "Jobs are starting again. The ones cancelled by the stop did not return to the queue. If you did not expect this, see on the stop page who did it and when."
     },
     "repositoryRefused": {
-      "command": "Command for {{os}}",
-      "copyAria": "Copy the command for {{os}}",
       "repository-changed": "Project “{{project}}” now points at another repository than the one the runner's computer accepted. Its jobs do not start there. If you did not expect this, check who changed the project. If it is right, accept the repository on the computer.",
       "repository-owner-changed": "The repository of project “{{project}}” belongs to a GitHub owner the runner's computer has not accepted yet. Its jobs do not start there. If you did not expect this, check who changed the project. If it is right, accept the repository on the computer."
     },
@@ -3490,6 +3501,12 @@
         "changed": "Something else now: {{label}}.",
         "silent": "The runner hasn't reported in yet."
       }
+    },
+    "acceptRepository": {
+      "command": "Command for {{os}}",
+      "copyAria": "Copy the command for {{os}}",
+      "title": "Did the runner refuse a project's repository?",
+      "body": "This happens when a project's repository or its GitHub owner changed. Compare the repository's name, run the command on the runner's computer and answer yes."
     }
   },
   "jobs": {

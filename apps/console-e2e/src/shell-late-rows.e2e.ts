@@ -111,6 +111,19 @@ test('a pointer that rests on no row does not keep the empty places open', async
   await expect.poll(() => gapOf(page)).toBeLessThanOrEqual(1);
 });
 
+test('the empty places do not stay when the read fails, also after a navigation', async ({ page }) => {
+  const release = await holdRead(page, 'notices', 503);
+  await page.goto('/overview');
+  await settled(page);
+  expect(await gapOf(page)).toBeGreaterThan(1);
+  release();
+  await expect.poll(() => gapOf(page)).toBeLessThanOrEqual(1);
+  await link(page, '/decisions').click();
+  await expect(page).toHaveURL(/\/decisions$/);
+  await page.mouse.move(700, 400);
+  expect(await gapOf(page)).toBeLessThanOrEqual(1);
+});
+
 test('nothing is kept under «Настройки» while «Остановить всё» is not offered', async ({ page }) => {
   await page.route(
     (url) => url.pathname === '/api/v1/accounts',

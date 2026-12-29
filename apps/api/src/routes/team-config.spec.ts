@@ -16,7 +16,14 @@ import { FakePushService } from '@worker/push/testing';
 import { ApiGitHub } from '../github';
 import { json } from '../testing/github-kit';
 import { accountNoticesOf, seedPushDevice } from '../testing/push-kit';
-import { enqueueJob, enrolRunner, seedClaimedJob, sendAsJob, sendAsRunner } from '../testing/runner-kit';
+import {
+  enqueueJob,
+  enrolRunner,
+  inOneRateWindow,
+  seedClaimedJob,
+  sendAsJob,
+  sendAsRunner,
+} from '../testing/runner-kit';
 import {
   seedAccount,
   seedAccountProject,
@@ -937,16 +944,18 @@ describe('POST …/team-config/import (threat model C12 row 7)', () => {
   });
 
   it(`is limited to ${String(IMPORTS_PER_WINDOW)} imports per project per window`, async () => {
-    const project = await seedTrackerProject();
-    const { github } = gitHubWith('owner: { language: ru }\n');
-    for (let n = 0; n < IMPORTS_PER_WINDOW; n += 1) {
-      expect((await importAs(project, github)).status).toBe(200);
-    }
-    const limited = await importAs(project, github);
-    expect(limited.status).toBe(429);
-    expect(limited.headers.get('Retry-After')).not.toBeNull();
-    // Another project has its own budget.
-    expect((await importAs(await seedTrackerProject(), github)).status).toBe(200);
+    await inOneRateWindow(async () => {
+      const project = await seedTrackerProject();
+      const { github } = gitHubWith('owner: { language: ru }\n');
+      for (let n = 0; n < IMPORTS_PER_WINDOW; n += 1) {
+        expect((await importAs(project, github)).status).toBe(200);
+      }
+      const limited = await importAs(project, github);
+      expect(limited.status).toBe(429);
+      expect(limited.headers.get('Retry-After')).not.toBeNull();
+      // Another project has its own budget.
+      expect((await importAs(await seedTrackerProject(), github)).status).toBe(200);
+    });
   });
 });
 

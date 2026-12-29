@@ -89,18 +89,31 @@
     "paused": "{{name}} está em pausa. A equipe não está trabalhando; suas mensagens ficam na espera.",
     "pausedLead": "{{name}} está em pausa.",
     "pausedStreak": "A equipe parou sozinha depois de {{n}} execuções com falha seguidas.",
+    "pauseCause": "A última tarefa que falhou: {{kind}}.",
     "resumeHint": {
       "word": {
-        "resume": "Para retomar, escreva “продолжай” (ou “resume”).",
-        "continue": "Para continuar, escreva “продолжай” (ou “resume”)."
+        "resume": "Para retomar, escreva “продолжай” (ou “resume”)."
       },
       "actions": {
-        "resume": "Para retomar, abra Ações → Retomar.",
-        "continue": "Para continuar, abra Ações → Retomar."
+        "resume": "Para retomar, abra Ações → Retomar."
       }
     },
     "noAnswer": "O PM não respondeu. A mensagem foi salva — tente novamente.",
     "consoleBlocked": "O PM não conseguiu responder: suas solicitações chegaram a uma página de login em vez do console. Libere /api/v1/runner/* sem login na proteção do console (por exemplo, Cloudflare Access) e tente novamente. A mensagem foi salva.",
+    "refusal": {
+      "address": "O runner não iniciou a tarefa: ele não sabe onde está o código do projeto. Atualize o runner; a nova versão recebe o endereço sozinha.",
+      "repository": "O runner não iniciou a tarefa: o computador dele não aceitou este repositório para o projeto. Se você não esperava isso, verifique quem alterou o projeto. Se estiver certo, execute o comando no computador do runner e responda yes.",
+      "access": "O runner não iniciou a tarefa: o computador dele não consegue ler o repositório do projeto. O repositório é privado, foi renomeado ou excluído. Verifique o endereço no projeto e dê acesso de leitura ao usuário do runner.",
+      "project": "O runner não iniciou a tarefa: este projeto não é permitido no computador dele. Permita o projeto nas configurações do runner nesse computador.",
+      "credential": "O runner não iniciou a tarefa: ele não conseguiu entrar no Claude. Verifique o login do Claude no computador do runner.",
+      "tools": "O runner não iniciou a tarefa: a versão do Claude Code ou do git no computador dele não serve. Atualize-os.",
+      "pluginMissing": "O runner não iniciou a tarefa: a branch principal do projeto não tem o plugin da equipe. Conecte a equipe neste repositório e aceite o PR dela.",
+      "pluginOld": "O runner não iniciou a tarefa: o plugin da equipe no projeto está desatualizado. Execute o comando na pasta do projeto e faça o merge da mudança na branch principal.",
+      "other": "O runner não iniciou a tarefa por causa das configurações, código “{{code}}”. Tentar de novo sem corrigir não vai ajudar: verifique o runner na página “Runners”.",
+      "pluginCopyAria": "Copiar o comando que atualiza o plugin",
+      "after": "Sua mensagem está salva.",
+      "retry": "Corrigido, tentar de novo"
+    },
     "sent": "Enviada",
     "notSent": "Não enviada. Tentar de novo",
     "emptyTitle": "Nada aqui ainda",
@@ -376,8 +389,6 @@
       "resumed": "Os jobs voltaram a ser iniciados. Os cancelados pela parada não voltaram para a fila. Se você não esperava isso, veja na página de parada quem fez isso e quando."
     },
     "repositoryRefused": {
-      "command": "Comando para {{os}}",
-      "copyAria": "Copiar o comando para {{os}}",
       "repository-changed": "O projeto “{{project}}” agora aponta para um repositório diferente do que o computador do runner aceitou. As tarefas do projeto não iniciam lá. Se você não esperava isso, verifique quem alterou o projeto. Se estiver certo, aceite o repositório no computador.",
       "repository-owner-changed": "O repositório do projeto “{{project}}” pertence a um proprietário do GitHub que o computador do runner ainda não aceitou. As tarefas do projeto não iniciam lá. Se você não esperava isso, verifique quem alterou o projeto. Se estiver certo, aceite o repositório no computador."
     },
@@ -3490,6 +3501,12 @@
         "changed": "Agora é outra coisa: {{label}}.",
         "silent": "O runner ainda não se conectou."
       }
+    },
+    "acceptRepository": {
+      "command": "Comando para {{os}}",
+      "copyAria": "Copiar o comando para {{os}}",
+      "title": "O runner recusou o repositório de um projeto?",
+      "body": "Isso acontece quando o repositório de um projeto ou o dono dele no GitHub muda. Compare o nome do repositório, execute o comando no computador do runner e responda yes."
     }
   },
   "jobs": {
