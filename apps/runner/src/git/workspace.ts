@@ -173,28 +173,44 @@ export async function cloneForJob(
   );
 }
 
-async function setTreeMode(path: string, writable: boolean): Promise<void> {
+/** Makes a tree the runner itself wrote read-only; never one a job could write to (see `openDirectories`). */
+async function makeReadOnly(path: string): Promise<void> {
   const stats = await lstat(path);
   if (stats.isSymbolicLink()) {
     return;
   }
   if (stats.isDirectory()) {
-    await chmod(path, writable ? 0o755 : 0o555);
     for (const entry of await readdir(path)) {
-      await setTreeMode(join(path, entry), writable);
+      await makeReadOnly(join(path, entry));
     }
+    await chmod(path, 0o555);
     return;
   }
-  const executable = (stats.mode & 0o111) !== 0;
-  await chmod(path, writable ? 0o644 | (executable ? 0o111 : 0) : executable ? 0o555 : 0o444);
+  await chmod(path, (stats.mode & 0o111) !== 0 ? 0o555 : 0o444);
 }
 
-/** Removes a tree the runner made read-only. */
+/** Directories only: a file may be a job's hard link to one of the runner's, whose mode must stay (C14). */
+async function openDirectories(path: string, device?: number): Promise<void> {
+  const stats = await lstat(path);
+  if (!stats.isDirectory()) {
+    return;
+  }
+  // A job may have mounted a file system it controls there.
+  if (device !== undefined && stats.dev !== device) {
+    throw new Error(`${path} is on another file system; unmount it, nothing was deleted`);
+  }
+  await chmod(path, 0o700);
+  for (const entry of await readdir(path)) {
+    await openDirectories(join(path, entry), stats.dev);
+  }
+}
+
+/** Removes a tree, read-only directories included. A file needs no mode of its own to be unlinked. */
 export async function removeTree(path: string): Promise<void> {
   if (!(await pathExists(path))) {
     return;
   }
-  await setTreeMode(path, true);
+  await openDirectories(path);
   await rm(path, { recursive: true, force: true });
 }
 
@@ -255,7 +271,7 @@ export async function vendorPluginSource(
   } finally {
     await rm(archive, { force: true });
   }
-  await setTreeMode(target, false);
+  await makeReadOnly(target);
   return { root: target, commit, tree };
 }
 

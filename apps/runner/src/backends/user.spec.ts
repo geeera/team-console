@@ -22,6 +22,7 @@ import { UserBackend, managedSettingsText } from './user';
 const JOB_EXEC = '/usr/local/lib/team-console-runner/bin/job-exec';
 const NODE_DIR = '/opt/homebrew/bin';
 const SUDO = (mode: string): string => `/usr/bin/sudo -n -u _tcjob -- ${JOB_EXEC} ${mode}`;
+const LEFT = (root: string): string => `/usr/bin/find ${root} -user _tcjob`;
 
 interface Call {
   readonly line: string;
@@ -34,6 +35,7 @@ describe('user backend', () => {
   let settings: string;
   let calls: Call[];
   let answers: Map<string, ExecResult[]>;
+  let onCall: (line: string) => Promise<void>;
   const gid = process.getgid?.() ?? 0;
   const uid = process.getuid?.() ?? 0;
 
@@ -43,6 +45,7 @@ describe('user backend', () => {
   const exec: Exec = async (command, args, options) => {
     const line = [command, ...args].join(' ');
     calls.push({ line, stdin: options?.stdin, env: options?.env });
+    await onCall(line);
     const queued = answers.get(line);
     const next = queued !== undefined && queued.length > 1 ? queued.shift() : queued?.[0];
     return next ?? { code: 0, stdout: '' };
@@ -85,6 +88,7 @@ describe('user backend', () => {
     await writeFile(settings, managedSettingsText(), { mode: 0o644 });
     calls = [];
     answers = new Map();
+    onCall = async () => undefined;
     answer('/usr/bin/id -g _tcjob', { code: 0, stdout: `${String(gid)}\n` });
     answer('/usr/bin/pgrep -u _tcjob', { code: 1, stdout: '' });
   });
@@ -123,14 +127,14 @@ describe('user backend', () => {
       SUDO('reap'),
       SUDO('sweep'),
       SUDO('reap'),
-      SUDO('run'), // chmod the job's entries
-      SUDO('run'), // rm them
+      SUDO(`wipe ${sandbox.root}`),
+      LEFT(sandbox.root),
       SUDO('sweep'),
       '/usr/bin/pgrep -u _tcjob',
     ]);
     // sudo finds node for job-exec on this PATH; nothing of the runner's env goes along.
     expect(calls.filter((call) => call.line.startsWith('/usr/bin/sudo')).map((call) => call.env)).toEqual(
-      Array.from({ length: 11 }, () => ({ PATH: `${NODE_DIR}:${SYSTEM_PATH}` })),
+      Array.from({ length: 10 }, () => ({ PATH: `${NODE_DIR}:${SYSTEM_PATH}` })),
     );
     expect(JSON.parse(calls[5]?.stdin ?? '')).toEqual({
       command: '/bin/mkdir',
@@ -146,21 +150,6 @@ describe('user backend', () => {
       cwd: sandbox.clone,
     });
     expect(calls.map((call) => call.line).join('\n')).not.toContain('tcj_secret');
-    expect(JSON.parse(calls[10]?.stdin ?? '').argv).toEqual([
-      sandbox.root,
-      '-mindepth',
-      '1',
-      '-maxdepth',
-      '1',
-      '-user',
-      '_tcjob',
-      '-exec',
-      '/bin/chmod',
-      '-R',
-      'u+rwX',
-      '{}',
-      '+',
-    ]);
     expect(notices).toEqual([
       { sweep: 'removed', count: 2, paths: ['/private/tmp/planted', '/Users/Shared/x'] },
     ]);
@@ -349,8 +338,8 @@ describe('user backend', () => {
       SUDO('run'), // mkdir HOME and TMPDIR as _tcjob
       SUDO('run'), // claude --version
       SUDO('reap'),
-      SUDO('run'), // chmod the check's entries
-      SUDO('run'), // rm them
+      SUDO(`wipe ${join(home, 'jobs', CHECK_ID)}`),
+      LEFT(join(home, 'jobs', CHECK_ID)),
       SUDO('sweep'),
       '/usr/bin/pgrep -u _tcjob',
     ]);
@@ -441,30 +430,52 @@ describe('user backend', () => {
     expect(spec.env).toEqual({ ...env, GIT_CONFIG_NOSYSTEM: '1' });
   });
 
-  it('wipes a sandbox a crash left behind before the next job, as _tcjob first', async () => {
-    await mkdir(join(home, 'jobs', JOB_ID), { recursive: true });
-    await backend().preflight();
-    expect(calls.map((call) => call.line).slice(-2)).toEqual([SUDO('run'), SUDO('run')]);
-    await expect(stat(join(home, 'jobs', JOB_ID))).rejects.toMatchObject({ code: 'ENOENT' });
+  describe('wiping a sandbox (ADR 0014 section 1)', () => {
+    const root = (): string => join(home, 'jobs', JOB_ID);
+
+    beforeEach(async () => {
+      await mkdir(root(), { recursive: true });
+      await chmod(root(), 0o1770);
+    });
+
+    it('wipes what a crash left behind: the job user first, then the root closed and checked', async () => {
+      const modes: [string, number][] = [];
+      onCall = async (line) => {
+        if (line.includes(root())) {
+          modes.push([line, (await stat(root())).mode & 0o7777]);
+        }
+      };
+      await backend().preflight();
+      expect(modes).toEqual([
+        [SUDO(`wipe ${root()}`), 0o1770],
+        [LEFT(root()), 0o700],
+      ]);
+      await expect(stat(root())).rejects.toMatchObject({ code: 'ENOENT' });
+    });
+
+    it('fails, and keeps the root as it is, when the job user could not remove its entries', async () => {
+      answer(SUDO(`wipe ${root()}`), { code: 1, stdout: '' });
+      await expect(backend().preflight()).rejects.toThrow(/could not remove the job's files .* \(exit 1\)/);
+      expect((await stat(root())).mode & 0o7777).toBe(0o1770);
+    });
+
+    it.each([
+      ['an entry of the job user is left', { code: 0, stdout: '/jobs/x/home\n' }],
+      ['the check itself fails', { code: 1, stdout: '' }],
+    ])('fails and deletes nothing when %s', async (_name, result) => {
+      answer(LEFT(root()), result);
+      await expect(backend().preflight()).rejects.toBeInstanceOf(BackendError);
+      await expect(stat(root())).resolves.toBeDefined();
+    });
   });
 
-  // #601: a job's hard link to a runner file makes the chmod fail with EPERM; that must not wedge every later preflight.
-  it('wipes a crashed sandbox when the chmod fails on a file the job does not own', async () => {
-    await mkdir(join(home, 'jobs', JOB_ID), { recursive: true });
-    answer(SUDO('run'), { code: 1, stdout: '' }, { code: 0, stdout: '' });
-    await backend().preflight();
-    const wipes = calls.slice(-2).map((call) => JSON.parse(call.stdin ?? '') as { argv: string[] });
-    expect(wipes.map((wipe) => wipe.argv.slice(-5))).toEqual([
-      ['/bin/chmod', '-R', 'u+rwX', '{}', '+'],
-      ['-exec', '/bin/rm', '-rf', '{}', '+'],
-    ]);
-    await expect(stat(join(home, 'jobs', JOB_ID))).rejects.toMatchObject({ code: 'ENOENT' });
-  });
-
-  it('still fails the wipe when the job’s entries cannot be removed', async () => {
-    await mkdir(join(home, 'jobs', JOB_ID), { recursive: true });
-    answer(SUDO('run'), { code: 0, stdout: '' }, { code: 1, stdout: '' });
-    await expect(backend().preflight()).rejects.toThrow(/could not remove the job's files .* \(exit 1\)/);
+  it('fails when the sweep leaves anything, before and after a job', async () => {
+    const user = backend();
+    const sandbox = await user.prepare({ jobId: JOB_ID, projectSlug: 'team-console' });
+    answer(SUDO('sweep'), { code: 1, stdout: '' });
+    await expect(user.settle()).rejects.toThrow(/sweep exited 1/);
+    await expect(user.cleanup(sandbox)).rejects.toThrow(/sweep exited 1/);
+    await expect(backend().preflight()).rejects.toThrow(/sweep exited 1/);
   });
 
   it('is a BackendError for the job loop to report', async () => {

@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir, userInfo } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import {
   DOCUMENTED_DEFAULTS,
   homebrewBinOf,
@@ -37,13 +37,14 @@ describe('service files', () => {
     ]);
   });
 
-  it('job-exec offers run, reap, scheduled and sweep only, and reaps with the pkill exec’d in place', () => {
+  it('job-exec offers run, reap, scheduled, wipe and sweep only, and reaps with the pkill exec’d in place', () => {
     const script = read('bin/job-exec');
     expect(script.startsWith('#!/bin/sh\n')).toBe(true);
     expect([...script.matchAll(/^ {2}([a-z*]+)\)$/gm)].map((match) => match[1])).toEqual([
       'run',
       'reap',
       'scheduled',
+      'wipe',
       'sweep',
       '*',
     ]);
@@ -55,13 +56,12 @@ describe('service files', () => {
     for (const dir of ['/tmp', '/private/var/tmp', '/Users/Shared']) {
       expect(script).toContain(` ${dir} `);
     }
-    expect(script).toContain('-xdev -mindepth 1 -user "$uid" -print -delete');
   });
 });
 
 /**
- * #600: the sweep's directory list, run for real with `/usr/bin/find` swapped for a fake that prints its arguments, so
- * nothing of the developer's is deleted. On macOS it covers this user's `/var/folders/<..>/T` and `C` too.
+ * #600: the sweep's directory list, run for real with `/usr/bin/find` swapped for a fake that prints its arguments and
+ * without the unlocking, so nothing of the developer's is deleted. On macOS it covers this user's `/var/folders/<..>/T` and `C` too.
  */
 describe('job-exec sweep', () => {
   let dir: string;
@@ -76,10 +76,13 @@ describe('job-exec sweep', () => {
 
   const sweptDirs = (...extra: string[]): string[] => {
     const fakeFind = join(dir, 'find');
-    writeFileSync(fakeFind, '#!/bin/sh\nprintf \'%s\\n\' "$1"\n');
+    writeFileSync(fakeFind, '#!/bin/sh\ncase "$*" in *-prune*) printf \'%s\\n\' "$1" ;; esac\n');
     chmodSync(fakeFind, 0o755);
     const script = join(dir, 'job-exec');
-    writeFileSync(script, read('bin/job-exec').replaceAll('/usr/bin/find', fakeFind));
+    writeFileSync(
+      script,
+      read('bin/job-exec').replaceAll('/usr/bin/find', fakeFind).replaceAll('/usr/bin/perl', '/usr/bin/true'),
+    );
     return execFileSync('/bin/sh', [script, 'sweep', ...extra], { encoding: 'utf8' })
       .split('\n')
       .filter((line) => line !== '');
@@ -91,14 +94,17 @@ describe('job-exec sweep', () => {
     expect(sweptDirs()).toContain('/var/tmp');
   });
 
-  it.runIf(process.platform === 'darwin')('sweeps the per-user Darwin temp and cache directories', () => {
-    const swept = sweptDirs();
-    for (const name of ['DARWIN_USER_TEMP_DIR', 'DARWIN_USER_CACHE_DIR']) {
-      const path = darwinDir(name);
-      expect(path).toMatch(/^\/var\/folders\/.+\/[TC]$/);
-      expect(swept).toContain(path);
-    }
-  });
+  it.runIf(process.platform === 'darwin')(
+    'sweeps the folder that holds the per-user Darwin directories',
+    () => {
+      const swept = sweptDirs();
+      for (const name of ['DARWIN_USER_DIR', 'DARWIN_USER_TEMP_DIR', 'DARWIN_USER_CACHE_DIR']) {
+        const path = darwinDir(name);
+        expect(path).toMatch(/^\/var\/folders\/[^/]+\/[^/]+\/[0TC]$/);
+        expect(swept).toContain(dirname(path));
+      }
+    },
+  );
 
   it.runIf(process.platform !== 'darwin')('adds nothing where getconf has no Darwin user dirs', () => {
     expect(sweptDirs().some((path) => path.startsWith('/var/folders'))).toBe(false);
