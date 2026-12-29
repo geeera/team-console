@@ -6,7 +6,8 @@ import {
   type ReviewInputChecksDto,
   type ReviewInputDto,
 } from '@shared/contracts';
-import { withoutInvisibles, withoutMarkdownSection } from '@shared/plain-text';
+import { boundedPlainText, withoutInvisibles, withoutMarkdownSection } from '@shared/plain-text';
+import { maskSecretsInText } from '@shared/redaction';
 import { problem, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
 import { RateLimitsRepo, VerdictsRepo, rateWindowOf, retryAfterOf } from '@worker/db';
 import { securityReasonsOf } from '@worker/gate';
@@ -18,7 +19,7 @@ import type { ApiEnv } from '../env';
 import { headChecksOf } from '../gate/head-checks';
 import { runningReviewOf } from '../gate/review-job';
 import { linkedItemsOf, securityReadsOf } from '../gate/security-reads';
-import { cleanedText, lineOf } from '../gate/untrusted-text';
+import { lineOf } from '../gate/untrusted-text';
 import type { ApiGitHub } from '../github';
 import { repoOf, trackerProjectOf } from '../projects/lookup';
 import type { OwnerConnectionSource } from '../projects/owner-connection';
@@ -39,6 +40,11 @@ export const REVIEW_INPUT_BUDGET = 9;
 /** Reads of one job per hour: a review needs one, and a few more after a refusal. */
 export const REVIEW_INPUT_READS_PER_WINDOW = 20;
 export const REVIEW_INPUT_WINDOW_SECONDS = 3600;
+
+/** The author's text as a model may read it: secrets masked before the cut, so no cut hides half of one. */
+function cleaned(text: string, max: number): { readonly text: string; readonly truncated: boolean } {
+  return boundedPlainText(maskSecretsInText(text).text, max) ?? { text: '', truncated: false };
+}
 
 const NO_CHECKS: ReviewInputChecksDto = { state: 'unknown', failing: [], pending: [], passing: [] };
 
@@ -154,7 +160,7 @@ async function readReviewInput(
     baseProjectYml: reads.baseProjectYml,
   });
   const own = await verdicts.listOfRole(mirrored.id, review.target.role, REVIEW_INPUT_VERDICTS_MAX + 1);
-  const text = cleanedText(
+  const text = cleaned(
     withoutMarkdownSection(pull.body, FOR_THE_OWNER_HEADING),
     REVIEW_INPUT_BODY_MAX_CODE_POINTS,
   );
@@ -175,7 +181,7 @@ async function readReviewInput(
       verdict: row.verdict,
       head_sha: row.headSha,
       base: row.baseRef,
-      body: cleanedText(row.body, VERDICT_BODY_MAX_BYTES).text,
+      body: cleaned(row.body, VERDICT_BODY_MAX_BYTES).text,
       created_at: row.createdAt,
     })),
     previous_verdicts_more: own.length > REVIEW_INPUT_VERDICTS_MAX,
