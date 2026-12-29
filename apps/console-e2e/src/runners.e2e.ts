@@ -2,7 +2,7 @@ import { generateKeyPairSync, randomUUID, sign, type KeyObject } from 'node:cryp
 import type { APIRequestContext, Page } from '@playwright/test';
 import { OWNER_ACCOUNT_ID, isRunnerId, type RunnerListDto, type RunnerPolicyDto } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
-import { expectAccessibleInPult, startOnPaperDesk, tokenColorOf } from './support/skin';
+import { expectAccessibleInBothThemes, tokenColorOf } from './support/look';
 import { ru } from './support/i18n';
 import { apiClient, seed, type Stack } from './support/stack';
 import { localD1 } from './support/tracker-seed';
@@ -413,10 +413,8 @@ async function insertLegacyRunner(
   );
 }
 
-// #1183: under «Пульт» a runner on line has the live dot, one that went away is drawn dashed in warning ink; Paper Desk
-// keeps both cards as they were.
-test('under «Пульт» an online runner is live and an offline one is dashed', async ({ page }, testInfo) => {
-  await startOnPaperDesk(page);
+// #1183: a runner on line has the live dot, one that went away is drawn dashed in warning ink.
+test('an online runner is live and an offline one is dashed', async ({ page }, testInfo) => {
   const online = '01M6YSNJ0000000000001183E1';
   const away = '01M6YSNJ0000000000001183E2';
   await insertLegacyRunner(testInfo.workerIndex, online, {
@@ -440,10 +438,8 @@ test('under «Пульт» an online runner is live and an offline one is dashed
   const gone = page.getByTestId('runner-card').filter({ hasText: 'Away Mac' });
   await expect(live.getByTestId('runner-presence')).toHaveText(ru('runners.presence.online'));
   await expect(gone.getByTestId('runner-presence')).toHaveText(ru('runners.presence.offline'));
-  await expect(live.getByTestId('runner-live')).toBeHidden();
-  await expect(gone).toHaveCSS('border-top-style', 'solid');
 
-  await expectAccessibleInPult(page, 'Settings › Runners (online and offline)', () =>
+  await expectAccessibleInBothThemes(page, 'Settings › Runners (online and offline)', () =>
     page.getByTestId('runner-card').filter({ hasText: 'Live Mac' }).getByTestId('runner-live'),
   );
   await expect(gone).toHaveCSS('border-top-style', 'dashed');

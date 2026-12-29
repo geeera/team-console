@@ -9,7 +9,7 @@ import {
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { seedSessionMember, signIn } from './support/session-owners';
-import { tokenColorOf } from './support/skin';
+import { tokenColorOf } from './support/look';
 import { apiClient, seed, type Stack } from './support/stack';
 import { switchToConsoleTracker } from './support/tracker-seed';
 import { fetchRoute, forwarded } from './support/route-body';

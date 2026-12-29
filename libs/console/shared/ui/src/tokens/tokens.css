@@ -456,8 +456,8 @@
   --skeleton: color-mix(in oklab, var(--text) 8%, transparent);
   /* #688: a locked switch's track — on, but dimmer than an interactive one so the lock reads as the reason. */
   --switch-locked-track: color-mix(in oklab, var(--accent) 45%, var(--bg-sunken));
-  /* An answered item's receipt: quieter than live text (#1182). */
-  --receipt-text: var(--text-2);
+  /* An answered item's receipt is stamped, not dimmed (#1182): the receipt says it is done, in full ink. */
+  --receipt-text: var(--text);
   /* Running work's edge (Card, StatusCard `live`, #1252, base.css). */
   --live-edge: var(--accent);
   /* #1145 T5 (owner, 2026-12-09: «raised paper»): a chosen tab, segment, lane or open picker is a paper chip with a

@@ -4,7 +4,7 @@ import { expect, expectAccessible, requireLocalStack, test } from './support/fix
 import { ru } from './support/i18n';
 import { apiClient, seed, type Stack } from './support/stack';
 import { tabTo } from './support/keyboard';
-import { expectAccessibleInPult, startOnPaperDesk, tokenColorOf } from './support/skin';
+import { expectAccessibleInBothThemes, tokenColorOf } from './support/look';
 import { meetsMinTap } from './support/tap-target';
 import { switchToConsoleTracker } from './support/tracker-seed';
 import { rewriteJson } from './support/route-body';
@@ -287,17 +287,15 @@ test('a 422 marks and focuses the named field; 403 and a dropped network keep th
   }
 });
 
-test('under «Пульт» every role shows its glyph and a hue dot beside its model (#1183, #1259)', async ({
+test('every role shows its glyph and a hue dot beside its model (#1183, #1259)', async ({
   page,
   stack,
 }, testInfo) => {
   const api = await prepared(stack, testInfo.workerIndex);
   try {
-    await startOnPaperDesk(page);
     await openTeam(page, false);
     const qa = page.getByTestId('role-qa');
-    await expect(qa.getByTestId('role-glyph')).toBeHidden();
-    await expectAccessibleInPult(page, 'Settings › Team', () =>
+    await expectAccessibleInBothThemes(page, 'Settings › Team', () =>
       page.getByTestId('role-qa').getByTestId('role-glyph'),
     );
     const dot = qa.getByTestId('role-model').locator('.role-row__hue');

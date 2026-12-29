@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, requireLocalStack, test } from './support/fixtures';
-import { tokenColorOf } from './support/skin';
+import { tokenColorOf } from './support/look';
 import { seed } from './support/stack';
 
 /**
