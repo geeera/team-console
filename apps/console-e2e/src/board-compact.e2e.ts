@@ -132,8 +132,9 @@ function wrappedLabelsOf({ root, skip }: { root: string; skip: string }): string
     ) {
       continue;
     }
-    // A lane cell stacks its name over its count on purpose; its name is checked on its own.
-    if (element.matches('.tc-lanes__cell')) {
+    // A lane cell stacks its name over its count on purpose; its name is checked on its own. A tile's button is the
+    // whole tile (label over value), so its label and sub line are checked on their own too (#1649).
+    if (element.matches('.tc-lanes__cell, .tc-stat__action')) {
       continue;
     }
     const range = document.createRange();
