@@ -401,9 +401,9 @@ describe('PersistedStateStore', () => {
     it('never writes one person’s changes once another one signed in, also when the page is left', () => {
       const store = TestBed.inject(PersistedStateStore);
       store.setTeamView('steps');
-      const reader = TestBed.inject(DeviceReader);
       answer(BEN);
-      reader.handOver({ from: ANN, to: BEN });
+      localStorage.removeItem(KEY);
+      localStorage.setItem(READER_KEY, BEN);
       store.setChatDraft('a', 'late');
       window.dispatchEvent(new Event('pagehide'));
       vi.runAllTimers();

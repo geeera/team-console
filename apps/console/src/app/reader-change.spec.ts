@@ -1,20 +1,31 @@
 import { TestBed } from '@angular/core/testing';
-import { PUSH_HOLD_KEY, PushHold } from '@console/entities/push';
+import { EarlierPush, PUSH_HOLD_KEY, PushHold } from '@console/entities/push';
 import { DeviceReader, PERSON_KEY_PREFIX, READER_KEY } from '@console/shared/platform';
-import { READER_CHANGE_PLATFORM, ReaderHandover } from './reader-change';
+import { READER_CHANGE_PLATFORM, ReaderChanges } from './reader-change';
+import { ReaderUpkeep } from './reader-upkeep';
+import { READER_RELOAD_WINDOW_MS, ReaderHandover } from './reader-handover';
 
 const ANN = 'a'.repeat(32);
 const BEN = 'b'.repeat(32);
 const DRAFT = `${PERSON_KEY_PREFIX}draft`;
 
-describe('ReaderHandover', () => {
-  const platform = { reload: vi.fn(), endEarlierPush: vi.fn() };
+describe('ReaderChanges, with ReaderUpkeep', () => {
+  let stop: () => void = () => undefined;
+  const platform = { reload: vi.fn(), loadHandover: vi.fn(async () => ReaderHandover) };
+  const push = { end: vi.fn() };
 
   /** One page load over the same storage. */
-  async function start(answers: string | null): Promise<ReaderHandover> {
+  async function start(answers: string | null): Promise<ReaderChanges> {
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ providers: [{ provide: READER_CHANGE_PLATFORM, useValue: platform }] });
-    const handover = TestBed.inject(ReaderHandover);
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: READER_CHANGE_PLATFORM, useValue: platform },
+        { provide: EarlierPush, useValue: push },
+      ],
+    });
+    const handover = TestBed.inject(ReaderChanges);
+    stop();
+    stop = TestBed.inject(ReaderUpkeep).start();
     const reader = TestBed.inject(DeviceReader);
     reader.seen(answers, reader.askedAt());
     await settle();
@@ -28,13 +39,14 @@ describe('ReaderHandover', () => {
 
   beforeEach(() => {
     platform.reload.mockReset();
-    platform.endEarlierPush.mockReset();
-    platform.endEarlierPush.mockResolvedValue(true);
+    push.end.mockReset();
+    push.end.mockResolvedValue(true);
     localStorage.setItem(READER_KEY, ANN);
     localStorage.setItem(DRAFT, "Ann's");
   });
 
   afterEach(() => {
+    stop();
     vi.restoreAllMocks();
     localStorage.clear();
     sessionStorage.clear();
@@ -42,13 +54,13 @@ describe('ReaderHandover', () => {
 
   it('does nothing for the same person', async () => {
     await start(ANN);
-    expect(platform.endEarlierPush).not.toHaveBeenCalled();
+    expect(push.end).not.toHaveBeenCalled();
     expect(platform.reload).not.toHaveBeenCalled();
     expect(localStorage.getItem(DRAFT)).toBe("Ann's");
   });
 
   it('ends push first, then drops the earlier state, then loads the page once', async () => {
-    platform.endEarlierPush.mockImplementation(async () => {
+    push.end.mockImplementation(async () => {
       expect(localStorage.getItem(PUSH_HOLD_KEY)).not.toBeNull();
       expect(localStorage.getItem(READER_KEY)).toBe(ANN);
       return true;
@@ -62,25 +74,25 @@ describe('ReaderHandover', () => {
     expect(localStorage.getItem(PUSH_HOLD_KEY)).toBeNull();
 
     await start(BEN);
-    expect(platform.endEarlierPush).toHaveBeenCalledTimes(1);
+    expect(push.end).toHaveBeenCalledTimes(1);
     expect(platform.reload).toHaveBeenCalledTimes(1);
   });
 
   it.each([
-    ['says it could not', () => Promise.resolve(false)],
-    ['throws, like a chunk that does not load', () => Promise.reject(new Error('chunk'))],
+    ['cannot end', () => Promise.resolve(false)],
+    ['fails', () => Promise.reject(new Error('push'))],
   ])(
-    'lets the new person work when ending push %s at every start: one reload, push off, no waiting',
+    'lets the new person work when push %s at any start: one reload, push off, no waiting',
     async (_name, answer) => {
       vi.spyOn(console, 'error').mockReturnValue(undefined);
-      platform.endEarlierPush.mockImplementation(answer);
+      push.end.mockImplementation(answer);
       await start(BEN);
       expect(platform.reload).toHaveBeenCalledTimes(1);
       expect(localStorage.getItem(DRAFT)).toBeNull();
 
       for (let load = 1; load <= 3; load += 1) {
         const handover = await start(BEN);
-        expect(platform.endEarlierPush).toHaveBeenCalledTimes(1 + load);
+        expect(push.end).toHaveBeenCalledTimes(1 + load);
         expect(handover.isStopped()).toBe(false);
         const reader = TestBed.inject(DeviceReader);
         expect(reader.change()).toBeNull();
@@ -89,7 +101,7 @@ describe('ReaderHandover', () => {
       }
       expect(platform.reload).toHaveBeenCalledTimes(1);
 
-      platform.endEarlierPush.mockResolvedValue(true);
+      push.end.mockResolvedValue(true);
       await start(BEN);
       expect(TestBed.inject(PushHold).isHeld()).toBe(false);
       expect(platform.reload).toHaveBeenCalledTimes(1);
@@ -102,9 +114,47 @@ describe('ReaderHandover', () => {
     localStorage.setItem(DRAFT, "Ben's");
     window.dispatchEvent(new StorageEvent('storage', { key: READER_KEY, newValue: BEN }));
     await settle();
-    expect(platform.endEarlierPush).not.toHaveBeenCalled();
+    expect(push.end).not.toHaveBeenCalled();
     expect(platform.reload).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem(DRAFT)).toBe("Ben's");
+  });
+
+  it('keeps the device’s own choices and leaves no mark behind', async () => {
+    localStorage.setItem('tc.lang.v1', 'en');
+    await start(BEN);
+    expect(Object.keys(localStorage).sort()).toEqual(['tc.lang.v1', READER_KEY]);
+  });
+
+  it('shows nothing of the earlier person when the change itself cannot load, and the next load finishes it', async () => {
+    vi.spyOn(console, 'error').mockReturnValue(undefined);
+    platform.loadHandover.mockRejectedValueOnce(new Error('chunk'));
+    const first = await start(BEN);
+    expect(first.isStopped()).toBe(true);
+    expect(platform.reload).not.toHaveBeenCalled();
+
+    const next = await start(BEN);
+    expect(next.isStopped()).toBe(false);
+    expect(platform.reload).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(DRAFT)).toBeNull();
+  });
+
+  it('may load again for the same change once the window is over, and never where that cannot be remembered', async () => {
+    vi.spyOn(console, 'error').mockReturnValue(undefined);
+    vi.spyOn(console, 'warn').mockReturnValue(undefined);
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    await start(BEN);
+    localStorage.setItem(READER_KEY, ANN);
+    now.mockReturnValue(1_000_000 + READER_RELOAD_WINDOW_MS);
+    await start(BEN);
+    expect(platform.reload).toHaveBeenCalledTimes(2);
+
+    sessionStorage.clear();
+    localStorage.setItem(READER_KEY, ANN);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    expect((await start(BEN)).isStopped()).toBe(true);
+    expect(platform.reload).toHaveBeenCalledTimes(2);
   });
 
   it('stops instead of looping when the same change comes back at once', async () => {

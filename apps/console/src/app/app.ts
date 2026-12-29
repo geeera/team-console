@@ -16,7 +16,7 @@ import { DeviceReader } from '@console/shared/platform';
 import { OpenSheets, StateBlock } from '@console/shared/ui';
 import { AppShell, syncDocumentTitle } from '@console/widgets/app-shell';
 import { appNameOf } from '@shared/contracts';
-import { ReaderHandover } from './reader-change';
+import { ReaderChanges } from './reader-change';
 import { SessionExpired } from './session-expired';
 import { UpdateBanner } from './update-banner';
 import { UpdatedNote } from './updated-note';
@@ -52,6 +52,7 @@ import { UpdatedNote } from './updated-note';
 
     .tc-app-handover {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       place-items: center;
       min-height: 100dvh;
     }
@@ -61,7 +62,7 @@ import { UpdatedNote } from './updated-note';
 export class App {
   protected readonly session = inject(AccessSession);
   protected readonly reader = inject(DeviceReader);
-  protected readonly handover = inject(ReaderHandover);
+  protected readonly handover = inject(ReaderChanges);
   protected readonly routeAnnouncement: Signal<string>;
 
   constructor() {

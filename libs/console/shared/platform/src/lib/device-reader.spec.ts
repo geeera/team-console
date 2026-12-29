@@ -1,11 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import {
-  DeviceReader,
-  PERSON_KEY_PREFIX,
-  READER_KEY,
-  READER_RELOAD_WINDOW_MS,
-  READER_UNCONFIRMED_KEY,
-} from './device-reader';
+import { DeviceReader, PERSON_KEY_PREFIX, READER_KEY, READER_UNCONFIRMED_KEY } from './device-reader';
 
 const ANN = 'a'.repeat(32);
 const BEN = 'b'.repeat(32);
@@ -151,20 +145,6 @@ describe('DeviceReader', () => {
       expect(open().storageOf('draft').read()).toBeNull();
     });
 
-    it('takes the browser over: the earlier state goes, the device’s own choices stay', () => {
-      const reader = open();
-      answer(reader, BEN);
-      reader.handOver({ from: ANN, to: BEN });
-
-      expect(localStorage.getItem(DRAFT)).toBeNull();
-      expect(localStorage.getItem('tc.lang.v1')).toBe('en');
-      expect(localStorage.getItem(READER_UNCONFIRMED_KEY)).toBeNull();
-      const next = open();
-      answer(next, BEN);
-      expect(next.change()).toBeNull();
-      expect(next.storageOf('draft').isOpen()).toBe(true);
-    });
-
     it('is recognised after an expired session, and the earlier state is never read', () => {
       open().unconfirm();
       const reader = open();
@@ -190,35 +170,18 @@ describe('DeviceReader', () => {
     it('makes an open tab stop when another tab handed the browser over, and its state is left alone', () => {
       const [one, two] = [open(), open()];
       answer(one, BEN);
-      one.handOver({ from: ANN, to: BEN });
+      localStorage.setItem(READER_KEY, BEN);
+      localStorage.removeItem(READER_UNCONFIRMED_KEY);
       localStorage.setItem(DRAFT, "Ben's");
 
       // Even before the browser tells this tab.
       two.storageOf('draft').write("Ann's again");
       expect(two.storageOf('draft').read()).toBeNull();
       toldByOtherTab(BEN);
-      const change = two.change();
-      expect(change).toEqual({ from: ANN, to: BEN });
-      expect(two.isHandedOver({ from: ANN, to: BEN })).toBe(true);
-      two.handOver({ from: ANN, to: BEN });
+      expect(two.change()).toEqual({ from: ANN, to: BEN });
       expect(localStorage.getItem(DRAFT)).toBe("Ben's");
       expect(localStorage.getItem(READER_UNCONFIRMED_KEY)).toBeNull();
     });
-  });
-
-  it('reloads once for the same change within the window, and not at all when that cannot be remembered', () => {
-    const change = { from: ANN, to: BEN };
-    const reader = open();
-    expect(reader.spendReload(change, 1_000)).toBe(true);
-    expect(open().spendReload(change, 1_000 + READER_RELOAD_WINDOW_MS - 1)).toBe(false);
-    expect(reader.spendReload({ from: BEN, to: ANN }, 2_000)).toBe(true);
-    expect(reader.spendReload(change, 1_000 + READER_RELOAD_WINDOW_MS)).toBe(true);
-
-    vi.spyOn(console, 'warn').mockReturnValue();
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      throw new DOMException('full', 'QuotaExceededError');
-    });
-    expect(reader.spendReload(change, 900_000)).toBe(false);
   });
 
   it('calls a page outdated once the browser moved on without it', () => {

@@ -19,7 +19,8 @@ import {
 import { ProjectDto, isReservedSlug } from '@shared/contracts';
 import { App } from './app';
 import { appRoutes } from './app.routes';
-import { READER_CHANGE_PLATFORM, ReaderHandover } from './reader-change';
+import { READER_CHANGE_PLATFORM, ReaderChanges } from './reader-change';
+import { ReaderHandover } from './reader-handover';
 import { projectExists } from './shell.guards';
 
 const project = (slug: string, archivedAt: string | null = null): ProjectDto => ({
@@ -101,7 +102,7 @@ describe('App', () => {
         { provide: PAGE_LOCATION, useValue: pageLocation },
         {
           provide: READER_CHANGE_PLATFORM,
-          useValue: { reload: () => undefined, endEarlierPush: async () => true },
+          useValue: { reload: () => undefined, loadHandover: async () => ReaderHandover },
         },
       ],
     }).compileComponents();
@@ -312,7 +313,7 @@ describe('App', () => {
   it('offers the sign-in instead when the page may not load again by itself', async () => {
     await boot('/p/a/questions');
     TestBed.inject(DeviceReader).change.set({ from: 'a'.repeat(32), to: 'b'.repeat(32) });
-    TestBed.inject(ReaderHandover).isStopped.set(true);
+    TestBed.inject(ReaderChanges).isStopped.set(true);
     await fixture.whenStable();
     expect(root().querySelector('[data-testid="session-sign-in"]')).not.toBeNull();
   });

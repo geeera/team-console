@@ -558,7 +558,7 @@ owner out. Build time reaches the app through the build `define`
 On-device state is kept per person: `DeviceReader` (`@console/shared/platform`) keeps the state of the last reader only,
 under the key prefix `tc.person.` (`storageOf(name)`: use it for anything that belongs to a person; a key outside the
 prefix is the device's own). `readerInterceptor` hands it `X-Console-Reader` of each fresh 2xx `/api` answer. Only a
-different, present id is another person: `ReaderHandover` (`apps/console/src/app/reader-change.ts`) then ends the browser's
+different, present id is another person: `ReaderHandover` (`apps/console/src/app/`) then ends the browser's
 push subscription (`EarlierPush`; while one may remain, `PushHold` keeps push off with one line in Settings and later
 starts retry), deletes the prefix and reloads once. After an expired session nothing stored is read until an answer names
 its reader. The id is a storage label: never branch on it for access, never log it. The look has its own device key

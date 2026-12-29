@@ -1,89 +1,58 @@
 import { DOCUMENT } from '@angular/common';
-import { DestroyRef, effect, inject, Injectable, InjectionToken, Injector, signal } from '@angular/core';
-import { PushHold } from '@console/entities/push';
-import { DeviceReader, type ReaderChange } from '@console/shared/platform';
+import { effect, inject, Injectable, InjectionToken, Injector, signal } from '@angular/core';
+import { DeviceReader } from '@console/shared/platform';
+import type { ReaderHandover } from './reader-handover';
 
-/** Behind a token, so specs never reload the test runner and choose how push ends. */
+/** Behind a token, so specs never reload the test runner and can fail the chunk. */
 export interface ReaderChangePlatform {
   reload(): void;
-  /** `EarlierPush.end()`, in a chunk of its own: almost no start needs it. */
-  endEarlierPush(): Promise<boolean>;
+  /** In a chunk of its own: almost no start needs it. */
+  loadHandover(): Promise<typeof ReaderHandover>;
 }
 
 export const READER_CHANGE_PLATFORM = new InjectionToken<ReaderChangePlatform>('READER_CHANGE_PLATFORM', {
   providedIn: 'root',
   factory: () => {
     const document = inject(DOCUMENT);
-    const injector = inject(Injector);
     return {
       reload: () => document.location.reload(),
-      endEarlierPush: async () => {
-        const { EarlierPush } = await import('@console/entities/push');
-        return injector.get(EarlierPush).end();
-      },
+      loadHandover: async () => (await import('./reader-handover')).ReaderHandover,
     };
   },
 });
 
 /**
- * Hands this browser over when another person signs in: the earlier one's push ends, what they stored goes, and the
- * page loads once more as the new person's. `App` draws no screen meanwhile.
- *
- * Push that could not be ended never holds the new person up: it stays off (`PushHold`), and every later start tries
- * once more in the background.
+ * Notices that another person signed in and has `ReaderHandover` pass this browser on to them; `App` draws no screen
+ * meanwhile.
  */
 @Injectable({ providedIn: 'root' })
-export class ReaderHandover {
+export class ReaderChanges {
   private readonly reader = inject(DeviceReader);
-  private readonly hold = inject(PushHold);
   private readonly platform = inject(READER_CHANGE_PLATFORM);
+  private readonly injector = inject(Injector);
 
   /** The page could not load again by itself; the person has to. */
   readonly isStopped = signal(false);
 
   constructor() {
-    const view = inject(DOCUMENT).defaultView;
-    const onShown = (event: PageTransitionEvent): void => {
-      // Back or forward to a page kept in memory from before the change.
-      if (event.persisted && this.reader.isOutdated()) {
-        this.platform.reload();
-      }
-    };
-    view?.addEventListener('pageshow', onShown);
-    inject(DestroyRef).onDestroy(() => view?.removeEventListener('pageshow', onShown));
-
-    if (this.hold.isHeld()) {
-      void this.endPush();
-    }
-    effect(() => {
-      const change = this.reader.change();
-      if (change !== null) {
-        void this.handOver(change);
-      }
-    });
+    effect(() => void this.handOver());
   }
 
-  private async handOver(change: ReaderChange): Promise<void> {
-    if (!this.reader.isHandedOver(change)) {
-      this.hold.hold();
-      await this.endPush();
-      this.reader.handOver(change);
-    }
-    if (this.reader.spendReload(change)) {
-      this.platform.reload();
+  private async handOver(): Promise<void> {
+    const change = this.reader.change();
+    if (change === null) {
       return;
     }
-    console.error('[reader] the page already reloaded for this change; waiting for the person');
-    this.isStopped.set(true);
-  }
-
-  private async endPush(): Promise<void> {
     try {
-      if (await this.platform.endEarlierPush()) {
-        this.hold.release();
+      const handover = this.injector.get(await this.platform.loadHandover());
+      if (await handover.pass(change)) {
+        this.platform.reload();
+        return;
       }
     } catch (error: unknown) {
-      console.error('[reader] could not end push; it stays off until a later start', error);
+      // The stored state still waits for its reader, so the next load starts the change again.
+      console.error('[reader] the change failed', error);
     }
+    this.isStopped.set(true);
   }
 }

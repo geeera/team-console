@@ -6,13 +6,8 @@ import { deviceStorageOf } from './device-storage';
 export const READER_KEY = 'tc.reader.v1';
 /** Stands while the next person to sign in may be another one: their first answer says who it is. */
 export const READER_UNCONFIRMED_KEY = 'tc.reader-unconfirmed.v1';
-/** `sessionStorage`: the last change of person this tab reloaded for. */
-export const READER_RELOAD_KEY = 'tc.reader-reload.v1';
 /** Everything stored under this prefix belongs to one person and goes when another one signs in. */
 export const PERSON_KEY_PREFIX = 'tc.person.';
-
-/** The same change of person reloads a tab at most once in this window, so a reload can never loop. */
-export const READER_RELOAD_WINDOW_MS = 30_000;
 
 const READER_ID = /^[0-9a-f]{32}$/;
 
@@ -48,7 +43,6 @@ type ReaderPhase = 'known' | 'waiting' | 'changing';
 export class DeviceReader {
   private readonly view = inject(DOCUMENT).defaultView;
   private readonly storage = deviceStorageOf(this.view, 'reader');
-  private readonly tab = deviceStorageOf(this.view, 'reader', 'session');
 
   /** Who this page is for; null until an answer names a reader on a new device. */
   private own = this.stored();
@@ -111,36 +105,6 @@ export class DeviceReader {
     this.asked += 1;
     this.storage.write(READER_UNCONFIRMED_KEY, '1');
     this.phase.set('waiting');
-  }
-
-  /** The browser belongs to `change.to` from here: what the earlier person stored goes. */
-  handOver(change: ReaderChange): void {
-    // Another tab may have done it already, and what is stored now is the new person's.
-    if (this.stored() !== change.to) {
-      for (const key of this.storage.keys()) {
-        if (key.startsWith(PERSON_KEY_PREFIX)) {
-          this.storage.remove(key);
-        }
-      }
-      this.storage.remove(READER_KEY);
-      this.storage.write(READER_KEY, change.to);
-    }
-    this.storage.remove(READER_UNCONFIRMED_KEY);
-  }
-
-  /** Whether another tab already handed the browser over to `change.to`. */
-  isHandedOver(change: ReaderChange): boolean {
-    return this.stored() === change.to;
-  }
-
-  /** True once per change in the window, and only when that could be remembered. */
-  spendReload(change: ReaderChange, now = Date.now()): boolean {
-    const pair = `${change.from}>${change.to}`;
-    const [lastPair, lastAt] = (this.tab.read(READER_RELOAD_KEY) ?? '').split('@');
-    if (lastPair === pair && now - Number(lastAt) < READER_RELOAD_WINDOW_MS) {
-      return false;
-    }
-    return this.tab.write(READER_RELOAD_KEY, `${pair}@${String(now)}`);
   }
 
   /** A page the browser kept in memory was shown again, and the browser has moved on since. */
