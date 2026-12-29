@@ -33,8 +33,8 @@ type Context = WorkerContext<ApiEnv>;
 
 /**
  * Subrequests of one read, cold isolate: token 2 + the repository by id 1 + the pull request 1 + `project.yml` on the
- * base branch 1 + the merge base 1 + one page of changed files 1 + one page each of check runs, statuses and suites 3. A repository id
- * backfill spends its own budget before this one.
+ * base branch 1 + the merge base 1 + one page of changed files 1 + one page each of check runs, statuses and suites 3.
+ * A repository id backfill spends its own budget before this one.
  */
 export const REVIEW_INPUT_BUDGET = 10;
 /** Reads of one job per hour: a review needs one, and a few more after a refusal. */
@@ -56,7 +56,8 @@ const NO_CHECKS: ReviewInputChecksDto = { state: 'unknown', failing: [], pending
  * 1. 403 `review-input-refused` for any other actor, job, role or pull request, the same whether it exists or not.
  * 2. 409 `tracker-not-cut-over`; 429 `rate-limited`.
  * 3. 404 `pull-request-not-found`; 409 `pull-request-not-open`, `pull-request-fork`, `verdict-stale-head` (the head or
- *    the base is not the job's any more), `pull-request-no-merge-base` — all before any of the pull request's text is answered.
+ *    the base is not the job's any more), `pull-request-no-merge-base` — all before any of the pull request's text is
+ *    answered.
  *
  * The answer holds this role's own earlier verdicts, never another role's, and no comment or review from GitHub.
  */

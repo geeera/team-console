@@ -85,7 +85,7 @@ export interface VcsAdapter {
       opts?: PageOpts,
     ): Promise<Page<PullRequest>>;
     files(ref: RepoRef, number: number, opts?: PageOpts): Promise<Page<ChangedFile>>;
-    /** The commit the changes of `headSha` start from on the branch `baseRef` as it is now; `null` when they share none. */
+    /** The commit the changes of `headSha` start from on the branch `baseRef` as it is now; `null` for none. */
     mergeBase(ref: RepoRef, baseRef: string, headSha: string): Promise<string | null>;
     create(
       ref: RepoRef,

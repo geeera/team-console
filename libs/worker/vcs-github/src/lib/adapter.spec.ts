@@ -333,6 +333,7 @@ describe('GitHubVcsAdapter error kinds', () => {
     }
 
     it('reads it without the changed files, the branch name as one path segment', async () => {
+      // Page 2 of a short branch lists no commits, and still names the merge base.
       const { adapter, asked } = await comparing(200, { merge_base_commit: { sha: BASE }, commits: [] });
       await expect(adapter.pullRequests.mergeBase(TC, 'release/1.x', HEAD)).resolves.toBe(BASE);
       expect(asked).toEqual([`/repos/geeera/team-console/compare/release%2F1.x...${HEAD}?per_page=1&page=2`]);
