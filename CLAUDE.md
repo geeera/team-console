@@ -779,14 +779,18 @@ recorded in the fixtures. Regenerate from a fresh plugin clone, never from `.cla
 - one page of changed files: an old path counts, and a longer list is taken for code with SECURITY required;
 - linked items: no item, or a `security` one, requires SECURITY;
 - CI: `pull_requests.ci_state`, re-read with `ci.status` only when stale or `unknown`;
+- names of failing and pending checks (`headChecksOf`, #1567): read live only when CI has not passed; they explain the
+  state and never decide it;
+- `mergeable`: read live for an open PR, `unknown` when GitHub has another head or base than the one judged; a conflict
+  does not make `passed` false;
 - verdicts: `VerdictsRepo.inForcePerRole` (`verdictInForceSql`), `current` by `isVerdictCurrent`. Changes requested stays
   in force on its commit, whatever the base, until a later verdict of a review the owner asked for (#1567); never read a
   role's newest verdict instead.
 A fork head (`head_fork`, set by `isForkHead` of `@worker/vcs` in the hooks delivery and the sync; a deleted fork
 counts), a head never judged and a head branch naming no linked item are in `missing` and never pass. Budget: 4 D1
-queries, and 3 provider reads (4 with stale CI) plus the token mint. `PUT gate-source {gateSource}` is owner-only,
-audits `project.gate-source-changed {from, to}` on a change only (`GateSourceRepo`), and is 422
-`gate-source-invalid` otherwise. Fixtures: `gate.not-found|not-cut-over.json`.
+queries, and 4 provider reads of an open PR (3 more when CI has not passed, 1 more with stale CI) plus the token mint.
+`PUT gate-source {gateSource}` is owner-only, audits `project.gate-source-changed {from, to}` on a change only
+(`GateSourceRepo`), and is 422 `gate-source-invalid` otherwise. Fixtures: `gate.not-found|not-cut-over.json`.
 GitHub-tracker judgement (#1556 slice 1): on a project still on GitHub Issues the same route answers account people
 with `source: 'github'` (`gate/github-judgement.ts`), the plugin's `pr gate` outside a job ported in `@worker/gate`
 (`githubGatePolicy`, `judgeGitHubGate`, `githubLinkedItems`, `summariseChecks`), golden-tested against

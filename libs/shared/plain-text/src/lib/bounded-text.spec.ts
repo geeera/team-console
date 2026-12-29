@@ -1,4 +1,4 @@
-import { boundedPlainText, CUT_MARK } from './bounded-text';
+import { boundedPlainText, CUT_MARK, plainLineOf } from './bounded-text';
 
 const point = (code: number): string => String.fromCodePoint(code);
 const codePointsOf = (text: string): number => Array.from(text).length;
@@ -95,5 +95,23 @@ describe('boundedPlainText', () => {
 
   it('refuses a limit with no room for the cut mark', () => {
     expect(() => boundedPlainText('x', 1)).toThrow(RangeError);
+  });
+});
+
+describe('plainLineOf', () => {
+  it('makes one line of every kind of break and run of spaces', () => {
+    expect(plainLineOf('  lint\r\n\t and\u2028 test\n', 50)).toBe(' lint and test');
+  });
+
+  it('removes what a reader would not see', () => {
+    expect(plainLineOf('li\u200Bnt\u202E', 50)).toBe('lint');
+  });
+
+  it('cuts at the limit and says so', () => {
+    expect(plainLineOf('abcdef', 4)).toBe(`abc${CUT_MARK}`);
+  });
+
+  it('is empty when nothing visible is left', () => {
+    expect(plainLineOf('\n \u200B', 50)).toBe('');
   });
 });
