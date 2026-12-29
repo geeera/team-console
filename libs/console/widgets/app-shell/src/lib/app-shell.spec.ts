@@ -25,7 +25,7 @@ import {
 } from '@console/shared/persisted-state';
 import type { AccountMembershipListDto, AccountNoticeDto, AccountNoticeListDto } from '@shared/contracts';
 import { of } from 'rxjs';
-import { AppShell } from './app-shell';
+import { AppShell, ROW_LEAVE_MS } from './app-shell';
 import { shellAreaOf } from './shell-location';
 
 // jsdom does no layout: the document's scroll position is faked below instead of by tall content.
@@ -566,8 +566,15 @@ describe('AppShell', () => {
       expect(state.ownsAccount()).toBe(true);
     });
 
-    const point = (type: 'pointerenter' | 'pointerleave') =>
-      root().querySelector('nav')?.dispatchEvent(new Event(type));
+    /** As a real pointer: the sidebar hears that it came in, and what it is over. */
+    const pointAt = (selector: string) => {
+      root().querySelector('nav')?.dispatchEvent(new Event('pointerenter'));
+      root()
+        .querySelector(selector)
+        ?.dispatchEvent(new Event('pointerover', { bubbles: true }));
+    };
+    const pointAway = () => root().querySelector('nav')?.dispatchEvent(new Event('pointerleave'));
+    const ROW = 'nav a[href="/decisions"] .tc-list-row__title';
 
     it('close at once for someone who owns no account', async () => {
       const read = await setup(true, undefined, 403, { holdNotices: true });
@@ -578,17 +585,48 @@ describe('AppShell', () => {
       expect(places()).toBe(0);
     });
 
-    it('stay while the pointer is on the sidebar, and close shortly after it leaves', async () => {
+    it('stay while the pointer is on a row, and close shortly after it leaves', async () => {
       const read = await setup(true, undefined, 403, { holdNotices: true });
-      point('pointerenter');
+      pointAt(ROW);
       read.flush(null, { status: 403, statusText: 'Forbidden' });
       await turn();
       expect(places()).toBe(2);
-      point('pointerleave');
+      pointAway();
       await turn();
       // A finger's tap becomes a click only after the finger is gone.
       expect(places()).toBe(2);
       await vi.waitFor(() => expect(places()).toBe(0));
+    });
+
+    it('close at once while the pointer rests on no row: there is no press to protect', async () => {
+      const read = await setup(true, undefined, 403, { holdNotices: true });
+      pointAt('nav');
+      read.flush(null, { status: 403, statusText: 'Forbidden' });
+      await turn();
+      expect(places()).toBe(0);
+    });
+
+    it('close shortly after the pointer moves from a row to an empty part of the sidebar', async () => {
+      const read = await setup(true, undefined, 403, { holdNotices: true });
+      pointAt(ROW);
+      read.flush(null, { status: 403, statusText: 'Forbidden' });
+      await turn();
+      pointAt('nav .shell__place');
+      await turn();
+      expect(places()).toBe(2);
+      await vi.waitFor(() => expect(places()).toBe(0));
+    });
+
+    it('stay while the pointer goes from one row to the next', async () => {
+      const read = await setup(true, undefined, 403, { holdNotices: true });
+      pointAt(ROW);
+      read.flush(null, { status: 403, statusText: 'Forbidden' });
+      await turn();
+      pointAt('nav');
+      pointAt('nav a[href="/overview"]');
+      await new Promise((resolve) => setTimeout(resolve, ROW_LEAVE_MS + 100));
+      await fixture.whenStable();
+      expect(places()).toBe(2);
     });
 
     it('phone: the menu decides at opening, so its rows never close up under a finger', async () => {

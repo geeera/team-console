@@ -100,6 +100,17 @@ test('the empty places close by themselves for someone who owns no account', asy
   await expect.poll(() => gapOf(page)).toBeLessThanOrEqual(1);
 });
 
+test('a pointer that rests on no row does not keep the empty places open', async ({ page }) => {
+  const release = await holdRead(page, 'notices', 403);
+  await page.goto('/overview');
+  await settled(page);
+  // The page's corner is the sidebar's own, beside every row.
+  await page.mouse.move(0, 0);
+  expect(await gapOf(page)).toBeGreaterThan(1);
+  release();
+  await expect.poll(() => gapOf(page)).toBeLessThanOrEqual(1);
+});
+
 test('nothing is kept under «Настройки» while «Остановить всё» is not offered', async ({ page }) => {
   await page.route(
     (url) => url.pathname === '/api/v1/accounts',

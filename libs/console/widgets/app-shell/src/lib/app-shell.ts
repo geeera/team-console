@@ -64,8 +64,8 @@ export interface ShellStop {
   readonly when: string;
 }
 
-/** A finger leaves the sidebar just before its tap becomes a click: the rows hold still until that click has landed. */
-const SIDEBAR_LEAVE_MS = 300;
+/** A finger leaves the row just before its tap becomes a click: the rows hold still until that click has landed. */
+export const ROW_LEAVE_MS = 300;
 
 /**
  * The frame around every screen: the Paper Desk sidebar on wide screens (pinned beside the page), a sticky top bar
@@ -135,13 +135,13 @@ export class AppShell {
   /**
    * #1689: the place of the owner's rows is kept until their read has answered, so their arrival moves no link out
    * from under a press. Someone who turns out to own no account loses the empty places at once, or when the pointer
-   * leaves the sidebar if it is there, and has none from the start on the next visit.
+   * leaves the sidebar's rows if it is on one, and has none from the start on the next visit.
    */
   protected readonly keepsOwnerPlaces = signal(this.state.ownsAccount() !== false);
   /** The same for the stop row (#1559), where this device saw it last: while it is not offered, nothing is kept. */
   protected readonly keepsStopPlace = signal(this.state.showsStop());
-  private readonly isPointerOnSidebar = signal(false);
-  private sidebarLeaveTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly isPointerOnRow = signal(false);
+  private rowLeaveTimer: ReturnType<typeof setTimeout> | null = null;
   protected readonly noticeCount = computed(() => this.notices()?.store.badgeCount() ?? 0);
   protected readonly noticeBadgeText = computed(() => {
     const loaded = this.notices();
@@ -247,7 +247,7 @@ export class AppShell {
     effect(() => {
       const closesOwner = this.state.ownsAccount() === false;
       const closesStop = !this.state.showsStop();
-      if (this.hasSidebar() && this.isPointerOnSidebar()) {
+      if (this.hasSidebar() && this.isPointerOnRow()) {
         return;
       }
       if (closesOwner) {
@@ -257,7 +257,7 @@ export class AppShell {
         this.keepsStopPlace.set(false);
       }
     });
-    destroyRef.onDestroy(() => this.clearSidebarLeave());
+    destroyRef.onDestroy(() => this.clearRowLeave());
     // The app icon's number is Needs you (#36): set after each refresh (on open, on return to the front, each
     // minute while visible) and cleared at 0. A push itself cannot change it in v1 (ADR 0001, "Not yet").
     effect(() => {
@@ -403,21 +403,32 @@ export class AppShell {
     });
   }
 
-  /** A press always begins with the pointer on the sidebar, a finger's too. */
-  protected onSidebarEntered(): void {
-    this.clearSidebarLeave();
-    this.isPointerOnSidebar.set(true);
+  /**
+   * A press always begins with the pointer on a row, a finger's too. One that rests beside the rows has nothing to
+   * press, so it must not keep the empty places open.
+   */
+  protected onSidebarPointed(event: Event): void {
+    if (event.target instanceof Element && event.target.closest('a, button') !== null) {
+      this.clearRowLeave();
+      this.isPointerOnRow.set(true);
+    } else {
+      this.onRowLeft();
+    }
   }
 
-  protected onSidebarLeft(): void {
-    this.clearSidebarLeave();
-    this.sidebarLeaveTimer = setTimeout(() => this.isPointerOnSidebar.set(false), SIDEBAR_LEAVE_MS);
+  protected onRowLeft(): void {
+    if (this.isPointerOnRow() && this.rowLeaveTimer === null) {
+      this.rowLeaveTimer = setTimeout(() => {
+        this.rowLeaveTimer = null;
+        this.isPointerOnRow.set(false);
+      }, ROW_LEAVE_MS);
+    }
   }
 
-  private clearSidebarLeave(): void {
-    if (this.sidebarLeaveTimer !== null) {
-      clearTimeout(this.sidebarLeaveTimer);
-      this.sidebarLeaveTimer = null;
+  private clearRowLeave(): void {
+    if (this.rowLeaveTimer !== null) {
+      clearTimeout(this.rowLeaveTimer);
+      this.rowLeaveTimer = null;
     }
   }
 

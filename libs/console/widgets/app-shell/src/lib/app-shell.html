@@ -7,8 +7,8 @@
 <nav
   class="shell__sidebar tc-page-scroll"
   [attr.aria-label]="'shell.nav' | transloco"
-  (pointerenter)="onSidebarEntered()"
-  (pointerleave)="onSidebarLeft()"
+  (pointerover)="onSidebarPointed($event)"
+  (pointerleave)="onRowLeft()"
 >
   <p class="shell__brand">
     <tc-icon name="stack" />
