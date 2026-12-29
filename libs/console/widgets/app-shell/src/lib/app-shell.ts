@@ -15,6 +15,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import type { AccountStopEntry, AccountStopsStore, StopWords } from '@console/entities/account-stop';
 import type { NoticesStore } from '@console/entities/notice';
 import { ADD_PROJECT_URL, NeedsYouCounts, ProjectsStore, spaceLocationOf } from '@console/entities/project';
 import { RUNNER_HELP_KEYS, RunnerHelpEntry } from '@console/entities/runner';
@@ -49,10 +50,18 @@ import { filter, map } from 'rxjs';
 import { ProjectSwitcher, ToastOutlet } from './deferred-ui';
 import { restoreScroll, type ScrollRestore } from './scroll-restore';
 import { areaTitleKeyOf, shellAreaOf } from './shell-location';
+import { StoppedBanner } from './stopped-banner';
 
 interface LoadedNotices {
   readonly store: NoticesStore;
   readonly badgeTextOf: (count: number, format: (n: number) => string) => string;
+}
+
+/** The shell's row of «Остановить всё» (#1559): the control, or since when the work is stopped. */
+export interface ShellStop {
+  readonly entry: Exclude<AccountStopEntry, null>;
+  /** «сегодня в 14:05»; empty while nothing is stopped. */
+  readonly when: string;
 }
 
 /**
@@ -81,6 +90,7 @@ interface LoadedNotices {
     RouterLink,
     RouterOutlet,
     StateBlock,
+    StoppedBanner,
     ToastOutlet,
     TopBar,
     TranslocoPipe,
@@ -129,6 +139,25 @@ export class AppShell {
   private readonly sheetNotices = computed(() =>
     this.showsNotices() ? { count: this.noticeCount(), text: this.noticeBadgeText() } : null,
   );
+  /** Which owned accounts are stopped (#1559), once its chunk has loaded, like the notices. */
+  private readonly stops = signal<{ readonly store: AccountStopsStore; readonly words: StopWords } | null>(
+    null,
+  );
+  /** `null` for a member, while the console does not offer the control, and until the first read answered. */
+  protected readonly stop = computed((): ShellStop | null => {
+    const stops = this.stops();
+    const entry = stops?.store.entry() ?? null;
+    if (stops === null || entry === null) {
+      return null;
+    }
+    const at = stops.store.stoppedAt();
+    return { entry, when: at === null ? '' : stops.words.when(at) };
+  });
+  /** #1559: what the banner reads while an account the reader sees is stopped; its chunk loads only then. */
+  protected readonly stoppedWork = computed(() => {
+    const stops = this.stops();
+    return stops?.store.hasStopped() === true ? stops : null;
+  });
   private readonly runnerHelp = inject(RunnerHelpEntry);
   /** #1552: the runner help's entry label (an i18n key) while a runner problem lasts; `null` hides the entry. */
   protected readonly runnerHelpLabel = computed(() => {
@@ -143,6 +172,7 @@ export class AppShell {
   private scrollFrame: number | null = null;
   private scrollRestore: ScrollRestore | null = null;
   private openingProjects = false;
+  private openingStop = false;
 
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -172,7 +202,22 @@ export class AppShell {
     // Cross-project routes have no guard that awaits the list; the sidebar needs it either way.
     void this.projects.ready();
     destroyRef.onDestroy(this.needsYou.start());
-    this.startNotices(destroyRef);
+    this.loadLazily(destroyRef, async () => {
+      const { NoticesStore: Store, noticeBadgeTextOf } = await import('@console/entities/notice');
+      return () => {
+        const store = this.injector.get(Store);
+        this.notices.set({ store, badgeTextOf: noticeBadgeTextOf });
+        return store.start();
+      };
+    });
+    this.loadLazily(destroyRef, async () => {
+      const { AccountStopsStore: Store, StopWords: Words } = await import('@console/entities/account-stop');
+      return () => {
+        const store = this.injector.get(Store);
+        this.stops.set({ store, words: this.injector.get(Words) });
+        return store.start();
+      };
+    });
     // The app icon's number is Needs you (#36): set after each refresh (on open, on return to the front, each
     // minute while visible) and cleared at 0. A push itself cannot change it in v1 (ADR 0001, "Not yet").
     effect(() => {
@@ -197,25 +242,26 @@ export class AppShell {
   }
 
   /**
-   * Loads the notice inbox after the shell is up; the bell never blocks the shell's render (UX note "Loading"). A chunk
-   * that cannot load (offline, a stale service-worker cache) is reported and tried again on the next navigation.
+   * Loads a part of the shell after the shell is up, so it never blocks the shell's render (notices UX note
+   * "Loading"): `load` brings the chunk, the function it answers starts the part and returns its stop. A chunk that
+   * cannot load (offline, a stale service-worker cache) is reported and tried again on the next navigation.
    */
-  private startNotices(destroyRef: DestroyRef): void {
+  private loadLazily(destroyRef: DestroyRef, load: () => Promise<() => () => void>): void {
     let isDestroyed = false;
+    let isDone = false;
     let isLoading = false;
-    const load = async (): Promise<void> => {
-      if (isLoading || isDestroyed || this.notices() !== null) {
+    const attempt = async (): Promise<void> => {
+      if (isLoading || isDestroyed || isDone) {
         return;
       }
       isLoading = true;
       try {
-        const { NoticesStore: Store, noticeBadgeTextOf } = await import('@console/entities/notice');
+        const start = await load();
         if (isDestroyed) {
           return;
         }
-        const store = this.injector.get(Store);
-        this.notices.set({ store, badgeTextOf: noticeBadgeTextOf });
-        destroyRef.onDestroy(store.start());
+        isDone = true;
+        destroyRef.onDestroy(start());
       } catch (error: unknown) {
         this.errorHandler.handleError(error);
       } finally {
@@ -224,12 +270,12 @@ export class AppShell {
     };
     const retries = this.router.events
       .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
-      .subscribe(() => void load());
+      .subscribe(() => void attempt());
     destroyRef.onDestroy(() => {
       isDestroyed = true;
       retries.unsubscribe();
     });
-    void load();
+    void attempt();
   }
 
   /**
@@ -249,12 +295,31 @@ export class AppShell {
         showsLimits: this.showsLimits,
         notices: this.sheetNotices,
         area: this.area,
+        stop: this.stop,
+        openStop: () => void this.openStop(),
       });
     } catch (error: unknown) {
       this.errorHandler.handleError(error);
       this.chunks.lazyChunkFailed(error);
     } finally {
       this.openingProjects = false;
+    }
+  }
+
+  /** «Остановить всё» was pressed (#1559): its confirmation loads on the first press, as the projects sheet does. */
+  protected async openStop(): Promise<void> {
+    if (this.openingStop) {
+      return;
+    }
+    this.openingStop = true;
+    try {
+      const { StopEverything } = await import('@console/features/stop-account');
+      await this.injector.get(StopEverything).open();
+    } catch (error: unknown) {
+      this.errorHandler.handleError(error);
+      this.chunks.lazyChunkFailed(error);
+    } finally {
+      this.openingStop = false;
     }
   }
 

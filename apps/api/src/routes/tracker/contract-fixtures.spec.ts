@@ -15,7 +15,15 @@ import chatActionProposed from '../../../fixtures/tracker/chat.action-proposed.j
 import chatActionUnauthorised from '../../../fixtures/tracker/chat.action-unauthorised.json';
 import chatActions from '../../../fixtures/tracker/chat.actions.json';
 import chatKindRefused from '../../../fixtures/tracker/chat.kind-refused.json';
+import chatCommandReceipt from '../../../fixtures/tracker/chat.command-receipt.json';
+import chatDecisionConsoleOnly from '../../../fixtures/tracker/chat.decision-console-only.json';
+import chatDecisionProposed from '../../../fixtures/tracker/chat.decision-proposed.json';
+import chatDecisionReasonMissing from '../../../fixtures/tracker/chat.decision-reason-missing.json';
+import chatDecisionRejectProposed from '../../../fixtures/tracker/chat.decision-reject-proposed.json';
+import chatRunProposed from '../../../fixtures/tracker/chat.run-proposed.json';
+import chatRunStartOff from '../../../fixtures/tracker/chat.run-start-off.json';
 import chatUnanswered from '../../../fixtures/tracker/chat.unanswered.json';
+import chatUnansweredFiles from '../../../fixtures/tracker/chat.unanswered-files.json';
 import childrenCreated from '../../../fixtures/tracker/children.created.json';
 import childrenExists from '../../../fixtures/tracker/children.exists.json';
 import childrenInvalid from '../../../fixtures/tracker/children.invalid.json';
@@ -47,6 +55,7 @@ import gateNotFound from '../../../fixtures/tracker/gate.not-found.json';
 import orchestrationActive from '../../../fixtures/tracker/orchestration.active.json';
 import orchestrationContinued from '../../../fixtures/tracker/orchestration.continued.json';
 import orchestrationGet from '../../../fixtures/tracker/orchestration.get.json';
+import orchestrationGetPaused from '../../../fixtures/tracker/orchestration.get-paused.json';
 import orchestrationIdle from '../../../fixtures/tracker/orchestration.idle.json';
 import orchestrationOwnerOnly from '../../../fixtures/tracker/orchestration.owner-only.json';
 import orchestrationPaused from '../../../fixtures/tracker/orchestration.paused.json';
@@ -91,6 +100,7 @@ import prLinksNotHeld from '../../../fixtures/tracker/pr-links.not-held.json';
 import requestsPending from '../../../fixtures/tracker/requests.pending.json';
 import requestsQueryInvalid from '../../../fixtures/tracker/requests.query-invalid.json';
 import reviewsInvalid from '../../../fixtures/tracker/reviews.invalid.json';
+import reviewsRepeated from '../../../fixtures/tracker/reviews.repeated.json';
 import reviewsRequested from '../../../fixtures/tracker/reviews.requested.json';
 import reviewsRole from '../../../fixtures/tracker/reviews.role.json';
 import verdictsBinding from '../../../fixtures/tracker/verdicts.binding.json';
@@ -104,9 +114,11 @@ import { env } from 'cloudflare:test';
 import {
   ORCHESTRATE_RUN_CHILDREN_MAX,
   OWNER_ACCOUNT_ID,
+  REVIEW_TRIES_MAX,
   TEAM_CONFIG_SCHEMA,
   type ChatSendDto,
   type ClaimResponse,
+  type CreateItemInput,
 } from '@shared/contracts';
 import {
   cancelJobsInFlight,
@@ -114,6 +126,7 @@ import {
   enrolRunner,
   seedClaimedJob,
   seedClaimedRunStep,
+  seedEndedReview,
   sendAsRunner,
 } from '../../testing/runner-kit';
 import {
@@ -191,6 +204,14 @@ const seedReviewable: Setup = async (project) => {
   return { jobId: (await seedClaimedJob(project.slug)).jobId };
 };
 
+const seedReviewsEnded: Setup = async (project) => {
+  const requester = await seedReviewable(project);
+  for (let n = 0; n < REVIEW_TRIES_MAX; n += 1) {
+    await seedEndedReview(project.slug, { number: 57, headSha: '5'.repeat(40), role: 'qa' });
+  }
+  return requester;
+};
+
 const startRun = async (project: SeededProject): Promise<void> => {
   const response = await send('POST', `/api/v1/projects/${project.slug}/orchestration/start`, {});
   if (response.status !== 201) {
@@ -229,11 +250,12 @@ const finishedJob = async (project: SeededProject): Promise<string> => {
  * alone: what the plugin's `pm-chat` skill starts from.
  */
 const seedChatTurnSaying =
-  (message: string): Setup =>
+  (message: string, attachments?: readonly string[]): Setup =>
   async (project) => {
     const sent = await send('POST', `/api/v1/projects/${project.slug}/chat`, {
       body: message,
       clientKey: 'owner-0001',
+      ...(attachments === undefined ? {} : { attachments }),
     });
     if (sent.status !== 201) {
       throw new Error(`sending a chat message answered ${String(sent.status)}`);
@@ -252,6 +274,32 @@ const seedChatTurn: Setup = seedChatTurnSaying('What is left in the sprint?');
 
 /** #1553: a chat turn whose owner message asks for an item, so the PM's `item.create` runs as a receipt. */
 const seedChatAsk: Setup = seedChatTurnSaying('Create a task: export the board to CSV');
+
+const OPTION_CARD_BODY =
+  'Groomed by the PM.\n\n## Questions for the owner\n\n**Q1. Which storage do we use?**\n' +
+  '- (a) Cloudflare R2, free up to 10 GB (recommended)\n- (b) Self-hosted SeaweedFS\n\n' +
+  '**Q2. Who can answer from the phone?**\n- (a) The owner only (recommended)\n- (b) The owner and an approver\n';
+
+/** #1553 slice 4: an item the owner wrote (the project's next), then the owner message the PM's decision card cites. */
+const seedDecisionTurn =
+  (message: string, item: Partial<CreateItemInput>): Setup =>
+  async (project) => {
+    await seedItem(project, { title: 'Storage for the exports', ...item });
+    return seedChatTurnSaying(message)(project);
+  };
+
+/** #1553 slice 3: a chat turn, then the owner's own «pause», whose receipt the cards' read lists with no job. */
+const seedChatCommand: Setup = async (project) => {
+  const seeded = await seedChatTurn(project);
+  const sent = await send('POST', `/api/v1/projects/${project.slug}/chat`, {
+    body: 'pause',
+    clientKey: 'owner-0002',
+  });
+  if (sent.status !== 201) {
+    throw new Error(`sending the command answered ${String(sent.status)}`);
+  }
+  return seeded;
+};
 
 /** #1553: a chat turn with one open proposal, for the cards' read. */
 const seedChatProposal: Setup = async (project) => {
@@ -456,6 +504,14 @@ const seedFiles =
     };
   };
 
+/** #1555: a chat turn whose owner message is one screenshot without words. */
+const seedChatFile: Setup = async (project) => {
+  await resetFileCounters();
+  const file = await uploadFile(project.slug, pngOf(), { name: 'Снимок экрана.png' });
+  const seeded = await seedChatTurnSaying('', [file.id])(project);
+  return { ...seeded, attachment: file.id };
+};
+
 const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
   // #1555: the job-facing reads of files and the PM's carry-over of a chat file to a task.
   'attachments.list': [attachmentsList, seedFiles()],
@@ -611,6 +667,8 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
   'reviews.requested': [reviewsRequested, seedReviewable],
   'reviews.role': [reviewsRole, seedReviewable],
   'reviews.invalid': [reviewsInvalid, seedReviewable],
+  // #1636: a run is refused a review that ended without a verdict too often.
+  'reviews.repeated': [reviewsRepeated, seedReviewsEnded],
   // #1102: the refusals a review job meets before its signature is judged; the 201 and the refusals that need a real
   // token and key are `verdicts.*.json` replayed by `routes/pr-verdicts.spec.ts`, which signs for real.
   'verdicts.role': [verdictsRole, seedReviewable],
@@ -639,7 +697,22 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
   'orchestration.idle': [orchestrationIdle, async () => undefined],
   'orchestration.continued': [orchestrationContinued, startRun],
   'orchestration.get': [orchestrationGet, startRun],
+  // #1553 slice 3: the PM's chat job reads who paused and since when, for a resume card's binding.
+  'orchestration.get-paused': [
+    orchestrationGetPaused,
+    async (project) => {
+      const seeded = await seedChatTurn(project);
+      await env.DB.prepare(
+        `INSERT INTO team_state (project_slug, paused_at, paused_by, failed_streak, updated_at) VALUES (?1, ?2, 'system:failure-streak', 3, ?2)`,
+      )
+        .bind(project.slug, '2026-11-12T10:00:00.000Z')
+        .run();
+      return seeded;
+    },
+  ],
   'chat.unanswered': [chatUnanswered, seedChatTurn],
+  // #1555: a message of files alone, as the PM's skill reads it.
+  'chat.unanswered-files': [chatUnansweredFiles, seedChatFile],
   'chat.reply-created': [chatReplyCreated, seedChatTurn],
   'chat.reply-role': [chatReplyRole, seedChatTurn],
   // #1553: a chat action (receipt, proposal, refusal), the cards' read, and a chat job refused a write of its role.
@@ -648,6 +721,32 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
   'chat.action-unauthorised': [chatActionUnauthorised, seedChatTurn],
   'chat.actions': [chatActions, seedChatProposal],
   'chat.kind-refused': [chatKindRefused, seedChatTurn],
+  // #1553 slice 3: a run or team card (proposed only), the start's refusal, and the owner's command receipt.
+  'chat.run-proposed': [chatRunProposed, seedChatTurn],
+  // The chat's start ships switched off: the PM's start card is refused with `start-off`, which it relays.
+  'chat.run-start-off': [chatRunStartOff, seedChatTurn],
+  'chat.command-receipt': [chatCommandReceipt, seedChatCommand],
+  // #1553 slice 4: a decision card (proposed only), a decision that stays the console's, and a reject without a reason.
+  'chat.decision-proposed': [
+    chatDecisionProposed,
+    seedDecisionTurn('R2 for storage, and the approver answers too', {
+      kind: 'chore',
+      labels: ['needs:owner', 'owner:scope'],
+      body: OPTION_CARD_BODY,
+    }),
+  ],
+  'chat.decision-reject-proposed': [
+    chatDecisionRejectProposed,
+    seedDecisionTurn('Not this quarter: it does not pay off', { kind: 'question' }),
+  ],
+  'chat.decision-console-only': [
+    chatDecisionConsoleOnly,
+    seedDecisionTurn('Buy it', { kind: 'question', labels: ['owner:money'] }),
+  ],
+  'chat.decision-reason-missing': [
+    chatDecisionReasonMissing,
+    seedDecisionTurn('reject', { kind: 'question' }),
+  ],
   'children.created': [childrenCreated, seedParent],
   'children.role': [childrenRole, seedParent],
   'children.not-own-job': [

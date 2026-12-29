@@ -143,7 +143,21 @@ export function jobEventTextOf(event: JobEventDto): string | null {
 
 /** An ended job's summary (`result.summary`), or the Worker's reason (`lost`), as one plain line. */
 export function jobSummaryOf(job: JobDto): string | null {
+  // The console's own code word, not a runner's text: the card and the run say it in the reader's language.
+  if (isCancelledByStop(job)) {
+    return null;
+  }
   return plainLine(job.result?.['summary']) ?? plainLine(job.result?.['reason']);
+}
+
+/** When "Stop everything" (#1559) cancelled the job; `null` for every other one. */
+export function cancelledByStopAt(job: Pick<JobDto, 'state' | 'result' | 'finishedAt'>): string | null {
+  return isCancelledByStop(job) ? job.finishedAt : null;
+}
+
+/** "Stop everything" (#1559) cancelled the job. */
+export function isCancelledByStop(job: Pick<JobDto, 'state' | 'result'>): boolean {
+  return job.state === 'cancelled' && job.result?.['reason'] === 'account-stopped';
 }
 
 /** The runner named by id when the account's runners are known; a short id otherwise (a member cannot list them). */

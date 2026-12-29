@@ -64,6 +64,8 @@ describe('GET …/orchestration/run', () => {
         liveStepId: null,
         children: { queued: 0, running: 0, finished: 0, failed: 0 },
         waitReason: null,
+        pausedAt: null,
+        pausedBy: null,
       },
       startedAt: null,
       updatedAt: null,

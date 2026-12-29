@@ -348,8 +348,7 @@ describe('account scope on every route (threat model C9, RR12)', () => {
           .replace(/:[a-z]+/g, '01M6YSNJ0000000000000RUNR1');
         const job = await send(method as 'GET', path, undefined, { job: jobActor('pm') });
         expect(job.status).toBe(403);
-        // The stop route is one 404 for everybody while it is off (#1559), so it is judged switched on.
-        const service = await sendAsService(method, path, undefined, { accountStop: true });
+        const service = await sendAsService(method, path);
         expect(service.status).toBe(404);
         expect(await slugOf(service)).toBe('account-not-found');
       },

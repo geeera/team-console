@@ -16,9 +16,11 @@ import {
 } from '@console/entities/project';
 import { NEEDS_YOU_ITEMS_URL, projectQuestionsUrl, type QuestionItem } from '@console/entities/question';
 import { answerUrl } from '@console/features/answer-question';
+import { ProjectStops } from '@console/features/stop-account';
 import { TeamStatusStore, teamStatusUrl } from '@console/entities/team-run';
 import { localShortDayOf, provideConsoleI18n, TranslocoService } from '@console/shared/i18n';
 import { ANSWERS } from '@shared/owner-grammar';
+import { problemTypeOf } from '@shared/contracts';
 import type {
   TeamStatusDto,
   NeedsYouDto,
@@ -1283,6 +1285,26 @@ describe('QuestionList', () => {
       expect(root.querySelector('[data-testid="project-attention"]')).toBeNull();
       expect(document.activeElement).not.toBe(document.body);
       expect(root.contains(document.activeElement)).toBe(true);
+    });
+
+    it.each([
+      ['orchestration-continue', { orchestrationWait: WAIT }, '/api/v1/projects/acme/orchestration/continue'],
+      ['stalled-job-again', { stalledJob: STALLED }, '/api/v1/projects/acme/jobs'],
+    ])('%s refused because work is stopped has the stop read again (#1559)', async (testId, row, url) => {
+      const { settle, root } = await render(null);
+      const refresh = vi.spyOn(TestBed.inject(ProjectStops), 'refresh').mockReturnValue();
+      http.expectOne(NEEDS_YOU_ITEMS_URL).flush({ ...needsYouBody([]), projects: [{ ...ACME, ...row }] });
+      await settle();
+      (root.querySelector(`[data-testid="${testId}"]`) as HTMLButtonElement).click();
+      await settle();
+      http
+        .expectOne(url)
+        .flush(
+          { type: problemTypeOf('account-stopped'), title: 'Conflict', status: 409 },
+          { status: 409, statusText: 'Conflict' },
+        );
+      await settle();
+      expect(refresh).toHaveBeenCalledTimes(1);
     });
 
     it('a member gets neither row: the Worker never sends them, and nothing is invented', async () => {

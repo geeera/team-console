@@ -22,7 +22,7 @@ wakes it.
 | - | -------- | --- | -------- |
 | 1 | **A message is a `chat_messages` row written by the identity that owns it** (migration 0053). An owner row only from an owner identity (`author_user_id` from the identity, never the body); a `pm` row only from the project's own **live `chat` job**, enforced twice: the route (role `pm` and `jobs.kind = 'chat'`) and the trigger `chat_messages_pm_by_live_chat_job`. Rows are append-only but for the `[scrubbed]` marker in `body` (0043's pattern) and go with their account. | Authorship by authentication (ADR 0006 decision 4), not by markers in comment text; a PM reply from an `orchestrate` step's `pm` child or a `task` developer is impossible in the schema, not only in the route. | Comments on a GitHub issue with `pt-chat` markers (ADR 0001 d.11, retired with the GitHub grammar at Phase 6); a generic `messages` table shared with tracker comments (different authorship, paging and wake). |
 | 2 | **The PM's turn is a `chat` job** — the kind already seeded in `job_kinds` and mapped by the runner to the plugin skill `pm-chat`. One live `chat` job per project through the dedupe key `<slug>:chat` (0022's partial UNIQUE index); the claim is untouched (ADR 0010 decision 3 applies). Priority 2 puts it ahead of a queued `orchestrate` step on a one-slot runner: the owner is waiting and the job is short (`max_minutes` ≤ 15). | One PM answers at a time, the same control that keeps one orchestrator per project; no new kind, no claim change. | A routine `/fire` per message (gone with ADR 0006); a long-lived chat process (the one-slot runner would deadlock it, ADR 0010 decision 1). |
-| 3 | **An owner message wakes the job; text never does.** The send writes the row first, then enqueues the `chat` job (or finds the live one); the job's payload carries no text and no cursor. The skill reads `GET …/chat/unanswered` (owner messages after the PM's last reply) with its job token and posts `POST …/chat/replies`. A message that lands while a job is already running is answered by three layers: the skill re-reads `unanswered` before it finishes (at most `CHAT_REPLIES_PER_JOB` = 5 replies per job, judged inside the INSERT); the console asks for a wake when the status reads `stale` (pending messages, nothing live, the last job finished); and the runner's `finish` re-wakes the PM after a `chat` job that *finished* when an owner message sent after that job was claimed is unanswered (`wakeChatAfterFinish`, requested by `system:chat`, audited `chat.woken`). | Text in a prompt reopens the injection surface ADR 0010 decision 6 closes; every layer is bounded so an injected PM cannot loop. | Interpolating the message into the prompt; re-waking after a failed job (a failing PM would loop — the owner's Retry is the re-wake then). |
+| 3 | **An owner message wakes the job; text never does.** The send writes the row first, then enqueues the `chat` job (or finds the live one); the job's payload carries no text and no cursor. The skill reads `GET …/chat/unanswered` (owner messages after the PM's last reply) with its job token and posts `POST …/chat/replies`. A message that lands while a job is already running is answered by three layers: the skill re-reads `unanswered` before it finishes (at most `CHAT_REPLIES_PER_JOB` = 5 replies per job, judged inside the INSERT); the console asks for a wake when the status reads `stale` (pending messages, nothing live, the last job finished); and the runner's `finish` re-wakes the PM after a `chat` job that *finished* when an owner message sent after that job was claimed is unanswered (`wakeChatAfterFinish`, requested by `system:chat`, audited `chat.woken`). The resume of a stopped account (#1559) wakes the same way each turn that stop cut off while messages waited. | Text in a prompt reopens the injection surface ADR 0010 decision 6 closes; every layer is bounded so an injected PM cannot loop. | Interpolating the message into the prompt; re-waking after a failed job (a failing PM would loop — the owner's Retry is the re-wake then). |
 | 4 | **The wake status is derived, never stored**: from the live job, the newest `chat` job, `team_state` and runner availability (`idle` \| `queued` \| `running` \| `stalled` \| `failed` \| `stale` \| `role-disabled`, plus availability and the pause reason; `stalled` is a job queued longer than `CHAT_QUEUE_STALL_MINUTES` (10) while a runner is ready, and the owner's Retry cancels it and queues a fresh one). | Every value is a function of rows the lease sweep, `max_minutes`, Stop and cancel already move, so nothing can spin forever. | A status column (it would need its own sweep to stay true). |
 | 5 | **A reply is pushed directly, not as an account notice**: to the owners of the project's account, each device in its own language, `topic` per project, tap `/p/<slug>/chat`, capped per account per hour; a push failure never fails the reply. | The thread is the record and the push a nudge; `account_notices` is being rebuilt by #1085 and a chat reply in the Notices list is a separate product call. | A notice row per reply (touches #1085's table); a push from the hooks Worker (replies no longer arrive as webhooks). |
 | 6 | **Idempotency lives on the row** (`client_key`, unique per project): the console mints one ULID per send and keeps it across Retry, a job uses `<jobId>:<n>`. A repeat with the same body answers the first row; another body is refused. | A double tap, a retried request or a reconnect posts once without rebuilding `idempotency_keys` for one more result kind. | `Idempotency-Key` over `idempotency_keys` (its `result_kind` CHECK, 0019, would need a rebuild). |
@@ -169,7 +169,7 @@ design more strictly, or a condition of the approval adds to it:
   screen without a message being rewritten. Expiry is derived from `expiresAt`; nothing sweeps it.
 - **The card DTO carries `text`** as plain text, to be rendered by interpolation only (d.8 "shown as plain text only");
   the threat model's "never text" is corrected to that. Audit rows and logs carry ids, enums and numbers only.
-- **`owner_decisions.via = 'chat'`** comes with the decision kinds; this migration only creates `decision_id`.
+- **`decision_id`** is only created here; slice 4 fills it and keeps `owner_decisions.via` as it is (see below).
 
 ### As built (slice 2b, #1553): the console
 
@@ -268,6 +268,114 @@ design more strictly, or a condition of the approval adds to it:
   heading. The item still waits as `proposed` for the owner's approval, item bodies are data to every job, and
   `body-secret` refuses a pasted credential; SECURITY's notes on that review (a sentence saying a paste is content, a
   heading that says it is quoted) belong to the plugin.
+
+### As built (slice 3, #1553): start, pause, resume and stop from the chat
+
+- **Kinds** `run.start`, `run.stop` (graceful), `team.pause`, `team.resume`, tier `owner` (migration
+  `0077_chat_run_kinds`). There is no hard-stop, waiver or account kind: a hard cancel, a waived month, lifting a
+  budget pause and the account's stop (#1559) stay the console's own.
+- **Three ways in, one code path each.** A command word that is the whole message (`CHAT_COMMAND_WORDS`: `запускай`,
+  `старт`, `start`, `стоп`, `stop`, `пауза`, `приостанови`, `приостановить`, `pause`, `продолжай`, `продолжить`,
+  `возобнови`, `возобновить`, `resume` — the board's own button words included; trailing `.`, `!`, `…` ignored) runs in the
+  owner's send; a PM card runs on the owner's tap or on a send that carries `confirms` with a confirm word or the card's
+  own command word. Each passes `projectOwnerRefusal` and runs through the buttons' own code — `startOrchestrationRun`,
+  the graceful stop, the team-state pause and resume — never a second start path. The owner message, the effect and
+  the receipt row are one batch; the receipt row's state is `executed` only when the batch's own effect is proven by
+  the row it wrote (the step, the stopping mark, the pause or its lift; for pause, resume and stop, also that this request's
+  own write changed the row), else the batch aborts and nothing is written.
+  A replayed `clientKey` answers the stored receipt. The receipt is a job-less `chat_actions` row naming the message,
+  audited `chat.action-executed` with `via: word` and the matched word, or `chat.action-confirmed {via: card|tap}`
+  (a confirming send is now `card`, slice 2a's `word`). Ids and enums only.
+- **A card binds the team as the PM saw it**: `{run}` for start and stop, `{pausedAt}` for pause and resume. The PM
+  reads both from `GET …/orchestration`: `runId`, and `pausedAt` with `pausedBy` (`team_state.paused_at`, and who
+  paused as `ChatStatusDto` names it from `CHAT_TEAM_PAUSERS`; both `null` while not paused). A card
+  whose binding no longer holds ends `stale`, and a PM card that could not run now is refused when proposed. A
+  confirmation reads the team once and runs on the state it judged, so a resume lifts exactly the pause the card bound.
+- **Refusals** answer 409 `chat-command-refused` with `reason` from `CHAT_COMMAND_REFUSALS` (for a word, the send's
+  `commandRefused`), worded by the console under the message with what to do next. The order of judging: the start
+  switch, then the tracker (`not-console-tracker` off the console tracker), then per kind — start: `account-stopped`,
+  `team-paused`, `run-stopping`, `run-active`, `no-runner`, `runner-offline` (stricter than the button, which queues for
+  an offline runner), and from the start itself `job-exists`, `access-source-hosted`; stop: `run-idle`,
+  `run-stopping`; pause: `team-already-paused`; resume: `team-not-paused`, `budget-stop` (a budget pause is lifted only
+  in the console), and `pause-changed` when the pause is no longer the one judged: a chat resume lifts only that pause
+  (`paused_at` and `paused_by` equal, never `system:budget`), judged inside its own write, and a card bound to an
+  earlier pause ends `stale`. The button's resume is unchanged.
+- **Starting from the chat ships switched off**: `CHAT_RUN_START_ENABLED` (`apps/api/src/chat/chat-run-switch.ts`) is
+  `false` and the Worker answers every start — word, card, tap, confirming send — with `start-off`, which the PM relays
+  («Запустить команду» on «Доска»). Pause, resume and stop do not depend on it. It is switched on, by changing the
+  constant in a reviewed PR, only after a plugin release whose `pm-chat` skill stops on the console's answer is vendored.
+  Plugin 0.17.0 is the first such release and is vendored; the switch is still off and changes in a PR of its own.
+- **The PM makes run-control cards** (plugin 0.17.0): `chat act` takes the four kinds with no binding in the form; the
+  script reads the team from `GET …/orchestration` just before it posts and binds the card to what it read, a resume to
+  the pause in force.
+- **A stopped account** (#1559): a start answers `account-stopped`; a resume may lift the project's own pause, and no job
+  is handed out and no step taken until the account is resumed in the console.
+- **Whose pause.** «продолжай» also lifts the team's own pause after failed runs in a row (`system:failure-streak`),
+  as the button does. Owner decision, 2026-12-25: «оставь так, без подтверждения» — no confirmation is asked, and the
+  cause is always shown: the thread's paused line names it before the owner types (with the word only where it runs: a
+  console-tracker project, an owner, an account that is not stopped; on GitHub Issues it points to «Действия» →
+  «Возобновить»), an open resume card names it, and the receipt names the pause it really lifted. That is a closed
+  enum stored with the receipt row (`lifted_pause`, `lifted_while_account_stopped`, migration 0077; `ChatActionDto`
+  `liftedPause`, `liftedWhileAccountStopped`), so a reload and a replay say the same; on a stopped account the receipt
+  says the pause is lifted, never that the team works again (`ChatStatusDto.accountStopped`).
+- **Consent.** `acceptUnattendedRisk` is the schedule's alone (a start nobody watches); the board's Start asks for none,
+  and a word or tap in the chat is the owner's own attended request, so it asks for none either.
+- **Beside the kinds.** When the runner withheld `chat act` because the project's plugin is too old or names no version,
+  `ChatStatusDto.pluginUpdate` says so (from the newest `chatAct` notice of the last five `chat` jobs, an enum) and the
+  thread tells the owner that updating the team's plugin fixes it. An owner message that queues the PM's turn refreshes
+  the project's open pull requests in `waitUntil` through the existing sync (12 GitHub subrequests, only with a
+  registered installation, never failing the send, under its own cache key so it never answers a full sync), so the PM's `GET …/prs` shows a new head's CI; the job gains no
+  right.
+
+### As built (slice 4, #1553): approve, reject and done from the chat (the server)
+
+The server only: the PM cannot propose these kinds until the plugin learns them, and the console draws no decision card
+until its screens land (`isChatActionUnderstood` is false for them), so nothing changes for the owner yet.
+
+- **Kinds** `decision.approve`, `decision.reject`, `decision.done`, tier `owner` (migration `0082_chat_decisions`), on
+  console-tracker projects. The PM only proposes; the owner's tap or word decides, through the decisions route's own
+  judge and batch (`tracker/decision-judge.ts`, taken out of `routes/tracker/decisions.ts` and used by both).
+- **What stays the console's** (409 `decision-console-only` with `reason`, judged at the proposal and again at the
+  confirmation): the whole release section (`go`, `no-go`, `override` are no kind here), the whole design section (the
+  owner approves a design in the viewer), any sensitive category (money, access, legal, release — the item's or its open
+  question's), an approve with options on an item whose text is not all the owner's (`untrusted-options`), and a plain
+  approve of a `security` or `release-blocker` item (`protected`).
+- **Whose text it is.** An item's text is the owner's only when the owner made the item, the chat did not, and no event of
+  the item by anyone but the owner carries a `title` or `body` (`ItemEventsRepo.hasTextByOthers`). A masked edit still
+  counts, and so does an event that cannot be read. A later edit by the owner does not undo an earlier one by a job.
+- **Provenance: a departure from d.7 and the data model above.** They planned `via = 'chat'` by rebuilding
+  `owner_decisions`. That table is not rebuilt: it is append-only behind its own guards, other tables name its rows, and
+  a copy would put the owner's whole record at risk for one label. `via` stays `web`, and
+  `chat_actions.decision_id` (UNIQUE) is the record that a decision came from the chat. Triggers hold it: it is set only
+  as the card goes `proposed → executed`, and names a decision of the same project, item, command and moment, made by
+  the owner for this very card; a decision card never ends `executed` without one, but for the plain approve. Every read
+  joins it: `DecisionDto`, the project's decisions feed and the decision log's entry carry `channel: 'chat'` and
+  `chatMessageId`, the owner message that authorised it.
+- **What a card binds.** The PM sends `{version, askId, revision}`; the Worker checks them against the item and adds
+  `extras`, a digest of the item's files, its links both ways (its parent and blockers, its children and the items it
+  blocks, the latter two through `item_links_target`) and its newest decision (none of these moves the version), and
+  `plain`. Any difference at the confirmation ends the card `stale`; the version, the newest decision, files and links
+  are also judged inside the batch, so a decision made at the same moment in the console leaves exactly one. The
+  console's own decision takes the same guard: overtaken, it answers 409 `already-answered`. **Comments are not bound**:
+  the team comments all the time, and a decision answers the item and its question, not the discussion.
+- **A plain approve** is an approve of an open `proposed` item with no section and no open question: it does what the
+  console's status change does (`status: approved`, the owner's event) and leaves no decision row. The DTO says so
+  (`decision.isPlainApprove`) and carries the item's whole body, because approving releases that text to a developer.
+- **The words** (`CHAT_DECISION_WORDS`): `одобряю`/`утверждаю`/`approve`, `отклоняю`/`reject`, `готово`/`сделано`/`done`,
+  alone or followed by the item's key, with `confirms`. A general «да» or another kind's word is 422
+  `chat-confirm-word` and nothing is stored. With two or more decision cards open the key is required; it is compared
+  letter for letter after NFKC, so a longer number or Cyrillic letters never match. The answer's `confirm` says what is
+  missing (`word`, `key` or `tap`). A tap alone confirms a card with options, any card about an item whose text is not
+  all the owner's (made or edited by a job, an import or the chat), and an approve that answers a question on a
+  `security` or `release-blocker` item. A decision word without `confirms` is an ordinary message, answered with `commandRefused: 'decision-needs-card'`. A send with files never confirms.
+- **The reason of a reject** is the owner's whole message that the PM cites, less a leading «отклоняю» and the item's
+  key. The PM cannot send a reason or any text; it does choose which owner message of the last 30 minutes to cite, and
+  the card shows the reason that makes. An empty reason, one over the limit (it is never cut) and a message whose
+  «отклоняю» is followed by another item's key are 422 `decision-reason-invalid` with `reason` `missing`, `too-long` or
+  `other-item`, judged again at the confirmation. `reversesCommentId` is always null: reversing a decision stays the console's.
+- **Who.** `projectOwnerRefusal`, as on the decisions route: the service identity, a member and any job are refused.
+- **After the batch** the waiting run is woken (`answer`), and a failing wake never fails the decision. Audit rows and
+  logs carry ids, enums and the matched word, never the reason or the question; no push is sent.
 
 ## References
 

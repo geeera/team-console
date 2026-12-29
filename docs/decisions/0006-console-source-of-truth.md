@@ -180,7 +180,7 @@ environment and filesystem. That is why verdict-capable roles are never children
 needs a review enqueues `review` jobs and ends; the next slot run reads the gate. A job reads only its own
 project (`project_slug` of the job) and, for a project-less job (`audit`, `digest`), the projects the job's
 payload lists explicitly. Problems added: `tracker-not-cut-over`, `transition-owner-only`, `item-version`,
-`item-key`, `verdict-role`, `verdict-signature`, `verdict-stale-head`, `verdict-replay`, `verdict-binding`,
+`item-key`, `verdict-role`, `verdict-signature`, `verdict-stale-head`, `verdict-replay`, `verdict-binding`, `verdict-given`,
 `verdict-lineage`, `gate-blocked`, `job-lease-expired`, `job-runner-mismatch`, `runner-revoked`.
 
 ## VCS adapter
@@ -245,7 +245,8 @@ cannot express a method, recorded as an amendment.
   Unix socket), `TC_JOB_TOKEN`, `TC_RUNNER_SOCKET`, a fresh `HOME` and `TMPDIR` per job, `PATH`, and the Claude
   Code credential (`claude setup-token`, held by `_tcrunner`, injected per job, declared as a job-environment
   secret, revocable in claude.ai).
-- **Key agent and proxy.** *Superseded for the peer check* (architect note on #468, decision 6; #584): Node has
+- **Key agent and proxy.** *The `vcs-token` op was never built: a job gets no token, its runner pushes for it (ADR 0008,
+  "Amendment (#1371)").* *Superseded for the peer check* (architect note on #468, decision 6; #584): Node has
   no `getpeereid` without a native addon, so the runner relies on the socket directory's file-system ACL plus
   the job token instead, not a peer-uid check — see `docs/security/309-threat-model.md` and
   `apps/runner/src/proxy/socket-server.ts`. `TC_RUNNER_SOCKET` is a Unix domain socket the runner serves in a
@@ -349,6 +350,31 @@ Amendment (#1102, Phase 2-C S1, migration `0055_verdicts`; architect note on #44
   runner X, signed body B at T. It does not prove the host honest: the host's owner (or root on it) can sign for every
   role. On a customer-owned runner the gate bounds the agents, never the account owner (threat model RR16).
 
+Amendment (#1567, migration `0080_verdict_base_once_per_job`):
+
+- **A verdict is given for a head and a base.** The console writes the pull request's base branch into the review job's
+  payload (`base_ref`) and copies it into the row; the INSERT requires the pull request to have that base still, and the
+  gate counts a verdict only on the same head and base. The signed payload and `JobDto.review` are unchanged: the base is
+  the console's own record, so neither the job nor the runner states it. A row from before the migration names no base
+  and never counts; its pull request is reviewed again.
+- **One verdict per review job**, by trigger. A submission sent again after a lost answer (the same signed text, signature
+  and key) is answered 200 with the stored row, looked up right after `verdict-binding`; any other second submission is
+  409 `verdict-given`. A changed mind is a new review.
+- **A review request carries roles only.** `POST …/prs/:number/reviews` takes no `note`; a reviewer reads the pull request
+  and its item.
+- **A review of an earlier head or base is cancelled** (`review-target-moved`) when the pull request moves, whether queued
+  or running, and the run is woken to ask for a new one.
+- **A run gets a review once per head and base** (#1636, migration `0081_review_jobs_by_target`, an index). Once the role's
+  verdict is recorded the console refuses the run's request, whichever run asked first; a review that failed or ended
+  without a verdict may be asked for twice more. The refusal is 409 `review-repeated` and enqueues no role of the
+  request; the run ends its step and names the pull request for the owner. A new head or base starts afresh, a cancelled
+  review counts as no try, and the owner's own request (`POST …/prs/:number/reviews`) is never refused as a repeat.
+  Only verdicts the console recorded count as given: one posted on GitHub leaves the limit of tries as the bound.
+- **Changes requested stays in force on its commit** (#1567, owner decision 2026-12-27). Only a new commit or a later
+  verdict of a review the owner asked for lifts it. Until then the gate answers it for the role, whatever newer verdict a
+  run's review gave and whatever the base branch is, and a run's request for that role is `review-repeated`. An approval
+  still counts for its head and base only.
+
 ## Runner and job queue
 
 - **Enrolment** (owner, once per runner): the owner creates the runner's Access service token in Zero Trust and
@@ -384,7 +410,8 @@ Amendment (#1102, Phase 2-C S1, migration `0055_verdicts`; architect note on #44
   after every job — so nothing a job leaves behind (a hook, a settings file, a detached process) runs under the
   next job's token. Concurrency per runner is `capabilities.max_concurrency` (1 on the Mac until per-slot job
   users exist — same-user processes can read each other's environment).
-  `heartbeat` every 60 s extends the lease (5 min); a lease that lapses marks the job `lost` and requeues it once
+  `heartbeat` every 60 s extends the lease (5 min); a runner whose heartbeats are not accepted for 90 % of the lease
+  stops the job itself (`console-unreachable`, #1559), so it has ended before the console hands it out again; a lease that lapses marks the job `lost` and requeues it once
   (`attempt ≤ 2`); a job `lost` twice is `failed` and the failure streak counts it.
 - **Report.** `events` (batched) and `finish { result: finished|failed, summary, metrics, acted }` pass through
   the runner's redactor before they leave the host and the console's on arrival (`TC_JOB_TOKEN`, `ghs_`,

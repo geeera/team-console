@@ -55,6 +55,7 @@ import {
   AnswerQuestion,
   decidedLineOf,
 } from '@console/features/answer-question';
+import { ProjectStops } from '@console/features/stop-account';
 import { BudgetStop } from '@console/features/budget-stop';
 import {
   DesignViewer,
@@ -186,6 +187,7 @@ export class QuestionList implements AnswerQueueSource {
   private readonly injector = inject(Injector);
   private readonly restoreRetryFocus = injectRetryFocus();
   private readonly projects = inject(ProjectsStore);
+  protected readonly stops = inject(ProjectStops);
   private readonly viewer = inject(DesignViewer);
   private readonly router = inject(Router);
   private readonly needsYouCounts = inject(NeedsYouCounts);

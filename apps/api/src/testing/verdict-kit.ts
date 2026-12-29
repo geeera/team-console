@@ -119,7 +119,7 @@ async function seedReviewUnderTask(slug: string, stepId: string, role: ReviewJob
       role,
       `job:${taskId}`,
       taskId,
-      JSON.stringify({ pr: VERDICT_PR, head_sha: VERDICT_HEAD, role }),
+      JSON.stringify({ pr: VERDICT_PR, head_sha: VERDICT_HEAD, base_ref: 'dev', role }),
       at,
     ),
   ]);

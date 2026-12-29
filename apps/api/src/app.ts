@@ -91,8 +91,6 @@ export interface CreateApiAppOptions {
   readonly pushFetch?: FetchLike;
   /** Milliseconds since the epoch for the push routes; a seam for the test-push interval. */
   readonly pushNow?: () => number;
-  /** #1559: switches the stop and the resume of an account on; only a test does until slice 2 is complete. */
-  readonly accountStop?: boolean;
 }
 
 function isApiPath(path: string): boolean {
@@ -223,7 +221,7 @@ export function createApiApp(options: CreateApiAppOptions = {}): Hono<WorkerHono
   // #1326 S2: «Лимиты» — the owner's runners' plan usage and the account's limit policy.
   v1.route('/accounts', createAccountLimitsRoutes());
   // #1559: "Stop everything".
-  v1.route('/accounts', createAccountStopRoutes({ enabled: options.accountStop ?? false }));
+  v1.route('/accounts', createAccountStopRoutes(pushOptions));
   // #1102 (2-C): the owner revokes one role key of a runner of the account.
   v1.route('/accounts', createAccountRoleKeyRoutes());
   // The runner's own door: enrolment by the one-time code, then the runner JWT alone (`auth/runner-auth.ts`).
@@ -248,7 +246,7 @@ export function createApiApp(options: CreateApiAppOptions = {}): Hono<WorkerHono
   v1.route('/projects', createProjectDispatchRoutes(github));
   // The customer's Actions setup (#759): this console's rendering of the runner workflow and the readiness check.
   v1.route('/projects', createActionsSetupRoutes(github));
-  v1.route('/runner', createRunnerJobRoutes(github));
+  v1.route('/runner', createRunnerJobRoutes(github, pushOptions));
   // #1371: a push token for the runner's live `task` job, and its report; switched off by `ALLOW_JOB_PUSH_TOKENS`.
   v1.route('/runner', createRunnerPushTokenRoutes(github));
   // Runner checks (#1059): the owner starts and reads one; the runner's claim delivers it and `finish` reports it.

@@ -252,12 +252,13 @@ test('a pull request’s page shows the gate, the shadow compare and the verdict
       `INSERT INTO jobs (id, account_id, project_slug, kind, role, requested_by, state, runner_id, created_at)
          VALUES (${[job, OWNER_ACCOUNT_ID, SLUG, 'review', 'qa', 'owner', 'finished', runner.id, iso(1)].map(sqlText).join(', ')});`,
       `INSERT INTO verdicts (id, account_id, project_slug, pull_request_id, pr_number, head_sha, role, verdict, body,
-         body_sha256, job_id, runner_id, role_key_id, payload, signature, nonce, env, issued_at, created_at)
+         body_sha256, job_id, runner_id, role_key_id, payload, signature, nonce, env, issued_at, created_at,
+         base_ref)
        VALUES (${sqlText(verdict)}, ${sqlText(OWNER_ACCOUNT_ID)}, ${sqlText(SLUG)},
          (SELECT id FROM pull_requests WHERE project_slug = ${sqlText(SLUG)} AND number = ${String(PR)}), ${String(PR)},
          ${sqlText(HEAD)}, 'qa', 'approved', ${sqlText(body)}, ${sqlText('b'.repeat(64))}, ${sqlText(job)},
          ${sqlText(runner.id)}, ${String(runner.keys['qa'])}, '{"v":1}', ${sqlText(base64url(64))},
-         ${sqlText(base64url(16))}, 'team-console:dev', ${sqlText(iso(1))}, ${sqlText(iso(1))});`,
+         ${sqlText(base64url(16))}, 'team-console:dev', ${sqlText(iso(1))}, ${sqlText(iso(1))}, 'dev');`,
       shadowNoticesSql([{ pr: PR, agree: false, at: iso(0.5), keys: ['verdicts'] }]),
     ].join('\n'),
   );

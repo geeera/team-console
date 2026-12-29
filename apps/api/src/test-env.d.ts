@@ -37,7 +37,12 @@ declare global {
       MIGRATION_DB_0050: D1Database;
       MIGRATION_DB_0073: D1Database;
       MIGRATION_DB_0076: D1Database;
+      MIGRATION_DB_0079: D1Database;
+      MIGRATION_DB_0083: D1Database;
+      MIGRATION_DB_0080: D1Database;
       MIGRATION_DB_0050_NO_OWNER: D1Database;
+      /** At 0075 with notices and a schedule, before 0078 rebuilds both tables (#1559). */
+      MIGRATION_DB_0078: D1Database;
       /** Public half of the generated test app key (vitest.config.mts), to verify the app JWT. */
       TEST_GITHUB_APP_PUBLIC_JWK: string;
     }

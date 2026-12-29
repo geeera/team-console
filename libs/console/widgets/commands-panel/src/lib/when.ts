@@ -1,7 +1,6 @@
-import { localTimeOf } from '@console/shared/i18n';
+import { localDaysBetween, localTimeOf } from '@console/shared/i18n';
 
 const LOCALES: Readonly<Record<string, string>> = { ru: 'ru-RU', en: 'en-GB' };
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** `today 13:52`, `yesterday 23:13`, `Mon 04:21` — the key and params of `commands.when.*`. */
 export function whenOf(
@@ -11,9 +10,7 @@ export function whenOf(
 ): { key: string; params: Record<string, string> } {
   const date = new Date(iso);
   const time = localTimeOf(date, lang);
-  const day = (value: Date): number =>
-    new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
-  const diff = Math.round((day(date) - day(new Date(nowMs))) / DAY_MS);
+  const diff = localDaysBetween(nowMs, date);
   if (diff === 0) {
     return { key: 'commands.when.today', params: { time } };
   }

@@ -98,19 +98,43 @@ async function objectIdOf(
   return OBJECT_ID.test(id) ? id : null;
 }
 
-/** Whether the copy's commit holds regular files only in the plugin tree and as the skill. */
+/** The entries of `paths` at `rev`, each `<mode> <type> <id>\t<path>`. */
+async function treeEntriesOf(
+  git: GitRunner,
+  gitDir: readonly string[],
+  rev: string,
+  paths: readonly string[],
+  env: Readonly<Record<string, string>>,
+): Promise<string[]> {
+  const listing = await git([...gitDir, 'ls-tree', '-r', '-z', rev, '--', ...paths], env);
+  return listing.split('\0').filter((entry) => entry !== '');
+}
+
+/** Whether a `ls-tree` entry is exactly the skill: its whole path, everything after the first tab. */
+const isSkillEntry = (entry: string, skillPath: string): boolean => {
+  const tab = entry.indexOf('\t');
+  return tab !== -1 && entry.slice(tab + 1) === skillPath;
+};
+
+/** Whether the copy's commit holds both the plugin tree and the skill, as regular files only. */
 async function holdsRegularFilesOnly({
   mirror,
   source,
   skillPath,
   runnerEnv,
 }: PluginCheckInput): Promise<boolean> {
-  const listing = await runGit(
-    ['--git-dir', mirror, 'ls-tree', '-r', '-z', source.commit, '--', PLUGIN_PATH_IN_REPO, skillPath],
+  const entries = await treeEntriesOf(
+    runGit,
+    ['--git-dir', mirror],
+    source.commit,
+    [PLUGIN_PATH_IN_REPO, skillPath],
     runnerEnv,
   );
-  const entries = listing.split('\0').filter((entry) => entry !== '');
-  return entries.length > 0 && entries.every((entry) => REGULAR_FILE.test(entry));
+  return (
+    entries.some((entry) => !isSkillEntry(entry, skillPath)) &&
+    entries.some((entry) => isSkillEntry(entry, skillPath)) &&
+    entries.every((entry) => REGULAR_FILE.test(entry))
+  );
 }
 
 /** Whether the clone holds, committed and unchanged on disk, the plugin tree and the skill file of the copy. */
@@ -126,6 +150,11 @@ async function cloneMatches(input: PluginCheckInput): Promise<boolean> {
     runnerEnv,
   );
   if (cloneTree === null || cloneTree !== source.tree || cloneSkill === null || cloneSkill !== copySkill) {
+    return false;
+  }
+  // The same object id says nothing of the mode: the clone's skill must be a regular file too.
+  const cloneSkillEntries = await treeEntriesOf(git, ['-C', clone], 'HEAD', [skillPath], jobEnv);
+  if (cloneSkillEntries.length !== 1 || !cloneSkillEntries.every((entry) => REGULAR_FILE.test(entry))) {
     return false;
   }
   // The working tree is what runs: nothing modified, added, untracked or ignored under either path.

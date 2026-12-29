@@ -2,6 +2,7 @@ import { isUlid } from './account';
 import { isCount, isDisplayName, isNullable, isString, isTimestamp } from './guards';
 import { JOB_MODEL_USAGE_METRIC } from './job-usage';
 import { isJobWatchDto, type JobWatchDto } from './job-watch';
+import { isRepoFullName } from './repo-name';
 import type { RunnerScopeDto } from './runner';
 import type { ResolvedTeamConfigDto } from './team-config';
 import { InputError, checked, isRecord, oneOf, record, text, type InputCheck } from './tracker/inputs';
@@ -315,21 +316,18 @@ export type ReviewJobRole = (typeof REVIEW_JOB_ROLES)[number];
 export const isReviewJobRole = (value: unknown): value is ReviewJobRole =>
   (REVIEW_JOB_ROLES as readonly unknown[]).includes(value);
 
-/** Bounded so the whole body stays inside the route's 4 KB write limit in any script. */
-export const REVIEW_NOTE_MAX_LENGTH = 1000;
-
 /**
  * `POST /api/v1/projects/:slug/prs/:number/reviews` (#612): the orchestrator asks for review jobs on a pull
- * request. The head SHA is the console's, never the request's; `note` is free text the review job reads as data.
+ * request. The head and the base are the console's, never the request's, and the request carries no text (#1567): what a
+ * reviewer reads comes from the pull request and its item alone.
  */
 export interface RequestReviewsInput {
   readonly roles: readonly ReviewJobRole[];
-  readonly note: string | null;
 }
 
 export function checkRequestReviewsInput(body: unknown): InputCheck<RequestReviewsInput> {
   return checked(() => {
-    const fields = record(body, ['roles', 'note']);
+    const fields = record(body, ['roles']);
     const roles = fields['roles'];
     if (
       !Array.isArray(roles) ||
@@ -340,11 +338,7 @@ export function checkRequestReviewsInput(body: unknown): InputCheck<RequestRevie
     ) {
       throw new InputError('roles', `roles must be distinct roles of ${REVIEW_JOB_ROLES.join(', ')}`);
     }
-    const note = fields['note'] ?? null;
-    if (note !== null && text('note', note, REVIEW_NOTE_MAX_LENGTH, 1).trim().length === 0) {
-      throw new InputError('note', 'note must not be blank');
-    }
-    return { roles: roles as ReviewJobRole[], note: note as string | null };
+    return { roles: roles as ReviewJobRole[] };
   });
 }
 
@@ -392,6 +386,9 @@ export function isReviewTargetDto(value: unknown): value is ReviewTargetDto {
   );
 }
 
+/** The reviews one role gets on one head and base at a run's request while none gives a verdict (#1636): one and two more. */
+export const REVIEW_TRIES_MAX = 3;
+
 /** The answer of `POST …/prs/:number/reviews`: the pull request's head the jobs are bound to, and the jobs. */
 export interface ReviewRequestDto {
   readonly number: number;
@@ -436,11 +433,19 @@ export interface JobDto {
 }
 
 /**
- * The claim term that holds a queued job, judged in the claim's order (#1326 §4.3): `plan-cap` the account's entitled
+ * The claim term that holds a queued job, judged in the claim's order (#1326 §4.3): `account-stopped` the owner stopped
+ * all work of the account (#1559), `plan-cap` the account's entitled
  * concurrency, `team-cap` the role's `max_parallel`, then per eligible runner `limit-reset` (the limits policy says wait,
  * or a window is exhausted), `policy-cap` (the policy's nonzero cap is full) and `runner-cap` (the runner's own).
  */
-export const JOB_HELD_REASONS = ['limit-reset', 'policy-cap', 'runner-cap', 'team-cap', 'plan-cap'] as const;
+export const JOB_HELD_REASONS = [
+  'account-stopped',
+  'limit-reset',
+  'policy-cap',
+  'runner-cap',
+  'team-cap',
+  'plan-cap',
+] as const;
 export type JobHeldReason = (typeof JOB_HELD_REASONS)[number];
 export const isJobHeldReason = (value: unknown): value is JobHeldReason =>
   (JOB_HELD_REASONS as readonly unknown[]).includes(value);
@@ -705,6 +710,27 @@ export function isJobEventListDto(value: unknown): value is JobEventListDto {
   );
 }
 
+/** A GitHub repository as a claim names it: never an address, which the runner builds itself. */
+export interface ClaimRepositoryDto {
+  readonly id: number;
+  /** `owner/name`. */
+  readonly fullName: string;
+}
+
+/** `owner/name` as GitHub spells it: it never names a repository `x.git`; the runner adds the suffix. */
+export const isClaimRepositoryName = (value: unknown): value is string =>
+  isRepoFullName(value) && !value.toLowerCase().endsWith('.git');
+
+export function isClaimRepository(value: unknown): value is ClaimRepositoryDto {
+  return (
+    isRecord(value) &&
+    Object.keys(value).length === 2 &&
+    Number.isSafeInteger(value['id']) &&
+    (value['id'] as number) > 0 &&
+    isClaimRepositoryName(value['fullName'])
+  );
+}
+
 /** `POST /api/v1/runner/jobs/claim` → 200 with this, or 204 with `Retry-After`. */
 export interface ClaimResponse {
   readonly job: JobDto;
@@ -723,6 +749,11 @@ export interface ClaimResponse {
   readonly teamConfig: ResolvedTeamConfigDto;
   /** `jobs.team_config_revision`: `null` while the project has no stored configuration (`recommended`). */
   readonly teamConfigRevision: number | null;
+  /**
+   * The GitHub repository linked to the job's project (#1612); absent while the console does not know its id. The
+   * runner decides whether to accept it, and a repository set in its `config.json` wins.
+   */
+  readonly repository?: ClaimRepositoryDto;
 }
 
 export interface HeartbeatResponse {

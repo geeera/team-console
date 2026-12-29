@@ -7,7 +7,7 @@ import {
   isPullRequestDto,
   isVerdictListDto,
 } from './gate.guards';
-import { verdictListFixture } from './gate.fixture';
+import { verdictFixture, verdictListFixture } from './gate.fixture';
 
 describe('the gate-source status (#1106)', () => {
   const status = (over: Partial<GateSourceStatusDto> = {}): GateSourceStatusDto => ({
@@ -87,7 +87,7 @@ describe('isGateDto', () => {
         ...gate,
         source: 'github',
         verdicts: {},
-        missing: ['QA: no verdict that can be checked as posted (…): post it again', 'REVIEW: …'],
+        missing: ['QA: no verdict that can be checked as posted (…): post a new one', 'REVIEW: …'],
         missing_codes: ['qa-unchecked', 'review-history-unread'],
       }),
     ).toBe(true);
@@ -220,5 +220,7 @@ describe('isVerdictListDto', () => {
     expect(isVerdictListDto(verdictListFixture({ shadow }))).toBe(true);
     expect(isVerdictListDto({ ...verdictListFixture(), shadow: { ...shadow, keys: ['<i>'] } })).toBe(false);
     expect(isVerdictListDto({ ...verdictListFixture(), headSha: 'abc' })).toBe(false);
+    const { current: _current, ...unjudged } = verdictFixture();
+    expect(isVerdictListDto({ ...verdictListFixture(), verdicts: [unjudged] })).toBe(false);
   });
 });

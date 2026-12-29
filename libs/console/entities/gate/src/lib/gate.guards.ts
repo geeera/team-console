@@ -8,7 +8,7 @@ import {
   isGateSecurityCode,
   isGateSource,
   isReviewJobRole,
-  isVerdictDto,
+  isListedVerdictDto,
   type GateCiDto,
   type GateDto,
   type GateReadinessRunnerDto,
@@ -259,7 +259,7 @@ export function isVerdictListDto(value: unknown): value is VerdictListDto {
     typeof value['headSha'] === 'string' &&
     GIT_SHA.test(value['headSha']) &&
     Array.isArray(value['verdicts']) &&
-    value['verdicts'].every(isVerdictDto) &&
+    value['verdicts'].every(isListedVerdictDto) &&
     (value['shadow'] === null || isVerdictShadowDto(value['shadow']))
   );
 }

@@ -1,16 +1,24 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideConsoleI18n } from '@console/shared/i18n';
+import type { ChatCommandRefusedDto } from '@shared/contracts';
 import { ChatMessageRow, type ChatMessageView, type ChatSendState } from './chat-message-row';
 import { ownerMessageFixture, pmMessageFixture } from './chat.fixture';
 
 @Component({
   imports: [ChatMessageRow],
-  template: `<tc-chat-message [message]="message()" [state]="state()" (retry)="retried = retried + 1" />`,
+  template: `<tc-chat-message
+    [message]="message()"
+    [state]="state()"
+    [commandRefused]="refused()"
+    (retry)="retried = retried + 1"
+    ><i data-testid="projected">card</i></tc-chat-message
+  >`,
 })
 class Host {
   readonly message = signal<ChatMessageView>(pmMessageFixture());
   readonly state = signal<ChatSendState>('sent');
+  readonly refused = signal<ChatCommandRefusedDto | null>(null);
   retried = 0;
 }
 
@@ -25,7 +33,7 @@ describe('ChatMessageRow', () => {
     return { fixture, root: fixture.nativeElement as HTMLElement };
   }
 
-  it('renders the PM reply as sanitised markdown in its bubble, with the avatar and the time', async () => {
+  it('renders the PM reply as sanitised markdown, plain on the page with the name and the time (#1643)', async () => {
     const { root } = await render((host) =>
       host.message.set(
         pmMessageFixture({
@@ -35,9 +43,11 @@ describe('ChatMessageRow', () => {
     );
     const row = root.querySelector('tc-chat-message') as HTMLElement;
     expect(row.getAttribute('data-author')).toBe('pm');
-    expect(row.querySelector('.chat-msg__avatar')?.getAttribute('aria-hidden')).toBe('true');
+    // No avatar, no bubble: the words stand on the page under the name line.
+    expect(row.querySelector('.chat-msg__avatar, .chat-msg__bubble')).toBeNull();
     expect(row.querySelector('.chat-msg__meta b')?.textContent).toBe('PM');
     const body = row.querySelector('[data-testid="chat-body"]') as HTMLElement;
+    expect(body.querySelector('tc-markdown .tc-markdown--reply')).not.toBeNull();
     expect(body.querySelector('strong')?.textContent).toBe('Done.');
     expect(body.querySelector('img')).toBeNull();
     expect(body.querySelector('a[href^="javascript"]')).toBeNull();
@@ -74,5 +84,34 @@ describe('ChatMessageRow', () => {
     expect(retry.textContent).toContain('Повторить');
     retry.click();
     expect(fixture.componentInstance.retried).toBe(1);
+  });
+
+  it('says under the owner’s command why it ran nothing, in the console’s words (#1553 slice 3)', async () => {
+    const { root } = await render((host) => {
+      host.message.set(ownerMessageFixture({ body: 'запускай' }));
+      host.refused.set({ kind: 'run.start', reason: 'start-off' });
+    });
+    const line = root.querySelector('[data-testid="chat-command-refused"]') as HTMLElement;
+    expect(line.getAttribute('data-reason')).toBe('start-off');
+    expect(line.textContent?.trim()).toBe(
+      'Запуск из чата пока выключен. Запустите команду кнопкой «Запустить команду» на «Доске».',
+    );
+  });
+
+  it('shows no line for a decision word that names no card: the PM answers it with one (#1553 slice 4)', async () => {
+    const { root } = await render((host) => {
+      host.message.set(ownerMessageFixture({ body: 'одобряю' }));
+      host.refused.set({ kind: 'decision.approve', reason: 'decision-needs-card' });
+    });
+    expect(root.querySelector('[data-testid="chat-command-refused"]')).toBeNull();
+  });
+
+  it('shows no refusal line without one, and projects a card under either author', async () => {
+    const owner = await render((host) => host.message.set(ownerMessageFixture()));
+    expect(owner.root.querySelector('[data-testid="chat-command-refused"]')).toBeNull();
+    expect(owner.root.querySelector('[data-testid="projected"]')?.textContent).toBe('card');
+    TestBed.resetTestingModule();
+    const pm = await render();
+    expect(pm.root.querySelector('[data-testid="projected"]')?.textContent).toBe('card');
   });
 });

@@ -19,6 +19,12 @@ import { InputError, checked, isRecord, oneOf, record, type InputCheck } from '.
 export const JOB_PUSH_TOKENS_PER_HOUR = 6;
 
 /**
+ * Tokens of one job that may be settled `unknown` and not yet expired: at this many, the next request waits for the
+ * first of them to expire. One lost answer costs a job nothing; a second one means that its answers do not arrive.
+ */
+export const JOB_PUSH_UNKNOWN_TOKENS_MAX = 2;
+
+/**
  * How long a token request may wait for GitHub before its row stops counting as live: six times the console's GitHub
  * deadline (10 s), so a slow mint never lets a second one start, and a request lost half way (the isolate gone) blocks
  * the job for a minute at most.
@@ -167,14 +173,16 @@ export function checkJobPushTokenInput(body: unknown): InputCheck<Record<string,
   });
 }
 
-export const JOB_PUSH_OUTCOMES = ['pushed', 'refused', 'unused'] as const;
+export const JOB_PUSH_OUTCOMES = ['pushed', 'refused', 'unused', 'unknown'] as const;
 export type JobPushOutcome = (typeof JOB_PUSH_OUTCOMES)[number];
 const isJobPushOutcome = (value: unknown): value is JobPushOutcome =>
   (JOB_PUSH_OUTCOMES as readonly unknown[]).includes(value);
 
 /**
  * `POST …/vcs-token/:tokenId/settle`: `pushed` names the full commit the remote branch now points at; `refused` (the
- * remote refused the push) and `unused` name none. `revoked` says whether the runner revoked the token at GitHub.
+ * remote refused the push) and `unused` name none. `unknown` is a token the console handed out that its runner does not
+ * hold: it may have been used, names no commit and cannot have been revoked. `revoked` says whether the runner revoked
+ * the token at GitHub.
  */
 export interface SettleJobPushTokenInput {
   readonly outcome: JobPushOutcome;
@@ -196,6 +204,9 @@ export function checkSettleJobPushTokenInput(body: unknown): InputCheck<SettleJo
     const revoked = fields['revoked'];
     if (typeof revoked !== 'boolean') {
       throw new InputError('revoked', 'revoked must be a boolean');
+    }
+    if (outcome === 'unknown' && revoked) {
+      throw new InputError('revoked', 'a token the runner does not hold cannot have been revoked by it');
     }
     return { outcome, sha: sha as string | null, revoked };
   });
@@ -224,6 +235,7 @@ export function isJobPushSettlementDto(value: unknown): value is JobPushSettleme
     isJobPushOutcome(value['outcome']) &&
     (value['outcome'] === 'pushed' ? isPushCommitSha(value['sha']) : value['sha'] === null) &&
     typeof value['revoked'] === 'boolean' &&
+    !(value['outcome'] === 'unknown' && value['revoked']) &&
     isTimestamp(value['settledAt'])
   );
 }

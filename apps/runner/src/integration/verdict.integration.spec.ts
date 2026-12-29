@@ -62,7 +62,7 @@ describe('integration: review job → sign-verdict → verdict row (#1104)', () 
     reviews += 1;
     const id = `01M6YSNJ${RUN_PART}${String(reviews).padStart(6, '0')}`;
     await stack.d1(
-      `INSERT INTO jobs (id, account_id, project_slug, kind, role, requested_by, parent_job_id, payload, created_at) VALUES ('${id}', '${OWNER_ACCOUNT_ID}', '${SLUG}', 'review', 'reviewer', 'job:${PARENT_ID}', '${PARENT_ID}', '{"pr":${String(PR)},"head_sha":"${HEAD}","role":"reviewer"}', '${new Date().toISOString()}')`,
+      `INSERT INTO jobs (id, account_id, project_slug, kind, role, requested_by, parent_job_id, payload, created_at) VALUES ('${id}', '${OWNER_ACCOUNT_ID}', '${SLUG}', 'review', 'reviewer', 'job:${PARENT_ID}', '${PARENT_ID}', '{"pr":${String(PR)},"head_sha":"${HEAD}","base_ref":"dev","role":"reviewer"}', '${new Date().toISOString()}')`,
     );
     return id;
   }
@@ -113,6 +113,9 @@ describe('integration: review job → sign-verdict → verdict row (#1104)', () 
   }, 180_000);
 
   afterAll(async () => {
+    if (stack === undefined) {
+      return;
+    }
     await stack.stop();
     await removeTree(home);
     await rm(repoDir, { recursive: true, force: true });

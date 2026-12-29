@@ -641,7 +641,7 @@ describe('the owner confirms by word', () => {
     ]);
     expect(audits[2]?.details).toMatchObject({
       message: turn.messageId,
-      via: 'word',
+      via: 'card',
       confirmedBy: sent.message.id,
     });
   });

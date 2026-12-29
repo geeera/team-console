@@ -97,6 +97,20 @@ export type RunnerLimitReason = (typeof RUNNER_LIMIT_REASONS)[number];
 export const isRunnerLimitReason = (value: unknown): value is RunnerLimitReason =>
   (RUNNER_LIMIT_REASONS as readonly unknown[]).includes(value);
 
+/**
+ * A runner refused these jobs for its own setup, before it fetched or started anything (#1612): trying again cannot
+ * help and the project did nothing wrong, so they stay out of the failure streak within the same budget as a limit.
+ */
+export const RUNNER_SETUP_REASONS = [
+  'repository-not-configured',
+  'project-not-allowed',
+  'repository-changed',
+  'repository-owner-changed',
+] as const;
+export type RunnerSetupReason = (typeof RUNNER_SETUP_REASONS)[number];
+export const isRunnerSetupReason = (value: unknown): value is RunnerSetupReason =>
+  (RUNNER_SETUP_REASONS as readonly unknown[]).includes(value);
+
 /** `POST /runner/pause` takes an `until` at most this far ahead: a pause always lapses on its own within a day. */
 export const RUNNER_PAUSE_MAX_SECONDS = 24 * 60 * 60;
 

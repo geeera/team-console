@@ -29,8 +29,8 @@ import { pullRequestsGitHub, seedTrackerProject, send, type SeededProject } from
  *
  * A fixture names the project `tc`; the spec seeds a fresh project per fixture and maps the slug both ways. Every
  * `…At` instant and `leaseUntil` read `2026-11-12T10:00:00.000Z`, `instance` reads `request-id`, the job token
- * `tcj_job-token`, and ULIDs are renumbered `0…0n` per member in order of appearance. To update a fixture, run this
- * spec and copy the `actual` it prints into the file's `response`.
+ * `tcj_job-token`, a repository's id 900001, and ULIDs are renumbered `0…0n` per member in order of appearance. To
+ * update a fixture, run this spec and copy the `actual` it prints into the file's `response`.
  */
 
 interface Fixture {
@@ -190,7 +190,8 @@ function stabilised(value: unknown, ids: Map<string, Map<string, number>>, key =
     return Object.fromEntries(
       Object.entries(value as Record<string, unknown>).map(([member, entry]) => [
         member,
-        stabilised(entry, ids, member),
+        // A repository's id counts the projects this file seeded before.
+        key === 'repository' && member === 'id' ? 900_001 : stabilised(entry, ids, member),
       ]),
     );
   }

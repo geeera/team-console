@@ -1,8 +1,24 @@
 import { env } from 'cloudflare:test';
-import { OWNER_ACCOUNT_ID, OWNER_USER_ID, type AuditEventKind } from '@shared/contracts';
+import {
+  CHAT_ACTION_KINDS,
+  OWNER_ACCOUNT_ID,
+  OWNER_USER_ID,
+  chatActionTierOf,
+  type AuditEventKind,
+} from '@shared/contracts';
 import type { NewAuditEvent } from '../accounts/audit.repo';
 import { AT, seedTrackerItem, seedTrackerProject } from '../../testing/tracker-kit';
-import { ChatActionsRepo, chatActionRefusalOf, type NewChatAction } from './chat-actions.repo';
+import {
+  ChatActionsRepo,
+  chatActionRefusalOf,
+  chatDecisionKeyOf,
+  isChatCommandNotTaken,
+  type NewChatAction,
+  type NewChatCommand,
+} from './chat-actions.repo';
+import { OwnerDecisionsRepo, isDecisionOvertaken, type NewDecision } from '../tracker/owner-decisions.repo';
+import type { TrackerActor } from '../tracker/item-events.repo';
+import { TeamStateRepo } from '../jobs/team-state.repo';
 import { ChatMessagesRepo } from './chat-messages.repo';
 
 // #1553 (migration 0072): the schema half of the chat action rules. Every guard here is a trigger or an index, so a
@@ -499,6 +515,9 @@ describe('chat_actions (migration 0072)', () => {
         'id',
         'job_id',
         'kind',
+        // 0077: set once, as a `team.resume` row runs (`the owner’s command row` below).
+        'lifted_pause',
+        'lifted_while_account_stopped',
         'matched_word',
         'message_id',
         'project_slug',
@@ -524,15 +543,421 @@ describe('chat_actions (migration 0072)', () => {
     });
   });
 
+  // #1553 slice 3: the owner's command word writes a job-less row in the batch of its effect, proven by the effect.
+  describe('the owner’s command row', () => {
+    const pauseAt = after(2);
+    const command = (
+      slug: string,
+      messageId: string,
+      overrides: Partial<NewChatCommand> = {},
+    ): NewChatCommand => ({
+      id: ulid('CA'),
+      accountId: OWNER_ACCOUNT_ID,
+      projectSlug: slug,
+      messageId,
+      kind: 'team.pause',
+      binding: { pausedAt: null },
+      matchedWord: 'пауза',
+      confirmedByUserId: OWNER_USER_ID,
+      at: pauseAt,
+      proof: { kind: 'team-paused', at: pauseAt, by: 'owner' },
+      ...overrides,
+    });
+    /** The resume as the team-state repo writes it: the write, then its audit row only when it changed a row. */
+    const auditedResume = (slug: string): D1PreparedStatement[] => [
+      env.DB.prepare(
+        `UPDATE team_state SET paused_at = NULL, paused_by = NULL, updated_at = ?2 WHERE project_slug = ?1`,
+      ).bind(slug, pauseAt),
+      env.DB.prepare(
+        `INSERT INTO audit_events (account_id, at, actor_kind, actor, kind, target, details)
+         SELECT ?1, ?2, 'user', 'owner', 'team.resumed', ?3, '{}' WHERE changes() = 1`,
+      ).bind(OWNER_ACCOUNT_ID, pauseAt, slug),
+    ];
+    const pause = (slug: string, by = 'owner'): D1PreparedStatement =>
+      env.DB.prepare(
+        `INSERT INTO team_state (project_slug, paused_at, paused_by, updated_at) VALUES (?1, ?2, ?3, ?2)
+         ON CONFLICT (project_slug) DO UPDATE SET paused_at = ?2, paused_by = ?3, updated_at = ?2`,
+      ).bind(slug, pauseAt, by);
+
+    it('is written executed, carried and confirmed by the message, once the effect took', async () => {
+      const { slug } = await seedTrackerProject();
+      const message = await ownerMessage(slug, pauseAt, 'пауза');
+      const row = command(slug, message);
+      await env.DB.batch([
+        pause(slug),
+        ...actions.commandStatements(row, [audit('chat.action-executed', row.id)]),
+      ]);
+      expect(await actions.find(slug, row.id)).toMatchObject({
+        state: 'executed',
+        jobId: null,
+        messageId: message,
+        authorisedByMessageId: message,
+        confirmedByMessageId: message,
+        matchedWord: 'пауза',
+      });
+      expect(await actions.findConfirmedBy(slug, message)).toMatchObject({ id: row.id });
+    });
+
+    it('refuses the whole batch, the effect included, when the effect is another request’s', async () => {
+      const { slug } = await seedTrackerProject();
+      const message = await ownerMessage(slug, pauseAt, 'пауза');
+      const row = command(slug, message);
+      const failure = await env.DB.batch([
+        pause(slug, 'someone-else'),
+        ...actions.commandStatements(row, []),
+      ]).catch((error: unknown) => error);
+      expect(isChatCommandNotTaken(failure)).toBe(true);
+      expect(await actions.find(slug, row.id)).toBeNull();
+      const state = await env.DB.prepare('SELECT paused_at FROM team_state WHERE project_slug = ?')
+        .bind(slug)
+        .first<{ paused_at: string | null }>();
+      expect(state?.paused_at ?? null).toBeNull();
+    });
+
+    it('refuses a message that is not the owner’s of this project', async () => {
+      const { slug } = await seedTrackerProject();
+      const other = await seedTrackerProject();
+      const message = await ownerMessage(other.slug, pauseAt, 'пауза');
+      const failure = await env.DB.batch([
+        pause(slug),
+        ...actions.commandStatements(command(slug, message), []),
+      ]).catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(Error);
+    });
+
+    it.each([
+      ['run-started', { kind: 'run-started', stepId: '01M6YSNJ000000000000NOJOB1' }],
+      ['run-stopping', { kind: 'run-stopping', runId: '01M6YSNJ000000000000NORUN1', at: AT }],
+      ['team-resumed', { kind: 'team-resumed', at: AT }],
+    ] as const)('needs its own %s effect', async (_name, proof) => {
+      const { slug } = await seedTrackerProject();
+      const message = await ownerMessage(slug, pauseAt, 'старт');
+      const failure = await env.DB.batch(
+        actions.commandStatements(command(slug, message, { proof }), []),
+      ).catch((error: unknown) => error);
+      expect(isChatCommandNotTaken(failure)).toBe(true);
+    });
+
+    it('ties the receipt to its own write: of two pauses at the same instant, one runs', async () => {
+      const { slug } = await seedTrackerProject();
+      const team = new TeamStateRepo(env.DB);
+      const attempt = async (): Promise<unknown> => {
+        const message = await ownerMessage(slug, pauseAt, 'пауза');
+        const row = command(slug, message);
+        return team
+          .pause(slug, 'owner', pauseAt, audit('team.paused', slug), {
+            before: [],
+            after: actions.commandStatements(row, [audit('chat.action-executed', row.id)]),
+          })
+          .catch((error: unknown) => error);
+      };
+      expect(await attempt()).toBe(true);
+      expect(isChatCommandNotTaken(await attempt())).toBe(true);
+      const counts = await env.DB.prepare(
+        `SELECT (SELECT count(*) FROM chat_actions WHERE project_slug = ?1 AND state = 'executed') AS receipts,
+                (SELECT count(*) FROM audit_events WHERE target = ?1 AND kind = 'team.paused') AS pauses`,
+      )
+        .bind(slug)
+        .first<{ receipts: number; pauses: number }>();
+      expect(counts).toEqual({ receipts: 1, pauses: 1 });
+    });
+
+    it('lifts only the pause a chat resume judged, and never a budget pause, in the write itself', async () => {
+      const { slug } = await seedTrackerProject();
+      const team = new TeamStateRepo(env.DB);
+      const resumeAudit = audit('team.resumed', slug);
+      await env.DB.batch([pause(slug, 'system:failure-streak')]);
+      // Another pause than the one judged: nothing is lifted.
+      expect(
+        await team.resume(slug, after(3), resumeAudit, undefined, { pausedAt: AT, pausedBy: 'owner' }),
+      ).toBe(false);
+      expect(
+        await team.resume(slug, after(3), resumeAudit, undefined, { pausedAt: pauseAt, pausedBy: 'owner' }),
+      ).toBe(false);
+      expect((await team.get(slug)).pausedBy).toBe('system:failure-streak');
+      await env.DB.batch([pause(slug, 'system:budget')]);
+      expect(
+        await team.resume(slug, after(3), resumeAudit, undefined, {
+          pausedAt: pauseAt,
+          pausedBy: 'system:budget',
+        }),
+      ).toBe(false);
+      await env.DB.batch([pause(slug, 'owner')]);
+      expect(
+        await team.resume(slug, after(3), resumeAudit, undefined, { pausedAt: pauseAt, pausedBy: 'owner' }),
+      ).toBe(true);
+      expect((await team.get(slug)).pausedAt).toBeNull();
+    });
+
+    it('stores what a resume lifted with its receipt, and only there', async () => {
+      const { slug } = await seedTrackerProject();
+      const message = await ownerMessage(slug, pauseAt, 'продолжай');
+      const row = command(slug, message, {
+        kind: 'team.resume',
+        binding: { pausedAt: pauseAt },
+        matchedWord: 'продолжай',
+        proof: { kind: 'team-resumed', at: pauseAt },
+        lifted: { pause: 'failure-streak', accountStopped: true },
+      });
+      await env.DB.batch([
+        pause(slug, 'system:failure-streak'),
+        ...auditedResume(slug),
+        ...actions.commandStatements(row, []),
+      ]);
+      expect(await actions.find(slug, row.id)).toMatchObject({
+        state: 'executed',
+        liftedPause: 'failure-streak',
+        liftedWhileAccountStopped: true,
+      });
+      // Never on a pause, and never moved afterwards.
+      const pauseMessage = await ownerMessage(slug, pauseAt, 'пауза');
+      const onPause = await env.DB.batch([
+        pause(slug),
+        ...actions.commandStatements(
+          command(slug, pauseMessage, { lifted: { pause: 'owner', accountStopped: false } }),
+          [],
+        ),
+      ]).catch((error: unknown) => error);
+      expect(onPause).toBeInstanceOf(Error);
+      const moved = await env.DB.prepare(`UPDATE chat_actions SET lifted_pause = 'owner' WHERE id = ?1`)
+        .bind(row.id)
+        .run()
+        .catch((error: unknown) => error);
+      expect(chatActionRefusalOf(moved)).toBe('state');
+    });
+
+    it('confirms a proposed run card only with its effect', async () => {
+      const t = await turn();
+      const row = await action(t, {
+        kind: 'team.pause',
+        target: {},
+        binding: { pausedAt: null },
+        text: null,
+      });
+      await insert(row);
+      const execution = {
+        id: row.id,
+        projectSlug: t.slug,
+        at: after(2),
+        expiredAtOrBefore: '2000-01-01T00:00:00.000Z',
+        confirmedByMessageId: null,
+        confirmedByUserId: OWNER_USER_ID,
+        resultItemNumber: null,
+        itemVersion: null,
+        requireMessageId: null,
+        proof: { kind: 'team-paused', at: pauseAt, by: 'owner' },
+      } as const;
+      const failure = await env.DB.batch([actions.executeStatement(execution)]).catch(
+        (error: unknown) => error,
+      );
+      expect(chatActionRefusalOf(failure)).toBe('state');
+      await env.DB.batch([pause(t.slug), actions.executeStatement(execution)]);
+      expect(await actions.find(t.slug, row.id)).toMatchObject({ state: 'executed' });
+    });
+  });
+
+  describe('decision cards (0082)', () => {
+    const ACTOR = { kind: 'owner', name: 'owner', jobId: null } as const;
+    const decisions = new OwnerDecisionsRepo(env.DB);
+    const PLAIN = { version: 1, askId: null, revision: null, extras: 'x' };
+
+    interface Seeded {
+      readonly t: Turn;
+      readonly item: { readonly id: number; readonly number: number };
+      readonly row: NewChatAction;
+    }
+
+    async function seeded(overrides: Partial<NewChatAction> = {}): Promise<Seeded> {
+      const t = await turn();
+      const item = { id: await seedTrackerItem(t.slug, 1), number: 1 };
+      const row = await action(t, {
+        kind: 'decision.reject',
+        target: { item: item.number },
+        binding: PLAIN,
+        text: null,
+        ...overrides,
+      });
+      return { t, item, row };
+    }
+
+    const decide = (
+      s: Seeded,
+      overrides: Partial<NewDecision> = {},
+      at = after(2),
+      actor: TrackerActor = ACTOR,
+    ): D1PreparedStatement[] =>
+      decisions.createStatements(
+        s.t.slug,
+        s.item.id,
+        {
+          command: 'reject',
+          text: 'No',
+          askId: null,
+          reversesCommentId: null,
+          via: 'web',
+          idempotencyKey: chatDecisionKeyOf(s.row.id),
+          ...overrides,
+        },
+        actor,
+        at,
+      );
+
+    const execute = async (s: Seeded, at = after(2)): Promise<D1PreparedStatement> =>
+      actions.executeStatement({
+        id: s.row.id,
+        projectSlug: s.t.slug,
+        at,
+        expiredAtOrBefore: '2000-01-01T00:00:00.000Z',
+        confirmedByMessageId: null,
+        confirmedByUserId: OWNER_USER_ID,
+        resultItemNumber: null,
+        itemVersion: null,
+        requireMessageId: null,
+        decision: { itemId: s.item.id, extras: await actions.itemExtrasOf(s.item.id) },
+      });
+
+    const failureOf = (write: Promise<unknown>): Promise<unknown> => write.catch((error: unknown) => error);
+
+    it.each<[string, Partial<NewChatAction>]>([
+      ['run', { state: 'executed', matchedWord: 'одобряю' }],
+      ['without a job', { jobId: null as unknown as string }],
+      ['with text', { text: { body: 'agreed' } }],
+      ['without an item', { target: {} }],
+      ['without a version', { binding: { askId: null, revision: null, extras: 'x' } }],
+      ['without its digest', { binding: { version: 1, askId: null, revision: null } }],
+      ['as a plain reject', { binding: { ...PLAIN, plain: true } }],
+      [
+        'as a plain approve of a question',
+        { kind: 'decision.approve', binding: { ...PLAIN, askId: 4, plain: true } },
+      ],
+    ])('never starts %s', async (_name, overrides) => {
+      const s = await seeded(overrides);
+      expect(await failureOf(insert(s.row))).toBeInstanceOf(Error);
+      expect(await actions.find(s.t.slug, s.row.id)).toBeNull();
+    });
+
+    it('ends executed only with the decision it made, once', async () => {
+      const s = await seeded();
+      await insert(s.row);
+      expect(chatActionRefusalOf(await failureOf(env.DB.batch([await execute(s)])))).toBe('state');
+      await env.DB.batch([...decide(s), await execute(s)]);
+      expect(await actions.find(s.t.slug, s.row.id)).toMatchObject({ state: 'executed' });
+      const [decision] = await decisions.list(s.item.id, 0, 10);
+      expect(decision).toMatchObject({ command: 'reject', chatMessageId: s.t.message });
+      const plan = await env.DB.prepare(
+        `EXPLAIN QUERY PLAN SELECT authorised_by_message_id FROM chat_actions WHERE decision_id = 1`,
+      ).all<{ detail: string }>();
+      expect(plan.results.map((step) => step.detail).join()).toContain('chat_actions_decision');
+    });
+
+    it.each<[string, Partial<NewDecision>, string, TrackerActor]>([
+      ['another command', { command: 'approve' }, after(2), ACTOR],
+      ['a decision given by push', { via: 'push' }, after(2), ACTOR],
+      ['another moment', {}, after(1.5), ACTOR],
+      ['a job’s decision', {}, after(2), { kind: 'job', name: 'pm', jobId: 'job-1' }],
+    ])('never names %s', async (_name, overrides, at, actor) => {
+      const s = await seeded();
+      await insert(s.row);
+      const failure = await failureOf(env.DB.batch([...decide(s, overrides, at, actor), await execute(s)]));
+      expect(chatActionRefusalOf(failure)).toBe('state');
+      expect(await decisions.list(s.item.id, 0, 10)).toEqual([]);
+    });
+
+    it('never names another item’s decision, another card’s, or any on another kind', async () => {
+      const s = await seeded();
+      await insert(s.row);
+      const other = { id: await seedTrackerItem(s.t.slug, 2), number: 2 };
+      const elsewhere = { ...s, item: other };
+      expect(
+        chatActionRefusalOf(await failureOf(env.DB.batch([...decide(elsewhere), await execute(s)]))),
+      ).toBe('state');
+      await env.DB.batch([...decide(s), await execute(s)]);
+      const decision = (await decisions.list(s.item.id, 0, 10))[0];
+      const second = await action(s.t, {
+        kind: 'decision.reject',
+        target: { item: s.item.number },
+        binding: PLAIN,
+        text: null,
+      });
+      await insert(second);
+      const note = await action(s.t, { target: { item: s.item.number } });
+      await insert(note);
+      for (const id of [second.id, note.id]) {
+        const failure = await failureOf(
+          env.DB.prepare(
+            `UPDATE chat_actions SET state = 'executed', decision_id = ?2, confirmed_by_user_id = ?3,
+               confirmed_at = ?4, ended_at = ?4, changed_at = ?4 WHERE id = ?1`,
+          )
+            .bind(id, decision?.id, OWNER_USER_ID, after(2))
+            .run(),
+        );
+        expect(chatActionRefusalOf(failure)).toBe('state');
+      }
+    });
+
+    it('ends a plain approve without a decision, and only with its item approved', async () => {
+      const s = await seeded({ kind: 'decision.approve', binding: { ...PLAIN, plain: true } });
+      await insert(s.row);
+      expect(chatActionRefusalOf(await failureOf(env.DB.batch([await execute(s)])))).toBe('state');
+      await env.DB.batch([
+        env.DB.prepare(`UPDATE items SET status = 'approved', approved_at = ?2 WHERE id = ?1`).bind(
+          s.item.id,
+          after(2),
+        ),
+        await execute(s),
+      ]);
+      expect((await actions.find(s.t.slug, s.row.id))?.state).toBe('executed');
+    });
+
+    it('keeps an option card’s choices whole in the column’s bound', async () => {
+      const choices = Array.from({ length: 20 }, (_, index) => ({ number: index + 1, letter: 'h' }));
+      const s = await seeded({
+        kind: 'decision.approve',
+        binding: { ...PLAIN, version: 999_999, askId: 999_999, revision: 'f'.repeat(64) },
+        change: { choices },
+      });
+      await insert(s.row);
+      expect((await actions.find(s.t.slug, s.row.id))?.change).toEqual({ choices });
+    });
+
+    it('refuses a decision on an item that moved or was decided since it was judged', async () => {
+      const s = await seeded();
+      const version =
+        (
+          await env.DB.prepare('SELECT version FROM items WHERE id = ?1')
+            .bind(s.item.id)
+            .first<{ version: number }>()
+        )?.version ?? 0;
+      const judged = { itemVersion: version, newestDecisionId: null };
+      const moved = await failureOf(
+        env.DB.batch(decide(s, { idempotencyKey: 'a', expects: { ...judged, itemVersion: version + 1 } })),
+      );
+      expect(isDecisionOvertaken(moved)).toBe(true);
+      await env.DB.batch(decide(s, { idempotencyKey: 'b', expects: judged }));
+      const second = await failureOf(env.DB.batch(decide(s, { idempotencyKey: 'c', expects: judged })));
+      expect(isDecisionOvertaken(second)).toBe(true);
+      expect(await decisions.list(s.item.id, 0, 10)).toHaveLength(1);
+      expect(await decisions.newestIdOf(s.t.slug, s.item.id)).toBe(
+        (await decisions.list(s.item.id, 0, 10))[0]?.id,
+      );
+    });
+
+    it('counts open cards and knows an item the chat made', async () => {
+      const s = await seeded();
+      await insert(s.row);
+      expect(await actions.openDecisionCount(s.t.slug, AT)).toBe(1);
+      expect(await actions.openDecisionCount(s.t.slug, after(1))).toBe(0);
+      expect(await actions.isChatMadeItem(s.t.slug, s.item.number)).toBe(false);
+    });
+  });
+
   it('mirrors the kinds and tiers of @shared/contracts', async () => {
     const { results } = await env.DB.prepare(
       `SELECT kind, tier FROM chat_action_kinds WHERE kind NOT LIKE 'test.%' ORDER BY kind`,
     ).all<{ kind: string; tier: string }>();
-    expect(results).toEqual([
-      { kind: 'comment.note', tier: 'owner' },
-      { kind: 'item.create', tier: 'tier-a' },
-      { kind: 'item.edit', tier: 'tier-a' },
-      { kind: 'item.plan', tier: 'tier-a' },
-    ]);
+    expect(results).toEqual(
+      [...CHAT_ACTION_KINDS].sort().map((kind) => ({ kind, tier: chatActionTierOf(kind) })),
+    );
+    expect(results).toContainEqual({ kind: 'run.start', tier: 'owner' });
   });
 });

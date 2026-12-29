@@ -16,6 +16,8 @@ import {
   type JobRecord,
   type NewAuditEvent,
   type NewJob,
+  type OrchestrationRunRecord,
+  type ProjectRow,
 } from '@worker/db';
 
 /**
@@ -263,6 +265,69 @@ function systemAudit(
   };
 }
 
+/** `wakeDecisionOf` over the run as D1 holds it now, with what it read; nothing is written. */
+async function judgeRun(
+  db: D1Database,
+  slug: string,
+  run: OrchestrationRunRecord,
+  cause: WakeCause,
+): Promise<{
+  readonly live: Awaited<ReturnType<OrchestrationRepo['liveOfRun']>>;
+  readonly lastStep: JobRecord | null;
+  readonly project: ProjectRow | null;
+  readonly verdict: WakeVerdict;
+}> {
+  const repo = new OrchestrationRepo(db);
+  const runId = run.runId;
+  if (runId === null) {
+    return { live: [], lastStep: null, project: null, verdict: verdict('end-run') };
+  }
+  const [live, steps, state] = await Promise.all([
+    repo.liveOfRun(slug, runId),
+    repo.lastStepsOf(slug, runId, 2),
+    new TeamStateRepo(db).get(slug),
+  ]);
+  const lastStep = steps[0] ?? null;
+  const tail = steps.map(stepOutcomeOf);
+  const project = await new ProjectsRepo(db).findActiveBySlug(slug);
+  // An answer's own wake does nothing while the step is live, the team paused or the account stopped (#1559), so every
+  // later wake asks for it. Since the step was queued, not claimed (#1211): that wake finds a queued step live too.
+  const answeredSinceStep =
+    (tail[0] === 'owner' || tail[0] === 'blocked') &&
+    project !== null &&
+    lastStep !== null &&
+    (await repo.ownerAnsweredSince(slug, project.repo, lastStep.createdAt));
+  return {
+    live,
+    lastStep,
+    project,
+    verdict: wakeDecisionOf({
+      runId,
+      steps: run.steps,
+      liveStep: live.some((job) => job.kind === 'orchestrate'),
+      liveChildren: live.filter((job) => job.kind !== 'orchestrate').length,
+      paused: state.pausedAt !== null,
+      stopping: run.stoppingAt !== null,
+      tail,
+      cause,
+      answeredSinceStep,
+    }),
+  };
+}
+
+/**
+ * Whether the project's run goes on once the account's work is resumed (#1559): a step is due, or a job the stop held
+ * is still queued. The preview of a resume, by the judgement the resume's own wake makes.
+ */
+export async function runContinuesOnResume(db: D1Database, slug: string): Promise<boolean> {
+  const run = await new TeamStateRepo(db).orchestrationOf(slug);
+  if (run.stoppingAt !== null) {
+    return false;
+  }
+  const { verdict: judged, project } = await judgeRun(db, slug, run, 'account-resume');
+  return project !== null && (judged.decision === 'enqueue-step' || judged.decision === 'wait-children');
+}
+
 export interface WakeOptions {
   /**
    * The audit row of the act that caused the wake (Continue, #1131), written in the batch of what the wake did — the
@@ -294,32 +359,8 @@ export async function wakeOrchestration(
     // A job asked for after the graceful stop (a running step's child or review) never starts.
     await repo.cancelQueuedOfStopping(slug, runId, at);
   }
-  const [live, steps, state] = await Promise.all([
-    repo.liveOfRun(slug, runId),
-    repo.lastStepsOf(slug, runId, 2),
-    teamState.get(slug),
-  ]);
-  const lastStep = steps[0] ?? null;
-  const tail = steps.map(stepOutcomeOf);
-  const project = await new ProjectsRepo(db).findActiveBySlug(slug);
-  // An answer's own wake does nothing while the step is live, the team paused or the account stopped (#1559), so every
-  // later wake asks for it. Since the step was queued, not claimed (#1211): that wake finds a queued step live too.
-  const answeredSinceStep =
-    (tail[0] === 'owner' || tail[0] === 'blocked') &&
-    project !== null &&
-    lastStep !== null &&
-    (await repo.ownerAnsweredSince(slug, project.repo, lastStep.createdAt));
-  const { decision, reason } = wakeDecisionOf({
-    runId,
-    steps: run.steps,
-    liveStep: live.some((job) => job.kind === 'orchestrate'),
-    liveChildren: live.filter((job) => job.kind !== 'orchestrate').length,
-    paused: state.pausedAt !== null,
-    stopping: run.stoppingAt !== null,
-    tail,
-    cause,
-    answeredSinceStep,
-  });
+  const { live, lastStep, project, verdict: judged } = await judgeRun(db, slug, run, cause);
+  const { decision, reason } = judged;
   if (decision !== 'enqueue-step' && decision !== 'end-run' && decision !== 'cap') {
     return { decision, reason, stepId: null };
   }

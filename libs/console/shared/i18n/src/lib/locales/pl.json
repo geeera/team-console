@@ -49,7 +49,8 @@
     "snoozed": "powiadomienia wyciszone",
     "analytics": "Analityka",
     "limits": "Limity",
-    "decisions": "Decyzje"
+    "decisions": "Decyzje",
+    "stop": "Zatrzymanie pracy"
   },
   "space": {
     "sections": "Sekcje",
@@ -67,8 +68,36 @@
       "placeholder": "Wiadomość do PM projektu {{name}}",
       "send": "Wyślij"
     },
-    "typing": "PM pisze",
+    "turn": {
+      "queued": "W kolejce: runner przejmie wiadomość, gdy tylko będzie wolny.",
+      "working": "PM czyta projekt i pisze odpowiedź",
+      "seconds": "{{s}} s",
+      "minutes": "{{m}} min {{s}} s",
+      "atLeast": "co najmniej {{time}}"
+    },
+    "live": {
+      "sending": "Wiadomość jest wysyłana.",
+      "queued": "Wiadomość wysłano, czeka w kolejce.",
+      "waiting": "Odpowiedź się opóźnia. Powód jest pod ostatnią wiadomością.",
+      "working": "PM zaczął pracować nad odpowiedzią.",
+      "failed": "PM nie odpowiedział. Powód i przycisk „Ponów” są pod ostatnią wiadomością.",
+      "answered": "PM odpowiedział.",
+      "newReply": "PM odpowiedział. Przycisk „Nowa odpowiedź” na dole prowadzi do niej."
+    },
+    "newReply": "Nowa odpowiedź",
     "paused": "{{name}}: wstrzymano. Zespół nie pracuje, wiadomości poczekają.",
+    "pausedLead": "{{name}}: wstrzymano.",
+    "pausedStreak": "Zespół zatrzymał się sam po {{n}} nieudanych uruchomieniach z rzędu.",
+    "resumeHint": {
+      "word": {
+        "resume": "Aby wznowić, napisz „продолжай” (lub „resume”).",
+        "continue": "Aby kontynuować, napisz „продолжай” (lub „resume”)."
+      },
+      "actions": {
+        "resume": "Aby wznowić, otwórz Działania → Wznów.",
+        "continue": "Aby kontynuować, otwórz Działania → Wznów."
+      }
+    },
     "noAnswer": "PM nie odpowiedział. Wiadomość zapisano — można wysłać ją ponownie.",
     "consoleBlocked": "PM nie mógł odpowiedzieć: jego żądania trafiły na stronę logowania zamiast do konsoli. Należy przepuścić /api/v1/runner/* bez logowania w ochronie konsoli (np. Cloudflare Access) i spróbować ponownie. Wiadomość zapisano.",
     "sent": "Wysłano",
@@ -95,6 +124,10 @@
         "edit": "zmienić {{key}}",
         "plan": "przenieść {{key}}",
         "note": "notatkę do {{key}}",
+        "start": "uruchomić zespół",
+        "stop": "zatrzymać zespół",
+        "pause": "wstrzymać zespół",
+        "resume": "wznowić zespół",
         "unknown": "akcję „{{kind}}”"
       },
       "subject": "„{{title}}”"
@@ -122,6 +155,10 @@
         "edit": "Zmień {{key}}",
         "plan": "Przenieś {{key}}",
         "note": "Notatka do {{key}}",
+        "start": "Uruchom zespół",
+        "stop": "Zatrzymaj zespół po bieżącym kroku",
+        "pause": "Wstrzymaj zespół",
+        "resume": "Wznów zespół",
         "unknown": "Akcja „{{kind}}”"
       },
       "yes": {
@@ -129,6 +166,10 @@
         "edit": "Tak, zmień {{key}}",
         "plan": "Tak, przenieś {{key}}",
         "note": "Tak, dodaj notatkę",
+        "start": "Tak, uruchom zespół",
+        "stop": "Tak, zatrzymaj zespół",
+        "pause": "Tak, wstrzymaj",
+        "resume": "Tak, wznów",
         "unknown": "Tak, wykonaj „{{kind}}”"
       },
       "no": "Nie, nie trzeba",
@@ -189,7 +230,54 @@
         "proposedChip": "Nic się nie zmieni, dopóki nie potwierdzisz. Odpowiedź „ok” w polu wiadomości potwierdzi tę kartę."
       },
       "chipMark": "· „ok” w polu",
-      "useField": "Odpowiedz „ok” w polu wiadomości"
+      "useField": "Odpowiedz „ok” w polu wiadomości",
+      "runLink": "Przebieg zespołu",
+      "lifted": {
+        "before": "Zespół zatrzymał się sam po {{n}} nieudanych uruchomieniach z rzędu.",
+        "works": "Zespół znów pracuje.",
+        "accountStopped": "Pauza zdjęta, ale cała praca konta nadal jest zatrzymana.",
+        "streak": "Wcześniej zatrzymał się sam po {{n}} nieudanych uruchomieniach z rzędu.",
+        "streakTeam": "Wcześniej zespół zatrzymał się sam po {{n}} nieudanych uruchomieniach z rzędu."
+      }
+    },
+    "command": {
+      "refused": {
+        "start-off": "Uruchamianie z czatu jest na razie wyłączone. Uruchom zespół przyciskiem „Uruchom zespół” na Tablicy.",
+        "not-console-tracker": "Polecenia dla zespołu z czatu przyjmują tylko projekty w trackerze konsoli. Tutaj otwórz Działania: są tam Wstrzymaj i Wznów.",
+        "team-paused": "Zespół jest wstrzymany. Najpierw go wznów — napisz „resume”.",
+        "run-active": "Zespół już pracuje. Przebieg widać na stronie Przebieg zespołu.",
+        "run-stopping": "Zespół już się zatrzymuje po bieżącym kroku. Poczekaj, aż skończy.",
+        "run-idle": "Zespół teraz nie pracuje; nie ma czego zatrzymywać.",
+        "team-already-paused": "Zespół jest już wstrzymany.",
+        "team-not-paused": "Zespół nie jest wstrzymany; nie ma czego wznawiać.",
+        "no-runner": "Żaden runner jeszcze nie obsługuje tego projektu. Podłącz go w Ustawieniach › Runnery.",
+        "runner-offline": "Runner projektu jest teraz offline lub wstrzymany. Uruchom go i spróbuj ponownie.",
+        "access-source-hosted": "Ten projekt działa na GitHub Actions w ramach subskrypcji i nie można go tak uruchomić. Sprawdź Ustawienia › Zespół.",
+        "job-exists": "Zespół został już uruchomiony przyciskiem „Uruchom teraz”. Poczekaj, aż skończy.",
+        "budget-stop": "Miesięczny budżet zatrzymał zespół. Taką pauzę może zdjąć tylko konsola — na Tablicy lub w ekranie Do odpowiedzi.",
+        "pause-changed": "Pauza nie jest już tą, którą widziano przy pisaniu, więc nic nie zdjęto. Sprawdź, dlaczego zespół jest wstrzymany, i napisz „продолжай” jeszcze raz.",
+        "account-stopped": "Cała praca konta jest zatrzymana. Wznowić ją może tylko konsola; potem uruchom zespół."
+      }
+    },
+    "pluginUpdate": "PM może teraz tylko odpowiadać: wtyczka zespołu w tym projekcie jest nieaktualna, więc konsola nie pozwala PM niczego zmieniać z czatu. Zaktualizuj wtyczkę zespołu, aby przywrócić działania z czatu.",
+    "rail": {
+      "waits": {
+        "title": "Czekają na Twoją decyzję",
+        "empty": "Nic nie czeka na Twoją decyzję.",
+        "all": "Wszystkie pytania: {{n}}",
+        "failed": "Nie udało się wczytać pytań."
+      },
+      "work": {
+        "title": "W toku",
+        "empty": "Teraz nic nie jest w toku.",
+        "board": "Otwórz tablicę",
+        "failed": "Nie udało się sprawdzić, co jest w toku."
+      },
+      "offline": "Brak sieci. Pokazano to, co wczytało się wcześniej."
+    },
+    "stopped": {
+      "note": "Praca jest zatrzymana. PM odpowie po wznowieniu, wiadomość zostanie zachowana.",
+      "answer": "Odpowiedź po wznowieniu"
     }
   },
   "notFound": {
@@ -253,6 +341,18 @@
       },
       "rescoped": {
         "title": "Runner otrzymał dostęp do wszystkich projektów"
+      },
+      "stopped": {
+        "title": "Cała praca jest zatrzymana"
+      },
+      "resumed": {
+        "title": "Praca została wznowiona"
+      },
+      "repository-changed": {
+        "title": "Runner odrzucił repozytorium projektu"
+      },
+      "repository-owner-changed": {
+        "title": "Runner odrzucił repozytorium projektu"
       }
     },
     "body": "Projekt „{{project}}” obsługują teraz runnery z dostępem do wszystkich projektów konta: {{n}}. Działają w imieniu właściciela runnera. Jeśli było to nieoczekiwane, należy sprawdzić listę runnerów.",
@@ -260,7 +360,18 @@
       "body": "Obsługuje teraz projekty: {{projects}}. Działa w imieniu właściciela runnera. Jeśli było to nieoczekiwane, należy sprawdzić listę runnerów.",
       "bodyMore": "Obsługuje teraz projekty: {{projects}} i jeszcze {{more}}. Działa w imieniu właściciela runnera. Jeśli było to nieoczekiwane, należy sprawdzić listę runnerów."
     },
+    "accountStop": {
+      "stopped": "Trwające joby zostały anulowane, a nowe nie zaczną się, dopóki właściciel konta nie wznowi pracy. Jeśli było to nieoczekiwane, na stronie zatrzymania widać, kto i kiedy to zrobił.",
+      "resumed": "Joby znów się uruchamiają. Anulowane przy zatrzymaniu nie wróciły do kolejki. Jeśli było to nieoczekiwane, na stronie zatrzymania widać, kto i kiedy to zrobił."
+    },
+    "repositoryRefused": {
+      "command": "Polecenie dla {{os}}",
+      "copyAria": "Kopiuj polecenie dla {{os}}",
+      "repository-changed": "Projekt „{{project}}” wskazuje teraz inne repozytorium niż to, które zaakceptował komputer z runnerem. Zadania projektu się tam nie uruchamiają. Jeśli to nieoczekiwane, proszę sprawdzić, kto zmienił projekt. Jeśli wszystko się zgadza, proszę zaakceptować repozytorium na komputerze.",
+      "repository-owner-changed": "Repozytorium projektu „{{project}}” należy do właściciela na GitHubie, którego komputer z runnerem jeszcze nie zaakceptował. Zadania projektu się tam nie uruchamiają. Jeśli to nieoczekiwane, proszę sprawdzić, kto zmienił projekt. Jeśli wszystko się zgadza, proszę zaakceptować repozytorium na komputerze."
+    },
     "openRunners": "Otwórz runnery",
+    "openStop": "Otwórz stronę zatrzymania",
     "markRead": "Oznacz jako przeczytane",
     "markAllRead": "Oznacz wszystkie jako przeczytane",
     "markFailed": "Nie udało się oznaczyć komunikatu. Należy spróbować ponownie.",
@@ -270,7 +381,7 @@
       "many": "{{n}} komunikatów w ciągu minuty",
       "other": "{{n}} komunikatu w ciągu minuty"
     },
-    "emptyHint": "Tutaj pojawiają się komunikaty o runnerach obsługujących projekty."
+    "emptyHint": "Tutaj pojawiają się komunikaty o runnerach obsługujących projekty i o zatrzymaniu pracy."
   },
   "push": {
     "title": "Powiadomienia",
@@ -2147,7 +2258,15 @@
       "refusedHint": "Można ją otworzyć tylko w nowej karcie."
     },
     "markdown": {
-      "image": "obraz"
+      "image": "obraz",
+      "showMore": "Pokaż jeszcze {{n}}",
+      "showMoreLinks": {
+        "one": "Pokaż jeszcze {{n}} link",
+        "few": "Pokaż jeszcze {{n}} linki",
+        "many": "Pokaż jeszcze {{n}} linków",
+        "other": "Pokaż jeszcze {{n}} linku"
+      },
+      "table": "Tabela {{n}}"
     },
     "datePicker": {
       "open": "Otwórz kalendarz",
@@ -3413,7 +3532,9 @@
       "events": "Zdarzenia joba",
       "noEvents": "Runner nie przysłał jeszcze zdarzeń.",
       "eventsFailed": "Nie udało się odświeżyć zdarzeń — widoczne są ostatnio pobrane.",
-      "checkActionsSetup": "Sprawdź konfigurację GitHub Actions"
+      "checkActionsSetup": "Sprawdź konfigurację GitHub Actions",
+      "stopped": "Anulowano: praca zatrzymana {{day}} o {{time}}",
+      "costUnknown": "nieznany"
     },
     "view": {
       "title": "Joby zespołu",
@@ -3529,7 +3650,8 @@
         "other": "Oczekiwanie na miejsce na runnerze {{runner}}: do {{n}} naraz"
       },
       "slot": "Oczekiwanie na wolne miejsce",
-      "more": "Szczegóły"
+      "more": "Szczegóły",
+      "accountStopped": "Czeka: praca jest zatrzymana"
     }
   },
   "orchestration": {
@@ -4488,7 +4610,7 @@
       "approved": "Zatwierdzono",
       "changes-requested": "Wymagane poprawki",
       "current": "bieżący head",
-      "stale": "starszy head",
+      "stale": "nieaktualny",
       "earlier": "Wcześniejsze werdykty: {{n}}",
       "unfold": "Pokaż wszystkie",
       "fold": "Pokaż mniej",
@@ -4719,6 +4841,7 @@
       "no-runner": "żaden runner nie był gotowy",
       "late": "czas startu minął ponad 30 minut wcześniej",
       "access-source-hosted": "subskrypcji nie można używać na tym runnerze",
+      "account-stopped": "cała praca była zatrzymana",
       "error": "start się nie powiódł"
     },
     "day": {
@@ -4747,7 +4870,8 @@
       "fri": "piątek",
       "sat": "sobota",
       "sun": "niedziela"
-    }
+    },
+    "stopped": "Dopóki praca jest zatrzymana, zaplanowane uruchomienia są pomijane."
   },
   "teamGraph": {
     "title": "Zespół",
@@ -6024,6 +6148,215 @@
       "position": "{{i}} z {{n}}",
       "loading": "Wczytujemy plik",
       "stage": "Podgląd pliku"
+    }
+  },
+  "stop": {
+    "title": "Zatrzymanie pracy",
+    "close": "Zamknij",
+    "entry": {
+      "stop": "Zatrzymaj wszystko",
+      "stopped": "Praca zatrzymana",
+      "chip": "Stop",
+      "stoppedAria": "Praca zatrzymana {{when}}. Otwórz szczegóły"
+    },
+    "when": {
+      "today": "dzisiaj o {{time}}",
+      "yesterday": "wczoraj o {{time}}",
+      "day": "{{day}} o {{time}}",
+      "other": "{{day}}, {{time}}"
+    },
+    "confirm": {
+      "title": "Zatrzymać całą pracę?",
+      "titleMany": "Zatrzymać całą pracę na Państwa kontach?",
+      "accountsLead": "Konta:",
+      "accounts": "{{names}}.",
+      "stopsLead": "Zatrzyma się:",
+      "stops": "trwające joby zostaną anulowane i od razu stracą dostęp do konsoli. Na komputerach, które są online, zakończą się w ciągu minuty. Komputer bez połączenia może jeszcze pracować nad jobem, dopóki nie wróci do sieci lub nie minie limit czasu joba. Nowe joby się nie rozpoczną, harmonogramy pominą uruchomienia.",
+      "lostLead": "Może przepaść:",
+      "lost": "niezapisana praca trwających jobów. To, czego nie wysłano do GitHub, zostanie usunięte z komputera.",
+      "keptLead": "Zostanie zachowane:",
+      "kept": "zadania, komentarze, PR i wszystko, co już wysłano do GitHub. Zatwierdzanie, odpowiadanie i edycja zadań nadal działają.",
+      "outsideLead": "Nie zatrzyma się:",
+      "outside": "sesje claude.ai, które już trwają w projektach z trackerem GitHub: {{projects}}. Konsola nie uruchomi nowych.",
+      "members": "Kont, w których są Państwo członkiem, to nie dotyczy.",
+      "note": "Pracę można wznowić w każdej chwili osobnym przyciskiem na stronie zatrzymania.",
+      "ok": "Zatrzymaj wszystko",
+      "cancel": "Nie zatrzymuj",
+      "busy": "Zatrzymywanie…",
+      "checking": "Sprawdzamy, czy praca się zatrzymała…",
+      "err": {
+        "offline": "Brak sieci. Nic nie zostało zatrzymane. Proszę spróbować po powrocie połączenia lub zatrzymać z innego urządzenia.",
+        "notStopped": "Praca nie została zatrzymana: konsola nie przyjęła żądania. Proszę spróbować ponownie, to bezpieczne.",
+        "unknown": "Nie wiemy, czy praca się zatrzymała: połączenie zostało przerwane. Proszę nacisnąć jeszcze raz. Jeśli praca jest już zatrzymana, nic się nie zmieni.",
+        "forbidden": "Całą pracę może zatrzymać tylko właściciel konta. Nic się nie zmieniło.",
+        "session": "Sesja wygasła. Proszę zalogować się ponownie i powtórzyć.",
+        "off": "Zatrzymywanie całej pracy jest teraz wyłączone w tej konsoli. Nic nie zostało zatrzymane."
+      }
+    },
+    "resume": {
+      "title": "Wznowić pracę na koncie „{{account}}”?",
+      "startsLead": "Rozpocznie się:",
+      "startsNothing": "Nowe joby znów będą mogły się rozpoczynać.",
+      "staysOffLead": "Pozostanie wyłączone:",
+      "paused": "Wstrzymane projekty: {{projects}}.",
+      "budget": "Zatrzymane przez budżet: {{projects}}.",
+      "schedules": "Wyłączone harmonogramy: {{projects}}.",
+      "silent": "Jeszcze bez odpowiedzi: {{runners}}. Joby na nich są anulowane i nie będą kontynuowane. Gdy komputer wróci do sieci, przerwie job i będzie mógł wziąć nowy.",
+      "ok": "Wznów",
+      "busy": "Wznawianie…",
+      "checking": "Sprawdzamy, czy praca została wznowiona…",
+      "refresh": "Odśwież stronę",
+      "queued": {
+        "one": "{{n}} job z kolejki.",
+        "few": "{{n}} joby z kolejki.",
+        "many": "{{n}} jobów z kolejki.",
+        "other": "{{n}} joby z kolejki."
+      },
+      "runs": {
+        "one": "Przebieg będzie kontynuowany: {{projects}}.",
+        "few": "Przebiegi będą kontynuowane: {{projects}}.",
+        "many": "Przebiegi będą kontynuowane: {{projects}}.",
+        "other": "Przebiegi będą kontynuowane: {{projects}}."
+      },
+      "pm": {
+        "one": "PM odpowie na {{n}} wiadomość.",
+        "few": "PM odpowie na {{n}} wiadomości.",
+        "many": "PM odpowie na {{n}} wiadomości.",
+        "other": "PM odpowie na {{n}} wiadomości."
+      },
+      "err": {
+        "offline": "Brak sieci. Nic się nie zmieniło, praca jest nadal zatrzymana.",
+        "forbidden": "Pracę może wznowić tylko właściciel konta.",
+        "unknown": "Nie wiemy, czy praca została wznowiona. Proszę odświeżyć stronę.",
+        "superseded": "Gdy ta strona była otwarta, praca została ponownie zatrzymana: {{when}}. Proszę odświeżyć stronę i sprawdzić, co teraz trwa.",
+        "notResumed": "Praca nie została wznowiona: konsola nie przyjęła żądania. Proszę spróbować ponownie, to bezpieczne.",
+        "already": "Praca została już wznowiona: {{when}}.",
+        "alreadyBy": "Praca została już wznowiona: {{when}}, {{name}}."
+      }
+    },
+    "page": {
+      "stopped": {
+        "title": "Praca zatrzymana",
+        "named": "{{account}}: praca zatrzymana"
+      },
+      "resumed": {
+        "title": "Praca wznowiona",
+        "named": "{{account}}: praca wznowiona"
+      },
+      "running": {
+        "title": "Praca trwa",
+        "named": "{{account}}: praca trwa"
+      },
+      "by": {
+        "stopped": {
+          "you": "Zatrzymane przez Państwa, {{when}}.",
+          "name": "Zatrzymane przez: {{name}}, {{when}}.",
+          "unknown": "Zatrzymane {{when}}."
+        },
+        "already": {
+          "you": "Praca była już zatrzymana: przez Państwa, {{when}}, z innego urządzenia lub karty.",
+          "name": "Praca była już zatrzymana: {{name}}, {{when}}.",
+          "unknown": "Praca była już zatrzymana {{when}}."
+        },
+        "resumed": {
+          "you": "Wznowione przez Państwa, {{when}}.",
+          "name": "Wznowione przez: {{name}}, {{when}}.",
+          "unknown": "Wznowione {{when}}."
+        }
+      },
+      "stoppedAt": "Zatrzymane {{when}}.",
+      "last": "Ostatnie zatrzymanie: {{when}}.",
+      "nothingRan": "Nic nie było wykonywane, więc nie było czego anulować. Nowe joby nie rozpoczną się, dopóki nie wznowią Państwo pracy.",
+      "more": "Pokazano {{shown}} z {{n}} anulowanych jobów.",
+      "accountFailed": "Nie udało się zatrzymać pracy na tym koncie. Proszę spróbować ponownie, to bezpieczne.",
+      "accountUnknown": "Nie wiemy, czy praca na tym koncie się zatrzymała. Proszę spróbować ponownie, to bezpieczne.",
+      "stale": "Nie udało się odświeżyć. Pokazano stan z {{time}}.",
+      "offline": "Brak sieci. Pokazano stan z {{time}}.",
+      "error": "Nie udało się odczytać stanu zatrzymania",
+      "loading": "Odczytujemy stan zatrzymania",
+      "forbidden": "Zatrzymanie pracy widzą tylko właściciele konta"
+    },
+    "summary": {
+      "cancelled": "Anulowane joby: {{n}}.",
+      "ended": "Zakończone: {{n}}.",
+      "waiting": "Czekamy na odpowiedź: {{n}}.",
+      "actions": "W GitHub Actions: {{n}}.",
+      "notStarted": "Nierozpoczęte: {{n}}."
+    },
+    "news": {
+      "ended": "{{runners}}: zakończone joby: {{n}}.",
+      "waiting": "Czekamy jeszcze na: {{n}}.",
+      "all": "Wszystkie komputery odpowiedziały.",
+      "actions": "W GitHub Actions joby mogą jeszcze trwać: {{n}}."
+    },
+    "section": {
+      "waiting": "Czekamy na odpowiedź",
+      "actions": "W GitHub Actions",
+      "ended": "Zakończone",
+      "notStarted": "Nierozpoczęte",
+      "outside": "Konsola nie może zatrzymać",
+      "held": "Gdy praca jest zatrzymana",
+      "resume": "Po wznowieniu"
+    },
+    "chip": {
+      "waiting": "Czekamy",
+      "offline": "Offline",
+      "actions": "GitHub",
+      "ended": "Zakończone",
+      "notStarted": "Anulowane"
+    },
+    "job": {
+      "online": "Job anulowany. Czekamy na odpowiedź od {{runner}}, zwykle do minuty.",
+      "offline": "{{runner}} jest offline od {{since}}.",
+      "neverSeen": "{{runner}} jest offline.",
+      "mayRun": "Job może tam jeszcze trwać. Gdy komputer wróci do sieci, job zakończy się w ciągu minuty: jego dostęp do konsoli jest już zamknięty.",
+      "deadline": "Nawet bez sieci runner powinien sam go przerwać najpóźniej o {{deadline}}.",
+      "overdue": "Limit czasu joba minął o {{deadline}}, ale komputer nie odpowiedział. Konsola nie wie, czy job się zakończył.",
+      "actions": "Uruchomienie w GitHub Actions: dostęp do konsoli jest zamknięty. Samego uruchomienia konsola nie widzi. Aby je przerwać, proszę anulować je w GitHub.",
+      "ended": "{{runner}} zgłosił o {{at}}: job zakończony.",
+      "notStarted": "Nie zdążył się rozpocząć: anulowany o {{at}}.",
+      "cost": "Koszt: {{cost}}",
+      "costUnknown": "Koszt nieznany",
+      "openRun": "Otwórz uruchomienie w GitHub"
+    },
+    "help": {
+      "title": "Co można zrobić",
+      "wait": "Poczekać. Gdy tylko komputer wróci do sieci, job zatrzyma się sam.",
+      "turnOff": "Wyłączyć komputer lub zatrzymać na nim runner. Job zakończy się razem z nim.",
+      "disconnect": "Odłączyć komputer od konta na stronie „Runnery”. Trzeba będzie podłączyć go ponownie.",
+      "runners": "Otwórz runnery"
+    },
+    "outside": {
+      "lead": "Sesji claude.ai, które już trwały w tych projektach, konsola nie może zatrzymać. Proszę zatrzymać je w claude.ai.",
+      "off": "Konsola nie uruchomi nowych.",
+      "asked": "Ostatnie uruchomienie z konsoli: {{when}}",
+      "open": "Otwórz claude.ai"
+    },
+    "held": {
+      "queue": "Joby w kolejce: {{n}}. Rozpoczną się po wznowieniu.",
+      "schedules": "Harmonogramy pomijają uruchomienia. Same harmonogramy nie są wyłączone.",
+      "starts": "Uruchamianie ręczne i start zespołu są wyłączone.",
+      "pm": "Wiadomości do PM są zachowywane. Odpowie po wznowieniu."
+    },
+    "resumes": {
+      "starts": "Wznowi się: joby z kolejki, przebiegi zespołu od następnego kroku, harmonogramy, uruchamianie ręczne, odpowiedzi PM.",
+      "stays": "Pozostanie bez zmian: wstrzymane projekty, zatrzymania przez budżet, wyłączone harmonogramy, przebiegi czekające na Państwa odpowiedź.",
+      "cancelled": "Anulowane joby nie uruchomią się ponownie. Jeśli są potrzebne, proszę uruchomić je od nowa.",
+      "offline": "Brak sieci: pracę można wznowić po powrocie połączenia.",
+      "open": "Wznów pracę…",
+      "openNamed": "Wznów pracę na koncie „{{account}}”…"
+    },
+    "off": {
+      "owner": "Praca jest zatrzymana. Najpierw ją wznów.",
+      "member": "Właściciel zatrzymał pracę na tym koncie.",
+      "run": "Praca na koncie jest zatrzymana. Bieżący krok anulowano; przebieg będzie kontynuowany po wznowieniu."
+    },
+    "banner": {
+      "lead": "Praca zatrzymana {{when}}.",
+      "leadNamed": "{{name}}: praca zatrzymana {{when}}.",
+      "rest": "Nowe zadania się nie zaczynają, harmonogramy pomijają uruchomienia.",
+      "more": "Szczegóły",
+      "member": "Właściciel konta zatrzymał całą pracę {{when}}. Nowe zadania się nie rozpoczną. Trwające zadania zostały anulowane."
     }
   }
 }

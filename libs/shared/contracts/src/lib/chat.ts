@@ -1,10 +1,26 @@
 import { withoutInvisibles } from '@shared/plain-text';
 import { isUlid } from './account';
+import { isAttachmentWithFramesDto, type AttachmentWithFramesDto } from './attachments';
 import { isNullable, isString, isTimestamp } from './guards';
 import { isJobState, isRunnerAvailability, type JobState, type RunnerAvailability } from './job';
 import { CONSOLE_BLOCKED_REASON } from './job-door';
-import { InputError, checked, isRecord, record, text, type InputCheck } from './tracker/inputs';
-import { isChatActionDto, type ChatActionDto, type ChatSendInput } from './chat-actions';
+import {
+  ATTACHMENT_ONLY_BODY,
+  InputError,
+  attachmentIdsOf,
+  checked,
+  isRecord,
+  record,
+  text,
+  type InputCheck,
+} from './tracker/inputs';
+import {
+  isChatActionDto,
+  isChatCommandRefusedDto,
+  type ChatActionDto,
+  type ChatCommandRefusedDto,
+  type ChatSendInput,
+} from './chat-actions';
 
 /**
  * The PM chat (#17, ADR 0011; migration 0053). A message is a `chat_messages` row written by the identity that owns
@@ -48,6 +64,12 @@ export interface ChatMessageDto {
    * owner's own command. Absent on every other message. Its state is read now, so a page shows the card as it is.
    */
   readonly action?: ChatActionDto;
+  /**
+   * The files of an owner's message (#1555), in the order they were attached, frames under their video, as the reader
+   * may see them; absent when there are none. A deleted file stays, marked. A message of files alone has the body
+   * `ATTACHMENT_ONLY_BODY`.
+   */
+  readonly attachments?: readonly AttachmentWithFramesDto[];
 }
 
 /** `GET …/chat`: newest first; `nextCursor` is the id to pass as `before` for older messages, `null` at the start. */
@@ -76,7 +98,10 @@ export function isChatMessageDto(value: unknown): value is ChatMessageDto {
     (value['authorKind'] === 'pm') === (value['jobId'] !== null) &&
     isString(value['body']) &&
     isTimestamp(value['createdAt']) &&
-    (value['action'] === undefined || isChatActionDto(value['action']))
+    (value['action'] === undefined || isChatActionDto(value['action'])) &&
+    (value['attachments'] === undefined ||
+      (Array.isArray(value['attachments']) && value['attachments'].every(isAttachmentWithFramesDto))) &&
+    (value['commandRefused'] === undefined || isChatCommandRefusedDto(value['commandRefused']))
   );
 }
 
@@ -125,20 +150,38 @@ export function checkChatWriteInput(body: unknown): InputCheck<ChatWriteInput> {
 
 /**
  * `POST …/chat` (owner): the two members of a message and, when the send answers a proposal card, `confirms` — the
- * card's action id (ADR 0011 d.9). The judgement of `confirms` is the Worker's, in the same request.
+ * card's action id (ADR 0011 d.9). The judgement of `confirms` is the Worker's, in the same request. `attachments`
+ * (#1555) are enough to send: such a message stores the constant body. They never ride with a confirmation, which is
+ * one word and nothing else.
  */
 export function checkChatSendInput(body: unknown): InputCheck<ChatSendInput> {
   return checked(() => {
-    const input = record(body, ['body', 'clientKey', 'confirms'], { nameServerMembers: true });
+    const input = record(body, ['body', 'clientKey', 'confirms', 'attachments'], { nameServerMembers: true });
     const confirms = input['confirms'];
     if (confirms !== undefined && !isUlid(confirms)) {
       throw new InputError('confirms', 'confirms is the id of a proposal card');
     }
-    const message = checkChatWriteInput({ body: input['body'], clientKey: input['clientKey'] });
+    const attachments =
+      input['attachments'] === undefined ? undefined : attachmentIdsOf(input['attachments']);
+    if (attachments !== undefined && confirms !== undefined) {
+      throw new InputError('attachments', 'a confirmation carries no files');
+    }
+    const typed = input['body'];
+    const isFileOnly =
+      attachments !== undefined &&
+      (typed === undefined || (typeof typed === 'string' && withoutInvisibles(typed).trim() === ''));
+    const message = checkChatWriteInput({
+      body: isFileOnly ? ATTACHMENT_ONLY_BODY : typed,
+      clientKey: input['clientKey'],
+    });
     if (!message.ok) {
       throw new InputError(message.field, message.detail);
     }
-    return { ...message.value, ...(confirms === undefined ? {} : { confirms }) };
+    return {
+      ...message.value,
+      ...(confirms === undefined ? {} : { confirms }),
+      ...(attachments === undefined ? {} : { attachments }),
+    };
   });
 }
 
@@ -179,7 +222,7 @@ export const isChatWakeState = (value: unknown): value is ChatWakeState =>
 
 export const CHAT_TEAM_PAUSERS = ['owner', 'system:budget', 'system:failure-streak', 'other'] as const;
 export type ChatTeamPauser = (typeof CHAT_TEAM_PAUSERS)[number];
-const isChatTeamPauser = (value: unknown): value is ChatTeamPauser =>
+export const isChatTeamPauser = (value: unknown): value is ChatTeamPauser =>
   (CHAT_TEAM_PAUSERS as readonly unknown[]).includes(value);
 
 /**
@@ -190,6 +233,17 @@ export const CHAT_FAILURES = [CONSOLE_BLOCKED_REASON] as const;
 export type ChatTurnFailure = (typeof CHAT_FAILURES)[number];
 export const isChatTurnFailure = (value: unknown): value is ChatTurnFailure =>
   (CHAT_FAILURES as readonly unknown[]).includes(value);
+
+/**
+ * The reasons of a `chat` job's `{chatAct: 'withheld', reason}` notice that an update of the team's plugin cures
+ * (#1553): the runner held `chat act` back because the project's vendored plugin is too old or names no version. The
+ * other reasons (a changed clone, a link in the plugin tree, an unreadable copy) are not the owner's to fix this way.
+ */
+export const CHAT_ACT_PLUGIN_UPDATE_REASONS = [
+  'manifest-missing',
+  'version-below',
+  'version-not-semver',
+] as const;
 
 export interface ChatStatusDto {
   readonly wake: ChatWakeState;
@@ -212,6 +266,17 @@ export interface ChatStatusDto {
    * `GET …/chat/actions?changedSince=` and updates the cards it shows. Expiry is not a change: `expiresAt` says it.
    */
   readonly actionsChangedAt?: string | null;
+  /**
+   * The runner held the PM's actions back on the newest PM turn that judged them because the project's plugin is too
+   * old (`CHAT_ACT_PLUGIN_UPDATE_REASONS`): the thread says an update of the team's plugin fixes it. Absent from an
+   * older API.
+   */
+  readonly pluginUpdate?: boolean;
+  /**
+   * The account's work is stopped (#1559): a word in the chat cannot bring the team back, so the thread does not offer
+   * one. Absent from an older API.
+   */
+  readonly accountStopped?: boolean;
 }
 
 export function isChatStatusDto(value: unknown): value is ChatStatusDto {
@@ -227,7 +292,9 @@ export function isChatStatusDto(value: unknown): value is ChatStatusDto {
     isRunnerAvailability(value['runnerAvailability']) &&
     isNullable(value['pausedBy'], isChatTeamPauser) &&
     isNullable(value['latestMessageId'], isUlid) &&
-    (value['actionsChangedAt'] === undefined || isNullable(value['actionsChangedAt'], isTimestamp))
+    (value['actionsChangedAt'] === undefined || isNullable(value['actionsChangedAt'], isTimestamp)) &&
+    (value['pluginUpdate'] === undefined || typeof value['pluginUpdate'] === 'boolean') &&
+    (value['accountStopped'] === undefined || typeof value['accountStopped'] === 'boolean')
   );
 }
 
@@ -235,8 +302,13 @@ export function isChatStatusDto(value: unknown): value is ChatStatusDto {
 export interface ChatSendDto {
   readonly message: ChatMessageDto;
   readonly status: ChatStatusDto;
-  /** The proposal this send confirmed and ran (`confirms`), as it is now. */
+  /**
+   * What the send ran, as it is now: the proposal it confirmed (`confirms`), or the owner's own command word's row
+   * (#1553 slice 3), which the message itself carries.
+   */
   readonly action?: ChatActionDto;
+  /** A command word that ran nothing, and why (#1553 slice 3); the message is stored all the same. */
+  readonly commandRefused?: ChatCommandRefusedDto;
 }
 
 export function isChatSendDto(value: unknown): value is ChatSendDto {
@@ -244,6 +316,7 @@ export function isChatSendDto(value: unknown): value is ChatSendDto {
     isRecord(value) &&
     isChatMessageDto(value['message']) &&
     isChatStatusDto(value['status']) &&
-    (value['action'] === undefined || isChatActionDto(value['action']))
+    (value['action'] === undefined || isChatActionDto(value['action'])) &&
+    (value['commandRefused'] === undefined || isChatCommandRefusedDto(value['commandRefused']))
   );
 }

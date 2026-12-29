@@ -30,7 +30,7 @@ import {
 /**
  * `team-console-runner install` (ADR 0008 decision 11, threat model C11 "the installer escalates"): computes every
  * privileged step first, refuses one that would write outside `TC_RUNNER_HOME`, the LaunchDaemon plist, the sudoers
- * file and the managed-settings path (`container`: the home and its own service unit), lists them all with
+ * file, the managed-settings path and the two deny lists of `cron` and `at` (`container`: the home and its own service unit), lists them all with
  * `--dry-run` and runs them only with `--yes`. Idempotent: a step whose result is already in place is left out. It
  * never handles a credential or an enrolment code; it prints the steps the operator does by hand.
  */
@@ -103,6 +103,9 @@ const DSCL = '/usr/bin/dscl';
 const DSEDITGROUP = '/usr/sbin/dseditgroup';
 const ID_RANGE = { from: 400, to: 499 } as const;
 const ROOT_OWNER = 'root:wheel';
+/** `at` and `cron` read these lists on macOS; a user named in one may not use that tool. */
+const CRON_DIR = '/usr/lib/cron';
+const DENY_LISTS = [`${CRON_DIR}/cron.deny`, `${CRON_DIR}/at.deny`] as const;
 const managedSettingsDirOf = (path: string): string => path.slice(0, path.lastIndexOf('/'));
 
 function assertSafePath(label: string, path: string): void {
@@ -336,6 +339,59 @@ export async function assertRootOwnedPrefix(host: InstallHost, prefix: string): 
   await assertAncestors(release);
 }
 
+/**
+ * The deny lists do not stop work that was scheduled before the job user was named in them (#1567), so what is there is
+ * looked for and never removed here. The crontab's file is read directly: `crontab -u` may refuse a barred user's.
+ * Then the tools themselves are asked as the job user, since an allow list or a missing deny list changes what counts.
+ */
+async function assertNothingScheduled(host: InstallHost, prefix: string): Promise<void> {
+  const tab = `${CRON_DIR}/tabs/${JOB_USER}`;
+  if ((await host.stat(tab)) !== null) {
+    throw new InstallError(`${JOB_USER} has a crontab (${tab}): look at it, remove it, run install again`);
+  }
+  const jobs = await host.exec('/usr/bin/find', [`${CRON_DIR}/jobs/`, '-user', JOB_USER]);
+  if (jobs.code !== 0) {
+    throw new InstallError(`could not look for at jobs of ${JOB_USER} in ${CRON_DIR}/jobs`);
+  }
+  if (jobs.stdout.trim() !== '') {
+    throw new InstallError(
+      `${JOB_USER} has at jobs in ${CRON_DIR}/jobs: look at them, remove them, run install again`,
+    );
+  }
+  const barred = await host.exec('/usr/bin/sudo', [
+    '-n',
+    '-u',
+    JOB_USER,
+    '--',
+    jobExecOf(prefix),
+    'scheduled',
+  ]);
+  if (barred.code !== 0 || barred.stdout.trim() !== '') {
+    throw new InstallError(
+      `${JOB_USER} may still schedule work (${barred.stdout.trim().replaceAll('\n', ', ') || 'no answer'}), so no job would start: ` +
+        `check cron.allow, cron.deny, at.allow and at.deny in ${CRON_DIR}`,
+    );
+  }
+}
+
+/** The deny lists with the job user added. One that is absent is left so: creating it would change who else may. */
+async function denyListSteps(host: InstallHost): Promise<InstallStep[]> {
+  const steps: InstallStep[] = [];
+  for (const path of DENY_LISTS) {
+    const listed = await host.read(path);
+    if (listed === null) {
+      continue;
+    }
+    // `at` reads a name only when a line break follows it, the last one included.
+    const lines = listed === '' || listed.endsWith('\n') ? listed : `${listed}\n`;
+    const content = lines.split('\n').includes(JOB_USER) ? lines : `${lines}${JOB_USER}\n`;
+    if (content !== listed) {
+      steps.push({ kind: 'write', path, mode: 0o644, owner: ROOT_OWNER, content });
+    }
+  }
+  return steps;
+}
+
 const createUser = (name: string, uid: number, gid: number, home: string, realName: string): InstallStep[] =>
   [
     [],
@@ -417,6 +473,8 @@ async function planUser(options: InstallOptions, host: InstallHost): Promise<Ins
       steps.push({ kind: 'mkdir', path, mode, owner: runnerOwner });
     }
   }
+
+  steps.push(...(await denyListSteps(host)));
 
   const settingsPath = SYSTEM_MANAGED_SETTINGS_PATH.darwin;
   const settingsDir = managedSettingsDirOf(settingsPath);
@@ -517,7 +575,7 @@ export function assertAllowedPaths(options: InstallOptions, host: InstallHost, p
   const settingsPath = SYSTEM_MANAGED_SETTINGS_PATH.darwin;
   const exact =
     options.backend === 'user'
-      ? [LAUNCH_DAEMON_PATH, SUDOERS_PATH, settingsPath, managedSettingsDirOf(settingsPath)]
+      ? [LAUNCH_DAEMON_PATH, SUDOERS_PATH, settingsPath, managedSettingsDirOf(settingsPath), ...DENY_LISTS]
       : [
           join(host.homeDir, 'Library/LaunchAgents'),
           join(host.homeDir, 'Library/LaunchAgents', `${LAUNCH_LABEL}.plist`),
@@ -594,6 +652,10 @@ export async function runInstall(
         );
       }
     }
+  }
+  if (options.apply && options.backend === 'user') {
+    // After the lists are in place, so nothing can be added behind the look.
+    await assertNothingScheduled(host, options.prefix);
   }
   if (display.showNext) {
     out('Then, by hand:');

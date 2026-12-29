@@ -276,7 +276,7 @@ describe('the Cron’s scheduled starts', () => {
     } finally {
       await resumeAccounts();
     }
-    expect((await scheduleOf(slug)).last?.outcome).toBe('paused');
+    expect((await scheduleOf(slug)).last?.outcome).toBe('account-stopped');
     expect(await env.DB.prepare(`SELECT 1 FROM jobs WHERE project_slug = ?1`).bind(slug).first()).toBeNull();
   });
 

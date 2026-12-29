@@ -14,6 +14,7 @@ import type { RunnerKeyDeps } from '../config/runner-key';
 import type { Exec } from '../host/exec';
 import { fakeKeychain } from '../testing/fake-keychain';
 import type { InstallHost } from '../install/install';
+import type { SetupHost } from '../setup/self-check';
 import { RUNNER_VERSION } from '../version';
 import { EXIT_FAILED, EXIT_OK, EXIT_USAGE, runCli } from './cli';
 
@@ -303,6 +304,50 @@ describe('team-console-runner CLI', () => {
     expect(await exit).toBe(EXIT_USAGE);
     expect(err.join('\n')).toMatch(/--credential setup-token is not allowed with --backend container/);
     expect(requests).toEqual([]);
+  });
+
+  describe('repository accept (#1612)', () => {
+    it('writes the address for the project and says so', async () => {
+      const { exit } = run(enrolArgs, enrolled);
+      expect(await exit).toBe(EXIT_OK);
+      expect(await run(['repository', 'accept', 'app', 'acme/app']).exit).toBe(EXIT_OK);
+      const config = JSON.parse(await readFile(join(parent, 'home', 'config.json'), 'utf8')) as object;
+      expect(config).toMatchObject({ repositories: { app: 'https://github.com/acme/app.git' } });
+      expect(out.at(-1)).toBe('Jobs of app use acme/app from now on, and this computer accepts its owner.');
+    });
+
+    it('runs as _tcrunner when root calls it on a Mac', async () => {
+      const calls: (readonly string[])[] = [];
+      const setupHost = {
+        runAsRunner: async (args: readonly string[]) => {
+          calls.push(args);
+          return 0;
+        },
+      } as unknown as SetupHost;
+      const exit = await runCli(['repository', 'accept', 'app', 'acme/app'], {
+        env: {},
+        homeDir: parent,
+        host: { os: 'darwin', arch: 'arm64', hostname: 'mac' },
+        platform: 'darwin',
+        uid: 0,
+        setupHost,
+        fetch: fakeConsole(() => json(500, {})).fetch,
+        stdout: (line) => out.push(line),
+        stderr: (line) => err.push(line),
+      });
+      expect(exit).toBe(EXIT_OK);
+      expect(calls).toEqual([['repository', 'accept', 'app', 'acme/app']]);
+    });
+
+    it.each([
+      [['accept', 'app']],
+      [['forget', 'app', 'acme/app']],
+      [['accept', '../app', 'acme/app']],
+      [['accept', 'app', 'https://elsewhere.example/app']],
+      [['accept', 'app', 'acme/app.git']],
+    ])('refuses %j', async (args) => {
+      expect(await run(['repository', ...args]).exit).toBe(EXIT_USAGE);
+    });
   });
 
   describe('install', () => {

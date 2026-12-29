@@ -109,6 +109,31 @@
       <span tc-row-title>{{ 'shell.settings' | transloco }}</span>
     </tc-list-row>
   </tc-list>
+  <!-- #1559: apart from the rest and in the same quiet tone; the danger tone is the confirmation's.
+       Its place is kept from the start: a row that arrived later would lift the rows above from under a press. -->
+  <div class="shell__stop">
+    @if (stop(); as stop) {
+    <tc-list plain>
+      @if (stop.entry === 'stopped') {
+      <tc-list-row
+        link="/stop"
+        data-testid="sidebar-stop"
+        [current]="area() === 'stop'"
+        [label]="'stop.entry.stoppedAria' | transloco: { when: stop.when }"
+      >
+        <tc-icon tc-row-leading name="stop" />
+        <span tc-row-title>{{ 'stop.entry.stopped' | transloco }}</span>
+        <tc-chip tc-row-trailing tone="warning">{{ 'stop.entry.chip' | transloco }}</tc-chip>
+      </tc-list-row>
+      } @else {
+      <tc-list-row button data-testid="sidebar-stop" (click)="openStop()">
+        <tc-icon tc-row-leading name="stop" />
+        <span tc-row-title>{{ 'stop.entry.stop' | transloco }}</span>
+      </tc-list-row>
+      }
+    </tc-list>
+    }
+  </div>
 </nav>
 } @else {
 <header tc-top-bar sticky fold class="shell__bar">
@@ -209,7 +234,9 @@
       {{ 'ui.error.retry' | transloco }}
     </button>
   </tc-state-block>
-  } @else {
+  } @else { @if (stoppedWork(); as stopped) { @defer (on immediate) {
+  <tc-stopped-banner [stops]="stopped" [slug]="space()?.slug ?? null" />
+  } }
   <router-outlet />
   }
 </main>

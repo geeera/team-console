@@ -4,6 +4,7 @@ import {
   computed,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
   viewChild,
@@ -70,11 +71,20 @@ const QUEUED_KEY: Readonly<Record<RunNowWait, string>> = {
           data-testid="run-now-submit"
           [loading]="submitting()"
           [disabled]="submitting()"
+          [off]="offReason() !== null"
+          [attr.aria-disabled]="offReason() === null ? null : 'true'"
+          [attr.aria-describedby]="offReason() === null ? null : reasonId"
         >
           <tc-icon name="play" size="sm" />
           {{ 'jobs.runNow.submit' | transloco }}
         </button>
       </div>
+      @if (offReason(); as reason) {
+        <p class="run-now__reason" data-testid="run-now-reason" [id]="reasonId">
+          <tc-icon name="lock" size="sm" />
+          <span>{{ reason | transloco }}</span>
+        </p>
+      }
       <!-- One live region for both outcomes, so a screen reader hears the answer to the press either way. -->
       <p class="run-now__outcome" role="status" data-testid="run-now-outcome">
         @if (failure(); as failed) {
@@ -112,6 +122,15 @@ const QUEUED_KEY: Readonly<Record<RunNowWait, string>> = {
       flex: 1 1 var(--card-min-w);
     }
 
+    .run-now__reason {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-2);
+      margin: 0;
+      color: var(--text-2);
+      font-size: var(--fs-sm);
+    }
+
     .run-now__outcome {
       margin: 0;
       font-size: var(--fs-sm);
@@ -134,15 +153,20 @@ export class RunNow {
   readonly slug = input.required<string>();
   /** Nothing can take the job now (a runner offline or paused, or the team paused): the outcome says what it waits for. */
   readonly waiting = input<RunNowWait | null>(null);
+  /** The i18n key of why nothing may start now (#1559); the button then stays focusable and says it. */
+  readonly offReason = input<string | null>(null);
   /** The job the Worker queued. */
   readonly enqueued = output<JobDto>();
+  /** Refused because the account's work is stopped, which the caller did not know. */
+  readonly refusedByStop = output<void>();
 
   private readonly kindSelect = viewChild.required(Select);
   private readonly lang = toSignal(this.transloco.langChanges$, {
     initialValue: this.transloco.getActiveLang(),
   });
 
-  protected readonly titleId = `tc-run-now-${nextRunNowId++}`;
+  protected readonly titleId = `tc-run-now-${nextRunNowId}`;
+  protected readonly reasonId = `tc-run-now-reason-${nextRunNowId++}`;
   protected readonly kindOptions = computed(() => {
     this.lang();
     return RUN_NOW_KINDS.map((kind) => ({
@@ -152,7 +176,11 @@ export class RunNow {
   });
   protected readonly selected = signal<RunNowKind>(RUN_NOW_KINDS[0]);
   protected readonly submitting = signal(false);
-  protected readonly failure = signal<JobFailure | null>(null);
+  /** Cleared when the reason changes: the reason then says the same, and after a resume it is no longer true. */
+  protected readonly failure = linkedSignal<string | null, JobFailure | null>({
+    source: this.offReason,
+    computation: () => null,
+  });
   protected readonly queuedKind = signal<RunNowKind | null>(null);
   protected readonly queuedKey = computed(() => {
     const wait = this.waiting();
@@ -173,7 +201,7 @@ export class RunNow {
 
   protected async run(event: Event): Promise<void> {
     event.preventDefault();
-    if (this.submitting()) {
+    if (this.submitting() || this.offReason() !== null) {
       return;
     }
     const kind = this.selected();
@@ -187,6 +215,9 @@ export class RunNow {
         this.enqueued.emit(result.value);
       } else {
         this.failure.set(result.failure);
+        if (result.failure.kind === 'account-stopped') {
+          this.refusedByStop.emit();
+        }
       }
     } finally {
       this.submitting.set(false);

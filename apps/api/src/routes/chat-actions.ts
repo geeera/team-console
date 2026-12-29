@@ -7,12 +7,20 @@ import {
   OWNER_USER_ID,
   chatActionConfirmPathOf,
   chatActionTierOf,
+  chatCommandOf,
+  chatDecisionWordOf,
   checkChatActionInput,
   isChatConfirmBody,
+  isChatDecisionKeyOf,
+  isChatDecisionKind,
+  isChatRunKind,
   workWordOf,
+  type ChatActionChange,
   type ChatActionDto,
+  type ChatActionBinding,
   type ChatActionInput,
   type ChatActionListDto,
+  type ChatDecisionKind,
   type ChatSendInput,
 } from '@shared/contracts';
 import { newUlid, problem, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
@@ -22,6 +30,7 @@ import {
   JobsRepo,
   auditEventStatement,
   chatActionRefusalOf,
+  chatDecisionKeyOf,
   type ChatActionRecord,
   type ChatMessageRecord,
   type NewAuditEvent,
@@ -37,7 +46,6 @@ import {
   chatActionCap,
   chatActionConflict,
   chatActionConsoleOnly,
-  chatActionDtoOf,
   chatActionEffectOf,
   chatActionEnded,
   chatActionExpired,
@@ -53,13 +61,39 @@ import {
   targetItemOf,
   type ChatActionShape,
 } from '../chat/chat-actions';
+import {
+  chatActionDtosOf,
+  chatDecisionBindingOf,
+  chatDecisionConsoleOnly,
+  chatDecisionConsoleOnlyOf,
+  chatDecisionFactsOf,
+  chatDecisionInputOf,
+  chatDecisionReasonInvalid,
+  chatRejectReason,
+  isChatDecisionCurrent,
+  isTapOnly,
+  type ChatDecisionFacts,
+} from '../chat/chat-decisions';
 import { pushChatReply } from '../chat/chat-reply-push';
+import { projectOwnerRefusal } from '../projects/lookup';
+import {
+  chatCommandRefused,
+  chatRunRefusalOf,
+  chatRunStateOf,
+  isChatRunBindingCurrent,
+  runChatRunKind,
+  type ChatRunState,
+} from '../chat/chat-run-commands';
 import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
 import { jsonBody } from '../json-body';
+import { wakeAfter } from '@worker/orchestration';
 import { noticeDepsOf, type NoticePushOptions } from '../notices/notice-deps';
 import { bodySecretRefusal } from '../tracker/body-secret';
 import { keyPrefixOf, trackerProjectOf, trackerWriteRefusal } from '../tracker/context';
+import { writeWithItemEffect } from '../tracker/effect-batch';
+import { OWNER, judge, writeDecision, type Judged } from '../tracker/decision-judge';
+import { planItemUpdate } from '../tracker/item-change';
 import { SMALL_WRITE_MAX_BYTES, TEXT_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
 import { jobAuditOf } from './jobs';
 
@@ -83,17 +117,29 @@ async function actionProjectOf(c: Context): Promise<TrackerProject | Response> {
   return trackerWriteRefusal(c, project) ?? project;
 }
 
-const dtoOf = (project: TrackerProject, record: ChatActionRecord): ChatActionDto =>
-  chatActionDtoOf(record, keyPrefixOf(project), new Date());
+async function dtoOf(c: Context, project: TrackerProject, record: ChatActionRecord): Promise<ChatActionDto> {
+  const [dto] = await chatActionDtosOf(c.env.DB, [record], keyPrefixOf(project), new Date());
+  if (dto === undefined) {
+    throw new Error('a chat action has no DTO');
+  }
+  return dto;
+}
 
 const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/** The part of a binding the PM sends; `extras` and `plain` are the Worker's own (#1553 slice 4). */
+const sentBindingOf = (binding: ChatActionBinding): Readonly<Record<string, unknown>> => ({
+  ...binding,
+  extras: undefined,
+  plain: undefined,
+});
 
 /** Whether a stored row is the request again: same kind, target, binding, text, change and authorising message. */
 function isSameAction(record: ChatActionRecord, input: ChatActionInput): boolean {
   return (
     record.kind === input.kind &&
     sameJson(record.target, input.target) &&
-    sameJson(record.binding, input.binding) &&
+    sameJson(sentBindingOf(record.binding), input.binding) &&
     sameJson(record.text, input.text) &&
     sameJson(record.change, input.change)
   );
@@ -157,7 +203,7 @@ export function createChatActionRoutes(
       const now = new Date();
       c.header('Cache-Control', 'no-store');
       return c.json({
-        actions: records.map((record) => chatActionDtoOf(record, prefix, now)),
+        actions: await chatActionDtosOf(c.env.DB, records, prefix, now),
         latestChangeAt,
       } satisfies ChatActionListDto);
     })
@@ -236,7 +282,7 @@ async function propose(c: Context, github: ApiGitHub, pushOptions: NoticePushOpt
     return earlier.jobId === job.id &&
       earlier.authorisedByMessageId === input.authorisedBy &&
       isSameAction(earlier, input)
-      ? replayed(c, dtoOf(project, earlier))
+      ? replayed(c, await dtoOf(c, project, earlier))
       : problem(c, {
           type: 'chat-key-reused',
           title: 'Invalid request',
@@ -268,6 +314,31 @@ async function propose(c: Context, github: ApiGitHub, pushOptions: NoticePushOpt
   if (item !== null && item.version !== input.binding.version) {
     return (await racedReplay(c, project, input, job.id)) ?? chatActionStale(c);
   }
+  if (isChatRunKind(input.kind)) {
+    // Slice 3: a run or team card binds the team as the PM saw it, and one that could not run now is refused at once.
+    const state = await chatRunStateOf(c.env.DB, trackerProjectOfContext(c), now);
+    const refusal = chatRunRefusalOf(input.kind, trackerProjectOfContext(c), state);
+    // A start the console does not take from the chat is refused before anything else, so the PM relays exactly that.
+    if (refusal === 'start-off') {
+      return chatCommandRefused(c, refusal);
+    }
+    if (!isChatRunBindingCurrent(input.kind, input.binding, state)) {
+      return (await racedReplay(c, project, input, job.id)) ?? chatActionStale(c);
+    }
+    if (refusal !== null) {
+      return chatCommandRefused(c, refusal);
+    }
+  }
+  const decided = isChatDecisionKind(input.kind)
+    ? await decisionProposalOf(c, project, input, message, now)
+    : null;
+  if (decided instanceof Response) {
+    return decided;
+  }
+  if (decided === 'stale') {
+    return (await racedReplay(c, project, input, job.id)) ?? chatActionStale(c);
+  }
+  const binding = decided ?? input.binding;
   const isApproved = item !== null && item.approvedAt !== null;
   if (input.kind === 'item.edit' && isApproved && input.text !== null) {
     return problem(c, {
@@ -284,21 +355,29 @@ async function propose(c: Context, github: ApiGitHub, pushOptions: NoticePushOpt
       : null;
   const execute = matchedWord !== null;
   const open = await actions.findOpen(project.slug, input.kind, input.target);
-  if (!execute && open !== null && !isExpired(open, now) && isSameAction(open, input)) {
+  // An open decision card also keeps what the Worker bound and the message it cites (a reject's reason).
+  const isSameCard =
+    open !== null &&
+    isSameAction(open, input) &&
+    (decided === null || (sameJson(open.binding, binding) && open.authorisedByMessageId === message.id));
+  if (!execute && open !== null && !isExpired(open, now) && isSameCard) {
     // The same proposal again: the open card answers, nothing is written. A receipt is never swallowed by it.
-    return c.json(dtoOf(project, open), 200);
+    return c.json(await dtoOf(c, project, open), 200);
   }
   const at = now.toISOString();
-  const shape: ChatActionShape = { ...input, authorisedByMessageId: message.id };
-  const effect = await chatActionEffectOf(c, {
-    github,
-    project,
-    action: shape,
-    item,
-    actors: chatJobActorsOf(project.slug, job.id),
-    at,
-    execute,
-  });
+  // A run, team or decision kind is the owner's alone (tier `owner`): its proposal plans no effect.
+  const effect =
+    isChatRunKind(input.kind) || isChatDecisionKind(input.kind)
+      ? null
+      : await chatActionEffectOf(c, {
+          github,
+          project,
+          action: { ...input, kind: input.kind, authorisedByMessageId: message.id },
+          item,
+          actors: chatJobActorsOf(project.slug, job.id),
+          at,
+          execute,
+        });
   if (effect instanceof Response) {
     return effect;
   }
@@ -356,7 +435,7 @@ async function propose(c: Context, github: ApiGitHub, pushOptions: NoticePushOpt
         authorisedByMessageId: message.id,
         kind: input.kind,
         target: input.target,
-        binding: input.binding,
+        binding,
         change: input.change,
         text: input.text,
         matchedWord,
@@ -414,7 +493,79 @@ async function propose(c: Context, github: ApiGitHub, pushOptions: NoticePushOpt
       reply: input.reply,
     }),
   );
-  return c.json(dtoOf(project, stored), 201);
+  return c.json(await dtoOf(c, project, stored), 201);
+}
+
+/**
+ * What a decision proposal binds (#1553 slice 4), or why it is refused: judged now exactly as at the confirmation, so a
+ * card that could never decide is never shown. `stale` when the PM read the item before it moved.
+ */
+async function decisionProposalOf(
+  c: Context,
+  project: TrackerProject,
+  input: ChatActionInput,
+  message: ChatMessageRecord,
+  now: Date,
+): Promise<ChatActionBinding | 'stale' | Response> {
+  const { kind } = input;
+  if (!isChatDecisionKind(kind)) {
+    throw new Error('a decision proposal reached a kind that is not a decision');
+  }
+  const facts = await chatDecisionFactsOf(c.env.DB, project.slug, input.target.item ?? 0);
+  if (facts === null) {
+    return problem(c, { type: 'item-not-found', title: 'Item not found', status: 404 });
+  }
+  const binding = chatDecisionBindingOf(kind, facts);
+  // Before the binding: a PM that read an item it may not decide about is told so, whatever it sent.
+  const consoleOnly = chatDecisionConsoleOnlyOf(kind, facts);
+  if (consoleOnly !== null) {
+    return chatDecisionConsoleOnly(c, consoleOnly);
+  }
+  if (!sameJson(sentBindingOf(binding), input.binding)) {
+    return 'stale';
+  }
+  const judged = await judgedDecisionOf(c, project, kind, facts, input.change, message.body, now);
+  if (judged === 'scrubbed') {
+    return chatActionUnauthorised(c, 'not-found');
+  }
+  return judged instanceof Response ? judged : binding;
+}
+
+interface JudgedDecision {
+  readonly reason: string;
+  readonly judged: Judged;
+}
+
+/** The decision judged by the decisions route's own judge; a plain approve by the item's PATCH plan. */
+async function judgedDecisionOf(
+  c: Context,
+  project: TrackerProject,
+  kind: ChatDecisionKind,
+  facts: ChatDecisionFacts,
+  change: ChatActionChange,
+  messageBody: string,
+  now: Date,
+): Promise<JudgedDecision | 'scrubbed' | Response> {
+  const found =
+    kind === 'decision.reject'
+      ? chatRejectReason(messageBody, itemKeyOf(project, facts.item.number))
+      : ({ kind: 'reason', text: '' } as const);
+  if (found.kind === 'scrubbed') {
+    return 'scrubbed';
+  }
+  if (found.kind !== 'reason') {
+    return chatDecisionReasonInvalid(c, found.kind);
+  }
+  const at = now.toISOString();
+  if (chatDecisionBindingOf(kind, facts).plain === true) {
+    const outcome = planItemUpdate(facts.item, { status: 'approved' }, undefined, at);
+    if (outcome.kind !== 'change') {
+      throw new Error(`a plain approve planned ${outcome.kind}`);
+    }
+    return { reason: '', judged: { plan: outcome.plan, categories: [] } };
+  }
+  const judged = await judge(c, facts.item, chatDecisionInputOf(kind, facts, change, found.text), at);
+  return judged instanceof Response ? judged : { reason: found.text, judged };
 }
 
 /**
@@ -432,7 +583,7 @@ async function racedReplay(
     winner.jobId === jobId &&
     winner.authorisedByMessageId === input.authorisedBy &&
     isSameAction(winner, input)
-    ? replayed(c, dtoOf(project, winner))
+    ? replayed(c, await dtoOf(c, project, winner))
     : null;
 }
 
@@ -490,7 +641,11 @@ async function refusedProposal(
   return null;
 }
 
-export type ConfirmVia = 'word' | 'tap';
+/**
+ * How the owner confirmed (ADR 0011's audit `via`): `card` a confirming send naming the card (`confirms` and a
+ * confirmation word), `tap` the card's button. The owner's own command word is `word` (`chat-commands.ts`).
+ */
+export type ConfirmVia = 'card' | 'tap';
 
 interface Confirmation {
   readonly project: TrackerProject;
@@ -500,6 +655,8 @@ interface Confirmation {
   /** The confirming send, written in the same batch (`word` only). */
   readonly message: NewOwnerMessage | null;
   readonly messageAudit: NewAuditEvent | null;
+  /** The decision word of a send that confirms a decision card, for the audit row. */
+  readonly matchedWord?: string;
 }
 
 type ConfirmOutcome =
@@ -563,6 +720,13 @@ async function runConfirmation(
   if (chatActionConfirmPathOf(record.kind) === 'console' || record.jobId === null) {
     return { kind: 'refused', response: chatActionConsoleOnly(c) };
   }
+  if (isChatRunKind(record.kind)) {
+    return runRunConfirmation(c, github, confirmation, now);
+  }
+  const { kind } = record;
+  if (isChatDecisionKind(kind)) {
+    return runDecisionConfirmation(c, confirmation, kind, now);
+  }
   const item = await targetItemOf(c, project, record.target);
   if (item === 'missing' || (item !== null && item.version !== record.binding.version)) {
     return staleOutcome(c, project, record);
@@ -571,7 +735,7 @@ async function runConfirmation(
   const effect = await chatActionEffectOf(c, {
     github,
     project,
-    action: { ...record, kind: record.kind as ChatActionShape['kind'] },
+    action: { ...record, kind: kind as ChatActionShape['kind'] },
     item,
     actors: chatJobActorsOf(project.slug, record.jobId),
     at,
@@ -656,6 +820,252 @@ async function runConfirmation(
   return { kind: 'executed', record: stored };
 }
 
+/** The audit rows of a confirmation, ids and enums only, naming the authorising and the confirming message. */
+function confirmationAudits(
+  c: Context,
+  confirmation: Confirmation,
+  at: string,
+  item: number | null,
+): readonly NewAuditEvent[] {
+  const { project, record } = confirmation;
+  const details = {
+    ...auditDetailsOf(project.slug, {
+      id: record.id,
+      kind: record.kind,
+      authorisedBy: record.authorisedByMessageId,
+      jobId: record.jobId,
+      item,
+    }),
+    via: confirmation.via,
+    confirmedBy: confirmation.message?.id ?? null,
+    ...(confirmation.matchedWord === undefined ? {} : { matchedWord: confirmation.matchedWord }),
+  };
+  return [
+    jobAuditOf(c, project.accountId, at, 'chat.action-confirmed', record.id, details),
+    jobAuditOf(c, project.accountId, at, 'chat.action-executed', record.id, details),
+  ];
+}
+
+/**
+ * A run or team card confirmed (#1553 slice 3): the binding re-judged against the team as it is now (a different run
+ * or pause ends the card `stale`), then the buttons' code with the confirming message, the compare-and-set and the
+ * audit rows in its batch; the compare-and-set also requires this request's own effect, so the card runs once.
+ */
+async function runRunConfirmation(
+  c: Context,
+  github: ApiGitHub,
+  confirmation: Confirmation,
+  now: Date,
+): Promise<ConfirmOutcome> {
+  const { project, record } = confirmation;
+  const kind = record.kind;
+  if (!isChatRunKind(kind)) {
+    throw new Error('a run confirmation reached a kind that is not a run kind');
+  }
+  const row = trackerProjectOfContext(c);
+  // The buttons' own owner check (`projectOwnerRefusal`): an owner-grade write on the project.
+  const forbidden = projectOwnerRefusal(c, row);
+  if (forbidden !== null) {
+    return { kind: 'refused', response: forbidden };
+  }
+  // One read of the team per judgement: the run takes the state that was judged, so a resume lifts the bound pause.
+  const judged = async (): Promise<
+    { readonly outcome: ConfirmOutcome } | { readonly state: ChatRunState }
+  > => {
+    const state = await chatRunStateOf(c.env.DB, row, now);
+    const refusal = chatRunRefusalOf(kind, row, state);
+    if (refusal === 'start-off') {
+      return { outcome: { kind: 'refused', response: chatCommandRefused(c, refusal) } };
+    }
+    if (!isChatRunBindingCurrent(kind, record.binding, state)) {
+      return { outcome: await staleOutcome(c, project, record) };
+    }
+    return refusal === null
+      ? { state }
+      : { outcome: { kind: 'refused', response: chatCommandRefused(c, refusal) } };
+  };
+  const early = await judged();
+  if ('outcome' in early) {
+    return early.outcome;
+  }
+  const { state } = early;
+  const at = now.toISOString();
+  const actions = new ChatActionsRepo(c.env.DB);
+  const messages = new ChatMessagesRepo(c.env.DB);
+  const confirmingMessage = confirmation.message?.id ?? null;
+  const outcome = await runChatRunKind(c, github, row, kind, state, now, (proof, lifted) => ({
+    before: [
+      ...(confirmation.message === null ? [] : [messages.ownerStatement(confirmation.message)]),
+      ...(confirmation.messageAudit === null
+        ? []
+        : [auditEventStatement(c.env.DB, confirmation.messageAudit)]),
+    ],
+    after: [
+      actions.executeStatement({
+        id: record.id,
+        projectSlug: project.slug,
+        at,
+        expiredAtOrBefore: expiryCutoffOf(now),
+        confirmedByMessageId: confirmingMessage,
+        confirmedByUserId: confirmation.confirmedByUserId,
+        resultItemNumber: null,
+        itemVersion: null,
+        requireMessageId: confirmingMessage,
+        proof,
+        ...(lifted === undefined ? {} : { lifted }),
+      }),
+      ...confirmationAudits(c, confirmation, at, null).map((audit) => auditEventStatement(c.env.DB, audit)),
+    ],
+  }));
+  switch (outcome.kind) {
+    case 'refused':
+      return { kind: 'refused', response: chatCommandRefused(c, outcome.reason) };
+    case 'not-taken': {
+      const current = await actions.find(project.slug, record.id);
+      if (current?.state !== 'proposed') {
+        return { kind: 'lost' };
+      }
+      const again = await judged();
+      return 'outcome' in again ? again.outcome : { kind: 'refused', response: chatActionConflict(c) };
+    }
+    case 'done':
+      break;
+  }
+  const stored = await actions.find(project.slug, record.id);
+  if (stored === null) {
+    throw new Error('a chat action is missing right after its confirmation');
+  }
+  c.get('logger').info('chat action confirmed', {
+    slug: project.slug,
+    actionId: record.id,
+    kind: record.kind,
+    via: confirmation.via,
+  });
+  return { kind: 'executed', record: stored };
+}
+
+/**
+ * A decision card confirmed (#1553 slice 4): only for an owner of the project's account, everything judged again on the
+ * item as it is now, then one batch with the confirming message, the decision (its ask, effect and log entry), the
+ * compare-and-set and the audit rows. The item moving at any point ends the card `stale` with nothing decided.
+ */
+async function runDecisionConfirmation(
+  c: Context,
+  confirmation: Confirmation,
+  kind: ChatDecisionKind,
+  now: Date,
+): Promise<ConfirmOutcome> {
+  const { project, record } = confirmation;
+  const refused = (response: Response): ConfirmOutcome => ({ kind: 'refused', response });
+  const forbidden = projectOwnerRefusal(c, trackerProjectOfContext(c));
+  if (forbidden !== null) {
+    return refused(forbidden);
+  }
+  if (policyActorOfContext(c).kind !== 'owner') {
+    return refused(
+      problem(c, {
+        type: 'owner-only',
+        title: 'Forbidden',
+        status: 403,
+        detail: 'A decision is the owner’s to confirm',
+      }),
+    );
+  }
+  const [facts, message] = await Promise.all([
+    chatDecisionFactsOf(c.env.DB, project.slug, record.target.item ?? 0),
+    new ChatMessagesRepo(c.env.DB).find(project.slug, record.authorisedByMessageId),
+  ]);
+  if (facts === null || message === null || !isChatDecisionCurrent(kind, record.binding, facts)) {
+    return staleOutcome(c, project, record);
+  }
+  const consoleOnly = chatDecisionConsoleOnlyOf(kind, facts);
+  if (consoleOnly !== null) {
+    return refused(chatDecisionConsoleOnly(c, consoleOnly));
+  }
+  const decision = await judgedDecisionOf(c, project, kind, facts, record.change, message.body, now);
+  if (decision === 'scrubbed') {
+    // The reason the card shows is gone; the owner states it again.
+    return staleOutcome(c, project, record);
+  }
+  if (decision instanceof Response) {
+    return refused(decision);
+  }
+  const { judged } = decision;
+  const at = now.toISOString();
+  const actions = new ChatActionsRepo(c.env.DB);
+  const messages = new ChatMessagesRepo(c.env.DB);
+  const confirmingMessage = confirmation.message?.id ?? null;
+  const before = [
+    ...(confirmation.message === null ? [] : [messages.ownerStatement(confirmation.message)]),
+    ...(confirmation.messageAudit === null ? [] : [auditEventStatement(c.env.DB, confirmation.messageAudit)]),
+  ];
+  const after = [
+    actions.executeStatement({
+      id: record.id,
+      projectSlug: project.slug,
+      at,
+      expiredAtOrBefore: expiryCutoffOf(now),
+      confirmedByMessageId: confirmingMessage,
+      confirmedByUserId: confirmation.confirmedByUserId,
+      resultItemNumber: null,
+      // Judged after the effect, whose own UPDATE runs first in the batch and moves the version by one.
+      itemVersion: {
+        projectSlug: project.slug,
+        number: facts.item.number,
+        version: facts.item.version + (judged.plan === null ? 0 : 1),
+      },
+      requireMessageId: confirmingMessage,
+      decision: { itemId: facts.item.id, extras: facts.extrasText },
+    }),
+    ...confirmationAudits(c, confirmation, at, facts.item.number).map((audit) =>
+      auditEventStatement(c.env.DB, audit),
+    ),
+  ];
+  let isWritten: boolean;
+  try {
+    isWritten =
+      record.binding.plain === true
+        ? await writeWithItemEffect(c.env.DB, facts.item, judged.plan, OWNER, at, [...before, ...after])
+        : (await writeDecision(c, {
+            project,
+            item: facts.item,
+            input: chatDecisionInputOf(kind, facts, record.change, decision.reason),
+            judged,
+            newestDecisionId: facts.newestDecisionId,
+            idempotencyKey: chatDecisionKeyOf(record.id),
+            at,
+            before,
+            after,
+          })) === 'written';
+  } catch (error: unknown) {
+    const guard = chatActionRefusalOf(error);
+    if (guard !== 'state' && guard !== 'replaced') {
+      throw error;
+    }
+    isWritten = false;
+  }
+  if (!isWritten) {
+    const isReplay =
+      confirmation.message !== null &&
+      (await messages.findByClientKey(project.slug, confirmation.message.clientKey)) !== null;
+    // Nothing was written. A card another request ran or dismissed answers as it is; otherwise the item moved.
+    return isReplay ? { kind: 'lost' } : staleOutcome(c, project, record);
+  }
+  const stored = await actions.find(project.slug, record.id);
+  if (stored === null) {
+    throw new Error('a chat action is missing right after its confirmation');
+  }
+  c.get('logger').info('chat action confirmed', {
+    slug: project.slug,
+    actionId: record.id,
+    kind,
+    via: confirmation.via,
+  });
+  // As after the console's own decision (#1035): it releases a run waiting for the owner, and never fails this write.
+  await wakeAfter(c.env.DB, c.get('logger'), project.slug, 'answer', new Date());
+  return { kind: 'executed', record: stored };
+}
+
 /** The answer for an action that is not open any more: expired, or ended in the state it holds. */
 const notOpenAnswer = (c: Context, record: ChatActionRecord): Response =>
   isExpired(record, new Date()) ? chatActionExpired(c) : chatActionEnded(c, record.state);
@@ -674,7 +1084,7 @@ async function confirmByTap(c: Context, github: ApiGitHub): Promise<Response> {
     return chatActionNotFound(c);
   }
   if (isTapConfirmed(record)) {
-    return replayed(c, dtoOf(project, record));
+    return replayed(c, await dtoOf(c, project, record));
   }
   const outcome = await runConfirmation(c, github, {
     project,
@@ -686,14 +1096,14 @@ async function confirmByTap(c: Context, github: ApiGitHub): Promise<Response> {
   });
   switch (outcome.kind) {
     case 'executed':
-      return c.json(dtoOf(project, outcome.record), 200);
+      return c.json(await dtoOf(c, project, outcome.record), 200);
     case 'refused':
       return outcome.response;
     case 'lost': {
       // Another tap ran it first: that tap's effect is the one, and this one answers it.
       const now = await actions.find(project.slug, record.id);
       if (now !== null && isTapConfirmed(now)) {
-        return replayed(c, dtoOf(project, now));
+        return replayed(c, await dtoOf(c, project, now));
       }
       return now === null ? chatActionNotFound(c) : notOpenAnswer(c, now);
     }
@@ -711,7 +1121,7 @@ async function dismiss(c: Context): Promise<Response> {
     return chatActionNotFound(c);
   }
   if (record.state === 'dismissed') {
-    return replayed(c, dtoOf(project, record));
+    return replayed(c, await dtoOf(c, project, record));
   }
   if (record.state !== 'proposed' || isExpired(record, new Date())) {
     return notOpenAnswer(c, record);
@@ -734,7 +1144,7 @@ async function dismiss(c: Context): Promise<Response> {
   if (now === null) {
     return chatActionNotFound(c);
   }
-  return now.state === 'dismissed' ? c.json(dtoOf(project, now), 200) : notOpenAnswer(c, now);
+  return now.state === 'dismissed' ? c.json(await dtoOf(c, project, now), 200) : notOpenAnswer(c, now);
 }
 
 /** What a confirming send answers: the stored message and the action it ran. */
@@ -767,13 +1177,22 @@ export async function confirmBySend(
   if (record === null) {
     return refused(chatActionNotFound(c));
   }
-  if (!isChatConfirmBody(input.body)) {
+  const { kind } = record;
+  const decisionWord = isChatDecisionKind(kind) ? chatDecisionWordOf(input.body) : null;
+  if (isChatDecisionKind(kind)) {
+    const refusal = await decisionWordRefusal(c, project, record, kind, input.body);
+    if (refusal !== null) {
+      return refused(refusal);
+    }
+    // A run or team card is also confirmed by its own command word («пауза» naming a pause card), never another kind's.
+  } else if (!isChatConfirmBody(input.body) && chatCommandOf(input.body)?.kind !== kind) {
     return refused(
       problem(c, {
         type: 'chat-confirm-word',
         title: 'Invalid request',
         status: 422,
-        detail: 'A confirmation is the confirmation word alone; send other text without the card',
+        detail:
+          'A confirmation is the confirmation word, or the card’s own command word, alone; send other text without the card',
       }),
     );
   }
@@ -783,10 +1202,11 @@ export async function confirmBySend(
   const outcome = await runConfirmation(c, github, {
     project,
     record,
-    via: 'word',
+    via: 'card',
     confirmedByUserId: confirmerOf(c),
     message,
     messageAudit,
+    ...(decisionWord === null ? {} : { matchedWord: decisionWord.word }),
   });
   switch (outcome.kind) {
     case 'executed': {
@@ -794,7 +1214,7 @@ export async function confirmBySend(
       if (stored === null) {
         throw new Error('a confirming message is missing right after its write');
       }
-      return { kind: 'executed', message: stored, action: dtoOf(project, outcome.record) };
+      return { kind: 'executed', message: stored, action: await dtoOf(c, project, outcome.record) };
     }
     case 'refused':
       return outcome;
@@ -808,6 +1228,48 @@ export async function confirmBySend(
   }
 }
 
+/**
+ * Why a send does not confirm a decision card, or `null` (#1553 slice 4). The body is the card's own word alone, with the
+ * item's key after it when another decision card is open; a card with options, or about an item the owner did not write
+ * themself, takes a tap only. A wrong word never decides, so «да» or «готово» on an approve is refused, not guessed.
+ */
+async function decisionWordRefusal(
+  c: Context,
+  project: TrackerProject,
+  record: ChatActionRecord,
+  kind: ChatDecisionKind,
+  body: string,
+): Promise<Response | null> {
+  const refusal = (confirm: 'word' | 'key' | 'tap', detail: string): Response =>
+    problem(c, {
+      type: 'chat-confirm-word',
+      title: 'Invalid request',
+      status: 422,
+      detail,
+      extensions: { confirm },
+    });
+  const word = chatDecisionWordOf(body);
+  if (word?.kind !== kind) {
+    return refusal('word', 'A decision is confirmed by its own word alone, or by the card’s button');
+  }
+  if (word.key !== null && !isChatDecisionKeyOf(word.key, itemKeyOf(project, record.target.item ?? 0))) {
+    return refusal('key', 'The key after the word names another item than the card');
+  }
+  if (record.state !== 'proposed') {
+    return null;
+  }
+  const now = new Date();
+  const open = await new ChatActionsRepo(c.env.DB).openDecisionCount(project.slug, expiryCutoffOf(now));
+  if (word.key === null && open > 1) {
+    return refusal('key', 'Several decisions are open; add the item’s key after the word');
+  }
+  const facts = await chatDecisionFactsOf(c.env.DB, project.slug, record.target.item ?? 0);
+  // A card whose item moved is judged, and ended, by the confirmation itself.
+  return facts !== null && isChatDecisionCurrent(kind, record.binding, facts) && isTapOnly(kind, facts)
+    ? refusal('tap', 'This decision is confirmed by the card’s button only')
+    : null;
+}
+
 /** The action a stored send confirmed, for its replay. */
 export async function confirmedActionOf(c: Context, messageId: string): Promise<ChatActionDto | null> {
   const project = await trackerProjectOf(c);
@@ -815,7 +1277,7 @@ export async function confirmedActionOf(c: Context, messageId: string): Promise<
     return null;
   }
   const record = await new ChatActionsRepo(c.env.DB).findConfirmedBy(project.slug, messageId);
-  return record === null ? null : dtoOf(project, record);
+  return record === null ? null : await dtoOf(c, project, record);
 }
 
 /** The cards one page of the thread carries, by message id. */
@@ -827,5 +1289,6 @@ export async function cardsOf(
 ): Promise<ReadonlyMap<string, ChatActionDto>> {
   const now = new Date();
   const records = await new ChatActionsRepo(db).carriedBy(slug, messageIds);
-  return new Map(records.map((record) => [record.messageId, chatActionDtoOf(record, keyPrefix, now)]));
+  const dtos = await chatActionDtosOf(db, records, keyPrefix, now);
+  return new Map(dtos.map((dto) => [dto.messageId, dto]));
 }

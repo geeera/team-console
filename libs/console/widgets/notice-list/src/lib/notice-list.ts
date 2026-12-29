@@ -4,11 +4,13 @@ import { RouterLink } from '@angular/router';
 import { NoticeCard, noticeGroupsOf, NoticesStore } from '@console/entities/notice';
 import { ProjectsStore } from '@console/entities/project';
 import { TranslocoPipe, TranslocoPluralPipe } from '@console/shared/i18n';
-import { Banner, Button, Icon, StateBlock } from '@console/shared/ui';
-import { noticeProjectSlugsOf, type AccountNoticeDto } from '@shared/contracts';
+import { Banner, Button, CopyCode, Icon, StateBlock } from '@console/shared/ui';
+import { acceptRepositoryCommandOf, noticeProjectSlugsOf, type AccountNoticeDto } from '@shared/contracts';
 
 /** Where a notice sends the owner to check who serves the project (UX note "Secondary link"). */
 export const NOTICE_RUNNERS_URL = '/settings/runners';
+/** Where a notice of a stop or a resume leads (#1559). */
+export const NOTICE_STOP_URL = '/stop';
 
 /**
  * The owner's notices (#793 slice 5, UX note "States"): loading, the inbox (unread first, a burst under one heading),
@@ -21,6 +23,7 @@ export const NOTICE_RUNNERS_URL = '/settings/runners';
   imports: [
     Banner,
     Button,
+    CopyCode,
     Icon,
     NgTemplateOutlet,
     NoticeCard,
@@ -140,10 +143,40 @@ export const NOTICE_RUNNERS_URL = '/settings/runners';
 
     <ng-template #row let-notice>
       <tc-notice-card [notice]="notice" [projectNames]="projectNamesOf(notice)">
+        @if (acceptCommandsOf(notice); as commands) {
+          <dl tc-notice-commands class="notice-list__commands" data-testid="notice-accept-commands">
+            @for (command of commands; track command.os) {
+              <div>
+                <dt>{{ 'notices.repositoryRefused.command' | transloco: { os: command.os } }}</dt>
+                <dd>
+                  <tc-copy-code
+                    [code]="command.code"
+                    [ariaLabel]="'notices.repositoryRefused.copyAria' | transloco: { os: command.os }"
+                    [copyLabel]="'runners.enrol.copy' | transloco"
+                    [copiedLabel]="'runners.enrol.copied' | transloco"
+                    [failedNote]="'runners.enrol.copyFailed' | transloco"
+                  />
+                </dd>
+              </div>
+            }
+          </dl>
+        }
         <span tc-notice-actions class="notice-list__row-actions">
-          <a tc-button size="sm" [routerLink]="runnersUrl" (click)="open(notice)">
-            {{ 'notices.openRunners' | transloco }}
-          </a>
+          @if (notice.kind === 'account.stop') {
+            <a
+              tc-button
+              size="sm"
+              data-testid="notice-open-stop"
+              [routerLink]="stopUrl"
+              (click)="open(notice)"
+            >
+              {{ 'notices.openStop' | transloco }}
+            </a>
+          } @else {
+            <a tc-button size="sm" [routerLink]="runnersUrl" (click)="open(notice)">
+              {{ 'notices.openRunners' | transloco }}
+            </a>
+          }
           @if (notice.readAt === null) {
             <button
               tc-button
@@ -201,6 +234,22 @@ export const NOTICE_RUNNERS_URL = '/settings/runners';
       gap: var(--space-2);
     }
 
+    .notice-list__commands {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+      margin: 0;
+    }
+
+    .notice-list__commands dt {
+      font-size: var(--fs-sm);
+      color: var(--text-2);
+    }
+
+    .notice-list__commands dd {
+      margin: 0;
+    }
+
     .notice-list__failure {
       margin: 0;
       color: var(--danger-text);
@@ -213,6 +262,7 @@ export class NoticeList {
   private readonly projects = inject(ProjectsStore);
 
   protected readonly runnersUrl = NOTICE_RUNNERS_URL;
+  protected readonly stopUrl = NOTICE_STOP_URL;
   protected readonly groups = computed(() => noticeGroupsOf(this.store.notices()));
 
   /** The console's name for each project the notice names, or its slug (archived, or not in this console's list). */
@@ -220,6 +270,28 @@ export class NoticeList {
     return noticeProjectSlugsOf(notice.payload).map(
       (slug) => this.projects.bySlug(slug)?.displayName ?? slug,
     );
+  }
+
+  /**
+   * What the computer's admin runs to accept the repository the project has now (#1612), per system since a notice names
+   * no runner; `null` for another kind and for a project this console does not list.
+   */
+  protected acceptCommandsOf(
+    notice: AccountNoticeDto,
+  ): readonly { readonly os: string; readonly code: string }[] | null {
+    const [slug] = noticeProjectSlugsOf(notice.payload);
+    const project = slug === undefined ? undefined : this.projects.bySlug(slug);
+    if (notice.kind !== 'runner.repository_refused' || project === undefined || project === null) {
+      return null;
+    }
+    const mac = acceptRepositoryCommandOf('mac', project.slug, project.repo);
+    const linux = acceptRepositoryCommandOf('linux', project.slug, project.repo);
+    return mac === null || linux === null
+      ? null
+      : [
+          { os: 'macOS', code: mac },
+          { os: 'Linux', code: linux },
+        ];
   }
 
   protected retry(): void {

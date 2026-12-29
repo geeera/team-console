@@ -4,8 +4,11 @@ import { IDLE_POLL_MS, LIVE_POLL_MS, pollWhileVisible } from '@console/shared/ut
 import {
   CHAT_ACTIONS_PAGE_MAX,
   CHAT_PAGE_DEFAULT,
+  isChatRunKind,
   type ChatActionDto,
   type ChatActionViewState,
+  type ChatCommandRefusal,
+  type ChatCommandRefusedDto,
   type ChatMessageDto,
   type ChatSendDto,
   type ChatStatusDto,
@@ -47,6 +50,21 @@ export interface PendingSend {
 }
 
 const LIVE_WAKES = new Set<ChatStatusDto['wake']>(['queued', 'running']);
+
+/** Refusals that mean the team state on screen is old: the Worker saw another pause than the owner did. */
+const STALE_TEAM_REFUSALS: ReadonlySet<ChatCommandRefusal> = new Set([
+  'team-already-paused',
+  'team-not-paused',
+  'pause-changed',
+]);
+
+/** The run and team cards among `actions` that ran. */
+function ranRunActionsOf(actions: readonly (ChatActionDto | undefined)[]): ChatActionDto[] {
+  return actions.filter(
+    (action): action is ChatActionDto =>
+      action !== undefined && action.state === 'executed' && isChatRunKind(action.kind),
+  );
+}
 
 /** A tap on a card on its way: which answer the owner gave. */
 export type ChatActionTap = 'confirm' | 'dismiss';
@@ -91,9 +109,22 @@ export class ChatStore {
   /** The PM's turn as last read; `null` until the first status answered. */
   readonly wake = signal<ChatStatusDto | null>(null);
   readonly wakeFailure = signal<ChatFailure | null>(null);
+  /**
+   * Where `wakeFailure` came from (#1644): `status` — a status read that did not answer, which says nothing about the
+   * PM's turn; `wake` — the wake itself (Retry, or the wake of a stale status) was refused. `null` with no failure.
+   */
+  readonly wakeFailureFrom = signal<'status' | 'wake' | null>(null);
   readonly isWaking = signal(false);
   /** A send the Worker refused with 403: a member reads the chat and never writes it, so the composer goes. */
   readonly writeRefused = signal(false);
+  /**
+   * Moves once each time this screen learns of a start, stop, pause or resume that ran — by a word, a tap, a confirming
+   * send, or a poll that brought one from another tab — or of a refusal that shows the team state on screen is old. The
+   * host refreshes what else shows the team's state. History read on opening or by `older()` never moves it.
+   */
+  readonly teamChanged = signal(0);
+  /** The run and team cards known to have run, so each moves `teamChanged` once. */
+  private ranRunActions = new Set<string>();
   private readonly pendingByKey = signal<ReadonlyMap<string, PendingSend>>(new Map());
   /**
    * Confirmations that left the pending list refused rather than stored, by client key: a send that vanishes from
@@ -107,6 +138,11 @@ export class ChatStore {
   /** The newest card change read through `…/chat/actions`; with the cards held, where the next read starts. */
   private actionCursor: string | null = null;
   private readonly tapsById = signal<ReadonlyMap<string, ChatActionTap>>(new Map());
+  /**
+   * The owner's command words the Worker stored but ran nothing for (#1553 slice 3), by message id, with why. The
+   * Worker keeps no record of a refusal, so the line under the message lasts as long as this screen holds the thread.
+   */
+  private readonly commandRefusals = signal<ReadonlyMap<string, ChatCommandRefusedDto>>(new Map());
   private readonly tapFailuresById = signal<ReadonlyMap<string, ChatFailure>>(new Map());
 
   readonly hasOlder = computed(() => this.nextCursor() !== null);
@@ -182,6 +218,10 @@ export class ChatStore {
       this.olderStatus.set('error');
       return;
     }
+    this.noteRanActions(
+      read.value.messages.map((message) => message.action),
+      false,
+    );
     this.messages.update((held) => merged(held, read.value.messages));
     this.nextCursor.set(read.value.nextCursor);
     this.olderStatus.set('idle');
@@ -200,9 +240,11 @@ export class ChatStore {
     }
     if (!read.ok) {
       this.wakeFailure.set(read.failure);
+      this.wakeFailureFrom.set('status');
       return;
     }
     this.wakeFailure.set(null);
+    this.wakeFailureFrom.set(null);
     this.wake.set(read.value);
     await this.firstLoad;
     if (ticket !== this.ticket) {
@@ -256,6 +298,14 @@ export class ChatStore {
       return result;
     }
     this.dropPending(clientKey);
+    const refused = result.value.commandRefused;
+    if (refused !== undefined) {
+      this.commandRefusals.update((held) => new Map(held).set(result.value.message.id, refused));
+      if (STALE_TEAM_REFUSALS.has(refused.reason)) {
+        this.teamChanged.update((n) => n + 1);
+      }
+    }
+    this.noteRanActions([result.value.action], true);
     this.messages.update((held) => {
       const next = merged(held, [result.value.message]);
       return result.value.action === undefined ? next : withChatActions(next, [result.value.action]);
@@ -265,6 +315,11 @@ export class ChatStore {
       this.status.set('ready');
     }
     return result;
+  }
+
+  /** Why the owner's command word in `messageId` ran nothing, while this screen holds the thread. */
+  commandRefusalOf(messageId: string): ChatCommandRefusedDto | null {
+    return this.commandRefusals().get(messageId) ?? null;
   }
 
   /**
@@ -306,6 +361,7 @@ export class ChatStore {
     }
     this.tapsById.update((held) => without(held, id));
     if (result.ok) {
+      this.noteRanActions([result.value], true);
       this.messages.update((held) => withChatActions(held, [result.value]));
       return result;
     }
@@ -330,8 +386,10 @@ export class ChatStore {
       if (read.ok) {
         this.wake.set(read.value);
         this.wakeFailure.set(null);
+        this.wakeFailureFrom.set(null);
       } else {
         this.wakeFailure.set(read.failure);
+        this.wakeFailureFrom.set('wake');
       }
     } finally {
       if (ticket === this.ticket) {
@@ -351,16 +409,20 @@ export class ChatStore {
     this.olderStatus.set('idle');
     this.wake.set(null);
     this.wakeFailure.set(null);
+    this.wakeFailureFrom.set(null);
     this.isWaking.set(false);
     this.writeRefused.set(false);
     this.pendingByKey.set(new Map());
     this.expiredIds.set(new Set());
     this.actionCursor = null;
     this.tapsById.set(new Map());
+    this.commandRefusals.set(new Map());
     this.tapFailuresById.set(new Map());
+    this.ranRunActions = new Set();
   }
 
-  private async loadFirst(ticket: number): Promise<void> {
+  /** The newest page; `isNews` when it is read because the thread moved (an empty thread's tail), not on opening. */
+  private async loadFirst(ticket: number, isNews = false): Promise<void> {
     const slug = this.slug();
     if (slug === null) {
       return;
@@ -376,6 +438,10 @@ export class ChatStore {
       }
       return;
     }
+    this.noteRanActions(
+      read.value.messages.map((message) => message.action),
+      isNews,
+    );
     this.messages.update((held) => merged(held, read.value.messages));
     this.nextCursor.set(read.value.nextCursor);
     this.failure.set(null);
@@ -396,13 +462,17 @@ export class ChatStore {
     for (;;) {
       const newest = this.messages().at(-1);
       if (newest === undefined) {
-        await this.loadFirst(ticket);
+        await this.loadFirst(ticket, true);
         return;
       }
       const read = await this.api.page(slug, { after: newest.id });
       if (ticket !== this.ticket || !read.ok) {
         return;
       }
+      this.noteRanActions(
+        read.value.messages.map((message) => message.action),
+        true,
+      );
       this.messages.update((held) => merged(held, read.value.messages));
       if (read.value.messages.length < CHAT_PAGE_DEFAULT) {
         return;
@@ -455,6 +525,7 @@ export class ChatStore {
         return;
       }
       const { actions } = read.value;
+      this.noteRanActions(actions, true);
       this.messages.update((messages) => withChatActions(messages, actions));
       const last = actions.at(-1);
       this.actionCursor = last?.changedAt ?? since;
@@ -477,6 +548,20 @@ export class ChatStore {
       this.expiredIds.update((held) => new Set(held).add(id));
     } else if (closesChatCard(failure)) {
       await this.syncActions(slug, ticket, null, true);
+    }
+  }
+
+  /** Records the run and team cards that ran; with `isNews`, moves `teamChanged` once for any not known before. */
+  private noteRanActions(actions: readonly (ChatActionDto | undefined)[], isNews: boolean): void {
+    let isNew = false;
+    for (const action of ranRunActionsOf(actions)) {
+      if (!this.ranRunActions.has(action.id)) {
+        this.ranRunActions.add(action.id);
+        isNew = true;
+      }
+    }
+    if (isNew && isNews) {
+      this.teamChanged.update((n) => n + 1);
     }
   }
 

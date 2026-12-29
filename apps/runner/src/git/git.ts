@@ -83,31 +83,61 @@ export function withReadToken(
   if (!/^https?:\/\//.test(upstream)) {
     return { ...env };
   }
-  const { origin } = new URL(upstream);
+  return withGitConfig(env, [tokenHeaderFor(upstream, token)]);
+}
+
+export type GitConfigPair = readonly [key: string, value: string];
+
+/** Git config passed through the env, so a value is never in argv (`ps`) and never written to a file. */
+export function withGitConfig(
+  env: Readonly<Record<string, string>>,
+  pairs: readonly GitConfigPair[],
+): Record<string, string> {
+  const config: Record<string, string> = { GIT_CONFIG_COUNT: String(pairs.length) };
+  pairs.forEach(([key, value], index) => {
+    config[`GIT_CONFIG_KEY_${String(index)}`] = key;
+    config[`GIT_CONFIG_VALUE_${String(index)}`] = value;
+  });
+  return { ...env, ...config };
+}
+
+/** The header git sends `token` in, to the origin of `url` only. */
+export function tokenHeaderFor(url: string, token: string): GitConfigPair {
   const basic = Buffer.from(`x-access-token:${token}`).toString('base64');
-  return {
-    ...env,
-    GIT_CONFIG_COUNT: '1',
-    GIT_CONFIG_KEY_0: `http.${origin}/.extraheader`,
-    GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${basic}`,
-  };
+  return [`http.${new URL(url).origin}/.extraheader`, `AUTHORIZATION: basic ${basic}`];
 }
 
 export type GitRunner = (args: readonly string[], env: Readonly<Record<string, string>>) => Promise<string>;
 
+export interface GitRunOptions {
+  /** An open file git reads as its stdin; absent is no stdin. */
+  readonly stdin?: number | undefined;
+  /** Ends git when aborted: the run then fails like any other. */
+  readonly signal?: AbortSignal | undefined;
+  readonly timeoutMs?: number | undefined;
+}
+
 export async function runGit(
   args: readonly string[],
   env: Readonly<Record<string, string>>,
+  { stdin, signal, timeoutMs = GIT_TIMEOUT_MS }: GitRunOptions = {},
 ): Promise<string> {
   const subcommand = args.find((arg) => !arg.startsWith('-') && !arg.startsWith('/')) ?? 'git';
+  if (signal?.aborted === true) {
+    throw new GitError(subcommand, null);
+  }
   const child = spawn('git', [...args], {
     env,
-    stdio: ['ignore', 'pipe', 'ignore'],
-    timeout: GIT_TIMEOUT_MS,
+    stdio: [stdin ?? 'ignore', 'pipe', 'ignore'],
+    timeout: timeoutMs,
   });
+  const stop = (): void => {
+    child.kill();
+  };
+  signal?.addEventListener('abort', stop, { once: true });
   const chunks: Buffer[] = [];
   let size = 0;
-  child.stdout.on('data', (chunk: Buffer) => {
+  child.stdout?.on('data', (chunk: Buffer) => {
     size += chunk.length;
     if (size <= GIT_OUTPUT_MAX_BYTES) {
       chunks.push(chunk);
@@ -116,7 +146,7 @@ export async function runGit(
   const exitCode = await new Promise<number | null>((resolve, reject) => {
     child.once('error', reject);
     child.once('close', (code) => resolve(code));
-  });
+  }).finally(() => signal?.removeEventListener('abort', stop));
   if (exitCode !== 0 || size > GIT_OUTPUT_MAX_BYTES) {
     throw new GitError(subcommand, exitCode);
   }

@@ -71,6 +71,32 @@
   }
 </tc-list>
 
+@if (data.stop(); as stop) {
+<!-- #1559: apart from the rest and in the same quiet tone; the danger tone is the confirmation's. -->
+<div class="sheet__stop">
+  <tc-list plain>
+    @if (stop.entry === 'stopped') {
+    <tc-list-row
+      link="/stop"
+      data-testid="sheet-stop"
+      [current]="data.area() === 'stop'"
+      [label]="'stop.entry.stoppedAria' | transloco: { when: stop.when }"
+      (click)="pick($event)"
+    >
+      <tc-icon tc-row-leading name="stop" />
+      <span tc-row-title>{{ 'stop.entry.stopped' | transloco }}</span>
+      <tc-chip tc-row-trailing tone="warning">{{ 'stop.entry.chip' | transloco }}</tc-chip>
+    </tc-list-row>
+    } @else {
+    <tc-list-row button data-testid="sheet-stop" (click)="openStop()">
+      <tc-icon tc-row-leading name="stop" />
+      <span tc-row-title>{{ 'stop.entry.stop' | transloco }}</span>
+    </tc-list-row>
+    }
+  </tc-list>
+</div>
+}
+
 <div class="sheet__projects">
   @switch (projects.status()) { @case ('ready') { @if (projects.hasProjects()) {
   <tc-project-switcher (switched)="close()" />

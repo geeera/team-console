@@ -14,6 +14,7 @@ import type { RunnerConfig } from '../config/config';
 import { accessSourcesOf } from '../env/credential';
 import { JobRegistry } from '../proxy/job-registry';
 import { DECLARED_CHECKS, runCheck, type CheckConsole, type CheckRunDeps } from './run-check';
+import { sweepPushLeftovers } from './job-pusher';
 import { runJob, type JobConsole, type JobReport, type JobRunDeps } from './run-job';
 import { scopeOfClaim, scopeOfConfig, scopeOfSelf, type RunnerScope } from './runner-scope';
 
@@ -51,10 +52,16 @@ export interface LoopDeps {
   readonly beforeClaim?: () => Promise<boolean>;
   /** The role keys of `review` jobs (#1104); the CLI opens them on the home's key store. */
   readonly reviewSigning?: JobRunDeps['reviewSigning'];
+  /** The runner's push for `task` jobs (#1371); without it `/ops/push` answers 501. */
+  readonly pushing?: JobRunDeps['pushing'];
   /** A runner check's clock and time limit; specs only. */
   readonly checkTiming?: Pick<CheckRunDeps, 'clock' | 'armTimeout'>;
   /** What a job's launch is judged against (#1567); the runner's own when absent. */
   readonly launchControls?: JobRunDeps['launchControls'];
+  /** Read before each job (#1612): `repository accept` works while the service runs. */
+  readonly readRepositories?: JobRunDeps['readRepositories'];
+  /** GitHub's word on a repository the console names (#1612); the live lookup when absent. */
+  readonly repositoryLookup?: JobRunDeps['repositoryLookup'];
 }
 
 export type LoopEnd = 'ran' | 'idle' | 'paused' | 'shutdown' | 'updated';
@@ -158,6 +165,7 @@ export async function runLoop(mode: 'once' | 'loop', deps: LoopDeps): Promise<Lo
   const log = redactedLogOf(deps);
   const registry = new JobRegistry();
   let state = await loadRunnerState(deps.home);
+  await sweepPushLeftovers(deps.home);
   let scope = await startingScope(deps, log);
   const claimInput: ClaimRunnerInput = {
     accessSources: accessSourcesOf(deps.config.credential),
@@ -233,9 +241,14 @@ export async function runLoop(mode: 'once' | 'loop', deps: LoopDeps): Promise<Lo
         now: deps.now,
         shutdown: deps.shutdown,
         limitStreak: state.limitStreak,
+        leaseMs: claim.leaseSeconds * 1000,
         scope,
+        repository: claim.repository,
         ...(deps.reviewSigning === undefined ? {} : { reviewSigning: deps.reviewSigning }),
+        ...(deps.pushing === undefined ? {} : { pushing: deps.pushing }),
         ...(deps.launchControls === undefined ? {} : { launchControls: deps.launchControls }),
+        ...(deps.readRepositories === undefined ? {} : { readRepositories: deps.readRepositories }),
+        ...(deps.repositoryLookup === undefined ? {} : { repositoryLookup: deps.repositoryLookup }),
         announcePause: async (limitPause) => {
           mirrored = await mirrorPause(deps, limitPause, mirrored);
         },

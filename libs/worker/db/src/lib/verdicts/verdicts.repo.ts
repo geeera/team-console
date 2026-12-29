@@ -1,6 +1,7 @@
 import type { ReviewJobRole, SprintCiState, Verdict } from '@shared/contracts';
 import { auditEventStatement, type NewAuditEvent } from '../accounts/audit.repo';
 import { isConstraintError } from '../tracker/constraint-error';
+import { verdictInForceSql } from './verdict-in-force';
 
 /**
  * Review verdicts (#1102, Phase 2-C S1; migration 0055): the only reader and writer of `verdicts`. A row is written
@@ -13,6 +14,7 @@ export interface VerdictTargetRecord {
   readonly id: number;
   readonly state: 'open' | 'closed' | 'merged';
   readonly headSha: string;
+  readonly baseRef: string;
   /** `null` until a delivery or a sync recorded where the head comes from. */
   readonly headFork: boolean | null;
 }
@@ -24,6 +26,8 @@ export interface NewVerdict {
   readonly pullRequestId: number;
   readonly prNumber: number;
   readonly headSha: string;
+  /** The base branch the console gave the review job. */
+  readonly baseRef: string;
   readonly role: ReviewJobRole;
   readonly verdict: Verdict;
   readonly body: string;
@@ -39,31 +43,51 @@ export interface NewVerdict {
   readonly createdAt: string;
 }
 
-export interface VerdictRecord extends Omit<NewVerdict, 'accountId' | 'projectSlug' | 'pullRequestId'> {
+export interface VerdictRecord extends Omit<
+  NewVerdict,
+  'accountId' | 'projectSlug' | 'pullRequestId' | 'baseRef'
+> {
   readonly pullRequestId: number;
+  /** `null` on a row written before migration 0080: such an approval never counts as current. */
+  readonly baseRef: string | null;
 }
 
 /**
- * What `record` did: `recorded`; `replay` the nonce was used before; `key` the role key is no longer the runner's live
- * key for the role; `stale` the head moved or the pull request closed; `binding` the job is no longer running on its
+ * Whether a verdict counts for the pull request as it stands: given for this head and, unless it asks for changes,
+ * onto this base. "Changes requested" holds on its commit whatever the base (#1567).
+ */
+export function isVerdictCurrent(
+  verdict: Pick<VerdictRecord, 'headSha' | 'baseRef' | 'verdict'>,
+  target: { readonly headSha: string; readonly baseRef: string },
+): boolean {
+  return (
+    verdict.headSha === target.headSha &&
+    (verdict.verdict === 'changes-requested' || verdict.baseRef === target.baseRef)
+  );
+}
+
+/**
+ * What `record` did: `recorded`; `given` the job gave its verdict before;
+ * `replay` the nonce was used before; `key` the role key is no longer the runner's live
+ * key for the role; `stale` the head or the base moved, or the pull request closed; `binding` the job is no longer running on its
  * runner. Nothing is written on any but `recorded`, the audit row included.
  */
-export type VerdictWrite = 'recorded' | 'replay' | 'key' | 'stale' | 'binding';
+export type VerdictWrite = 'recorded' | 'given' | 'replay' | 'key' | 'stale' | 'binding';
 
-/** A role's newest verdict on one pull request, without its text or signer (#1153). */
-export interface LatestVerdictRecord {
+/** A role's verdict in force on one pull request, without its text or signer (#1153). */
+export interface VerdictInForceRecord {
   readonly role: ReviewJobRole;
   readonly verdict: Verdict;
-  /** Given on the pull request's head now. */
+  /** `isVerdictCurrent` for the pull request now. */
   readonly current: boolean;
   readonly createdAt: string;
 }
 
-/** A pull request of the team graph with its newest verdict per role. */
+/** A pull request of the team graph with each role's verdict in force. */
 export interface GraphPullRequestRecord {
   readonly state: 'open' | 'closed' | 'merged';
   readonly ciState: SprintCiState;
-  readonly verdicts: readonly LatestVerdictRecord[];
+  readonly verdicts: readonly VerdictInForceRecord[];
 }
 
 /** An ancestor of a job, nearest first. */
@@ -80,6 +104,7 @@ interface VerdictRow {
   pull_request_id: number;
   pr_number: number;
   head_sha: string;
+  base_ref: string | null;
   role: ReviewJobRole;
   verdict: Verdict;
   body: string;
@@ -96,7 +121,7 @@ interface VerdictRow {
 }
 
 const COLUMNS =
-  'id, pull_request_id, pr_number, head_sha, role, verdict, body, body_sha256, job_id, runner_id, role_key_id, ' +
+  'id, pull_request_id, pr_number, head_sha, base_ref, role, verdict, body, body_sha256, job_id, runner_id, role_key_id, ' +
   'payload, signature, nonce, env, issued_at, created_at';
 
 function toRecord(row: VerdictRow): VerdictRecord {
@@ -105,6 +130,7 @@ function toRecord(row: VerdictRow): VerdictRecord {
     pullRequestId: row.pull_request_id,
     prNumber: row.pr_number,
     headSha: row.head_sha,
+    baseRef: row.base_ref,
     role: row.role,
     verdict: row.verdict,
     body: row.body,
@@ -127,13 +153,14 @@ export class VerdictsRepo {
   async targetOf(slug: string, number: number): Promise<VerdictTargetRecord | null> {
     const row = await this.db
       .prepare(
-        `SELECT id, state, head_sha, head_fork FROM pull_requests WHERE project_slug = ?1 AND number = ?2`,
+        `SELECT id, state, head_sha, base_ref, head_fork FROM pull_requests WHERE project_slug = ?1 AND number = ?2`,
       )
       .bind(slug, number)
       .first<{
         id: number;
         state: VerdictTargetRecord['state'];
         head_sha: string;
+        base_ref: string;
         head_fork: number | null;
       }>();
     return row === null
@@ -142,6 +169,7 @@ export class VerdictsRepo {
           id: row.id,
           state: row.state,
           headSha: row.head_sha,
+          baseRef: row.base_ref,
           headFork: row.head_fork === null ? null : row.head_fork === 1,
         };
   }
@@ -169,18 +197,19 @@ export class VerdictsRepo {
 
   /**
    * Writes the verdict and its audit row in one batch. The INSERT happens only while the pull request is open on the
-   * signed head and the job is running on the runner that signed, under the token that asked (#580's in-batch
+   * signed head and the reviewed base and the job is running on the runner that signed, under the token that asked (#580's in-batch
    * re-judgement: a cancel or revoke since authentication wins); the audit row only when the INSERT did.
    */
   async record(verdict: NewVerdict, jobTokenHash: string, audit: NewAuditEvent): Promise<VerdictWrite> {
     const insert = this.db
       .prepare(
         `INSERT INTO verdicts (id, account_id, project_slug, pull_request_id, pr_number, head_sha, role, verdict, body,
-           body_sha256, job_id, runner_id, role_key_id, payload, signature, nonce, env, issued_at, created_at)
-         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19
+           body_sha256, job_id, runner_id, role_key_id, payload, signature, nonce, env, issued_at, created_at, base_ref)
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?21
          WHERE EXISTS (
              SELECT 1 FROM pull_requests
-             WHERE id = ?4 AND project_slug = ?3 AND head_sha = ?6 AND state = 'open' AND head_fork IS NOT 1)
+             WHERE id = ?4 AND project_slug = ?3 AND head_sha = ?6 AND base_ref = ?21 AND state = 'open'
+               AND head_fork IS NOT 1)
            AND EXISTS (
              SELECT 1 FROM jobs
              WHERE id = ?11 AND project_slug = ?3 AND kind = 'review' AND state = 'running' AND runner_id = ?12
@@ -207,6 +236,7 @@ export class VerdictsRepo {
         verdict.issuedAt,
         verdict.createdAt,
         jobTokenHash,
+        verdict.baseRef,
       );
     let inserted: number;
     try {
@@ -219,6 +249,9 @@ export class VerdictsRepo {
       ]);
       inserted = write?.meta.changes ?? 0;
     } catch (error: unknown) {
+      if (isConstraintError(error, 'a review job gives one verdict')) {
+        return 'given';
+      }
       if (
         isConstraintError(error, 'a verdict nonce is used once') ||
         isConstraintError(error, 'UNIQUE constraint failed: verdicts.nonce')
@@ -233,10 +266,12 @@ export class VerdictsRepo {
     if (inserted > 0) {
       return 'recorded';
     }
-    // Nothing was written: tell a moved head from a job that stopped running, for the caller's refusal.
+    // Nothing was written: tell a moved pull request from a job that stopped running, for the caller's refusal.
     const target = await this.db
-      .prepare(`SELECT 1 AS hit FROM pull_requests WHERE id = ?1 AND head_sha = ?2 AND state = 'open'`)
-      .bind(verdict.pullRequestId, verdict.headSha)
+      .prepare(
+        `SELECT 1 AS hit FROM pull_requests WHERE id = ?1 AND head_sha = ?2 AND base_ref = ?3 AND state = 'open'`,
+      )
+      .bind(verdict.pullRequestId, verdict.headSha, verdict.baseRef)
       .first<{ hit: number }>();
     return target === null ? 'stale' : 'binding';
   }
@@ -249,17 +284,26 @@ export class VerdictsRepo {
     return row === null ? null : toRecord(row);
   }
 
+  /** The verdict a review job gave (one since 0080; the first of an older job that gave more), or `null`. */
+  async findByJob(jobId: string): Promise<VerdictRecord | null> {
+    const row = await this.db
+      .prepare(`SELECT ${COLUMNS} FROM verdicts WHERE job_id = ?1 ORDER BY id LIMIT 1`)
+      .bind(jobId)
+      .first<VerdictRow>();
+    return row === null ? null : toRecord(row);
+  }
+
   /**
-   * The newest verdict of each role on one pull request (the gate, #1103), over the 0055 `verdicts_latest` index;
-   * whether it was given on the current head is the caller's comparison.
+   * The verdict of each role in force on one pull request (the gate, #1103; `verdictInForceSql`), over the 0055
+   * `verdicts_latest` index; whether it counts for the current head and base is the caller's to ask
+   * (`isVerdictCurrent`).
    */
-  async latestPerRole(pullRequestId: number): Promise<VerdictRecord[]> {
+  async inForcePerRole(pullRequestId: number): Promise<VerdictRecord[]> {
     const { results } = await this.db
       .prepare(
         `SELECT ${COLUMNS} FROM verdicts v
          WHERE v.pull_request_id = ?1 AND v.id = (
-           SELECT w.id FROM verdicts w WHERE w.pull_request_id = v.pull_request_id AND w.role = v.role
-           ORDER BY w.created_at DESC, w.id DESC LIMIT 1)
+           SELECT ${verdictInForceSql('p', 'v.role')} FROM pull_requests p WHERE p.id = v.pull_request_id)
          ORDER BY v.role`,
       )
       .bind(pullRequestId)
@@ -269,17 +313,15 @@ export class VerdictsRepo {
 
   /**
    * The team graph's pull requests (#1153): every open one and those merged or closed since `since`, each with the
-   * newest verdict of each role (`latestPerRole`'s choice over `verdicts_latest`), in one read for the project, never
-   * one per pull request. Enums and instants only: no body, runner or key.
+   * verdict of each role in force (`inForcePerRole`'s choice), in one read for the project, never one per pull request. Enums and instants only: no body, runner or key.
    */
-  async latestPerRoleOfProject(slug: string, since: string): Promise<GraphPullRequestRecord[]> {
+  async inForcePerRoleOfProject(slug: string, since: string): Promise<GraphPullRequestRecord[]> {
     const { results } = await this.db
       .prepare(
-        `SELECT p.id, p.state, p.ci_state, v.role, v.verdict, v.head_sha = p.head_sha AS current, v.created_at
+        `SELECT p.id, p.state, p.ci_state, v.role, v.verdict, v.created_at,
+           v.head_sha = p.head_sha AND (v.verdict = 'changes-requested' OR v.base_ref = p.base_ref) AS current
          FROM pull_requests p
-         LEFT JOIN verdicts v ON v.pull_request_id = p.id AND v.id = (
-           SELECT w.id FROM verdicts w WHERE w.pull_request_id = p.id AND w.role = v.role
-           ORDER BY w.created_at DESC, w.id DESC LIMIT 1)
+         LEFT JOIN verdicts v ON v.pull_request_id = p.id AND v.id = ${verdictInForceSql('p', 'v.role')}
          WHERE p.project_slug = ?1
            AND (p.state = 'open' OR (p.state IN ('merged', 'closed') AND p.updated_at >= ?2))
          ORDER BY p.id, v.role`,
@@ -296,7 +338,7 @@ export class VerdictsRepo {
       }>();
     const pulls = new Map<
       number,
-      { state: GraphPullRequestRecord['state']; ciState: SprintCiState; verdicts: LatestVerdictRecord[] }
+      { state: GraphPullRequestRecord['state']; ciState: SprintCiState; verdicts: VerdictInForceRecord[] }
     >();
     for (const row of results) {
       const pull = pulls.get(row.id) ?? { state: row.state, ciState: row.ci_state, verdicts: [] };

@@ -4,8 +4,10 @@ import {
   TEAM_FAILURE_STREAK_PAUSE,
   entitlementsOf,
   isRunnerLimitReason,
+  isRunnerSetupReason,
   type OrchestrationEndReason,
 } from '@shared/contracts';
+import { NO_WRAP, batchWrapped, type BatchWrap } from '../batch-wrap';
 import { AccountsRepo } from '../accounts/accounts.repo';
 import { auditEventStatement, auditedWrite, type NewAuditEvent } from '../accounts/audit.repo';
 
@@ -45,6 +47,9 @@ export interface OrchestrationRunRecord {
   readonly steps: number;
   /** Set while a graceful stop lets the run's running jobs finish (#1035, migration 0054). */
   readonly stoppingAt: string | null;
+  /** The team's pause, read from the same row (#1553 slice 3); `pausedBy` is `null` while not paused. */
+  readonly pausedAt: string | null;
+  readonly pausedBy: string | null;
 }
 
 /** How a project's last run ended (#1036, migration 0056). */
@@ -56,6 +61,12 @@ export interface OrchestrationLastRunRecord {
 }
 
 /** Who paused on the failure streak, as `paused_by` records it. */
+/** The pause a conditional resume expects to lift: exactly this one, still in force. */
+export interface ExpectedPause {
+  readonly pausedAt: string;
+  readonly pausedBy: string | null;
+}
+
 export const FAILURE_STREAK_PAUSER = 'system:failure-streak';
 
 /**
@@ -89,7 +100,10 @@ export const RUNNER_PAUSE_GRACE_MS = 2 * 60 * 1000;
 export const RUNNER_EXCLUSION_BUDGET = 5;
 export const RUNNER_EXCLUSION_WINDOW_MS = 60 * 60 * 1000;
 
-/** A failure the runner says hit a usage or rate limit (#571): `reason` is `metrics.reason` from its finish. */
+/**
+ * A failure the runner puts down to a usage or rate limit (#571) or to its own setup (#1612): `reason` is
+ * `metrics.reason` from its finish.
+ */
 export interface StreakLimitClaim {
   readonly reason: unknown;
   readonly runnerId: string;
@@ -101,7 +115,7 @@ export interface StreakLimitClaim {
 export interface StreakOutcome {
   readonly failedStreak: number;
   readonly paused: boolean;
-  /** The failure was a limit backed by the runner's pause, and the streak left it out. */
+  /** The streak left it out: a limit backed by the runner's pause, or a setup refusal, within the budget. */
   readonly excluded: boolean;
 }
 
@@ -116,7 +130,8 @@ const excludedInWindow = (accountId: string, windowFrom: string, scope: string):
       AND at > ${windowFrom} AND ${scope})`;
 
 /**
- * The finishing runner holds a pause in force, or one that lapsed inside the grace window, and neither it nor the
+ * The finishing runner holds a pause in force, or one that lapsed inside the grace window (`needsPause` 0 skips this: a
+ * setup refusal, #1612, has no pause to show), and neither it nor the
  * project has used up its exclusion budget (#658, #701, #705). The runner's declared concurrency is read from its own
  * row, never from the caller, and both counts are judged by the statement that writes, so two racing finishes cannot
  * both pass a read-then-write check.
@@ -128,9 +143,10 @@ const heldPauseOf = (
   windowFrom: string,
   projectSlug: string,
   entitledConcurrency: string,
+  needsPause: string,
 ): string =>
   `SELECT 1 FROM runners WHERE id = ${runnerId} AND account_id = ${accountId} AND revoked_at IS NULL
-     AND paused_until IS NOT NULL AND julianday(paused_until) > julianday(${graceFrom})
+     AND (${needsPause} = 0 OR (paused_until IS NOT NULL AND julianday(paused_until) > julianday(${graceFrom})))
      AND ${excludedInWindow(accountId, windowFrom, `actor_kind = 'runner' AND actor = ${runnerId}`)}
        < MAX(${RUNNER_EXCLUSION_BUDGET}, MIN(COALESCE(json_extract(capabilities, '$.maxConcurrency'), 1), ${entitledConcurrency}))
      AND ${excludedInWindow(accountId, windowFrom, `json_extract(details, '$.slug') = ${projectSlug}`)}
@@ -151,24 +167,29 @@ export class TeamStateRepo {
       : { projectSlug, pausedAt: row.paused_at, pausedBy: row.paused_by, failedStreak: row.failed_streak };
   }
 
-  /** The two run columns; a project without a `team_state` row is idle. */
+  /** The run columns and the pause of one row; a project without a `team_state` row is idle and not paused. */
   async orchestrationOf(projectSlug: string): Promise<OrchestrationRunRecord> {
     const row = await this.db
       .prepare(
-        `SELECT orchestrate_run_id, orchestrate_steps, orchestrate_stopping_at FROM team_state WHERE project_slug = ?1`,
+        `SELECT orchestrate_run_id, orchestrate_steps, orchestrate_stopping_at, paused_at, paused_by
+         FROM team_state WHERE project_slug = ?1`,
       )
       .bind(projectSlug)
       .first<{
         orchestrate_run_id: string | null;
         orchestrate_steps: number;
         orchestrate_stopping_at: string | null;
+        paused_at: string | null;
+        paused_by: string | null;
       }>();
     return row === null
-      ? { runId: null, steps: 0, stoppingAt: null }
+      ? { runId: null, steps: 0, stoppingAt: null, pausedAt: null, pausedBy: null }
       : {
           runId: row.orchestrate_run_id,
           steps: row.orchestrate_steps,
           stoppingAt: row.orchestrate_stopping_at,
+          pausedAt: row.paused_at,
+          pausedBy: row.paused_at === null ? null : row.paused_by,
         };
   }
 
@@ -203,21 +224,31 @@ export class TeamStateRepo {
    * `false` when the project was already paused. The write is conditional on the state it changes (#492), so two
    * racing pauses cannot both pass a read-then-write check, and only the one that took effect writes its audit row.
    */
-  async pause(projectSlug: string, by: string, now: string, audit: NewAuditEvent): Promise<boolean> {
-    const [write] = await this.db.batch([
-      ...auditedWrite(
-        this.db,
-        this.db
-          .prepare(
-            `INSERT INTO team_state (project_slug, paused_at, paused_by, failed_streak, updated_at) VALUES (?1, ?2, ?3, 0, ?2)
+  async pause(
+    projectSlug: string,
+    by: string,
+    now: string,
+    audit: NewAuditEvent,
+    wrap: BatchWrap = NO_WRAP,
+  ): Promise<boolean> {
+    const [write] = await batchWrapped(
+      this.db,
+      [
+        ...auditedWrite(
+          this.db,
+          this.db
+            .prepare(
+              `INSERT INTO team_state (project_slug, paused_at, paused_by, failed_streak, updated_at) VALUES (?1, ?2, ?3, 0, ?2)
              ON CONFLICT (project_slug) DO UPDATE SET paused_at = excluded.paused_at, paused_by = excluded.paused_by,
                updated_at = excluded.updated_at
              WHERE team_state.paused_at IS NULL`,
-          )
-          .bind(projectSlug, now, by),
-        audit,
-      ),
-    ]);
+            )
+            .bind(projectSlug, now, by),
+          audit,
+        ),
+      ],
+      wrap,
+    );
     return (write?.meta.changes ?? 0) === 1;
   }
 
@@ -226,8 +257,14 @@ export class TeamStateRepo {
    * resume never waives the budget (#733): a `system:budget` pause is lifted, but while the month's spend is at the
    * budget the claim still refuses and Needs you keeps the budget row, whose "Resume this month" asks first.
    */
-  async resume(projectSlug: string, now: string, audit: NewAuditEvent): Promise<boolean> {
-    const [write] = await this.db.batch([...this.resumeStatements(projectSlug, now, audit)]);
+  async resume(
+    projectSlug: string,
+    now: string,
+    audit: NewAuditEvent,
+    wrap: BatchWrap = NO_WRAP,
+    expect?: ExpectedPause,
+  ): Promise<boolean> {
+    const [write] = await batchWrapped(this.db, this.resumeStatements(projectSlug, now, audit, expect), wrap);
     return (write?.meta.changes ?? 0) === 1;
   }
 
@@ -269,15 +306,21 @@ export class TeamStateRepo {
     projectSlug: string,
     now: string,
     audit: NewAuditEvent,
+    expect?: ExpectedPause,
   ): readonly D1PreparedStatement[] {
+    // A resume from the chat lifts only the pause it judged, and never a budget pause (#1553 slice 3).
+    const expected =
+      expect === undefined
+        ? ''
+        : ` AND paused_at = ?3 AND paused_by IS ?4 AND paused_by IS NOT '${BUDGET_PAUSER}'`;
     return auditedWrite(
       this.db,
       this.db
         .prepare(
           `UPDATE team_state SET paused_at = NULL, paused_by = NULL, failed_streak = 0, updated_at = ?2
-           WHERE project_slug = ?1 AND paused_at IS NOT NULL`,
+           WHERE project_slug = ?1 AND paused_at IS NOT NULL${expected}`,
         )
-        .bind(projectSlug, now),
+        .bind(projectSlug, now, ...(expect === undefined ? [] : [expect.pausedAt, expect.pausedBy])),
       audit,
     );
   }
@@ -347,7 +390,9 @@ export class TeamStateRepo {
     limit?: StreakLimitClaim,
   ): Promise<StreakOutcome> {
     const failed = outcome === 'failed';
-    const claim = failed && limit !== undefined && isRunnerLimitReason(limit.reason) ? limit : null;
+    const isSetup = isRunnerSetupReason(limit?.reason);
+    const claim =
+      failed && limit !== undefined && (isSetup || isRunnerLimitReason(limit.reason)) ? limit : null;
     // Read only for a limit claim. A plan change between this read and the write is harmless: the counts stay inside it.
     const entitledConcurrency =
       claim === null
@@ -361,13 +406,14 @@ export class TeamStateRepo {
       new Date(Date.parse(now) - RUNNER_EXCLUSION_WINDOW_MS).toISOString(),
       projectSlug,
       entitledConcurrency,
+      isSetup ? 0 : 1,
     ] as const;
     const statements: D1PreparedStatement[] = [
       this.db
         .prepare(
           `INSERT INTO team_state (project_slug, paused_at, paused_by, failed_streak, updated_at)
            SELECT ?1, CASE WHEN ?2 >= ?3 THEN ?4 END, CASE WHEN ?2 >= ?3 THEN ?5 END, ?2, ?4
-           WHERE ?6 IS NULL OR NOT EXISTS (${heldPauseOf('?6', '?7', '?8', '?9', '?10', '?11')})
+           WHERE ?6 IS NULL OR NOT EXISTS (${heldPauseOf('?6', '?7', '?8', '?9', '?10', '?11', '?12')})
            ON CONFLICT (project_slug) DO UPDATE SET
              failed_streak = CASE WHEN ?2 = 0 THEN 0 ELSE failed_streak + 1 END,
              paused_at = CASE WHEN ?2 <> 0 AND failed_streak + 1 >= ?3 AND paused_at IS NULL THEN ?4 ELSE paused_at END,
@@ -390,7 +436,7 @@ export class TeamStateRepo {
         auditEventStatement(this.db, pauseAudit, {
           // ?1-?8 are the audit row's own values; the held-pause test reuses its parameters in several places.
           exists: `SELECT 1 FROM team_state WHERE project_slug = ?9 AND failed_streak = ?10 AND paused_by = ?11 AND paused_at = ?12
-                   AND (?13 IS NULL OR NOT EXISTS (${heldPauseOf('?13', '?14', '?15', '?16', '?17', '?18')}))`,
+                   AND (?13 IS NULL OR NOT EXISTS (${heldPauseOf('?13', '?14', '?15', '?16', '?17', '?18', '?19')}))`,
           params: [projectSlug, TEAM_FAILURE_STREAK_PAUSE, FAILURE_STREAK_PAUSER, now, ...heldPause],
         }),
       );
@@ -403,7 +449,7 @@ export class TeamStateRepo {
       };
       statements.push(
         auditEventStatement(this.db, excludedAudit, {
-          exists: heldPauseOf('?9', '?10', '?11', '?12', '?13', '?14'),
+          exists: heldPauseOf('?9', '?10', '?11', '?12', '?13', '?14', '?15'),
           params: [...heldPause],
         }),
       );

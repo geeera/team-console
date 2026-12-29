@@ -1,6 +1,7 @@
 import {
   BUDGET_PAUSER,
   CHAT_JOB_MAX_MINUTES,
+  CHAT_ACT_PLUGIN_UPDATE_REASONS,
   CHAT_JOB_PRIORITY,
   CHAT_QUEUE_STALL_MINUTES,
   isChatTurnFailure,
@@ -12,6 +13,7 @@ import {
 } from '@shared/contracts';
 import { errorFieldsOf, newUlid, type Logger } from '@worker/core';
 import {
+  AccountStopsRepo,
   ChatActionsRepo,
   ChatMessagesRepo,
   FAILURE_STREAK_PAUSER,
@@ -50,12 +52,17 @@ export interface ChatStatusInput {
 
 const STALL_MS = CHAT_QUEUE_STALL_MINUTES * 60_000;
 
-const pauserOf = (pausedBy: string | null): ChatTeamPauser | null =>
-  pausedBy === null
-    ? null
-    : pausedBy === 'owner' || pausedBy === BUDGET_PAUSER || pausedBy === FAILURE_STREAK_PAUSER
-      ? (pausedBy as ChatTeamPauser)
-      : 'other';
+/**
+ * Who paused, as the console may say it: the closed list, never a login; `null` while not paused. `paused_by` holds the
+ * request's audit actor (a user id, or on dev and stage the service identity's name), and only an owner-grade request may
+ * pause, so any pauser but a `system:` one reads as the owner.
+ */
+export function chatTeamPauserOf(pausedBy: string | null): ChatTeamPauser | null {
+  if (pausedBy === null || pausedBy === BUDGET_PAUSER || pausedBy === FAILURE_STREAK_PAUSER) {
+    return pausedBy;
+  }
+  return pausedBy.startsWith('system:') ? 'other' : 'owner';
+}
 
 function wakeOf(input: ChatStatusInput): ChatWakeState {
   const { lastJob } = input;
@@ -95,25 +102,42 @@ export function chatStatusOf(input: ChatStatusInput): ChatStatusDto {
     pending: input.pending,
     job: input.lastJob === null ? null : { id: input.lastJob.id, state: input.lastJob.state },
     runnerAvailability: input.runnerAvailability,
-    pausedBy: pauserOf(input.pausedBy),
+    pausedBy: chatTeamPauserOf(input.pausedBy),
     latestMessageId: input.latestMessageId,
   };
 }
 
 /** Reads what `chatStatusOf` needs; the newest `chat` job is the live one when there is one (one per project). */
-export async function readChatStatus(db: D1Database, slug: string, now: Date): Promise<ChatStatusDto> {
+export async function readChatStatus(
+  db: D1Database,
+  project: { readonly slug: string; readonly account_id: string },
+  now: Date,
+): Promise<ChatStatusDto> {
+  const slug = project.slug;
   const chat = new ChatMessagesRepo(db);
-  const [pending, oldestPendingAt, lastJob, latestMessageId, view, availability, team, actionsChangedAt] =
-    await Promise.all([
-      chat.pendingCountOf(slug),
-      chat.oldestPendingAtOf(slug),
-      chat.lastChatJobOf(slug),
-      chat.latestIdOf(slug),
-      currentResolvedViewOf(db, slug),
-      new RunnersRepo(db).availabilityOf(slug, now.toISOString()),
-      new TeamStateRepo(db).get(slug),
-      new ChatActionsRepo(db).latestChangeOf(slug),
-    ]);
+  const [
+    pending,
+    oldestPendingAt,
+    lastJob,
+    latestMessageId,
+    view,
+    availability,
+    team,
+    actionsChangedAt,
+    chatAct,
+    accountStop,
+  ] = await Promise.all([
+    chat.pendingCountOf(slug),
+    chat.oldestPendingAtOf(slug),
+    chat.lastChatJobOf(slug),
+    chat.latestIdOf(slug),
+    currentResolvedViewOf(db, slug),
+    new RunnersRepo(db).availabilityOf(slug, now.toISOString()),
+    new TeamStateRepo(db).get(slug),
+    new ChatActionsRepo(db).latestChangeOf(slug),
+    chat.chatActNoticeOf(slug),
+    new AccountStopsRepo(db).openOf(project.account_id),
+  ]);
   const status = chatStatusOf({
     pending,
     oldestPendingAt,
@@ -125,7 +149,12 @@ export async function readChatStatus(db: D1Database, slug: string, now: Date): P
     now: now.toISOString(),
   });
   // #1553: when this moves, the console re-reads the cards that changed (`GET …/chat/actions?changedSince=`).
-  return { ...status, actionsChangedAt };
+  return {
+    ...status,
+    actionsChangedAt,
+    pluginUpdate: (CHAT_ACT_PLUGIN_UPDATE_REASONS as readonly (string | null)[]).includes(chatAct),
+    accountStopped: accountStop !== null,
+  };
 }
 
 export type ChatEnqueueOutcome =
@@ -191,6 +220,69 @@ export async function enqueueChatJob(
 /** Who asks for a re-wake after a finish: the console itself, never an identity. */
 export const CHAT_REWAKE_REQUESTER = 'system:chat';
 
+interface ChatRewake {
+  readonly accountId: string;
+  readonly slug: string;
+  /** The `chat` job whose messages the new one answers. */
+  readonly after: string;
+  readonly cause: 'finish' | 'account-resume';
+}
+
+async function rewakeChat(
+  db: D1Database,
+  logger: Logger,
+  { accountId, slug, after, cause }: ChatRewake,
+  now: Date,
+): Promise<ChatEnqueueOutcome> {
+  const outcome = await enqueueChatJob(db, {
+    accountId,
+    slug,
+    requestedBy: CHAT_REWAKE_REQUESTER,
+    now,
+    auditOf: (jobId, at) => ({
+      accountId,
+      at,
+      actorKind: 'system',
+      actor: CHAT_REWAKE_REQUESTER,
+      kind: 'chat.woken',
+      target: jobId,
+      details: { slug, job: jobId, after, cause },
+    }),
+  });
+  logger.info('chat re-woken', { slug, cause, outcome: outcome.kind });
+  return outcome;
+}
+
+/** PM turns one resume starts anew; the rest wait for the owner's Retry. */
+const RESUME_CHATS_MAX = 25;
+
+/**
+ * "Stop everything" (#1559): the PM turns `stopId` cut off start anew, since the preview promised their messages an
+ * answer. The resume has committed by then: a failure is logged, never thrown, and one project's never holds another's.
+ */
+export async function wakeChatsAfterResume(
+  db: D1Database,
+  logger: Logger,
+  { accountId, stopId }: { readonly accountId: string; readonly stopId: string },
+  now: Date,
+): Promise<void> {
+  try {
+    const chats = await new AccountStopsRepo(db).chatsCutOffBy(accountId, stopId, RESUME_CHATS_MAX);
+    if (chats.length === RESUME_CHATS_MAX) {
+      logger.warn('chat re-wakes after a resume reached their limit', { stopId });
+    }
+    for (const { slug, jobId } of chats) {
+      try {
+        await rewakeChat(db, logger, { accountId, slug, after: jobId, cause: 'account-resume' }, now);
+      } catch (error: unknown) {
+        logger.error('chat re-wake failed', { slug, error: errorFieldsOf(error) });
+      }
+    }
+  } catch (error: unknown) {
+    logger.error('chat re-wakes after a resume failed', { stopId, error: errorFieldsOf(error) });
+  }
+}
+
 /** The finished job as the runner's `finish` route holds it. */
 export interface FinishedChatJob {
   readonly id: string;
@@ -223,23 +315,12 @@ export async function wakeChatAfterFinish(
     if (!messages.some((message) => message.createdAt > claimedAt)) {
       return null;
     }
-    const outcome = await enqueueChatJob(db, {
-      accountId: job.accountId,
-      slug: job.projectSlug,
-      requestedBy: CHAT_REWAKE_REQUESTER,
+    return await rewakeChat(
+      db,
+      logger,
+      { accountId: job.accountId, slug: job.projectSlug, after: job.id, cause: 'finish' },
       now,
-      auditOf: (jobId, at) => ({
-        accountId: job.accountId,
-        at,
-        actorKind: 'system',
-        actor: CHAT_REWAKE_REQUESTER,
-        kind: 'chat.woken',
-        target: jobId,
-        details: { slug: job.projectSlug, job: jobId, after: job.id, cause: 'finish' },
-      }),
-    });
-    logger.info('chat re-woken after finish', { slug: job.projectSlug, outcome: outcome.kind });
-    return outcome;
+    );
   } catch (error: unknown) {
     logger.error('chat re-wake failed', { slug: job.projectSlug, error: errorFieldsOf(error) });
     return null;

@@ -9,6 +9,7 @@ import {
   type RepoRef,
   type VcsAdapter,
 } from '@worker/vcs';
+import { cancelMovedReviews } from '@worker/orchestration';
 import { GitHubVcsAdapter, vcsErrorOf } from '@worker/vcs-github';
 import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
@@ -138,19 +139,22 @@ async function adapterFor(
 export function syncPullRequests(
   github: ApiGitHub,
   env: ApiEnv,
+  logger: Logger,
   project: ProjectRow,
   repo: RepoName,
   repoId: number,
   now: () => number,
+  budget: number = PULL_REQUEST_SYNC_BUDGET,
 ): Promise<SyncOutcome> {
   const key = readCacheKey({
     environment: env.ENVIRONMENT,
     slug: project.slug,
     epoch: project.cache_epoch,
-    type: 'pull-requests-sync',
+    // A smaller budget may leave rows unread: its outcome is never the answer to a full sync (`?fresh=1`).
+    type: budget === PULL_REQUEST_SYNC_BUDGET ? 'pull-requests-sync' : `pull-requests-sync-${String(budget)}`,
   });
   return cachedRead(github, key, SYNC_TTL_SECONDS, async () => {
-    const adapter = await adapterFor(github, env, repo, PULL_REQUEST_SYNC_BUDGET);
+    const adapter = await adapterFor(github, env, repo, budget);
     const rows = new PullRequestsRepo(env.DB);
     const ref = refOf(repo, repoId);
     // The lists and reads below go by name; one repository read per sync proves the name still carries the
@@ -212,6 +216,8 @@ export function syncPullRequests(
       }
     }
 
+    await cancelMovedReviews(env.DB, logger, project.slug, new Date(now()));
+
     for (const pull of open) {
       const row = await rows.find(project.slug, pull.number);
       if (row === null || !row.ciStale || row.headSha !== pull.headSha) {
@@ -242,6 +248,7 @@ export function syncPullRequests(
 export function syncPullRequest(
   github: ApiGitHub,
   env: ApiEnv,
+  logger: Logger,
   project: ProjectRow,
   repo: RepoName,
   repoId: number,
@@ -255,7 +262,7 @@ export function syncPullRequest(
     type: `pull-request-${String(number)}`,
   });
   return cachedRead(github, key, READ_TTL_SECONDS, () =>
-    readPullRequest(github, env, project, repo, repoId, number, now),
+    readPullRequest(github, env, logger, project, repo, repoId, number, now),
   );
 }
 
@@ -283,6 +290,7 @@ export async function findPullRequest(
 async function readPullRequest(
   github: ApiGitHub,
   env: ApiEnv,
+  logger: Logger,
   project: ProjectRow,
   repo: RepoName,
   repoId: number,
@@ -311,5 +319,6 @@ async function readPullRequest(
     syncedAt: new Date(now()).toISOString(),
     ...(ci === undefined ? {} : { ci }),
   });
+  await cancelMovedReviews(env.DB, logger, project.slug, new Date(now()));
   return true;
 }

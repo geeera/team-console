@@ -146,7 +146,7 @@ pid past its first claim; the credential file is `_tcrunner`'s, 0600, and its le
 read), and every project the runner serves fits its kind; `claude`, `git` and `node` run as `_tcjob` (a `warn` names a
 tool another user owns, see S2 below); and the L3 checks 1–4 and 8: `_tcjob` has home `/var/empty` and shell
 `/usr/bin/false`, neither user is an admin, the home is 0710 with `credentials` and `logs` 0700 and no symlinks,
-`_tcjob` cannot list it, the managed settings are root's and unchanged, `_tcrunner` has exactly the one sudoers rule,
+`_tcjob` cannot list it, `_tcjob` may use neither `crontab` nor `at`, the managed settings are root's and unchanged, `_tcrunner` has exactly the one sudoers rule,
 and the release files are root's alone. L3 checks 5–7 need a running job: see the manual check at the end.
 
 An already enrolled Mac (the owner's «Mac»): `sudo … setup --only toolchain,credential,service,check`.
@@ -198,6 +198,11 @@ What `--yes` does. It writes only these paths (decision 11, threat model C11):
   it never sets a mode through a link (#598).
 - It writes `/Library/Application Support/ClaudeCode/managed-settings.json` as `root:wheel 0644`. All hooks are off,
   and the runner refuses to start a job when this file is not root-owned or has changed.
+- It adds `_tcjob` to `/usr/lib/cron/cron.deny` and `at.deny`, so that a job cannot leave work for later with `crontab`
+  or `at` (#1567); every other line stays. If `_tcjob` already has a crontab or an `at` job, the installer ends with an
+  error that names it and removes nothing; it also ends with one when a tool still accepts `_tcjob` (an allow list, or a
+  deny list that is missing). The runner asks both tools as `_tcjob` before every claim and starts no job unless both
+  refuse and no `at` job of `_tcjob` waits. A macOS update that puts the lists back is repaired by `install --yes`.
 - It writes `/etc/sudoers.d/team-console-runner` as `0440`, checked with `visudo -c` first. It holds one rule:
   `_tcrunner ALL=(_tcjob) NOPASSWD: <prefix>/bin/job-exec`.
 - It writes `/Library/LaunchDaemons/com.team-console.runner.plist`, which runs `run --loop` as `_tcrunner` with
@@ -234,6 +239,24 @@ must be readable and executable by `_tcjob`: check with `sudo -u _tcjob /opt/hom
 `sudo -u _tcjob /opt/homebrew/bin/git --version`. A `claude` under a user's home (`~/.local/bin`) is not reachable by
 `_tcjob`; install Claude Code system-wide (Homebrew). These tools belong to the login user too, so the S2 note above
 applies to what a job runs as well.
+
+**Which repository a project's jobs use (#1612).** Nothing to set: each claim names the GitHub repository linked to the
+job's project, and the runner builds the `https://github.com/<owner>/<name>.git` address itself.
+
+- `config.json` → `repositories` (`{"<project slug>": "<https URL or absolute path>"}`) wins when it names the project.
+- The runner remembers what it accepted in `repositories.json` in its home (0600). It accepts repositories of the
+  GitHub owners that `repositories` names; when it names none, of the first owner the console gave it. It follows a
+  rename only when GitHub confirms it.
+- `repository-changed`: the console names another repository for a known project, or GitHub knows it by another name
+  (it was renamed). `repository-owner-changed`: the repository belongs to another GitHub owner. If you did not expect
+  it, find out why before you do anything else. To accept it, run
+  `sudo /usr/local/lib/team-console-runner/bin/team-console-runner repository accept <project> <owner>/<name>` on the
+  Mac; the notice in the console shows the full command for a Mac and for Linux. Compare the repository's name before you
+  run it. It writes the address into `repositories`, which accepts the owner too, and the next job uses it: no restart.
+  The account's owners get a notice of both refusals, at most once a day per project.
+- `repository-pins-unreadable`: `repositories.json` is damaged or readable by others. Check what happened first. Removing
+  the file makes the next repository of every project a first one again.
+- A private repository also needs git access for the runner's own user; the address alone does not give it.
 
 ## Linux: one command (#634 PR 7)
 
@@ -528,7 +551,9 @@ that job's (`verdict-token`), the job is not a `review` (`verdict-kind`), the ro
 members are malformed or `verdict` is not `approved|changes-requested` (`verdict-invalid`). It answers 503
 `role-key-unavailable` when the role key could not be made ready (the job's events say why). Otherwise it fills in
 the environment, job id, role, time and a fresh nonce itself, signs, and answers `{payload, signature, roleKeyId}`.
-The job then submits that, with the verdict text, to `POST …/prs/:number/verdicts` through the same socket. The key,
+The job then submits that, with the verdict text, to `POST …/prs/:number/verdicts` through the same socket. A review job
+gives one verdict: sending the same one again answers the recorded row, another one is refused with 409
+`verdict-given`. The key,
 the signature and the job token never appear in the runner's log or the job's events: the events carry only
 `{keyAgent: signed, role, roleKeyId}`.
 
@@ -564,16 +589,17 @@ its target (every claim since #1102) as an unexpected answer: the job lapses bac
 the second lapse. Until a release with #1104 is the console's `RUNNER_MINIMUM_VERSION`, keep review jobs to runners
 that run it.
 
-**The GitHub-era gate in a console job (plugin 0.16.0, #1553).** Since 0.16.0 `pr gate` counts a GitHub review as a
+**The GitHub-era gate in a console job (since plugin 0.16.0, #1553).** Since 0.16.0 `pr gate` counts a GitHub review as a
 verdict only when its edit history, read through GitHub's GraphQL API, shows it was never edited. Nothing in the
 runner's network blocks that API, but a console job gets no GitHub credential, so the read fails: `pr gate` then
 answers `passed: false` with `unchecked_reviews.error` set and every required role missing as `<ROLE>: no verdict that
 can be checked as posted (…)`. On a project whose `gate_source` is still `github`, a console job therefore counts no
-verdict and merges nothing. Plugin 0.16.0's run step may read that as a missing review and ask for the same reviews
-again on a later step or in a new run, so do not start console runs there with it: see the plugin's changelog for the
-release after it, whose step stops with `next: owner`. Merge such a PR from a local session (the owner's machine, with
-its own GitHub sign-in), or switch the project's gate to the console (Settings › Team) once it is ready. Do not hand a
-job a GitHub token, pass one through the job's environment or open a network path for it: that is not the fix.
+verdict and merges nothing. Since plugin 0.17.0 the run step merges nothing for such a PR, asks for no review and ends
+with `next: owner`; 0.16.0's step may read it as a missing review and ask for the same reviews again on a later step or
+in a new run, so do not start console runs there on a project that still vendors it. Merge such a PR from a local
+session (the owner's machine, with its own GitHub sign-in), or switch the project's gate to the console (Settings ›
+Team) once it is ready. Do not hand a job a GitHub token, pass one through the job's environment or open a network path
+for it: that is not the fix.
 
 ## Credentials: a location or a token, and how to revoke each (RR11, decision 5)
 
@@ -630,6 +656,12 @@ Once per job, after the clone, it checks **the clone's plugin** for a kind that 
 `chat act`, `.claude/product-team/MANIFEST.json` `version` must be that release or later and the clone must match the
 runner's copy (`plugin-too-old`, with the check's reason). No kind names one yet.
 
+**The runner's git (#1371).** The runner pushes a `task` job's branch itself, on the `user` backend, and its own git reads
+the job's commits for that. A `task` job is refused with `git-too-old` unless that git has the security fixes of July
+2025: 2.50.1 or later, or 2.43.7, 2.44.4, 2.45.4, 2.46.4, 2.47.3, 2.48.2 or 2.49.1 within their own lines. It is the first
+`git` on the service's PATH (Homebrew's, else Apple's); update it with `brew upgrade git` or the Command Line Tools.
+No release starts `task` jobs yet.
+
 What the plugin relies on of a job (pinned by `jobs/plugin-contract.spec.ts`): `<runner home>/jobs/<job id>/{home,tmp,
 clone,sock}`, the socket at `sock/tc.sock`, `TC_API_URL=http://tc/api/v1`, and chat's commands spelled relative to the
 clone, the session's working directory.
@@ -646,6 +678,11 @@ actions wait until the plugin is updated. The job's events carry one notice: `{c
 each is the same: vendor plugin 0.16.0 or later on the project's default branch. A version number proves nothing
 about the code: the check keeps an old plugin from running with a command it was not written for, not a hostile
 repository, which can write any number into its manifest.
+
+**When `chat act` is withheld (#1553 slice 3).** The clone's skill must be a regular file too, not only the same object.
+For `manifest-missing`, `version-below` and `version-not-semver` the chat status carries `pluginUpdate`, and the
+thread tells the owner that updating the team's plugin brings the chat's actions back; the other reasons say nothing
+there, as they are not cured by an update.
 
 **Git config allow-list (#645, #694).** Besides planted hooks, the runner refuses a mirror or clone that has an
 `objects/info/alternates` file, or whose effective config (read with the job's `HOME` and without the host's own
@@ -821,6 +858,10 @@ with a redirect, so a chat job ends without a reply.
   log then says `the console is too old`: update the console first.
 - **A redirected call** reaches the job as 502 `proxy-console-redirected`. If the job's last project call ended so, the
   job fails with `metrics.reason` `console-blocked`, and the chat says what to open.
+- **No answer from the console at all** (network, 429, 5xx): the job goes on while heartbeats fail for up to 90 % of its
+  lease (about 4.5 minutes), then the runner stops it with `metrics.reason` `console-unreachable`. The console gives a job
+  whose lease ran out to another runner, so running on would do the work twice. The runner judges this by the computer's
+  clock: setting it forward by a few minutes during a job can stop a healthy job with the same reason. Start the job again.
 - **The runner check** on Settings › Runners makes one such call without credentials. If it does not reach the console the
   check fails with `host-not-ready`, and the runner's log names what answered.
 
@@ -912,6 +953,15 @@ the right step 3 for its version, each step one copyable block. The steps below 
   `GH_*`, `PT_GITHUB_API`, `PT_REPO`, `PT_NTFY_SERVER` and `PT_NTFY_TOPIC` (the job's tools must not be pointed at
   another endpoint or trust store by the runner's environment); remove them from `config.json`, or every job is refused.
   `PT_TEAM_APP_*` and `PT_REVIEW_APP_*` still pass.
+
+- **To the release that bars `crontab` and `at` for `_tcjob` (#1567): run `install --backend user --yes` after the
+  update** (`user` backend). Until then the runner starts no job and `logs/runner.log` names that command. This also
+  holds for `update.policy: auto`, which installs the release but does not run `install`.
+
+- **To the release with the runner's push (#1371): the LaunchDaemon's plist changed** (`user` backend). `ExitTimeOut` gives
+  a stopped service 180 seconds to end its job and revoke a push token; without it launchd kills the runner sooner, and
+  a token in use then lives until its expiry, within the hour. The runner works with the old plist. Before `task` jobs
+  are switched on, rewrite and reload it with the four commands of the next note.
 
 - **From a release without node to 0.2.0 or later** (#634 PR 5, `user` backend installed with 0.1.0). The old
   LaunchDaemon names Homebrew's node (`/opt/homebrew/opt/node/bin/node`, or a Cellar path), which the login user can

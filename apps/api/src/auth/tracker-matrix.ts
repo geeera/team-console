@@ -133,12 +133,13 @@ export const TRACKER_MATRIX = {
   // #627: the items `pr-linked` events link to a pull request, for the plugin's merge gate; D1 only.
   [`GET ${P}/prs/:number/items`]: READ,
   // #612: `slot-qa`'s `pr request-reviews`; the orchestrator job enqueues review jobs, the lineage rule is the route's.
+  // #1636: the owner asks by hand, for a review a run is refused.
   [`POST ${P}/prs/:number/reviews`]: {
-    owner: false,
+    owner: true,
     member: false,
     job: roleDecisions((role) => role === 'orchestrator'),
     refusal: 'review-request-role',
-    detail: 'Reviews of a pull request are requested by the orchestrator job',
+    detail: 'Reviews of a pull request are requested by the owner and the orchestrator job',
   },
   // #1102 (2-C): a review job records its signed verdict. The review roles only — never the owner, a member, the
   // orchestrator or a developer — refused here before the body is read; the binding and the signature are the route's.

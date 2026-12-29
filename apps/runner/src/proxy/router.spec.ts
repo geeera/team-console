@@ -51,7 +51,7 @@ describe('proxy router (architect note on #468, decision 6): one row per rule', 
     ['POST', `${own}/events`, { kind: 'runner-job', pathAndQuery: `${own}/events` }],
     ['POST', `${own}/heartbeat`, { kind: 'runner-job', pathAndQuery: `${own}/heartbeat` }],
     ['POST', '/ops/sign-verdict', { kind: 'op', op: 'sign-verdict' }],
-    ['POST', '/ops/vcs-token', { kind: 'not-yet', op: 'vcs-token' }],
+    ['POST', '/ops/push', { kind: 'op', op: 'push' }],
   ])('forwards %s %s', (method, target, expected) => {
     expect(routeOf(method, target, job)).toEqual(expected);
   });
@@ -108,7 +108,8 @@ describe('proxy router (architect note on #468, decision 6): one row per rule', 
     ['GET', '/healthz', 403, 'path-not-allowed', 'other'],
     // Key-agent ops take POST only.
     ['GET', '/ops/sign-verdict', 405, 'method-not-allowed', 'op'],
-    ['POST', '/ops/vcs-token?scope=write', 405, 'method-not-allowed', 'op'],
+    ['POST', '/ops/push?branch=main', 405, 'method-not-allowed', 'op'],
+    ['POST', '/ops/vcs-token', 403, 'path-not-allowed', 'other'],
     ['POST', '/ops/other', 403, 'path-not-allowed', 'other'],
   ])('refuses %s %s with %i %s', (method, target, status, reason, pathClass) => {
     expect(routeOf(method, target, job)).toEqual({ kind: 'refused', status, reason, pathClass });

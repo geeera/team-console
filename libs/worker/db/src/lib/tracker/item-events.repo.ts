@@ -308,6 +308,25 @@ export class ItemEventsRepo {
     );
   }
 
+  /**
+   * Whether anyone but the owner ever wrote the item's title or body (#1553 slice 4). A scrub keeps an event's members,
+   * so a masked edit still counts; an event of any other shape than an object counts too, since it cannot say.
+   */
+  async hasTextByOthers(itemId: number): Promise<boolean> {
+    const row = await this.db
+      .prepare(
+        `SELECT 1 AS found FROM item_events
+         WHERE item_id = ?1 AND actor_kind <> 'owner' AND (
+           json_type(after) IS NOT 'object' OR (before IS NOT NULL AND json_type(before) IS NOT 'object')
+           OR json_type(after, '$.title') IS NOT NULL OR json_type(after, '$.body') IS NOT NULL
+           OR json_type(before, '$.title') IS NOT NULL OR json_type(before, '$.body') IS NOT NULL
+         ) LIMIT 1`,
+      )
+      .bind(itemId)
+      .first<{ found: number }>();
+    return row !== null;
+  }
+
   /** Oldest first, after the event id `after` (the cursor), at most `limit`. */
   async list(itemId: number, after: number, limit: number): Promise<ItemEventRecord[]> {
     const { results } = await this.db

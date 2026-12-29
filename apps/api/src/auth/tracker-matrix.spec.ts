@@ -649,8 +649,8 @@ const ROWS: readonly Row[] = [
       const { jobId } = await seedClaimedJob(project.slug);
       return { method: 'POST', path: `${P}/${project.slug}/prs/3/reviews`, body: { roles: ['qa'] }, jobId };
     },
-    // #612: the orchestrator job alone, the owner included among the refused.
-    expect: (who) => (who === 'orchestrator' ? ok(201) : refused('review-request-role')),
+    // #612: the orchestrator job alone among the roles; #1636: and the owner.
+    expect: (who) => (who === 'orchestrator' || who === 'owner' ? ok(201) : refused('review-request-role')),
   },
   {
     route: `POST ${P}/:slug/prs/:number/verdicts`,

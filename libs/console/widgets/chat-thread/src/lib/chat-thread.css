@@ -1,5 +1,5 @@
 /*
- * Paper Desk `.log` (#17): the thread reads at the reading width; the composer stays at the bottom of the screen.
+ * Paper Desk `.log` (#17): the thread reads at the chat's measure; the composer stays at the bottom of the screen.
  * #1518 (UX audit P3-4): a messenger's column, anchored at the bottom: given the height its page leaves, the log takes
  * the room above the composer and its messages sit at the log's end, so a short thread no longer floats the composer
  * up under its first lines with an empty screen below.
@@ -15,9 +15,10 @@
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
   gap: var(--space-4);
-  max-width: var(--page-w-read);
-  /* #1145: the thread starts at the page's edge, like every other reading column. */
-  margin: 0;
+  /* #1643 (design 1618 §Chat): a column of 68 characters in the middle of its track; the composer keeps its width. */
+  width: 100%;
+  max-width: var(--measure-chat);
+  margin-inline: auto;
 }
 
 .thread__log {
@@ -69,10 +70,14 @@
 
 .thread__row {
   display: block;
+  /* #1643: where a long reply's first line stands on open: under the phone's top bar, a breath below it. */
+  scroll-margin-top: calc(var(--top-bar-cover, 0px) + var(--jump-margin));
 }
 
 .thread__end {
   height: var(--space-px);
+  /* #1644: what covers the end without a composer (a member): the phone's tab bar; `coveredBottom()` reads it. */
+  scroll-margin-bottom: var(--bottom-bar-lift, 0px);
 }
 
 /* Sticks to the viewport's bottom over the thread; on the phone it lifts above the tab bar (`base.css`, #192). */
@@ -81,4 +86,27 @@
   bottom: var(--bottom-bar-lift, 0px);
   padding: var(--space-2) 0 var(--space-3);
   background: var(--bg);
+}
+
+/* #1553: a standing note under the wake line, as quiet as it. */
+.thread__notice {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.thread__composer > .thread__notice {
+  margin-block: var(--space-2);
+}
+
+/* #1644: a member has no composer; the band then holds «Новый ответ» alone. */
+.thread__composer--bare {
+  padding-block-start: 0;
+}
+
+/* «Новый ответ» stands centred in the composer's band, above the field, never over the thread's text. */
+.thread__fresh {
+  display: flex;
+  justify-content: center;
+  padding-block-end: var(--space-2);
 }

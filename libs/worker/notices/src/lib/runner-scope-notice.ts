@@ -116,7 +116,7 @@ interface StoredNotice {
 }
 
 /** One notice to write, its push, and what its log lines say about it (never a name, only kind and slug or count). */
-interface NoticeWrite {
+export interface NoticeWrite {
   readonly notice: NewAccountNotice;
   readonly message: (language: PushLanguage) => PushNotification;
   readonly logFields: Readonly<Record<string, string | number>>;
@@ -213,7 +213,7 @@ export async function noticeOwnersOfWidenedRunner(
  * payload off its fixed shape included) is logged by error name and `alongside` is written on its own, so the request
  * answers as it would have without the notice.
  */
-async function writeNotice(deps: NoticeDeps, write: NoticeWrite): Promise<RunnerScopeNoticeOutcome> {
+export async function writeNotice(deps: NoticeDeps, write: NoticeWrite): Promise<RunnerScopeNoticeOutcome> {
   const { notice, alongside, logFields } = write;
   const stored: StoredNotice = { id: notice.id, accountId: notice.accountId, message: write.message };
   let inserted: boolean;

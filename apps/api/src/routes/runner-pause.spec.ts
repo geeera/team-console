@@ -276,6 +276,71 @@ describe('the failure streak and limit failures', () => {
     ]);
   });
 
+  // #1612: three retries of a chat message on a computer that was not set up stopped the whole team.
+  it('leaves out a refusal over the runner’s own setup, within the budget, with its reason in the audit log', async () => {
+    const project = await seedTrackerProject();
+    const runner = await enrolRunner(OWNER_ACCOUNT_ID, { allowedProjects: [project.slug] });
+    const reasons = [
+      'repository-not-configured',
+      'project-not-allowed',
+      'repository-changed',
+      'repository-owner-changed',
+      'repository-not-configured',
+    ];
+    expect(reasons).toHaveLength(RUNNER_EXCLUSION_BUDGET);
+    let last = '';
+    for (const reason of reasons) {
+      last = await failOne(runner, project.slug, { reason }, false);
+    }
+    expect(await streakOf(project.slug)).toBeNull();
+    expect((await excludedRows(runner.id)).map((row) => JSON.parse(row.details) as unknown)).toEqual(
+      reasons.map((reason) => ({ reason, slug: project.slug })),
+    );
+    const finished = await env.DB.prepare(
+      `SELECT details FROM audit_events WHERE kind = 'job.finished' AND target = ?1`,
+    )
+      .bind(last)
+      .first<{ details: string }>();
+    expect(JSON.parse(finished?.details ?? '{}')).toMatchObject({ refused: 'repository-not-configured' });
+    // The reason is the runner's own word, so past the budget it counts like any failure.
+    for (let i = 0; i < 3; i += 1) {
+      await failOne(runner, project.slug, { reason: 'repository-not-configured' }, false);
+    }
+    expect(await streakOf(project.slug)).toEqual({ paused_by: 'system:failure-streak', failed_streak: 3 });
+  });
+
+  it('tells the owners once a day that a runner refused the project’s repository, and of no other refusal', async () => {
+    const project = await seedTrackerProject();
+    const runner = await enrolRunner(OWNER_ACCOUNT_ID, { allowedProjects: [project.slug] });
+    const noticed = async () =>
+      (
+        await env.DB.prepare(
+          `SELECT payload FROM account_notices WHERE kind = 'runner.repository_refused' AND payload LIKE ?1 ORDER BY id`,
+        )
+          .bind(`%"${project.slug}"%`)
+          .all<{ payload: string }>()
+      ).results.map((row) => JSON.parse(row.payload) as unknown);
+    await failOne(runner, project.slug, { reason: 'repository-not-configured' }, false);
+    await failOne(runner, project.slug, { reason: 'repository-changed', total_cost_usd: 1 }, false);
+    expect(await noticed()).toEqual([]);
+    await failOne(runner, project.slug, { reason: 'repository-changed' }, false);
+    await failOne(runner, project.slug, { reason: 'repository-changed' }, false);
+    await failOne(runner, project.slug, { reason: 'repository-owner-changed' }, false);
+    expect(await noticed()).toEqual([
+      { projectSlug: project.slug, trigger: 'repository-changed' },
+      { projectSlug: project.slug, trigger: 'repository-owner-changed' },
+    ]);
+  });
+
+  it('counts a refusal over a tampered mirror, and a setup reason on a job that ran', async () => {
+    const project = await seedTrackerProject();
+    const runner = await enrolRunner(OWNER_ACCOUNT_ID, { allowedProjects: [project.slug] });
+    await failOne(runner, project.slug, { reason: 'git-config-refused' }, false);
+    await failOne(runner, project.slug, { reason: 'repository-changed', total_cost_usd: 1 }, false);
+    expect(await streakOf(project.slug)).toEqual({ paused_by: null, failed_streak: 2 });
+    expect(await excludedRows(runner.id)).toEqual([]);
+  });
+
   // #701: the project's budget is shared, so enrolling more runners buys no more exclusions on one project.
   it('stops a project once its runners together have used the project’s exclusion budget', async () => {
     const project = await seedTrackerProject();

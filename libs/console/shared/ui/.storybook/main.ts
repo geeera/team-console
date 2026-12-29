@@ -82,6 +82,9 @@ const config: StorybookConfig = {
     // Attached files (#1555): the control and its rows, the grid of a sent message, the viewer.
     '../../../entities/attachment/src/**/*.stories.ts',
     '../../../features/attachment-viewer/src/**/*.stories.ts',
+    // `/stop` (#1559): one account's stop in every state.
+    '../../../widgets/stop-panel/src/**/*.stories.ts',
+    '../../../features/stop-account/src/**/*.stories.ts',
     // The runner help's views (#1552).
     '../../../widgets/runner-help/src/**/*.stories.ts',
   ],

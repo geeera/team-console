@@ -113,6 +113,9 @@ describe('integration: the PM’s chat behind a perimeter', () => {
   }, 180_000);
 
   afterAll(async () => {
+    if (stack === undefined) {
+      return;
+    }
     await front.close();
     await shut.close();
     await stack.stop();

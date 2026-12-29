@@ -7,9 +7,9 @@
 #   docker build -f apps/runner/Dockerfile -t team-console-runner .
 #   docker run --rm team-console-runner version
 #
-# node:22-bookworm-slim, pinned by the index digest (the root Dockerfile's; bump both together), from ECR Public and the
-# syntax frontend through mirror.gcr.io, never Docker Hub (#1468, docs/runbooks/container-images.md).
-ARG NODE_IMAGE=public.ecr.aws/docker/library/node:22-bookworm-slim@sha256:43ac6c60b8f89723f746e8a92ce91abd5017e627ce1ddfe4238355d3a30b772c
+# node:22-bookworm-slim, pinned by the index digest (the root Dockerfile's; bump both together). It and the syntax
+# frontend come through mirror.gcr.io, never Docker Hub (#1468, #1633, docs/runbooks/container-images.md).
+ARG NODE_IMAGE=mirror.gcr.io/library/node:22-bookworm-slim@sha256:43ac6c60b8f89723f746e8a92ce91abd5017e627ce1ddfe4238355d3a30b772c
 
 # --- build: the lockfile's exact versions, the npm package.json pins, then the bundle ---
 FROM ${NODE_IMAGE} AS build

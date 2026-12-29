@@ -9,6 +9,7 @@ export type ShellArea =
   | 'overview'
   | 'analytics'
   | 'limits'
+  | 'stop'
   | 'settings'
   | 'other';
 
@@ -36,6 +37,9 @@ export function shellAreaOf(url: string): ShellArea {
   if (path === '/limits') {
     return 'limits';
   }
+  if (path === '/stop') {
+    return 'stop';
+  }
   // The operator area (#750) is reached from Settings and crumbs back to it.
   if (path === '/settings' || path.startsWith('/settings/') || path.startsWith('/admin/')) {
     return 'settings';
@@ -51,6 +55,7 @@ const AREA_PAGE_TITLES: Readonly<Partial<Record<ShellArea, string>>> = {
   overview: 'shell.overview',
   analytics: 'shell.analytics',
   limits: 'shell.limits',
+  stop: 'shell.stop',
   settings: 'shell.settings',
 };
 

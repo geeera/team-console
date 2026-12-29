@@ -41,6 +41,12 @@ export interface DecidedQuestion {
 /** Where a decision was written down, as the head line of a decision comment names it. */
 export type DecisionChannel = 'team console' | 'hub chat' | 'team chat';
 
+/**
+ * The channel of a console decision the owner gave from the PM chat (#1553 slice 4). Never stored and never read from a
+ * comment: the Worker derives it from the chat action that names the decision.
+ */
+export type ChatDecisionChannel = 'chat';
+
 export interface OwnerDecisionRecord {
   /** v1: choices ride only on an approve. */
   readonly command: 'approve';
@@ -107,7 +113,8 @@ function refusal(field: string, detail: string): DecisionBindingRefusal {
   return { field, detail };
 }
 
-function choicesOf(value: unknown): readonly DecisionChoice[] | DecisionBindingRefusal {
+/** The `choices` of an approve on their shape alone, or why they were refused. */
+export function decisionChoicesOf(value: unknown): readonly DecisionChoice[] | DecisionBindingRefusal {
   const field = 'decision.choices';
   if (!Array.isArray(value) || value.length === 0 || value.length > DECISION_QUESTIONS_MAX) {
     return refusal(field, `choices must list 1 to ${DECISION_QUESTIONS_MAX} questions`);
@@ -159,7 +166,7 @@ export function decisionBindingOf(value: unknown): DecisionBinding | DecisionBin
   if (value['choices'] === undefined) {
     return { revision: value['revision'], confirmed: value['confirmed'] };
   }
-  const choices = choicesOf(value['choices']);
+  const choices = decisionChoicesOf(value['choices']);
   return 'field' in choices
     ? choices
     : { revision: value['revision'], choices, confirmed: value['confirmed'] };

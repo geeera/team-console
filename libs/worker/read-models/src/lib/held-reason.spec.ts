@@ -11,6 +11,7 @@ const LATE = '2026-12-10T18:00:00.000Z';
 const job = (overrides: Partial<HeldJobFacts> = {}): HeldJobFacts => ({
   id: 'job',
   needsLocal: false,
+  isAccountStopped: false,
   isAdmitted: true,
   roleLive: 0,
   roleMaxParallel: 2,
@@ -133,5 +134,14 @@ describe('heldForViewerOf', () => {
     const team = { reason: 'team-cap', until: null, cap: 2, runnerId: null } as const;
     expect(heldForViewerOf(team, false)).toEqual(team);
     expect(heldForViewerOf(null, false)).toBeNull();
+  });
+});
+
+describe('stopped work (#1559)', () => {
+  it('is the reason whatever else holds the job, and says the same to every reader', () => {
+    const facts = job({ isAccountStopped: true, isAdmitted: false, accountInFlight: 3 });
+    const held = heldReasonsOf([facts], []).get('job') ?? null;
+    expect(held).toEqual({ reason: 'account-stopped', until: null, cap: null, runnerId: null });
+    expect(heldForViewerOf(held, false)).toEqual(held);
   });
 });

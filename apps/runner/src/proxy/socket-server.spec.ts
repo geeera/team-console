@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { ConsoleRedirectedError, type ForwardRequest, type ForwardResponse } from '../client/runner-client';
 import { JOB_ID, OTHER_JOB_ID } from '../testing/fake-console';
 import { sendOnSocket as send, type SocketAnswer } from '../testing/socket-request';
+import type { PushOutcome } from '../jobs/job-pusher';
 import { JobRegistry } from './job-registry';
 import { PROXY_BODY_MAX_BYTES, startJobSocket, type JobSocket, type ProxyNotice } from './socket-server';
 
@@ -21,6 +22,7 @@ describe('job socket (threat model C3 / ADR 0006 R4)', () => {
   let registry: JobRegistry;
   let notices: { jobId: string; notice: ProxyNotice }[];
   let errors: unknown[];
+  let pushed: { jobId: string; branch: string; sha: string }[];
   let forwarded: {
     kind: 'project' | 'runner-job';
     jobId?: string;
@@ -32,7 +34,11 @@ describe('job socket (threat model C3 / ADR 0006 R4)', () => {
   const socketPath = (): string => join(dir, 'jobs', JOB_ID.slice(-6), 'sock', 'tc.sock');
 
   async function open(
-    overrides: { maxBodyBytes?: number; notice?: () => Promise<void> } = {},
+    overrides: {
+      maxBodyBytes?: number;
+      notice?: () => Promise<void>;
+      push?: () => Promise<PushOutcome>;
+    } = {},
   ): Promise<JobSocket> {
     socket = await startJobSocket({
       socketPath: socketPath(),
@@ -63,6 +69,8 @@ describe('job socket (threat model C3 / ADR 0006 R4)', () => {
         }),
       onError: (error) => errors.push(error),
       ...(overrides.maxBodyBytes === undefined ? {} : { maxBodyBytes: overrides.maxBodyBytes }),
+      ...(overrides.push === undefined ? {} : { pusher: { push: overrides.push } }),
+      onPushed: (jobId, details) => pushed.push({ jobId, ...details }),
     });
     return socket;
   }
@@ -86,6 +94,7 @@ describe('job socket (threat model C3 / ADR 0006 R4)', () => {
     );
     notices = [];
     errors = [];
+    pushed = [];
     forwarded = [];
     upstream = async () => ({
       status: 200,
@@ -213,18 +222,70 @@ describe('job socket (threat model C3 / ADR 0006 R4)', () => {
       expect(forwarded).toEqual([]);
     });
 
-    it('/ops/vcs-token answers 501 not-yet until 3b', async () => {
-      await open();
-      const answer = await send(socketPath(), {
-        method: 'POST',
-        path: '/ops/vcs-token',
-        headers: auth(token),
-        body: '{}',
+    describe('/ops/push (#1371): the runner pushes the job’s branch', () => {
+      const ask = (body?: string): Promise<SocketAnswer> =>
+        send(socketPath(), {
+          method: 'POST',
+          path: '/ops/push',
+          headers: { ...auth(token), 'Content-Type': 'application/json' },
+          ...(body === undefined ? {} : { body }),
+        });
+      const sha = 'a'.repeat(40);
+
+      it('answers 501 while this runner pushes for no job', async () => {
+        await open();
+        const answer = await ask('{}');
+        expect(answer.status).toBe(501);
+        expect(JSON.parse(answer.body)).toMatchObject({ type: 'https://team-console/problems/not-yet' });
       });
 
-      expect(answer.status).toBe(501);
-      expect(JSON.parse(answer.body)).toMatchObject({ type: 'https://team-console/problems/not-yet' });
-      expect(forwarded).toEqual([]);
+      it.each([undefined, '{}'])('answers the branch and the commit for the body %s', async (body) => {
+        await open({ push: async () => ({ ok: true, branch: 'feature/1-job-x', sha }) });
+        const answer = await ask(body);
+        expect(answer.status).toBe(200);
+        expect(JSON.parse(answer.body)).toEqual({ branch: 'feature/1-job-x', sha });
+        expect(pushed).toEqual([{ jobId: JOB_ID, branch: 'feature/1-job-x', sha }]);
+        expect(forwarded).toEqual([]);
+      });
+
+      it.each(['{"branch":"main"}', '[]', 'null', 'not json'])(
+        'refuses the body %s: the job chooses nothing',
+        async (body) => {
+          const push = vi.fn<() => Promise<PushOutcome>>();
+          await open({ push });
+          const answer = await ask(body);
+          expect(answer.status).toBe(422);
+          expect(JSON.parse(answer.body)).toMatchObject({
+            type: 'https://team-console/problems/push-invalid',
+          });
+          expect(push).not.toHaveBeenCalled();
+        },
+      );
+
+      it('passes a refusal on with its own slug and detail, and notices it', async () => {
+        await open({
+          push: async () => ({ ok: false, status: 409, reason: 'push-refused', detail: 'GitHub refused' }),
+        });
+        const answer = await ask();
+        expect(answer.status).toBe(409);
+        expect(JSON.parse(answer.body)).toMatchObject({
+          type: 'https://team-console/problems/push-refused',
+          detail: 'GitHub refused',
+        });
+        expect(notices).toEqual([
+          {
+            jobId: JOB_ID,
+            notice: {
+              proxy: 'refused',
+              method: 'POST',
+              pathClass: 'op',
+              status: 409,
+              reason: 'push-refused',
+            },
+          },
+        ]);
+        expect(pushed).toEqual([]);
+      });
     });
 
     it('a key-agent op without a valid token is 401 first', async () => {

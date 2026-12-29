@@ -1,4 +1,5 @@
 import { Dialog, DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, forwardRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -48,12 +49,14 @@ export interface ConfirmInput {
  * when to try again). The dialog stays open with the message as an alert; any other error shows `errorMessage`.
  * `refill` replaces the field's value (a conflict: the live value the owner should look at before sending again).
  * `link` is the one place the refusal is fixed (#750: "Set the token"); following it closes every open sheet.
+ * `next` says what the buttons do from here when trying the same again is not the answer (#1559).
  */
 export class ConfirmFailure extends Error {
   constructor(
     message: string,
     readonly refill?: string,
     readonly link?: ConfirmFailureLink,
+    readonly next?: ConfirmFailureNext,
   ) {
     super(message);
     this.name = 'ConfirmFailure';
@@ -64,6 +67,26 @@ export class ConfirmFailure extends Error {
 export interface ConfirmFailureLink {
   readonly label: string;
   readonly route: readonly string[];
+}
+
+/** The buttons after one failure (#1559), already translated; a new attempt puts the dialog's own back. */
+export interface ConfirmFailureNext {
+  /** `retry` (the default) runs the action again, `close` only closes the dialog as cancelled, `none` hides Confirm. */
+  readonly confirm?: 'retry' | 'close' | 'none';
+  readonly confirmLabel?: string;
+  readonly cancelLabel?: string;
+}
+
+/** What a running `action` can tell its dialog. */
+export interface ConfirmProgress {
+  /** The outcome is unknown and being looked up (#1559): `message` replaces Confirm until the action settles. */
+  checking(message: string): void;
+}
+
+/** A point of a confirmation; `lead` is a run-in in bold ("Kept:"). */
+export interface ConfirmItem {
+  readonly lead?: string;
+  readonly text: string;
 }
 
 /**
@@ -77,9 +100,10 @@ export interface ConfirmLink {
 
 export interface ConfirmOptions {
   readonly title: string;
-  readonly message: string;
+  /** Left out when the points say it all. */
+  readonly message?: string;
   /** Points under the message, e.g. what happens to runs in progress. */
-  readonly items?: readonly string[];
+  readonly items?: readonly (string | ConfirmItem)[];
   /** A quieter second paragraph under the message, e.g. what is left behind. */
   readonly note?: string;
   /** Shown above the message in the danger tone: something to check before confirming. */
@@ -98,8 +122,9 @@ export interface ConfirmOptions {
    * The work behind Confirm, given the field's trimmed value ('' without one). While it runs the dialog stays open,
    * Confirm reads `busyLabel` and Escape, the scrim and the close button do nothing; a rejection keeps the dialog
    * open with the `ConfirmFailure` message (or `errorMessage`) as an alert, and Confirm becomes Try again.
+   * The dialog always passes `progress`; it is optional because an action also runs without a dialog to tell.
    */
-  readonly action?: (input: string) => Promise<unknown>;
+  readonly action?: (input: string, progress?: ConfirmProgress) => Promise<unknown>;
   readonly busyLabel?: string;
   readonly errorMessage?: string;
 }
@@ -124,10 +149,16 @@ let nextFieldId = 0;
       @if (options.message) {
         <p class="tc-confirm__message">{{ options.message }}</p>
       }
-      @if (options.items?.length) {
+      @if (items.length > 0) {
         <ul class="tc-confirm__items">
-          @for (item of options.items; track $index) {
-            <li>{{ item }}</li>
+          @for (item of items; track $index) {
+            @if (item.lead) {
+              <li>
+                <b>{{ item.lead }}</b> {{ item.text }}
+              </li>
+            } @else {
+              <li>{{ item.text }}</li>
+            }
           }
         </ul>
       }
@@ -216,25 +247,29 @@ let nextFieldId = 0;
         </a>
       }
     }
+    <!-- Always there, so the words that arrive in it are announced. -->
+    <p class="tc-confirm__checking" role="status">{{ checking() }}</p>
     <!-- In the frame's footer, so Cancel and Confirm stay in view however long the text is (#274). -->
     <ng-template tcSheetFooter="primary">
-      <button
-        tc-button
-        type="button"
-        class="tc-confirm__ok"
-        [variant]="options.tone === 'danger' ? 'danger' : 'primary'"
-        [loading]="running()"
-        [attr.aria-disabled]="running() || isHeld() ? 'true' : null"
-        (click)="confirm()"
-      >
-        @if (running() && options.busyLabel) {
-          {{ options.busyLabel }}
-        } @else if (failure() !== null && !isHeld()) {
-          {{ options.retryLabel || ('ui.error.retry' | transloco) }}
-        } @else {
-          {{ checked()?.confirmLabel || options.confirmLabel || ('ui.confirm.ok' | transloco) }}
-        }
-      </button>
+      @if (hasConfirm()) {
+        <button
+          tc-button
+          type="button"
+          class="tc-confirm__ok"
+          [variant]="options.tone === 'danger' && next()?.confirm !== 'close' ? 'danger' : 'primary'"
+          [loading]="running()"
+          [attr.aria-disabled]="running() || isHeld() ? 'true' : null"
+          (click)="confirm()"
+        >
+          @if (running() && options.busyLabel) {
+            {{ options.busyLabel }}
+          } @else if (failure() !== null && !isHeld()) {
+            {{ next()?.confirmLabel || options.retryLabel || ('ui.error.retry' | transloco) }}
+          } @else {
+            {{ checked()?.confirmLabel || options.confirmLabel || ('ui.confirm.ok' | transloco) }}
+          }
+        </button>
+      }
     </ng-template>
     <ng-template tcSheetFooter="secondary">
       <button
@@ -244,7 +279,7 @@ let nextFieldId = 0;
         [attr.aria-disabled]="running() ? 'true' : null"
         (click)="cancel()"
       >
-        {{ options.cancelLabel || ('ui.confirm.cancel' | transloco) }}
+        {{ next()?.cancelLabel || options.cancelLabel || ('ui.confirm.cancel' | transloco) }}
       </button>
     </ng-template>
   `,
@@ -256,12 +291,21 @@ export class ConfirmDialog {
   private readonly ref = inject<DialogRef<boolean>>(DialogRef);
   private readonly dialogs = inject(Dialog);
   private readonly transloco = inject(TranslocoService);
+  private readonly document = inject(DOCUMENT);
 
+  protected readonly items: readonly ConfirmItem[] = (this.options.items ?? []).map((item) =>
+    typeof item === 'string' ? { text: item } : item,
+  );
   protected readonly fieldId = `tc-confirm-field-${nextFieldId++}`;
   protected readonly running = signal(false);
   /** The alert after a failed action; `null` while none failed. */
   protected readonly failure = signal<string | null>(null);
   protected readonly failureLink = signal<ConfirmFailureLink | null>(null);
+  /** What the last failure made of the buttons. */
+  protected readonly next = signal<ConfirmFailureNext | null>(null);
+  /** The words while the action looks up what happened; empty otherwise. */
+  protected readonly checking = signal('');
+  protected readonly hasConfirm = computed(() => this.checking() === '' && this.next()?.confirm !== 'none');
   protected readonly value = signal(this.options.input?.value ?? '');
   /** The date field's own finding (text that is not a date, a day outside min/max); `null` for a text field. */
   protected readonly pickerProblem = signal<DatePickerProblem | null>(null);
@@ -312,6 +356,10 @@ export class ConfirmDialog {
   }
 
   protected async confirm(): Promise<void> {
+    if (this.next()?.confirm === 'close') {
+      this.ref.close(false);
+      return;
+    }
     const action = this.options.action;
     if (action === undefined) {
       this.ref.close(true);
@@ -323,10 +371,16 @@ export class ConfirmDialog {
     this.running.set(true);
     this.failure.set(null);
     this.failureLink.set(null);
+    this.next.set(null);
     // aria-disabled, not disabled: the focused Confirm keeps focus while the work runs.
     this.ref.disableClose = true;
     try {
-      await action(this.value().trim());
+      await action(this.value().trim(), {
+        checking: (message) => {
+          this.leaveConfirm();
+          this.checking.set(message);
+        },
+      });
     } catch (error: unknown) {
       // The caller's action owns its own logging; the dialog only says why it did not happen.
       this.failure.set(
@@ -338,11 +392,24 @@ export class ConfirmDialog {
         this.value.set(error.refill);
       }
       this.failureLink.set(error instanceof ConfirmFailure ? (error.link ?? null) : null);
+      const next = error instanceof ConfirmFailure ? (error.next ?? null) : null;
+      if (next?.confirm === 'none') {
+        this.leaveConfirm();
+      }
+      this.next.set(next);
       return;
     } finally {
+      this.checking.set('');
       this.running.set(false);
       this.ref.disableClose = false;
     }
     this.ref.close(true);
+  }
+
+  /** Confirm is about to go: Cancel, which stays, takes its focus, so it never drops to the page behind. */
+  private leaveConfirm(): void {
+    if (this.document.activeElement?.classList.contains('tc-confirm__ok') === true) {
+      this.document.querySelector<HTMLElement>('.tc-confirm__cancel')?.focus();
+    }
   }
 }

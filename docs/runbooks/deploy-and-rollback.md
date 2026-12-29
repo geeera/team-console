@@ -75,8 +75,9 @@ git diff --name-status <ref> origin/<branch> -- apps/api/migrations/
 
 Treat any migration as a blocker if it drops or renames a table, column, index or trigger, rebuilds a table
 (`CREATE TABLE …_new` + `DROP TABLE` + `RENAME`), tightens a `CHECK`, `NOT NULL` or unique constraint, or adds a
-guard trigger that the old code's writes would trip. Table rebuilds exist today (`0014`, `0019`, `0029`, `0045`),
-and several migrations replace or drop guard triggers (`0030`, `0042`–`0044`). If one is in range, don't roll back
+guard trigger that the old code's writes would trip. Table rebuilds exist today (`0014`, `0019`, `0029`, `0045`,
+`0073`, `0076`, `0078`, `0079`), several migrations replace or drop guard triggers (`0030`, `0042`–`0044`), and `0080` adds one
+to `verdicts` (a Worker from before it also records verdicts without a base, which never count). If one is in range, don't roll back
 to that `ref`: roll forward with a fix instead, or restore the D1 database from a Time Travel bookmark taken before
 the migration (`wrangler d1 time-travel restore`). That also loses every write made after the bookmark.
 
@@ -221,7 +222,8 @@ npx wrangler d1 execute team-console-<env> --env <env> --remote --config apps/ap
 ```
 
 Check: the route answers 503 `vcs-token-stopped`. Settling tokens already handed out keeps working, so the record
-stays complete; a token already handed out expires within the hour. The owner's stop of all work (#1559) holds this route
+stays complete; a token already handed out expires within the hour. A runner revokes it earlier, when it sees that its
+job was cancelled, which is at its next heartbeat (a minute). The owner's stop of all work (#1559) holds this route
 too, for that account only (409 `vcs-token-account-stopped`). Lift the stop once the cause is fixed and recorded
 on the issue:
 

@@ -32,6 +32,7 @@ export const SCHEDULE_OUTCOMES = [
   'no-runner',
   'late',
   'access-source-hosted',
+  'account-stopped',
   'error',
 ] as const;
 export type ScheduleOutcome = (typeof SCHEDULE_OUTCOMES)[number];

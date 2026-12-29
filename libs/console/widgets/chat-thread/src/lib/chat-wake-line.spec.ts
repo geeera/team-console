@@ -4,7 +4,15 @@ import { chatStatusFixture, type ChatFailure } from '@console/entities/chat';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import { provideRouter } from '@angular/router';
 import type { ChatStatusDto } from '@shared/contracts';
-import { ChatWakeLine, chatWakeViewOf, type ChatPauseLine, type ChatWakeView } from './chat-wake-line';
+import {
+  ChatWakeLine,
+  chatResumeHintOf,
+  chatWakeViewOf,
+  type ChatPauseLine,
+  type ChatResumeHint,
+  type ChatWakeView,
+} from './chat-wake-line';
+import type { ChatTurnClock } from './chat-turn';
 
 @Component({
   imports: [ChatWakeLine],
@@ -13,6 +21,8 @@ import { ChatWakeLine, chatWakeViewOf, type ChatPauseLine, type ChatWakeView } f
     [wakeFailure]="failure()"
     [isWaking]="isWaking()"
     [pause]="pause()"
+    [resumeHint]="hint()"
+    [clock]="clock()"
     name="Storify"
     (retry)="retried = retried + 1"
   />`,
@@ -22,6 +32,8 @@ class Host {
   readonly failure = signal<ChatFailure | null>(null);
   readonly isWaking = signal(false);
   readonly pause = signal<ChatPauseLine | null>(null);
+  readonly hint = signal<ChatResumeHint>('none');
+  readonly clock = signal<ChatTurnClock | null>(null);
   retried = 0;
 }
 
@@ -36,6 +48,11 @@ describe('chatWakeViewOf', () => {
   it.each<[string, Partial<ChatStatusDto>, ChatWakeView]>([
     ['idle', { wake: 'idle' }, 'none'],
     ['running', { wake: 'running', pending: 1 }, 'typing'],
+    [
+      'queued while all work is stopped, whatever else holds it',
+      { wake: 'queued', pending: 1, accountStopped: true, pausedBy: 'owner' },
+      'account-stopped',
+    ],
     ['queued with a runner ready', { wake: 'queued', pending: 1 }, 'queued'],
     [
       'queued with the runner offline',
@@ -108,8 +125,12 @@ describe('ChatWakeLine', () => {
   });
 
   it.each<[Partial<ChatStatusDto>, string, string]>([
-    [{ wake: 'running', pending: 1 }, 'typing', 'PM печатает'],
-    [{ wake: 'queued', pending: 1 }, 'queued', 'В очереди'],
+    [{ wake: 'running', pending: 1 }, 'typing', 'PM читает проект и пишет ответ'],
+    [
+      { wake: 'queued', pending: 1 },
+      'queued',
+      'В очереди: раннер возьмёт сообщение, как только освободится.',
+    ],
     [{ wake: 'queued', pending: 1, runnerAvailability: 'offline' }, 'runner-offline', 'Раннер не в сети.'],
     [
       { wake: 'queued', pending: 1, runnerAvailability: 'paused' },
@@ -135,7 +156,7 @@ describe('ChatWakeLine', () => {
     [
       { wake: 'queued', pending: 1, runnerAvailability: 'team-paused', pausedBy: 'system:failure-streak' },
       'failure-streak',
-      'Storify: команда остановилась сама.',
+      'Команда остановилась сама после 3 неудачных запусков подряд.',
     ],
     [{ wake: 'failed', pending: 1 }, 'no-answer', 'PM не ответил. Сообщение сохранено — повторите.'],
     [
@@ -150,8 +171,82 @@ describe('ChatWakeLine', () => {
     const { root } = render((host) => host.status.set(chatStatusFixture(status)));
     expect(line(root).getAttribute('data-wake')).toBe(view);
     expect(line(root).textContent).toContain(copy);
-    // The spinner belongs to the typing line alone.
-    expect(line(root).querySelector('tc-spinner') !== null).toBe(view === 'typing');
+    // Only real work breathes: the dot belongs to the typing line alone, and no line spins (#1644).
+    expect(line(root).querySelector('tc-live-dot') !== null).toBe(view === 'typing');
+    expect(line(root).querySelector('tc-spinner')).toBeNull();
+    // The thread says each change once; the line itself is never a live region.
+    expect(line(root).querySelector('[role="status"], [aria-live]')).toBeNull();
+  });
+
+  describe('the turn: queued, then working with the seconds (#1644)', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('keeps one line while queued turns into working; only its words and mark change', () => {
+      const { root, host, detect } = render((h) =>
+        h.status.set(chatStatusFixture({ wake: 'queued', pending: 1 })),
+      );
+      const queued = root.querySelector('[data-testid="chat-turn"]');
+      expect(queued?.getAttribute('data-turn')).toBe('queued');
+      expect(queued?.querySelector('tc-icon')).not.toBeNull();
+
+      host.status.set(chatStatusFixture({ wake: 'running', pending: 1 }));
+      detect();
+      const working = root.querySelector('[data-testid="chat-turn"]');
+      expect(working).toBe(queued);
+      expect(working?.getAttribute('data-turn')).toBe('typing');
+      expect(working?.querySelector('tc-live-dot')).not.toBeNull();
+      expect(working?.querySelector('[data-testid="chat-typing"]')?.classList).toContain('m-swap');
+    });
+
+    it('counts the seconds of a turn it saw start, every second, without reading them out', () => {
+      vi.useFakeTimers({ now: 1_000_000 });
+      const { root, host, detect } = render((h) => {
+        h.status.set(chatStatusFixture({ wake: 'running', pending: 1 }));
+        h.clock.set({ jobId: 'j', runningSince: 1_000_000, sawStart: true, seenAt: 0 });
+      });
+      const elapsed = (): string =>
+        root.querySelector('[data-testid="chat-elapsed"]')?.textContent?.trim() ?? '';
+      expect(elapsed()).toBe('0 с');
+      vi.advanceTimersByTime(12_000);
+      detect();
+      expect(elapsed()).toBe('12 с');
+      vi.advanceTimersByTime(53_000);
+      detect();
+      expect(elapsed()).toBe('1 мин 5 с');
+      expect(
+        root.querySelector('[data-testid="chat-elapsed"]')?.closest('[aria-live], [role="status"]'),
+      ).toBeNull();
+
+      host.status.set(chatStatusFixture({ wake: 'idle' }));
+      detect();
+      expect(root.querySelector('[data-testid="chat-elapsed"]')).toBeNull();
+      // The ticker stopped with the turn: nothing is left running.
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('says «at least» for a turn already running when this page first saw it (a reload)', () => {
+      vi.useFakeTimers({ now: 2_000_000 });
+      const { root } = render((h) => {
+        h.status.set(chatStatusFixture({ wake: 'running', pending: 1 }));
+        h.clock.set({ jobId: 'j', runningSince: 1_993_000, sawStart: false, seenAt: 0 });
+      });
+      const elapsed = root.querySelector('[data-testid="chat-elapsed"]');
+      expect(elapsed?.textContent?.trim()).toBe('не меньше 7 с');
+      expect(elapsed?.getAttribute('data-at-least')).toBe('true');
+    });
+
+    it('shows no seconds while queued, or without a start', () => {
+      const { root, host, detect } = render((h) =>
+        h.status.set(chatStatusFixture({ wake: 'queued', pending: 1 })),
+      );
+      host.clock.set({ jobId: 'j', runningSince: null, sawStart: true, seenAt: 0 });
+      detect();
+      expect(root.querySelector('[data-testid="chat-elapsed"]')).toBeNull();
+      host.status.set(chatStatusFixture({ wake: 'running', pending: 1 }));
+      host.clock.set(null);
+      detect();
+      expect(root.querySelector('[data-testid="chat-elapsed"]')).toBeNull();
+    });
   });
 
   it('is empty while nothing waits', () => {
@@ -166,7 +261,11 @@ describe('ChatWakeLine', () => {
       const { root, host, detect } = render((h) =>
         h.status.set(chatStatusFixture({ wake: 'failed', failure: reason, pending: 1 })),
       );
-      (root.querySelector('[data-testid="chat-wake-retry"]') as HTMLButtonElement).click();
+      const retry = root.querySelector('[data-testid="chat-wake-retry"]') as HTMLButtonElement;
+      // The line says what failed, with «Повторить»; it fades in like any other line and never shakes (#1644).
+      expect(retry.textContent?.trim()).toBe('Повторить');
+      expect(retry.closest('.wake__line')?.classList).toContain('m-swap');
+      retry.click();
       expect(host.retried).toBe(1);
 
       host.failure.set(failure('rate-limited'));
@@ -182,5 +281,61 @@ describe('ChatWakeLine', () => {
     );
     expect(root.querySelector('a')?.getAttribute('href')).toBe('/settings/runners');
     expect(line(root).textContent).toContain('Storify');
+  });
+});
+
+describe('chatResumeHintOf', () => {
+  const paused = chatStatusFixture({ wake: 'queued', pending: 1, pausedBy: 'system:failure-streak' });
+
+  it('offers the word on the console tracker, the Actions panel on GitHub Issues, nothing to a member', () => {
+    expect(chatResumeHintOf(true, true, paused)).toBe('word');
+    // There the chat refuses the word (`not-console-tracker`), so the line never names it.
+    expect(chatResumeHintOf(true, false, paused)).toBe('actions');
+    expect(chatResumeHintOf(false, true, paused)).toBe('none');
+    expect(chatResumeHintOf(true, true, null)).toBe('none');
+  });
+
+  it('promises nothing while the account is stopped', () => {
+    expect(chatResumeHintOf(true, true, { ...paused, accountStopped: true })).toBe('none');
+    expect(chatResumeHintOf(true, false, { ...paused, accountStopped: true })).toBe('none');
+  });
+});
+
+describe('ChatWakeLine’s paused lines', () => {
+  function render(status: Partial<ChatStatusDto>, hint: ChatResumeHint): HTMLElement {
+    TestBed.configureTestingModule({ imports: [Host], providers: [provideConsoleI18n(), provideRouter([])] });
+    const fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.status.set(chatStatusFixture({ wake: 'queued', pending: 1, ...status }));
+    fixture.componentInstance.hint.set(hint);
+    fixture.detectChanges();
+    return (fixture.nativeElement as HTMLElement).querySelector('tc-chat-wake') as HTMLElement;
+  }
+  const text = (el: HTMLElement) => el.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+  it('names the team’s own stop and the count, then the word to an owner who may write', () => {
+    const line = render({ pausedBy: 'system:failure-streak' }, 'word');
+    expect(text(line)).toBe(
+      'Storify на паузе. Команда остановилась сама после 3 неудачных запусков подряд. Чтобы продолжить, напишите «продолжай».',
+    );
+  });
+
+  it('names the cause and the Actions panel on a project still on GitHub Issues, never the word', () => {
+    const line = render({ pausedBy: 'system:failure-streak' }, 'actions');
+    expect(text(line)).toContain('Команда остановилась сама после 3 неудачных запусков подряд.');
+    expect(text(line)).toContain('откройте «Действия» → «Возобновить»');
+    expect(text(line)).not.toContain('продолжай');
+  });
+
+  it('gives a member the cause alone', () => {
+    const line = render({ pausedBy: 'system:failure-streak' }, 'none');
+    expect(text(line)).toBe('Storify на паузе. Команда остановилась сама после 3 неудачных запусков подряд.');
+  });
+
+  it('adds the word to the owner’s own pause', () => {
+    expect(text(render({ pausedBy: 'owner' }, 'word'))).toContain('Чтобы возобновить, напишите «продолжай».');
+  });
+
+  it('adds nothing to a budget stop', () => {
+    expect(text(render({ pausedBy: 'system:budget' }, 'word'))).not.toContain('продолжай');
   });
 });

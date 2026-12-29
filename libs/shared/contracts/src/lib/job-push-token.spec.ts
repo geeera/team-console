@@ -125,6 +125,13 @@ describe('checkSettleJobPushTokenInput', () => {
     expect(checkSettleJobPushTokenInput({ outcome: 'unused', sha: null, revoked: true }).ok).toBe(true);
   });
 
+  it('takes a token its runner does not hold as unknown, without a sha and not revoked', () => {
+    expect(checkSettleJobPushTokenInput({ outcome: 'unknown', revoked: false })).toEqual({
+      ok: true,
+      value: { outcome: 'unknown', sha: null, revoked: false },
+    });
+  });
+
   it.each([
     [{ outcome: 'pushed', revoked: true }, 'sha'],
     [{ outcome: 'pushed', sha: 'abc123', revoked: true }, 'sha'],
@@ -133,6 +140,8 @@ describe('checkSettleJobPushTokenInput', () => {
     [{ outcome: 'pushed', sha: SHA }, 'revoked'],
     [{ outcome: 'pushed', sha: SHA, revoked: 'yes' }, 'revoked'],
     [{ outcome: 'merged', revoked: true }, 'outcome'],
+    [{ outcome: 'unknown', sha: SHA, revoked: false }, 'sha'],
+    [{ outcome: 'unknown', revoked: true }, 'revoked'],
     [{ outcome: 'pushed', sha: SHA, revoked: true, branch: 'x' }, 'body'],
   ])('refuses %j on %s', (body, field) => {
     const checked = checkSettleJobPushTokenInput(body);
@@ -173,6 +182,8 @@ describe('the DTO guards', () => {
     expect(isJobPushSettlementDto(settled)).toBe(true);
     expect(isJobPushSettlementDto({ ...settled, sha: null })).toBe(false);
     expect(isJobPushSettlementDto({ ...settled, outcome: 'unused', sha: null })).toBe(true);
+    expect(isJobPushSettlementDto({ ...settled, outcome: 'unknown', sha: null, revoked: false })).toBe(true);
+    expect(isJobPushSettlementDto({ ...settled, outcome: 'unknown', sha: null })).toBe(false);
   });
 
   it('names a full commit id only', () => {

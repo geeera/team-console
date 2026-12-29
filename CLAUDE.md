@@ -66,13 +66,16 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   created, the one workflow file, a pull request; never the default branch, never a `PATCH`/`DELETE` of a ref, never a
   merge, nothing from the request. It runs only while `ALLOW_ACTIONS_SETUP_WRITE` is `true` in `wrangler.jsonc` (never
   `--var`, a secret or a dashboard edit) and no `operator_stops` row stops it; no Worker code writes that table.
-- Job push tokens (#1371, ADR 0008 "Amendment (#1371)", migration 0076): `POST /api/v1/runner/jobs/:id/vcs-token`
+- Job push tokens (#1371, ADR 0008 "Amendment (#1371)", migrations 0076 and 0079): `POST /api/v1/runner/jobs/:id/vcs-token`
   and its settle are the runner JWT's only; `apps/api/src/jobs/push-token.ts` is the one caller of the `job-push`
   scoped mint (exactly `contents: write`, one repository id). The branch is the console's, never the request's; the
   token is never cached, stored, logged or audited; `JobPushTokensRepo` is the only writer of `job_push_tokens` and
   `job_push_branches`. It runs only while `ALLOW_JOB_PUSH_TOKENS` is `true` in `wrangler.jsonc` (never `--var`, a
   secret or a dashboard edit) and no `job-push-token` row of `operator_stops` stops it; `accountNotStoppedSql` holds the request and the hand-over
-  (#1559).
+  (#1559). The runner's side: a job asks `/ops/push` with no member and never sees a token; `JobPusher`
+  (`apps/runner/src/jobs/job-pusher.ts`) takes the commits in as data (`git/job-pack.ts`), pushes with config from
+  `git/push-remote.ts` alone, revokes and settles on every path. `run-job.ts` gives a pusher to a `task` job on the `user`
+  backend only, and closes it at every stop and end of the job.
 - Console-driven orchestration (#1039, ADR 0010, migration 0045): a run is a chain of short `orchestrate` step jobs,
   never one long one; the run lock is `team_state.orchestrate_run_id`, cleared by a hard-cancel Stop. A step mints
   `task` children only through `POST …/jobs/:id/children`, for `TASK_ROLES` (`dev`/`dev-light`/`dev-heavy`) only —
@@ -120,8 +123,8 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   most `TEAM_GRAPH_QUERY_BUDGET` (6) queries: the run (`window` `run` from the run id's ULID time while one is on, else
   `today` from `startOfLocalDayOf(tz)`, default UTC; `tz` shape-checked by `isTimezone`, 400 `query-invalid`), the
   per-role job tally (`JobsRepo.roleTallyOf`: live jobs whenever enqueued, `failed`/`lost` ended in the window, up to 3
-  live item numbers), the pull requests open or changed in the window with each role's newest verdict in one read
-  (`VerdictsRepo.latestPerRoleOfProject`; enums and instants only), `availabilityOf`, and on the console tracker the
+  live item numbers), the pull requests open or changed in the window with each role's verdict in force in one read
+  (`VerdictsRepo.inForcePerRoleOfProject`; enums and instants only), `availabilityOf`, and on the console tracker the
   open questions (`TrackerReads.questions`) and approved queue (`ItemsRepo.countApprovedOpen`), `null` on GitHub
   Issues. `merge` is the D1-only approximation documented on `TeamGraphMergeDto`; `GET …/prs/:n/gate` stays the
   authority. Never a runner, verdict text, title or other free text. Fixture `apps/api/fixtures/team-graph.json`.
@@ -145,14 +148,23 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   catches up and never lifts a pause. Switching it on under `subscription` needs `acceptUnattendedRisk`, judged inside
   the write. The Team settings save switches off an unconsented schedule when the project moves to `subscription`
   (`SchedulesRepo.accessSourceStatements` in its batch). `GET …/schedule` is the account's; `PUT` is the owner's.
-- Stop everything (#1559, migration 0075, `docs/security/1559-stop-everything.md`; `AccountStopsRepo` the only writer
-  of `account_stops`): `POST /api/v1/accounts/:id/stop` and `…/resume {stopId}` (account owner; 404 until slice 2 is
-  complete, option `accountStop` of `createApiApp`). The stop cancels the account's work under way in one batch and holds
-  the rest; the resume closes exactly the stop named, lifts nothing else and wakes the held runs (`account-resume`). Run
+- Stop everything (#1559, migrations 0075 and 0078, `docs/security/1559-stop-everything.md`; `AccountStopsRepo` the only writer
+  of `account_stops`): `GET`/`POST /api/v1/accounts/:id/stop` and `…/resume {stopId}` (account owner; a member reads only since when; every
+  owner gets an `account.stop` notice of both, migration 0078). `GET /accounts` says since when each account is stopped
+  and whether owners are offered the button (`ACCOUNT_STOP_OFFERED`, `false` everywhere; off, a new stop is 409
+  `account-stop-off`, a resume always works). The stop
+  cancels the account's work under way in one batch and holds the rest; the resume closes exactly the stop named, lifts nothing else and wakes the held runs (`account-resume`). Run
   now, Continue, a routine and a runner check answer 409 `account-stopped` (`accountStopRefusal`). Every statement
   that hands out a job, starts a run, takes a step or looks for stalled runs carries `accountNotStoppedSql`
   (`claim-admission.ts`); `account-stop-term.spec.ts` fails without it. A new job write takes the job's hold
   (`withJobTokenHold`) and gets a case in `account-stop.spec.ts`.
+  Console: `@console/entities/account-stop` (`AccountStopsStore`: which owned accounts are stopped, loaded lazily by the
+  eager shell; `AccountStopReader` polls one stop), `@console/features/stop-account` (`StopEverything`, `ResumeWork`: one
+  `Sheet.confirm` each), `@console/widgets/stop-panel`, `@console/pages/stop` (`/stop`). No answer (`no-answer`) is never
+  told as "not stopped", and a job counts as ended only when its computer said so. While work is stopped the shell's
+  `StoppedBanner` says so, and every control that starts work takes its `offReason` from `ProjectStops`: focusable, off,
+  with the reason; a new one does the same. The confirm's lists, progress line and
+  next step after a failure are the kit's `ConfirmItem`, `ConfirmProgress` and `ConfirmFailureNext`.
 - Runner checks (#1059, migration 0049, `RunnerChecksRepo` the only reader and writer of `runner_checks`): a check is
   never a job. It is delivered in the claim handler before `jobs.claim`, only to a poll whose body declares the kind
   (`capabilities.checks` stored by `json_set` gates the enqueue alone), as exactly `{check: {id, kind,
@@ -193,8 +205,8 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   `GET items/:key/attachments`) pass the comments' read row and then the one reader rule in SQL (a refusal is always 404
   `attachment-not-found`): the account's people, an unsent file only its uploader, a live job only on a runner of the
   project's own account and never `actions-ephemeral`, chat-only files only to a live `chat` job. Links: the owner via
-  `attachments: [ids]` on `POST items`/`POST items/:key/comments` (in the write's batch; `[files]` is an attachment-only
-  body), the `pm` job only via `POST items/:key/attachments`, any other job 403 `attachment-link-role`. Every R2 call
+  `attachments: [ids]` on `POST items`/`POST items/:key/comments`/`POST chat` (in the write's batch; `[files]` is an attachment-only
+  body; in the chat never beside `confirms`, a word with files is no command, and a file never authorises an action), the `pm` job only via `POST items/:key/attachments`, any other job 403 `attachment-link-role`. Every R2 call
   first takes one from the account's UTC-day counter (`attachments-budget` 503); `DELETE` never does and only moves the
   row to `deleted`; triggers fill `attachment_purges` and `sweepAttachments` (Cron) aborts/deletes in R2, then the purge
   row, and retires abandoned (24 h, hourly) and expired (daily) files from cursors in `attachment_sweeps` (migration 0073, #1584: six
@@ -307,7 +319,30 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   on the phone; `ChatWakeLine`/`chatWakeViewOf`: the one line under the last message, a spinner for `running` only;
   a member reads and never writes — `ChatSectionPage` hides the composer by `projectAccountRoleOf`, the store on the
   Worker's 403). `pushTargetOf` accepts exactly `/p/<slug>/chat`. The e2e `chat.e2e.ts` replies as a real runner.
-- Verdicts and role keys (#1102, Phase 2-C S1, ADR 0006 "Amendment (#1102)", migration 0055; `VerdictsRepo` the only
+  Run control (#1553 slice 3, ADR 0011 "As built (slice 3)", migration 0077): kinds `run.start|run.stop|team.pause|
+  team.resume` (tier `owner`) run only in the owner's request — a whole-message command word (`chatCommandOf`), a tap,
+  or `confirms` — through `startOrchestrationRun`, `stopRunGracefully` and `writeTeamState`, with the receipt row in the
+  effect's batch (`batchWrapped`, `ChatActionsRepo.commandStatements`); refusals are 409 `chat-command-refused`
+  `reason` from `CHAT_COMMAND_REFUSALS` (`chatRunRefusalOf`), worded by the console under the message. A chat start
+  ships off: `CHAT_RUN_START_ENABLED` (`chat-run-switch.ts`, `false`, judged first on every path, `start-off`; specs
+  only override it); no hard-stop, waiver or account kind. A chat resume lifts only the pause it judged
+  (`TeamStateRepo.resume` with `ExpectedPause`, never `system:budget`; else `pause-changed` or a `stale` card), and the
+  receipt row keeps which pause it lifted (`lifted_pause`, `lifted_while_account_stopped`; `chatResumeLinesOf` words
+  it); the paused line offers «продолжай» only per `chatResumeHintOf`. A resume card binds `OrchestrationDto.pausedAt`
+  (`GET …/orchestration`, with `pausedBy` from `CHAT_TEAM_PAUSERS`, both read with the run's row; the guard takes an
+  answer without them). `ChatStatusDto.pluginUpdate` and the PR refresh
+  on a queueing send (`chat-pr-refresh.ts`, `waitUntil`, 12 subrequests, its own cache key) sit beside it.
+  Decisions (#1553 slice 4, ADR 0011 "As built (slice 4)", migration 0082; the server only, no screen and no plugin yet):
+  kinds `decision.approve|reject|done` (tier `owner`), proposed by the PM as `{version, askId, revision}` and run only by
+  the owner's tap or that kind's own word (`CHAT_DECISION_WORDS`, the item key once two cards are open) through
+  `tracker/decision-judge.ts`, the one judge and batch, shared with `routes/tracker/decisions.ts`. Release, design,
+  sensitive categories and options the owner did not write are `decision-console-only` (`chat/chat-decisions.ts`), judged
+  twice. The text is the owner's only if they made the item and no event by another carries a `title` or `body`
+  (`hasTextByOthers`); else, for options, and for an approve answering a `security`/`release-blocker` item, only a tap
+  confirms. A card binds files, links both ways and the newest decision (`extras`). `via` stays `web`;
+  `chat_actions.decision_id` alone says a decision came from the chat (`channel: 'chat'` on the DTOs). A reject's
+  reason is the owner's cited message, never a text of the PM; one naming another item's key is refused.
+- Verdicts and role keys (#1102, Phase 2-C S1, ADR 0006 "Amendment (#1102)" and "(#1567)", migrations 0055 and 0080; `VerdictsRepo` the only
   reader and writer of `verdicts`, `RoleKeysRepo` the only writer of `role_keys`): a verdict is a row only a
   console-enqueued `review` job could write. `POST /runner/keys` (runner JWT alone, `routes/runner-keys.ts`) registers
   a role key, idempotent on the RFC 7638 thumbprint (`x` must re-encode to itself), 409 `role-key-exists` unless
@@ -315,8 +350,11 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   revokes one with `POST /accounts/:id/runners/:runner/keys/:key/revoke`. `POST …/prs/:number/verdicts`
   (`routes/pr-verdicts.ts`, matrix row: `qa|reviewer|security` jobs only, 403 `verdict-role` before the body is read)
   takes `{payload, signature, roleKeyId, body}` — the payload the exact text `canonicalVerdictPayload` produced — and
-  judges in the order its doc comment lists, one slug each, nothing written on a refusal; replay, head, job and key are
-  judged again inside the INSERT's batch. Lineage is kind-based until 3b (any ancestor but `orchestrate` → 403
+  judges in the order its doc comment lists, one slug each, nothing written on a refusal; replay, head, base, job and key are
+  judged again inside the INSERT's batch. One verdict per review job (0080's trigger): the same submission again is
+  answered 200 with the stored row before its age and key are judged, another one is 409 `verdict-given`. The row's
+  `base_ref` is the job payload's, never sent by the job; `isVerdictCurrent` is the one test of
+  "current": an approval counts for its head and base (never without a base, before 0080), changes requested for its head. Lineage is kind-based until 3b (any ancestor but `orchestrate` → 403
   `verdict-lineage`). `JobDto.review` comes from the job's payload only; a review's `requested_by` is `job:<id>`. The
   verdict text is data: never parse a verdict out of `body`. `verdict-kit.ts` runs the real flow in specs; fixtures
   `verdicts.*.json` (stand-in refusals in `contract-fixtures.spec.ts`, the signed ones in `pr-verdicts.spec.ts`).
@@ -326,8 +364,8 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   operator's). Stores in `config/role-key.ts`: the runner key's keychain/file choice (`role-key:<role>:<home>`,
   `keys/role-<role>.key` 0600), memory on `actions-ephemeral`. `JobRegistry` holds each job's `kind`/`role`/`review`
   and its one `SigningKey`; `/ops/sign-verdict` is `proxy/key-agent.ts` (`signVerdict`: the five request members only,
-  the local `verdict-binding`, identity members filled by the runner, `canonicalVerdictPayload`); `vcs-token` stays
-  501. The key, signature and token never reach a log or an event (`{keyAgent: signed, role, roleKeyId}` only).
+  the local `verdict-binding`, identity members filled by the runner, `canonicalVerdictPayload`). The key, signature and
+  token never reach a log or an event (`{keyAgent: signed, role, roleKeyId}` only).
 - Design renderer (#780 S3, threat model `docs/security/780-design-renderer.md`): live design frames render only in
   `apps/design-renderer`, framed by `DesignRendererFrame` (`@console/entities/design`) with static isolation — the
   constant `src` `/design-renderer/`, `sandbox="allow-scripts"` alone, `allow=""`, no referrer; never another iframe
@@ -701,14 +739,18 @@ idempotency key is released for the retry. Migration 0025's partial UNIQUE index
 on it and the loser answers like a repeat. `JOB_READ_MODEL_ROUTES` (`auth/tracker-matrix.ts`: `GET inbox|questions|sprint`)
 are the read models a job reads besides the matrix, through the scoped `findProject` (another project 404); every other
 read model refuses a job in `jobScopeMiddleware`.
-Review requests (#612, `pr request-reviews` of `slot-qa`): `POST prs/:number/reviews {roles, note?}` (`routes/pull-requests.ts`)
-is the orchestrator job's alone (matrix row, 403 `review-request-role` to the owner and every other role). The parent is
-the requester's own job, from the identity, never the body: a claimed or running `orchestrator` job of the project, else
+Review requests (#612, `pr request-reviews` of `slot-qa`): `POST prs/:number/reviews {roles}` (`routes/pull-requests.ts`)
+is the orchestrator job's and the owner's (matrix row, 403 `review-request-role` to every other role). A job's request has as
+its parent the requester's own job, from the identity, never the body: a claimed or running `orchestrator` job of the project, else
 403 `review-lineage`. It enqueues one `review` job per role (`qa|reviewer|security`, `REVIEW_JOB_ROLES`) with `parent_job_id`
-and payload `{pr, head_sha, role, note?}`, `head_sha` from `pull_requests` (404 `pull-request-not-found`, 409
+and payload `{pr, head_sha, base_ref, role}`, head and base from `pull_requests` (404 `pull-request-not-found`, 409
 `pull-request-not-open`), in one batch (`JobsRepo.enqueueAll`); the dedupe key `slug:review:N:head:role` answers a repeat
-with the live jobs (200). `note` (≤ 1000) is stored unchanged as a payload member, never rendered or built into a prompt by
-the console; a secret in it is 422 `body-secret`; the audit row carries ids and enums only.
+with the live jobs (200). The request carries no text (#1567): a member besides `roles` is 422 `review-request-invalid`. The
+audit row carries ids and enums only. `cancelMovedReviews` (`@worker/orchestration`) cancels a project's live reviews whose
+pull request has another head or base (`review-target-moved`) and wakes the run: call it after every
+`PullRequestsRepo.upsert`; the hooks delivery, both provider syncs and the review request do. A run is refused a repeat (#1636):
+409 `review-repeated` naming the roles, nothing enqueued, once the role's verdict on this head and base is recorded or
+its changes requested holds on the head (`verdictGiven`, judged again inside the insert: `reviewsUnanswered`) or `REVIEW_TRIES_MAX` (3) of its reviews ended without one (`triesUsed`; a cancelled one is no try). The owner's request skips that rule: no parent, `requested_by` `owner`, no page sends it yet.
 Linked items (#627, the merge gate; #628 item 1): `GET prs/:number/items` (`routes/pull-requests.ts`, matrix `READ`)
 answers `PullRequestItemsDto` — the items whose `pr-linked` events name that number (`ItemFilter.pullRequest` in
 `ItemsRepo.list`, over migration 0025's index), closed ones included, as `ItemSummaryDto`s with their labels, paged
@@ -727,7 +769,9 @@ recorded in the fixtures. Regenerate from a fresh plugin clone, never from `.cla
 - one page of changed files: an old path counts, and a longer list is taken for code with SECURITY required;
 - linked items: no item, or a `security` one, requires SECURITY;
 - CI: `pull_requests.ci_state`, re-read with `ci.status` only when stale or `unknown`;
-- verdicts: `VerdictsRepo.latestPerRole`, `current` = the PR's head.
+- verdicts: `VerdictsRepo.inForcePerRole` (`verdictInForceSql`), `current` by `isVerdictCurrent`. Changes requested stays
+  in force on its commit, whatever the base, until a later verdict of a review the owner asked for (#1567); never read a
+  role's newest verdict instead.
 A fork head (`head_fork`, set by `isForkHead` of `@worker/vcs` in the hooks delivery and the sync; a deleted fork
 counts), a head never judged and a head branch naming no linked item are in `missing` and never pass. Budget: 4 D1
 queries, and 3 provider reads (4 with stale CI) plus the token mint. `PUT gate-source {gateSource}` is owner-only,
@@ -747,13 +791,14 @@ cache 60 s per project, PR, head and base; `?fresh=1` skips it; a judgement on a
 `GITHUB_GATE_BUDGET`. A job keeps the 409 `tracker-not-cut-over` the plugin relies on. Both trackers add `mergeable`,
 `draft`, `judged_at`, `base_sha`, `missing_codes`/`security_codes` (index for index with the texts) and
 `merge_blockers` (`['off']` until the console merges).
-Plugin 0.16.0's GitHub-era `pr gate` counts a review only after reading its edit history through GraphQL; a console
-job has no GitHub credential, so on `gate_source: github` it counts no verdict and merges nothing (runbook › "The
-GitHub-era gate in a console job"; never fixed by giving a job a token).
+Since plugin 0.16.0 the GitHub-era `pr gate` counts a review only after reading its edit history through GraphQL; a
+console job has no GitHub credential, so on `gate_source: github` it counts no verdict and merges nothing, and since
+0.17.0 its run step ends with `next: owner` instead of asking for the reviews again (runbook › "The GitHub-era gate in
+a console job"; never fixed by giving a job a token).
 
 Console gate UI (#1106, 2-C S5; UX spec and owner decisions Q1–Q3 (a) on the issue): two reads beside S2's routes in
 `routes/pr-gate.ts`. `GET prs/:number/verdicts` (matrix `ACCOUNT_READ`: no job reads another role's text) answers
-`VerdictListDto` — every row newest first, the PR's head now, and `shadow`, the newest `gate-shadow` notice of an
+`VerdictListDto` — every row newest first with the gate's `current`, the PR's head now, and `shadow`, the newest `gate-shadow` notice of an
 `orchestrate` step about that PR. `GET gate-source` (owner only) answers `GateSourceStatusDto`: the value, readiness
 (`GateReadinessRepo.placementOf` — the unrevoked non-Actions runners serving the project by scope and access source,
 narrowed by the effective placement; each with the review roles it has no live key for; an `actions` dispatch is one

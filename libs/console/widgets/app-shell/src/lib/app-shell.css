@@ -89,6 +89,18 @@
   border-top: var(--border-w) solid var(--border);
 }
 
+.shell__stop {
+  box-sizing: border-box;
+  flex: none;
+  min-height: calc(var(--border-w) + var(--space-2) + var(--control-h));
+  padding-top: var(--space-2);
+  border-top: var(--border-w) solid var(--border);
+}
+
+.shell__stop:not(:has(tc-list)) {
+  border-top-color: transparent;
+}
+
 .shell__bar {
   flex: none;
 }

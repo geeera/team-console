@@ -223,7 +223,7 @@ describe('runtime image file list', () => {
 
     it('reads the digest-pinned default of ARG NODE_IMAGE from the real Dockerfile', () => {
       expect(baseImageOf(DOCKERFILE)).toMatch(
-        /^public\.ecr\.aws\/docker\/library\/node:22-bookworm-slim@sha256:[0-9a-f]{64}$/,
+        /^mirror\.gcr\.io\/library\/node:22-bookworm-slim@sha256:[0-9a-f]{64}$/,
       );
     });
 
@@ -232,28 +232,33 @@ describe('runtime image file list', () => {
       ['two of them', 'ARG NODE_IMAGE=a\nARG NODE_IMAGE=b\n', 'expected one ARG NODE_IMAGE=…, found 2'],
       [
         'a tag without a digest',
-        'ARG NODE_IMAGE=public.ecr.aws/docker/library/node:22-bookworm-slim\n',
-        'is not a public.ecr.aws/docker/library/node:<tag>@sha256:<digest>',
+        'ARG NODE_IMAGE=mirror.gcr.io/library/node:22-bookworm-slim\n',
+        'is not a mirror.gcr.io/library/node:<tag>@sha256:<digest>',
       ],
       [
         'the same image on Docker Hub',
         `ARG NODE_IMAGE=node:22-bookworm-slim@sha256:${'a'.repeat(64)}\n`,
-        'is not a public.ecr.aws/docker/library/node:<tag>@sha256:<digest>',
+        'is not a mirror.gcr.io/library/node:<tag>@sha256:<digest>',
+      ],
+      [
+        'the same image on ECR Public',
+        `ARG NODE_IMAGE=public.ecr.aws/docker/library/node:22-bookworm-slim@sha256:${'a'.repeat(64)}\n`,
+        'is not a mirror.gcr.io/library/node:<tag>@sha256:<digest>',
       ],
       [
         'a look-alike registry host',
-        `ARG NODE_IMAGE=public.ecr.aws.evil.example/docker/library/node:22@sha256:${'a'.repeat(64)}\n`,
-        'is not a public.ecr.aws/docker/library/node:<tag>@sha256:<digest>',
+        `ARG NODE_IMAGE=mirror.gcr.io.evil.example/library/node:22@sha256:${'a'.repeat(64)}\n`,
+        'is not a mirror.gcr.io/library/node:<tag>@sha256:<digest>',
       ],
       [
         'another image',
-        `ARG NODE_IMAGE=public.ecr.aws/evil/node:22@sha256:${'a'.repeat(64)}\n`,
-        'is not a public.ecr.aws/docker/library/node:<tag>@sha256:<digest>',
+        `ARG NODE_IMAGE=mirror.gcr.io/evil/node:22@sha256:${'a'.repeat(64)}\n`,
+        'is not a mirror.gcr.io/library/node:<tag>@sha256:<digest>',
       ],
       [
         'an option for docker',
-        `ARG NODE_IMAGE=--privileged public.ecr.aws/docker/library/node:22@sha256:${'a'.repeat(64)}\n`,
-        'is not a public.ecr.aws/docker/library/node:<tag>@sha256:<digest>',
+        `ARG NODE_IMAGE=--privileged mirror.gcr.io/library/node:22@sha256:${'a'.repeat(64)}\n`,
+        'is not a mirror.gcr.io/library/node:<tag>@sha256:<digest>',
       ],
     ])('throws on %s', (_case, dockerfile, message) => {
       expect(() => baseImageOf(dockerfile)).toThrow(message);
@@ -557,10 +562,10 @@ describe('runtime image file list', () => {
     it('base-image prints the pinned image, and exits 2 on a Dockerfile without one', () => {
       writeFileSync(
         join(root, 'Dockerfile'),
-        `ARG NODE_IMAGE=public.ecr.aws/docker/library/node:22-slim@sha256:${'0'.repeat(64)}\nFROM x\n`,
+        `ARG NODE_IMAGE=mirror.gcr.io/library/node:22-slim@sha256:${'0'.repeat(64)}\nFROM x\n`,
       );
       const result = run(['base-image', join(root, 'Dockerfile')]);
-      expect(result.stdout).toBe(`public.ecr.aws/docker/library/node:22-slim@sha256:${'0'.repeat(64)}\n`);
+      expect(result.stdout).toBe(`mirror.gcr.io/library/node:22-slim@sha256:${'0'.repeat(64)}\n`);
       expect(result.status).toBe(0);
       writeFileSync(join(root, 'Dockerfile'), 'FROM node:22\n');
       const unpinned = run(['base-image', join(root, 'Dockerfile')]);

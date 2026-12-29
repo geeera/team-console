@@ -19,6 +19,11 @@ type Context = WorkerContext<ApiEnv>;
 const CURSOR = /^[1-9][0-9]{0,15}$/;
 const PAGE_DEFAULT = 50;
 
+/** `ACCOUNT_STOP_OFFERED`: off, the console neither shows its owners the button nor takes a new stop. */
+export function isAccountStopOffered(env: Pick<ApiEnv, 'ACCOUNT_STOP_OFFERED'>): boolean {
+  return env.ACCOUNT_STOP_OFFERED === 'true';
+}
+
 function accountNotFound(c: Context): Response {
   return problem(c, { type: 'account-not-found', title: 'Account not found', status: 404 });
 }
@@ -93,15 +98,28 @@ export function createAccountRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
         const repo = new AccountsRepo(c.env.DB);
         const memberships = membershipsOf(c.get('identity'), c.env);
         // One batched lookup instead of one `findById` per membership (#525): memberships stay the order of record.
-        const byId = await repo.findByIds(memberships.map((membership) => membership.accountId));
+        const ids = memberships.map((membership) => membership.accountId);
+        const [byId, stoppedSince] = await Promise.all([
+          repo.findByIds(ids),
+          new AccountStopsRepo(c.env.DB).openSinceOf(ids),
+        ]);
         const accounts: AccountMembershipDto[] = [];
         for (const membership of memberships) {
           const account = byId.get(membership.accountId);
           if (account !== undefined) {
-            accounts.push({ id: account.id, slug: account.slug, name: account.name, role: membership.role });
+            accounts.push({
+              id: account.id,
+              slug: account.slug,
+              name: account.name,
+              role: membership.role,
+              stoppedAt: stoppedSince.get(account.id) ?? null,
+            });
           }
         }
-        const body: AccountMembershipListDto = { accounts };
+        const body: AccountMembershipListDto = {
+          accounts,
+          isStopOffered: isAccountStopOffered(c.env),
+        };
         return c.json(body);
       })
 

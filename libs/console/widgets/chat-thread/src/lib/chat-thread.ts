@@ -1,12 +1,18 @@
+import { DOCUMENT } from '@angular/common';
 import {
+  afterNextRender,
   afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   ElementRef,
   inject,
+  Injector,
   input,
+  linkedSignal,
+  output,
   signal,
   untracked,
   viewChild,
@@ -21,7 +27,15 @@ import {
 } from '@console/entities/chat';
 import { SendMessage } from '@console/features/send-message';
 import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
-import { ActionChip, Button, PinnedColumn, Spinner, StateBlock, ToggleChipGroup } from '@console/shared/ui';
+import {
+  ActionChip,
+  Button,
+  Icon,
+  PinnedColumn,
+  Spinner,
+  StateBlock,
+  ToggleChipGroup,
+} from '@console/shared/ui';
 import {
   applySuggestion,
   canApplySuggestion,
@@ -29,7 +43,32 @@ import {
   CHAT_SUGGESTION_KEYS,
   type ChatSuggestionAction,
 } from './chat-suggestions';
-import { ChatWakeLine, type ChatPauseLine } from './chat-wake-line';
+import {
+  CHAT_ANNOUNCEMENT_KEYS,
+  CHAT_TURN_UNTOLD,
+  chatTurnPhaseOf,
+  closeChatTurn,
+  narrateChatTurn,
+  nextChatTurnClock,
+  type ChatAnnouncement,
+  type ChatTurnClock,
+  type ChatTurnNarration,
+  type ChatTurnPhase,
+} from './chat-turn';
+import type { ChatStatusDto } from '@shared/contracts';
+import { ChatWakeLine, chatResumeHintOf, chatWakeViewOf, type ChatPauseLine } from './chat-wake-line';
+import {
+  firstLineScrollTopOf,
+  openingScrollTopOf,
+  opensAtFirstLine,
+  type ThreadOpening,
+} from './thread-opening';
+
+/** Sub-pixel rounding a reader at the end may be off by and still count as at the end. */
+const AT_END_TOLERANCE_PX = 2;
+
+/** How long after the open a newest reply's render still counts as part of it (a lazy chunk on a slow line). */
+const OPENING_SETTLE_MS = 5_000;
 
 /** The element whose `scrollTop` moves `element`: the nearest scrolling ancestor, else the document's. */
 function scrollParentOf(element: HTMLElement): Element {
@@ -50,13 +89,31 @@ interface ScrollAnchor {
   readonly top: number;
 }
 
+/** A row measured against the element that really scrolls it (#1643): the window or a pinned column. */
+interface MeasuredRow {
+  readonly scroller: Element;
+  readonly opening: ThreadOpening;
+}
+
+/** The text of the thread's polite region; `n` makes a repeated message a new node, so it is read again. */
+interface Announcement {
+  readonly key: string;
+  readonly n: number;
+}
+
 /**
- * The project's PM chat (#17): the thread oldest to newest with the newest at the bottom on open, older pages when
- * the top comes into view (the scroll position kept), the one wake line under the last message, and the composer.
+ * The project's PM chat (#17): the thread oldest to newest with the newest at the bottom on open (a long newest reply
+ * opens at its first line, #1643), older pages when the top comes into view (the scroll position kept), the one wake
+ * line under the last message, and the composer.
  * Composes `ChatStore`, `ChatMessageRow`, `ChatWakeLine` and `SendMessage`; the store is provided here, so the
  * composer and the rows share one thread. A member reads and never writes: the composer is hidden by `canWrite` or
  * after the Worker's 403. An empty thread offers suggested first messages over the composer (#1532). A PM reply's
  * action card (#1553) sits under it; its buttons are the owner's alone, by the same rule as the composer.
+ *
+ * Motion and states (#1644, design 1618 §Motion): a sent message and a reply arriving under a reader at the end rise
+ * into place; a reply arriving while the reader is scrolled up moves nothing and offers «Новый ответ» above the composer
+ * instead, until they reach it. One polite region says each change of the turn once; the log itself stays quiet, so
+ * nothing is read twice and the seconds are never read.
  */
 @Component({
   selector: 'tc-chat-thread',
@@ -66,6 +123,7 @@ interface ScrollAnchor {
     ChatActionCard,
     ChatMessageRow,
     ChatWakeLine,
+    Icon,
     PinnedColumn,
     SendMessage,
     Spinner,
@@ -89,6 +147,7 @@ export class ChatThread {
   protected readonly scrollEpoch = signal(0);
   private readonly composerBox = viewChild<ElementRef<HTMLElement>>('composerBox');
   private readonly transloco = inject(TranslocoService);
+  private readonly injector = inject(Injector);
 
   readonly slug = input.required<string>();
   /** The project's display name, for the composer's placeholder and the paused lines. */
@@ -97,6 +156,10 @@ export class ChatThread {
   readonly canWrite = input(true);
   /** The runners' pause line for the owner (the board's #571 copy); `null` for a member or while unknown. */
   readonly pause = input<ChatPauseLine | null>(null);
+  /** The project is on the console's tracker (`tracker = 'console'`), the only place the chat's command words run. */
+  readonly takesCommandWords = input(false);
+  /** A start, stop, pause or resume ran, or a refusal showed the team state on screen is old: refresh it once. */
+  readonly teamChanged = output<void>();
   /** What a suggested first message does when tapped; the default is the one switch in `chat-suggestions.ts`. */
   readonly suggestionAction = input<ChatSuggestionAction>(CHAT_SUGGESTION_ACTION);
 
@@ -111,6 +174,10 @@ export class ChatThread {
     () => this.store.messages().length === 0 && this.store.pending().length === 0,
   );
   protected readonly showsComposer = computed(() => this.canWrite() && !this.store.writeRefused());
+  /** How the paused line tells the owner to resume: never a word the Worker would refuse, never on a stopped account. */
+  protected readonly resumeHint = computed(() =>
+    chatResumeHintOf(this.showsComposer(), this.takesCommandWords(), this.store.wake()),
+  );
   protected readonly pendingViews = computed(() =>
     this.store.pending().map((send) => ({ send, view: viewOf(send) })),
   );
@@ -119,12 +186,77 @@ export class ChatThread {
     return failure === null ? 'jobs.err.error' : chatFailureKeyOf(failure);
   });
 
+  /**
+   * The status the wake line shows. A turn that ended with a reply the tail has not brought yet keeps its line until
+   * the reply is in: the line gives way to the answer in one change. Removed a read earlier, it would shorten the
+   * thread under a reader near its end, and the browser would move what they read.
+   */
+  protected readonly shownWake = linkedSignal<
+    { readonly status: ChatStatusDto | null; readonly newest: string | null },
+    ChatStatusDto | null
+  >({
+    source: () => ({ status: this.store.wake(), newest: this.store.messages().at(-1)?.id ?? null }),
+    computation: ({ status, newest }, previous) => {
+      const held = previous?.value ?? null;
+      const replyOnItsWay =
+        status?.wake === 'idle' &&
+        status.latestMessageId !== null &&
+        status.latestMessageId > (newest ?? '') &&
+        held?.wake === 'running';
+      return replyOnItsWay ? held : status;
+    },
+  });
+
+  /**
+   * The refusal the wake line words (#1688): only a wake the owner's Retry or a stale status asked for. A status read
+   * that did not answer is no command refused, so the line keeps the state it knew and the next read corrects it.
+   */
+  protected readonly refusedWake = computed(() =>
+    this.store.wakeFailureFrom() === 'wake' ? this.store.wakeFailure() : null,
+  );
+
+  /** Since when the PM's running turn counts (`nextChatTurnClock`); kept per job across status reads. */
+  protected readonly turnClock = signal<ChatTurnClock | null>(null);
+  /** Rows that came in under this reader's eyes and rise into place; never the rows the thread opened with. */
+  protected readonly risingIds = signal<ReadonlySet<string>>(new Set());
+  /** The first reply that arrived while the reader was scrolled up, until they reach it. */
+  protected readonly newReplyId = signal<string | null>(null);
+  protected readonly announcement = signal<Announcement | null>(null);
+  protected readonly showsComposerBox = computed(() => this.showsComposer() || this.newReplyId() !== null);
+  /**
+   * The turn as the polite region knows it; `null` while the last status read did not answer, which says nothing of
+   * the PM (only a refused wake or a failed turn is a failure of the turn).
+   */
+  private readonly turnPhase = computed<ChatTurnPhase | null>(() => {
+    const isSending = this.store.isSending();
+    if (this.store.wakeFailureFrom() === 'status') {
+      return isSending ? 'sending' : null;
+    }
+    return chatTurnPhaseOf(
+      isSending,
+      chatWakeViewOf(this.shownWake(), this.refusedWake(), this.store.isWaking()),
+    );
+  });
+
   /** The slug whose thread was scrolled to its end once it arrived. */
   private scrolledFor: string | null = null;
+  /**
+   * The newest row the thread was placed for on open, and when; its prose rendering within `OPENING_SETTLE_MS` places
+   * the thread again. `null` once the owner scrolls or types: from then on the position is theirs.
+   */
+  private opened: { readonly key: string | null; readonly at: number } | null = null;
   private anchor: ScrollAnchor | null = null;
   /** The newest row before a change, so a reply or a send scrolls the thread only when the reader was at its end. */
   private wasAtEnd = true;
   private newestKey: string | null = null;
+  /** The newest row this view has accounted for: any PM reply after it is one that just arrived. */
+  private newestSeenId: string | null = null;
+  /** The turn's phase last told; `null` until the thread is on screen, so opening it says nothing. */
+  private narration: ChatTurnNarration = CHAT_TURN_UNTOLD;
+  /** The refused wake last said: a Retry refused again is news even when the line already said a failure. */
+  private toldRefusal: object | null = null;
+  private announced = 0;
+  private newReplyWatch: IntersectionObserver | null = null;
 
   constructor() {
     effect((onCleanup) => {
@@ -133,18 +265,61 @@ export class ChatThread {
         this.scrolledFor = null;
         this.anchor = null;
         this.newestKey = null;
+        this.newestSeenId = null;
+        this.narration = CHAT_TURN_UNTOLD;
+        this.toldRefusal = null;
+        this.announcement.set(null);
+        this.turnClock.set(null);
+        this.risingIds.set(new Set());
+        this.forgetNewReply();
       });
       onCleanup(this.store.watch(slug));
     });
 
+    this.leaveOpeningToTheReader();
+
+    let teamSeen = untracked(() => this.store.teamChanged());
+    effect(() => {
+      const changed = this.store.teamChanged();
+      if (changed !== teamSeen) {
+        teamSeen = changed;
+        untracked(() => this.teamChanged.emit());
+      }
+    });
+
+    effect(() => {
+      const status = this.shownWake();
+      untracked(() => this.turnClock.update((clock) => nextChatTurnClock(clock, status, Date.now())));
+    });
+
     // Before the rows are refreshed: whether the reader was at the end, read from the layout still on screen.
     effect(() => {
-      this.store.messages();
+      const messages = this.store.messages();
       this.store.pending();
       untracked(() => {
         const end = this.end()?.nativeElement;
-        this.wasAtEnd = end === undefined || isInView(end);
+        this.wasAtEnd = end === undefined || this.isAtEnd(end);
+        this.noteArrivedReply(messages);
       });
+    });
+
+    effect(() => {
+      const phase = this.turnPhase();
+      // The status is read apart from the rows: the phase counts as on screen once both are.
+      const shown = this.store.status() === 'ready' && this.store.wake() !== null;
+      const refused = this.refusedWake();
+      // Only what the line shows as a refusal: «nothing to wake» or a PM switched off is no failure of the turn.
+      const refusal =
+        chatWakeViewOf(this.shownWake(), refused, this.store.isWaking()) === 'wake-failed' ? refused : null;
+      untracked(() => this.tellPhase(phase, shown, refusal));
+    });
+
+    const view = inject(DOCUMENT).defaultView;
+    const onResize = (): void => this.rewatchNewReply();
+    view?.addEventListener('resize', onResize, { passive: true });
+    inject(DestroyRef).onDestroy(() => {
+      view?.removeEventListener('resize', onResize);
+      this.newReplyWatch?.disconnect();
     });
 
     afterRenderEffect(() => {
@@ -159,17 +334,26 @@ export class ChatThread {
         if (this.scrolledFor !== slug) {
           this.scrolledFor = slug;
           this.newestKey = newestKeyOf(messages, pending);
-          this.scrollToEnd();
+          this.opened = { key: this.newestKey, at: Date.now() };
+          this.open(pending.length === 0 && messages.at(-1)?.authorKind === 'pm');
           this.observeTop();
           return;
         }
+        this.watchNewReply();
         this.keepOlderPageInPlace();
         const newest = newestKeyOf(messages, pending);
         if (newest !== this.newestKey) {
           const appended = this.newestKey === null || newest === null || newest > this.newestKey;
           this.newestKey = newest;
-          if (appended && this.wasAtEnd) {
+          // The owner's own send always takes the thread to its end, wherever they were reading.
+          const isOwnSend = newest !== null && pending.some((send) => send.clientKey === newest);
+          if (appended && (this.wasAtEnd || isOwnSend)) {
             this.scrollToEnd();
+            // A reply that came in under the reader's eyes is placed like one the thread opened with: a tall one at
+            // its first line once its prose has a height (`onRendered`).
+            if (newest !== null && this.risingIds().has(newest)) {
+              this.opened = { key: newest, at: Date.now() };
+            }
           }
         }
       });
@@ -211,12 +395,19 @@ export class ChatThread {
     let height: number | null = null;
     const observer = new ResizeObserver((entries) => {
       const next = entries.at(-1)?.contentRect.height ?? height;
-      const grew = height !== null && next !== null && next > height;
+      const grownBy = height !== null && next !== null ? next - height : 0;
       height = next;
       const end = this.end()?.nativeElement;
-      if (grew && this.scrolledFor === this.slug() && end !== undefined && isInView(end)) {
+      // At the end as it was before the growth: the grown composer itself now covers the end.
+      if (
+        grownBy > 0 &&
+        this.scrolledFor === this.slug() &&
+        end !== undefined &&
+        this.isAtEnd(end, grownBy)
+      ) {
         this.scrollToEnd();
       }
+      this.rewatchNewReply();
     });
     observer.observe(box);
     onCleanup(() => observer.disconnect());
@@ -279,6 +470,261 @@ export class ChatThread {
     }
   }
 
+  /**
+   * A reply's prose arrived (the renderer is lazy, so the newest row had no height when the thread was placed): a
+   * newest reply rendering right after the open is placed once more, now that its height is known. A later render —
+   * a reply that arrives while the owner reads — leaves the reader where they are.
+   */
+  protected onRendered(messageId: string): void {
+    const opened = this.opened;
+    if (
+      opened === null ||
+      this.scrolledFor !== this.slug() ||
+      messageId !== opened.key ||
+      messageId !== this.newestKey ||
+      Date.now() - opened.at > OPENING_SETTLE_MS
+    ) {
+      return;
+    }
+    // The prose is in the row only after the next render; its height is read then.
+    afterNextRender(
+      () => {
+        if (this.opened !== null) {
+          this.open(true, 'settle');
+        }
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** The first gesture that can move the page ends the opening. Passive and outside Angular's bindings: no redraw. */
+  private leaveOpeningToTheReader(): void {
+    const page = inject(DOCUMENT);
+    const release = (): void => {
+      this.opened = null;
+    };
+    const gestures = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const;
+    for (const gesture of gestures) {
+      page.addEventListener(gesture, release, { passive: true, capture: true });
+    }
+    inject(DestroyRef).onDestroy(() => {
+      for (const gesture of gestures) {
+        page.removeEventListener(gesture, release, { capture: true });
+      }
+    });
+  }
+
+  /**
+   * Where the thread opens (#1643): at its end, or at the first line of a newest reply taller than the window, so the
+   * owner reads it from its start. Measured against the element that really scrolls, the window or a pinned column.
+   * `settle` (a reply's prose arrived after the open) moves the thread only to a first line, never to the end again:
+   * the end was reached on open, and a second scroll would re-arm every card's tap guard under the owner's finger.
+   */
+  private open(newestIsReply: boolean, mode: 'open' | 'settle' = 'open'): void {
+    const end = this.end()?.nativeElement;
+    const newest = Array.from(
+      this.list()?.nativeElement.querySelectorAll<HTMLElement>('[data-message-id]') ?? [],
+    ).at(-1);
+    if (end === undefined || newest === undefined || !newestIsReply) {
+      if (mode === 'open') {
+        this.scrollToEnd();
+      }
+      return;
+    }
+    const { scroller, opening } = this.measure(newest, newestIsReply);
+    if (!opensAtFirstLine(opening)) {
+      if (mode === 'open') {
+        this.scrollToEnd();
+      }
+      return;
+    }
+    this.scrollEpoch.update((epoch) => epoch + 1);
+    if (typeof scroller.scrollTo === 'function') {
+      scroller.scrollTo({ top: openingScrollTopOf(opening) });
+    }
+  }
+
+  /** `row` against the element that really scrolls it, with what the top bar and the composer cover. */
+  private measure(row: HTMLElement, isReply: boolean): MeasuredRow {
+    const scroller = scrollParentOf(row);
+    // The document's own rect already moves with its scroll; an element scroller's does not.
+    const scrollerTop =
+      scroller === scroller.ownerDocument.scrollingElement ||
+      scroller === scroller.ownerDocument.documentElement
+        ? 0
+        : scroller.getBoundingClientRect().top;
+    return {
+      scroller,
+      opening: {
+        newestIsReply: isReply,
+        // Where the row rests: a row still rising (`.m-rise`) is drawn up to 18 px lower for a moment.
+        rowTop: row.getBoundingClientRect().top - translateYOf(row) - scrollerTop + scroller.scrollTop,
+        rowHeight: row.offsetHeight,
+        viewportHeight: scroller.clientHeight,
+        clearTop: pixelsOf(getComputedStyle(row).scrollMarginTop),
+        coveredBottom: this.coveredBottom(),
+        scrollHeight: scroller.scrollHeight,
+      },
+    };
+  }
+
+  /**
+   * What covers the bottom of the scroller: the sticky composer with its band, lifted over the phone's tab bar; with no
+   * composer (a member), the tab bar alone, which `.thread__end` carries as its bottom scroll margin.
+   */
+  private coveredBottom(): number {
+    const composer = this.composerBox()?.nativeElement;
+    if (composer !== undefined) {
+      return composer.offsetHeight + pixelsOf(getComputedStyle(composer).bottom);
+    }
+    const end = this.end()?.nativeElement;
+    return end === undefined ? 0 : pixelsOf(getComputedStyle(end).scrollMarginBottom);
+  }
+
+  /**
+   * Whether the reader is at the end: the end marker shows above what covers the scroller's bottom, give or take
+   * `AT_END_TOLERANCE_PX` of rounding. `uncovered` leaves that much of the cover out (the composer's own growth). A
+   * layout without heights (a hidden tab, a spec) counts as at the end.
+   */
+  private isAtEnd(end: HTMLElement, uncovered = 0): boolean {
+    const scroller = scrollParentOf(end);
+    const isPage =
+      scroller === scroller.ownerDocument.scrollingElement ||
+      scroller === scroller.ownerDocument.documentElement;
+    const view = isPage
+      ? { top: 0, bottom: scroller.ownerDocument.defaultView?.innerHeight ?? 0 }
+      : scroller.getBoundingClientRect();
+    if (view.bottom - view.top <= 0) {
+      return true;
+    }
+    const rect = end.getBoundingClientRect();
+    const visibleBottom = view.bottom - Math.max(0, this.coveredBottom() - uncovered);
+    return rect.bottom >= view.top && rect.top <= visibleBottom + AT_END_TOLERANCE_PX;
+  }
+
+  /**
+   * «Новый ответ»: to the first line of the reply that came while the owner read above, measured as the opening is.
+   * At once, not smoothly: a card's tap guard is re-armed for the jump, and a glide could outlast it. Focus goes to the
+   * reply, since the button it was on is gone.
+   */
+  protected toNewReply(): void {
+    const id = this.newReplyId();
+    const row = id === null ? null : this.rowOf(id);
+    this.forgetNewReply();
+    if (row === null) {
+      return;
+    }
+    const { scroller, opening } = this.measure(row, true);
+    this.scrollEpoch.update((epoch) => epoch + 1);
+    if (typeof scroller.scrollTo === 'function') {
+      scroller.scrollTo({ top: firstLineScrollTopOf(opening) });
+    }
+    row.tabIndex = -1;
+    row.focus({ preventScroll: true });
+  }
+
+  private rowOf(id: string): HTMLElement | null {
+    const rows = this.list()?.nativeElement.querySelectorAll<HTMLElement>('[data-message-id]') ?? [];
+    return Array.from(rows).find((row) => row.dataset['messageId'] === id) ?? null;
+  }
+
+  /**
+   * A new PM reply at the end of the thread, seen before the rows are drawn: under a reader at the end it rises into
+   * place, under one who scrolled up it waits behind «Новый ответ». The rows the thread opened with and older pages
+   * are never news.
+   */
+  private noteArrivedReply(messages: readonly Pick<ChatMessageView, 'id' | 'authorKind'>[]): void {
+    const seen = this.newestSeenId;
+    this.newestSeenId = messages.at(-1)?.id ?? seen;
+    if (this.scrolledFor !== this.slug()) {
+      return;
+    }
+    // Ids ascend: everything after the newest row accounted for is new, an owner's row after a reply included.
+    const replies = messages.filter((message) => message.id > (seen ?? '') && message.authorKind === 'pm');
+    const first = replies[0];
+    if (first === undefined) {
+      return;
+    }
+    this.narration = closeChatTurn(this.narration);
+    if (this.wasAtEnd) {
+      this.risingIds.update((ids) => new Set([...ids, ...replies.map((reply) => reply.id)]));
+      this.announce('answered');
+      return;
+    }
+    if (this.newReplyId() === null) {
+      this.newReplyId.set(first.id);
+    }
+    this.announce('new-reply');
+  }
+
+  /**
+   * Drops «Новый ответ» once the reply's first line shows above the composer, however the reader got there. Set up
+   * after the render that drew the button, so the composer's height with it is the one left out.
+   */
+  private watchNewReply(): void {
+    const id = this.newReplyId();
+    if (id === null || this.newReplyWatch !== null || typeof IntersectionObserver === 'undefined') {
+      return;
+    }
+    const row = this.rowOf(id);
+    if (row === null) {
+      return;
+    }
+    const covered = this.coveredBottom();
+    const watch = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          this.forgetNewReply();
+          // The band shrinks without the button, so what lay under the finger may move: cards wait again before a tap.
+          this.scrollEpoch.update((epoch) => epoch + 1);
+        }
+      },
+      { rootMargin: `0px 0px -${String(Math.max(0, Math.round(covered)))}px 0px` },
+    );
+    this.newReplyWatch = watch;
+    watch.observe(row);
+  }
+
+  /** The composer or the window changed size: what the composer covers changed, and the watch's margin with it. */
+  private rewatchNewReply(): void {
+    if (this.newReplyWatch === null) {
+      return;
+    }
+    this.newReplyWatch.disconnect();
+    this.newReplyWatch = null;
+    this.watchNewReply();
+  }
+
+  private forgetNewReply(): void {
+    this.newReplyWatch?.disconnect();
+    this.newReplyWatch = null;
+    this.newReplyId.set(null);
+  }
+
+  /** Says a change of the turn once (`narrateChatTurn`); nothing before the thread and its status are on screen. */
+  private tellPhase(phase: ChatTurnPhase | null, shown: boolean, refusal: object | null): void {
+    if (!shown) {
+      return;
+    }
+    const isNewRefusal = refusal !== null && refusal !== this.toldRefusal;
+    this.toldRefusal = refusal;
+    if (isNewRefusal && this.narration.last !== null) {
+      this.narration = { told: 'failed', last: 'failed' };
+      this.announce('failed');
+      return;
+    }
+    const { next, say } = narrateChatTurn(this.narration, phase);
+    this.narration = next;
+    if (say !== null && say !== 'none') {
+      this.announce(say);
+    }
+  }
+
+  private announce(what: ChatAnnouncement): void {
+    this.announced += 1;
+    this.announcement.set({ key: CHAT_ANNOUNCEMENT_KEYS[what], n: this.announced });
+  }
+
   /** The scroller's own end, not `#end` aligned to the window's bottom, where the sticky composer covers it. */
   private scrollToEnd(): void {
     const end = this.end()?.nativeElement;
@@ -296,6 +742,24 @@ export class ChatThread {
 
 function viewOf(send: PendingSend): ChatMessageView {
   return { id: send.clientKey, authorKind: 'owner', body: send.body, createdAt: send.startedAt };
+}
+
+/** The vertical shift a running transform gives `element` now (the computed `matrix(…)`/`matrix3d(…)`); 0 for none. */
+function translateYOf(element: HTMLElement): number {
+  const transform = getComputedStyle(element).transform;
+  const values = /^matrix(3d)?\(([^)]*)\)$/.exec(transform);
+  if (values === null) {
+    return 0;
+  }
+  const numbers = (values[2] ?? '').split(',').map((value) => Number.parseFloat(value));
+  const shift = values[1] === '3d' ? numbers[13] : numbers[5];
+  return shift !== undefined && Number.isFinite(shift) ? shift : 0;
+}
+
+/** A computed length in pixels; 0 for `auto` or a layout that computes none (a spec). */
+function pixelsOf(length: string): number {
+  const pixels = Number.parseFloat(length);
+  return Number.isFinite(pixels) ? pixels : 0;
 }
 
 /** The key of the last row: a pending send after every stored message, else the newest message's id. */

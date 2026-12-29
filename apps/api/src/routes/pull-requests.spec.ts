@@ -100,6 +100,39 @@ describe('GET /api/v1/projects/:slug/prs', () => {
     expect(body.pullRequests.find((pull) => pull.number === 91)?.draft).toBe(true);
   });
 
+  it.each([
+    ['the list', `${P}/tc/prs?fresh=1`],
+    ['one pull request', null],
+  ])('cancels a review of another head after a fresh read of %s', async (_name, path) => {
+    const pull = (await list(`${P}/tc/prs?fresh=1`)).pullRequests[0];
+    if (pull === undefined) {
+      throw new Error('the mock lists no open pull request');
+    }
+    const insert = (id: string, headSha: string) =>
+      env.DB.prepare(
+        `INSERT INTO jobs (id, account_id, project_slug, kind, role, requested_by, payload, created_at)
+         VALUES (?1, ?2, 'tc', 'review', 'qa', 'owner', ?3, '2026-11-01T00:00:00.000Z')`,
+      ).bind(
+        id,
+        OWNER_ACCOUNT_ID,
+        JSON.stringify({ pr: pull.number, head_sha: headSha, base_ref: pull.baseRef, role: 'qa' }),
+      );
+    const [moved, current] = ['01M6YSNJ0000000000MV000001', '01M6YSNJ0000000000MV000002'];
+    await env.DB.batch([insert(moved, 'e'.repeat(40)), insert(current, pull.headSha)]);
+    try {
+      expect((await get(path ?? `${P}/tc/prs/${String(pull.number)}?fresh=1`)).status).toBe(200);
+      const { results } = await env.DB.prepare(`SELECT id, state FROM jobs WHERE id IN (?1, ?2) ORDER BY id`)
+        .bind(moved, current)
+        .all();
+      expect(results).toEqual([
+        { id: moved, state: 'cancelled' },
+        { id: current, state: 'queued' },
+      ]);
+    } finally {
+      await env.DB.prepare(`DELETE FROM jobs WHERE id IN (?1, ?2)`).bind(moved, current).run();
+    }
+  });
+
   it('re-reads a row D1 still has as open once GitHub no longer lists it (merged since)', async () => {
     await seedRow('tc', 38);
     const body = await list(`${P}/tc/prs?fresh=1&state=all`);

@@ -1,0 +1,60 @@
+.job__state {
+  overflow-wrap: anywhere;
+}
+
+.job__detail {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.job__meta {
+  color: var(--text-3);
+  font: var(--type-meta);
+}
+
+.job__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: var(--control-h);
+  color: var(--accent-text);
+}
+
+/* Part of a sentence: the padding widens the target and leaves the line's height alone. */
+.job__inline {
+  padding-block: var(--space-2);
+  color: var(--accent-text);
+}
+
+.job__help summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: var(--control-h);
+  list-style: none;
+  color: var(--accent-text);
+  cursor: pointer;
+}
+
+.job__help summary::-webkit-details-marker {
+  display: none;
+}
+
+.job__help summary .job__open,
+.job__help[open] summary .job__closed {
+  display: none;
+}
+
+.job__help[open] summary .job__open {
+  display: inline-flex;
+}
+
+.job__steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: var(--space-5);
+}

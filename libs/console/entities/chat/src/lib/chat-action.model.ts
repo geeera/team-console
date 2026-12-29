@@ -1,5 +1,12 @@
 import { withoutInvisibles } from '@shared/plain-text';
-import type { ChatActionDto, ChatActionViewState, ChatMessageDto } from '@shared/contracts';
+import {
+  isChatRunKind,
+  TEAM_FAILURE_STREAK_PAUSE,
+  type ChatActionDto,
+  type ChatActionViewState,
+  type ChatMessageDto,
+  type ChatTeamPauser,
+} from '@shared/contracts';
 
 /**
  * The pure half of the chat action cards (#1553, ADR 0011 d.8–11): the state a card shows now, which card a
@@ -104,7 +111,8 @@ export function chatActionItemNumberOf(action: ChatActionDto): number | null {
 }
 
 /** The kinds this console words; a kind it does not know is shown by name, confirmed only in the console. */
-export type ChatActionCopyKind = 'create' | 'edit' | 'plan' | 'note' | 'unknown';
+export type ChatActionCopyKind =
+  'create' | 'edit' | 'plan' | 'note' | 'start' | 'stop' | 'pause' | 'resume' | 'unknown';
 
 export function chatActionCopyKindOf(kind: string): ChatActionCopyKind {
   switch (kind) {
@@ -116,6 +124,14 @@ export function chatActionCopyKindOf(kind: string): ChatActionCopyKind {
       return 'plan';
     case 'comment.note':
       return 'note';
+    case 'run.start':
+      return 'start';
+    case 'run.stop':
+      return 'stop';
+    case 'team.pause':
+      return 'pause';
+    case 'team.resume':
+      return 'resume';
     default:
       return 'unknown';
   }
@@ -185,6 +201,11 @@ export function chatActionFieldsOf(action: ChatActionDto): readonly ChatActionFi
   return fields;
 }
 
+/** A run or team card (#1553 slice 3) links to the project's run page, never to an item. */
+export function isChatRunCard(action: ChatActionDto): boolean {
+  return isChatRunKind(action.kind);
+}
+
 /** The card's heading, the same in every state: what the action is about. */
 export function chatActionTitleOf(action: ChatActionDto): ChatCopy {
   return copyOf('chat.action.title', action);
@@ -237,4 +258,39 @@ export function isLongChatActionText(text: string): boolean {
   return (
     [...text].length > CHAT_ACTION_TEXT_FOLD_CHARS || text.split('\n').length > CHAT_ACTION_TEXT_FOLD_LINES
   );
+}
+
+/**
+ * What a resume card says about the pause it lifts (#1553 slice 3): before the owner answers, the cause of the live
+ * pause when the team stopped by itself; on the receipt, whose pause it really lifted (stored with the action), and,
+ * on a stopped account, that the pause is lifted rather than that the team works again. The count is the console's
+ * own constant, so the words follow the rule. Nothing for any other card.
+ */
+export function chatResumeLinesOf(
+  action: ChatActionDto,
+  state: ChatActionViewState,
+  livePause: ChatTeamPauser | null,
+): readonly ChatCopy[] {
+  if (action.kind !== 'team.resume') {
+    return [];
+  }
+  const n = TEAM_FAILURE_STREAK_PAUSE;
+  if (state === 'proposed') {
+    return livePause === 'system:failure-streak' ? [{ key: 'chat.action.lifted.before', params: { n } }] : [];
+  }
+  if (state !== 'executed' || action.liftedPause === undefined) {
+    return [];
+  }
+  const isStopped = action.liftedWhileAccountStopped === true;
+  const lead: ChatCopy = {
+    key: isStopped ? 'chat.action.lifted.accountStopped' : 'chat.action.lifted.works',
+  };
+  if (action.liftedPause !== 'failure-streak') {
+    return [lead];
+  }
+  // «она» reads as the team only after «Команда снова работает»; after the stopped lead the team is named.
+  return [
+    lead,
+    { key: isStopped ? 'chat.action.lifted.streakTeam' : 'chat.action.lifted.streak', params: { n } },
+  ];
 }

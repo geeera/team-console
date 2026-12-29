@@ -176,6 +176,13 @@ describe('migrations on a fresh D1', () => {
       '0074_job_limit_share.sql',
       '0075_account_stops.sql',
       '0076_job_push_tokens.sql',
+      '0077_chat_run_kinds.sql',
+      '0078_account_stop_notices.sql',
+      '0079_job_push_outcome_unknown.sql',
+      '0080_verdict_base_once_per_job.sql',
+      '0081_review_jobs_by_target.sql',
+      '0082_chat_decisions.sql',
+      '0083_repository_refused_notices.sql',
     ]);
   });
 
@@ -2029,6 +2036,7 @@ describe('the 0045 job kinds and jobs rebuild', () => {
     // 0061 (#1131): the run's jobs by `payload.run`.
     'index.jobs_project_payload_run',
     'index.jobs_queue',
+    'index.jobs_review_target',
     'index.jobs_runner',
     'index.jobs_runner_finished',
     'index.jobs_stop',
@@ -2058,7 +2066,7 @@ describe('the 0045 job kinds and jobs rebuild', () => {
       .bind(id, OWNER_ACCOUNT_ID, kind, T0, parent)
       .run();
 
-  it("leaves the indexes (0045's seven, 0061's run index, 0074's finish index, 0075's stop index) and six triggers of jobs on a fresh database, and the kinds as one lookup", async () => {
+  it("leaves the indexes (0045's seven, 0061's run index, 0074's finish index, 0075's stop index, 0081's review index) and six triggers of jobs on a fresh database, and the kinds as one lookup", async () => {
     expect(await schemaOf(env.DB)).toEqual(JOB_SCHEMA);
     const { results } = await env.DB.prepare('SELECT kind FROM job_kinds ORDER BY kind').all<{
       kind: string;
@@ -2075,6 +2083,160 @@ describe('the 0045 job kinds and jobs rebuild', () => {
       { table: 'runners', from: 'runner_id' },
       { table: 'account_stops', from: 'stop_id' },
     ]);
+  });
+
+  it('keep every push token row, index and guard through the 0079 rebuild, and admit an unknown outcome', async () => {
+    const db = env.MIGRATION_DB_0079;
+    await applyD1Migrations(
+      db,
+      env.TEST_MIGRATIONS.filter((migration) => migration.name < '0079'),
+    );
+    await db.batch([
+      db
+        .prepare(
+          `INSERT INTO projects (slug, repo, display_name, cache_epoch, added_at, account_id)
+           VALUES ('m45', 'acme/m45', 'm45', 0, ?1, ?2)`,
+        )
+        .bind(T0, OWNER_ACCOUNT_ID),
+      db
+        .prepare(
+          `INSERT INTO runners (id, account_id, name, public_key_jwk, isolation, version, enrolled_at)
+           VALUES (?1, ?2, 'mac', '{"kty":"OKP","crv":"Ed25519","x":"abc"}', 'user', '0.1.0', ?3)`,
+        )
+        .bind(RUNNER, OWNER_ACCOUNT_ID, T0),
+    ]);
+    await insertJob(db, job(1), 'task');
+    await db
+      .prepare(
+        `INSERT INTO job_push_branches (job_id, account_id, project_slug, repo_id, item_number, kind, base, branch, created_at)
+         VALUES (?1, ?2, 'm45', 79, 1, 'new', 'dev', 'feature/1-job', ?3)`,
+      )
+      .bind(job(1), OWNER_ACCOUNT_ID, T0)
+      .run();
+    const insertToken = (id: string) =>
+      db
+        .prepare(
+          `INSERT INTO job_push_tokens (id, job_id, account_id, runner_id, installation_id, repo_id, branch, expected_head,
+             requested_at, expires_at) VALUES (?1, ?2, ?3, ?4, 1, 79, 'feature/1-job', 'absent', ?5, ?5)`,
+        )
+        .bind(id, job(1), OWNER_ACCOUNT_ID, RUNNER, T0)
+        .run();
+    const update = (id: string, set: string) =>
+      db.prepare(`UPDATE job_push_tokens SET ${set} WHERE id = ?1`).bind(id).run();
+    for (const n of [2, 3, 4, 5, 6, 7]) {
+      await insertToken(job(n));
+    }
+    await update(job(2), `status = 'issued'`);
+    await update(
+      job(2),
+      `outcome = 'pushed', pushed_sha = '${'c'.repeat(40)}', revoked = 1, settled_at = '${T0}'`,
+    );
+    await update(job(3), `status = 'withheld', failure = 'internal', settled_at = '${T0}'`);
+    await update(job(4), `status = 'issued'`);
+    for (const [n, outcome, revoked] of [
+      [6, 'refused', 1],
+      [7, 'unused', 0],
+    ] as const) {
+      await update(job(n), `status = 'issued'`);
+      await update(job(n), `outcome = '${outcome}', revoked = ${String(revoked)}, settled_at = '${T0}'`);
+    }
+    const unknown = `outcome = 'unknown', revoked = 0, settled_at = '${T0}'`;
+    await expect(update(job(4), unknown)).rejects.toThrow(/CHECK/);
+    const rows = () => db.prepare('SELECT * FROM job_push_tokens ORDER BY id').all();
+    const guards = () =>
+      db
+        .prepare(
+          `SELECT type, name, sql FROM sqlite_master WHERE tbl_name = 'job_push_tokens' AND type IN ('index', 'trigger')
+           ORDER BY type, name`,
+        )
+        .all();
+    const rowsBefore = await rows();
+    const guardsBefore = await guards();
+
+    await applyD1Migrations(db, env.TEST_MIGRATIONS);
+
+    expect(rowsBefore.results).toHaveLength(6);
+    expect((await rows()).results).toEqual(rowsBefore.results);
+    expect((await guards()).results).toEqual(guardsBefore.results);
+    await expect(update(job(4), unknown.replace('revoked = 0', 'revoked = 1'))).rejects.toThrow(/CHECK/);
+    await update(job(4), unknown);
+    await expect(update(job(4), `revoked = 1`)).rejects.toThrow(/only moves forward/);
+  });
+
+  it('0080 keeps every verdict, two of one job included, without a base, then takes one per job', async () => {
+    const db = env.MIGRATION_DB_0080;
+    await applyD1Migrations(
+      db,
+      env.TEST_MIGRATIONS.filter((migration) => migration.name < '0080'),
+    );
+    const KEY = 1;
+    await db.batch([
+      db
+        .prepare(
+          `INSERT INTO projects (slug, repo, display_name, cache_epoch, added_at, account_id)
+           VALUES ('m45', 'acme/m45', 'm45', 0, ?1, ?2)`,
+        )
+        .bind(T0, OWNER_ACCOUNT_ID),
+      db
+        .prepare(
+          `INSERT INTO runners (id, account_id, name, public_key_jwk, isolation, version, enrolled_at)
+           VALUES (?1, ?2, 'mac', '{"kty":"OKP","crv":"Ed25519","x":"abc"}', 'user', '0.1.0', ?3)`,
+        )
+        .bind(RUNNER, OWNER_ACCOUNT_ID, T0),
+      db
+        .prepare(
+          `INSERT INTO role_keys (id, runner_id, role, public_key_jwk, created_at)
+           VALUES (?1, ?2, 'qa', '{"kty":"OKP","crv":"Ed25519","x":"abc"}', ?3)`,
+        )
+        .bind(KEY, RUNNER, T0),
+      db
+        .prepare(
+          `INSERT INTO pull_requests (id, project_slug, external_id, number, title, head_ref, head_sha, base_ref, state,
+             url, updated_at, synced_at)
+           VALUES (1, 'm45', '5', 5, 't', 'feature/x', ?1, 'dev', 'open', 'https://github.com/acme/m45/pull/5', ?2, ?2)`,
+        )
+        .bind('a'.repeat(40), T0),
+    ]);
+    for (const n of [1, 2]) {
+      await insertJob(db, job(n), 'review');
+    }
+    const insertVerdict = (n: number, jobId: string, base?: string) =>
+      db
+        .prepare(
+          `INSERT INTO verdicts (id, account_id, project_slug, pull_request_id, pr_number, head_sha, role, verdict, body,
+             body_sha256, job_id, runner_id, role_key_id, payload, signature, nonce, env, issued_at,
+             created_at${base === undefined ? '' : ', base_ref'})
+           VALUES (?1, ?2, 'm45', 1, 5, ?3, 'qa', 'approved', '', ?4, ?5, ?6, ?7, '{}', ?8, ?9, 'x', ?10,
+             ?10${base === undefined ? '' : `, '${base}'`})`,
+        )
+        .bind(
+          job(n),
+          OWNER_ACCOUNT_ID,
+          'a'.repeat(40),
+          'c'.repeat(64),
+          jobId,
+          RUNNER,
+          KEY,
+          'A'.repeat(86),
+          String(n).padStart(22, 'n'),
+          T0,
+        )
+        .run();
+    await insertVerdict(11, job(1));
+    await insertVerdict(12, job(1));
+
+    await applyD1Migrations(db, env.TEST_MIGRATIONS);
+
+    const { results } = await db.prepare('SELECT id, job_id, base_ref FROM verdicts ORDER BY id').all();
+    expect(results).toEqual([
+      { id: job(11), job_id: job(1), base_ref: null },
+      { id: job(12), job_id: job(1), base_ref: null },
+    ]);
+    await insertVerdict(13, job(2), 'dev');
+    await expect(insertVerdict(14, job(2), 'dev')).rejects.toThrow(/gives one verdict/);
+    await expect(
+      db.prepare(`UPDATE verdicts SET base_ref = 'dev' WHERE id = ?1`).bind(job(11)).run(),
+    ).rejects.toThrow(/append-only/);
   });
 
   it('keeps every job, event and lineage through the rebuild, then refuses an unknown kind', async () => {
@@ -2154,7 +2316,13 @@ describe('the 0045 job kinds and jobs rebuild', () => {
     );
     // The rebuild keeps every index and trigger it found; 0061, 0074 and 0075 (applied here too) add one each after it.
     expect(await schemaOf(db)).toEqual(
-      [...before, 'index.jobs_project_payload_run', 'index.jobs_runner_finished', 'index.jobs_stop'].sort(),
+      [
+        ...before,
+        'index.jobs_project_payload_run',
+        'index.jobs_review_target',
+        'index.jobs_runner_finished',
+        'index.jobs_stop',
+      ].sort(),
     );
     expect(await schemaOf(db)).toEqual(JOB_SCHEMA);
     expect((await db.prepare('PRAGMA foreign_key_check').all()).results).toEqual([]);
@@ -2513,6 +2681,165 @@ describe('the 0050 push device backfill', () => {
     expect(await devices(db)).toEqual([
       { endpoint: 'https://fcm.googleapis.com/fcm/send/m50-1', user_id: null, language: 'ru', failures: 2 },
     ]);
+  });
+});
+
+// #1559: 0078 rebuilds two tables to widen their CHECKs; nothing else about them may change.
+describe('the 0078 notices and schedules rebuild', () => {
+  const T0 = '2026-12-20T10:00:00.000Z';
+  const NOTICE = '01M6YSNJ00000000000078N001';
+  const schemaOf = async (db: D1Database) =>
+    (
+      await db
+        .prepare(
+          `SELECT name, sql FROM sqlite_master WHERE type IN ('index', 'trigger') AND sql IS NOT NULL
+             AND tbl_name IN ('account_notices', 'account_notice_reads', 'schedules') ORDER BY name`,
+        )
+        .all<{ name: string; sql: string }>()
+    ).results.map((row) => ({ name: row.name, sql: row.sql.replace(/\s+/g, ' ') }));
+  const rowsOf = async (db: D1Database) =>
+    Promise.all(
+      ['account_notices', 'account_notice_reads', 'schedules'].map(
+        async (table) => (await db.prepare(`SELECT * FROM ${table}`).all()).results,
+      ),
+    );
+
+  it('keeps every row, read mark, index and trigger, then takes the new kind and outcome', async () => {
+    const db = env.MIGRATION_DB_0078;
+    await applyD1Migrations(
+      db,
+      env.TEST_MIGRATIONS.filter((migration) => migration.name < '0078'),
+    );
+    await db.batch([
+      db
+        .prepare(
+          `INSERT INTO users (id, provider, provider_user_id, login, created_at, last_seen_at)
+           VALUES (?1, 'github', '78', 'owner', ?2, ?2)`,
+        )
+        .bind(OWNER_USER_ID, T0),
+      db
+        .prepare(
+          `INSERT INTO account_members (account_id, user_id, role, joined_at) VALUES (?1, ?2, 'owner', ?3)`,
+        )
+        .bind(OWNER_ACCOUNT_ID, OWNER_USER_ID, T0),
+      db
+        .prepare(
+          `INSERT INTO projects (slug, repo, display_name, cache_epoch, added_at) VALUES ('m78', 'acme/m78', 'm78', 0, ?1)`,
+        )
+        .bind(T0),
+      db
+        .prepare(
+          `INSERT INTO account_notices (id, account_id, kind, dedupe_key, payload, created_at)
+           VALUES (?1, ?2, 'runner.scope_serving', 'created:m78', ?3, ?4)`,
+        )
+        .bind(NOTICE, OWNER_ACCOUNT_ID, '{"projectSlug":"m78","trigger":"created","runnerCount":1}', T0),
+      db
+        .prepare(`INSERT INTO account_notice_reads (notice_id, user_id, read_at) VALUES (?1, ?2, ?3)`)
+        .bind(NOTICE, OWNER_USER_ID, T0),
+      db
+        .prepare(
+          `INSERT INTO schedules (project_slug, account_id, enabled, timezone, entries, accepted_risk_at, updated_at,
+             updated_by, last_slot_at, last_fired_at, last_outcome)
+           VALUES ('m78', ?1, 1, 'Europe/Warsaw', '[{"days":["mon"],"time":"23:15"}]', ?2, ?2, 'owner', ?2, ?2, 'late')`,
+        )
+        .bind(OWNER_ACCOUNT_ID, T0),
+    ]);
+    const before = { schema: await schemaOf(db), rows: await rowsOf(db) };
+    expect(before.rows.map((rows) => rows.length)).toEqual([1, 1, 1]);
+
+    await applyD1Migrations(db, env.TEST_MIGRATIONS);
+
+    expect({ schema: await schemaOf(db), rows: await rowsOf(db) }).toEqual(before);
+    expect((await db.prepare('PRAGMA foreign_key_check').all()).results).toEqual([]);
+    const notice = (id: string, key: string, payload: string) =>
+      db
+        .prepare(
+          `INSERT INTO account_notices (id, account_id, kind, dedupe_key, payload, created_at)
+           VALUES (?1, ?2, 'account.stop', ?3, ?4, ?5)`,
+        )
+        .bind(id, OWNER_ACCOUNT_ID, key, payload, T0)
+        .run();
+    await notice('01M6YSNJ00000000000078N002', 'stopped:s1', '{"trigger":"stopped"}');
+    await expect(notice('01M6YSNJ00000000000078N003', 'stopped:s2', '{"trigger":"created"}')).rejects.toThrow(
+      /CHECK/,
+    );
+    await expect(notice('01M6YSNJ00000000000078N004', 'stopped:s3', '{}')).rejects.toThrow(/CHECK/);
+    const outcome = (value: string) =>
+      db.prepare(`UPDATE schedules SET last_outcome = ?1 WHERE project_slug = 'm78'`).bind(value).run();
+    await outcome('account-stopped');
+    await expect(outcome('stopped')).rejects.toThrow(/CHECK/);
+  });
+});
+
+// #1612: 0083 rebuilds the notices as 0078 did, to widen the kind's CHECK only.
+describe('the 0083 notices rebuild', () => {
+  const T0 = '2026-12-27T10:00:00.000Z';
+
+  it('keeps every row, read mark, index and trigger, then takes the new kind', async () => {
+    const db = env.MIGRATION_DB_0083;
+    await applyD1Migrations(
+      db,
+      env.TEST_MIGRATIONS.filter((migration) => migration.name < '0083'),
+    );
+    const insert = (id: string, kind: string, key: string, payload: string) =>
+      db
+        .prepare(
+          `INSERT INTO account_notices (id, account_id, kind, dedupe_key, payload, created_at)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6)`,
+        )
+        .bind(id, OWNER_ACCOUNT_ID, kind, key, payload, T0)
+        .run();
+    await db
+      .prepare(
+        `INSERT INTO users (id, provider, provider_user_id, login, created_at, last_seen_at)
+         VALUES (?1, 'github', '83', 'owner', ?2, ?2)`,
+      )
+      .bind(OWNER_USER_ID, T0)
+      .run();
+    await db
+      .prepare(
+        `INSERT INTO account_members (account_id, user_id, role, joined_at) VALUES (?1, ?2, 'owner', ?3)`,
+      )
+      .bind(OWNER_ACCOUNT_ID, OWNER_USER_ID, T0)
+      .run();
+    await insert('01M6YSNJ00000000000083N001', 'account.stop', 'stopped:s1', '{"trigger":"stopped"}');
+    await db
+      .prepare(`INSERT INTO account_notice_reads (notice_id, user_id, read_at) VALUES (?1, ?2, ?3)`)
+      .bind('01M6YSNJ00000000000083N001', OWNER_USER_ID, T0)
+      .run();
+    const stateOf = async () => ({
+      schema: (
+        await db
+          .prepare(
+            `SELECT name, sql FROM sqlite_master WHERE type IN ('index', 'trigger') AND sql IS NOT NULL
+               AND tbl_name IN ('account_notices', 'account_notice_reads') ORDER BY name`,
+          )
+          .all<{ name: string; sql: string }>()
+      ).results.map((row) => ({ name: row.name, sql: row.sql.replace(/\s+/g, ' ') })),
+      notices: (await db.prepare('SELECT * FROM account_notices').all()).results,
+      reads: (await db.prepare('SELECT * FROM account_notice_reads').all()).results,
+    });
+    const before = await stateOf();
+    expect([before.notices.length, before.reads.length]).toEqual([1, 1]);
+
+    await applyD1Migrations(db, env.TEST_MIGRATIONS);
+
+    expect(await stateOf()).toEqual(before);
+    expect((await db.prepare('PRAGMA foreign_key_check').all()).results).toEqual([]);
+    const refused = (id: string, key: string, payload: string) =>
+      insert(id, 'runner.repository_refused', key, payload);
+    await refused(
+      '01M6YSNJ00000000000083N002',
+      'repository-changed:m83:2026-12-27',
+      '{"projectSlug":"m83","trigger":"repository-changed"}',
+    );
+    for (const payload of [
+      '{"projectSlug":"m83","trigger":"created"}',
+      '{"trigger":"repository-changed"}',
+      '{}',
+    ]) {
+      await expect(refused('01M6YSNJ00000000000083N003', 'k:1', payload)).rejects.toThrow(/CHECK/);
+    }
   });
 });
 

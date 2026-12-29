@@ -10,6 +10,8 @@ import {
   type AccountMembershipListDto,
 } from '@shared/contracts';
 import { AccountsRepo, AuditRepo, type AccountRecord } from '@worker/db';
+import { accessEnv, uniqueTeamDomain } from '../testing/access-kit';
+import { resumeAccounts, stopAccount } from '../testing/account-stop-kit';
 import {
   seedAccount,
   seedMembership,
@@ -176,7 +178,47 @@ describe('GET /api/v1/accounts', () => {
   it('names no account to the service identity, which is no member of any', async () => {
     const response = await sendAsService('GET', '/api/v1/accounts');
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ accounts: [] });
+    expect(await response.json()).toEqual({ accounts: [], isStopOffered: true });
+  });
+
+  // #1559: the console's shell learns a stop from the accounts it reads anyway.
+  it('says since when each account is stopped, to its owner and its member alike', async () => {
+    const owner = await seedSessionUser('owner');
+    const other = await seedSessionUser('owner');
+    await seedMembership(other.account.id, owner.userId, 'member');
+    const stoppedOf = async () => {
+      const response = await sendAsSession(owner, 'GET', '/api/v1/accounts');
+      const { accounts } = (await response.json()) as AccountMembershipListDto;
+      return new Map(accounts.map((account) => [account.id, account.stoppedAt]));
+    };
+    expect([...(await stoppedOf()).values()]).toEqual([null, null]);
+    const { stop } = await stopAccount(other.account.id)();
+    expect(await stoppedOf()).toEqual(
+      new Map([
+        [owner.account.id, null],
+        [other.account.id, stop.stoppedAt],
+      ]),
+    );
+    await resumeAccounts();
+    expect((await stoppedOf()).get(other.account.id)).toBeNull();
+  });
+
+  it.each([
+    ['true', true],
+    ['false', false],
+    ['TRUE', false],
+    [undefined, false],
+  ])('offers "Stop everything" with ACCOUNT_STOP_OFFERED=%s: %s', async (value, isOffered) => {
+    const owner = await seedSessionUser('owner');
+    const response = await sendAsSession(
+      owner,
+      'GET',
+      '/api/v1/accounts',
+      undefined,
+      {},
+      accessEnv(uniqueTeamDomain(), { ACCOUNT_STOP_OFFERED: value }),
+    );
+    expect(((await response.json()) as AccountMembershipListDto).isStopOffered).toBe(isOffered);
   });
 
   it('refuses a job before any account is read', async () => {

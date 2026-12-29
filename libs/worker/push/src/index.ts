@@ -7,6 +7,8 @@ export {
   NOTICE_DIGEST_COUNT_MAX,
   PUSH_TEST_URL,
   PUSH_TEXT_MAX_LENGTH,
+  accountStopNotification,
+  repositoryRefusedNotification,
   chatPushUrl,
   chatReplyNotification,
   cleanPushText,

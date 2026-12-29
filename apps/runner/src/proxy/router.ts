@@ -22,16 +22,15 @@ export type ProxyRefusal =
   | 'runner-route'
   | 'method-not-allowed';
 
-export type KeyAgentOp = 'sign-verdict' | 'vcs-token';
+export type KeyAgentOp = 'sign-verdict' | 'push';
 
 export type ProxyRoute =
   | { readonly kind: 'project'; readonly pathAndQuery: string }
   /** An attached file's bytes (#1555): the one answer the socket streams instead of holding it in memory. */
   | { readonly kind: 'file'; readonly pathAndQuery: string }
   | { readonly kind: 'runner-job'; readonly pathAndQuery: string }
-  /** A key-agent op this release answers itself (#1104: `sign-verdict`); it never reaches the console. */
-  | { readonly kind: 'op'; readonly op: 'sign-verdict' }
-  | { readonly kind: 'not-yet'; readonly op: KeyAgentOp }
+  /** An op the runner does for the job itself (#1104: `sign-verdict`; #1371: `push`); it is never forwarded. */
+  | { readonly kind: 'op'; readonly op: KeyAgentOp }
   | {
       readonly kind: 'refused';
       readonly status: 403 | 405;
@@ -45,7 +44,7 @@ const PROJECT_METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'
 const RUNNER_JOB_ACTIONS = new Set(['events', 'heartbeat']);
 const KEY_AGENT_OPS: Readonly<Record<string, KeyAgentOp>> = {
   '/ops/sign-verdict': 'sign-verdict',
-  '/ops/vcs-token': 'vcs-token',
+  '/ops/push': 'push',
 };
 /**
  * Spellings that could make the console see another path than this table judged: encoded `.`, `/` or `\`, a
@@ -87,8 +86,7 @@ export function routeOf(method: string, target: string, job: ProxyJob): ProxyRou
     if (method !== 'POST' || query !== '') {
       return refused(405, 'method-not-allowed', 'op');
     }
-    // `vcs-token` arrives with 3b.
-    return op === 'sign-verdict' ? { kind: 'op', op } : { kind: 'not-yet', op };
+    return { kind: 'op', op };
   }
 
   if (segments[0] !== 'api' || segments[1] !== 'v1') {

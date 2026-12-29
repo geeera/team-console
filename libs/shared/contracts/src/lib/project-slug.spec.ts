@@ -45,6 +45,7 @@ describe('isReservedSlug', () => {
     'healthz',
     'brand',
     'icons',
+    'stop',
   ])('reserves the system slug %s', (slug) => {
     expect(isReservedSlug(slug)).toBe(true);
   });

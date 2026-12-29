@@ -19,6 +19,7 @@ import {
   type OrchestrationRunDto,
 } from './orchestration';
 import type { JobDto } from './job';
+import { CHAT_TEAM_PAUSERS } from './chat';
 
 describe('TASK_ROLES', () => {
   it('holds the developer roles and never a verdict role (R2)', () => {
@@ -124,6 +125,7 @@ describe('childBaseFits', () => {
 });
 
 const RUN = '01M6YSNJ00000000000000RN01';
+const PAUSED_AT = '2026-12-20T10:00:00.000Z';
 const STEP = '01M6YSNJ00000000000000J001';
 const IDLE: OrchestrationDto = {
   runId: null,
@@ -152,6 +154,9 @@ describe('isOrchestrationDto', () => {
       liveStepId: null,
       waitReason,
     })),
+    // #1553 slice 3: who paused and since when; an older Worker sends neither.
+    { ...IDLE, pausedAt: null, pausedBy: null },
+    ...CHAT_TEAM_PAUSERS.map((pausedBy) => ({ ...RUNNING, pausedAt: PAUSED_AT, pausedBy })),
   ])('takes %o', (dto) => {
     expect(isOrchestrationDto(dto)).toBe(true);
   });
@@ -172,6 +177,12 @@ describe('isOrchestrationDto', () => {
     ['a running run with a reason', { ...RUNNING, waitReason: 'owner' }],
     ['an unknown reason', { ...RUNNING, state: 'waiting-owner', waitReason: 'bored' }],
     ['no waitReason at all', { ...RUNNING, waitReason: undefined }],
+    ['a pause time without its pauser', { ...RUNNING, pausedAt: PAUSED_AT, pausedBy: null }],
+    ['a pauser without its pause time', { ...RUNNING, pausedAt: null, pausedBy: 'owner' }],
+    ['a pause time and no pauser member', { ...RUNNING, pausedAt: PAUSED_AT }],
+    ['a pauser member and no pause time', { ...RUNNING, pausedBy: 'owner' }],
+    ['a pauser off the closed list', { ...RUNNING, pausedAt: PAUSED_AT, pausedBy: 'octocat' }],
+    ['a pause time that is no time', { ...RUNNING, pausedAt: 'yesterday', pausedBy: 'owner' }],
   ])('refuses %s', (_, value) => {
     expect(isOrchestrationDto(value)).toBe(false);
   });

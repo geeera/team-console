@@ -9,6 +9,7 @@ import { TeamStatusStore } from '@console/entities/team-run';
 import { SnoozeCommands, type SnoozeOutcome } from '@console/features/snooze';
 import { RequestChange } from '@console/features/request-change';
 import { SprintControls } from '@console/features/sprint-controls';
+import { ProjectStops } from '@console/features/stop-account';
 import { TeamCommands, type CommandOutcome } from '@console/features/team-commands';
 import { NetworkStatus } from '@console/shared/api';
 import { provideConsoleI18n } from '@console/shared/i18n';
@@ -656,5 +657,19 @@ describe('CommandsPanel', () => {
     await fixture.whenStable();
     expect(root.querySelector('[data-testid="team-command"]')).toBeNull();
     expect(text(root.querySelector('tc-state-block'))).toContain('Не удалось загрузить статус');
+  });
+
+  it('#1559: while the account’s work is stopped every run is off and says so before any other reason', async () => {
+    const { root, fixture } = await render(status());
+    vi.spyOn(TestBed.inject(ProjectStops), 'offReasonOf').mockReturnValue('stop.off.owner');
+    TestBed.inject(TeamStatusStore).status.set(status());
+    await fixture.whenStable();
+    for (const slot of ['pm', 'dev', 'qa']) {
+      expect(text(root.querySelector(`[data-slot="${slot}"] .cmd__why`))).toBe(
+        'Работа остановлена. Сначала возобновите её.',
+      );
+      root.querySelector<HTMLButtonElement>(`[data-slot="${slot}"] button`)?.click();
+    }
+    expect(commands.run).not.toHaveBeenCalled();
   });
 });

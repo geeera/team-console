@@ -3,6 +3,8 @@ import {
   JOB_PUSH_PENDING_SECONDS,
   JOB_PUSH_SETTLE_GRACE_SECONDS,
   JOB_PUSH_TOKENS_PER_HOUR,
+  JOB_PUSH_UNKNOWN_TOKENS_MAX,
+  type JobPushOutcome,
 } from '@shared/contracts';
 import type { NewAuditEvent } from '../accounts/audit.repo';
 import { JobPushTokensRepo, type JobPushRequest } from './job-push-tokens.repo';
@@ -496,7 +498,7 @@ describe('the expected head of a later push', () => {
   async function report(
     w: World,
     tokenId: string,
-    outcome: 'pushed' | 'refused' | 'unused',
+    outcome: JobPushOutcome,
     at: string,
     sha: string | null = outcome === 'pushed' ? SHA : null,
   ): Promise<void> {
@@ -506,7 +508,7 @@ describe('the expected head of a later push', () => {
       runnerId: w.runnerId,
       outcome,
       sha,
-      revoked: true,
+      revoked: outcome !== 'unknown',
       now: at,
       audit: audit('job.push-token-settled', w.jobId),
     });
@@ -547,6 +549,37 @@ describe('the expected head of a later push', () => {
       audit('job.push-token-withheld', w.jobId),
     );
     expect(await repo.request(requestOf(w, { now: plus(NOW, 70) }))).toMatchObject({ expectedHead: SHA });
+  });
+
+  it('takes an unknown token as possibly used: the expectation stays, so the remote lease judges the next push', async () => {
+    const w = await world();
+    await report(w, await issued(w), 'pushed', plus(NOW, 10));
+    const lost = await issued(w, plus(NOW, 20));
+    await report(w, lost, 'unknown', plus(NOW, 30));
+    expect(await repo.findToken(lost)).toMatchObject({ outcome: 'unknown', pushedSha: null, revoked: false });
+    expect(await repo.request(requestOf(w, { now: plus(NOW, 60) }))).toMatchObject({ expectedHead: SHA });
+  });
+
+  it('counts an unknown token towards the hourly cap', async () => {
+    const w = await world();
+    for (let n = 0; n < JOB_PUSH_TOKENS_PER_HOUR; n += 1) {
+      const outcome = n === 0 ? 'unknown' : 'unused';
+      await report(w, await issued(w, plus(NOW, n * 20)), outcome, plus(NOW, n * 20 + 10));
+    }
+    expect((await repo.request(requestOf(w, { now: plus(NOW, 600) }))).kind).toBe('rate');
+  });
+
+  it('gives no further token while two unknown ones have not expired, and one again after the first has', async () => {
+    const w = await world();
+    for (let n = 0; n < JOB_PUSH_UNKNOWN_TOKENS_MAX; n += 1) {
+      await report(w, await issued(w, plus(NOW, n * 60)), 'unknown', plus(NOW, n * 60 + 10));
+    }
+    expect(await repo.request(requestOf(w, { now: plus(NOW, 600) }))).toEqual({
+      kind: 'live',
+      until: plus(NOW, 3600),
+      tokenId: null,
+    });
+    expect((await repo.request(requestOf(w, { now: plus(NOW, 3601) }))).kind).toBe('pending');
   });
 
   it('keeps it too when a push was never reported, so the remote lease refuses the next push', async () => {

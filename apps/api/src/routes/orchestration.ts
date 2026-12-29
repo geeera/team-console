@@ -28,6 +28,7 @@ import {
   TeamStateRepo,
   currentResolvedViewOf,
   roleEnqueueLimitsOf,
+  type BatchWrap,
   type ChildItemRefused,
   type ChildItemsCheck,
   type JobRecord,
@@ -436,22 +437,41 @@ async function stopModeOf(c: Context): Promise<StopMode | Response> {
 /**
  * The graceful stop (#1035, owner decision 2026-11-30): the run is marked stopping and its queued jobs cancelled in one
  * batch; the claimed and running ones finish, and the wake ends the run once nothing of it is live — at once here
- * when nothing is. A second press while stopping writes nothing and answers the run as it is.
+ * when nothing is. A second press while stopping writes nothing and answers the run as it is. The Stop button and the
+ * chat's «стоп» (#1553 slice 3, `wrap` holding its message and receipt) both stop through here.
  */
-async function stopGracefully(c: Context, runId: string, steps: number): Promise<Response> {
-  const row = trackerProjectOfContext(c);
-  const now = new Date();
+export async function stopRunGracefully(
+  c: Context,
+  project: { readonly slug: string; readonly accountId: string },
+  run: { readonly runId: string; readonly steps: number },
+  now: Date,
+  wrap?: BatchWrap,
+): Promise<boolean> {
   const at = now.toISOString();
   const outcome = await new OrchestrationRepo(c.env.DB).stopGracefully(
-    row.slug,
-    runId,
+    project.slug,
+    run.runId,
     at,
-    jobAuditOf(c, row.account_id, at, 'orchestration.stopping', row.slug, { run: runId, steps }),
+    jobAuditOf(c, project.accountId, at, 'orchestration.stopping', project.slug, {
+      run: run.runId,
+      steps: run.steps,
+    }),
+    wrap,
   );
   if (outcome.stopping) {
-    c.get('logger').info('orchestration stopping', { slug: row.slug, runId, cancelled: outcome.cancelled });
-    await wakeAfter(c.env.DB, c.get('logger'), row.slug, 'stop', now);
+    c.get('logger').info('orchestration stopping', {
+      slug: project.slug,
+      runId: run.runId,
+      cancelled: outcome.cancelled,
+    });
+    await wakeAfter(c.env.DB, c.get('logger'), project.slug, 'stop', now);
   }
+  return outcome.stopping;
+}
+
+async function stopGracefully(c: Context, runId: string, steps: number): Promise<Response> {
+  const row = trackerProjectOfContext(c);
+  await stopRunGracefully(c, { slug: row.slug, accountId: row.account_id }, { runId, steps }, new Date());
   return c.json(await orchestrationDtoOf(c.env.DB, row.slug));
 }
 

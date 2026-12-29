@@ -11,6 +11,7 @@ import {
   type OrchestrationChildCounts,
   type OrchestrationEndReason,
 } from '@shared/contracts';
+import { NO_WRAP, batchWrapped, type BatchWrap } from '../batch-wrap';
 import {
   AUDITED_WRITE_HAPPENED_SQL,
   auditEventStatement,
@@ -185,7 +186,12 @@ const childItemsFit = (check: ChildItemsCheck): JobInsertCondition => ({
 
 /** Why a job ended without its runner's finish, as `result.reason` records it. */
 export type JobCancelReason =
-  'orchestration-stopped' | 'owner-cancelled' | 'parent-cancelled' | 'revision-withdrawn' | 'account-stopped';
+  | 'orchestration-stopped'
+  | 'owner-cancelled'
+  | 'parent-cancelled'
+  | 'revision-withdrawn'
+  | 'account-stopped'
+  | 'review-target-moved';
 
 export const cancelledResult = (reason: JobCancelReason): string => JSON.stringify({ reason });
 
@@ -265,11 +271,14 @@ export class OrchestrationRepo {
     firstStep: NewJob,
     startAudit: NewAuditEvent,
     stepAudit: NewAuditEvent,
+    wrap: BatchWrap = NO_WRAP,
   ): Promise<StartOutcome> {
     let locked = false;
     const outcome = await enqueueOutcomeOf(async () => {
-      const [lock] = await this.db.batch(
+      const [lock] = await batchWrapped(
+        this.db,
         this.startStatements(projectSlug, runId, firstStep, startAudit, stepAudit),
+        wrap,
       );
       locked = (lock?.meta.changes ?? 0) === 1;
     });
@@ -316,9 +325,11 @@ export class OrchestrationRepo {
   }
 
   /**
-   * The graceful stop (#1035, owner decision 2026-11-30): marks the run stopping and, only when that took, cancels its
+   * The graceful stop (#1035, owner decision 2026-11-30): marks the run stopping and, only when that takes, cancels its
    * queued jobs in the same batch; claimed and running ones finish, and the wake ends the run once nothing is live.
-   * A run already stopping writes nothing (`stopping: false`), so a second press is not a second audit row.
+   * A run already stopping writes nothing (`stopping: false`), so a second press is not a second audit row. The cancel
+   * comes first, on the mark's own terms, so the audit row is the batch's last statement and a statement after it reads
+   * through `changes()` whether this stop's own write took (a chat receipt, #1553).
    */
   gracefulStopStatements(
     projectSlug: string,
@@ -327,6 +338,13 @@ export class OrchestrationRepo {
     audit: NewAuditEvent,
   ): D1PreparedStatement[] {
     return [
+      this.cancelQueuedStatement(
+        projectSlug,
+        runId,
+        now,
+        `EXISTS (SELECT 1 FROM team_state WHERE project_slug = ?1 AND orchestrate_run_id = ?2
+           AND orchestrate_stopping_at IS NULL)`,
+      ),
       ...auditedWrite(
         this.db,
         this.db
@@ -337,7 +355,6 @@ export class OrchestrationRepo {
           .bind(projectSlug, runId, now),
         audit,
       ),
-      this.cancelQueuedStatement(projectSlug, runId, now, AUDITED_WRITE_HAPPENED_SQL),
     ];
   }
 
@@ -346,9 +363,12 @@ export class OrchestrationRepo {
     runId: string,
     now: string,
     audit: NewAuditEvent,
+    wrap: BatchWrap = NO_WRAP,
   ): Promise<{ readonly stopping: boolean; readonly cancelled: number }> {
-    const [marked, , cancel] = await this.db.batch(
+    const [cancel, marked] = await batchWrapped(
+      this.db,
       this.gracefulStopStatements(projectSlug, runId, now, audit),
+      wrap,
     );
     return { stopping: (marked?.meta.changes ?? 0) === 1, cancelled: cancel?.meta.changes ?? 0 };
   }

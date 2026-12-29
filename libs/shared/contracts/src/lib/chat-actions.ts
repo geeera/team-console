@@ -1,7 +1,9 @@
 import { looksBlank, withoutInvisibles } from '@shared/plain-text';
 import { isUlid } from './account';
+import type { AnswerCommand, Section } from './answer';
 import { isNullable, isString, isTimestamp } from './guards';
 import { isOneOf } from './one-of';
+import { decisionChoicesOf, isDecisionRevision, type DecisionChoice } from './owner-decision';
 import { isItemKind, type ItemKind } from './tracker/item-kinds';
 import {
   checkCreateItemInput,
@@ -28,8 +30,43 @@ import {
  * confirmation (a proposal) or is refused. Text here is data for the console and the tracker, never a prompt.
  */
 
+/**
+ * The run and team kinds (#1553 slice 3, ADR 0011 d.7): start a console run, stop it gracefully, pause and resume the
+ * team. Each runs only inside the owner's own request, through the code the console's buttons use. A hard stop, a
+ * waived month and lifting a budget stop are no chat kind at all: they stay with the console's own confirm (d.10).
+ */
+export const CHAT_RUN_KINDS = ['run.start', 'run.stop', 'team.pause', 'team.resume'] as const;
+export type ChatRunKind = (typeof CHAT_RUN_KINDS)[number];
+export const isChatRunKind = (value: unknown): value is ChatRunKind => isOneOf(CHAT_RUN_KINDS, value);
+
+/**
+ * The owner's decisions a chat card may carry (#1553 slice 4): approve, reject, done. Go, no-go and override, a design
+ * and anything about money, access, legal or a release are no chat decision: the Worker refuses them
+ * (`decision-console-only`) when the PM proposes and again when the owner confirms.
+ */
+export const CHAT_DECISION_KINDS = ['decision.approve', 'decision.reject', 'decision.done'] as const;
+export type ChatDecisionKind = (typeof CHAT_DECISION_KINDS)[number];
+export const isChatDecisionKind = (value: unknown): value is ChatDecisionKind =>
+  isOneOf(CHAT_DECISION_KINDS, value);
+
+/** The tracker command a decision kind gives. */
+export const CHAT_DECISION_COMMANDS: Readonly<
+  Record<ChatDecisionKind, Extract<AnswerCommand, 'approve' | 'reject' | 'done'>>
+> = {
+  'decision.approve': 'approve',
+  'decision.reject': 'reject',
+  'decision.done': 'done',
+};
+
 /** The closed list of kinds this build knows. A kind nobody classified is console-confirm-only (`chatActionTierOf`). */
-export const CHAT_ACTION_KINDS = ['item.create', 'item.edit', 'item.plan', 'comment.note'] as const;
+export const CHAT_ACTION_KINDS = [
+  'item.create',
+  'item.edit',
+  'item.plan',
+  'comment.note',
+  ...CHAT_RUN_KINDS,
+  ...CHAT_DECISION_KINDS,
+] as const;
 export type ChatActionKind = (typeof CHAT_ACTION_KINDS)[number];
 export const isChatActionKind = (value: unknown): value is ChatActionKind =>
   isOneOf(CHAT_ACTION_KINDS, value);
@@ -47,6 +84,13 @@ const TIER_OF_KIND: Readonly<Record<ChatActionKind, ChatActionTier>> = {
   'item.edit': 'tier-a',
   'item.plan': 'tier-a',
   'comment.note': 'owner',
+  'run.start': 'owner',
+  'run.stop': 'owner',
+  'team.pause': 'owner',
+  'team.resume': 'owner',
+  'decision.approve': 'owner',
+  'decision.reject': 'owner',
+  'decision.done': 'owner',
 };
 
 /** The tier of `kind`; any kind this build does not classify is `console` (fail closed, d.10). */
@@ -91,7 +135,9 @@ export function chatNoteBodyOf(messageId: string, text: string): string {
  * The verbs that can order a Tier-A kind at once (d.8). Deliberately short: «уточни», «добавь», `update`, `change`,
  * `add` or `plan` also start questions and orders of another kind, so a message with one of them gets a card instead.
  */
-export const CHAT_WORK_WORDS: Readonly<Record<Exclude<ChatActionKind, 'comment.note'>, readonly string[]>> = {
+export const CHAT_WORK_WORDS: Readonly<
+  Record<Exclude<ChatActionKind, 'comment.note' | ChatRunKind | ChatDecisionKind>, readonly string[]>
+> = {
   'item.create': ['заведи', 'заведите', 'создай', 'создайте', 'create'],
   'item.edit': [
     'исправь',
@@ -334,7 +380,13 @@ export function workWordOf(
   action: ChatActionOrdered,
 ): string | null {
   const word = firstWordOf(body);
-  if (kind === 'comment.note' || word === null || !CHAT_WORK_WORDS[kind].includes(word)) {
+  if (
+    kind === 'comment.note' ||
+    isChatRunKind(kind) ||
+    isChatDecisionKind(kind) ||
+    word === null ||
+    !CHAT_WORK_WORDS[kind].includes(word)
+  ) {
     return null;
   }
   const text = normalisedChatText(body);
@@ -379,6 +431,150 @@ export function workWordOf(
   return isOrderEnd && isNamedEdit(action, editableMembersOf(field, word)) ? word : null;
 }
 
+/**
+ * The owner's command words (ADR 0011 d.9, the architect's list): a target-less word that runs its own kind from the
+ * owner's own send, with no proposal. Deliberately the list alone: «запусти команду», «поставь на паузу до завтра»
+ * and every other sentence go to the PM, who may only propose.
+ */
+export const CHAT_COMMAND_WORDS: Readonly<Record<ChatRunKind, readonly string[]>> = {
+  'run.start': ['запускай', 'старт', 'start'],
+  'run.stop': ['стоп', 'stop'],
+  // The board's own words count too («Возобновить», «Приостановить»), so a paused team's owner hits one at once.
+  'team.pause': ['пауза', 'pause', 'приостанови', 'приостановить'],
+  'team.resume': ['продолжай', 'продолжить', 'возобнови', 'возобновить', 'resume'],
+};
+
+export interface ChatCommand {
+  readonly kind: ChatRunKind;
+  readonly word: string;
+}
+
+/**
+ * The command the owner's message is, or `null`: the WHOLE normalised body (invisible characters out, trimmed,
+ * lower-cased, a closing run of `.`, `!` or `…` off) must be one command word. «не запускай», «стоп, паузу не надо»,
+ * «старт?», a quote, a second line or a pasted text are messages for the PM.
+ */
+export function chatCommandOf(body: string): ChatCommand | null {
+  const word = normalisedChatText(body).replace(/[\s.!…]+$/u, '');
+  for (const kind of CHAT_RUN_KINDS) {
+    if (CHAT_COMMAND_WORDS[kind].includes(word)) {
+      return { kind, word };
+    }
+  }
+  return null;
+}
+
+/**
+ * Why a run or team command ran nothing, from the owner's word, a tap or a confirming send; the console words each one
+ * with what to do next. `not-console-tracker`: only a project on the console's tracker takes them (the buttons of a
+ * GitHub or cut-over project write the GitHub run log); `team-paused`, `run-active`, `run-stopping`, `run-idle`,
+ * `team-already-paused`, `team-not-paused`: the state does not allow it; `no-runner`: no runner may serve the project;
+ * `runner-offline`: one may, but none is online and unpaused now; `access-source-hosted`: a subscription project never
+ * runs on GitHub Actions; `job-exists`: an orchestrator job is already queued or running; `budget-stop`: the month's
+ * budget holds the team, which only the console's own «Resume this month» lifts (d.10).
+ */
+export const CHAT_COMMAND_REFUSALS = [
+  // Starting from the chat is switched off on this console; the owner starts the team from the board.
+  'start-off',
+  'not-console-tracker',
+  'team-paused',
+  'run-active',
+  'run-stopping',
+  'run-idle',
+  'team-already-paused',
+  'team-not-paused',
+  'no-runner',
+  'runner-offline',
+  'access-source-hosted',
+  'job-exists',
+  'budget-stop',
+  // The pause changed between the judgement and the write: the one the owner saw is not the one in force.
+  'pause-changed',
+  // The account's work is stopped (#1559); only the console resumes it.
+  'account-stopped',
+  // A decision word alone (#1553 slice 4): it names no card, so it decides nothing; the PM answers with one.
+  'decision-needs-card',
+] as const;
+export type ChatCommandRefusal = (typeof CHAT_COMMAND_REFUSALS)[number];
+export const isChatCommandRefusal = (value: unknown): value is ChatCommandRefusal =>
+  isOneOf(CHAT_COMMAND_REFUSALS, value);
+
+/** A command or decision word that ran nothing: the kind and why, for the line under the owner's message. */
+export interface ChatCommandRefusedDto {
+  readonly kind: ChatRunKind | ChatDecisionKind;
+  readonly reason: ChatCommandRefusal;
+}
+
+export function isChatCommandRefusedDto(value: unknown): value is ChatCommandRefusedDto {
+  return (
+    isRecord(value) &&
+    (isChatRunKind(value['kind']) || isChatDecisionKind(value['kind'])) &&
+    isChatCommandRefusal(value['reason'])
+  );
+}
+
+/** The words that confirm a decision card, each kind's own; «да» and «ок» confirm none of them. */
+export const CHAT_DECISION_WORDS: Readonly<Record<ChatDecisionKind, readonly string[]>> = {
+  'decision.approve': ['одобряю', 'утверждаю', 'approve'],
+  'decision.reject': ['отклоняю', 'reject'],
+  'decision.done': ['готово', 'сделано', 'done'],
+};
+
+export interface ChatDecisionWord {
+  readonly kind: ChatDecisionKind;
+  readonly word: string;
+  /** What follows the word when it is shaped like an item's key, normalised (`tc-12`); not checked to be one. */
+  readonly key: string | null;
+}
+
+const DECISION_BODY = /^(\p{L}+)(?:\s+([\p{L}\p{N}]{1,16}-\d{1,9}))?$/u;
+
+/**
+ * The decision word the owner's message is, or `null`: the WHOLE normalised body, closing punctuation off, must be one
+ * decision word, optionally followed by an item's key. «не одобряю», «одобряю, но…» and a second line are messages.
+ */
+export function chatDecisionWordOf(body: string): ChatDecisionWord | null {
+  const match = DECISION_BODY.exec(normalisedChatText(body).replace(/[\s.!…]+$/u, ''));
+  const word = match?.[1];
+  if (word === undefined) {
+    return null;
+  }
+  const kind = CHAT_DECISION_KINDS.find((candidate) => CHAT_DECISION_WORDS[candidate].includes(word));
+  return kind === undefined ? null : { kind, word, key: match?.[2] ?? null };
+}
+
+/** Whether a decision word's key is exactly `itemKey`: letter for letter, so no look-alike and no longer number. */
+export const isChatDecisionKeyOf = (key: string, itemKey: string): boolean =>
+  key === itemKey.normalize('NFKC').toLowerCase();
+
+// A key's shape: a project's prefix is 2-5 letters. Any letters and any dash, so a look-alike is a key too.
+const LEADING_KEY = /^(\p{L}{2,5})[\p{Pd}−](\p{Nd}+)/u;
+
+/**
+ * The reason of a reject: the owner's whole message, invisible characters out, minus only a leading «отклоняю» (with
+ * this item's key after it) and what separates it from the rest. The words stay the owner's, a «не» included; `''` when
+ * the message gives no reason, `null` when the key after «отклоняю» is not this item's.
+ */
+export function chatRejectReasonOf(body: string, itemKey: string): string | null {
+  const text = withoutInvisibles(body).trim();
+  const words = CHAT_DECISION_WORDS['decision.reject'].join('|');
+  const lead = new RegExp(`^(?:${words})(?![\\p{L}\\p{N}_-])`, 'iu').exec(text);
+  if (lead === null) {
+    return text;
+  }
+  const separators = /^[\s:,.;!…—–-]+/u;
+  const rest = text.slice(lead[0].length).replace(separators, '');
+  const key = LEADING_KEY.exec(rest);
+  if (key === null) {
+    return rest.trim();
+  }
+  const after = rest.slice(key[0].length);
+  const isOwn =
+    isChatDecisionKeyOf(`${key[1] ?? ''}-${key[2] ?? ''}`.normalize('NFKC').toLowerCase(), itemKey) &&
+    !/^[\p{L}\p{N}_]/u.test(after);
+  return isOwn ? after.replace(separators, '').trim() : null;
+}
+
 /** Whether the whole body, trailing punctuation off, is a confirmation word: «да», never «да, но потом». */
 export function isChatConfirmBody(body: string): boolean {
   const word = normalisedChatText(body).replace(/[\s.!…]+$/u, '');
@@ -390,9 +586,22 @@ export interface ChatActionTarget {
   readonly item?: number;
 }
 
-/** What the target looked like when the PM read it: the item's version. Re-judged at execution (d.11). */
+/**
+ * What the target looked like when the PM read it, re-judged at execution (d.11): the item's version; for a run kind
+ * the run on (`run`, `null` when idle: `run.start` binds `null`, `run.stop` the run it stops); for a team kind when the
+ * pause began (`pausedAt`, `null` when not paused: `team.pause` binds `null`, `team.resume` the pause it lifts).
+ */
 export interface ChatActionBinding {
   readonly version?: number;
+  readonly run?: string | null;
+  readonly pausedAt?: string | null;
+  /** A decision's open question and its option card's revision, `null` when the item has none. */
+  readonly askId?: number | null;
+  readonly revision?: string | null;
+  /** The Worker's own, never the PM's: a digest of what moves no version (files, links, the newest decision). */
+  readonly extras?: string;
+  /** The Worker's own: an approve that only releases a proposed item to the team and answers no question. */
+  readonly plain?: true;
 }
 
 /** The text members (`title`, `body`): the PM's words, stored on the row, shown as plain text only. */
@@ -407,6 +616,8 @@ export interface ChatActionChange {
   readonly severity?: ItemSeverity | null;
   readonly sprint?: number | null;
   readonly move?: QueueMove;
+  /** An approve on an option card: every question once, in question order. */
+  readonly choices?: readonly DecisionChoice[];
 }
 
 /** `POST …/chat/actions`, the `chat` job's request. */
@@ -441,6 +652,68 @@ function itemTarget(value: unknown): ChatActionTarget {
 function versionBinding(value: unknown): ChatActionBinding {
   const binding = record(value, ['version']);
   return { version: positive('binding', binding['version']) };
+}
+
+/**
+ * A decision's binding, exactly `{version, askId, revision}`. `extras` and `plain` are the Worker's: a request with
+ * either is refused.
+ */
+function decisionBinding(value: unknown): ChatActionBinding {
+  const binding = record(value, ['version', 'askId', 'revision']);
+  const { askId, revision } = binding;
+  if (revision !== null && !isDecisionRevision(revision)) {
+    throw new InputError('binding', 'binding.revision is the option card’s revision, or null');
+  }
+  return {
+    version: positive('binding', binding['version']),
+    askId: askId === null ? null : positive('binding', askId),
+    revision,
+  };
+}
+
+/** An approve on an option card chooses every question; nothing else carries choices. */
+function decisionChange(kind: ChatDecisionKind, revision: string | null, value: unknown): ChatActionChange {
+  if (kind !== 'decision.approve' || revision === null) {
+    absent('change', value);
+    return {};
+  }
+  const choices = decisionChoicesOf(record(value, ['choices'])['choices']);
+  if ('field' in choices) {
+    throw new InputError('change.choices', choices.detail);
+  }
+  return { choices: [...choices].sort((a, b) => a.number - b.number) };
+}
+
+const PAUSED_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
+
+/** A run kind's binding: exactly `{run}` or `{pausedAt}`, `null` for the idle or unpaused state the kind starts from. */
+function runBinding(kind: ChatRunKind, value: unknown): ChatActionBinding {
+  if (kind === 'run.start' || kind === 'run.stop') {
+    const run = record(value, ['run'])['run'];
+    if (kind === 'run.start' ? run !== null : !isUlid(run)) {
+      throw new InputError(
+        'binding',
+        kind === 'run.start'
+          ? 'binding.run is null: a start binds the idle team'
+          : 'binding.run is the run it stops',
+      );
+    }
+    return { run: run as string | null };
+  }
+  const pausedAt = record(value, ['pausedAt'])['pausedAt'];
+  const isValid =
+    kind === 'team.pause'
+      ? pausedAt === null
+      : typeof pausedAt === 'string' && PAUSED_AT.test(pausedAt) && Number.isFinite(Date.parse(pausedAt));
+  if (!isValid) {
+    throw new InputError(
+      'binding',
+      kind === 'team.pause'
+        ? 'binding.pausedAt is null: a pause binds the running team'
+        : 'binding.pausedAt is when the pause it lifts began',
+    );
+  }
+  return { pausedAt: pausedAt as string | null };
 }
 
 function empty(field: string, value: unknown): void {
@@ -605,6 +878,27 @@ export function checkChatActionInput(body: unknown): InputCheck<ChatActionInput>
           text: noteText(input['text']),
           change: {},
         };
+      case 'run.start':
+      case 'run.stop':
+      case 'team.pause':
+      case 'team.resume':
+        empty('target', input['target']);
+        absent('text', input['text']);
+        absent('change', input['change']);
+        return { ...common, target: {}, binding: runBinding(kind, input['binding']), text: null, change: {} };
+      case 'decision.approve':
+      case 'decision.reject':
+      case 'decision.done': {
+        absent('text', input['text']);
+        const binding = decisionBinding(input['binding']);
+        return {
+          ...common,
+          target: itemTarget(input['target']),
+          binding,
+          text: null,
+          change: decisionChange(kind, binding.revision ?? null, input['change']),
+        };
+      }
     }
   });
 }
@@ -614,12 +908,50 @@ export interface ChatSendInput {
   readonly body: string;
   readonly clientKey: string;
   readonly confirms?: string;
+  /** #1555: the ids of the files the message carries; never beside `confirms`. */
+  readonly attachments?: readonly string[];
 }
 
 /** A link built from ids alone: the item the action made or names. */
 export interface ChatActionLinkDto {
   readonly itemKey: string;
 }
+
+/** One question of an option card, as the item asks it now, with the option the card would choose. */
+export interface ChatDecisionQuestionDto {
+  readonly number: number;
+  readonly text: string;
+  /** `null` on a reject, which chooses nothing. */
+  readonly chosen: { readonly letter: string; readonly text: string } | null;
+}
+
+/**
+ * What an open decision card decides, read by the Worker from the item and the owner's message, never from the PM. All
+ * of it is plain text: `ask` and the questions are the team's words, `itemBody` the item's, `reason` the owner's own.
+ */
+export interface ChatDecisionCardDto {
+  readonly itemKey: string;
+  readonly title: string;
+  /** The question's section; `null` for a plain approve. */
+  readonly section: Section | null;
+  /** An approve that answers no question: it lets the team take the item into work at its next run. */
+  readonly isPlainApprove: boolean;
+  readonly ask: string | null;
+  readonly questions: readonly ChatDecisionQuestionDto[];
+  /** A reject's reason: the owner's message as it will be recorded. */
+  readonly reason: string | null;
+  /** The whole body of an item an approve is about, `''` when it has none; `null` on any other decision. */
+  readonly itemBody: string | null;
+}
+
+/**
+ * Whose pause a resume from the chat lifted (#1553 slice 3), stored with its receipt: the owner's (or anyone's who is not
+ * the system), the team's own after a failure streak, or another system pause. A budget pause is never lifted here.
+ */
+export const CHAT_LIFTED_PAUSES = ['owner', 'failure-streak', 'other'] as const;
+export type ChatLiftedPause = (typeof CHAT_LIFTED_PAUSES)[number];
+export const isChatLiftedPause = (value: unknown): value is ChatLiftedPause =>
+  (CHAT_LIFTED_PAUSES as readonly unknown[]).includes(value);
 
 /** One action as the console and the `chat` job read it. */
 export interface ChatActionDto {
@@ -630,8 +962,11 @@ export interface ChatActionDto {
   /** The PM's words, plain text only; `[scrubbed]` once the owner masked them. */
   readonly text: ChatActionText | null;
   readonly state: ChatActionViewState;
-  /** How an open proposal is confirmed; `null` once it is not open. A `console` card never offers the quick reply. */
-  readonly confirmWith: 'word' | 'console' | null;
+  /**
+   * How an open proposal is confirmed: `word` by a word or a tap, `tap` by the card's button alone, `console` never
+   * from the chat; `null` once it is not open, or when its item moved so the card can no longer say what it decides.
+   */
+  readonly confirmWith: 'word' | 'tap' | 'console' | null;
   readonly link: ChatActionLinkDto | null;
   readonly authorisedBy: string;
   /** The message that carries the receipt: the PM's reply, or the owner's own command. */
@@ -645,6 +980,12 @@ export interface ChatActionDto {
   readonly endedAt: string | null;
   /** Moves on every stored transition: what `GET …/chat/actions?changedSince=` pages by. */
   readonly changedAt: string;
+  /** An executed `team.resume`: whose pause it lifted. Absent otherwise and from an older API. */
+  readonly liftedPause?: ChatLiftedPause;
+  /** An executed `team.resume` that lifted the pause while the account's work stayed stopped (#1559). */
+  readonly liftedWhileAccountStopped?: true;
+  /** A `decision.*` card alone: what it decides while it is open, `null` once it is not or its item moved. */
+  readonly decision?: ChatDecisionCardDto | null;
 }
 
 /** `GET …/chat/actions`: oldest change first; `latestChangeAt` is the newest change of the project. */
@@ -659,7 +1000,7 @@ const isPositive = (value: unknown): value is number =>
 /** The members of a card this contract knows; a newer Worker may send more (see `isChatActionUnderstood`). */
 const TARGET_MEMBERS: ReadonlySet<string> = new Set(['item']);
 const TEXT_MEMBERS: ReadonlySet<string> = new Set(['title', 'body']);
-const CHANGE_MEMBERS: ReadonlySet<string> = new Set(['kind', 'severity', 'sprint', 'move']);
+const CHANGE_MEMBERS: ReadonlySet<string> = new Set(['kind', 'severity', 'sprint', 'move', 'choices']);
 
 /*
  * The card guards check the members they know and let others through, so one card from a newer Worker cannot fail
@@ -683,7 +1024,35 @@ function isChange(value: unknown): value is ChatActionChange {
     (value['kind'] === undefined || isItemKind(value['kind'])) &&
     (value['severity'] === undefined || isNullable(value['severity'], isItemSeverity)) &&
     (value['sprint'] === undefined || isNullable(value['sprint'], isPositive)) &&
-    (value['move'] === undefined || isQueueMove(value['move']))
+    (value['move'] === undefined || isQueueMove(value['move'])) &&
+    (value['choices'] === undefined || !('field' in decisionChoicesOf(value['choices'])))
+  );
+}
+
+const SECTIONS: readonly Section[] = ['question', 'design', 'release', 'owner', 'local'];
+
+function isDecisionQuestion(value: unknown): value is ChatDecisionQuestionDto {
+  if (!isRecord(value)) return false;
+  const chosen = value['chosen'];
+  return (
+    isPositive(value['number']) &&
+    isString(value['text']) &&
+    (chosen === null || (isRecord(chosen) && isString(chosen['letter']) && isString(chosen['text'])))
+  );
+}
+
+function isDecisionCard(value: unknown): value is ChatDecisionCardDto {
+  return (
+    isRecord(value) &&
+    isString(value['itemKey']) &&
+    isString(value['title']) &&
+    (value['section'] === null || isOneOf(SECTIONS, value['section'])) &&
+    typeof value['isPlainApprove'] === 'boolean' &&
+    isNullable(value['ask'], isString) &&
+    Array.isArray(value['questions']) &&
+    value['questions'].every(isDecisionQuestion) &&
+    isNullable(value['reason'], isString) &&
+    isNullable(value['itemBody'], isString)
   );
 }
 
@@ -693,11 +1062,13 @@ const hasOnly = (value: object, members: ReadonlySet<string>): boolean =>
 /**
  * Whether this contract knows everything the card says: its kind and every member of `target`, `text` and `change`.
  * A card that says more (a newer Worker, an older cached console) may still be dismissed, never confirmed here: the
- * owner would confirm a change they cannot see.
+ * owner would confirm a change they cannot see. A decision card counts as such until the console draws one (#1553
+ * slice 4's screens): it has no way yet to show what the card decides.
  */
 export function isChatActionUnderstood(action: ChatActionDto): boolean {
   return (
     isOneOf(CHAT_ACTION_KINDS, action.kind) &&
+    !isChatDecisionKind(action.kind) &&
     hasOnly(action.target, TARGET_MEMBERS) &&
     hasOnly(action.change, CHANGE_MEMBERS) &&
     (action.text === null || hasOnly(action.text, TEXT_MEMBERS))
@@ -716,6 +1087,7 @@ export function isChatActionDto(value: unknown): value is ChatActionDto {
     isChatActionViewState(value['state']) &&
     (value['confirmWith'] === null ||
       value['confirmWith'] === 'word' ||
+      value['confirmWith'] === 'tap' ||
       value['confirmWith'] === 'console') &&
     (link === null || (isRecord(link) && isString(link['itemKey']))) &&
     isUlid(value['authorisedBy']) &&
@@ -726,7 +1098,10 @@ export function isChatActionDto(value: unknown): value is ChatActionDto {
     isTimestamp(value['createdAt']) &&
     isTimestamp(value['expiresAt']) &&
     isNullable(value['endedAt'], isTimestamp) &&
-    isTimestamp(value['changedAt'])
+    isTimestamp(value['changedAt']) &&
+    (value['liftedPause'] === undefined || isChatLiftedPause(value['liftedPause'])) &&
+    (value['liftedWhileAccountStopped'] === undefined || value['liftedWhileAccountStopped'] === true) &&
+    (value['decision'] === undefined || isNullable(value['decision'], isDecisionCard))
   );
 }
 
@@ -752,9 +1127,27 @@ export const CHAT_ACTION_PROBLEMS = [
   'chat-action-console-only',
   'chat-action-conflict',
   'chat-confirm-word',
+  'chat-command-refused',
+  // A decision the chat never takes (`reason`: `CHAT_DECISION_CONSOLE_ONLY_REASONS`); the owner decides in the console.
+  'decision-console-only',
+  // The owner's message gives a reject no reason (`missing`) or more than a decision keeps (`too-long`).
+  'decision-reason-invalid',
 ] as const;
 export type ChatActionProblem = (typeof CHAT_ACTION_PROBLEMS)[number];
 
 /** Why a cited message authorises nothing; another project's message is `not-found`, the same as a missing one. */
 export const CHAT_ACTION_UNAUTHORISED_REASONS = ['not-found', 'not-owner', 'too-old'] as const;
 export type ChatActionUnauthorisedReason = (typeof CHAT_ACTION_UNAUTHORISED_REASONS)[number];
+
+/**
+ * Why a decision is the console's alone: a release (go, no-go, override), a design, a category about money, legal
+ * exposure, access or a release, options written in an item the owner did not create, or a protected label.
+ */
+export const CHAT_DECISION_CONSOLE_ONLY_REASONS = [
+  'release',
+  'design',
+  'sensitive',
+  'untrusted-options',
+  'protected',
+] as const;
+export type ChatDecisionConsoleOnlyReason = (typeof CHAT_DECISION_CONSOLE_ONLY_REASONS)[number];

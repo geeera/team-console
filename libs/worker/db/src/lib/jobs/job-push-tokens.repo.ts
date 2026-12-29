@@ -2,6 +2,7 @@ import {
   JOB_PUSH_PENDING_SECONDS,
   JOB_PUSH_SETTLE_GRACE_SECONDS,
   JOB_PUSH_TOKENS_PER_HOUR,
+  JOB_PUSH_UNKNOWN_TOKENS_MAX,
   type ChildBase,
   type ItemStatus,
   type JobPushOutcome,
@@ -13,13 +14,14 @@ import { accountNotStoppedSql } from '../team-config/claim-admission';
 import { RUNNER_STILL_ALLOWS_SQL } from './jobs.repo';
 
 /**
- * Push tokens of `task` jobs (#1371 token slice 1, migration 0076). The only reader and writer of `job_push_branches`
+ * Push tokens of `task` jobs (#1371 token slice 1, migrations 0076 and 0079). The only reader and writer of `job_push_branches`
  * and `job_push_tokens`. No token, hash or part of one is ever passed in: a row records the request, whether a token
  * was handed out, its expiry and its runner's report.
  *
  * The rules that must hold when two requests race are judged inside the INSERT itself, never by a read before it:
  * the runner still holds the live `task` job, its account has no open stop (#1559), its run is the project's live run and not stopping, its item is still
- * workable, no token of the job is live, and the job asked for fewer than `JOB_PUSH_TOKENS_PER_HOUR` in the last hour.
+ * workable, no token of the job is live, fewer than `JOB_PUSH_UNKNOWN_TOKENS_MAX` lost ones can still be used, and the job asked
+ * for fewer than `JOB_PUSH_TOKENS_PER_HOUR` in the last hour.
  * D1 runs one statement at a time, so of two concurrent requests one inserts and the other finds its row.
  */
 
@@ -84,8 +86,9 @@ export type JobPushRequestOutcome =
   /** `expectedHead` as the insert stored it: `absent`, or the sha of the job's latest reported push to its branch. */
   | { readonly kind: 'pending'; readonly branch: string; readonly expectedHead: string }
   /**
-   * A token of the job is still live (asked for, neither settled nor expired). `tokenId` names it only when it was
-   * issued to this same runner, which holds the job: a hand-over it never received can then be settled `unused`.
+   * A token of the job is still live (asked for, neither settled nor expired), or too many settled `unknown` have not
+   * expired yet. `tokenId` names it only when it was
+   * issued to this same runner, which holds the job: a hand-over it never received can then be settled `unknown`.
    */
   | { readonly kind: 'live'; readonly until: string; readonly tokenId: string | null }
   /** The job asked for `JOB_PUSH_TOKENS_PER_HOUR` tokens in the last hour; `retryAt` is when the oldest leaves it. */
@@ -197,8 +200,9 @@ const ADMITTED_SQL = `EXISTS (
 
 /**
  * The head the next push of a job expects, over the branch row `b`: the sha of the job's latest settled `pushed` row on
- * its stored branch and repository, else `absent`. Only this job's own reports count. A push whose report never arrived
- * leaves the earlier expectation in place, so GitHub's lease refuses the next push instead of overwriting it.
+ * its stored branch and repository, else `absent`. Only this job's own reports count. A push whose report never arrived,
+ * or whose token was settled `unknown` (possibly used), leaves the earlier expectation in place, so GitHub's lease
+ * refuses the next push instead of overwriting it.
  */
 const EXPECTED_HEAD_SQL = `COALESCE((
     SELECT p.pushed_sha FROM job_push_tokens p
@@ -309,6 +313,8 @@ export class JobPushTokensRepo {
              WHERE b.job_id = ?1 AND b.repo_id = ?11 AND b.account_id = ?8 AND ${ADMITTED_SQL}
                AND NOT EXISTS (
                  SELECT 1 FROM job_push_tokens t WHERE t.job_id = ?1 AND t.settled_at IS NULL AND t.expires_at > ?3)
+               AND (SELECT COUNT(*) FROM job_push_tokens t
+                 WHERE t.job_id = ?1 AND t.outcome = 'unknown' AND t.expires_at > ?3) < ?14
                AND (SELECT COUNT(*) FROM job_push_tokens t WHERE t.job_id = ?1 AND t.requested_at > ?12) < ?13`,
           )
           .bind(
@@ -320,6 +326,7 @@ export class JobPushTokensRepo {
             request.repoId,
             hourAgo,
             JOB_PUSH_TOKENS_PER_HOUR,
+            JOB_PUSH_UNKNOWN_TOKENS_MAX,
           ),
       ]);
       if (inserted?.meta.changes === 1) {
@@ -350,6 +357,10 @@ export class JobPushTokensRepo {
               AND t.expires_at > ?3) AS live_until,
            (SELECT t.id FROM job_push_tokens t WHERE t.job_id = ?1 AND t.runner_id = ?2 AND t.status = 'issued'
               AND t.settled_at IS NULL AND t.expires_at > ?3 ORDER BY t.requested_at DESC LIMIT 1) AS live_issued_id,
+           (SELECT COUNT(*) FROM job_push_tokens t WHERE t.job_id = ?1 AND t.outcome = 'unknown'
+              AND t.expires_at > ?3) AS unknown_unexpired,
+           (SELECT MIN(expires_at) FROM job_push_tokens t WHERE t.job_id = ?1 AND t.outcome = 'unknown'
+              AND t.expires_at > ?3) AS unknown_until,
            (SELECT COUNT(*) FROM job_push_tokens t WHERE t.job_id = ?1 AND t.requested_at > ?7) AS recent,
            (SELECT MIN(requested_at) FROM job_push_tokens t WHERE t.job_id = ?1 AND t.requested_at > ?7) AS oldest`,
       )
@@ -367,6 +378,8 @@ export class JobPushTokensRepo {
         stored_repo_id: number | null;
         live_until: string | null;
         live_issued_id: string | null;
+        unknown_unexpired: number;
+        unknown_until: string | null;
         recent: number;
         oldest: string | null;
       }>();
@@ -379,6 +392,9 @@ export class JobPushTokensRepo {
     if (row.live_until !== null) {
       // `admitted` above: the asking runner holds the job now, so naming its own issued token reveals nothing new.
       return { kind: 'live', until: row.live_until, tokenId: row.live_issued_id };
+    }
+    if (row.unknown_unexpired >= JOB_PUSH_UNKNOWN_TOKENS_MAX && row.unknown_until !== null) {
+      return { kind: 'live', until: row.unknown_until, tokenId: null };
     }
     if (row.recent >= JOB_PUSH_TOKENS_PER_HOUR && row.oldest !== null) {
       return { kind: 'rate', retryAt: plusSeconds(row.oldest, 3600) };

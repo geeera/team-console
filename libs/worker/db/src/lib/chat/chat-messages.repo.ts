@@ -126,6 +126,11 @@ function toRecord(row: ChatRow): ChatMessageRecord {
 const pageSizeOf = (limit: number | undefined): number =>
   Math.min(Math.max(Math.trunc(limit ?? CHAT_PAGE_DEFAULT), 1), CHAT_PAGE_MAX);
 
+/** The rows of `chat_messages` still waiting for the PM: the owner's after its last reply. `project` is a slug in SQL. */
+export const unansweredSql = (project: string): string =>
+  `project_slug = ${project} AND author_kind = 'owner' AND id > COALESCE(
+     (SELECT max(id) FROM chat_messages WHERE project_slug = ${project} AND author_kind = 'pm'), '')`;
+
 export class ChatMessagesRepo {
   constructor(private readonly db: D1Database) {}
 
@@ -151,10 +156,18 @@ export class ChatMessagesRepo {
       );
   }
 
-  /** An owner's message and its audit row; the author is the identity's, passed in by the route. */
-  async insertOwner(message: NewOwnerMessage, audit: NewAuditEvent): Promise<ChatWriteOutcome> {
+  /**
+   * An owner's message and its audit row; the author is the identity's, passed in by the route. `links` are the
+   * message's files (#1555, `AttachmentsRepo.linkStatements`): in the same batch, so a file that cannot be linked, or
+   * a client key used meanwhile, writes nothing and throws (`isAttachmentLinkRefusal`).
+   */
+  async insertOwner(
+    message: NewOwnerMessage,
+    audit: NewAuditEvent,
+    links: readonly D1PreparedStatement[] = [],
+  ): Promise<ChatWriteOutcome> {
     const write = this.ownerStatement(message);
-    const [result] = await this.db.batch([...auditedWrite(this.db, write, audit)]);
+    const [result] = await this.db.batch([...auditedWrite(this.db, write, audit), ...links]);
     if (result !== undefined && result.meta.changes === 1) {
       return { kind: 'inserted', message: await this.mustFind(message.projectSlug, message.id) };
     }
@@ -299,8 +312,7 @@ export class ChatMessagesRepo {
     const row = await this.db
       .prepare(
         `SELECT count(*) AS n FROM chat_messages
-         WHERE project_slug = ?1 AND author_kind = 'owner'
-           AND id > COALESCE((SELECT max(id) FROM chat_messages WHERE project_slug = ?1 AND author_kind = 'pm'), '')`,
+         WHERE ${unansweredSql('?1')}`,
       )
       .bind(projectSlug)
       .first<{ n: number }>();
@@ -343,13 +355,34 @@ export class ChatMessagesRepo {
       : { id: row.id, state: row.state, createdAt: row.created_at, reason: row.reason };
   }
 
+  /**
+   * The newest `chatAct` notice among the project's last five `chat` jobs (#1553): `allowed`, or the reason the runner
+   * held `chat act` back, an enum it sent; `null` when none of them judged it. Data to match, never to show.
+   */
+  async chatActNoticeOf(projectSlug: string): Promise<string | null> {
+    const row = await this.db
+      .prepare(
+        `SELECT CASE json_extract(e.payload, '$.chatAct')
+             WHEN 'allowed' THEN 'allowed'
+             WHEN 'withheld' THEN CASE WHEN json_type(e.payload, '$.reason') = 'text'
+               THEN json_extract(e.payload, '$.reason') END
+           END AS notice
+         FROM job_events e
+         WHERE e.kind = 'notice' AND json_type(e.payload, '$.chatAct') = 'text'
+           AND e.job_id IN (SELECT id FROM jobs WHERE project_slug = ?1 AND kind = 'chat' ORDER BY id DESC LIMIT 5)
+         ORDER BY e.job_id DESC, e.seq DESC LIMIT 1`,
+      )
+      .bind(projectSlug)
+      .first<{ notice: string | null }>();
+    return row?.notice ?? null;
+  }
+
   /** The oldest owner message waiting for a reply, or `null` when nothing waits. */
   async oldestPendingAtOf(projectSlug: string): Promise<string | null> {
     const row = await this.db
       .prepare(
         `SELECT min(created_at) AS at FROM chat_messages
-         WHERE project_slug = ?1 AND author_kind = 'owner'
-           AND id > COALESCE((SELECT max(id) FROM chat_messages WHERE project_slug = ?1 AND author_kind = 'pm'), '')`,
+         WHERE ${unansweredSql('?1')}`,
       )
       .bind(projectSlug)
       .first<{ at: string | null }>();

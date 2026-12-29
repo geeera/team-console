@@ -32,6 +32,9 @@ describe('integration: an enrolment intent against the local stack', () => {
   }, 150_000);
 
   afterAll(async () => {
+    if (stack === undefined) {
+      return;
+    }
     await stack.stop();
   }, 30_000);
 

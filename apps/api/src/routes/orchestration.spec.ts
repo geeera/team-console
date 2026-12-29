@@ -304,6 +304,8 @@ describe('GET …/orchestration', () => {
       liveStepId: null,
       children: { queued: 0, running: 0, finished: 0, failed: 0 },
       waitReason: null,
+      pausedAt: null,
+      pausedBy: null,
     });
     const { stepId, children, asStep } = await runningStep(slug);
     expect((await children({ role: 'dev-light', items: [7, 8] })).status).toBe(201);
@@ -314,7 +316,22 @@ describe('GET …/orchestration', () => {
       steps: 1,
       liveStepId: stepId,
       children: { queued: 2, running: 0, finished: 0, failed: 0 },
+      pausedAt: null,
+      pausedBy: null,
     });
+  });
+
+  it('reads the pause of a paused team the same for the owner and a job: since when, and never the person’s id', async () => {
+    const { slug } = await seedTrackerProject();
+    const { asStep } = await runningStep(slug);
+    expect((await send('POST', `${P}/${slug}/team/pause`, {})).status).toBe(201);
+    const team = await env.DB.prepare(`SELECT paused_at, paused_by FROM team_state WHERE project_slug = ?1`)
+      .bind(slug)
+      .first<{ paused_at: string; paused_by: string }>();
+    const read = await orchestrationOf(slug);
+    expect(read).toMatchObject({ state: 'running', pausedAt: team?.paused_at, pausedBy: 'owner' });
+    expect(JSON.stringify(read)).not.toContain(team?.paused_by);
+    expect(await (await asStep('GET', `${P}/${slug}/orchestration`)).json()).toEqual(read);
   });
 });
 

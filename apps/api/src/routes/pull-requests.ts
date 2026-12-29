@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import {
+  REVIEW_TRIES_MAX,
   checkRequestReviewsInput,
   type PullRequestDto,
   type PullRequestItemsDto,
@@ -14,8 +15,11 @@ import {
   ItemsRepo,
   JobsRepo,
   PullRequestsRepo,
+  ReviewJobsRepo,
   currentResolvedViewOf,
+  reviewsUnanswered,
   roleEnqueueLimitsOf,
+  type EnqueueOutcome,
   type JobRecord,
   type NewAuditEvent,
   type NewJob,
@@ -23,6 +27,7 @@ import {
   type PullRequestRowState,
   type ProjectRow,
 } from '@worker/db';
+import { cancelMovedReviews } from '@worker/orchestration';
 import { isPullRequestState } from '@worker/vcs';
 import { withJobTokenHold } from '../auth/job-auth';
 import { liveOrchestratorParentOf, type JobActor } from '../jobs/parent-job';
@@ -38,12 +43,12 @@ import { findProject, projectNotFound, repoOf, trackerProjectOf } from '../proje
 import type { OwnerConnectionSource } from '../projects/owner-connection';
 import { syncPullRequest, syncPullRequests } from '../read-models/pull-request-sync';
 import { repoIdOf } from '../read-models/repo-id';
-import { bodySecretRefusal } from '../tracker/body-secret';
 import { invalid, keyPrefixOf, trackerWriteRefusal } from '../tracker/context';
 import { itemSummaryDtoOf } from '../tracker/dto';
 import { SMALL_WRITE_MAX_BYTES, pageOf, writeLimit } from '../tracker/http';
 import { dispatchActionsJobs } from '../actions/dispatch';
 import { actionsOnSubscription } from './dispatch-problems';
+import { accountStopRefusal } from './accounts';
 import { jobAuditOf, jobDtoOf, jobDtoViewOf } from './jobs';
 
 type Context = WorkerContext<ApiEnv>;
@@ -170,7 +175,7 @@ export function createPullRequestRoutes(
         if (repoId instanceof Response) {
           return repoId;
         }
-        sync = await syncPullRequests(github, c.env, project, repo, repoId, now);
+        sync = await syncPullRequests(github, c.env, c.get('logger'), project, repo, repoId, now);
       }
       const result = await new PullRequestsRepo(c.env.DB).list(
         project.slug,
@@ -218,7 +223,7 @@ export function createPullRequestRoutes(
           if (repoId instanceof Response) {
             return repoId;
           }
-          if (await syncPullRequest(github, c.env, project, repo, repoId, number, now)) {
+          if (await syncPullRequest(github, c.env, c.get('logger'), project, repo, repoId, number, now)) {
             row = await rows.find(project.slug, number);
           }
         }
@@ -292,18 +297,73 @@ async function parentJobOf(c: Context, actor: JobActor, slug: string): Promise<J
   });
 }
 
+/** Why a run gets no further review of a role: its verdict is recorded, or `REVIEW_TRIES_MAX` ended without one. */
+type ReviewRepeatReason = 'verdict-given' | 'tries-used';
+
+interface ReviewRepeat {
+  readonly role: ReviewJobRole;
+  readonly reason: ReviewRepeatReason;
+}
+
+const REPEAT_TEXT: Readonly<Record<ReviewRepeatReason, string>> = {
+  'verdict-given': 'gave its verdict',
+  'tries-used': `ended ${String(REVIEW_TRIES_MAX)} times without a verdict`,
+};
+
+/** #1636: the roles a run may not ask again on this head and base, live reviews aside. */
+async function repeatsOf(
+  c: Context,
+  pull: PullRequestRecord,
+  roles: readonly ReviewJobRole[],
+  keyOf: (role: ReviewJobRole) => string,
+): Promise<ReviewRepeat[]> {
+  const reviews = new ReviewJobsRepo(c.env.DB);
+  const refusals = await Promise.all(
+    roles.map(async (role): Promise<ReviewRepeat[]> => {
+      const history = await reviews.historyOf(pull, role, keyOf(role));
+      if (history.hasVerdict) {
+        return [{ role, reason: 'verdict-given' }];
+      }
+      return history.ended >= REVIEW_TRIES_MAX ? [{ role, reason: 'tries-used' }] : [];
+    }),
+  );
+  return refusals.flat();
+}
+
+function reviewRepeated(c: Context, number: number, refused: readonly ReviewRepeat[]): Response {
+  c.get('logger').warn('review request refused', {
+    type: 'review-repeated',
+    pr: number,
+    refused: refused.map(({ role, reason }) => `${role}:${reason}`).join(','),
+  });
+  const rolesOf = (reason: ReviewRepeatReason): string[] =>
+    refused.filter((repeat) => repeat.reason === reason).map((repeat) => repeat.role);
+  const reviews = refused.map(({ role, reason }) => `the ${role} review ${REPEAT_TEXT[reason]}`).join('; ');
+  return problem(c, {
+    type: 'review-repeated',
+    title: 'Conflict',
+    status: 409,
+    detail: `On this commit ${reviews}. Nothing was requested. Do not ask for it again: name the pull request for the owner, who can ask for a repeat`,
+    extensions: { verdictGiven: rolesOf('verdict-given'), triesUsed: rolesOf('tries-used') },
+  });
+}
+
 /**
  * `POST /api/v1/projects/:slug/prs/:number/reviews` (#612, `pr request-reviews` of `slot-qa`): one `review` job per
- * requested role, bound to the pull request's head as the console holds it (`head_sha` is never the request's), its
- * parent the requesting orchestrator job. The orchestrator job only (the route matrix). `note` is stored in the job
- * payload unchanged, as data; a secret in it is 422 `body-secret`. A repeat while the jobs are live answers them
- * (200); a request that adds a role enqueues only the new one (201).
+ * requested role, bound to the pull request's head and base as the console holds them (never the request's). Asked by
+ * an orchestrator job, the parent of the reviews, or by the owner (#1636; no parent). The request carries roles alone,
+ * no text (#1567). Live reviews of an earlier head or base are cancelled first, so a repeat never answers one. A
+ * repeat while the jobs are live answers them (200); a request that adds a role enqueues only the new one (201).
+ *
+ * A run does not get a review again on the same head and base once the role's verdict is recorded, or after
+ * `REVIEW_TRIES_MAX` that ended without one: 409 `review-repeated`, nothing enqueued for any role (#1636). "Changes
+ * requested" refuses it on the head whatever the base, until a review the owner asked for answers (#1567).
  */
 async function requestReviews(c: Context, github: ApiGitHub): Promise<Response> {
   const actor = policyActorOfContext(c);
-  if (actor.kind !== 'job') {
-    // The matrix row admits the orchestrator job only; anything else reaching here is a bug, never an open door.
-    throw new Error('a review request reached the handler without a job actor');
+  if (actor.kind !== 'job' && actor.kind !== 'owner') {
+    // The matrix row admits the orchestrator job and the owner; anything else reaching here is a bug, never an open door.
+    throw new Error('a review request reached the handler from neither a job nor the owner');
   }
   const number = pullRequestNumberOf(c);
   if (number instanceof Response) {
@@ -318,14 +378,14 @@ async function requestReviews(c: Context, github: ApiGitHub): Promise<Response> 
   if (!input.ok) {
     return invalid(c, 'review-request-invalid', input.field, input.detail);
   }
-  const { roles, note } = input.value;
-  const secret = bodySecretRefusal(c, actor, { note });
-  if (secret !== null) {
-    return secret;
-  }
-  const parent = await parentJobOf(c, actor, row.slug);
+  const { roles } = input.value;
+  const parent = actor.kind === 'job' ? await parentJobOf(c, actor, row.slug) : null;
   if (parent instanceof Response) {
     return parent;
+  }
+  const stopped = parent === null ? await accountStopRefusal(c, row.account_id) : null;
+  if (stopped !== null) {
+    return stopped;
   }
   const pull = await new PullRequestsRepo(c.env.DB).find(row.slug, number);
   if (pull === null) {
@@ -340,47 +400,63 @@ async function requestReviews(c: Context, github: ApiGitHub): Promise<Response> 
     });
   }
   const keyOf = (role: ReviewJobRole): string => reviewDedupeKeyOf(row.slug, number, pull.headSha, role);
+  await cancelMovedReviews(c.env.DB, c.get('logger'), row.slug, new Date());
   const jobs = new JobsRepo(c.env.DB);
   const live = new Set(
     (await jobs.findLiveByDedupeKeys(row.slug, roles.map(keyOf))).map((job) => job.dedupeKey),
   );
+  const wanted = roles.filter((role) => !live.has(keyOf(role)));
+  // The owner may ask for a repeat by hand, so their request is never refused as one.
+  const repeats = parent === null ? [] : await repeatsOf(c, pull, wanted, keyOf);
+  if (repeats.length > 0) {
+    return reviewRepeated(c, number, repeats);
+  }
   // #684: each review job takes its role's `max_minutes` as configured now (qa, reviewer and security are never off).
   const view = await currentResolvedViewOf(c.env.DB, row.slug);
   const now = new Date();
   const at = now.toISOString();
-  const entries = roles
-    .filter((role) => !live.has(keyOf(role)))
-    .map((role): { readonly job: NewJob; readonly audit: NewAuditEvent } => {
-      const id = newUlid(now.getTime());
-      return {
-        job: {
-          id,
-          accountId: row.account_id,
-          projectSlug: row.slug,
-          kind: 'review',
-          role,
-          payload: { pr: number, head_sha: pull.headSha, role, ...(note === null ? {} : { note }) },
-          priority: 1,
-          // ADR 0006: the requester is named as the job it is (`job:<id>`); `parentJobId` is the same job (#1102).
-          requestedBy: `job:${parent.id}`,
-          dedupeKey: keyOf(role),
-          needsLocal: false,
-          maxMinutes: roleEnqueueLimitsOf(view, role, null).maxMinutes,
-          at,
-          parentJobId: parent.id,
-        },
-        // Ids and enums only (CLAUDE.md): the note stays in the job's payload.
-        audit: jobAuditOf(c, row.account_id, at, 'job.dispatched', id, {
-          kind: 'review',
-          role,
-          pr: number,
-          parent: parent.id,
-          slug: row.slug,
-        }),
-      };
-    });
+  const entries = wanted.map((role): { readonly job: NewJob; readonly audit: NewAuditEvent } => {
+    const id = newUlid(now.getTime());
+    return {
+      job: {
+        id,
+        accountId: row.account_id,
+        projectSlug: row.slug,
+        kind: 'review',
+        role,
+        payload: { pr: number, head_sha: pull.headSha, base_ref: pull.baseRef, role },
+        priority: 1,
+        // ADR 0006: the requester is named as the job it is (`job:<id>`); `parentJobId` is the same job (#1102).
+        requestedBy: parent === null ? 'owner' : `job:${parent.id}`,
+        dedupeKey: keyOf(role),
+        needsLocal: false,
+        maxMinutes: roleEnqueueLimitsOf(view, role, null).maxMinutes,
+        at,
+        ...(parent === null ? {} : { parentJobId: parent.id }),
+      },
+      // Ids and enums only (CLAUDE.md).
+      audit: jobAuditOf(c, row.account_id, at, 'job.dispatched', id, {
+        kind: 'review',
+        role,
+        pr: number,
+        ...(parent === null ? {} : { parent: parent.id }),
+        slug: row.slug,
+      }),
+    };
+  });
   // The parent job is judged again inside the batch (#580): a narrowing, revoke or cancel since authentication wins.
-  const enqueued = await withJobTokenHold(c, now, (hold) => jobs.enqueueAll(entries, hold));
+  const unanswered = parent === null ? [] : [reviewsUnanswered(pull, wanted)];
+  let enqueued: EnqueueOutcome | Response;
+  try {
+    enqueued = await withJobTokenHold(c, now, (hold) => jobs.enqueueAll(entries, hold, unanswered));
+  } catch (error: unknown) {
+    // A verdict recorded since `repeats` was read fails the batch: the same refusal then, any other failure as it is.
+    const answered = parent === null ? [] : await repeatsOf(c, pull, wanted, keyOf);
+    if (answered.length > 0) {
+      return reviewRepeated(c, number, answered);
+    }
+    throw error;
+  }
   if (enqueued instanceof Response) {
     return enqueued;
   }

@@ -104,7 +104,8 @@ const RULES: Readonly<Record<string, ServiceRule>> = {
   // #1039: a step's child jobs, the orchestrator job only (the owner gets 403 child-role).
   'POST /api/v1/projects/:slug/jobs/:id/children': 'job-only',
   // #17: a chat message and a wake, owner rows of the matrix (D1 only); a reply, the `pm` job only (the owner gets 403
-  // chat-reply-role).
+  // chat-reply-role). #1553 slice 3: a send that is a command word, and a tap on a run or team card, run the buttons'
+  // own code (Start, graceful Stop, pause, resume), so they write what those rows write and nothing more.
   'POST /api/v1/projects/:slug/chat': 'tracker-matrix',
   'POST /api/v1/projects/:slug/chat/wake': 'tracker-matrix',
   'POST /api/v1/projects/:slug/chat/replies': 'job-only',
@@ -180,8 +181,8 @@ const RULES: Readonly<Record<string, ServiceRule>> = {
   'POST /api/v1/projects/:slug/requests/:id/handled': 'job-only',
   // #445: `backlog link-pr`, the developers and the orchestrator only (the owner gets 403 pr-link-role).
   'POST /api/v1/projects/:slug/items/:key/pr-links': 'job-only',
-  // #612: review jobs on a pull request, the orchestrator job only (the owner gets 403 review-request-role).
-  'POST /api/v1/projects/:slug/prs/:number/reviews': 'job-only',
+  // #612, #1636: a review request writes D1 (jobs, audit) only; the orchestrator job's and the owner's.
+  'POST /api/v1/projects/:slug/prs/:number/reviews': 'tracker-matrix',
   // #1102: a review job's signed verdict; the owner and every other identity are refused by the matrix row.
   'POST /api/v1/projects/:slug/prs/:number/verdicts': 'job-only',
   // #372: the registry is the owner's; rename and archive also reach an account owner's session (#482), so they

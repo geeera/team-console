@@ -88,7 +88,7 @@ export type { CommentRecord } from './lib/tracker/comments.repo';
 export { batchUnlessConflict, isAppendOnlyConflict, isRevisionTaken } from './lib/tracker/constraint-error';
 export { AsksRepo } from './lib/tracker/asks.repo';
 export type { AskRecord, NewAsk } from './lib/tracker/asks.repo';
-export { OwnerDecisionsRepo } from './lib/tracker/owner-decisions.repo';
+export { OwnerDecisionsRepo, isDecisionOvertaken } from './lib/tracker/owner-decisions.repo';
 export type {
   DecisionFilter,
   DecisionRecord,
@@ -118,7 +118,10 @@ export type {
   AccountResumeOutcome,
   AccountStopActor,
   AccountStopOutcome,
+  AccountStopHistoryRecord,
   AccountStopRecord,
+  HeldProjectRecord,
+  StoppedJobDetailRecord,
 } from './lib/accounts/account-stops.repo';
 export type {
   AccountLimitPolicy,
@@ -180,11 +183,11 @@ export type {
 } from './lib/runners/runners.repo';
 export { RoleKeysRepo } from './lib/runners/role-keys.repo';
 export type { NewRoleKey, RoleKeyRecord, RoleKeyRegistration } from './lib/runners/role-keys.repo';
-export { JOB_LINEAGE_MAX_DEPTH, VerdictsRepo } from './lib/verdicts/verdicts.repo';
+export { JOB_LINEAGE_MAX_DEPTH, VerdictsRepo, isVerdictCurrent } from './lib/verdicts/verdicts.repo';
 export type {
   GraphPullRequestRecord,
   JobAncestorRecord,
-  LatestVerdictRecord,
+  VerdictInForceRecord,
   NewVerdict,
   VerdictRecord,
   VerdictTargetRecord,
@@ -275,10 +278,12 @@ export {
 } from './lib/jobs/team-state.repo';
 export type {
   BudgetStopRecord,
+  ExpectedPause,
   OrchestrationLastRunRecord,
   OrchestrationRunRecord,
   TeamStateRecord,
 } from './lib/jobs/team-state.repo';
+export { ReviewJobsRepo, reviewsUnanswered } from './lib/jobs/review-jobs.repo';
 export { OrchestrationRepo } from './lib/jobs/orchestration.repo';
 export type {
   ChildItemRefused,
@@ -327,11 +332,17 @@ export type {
 } from './lib/team-config/team-config.repo';
 export { ProjectSpendRepo, utcMonthOf } from './lib/team-config/project-spend.repo';
 export type { ProjectSpendRecord } from './lib/team-config/project-spend.repo';
+export { NO_WRAP, batchWrapped, type BatchWrap } from './lib/batch-wrap';
 export {
   ChatActionsRepo,
   chatActionRefusalOf,
   chatActionTargetText,
+  isChatCommandNotTaken,
+  chatDecisionKeyOf,
   type ChatActionExecution,
+  type ChatResumeLift,
+  type ChatRunEffectProof,
+  type NewChatCommand,
   type ChatActionRecord,
   type ChatActionRefusal,
   type NewChatAction,

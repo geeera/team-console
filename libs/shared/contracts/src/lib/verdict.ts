@@ -257,15 +257,22 @@ export function isVerdictDto(value: unknown): value is VerdictDto {
   );
 }
 
+/** A verdict and whether it was given for the pull request's head and base now, as the gate judges it (#1567). */
+export interface ListedVerdictDto extends VerdictDto {
+  readonly current: boolean;
+}
+
+export const isListedVerdictDto = (value: unknown): value is ListedVerdictDto =>
+  isVerdictDto(value) && 'current' in value && typeof value.current === 'boolean';
+
 /**
  * `GET /api/v1/projects/:slug/prs/:number/verdicts` (#1106): every verdict on the pull request, newest first, for the
- * account's people only (no job reads another reviewer's text). `headSha` is the pull request's head now, so a row
- * names whether it was given on it.
+ * account's people only (no job reads another reviewer's text). `headSha` is the pull request's head now.
  */
 export interface VerdictListDto {
   readonly number: number;
   readonly headSha: string;
-  readonly verdicts: readonly VerdictDto[];
+  readonly verdicts: readonly ListedVerdictDto[];
   /** The newest shadow compare of this pull request an `orchestrate` step reported; `null` when none did. */
   readonly shadow: VerdictShadowDto | null;
 }
@@ -289,6 +296,7 @@ export const VERDICT_PROBLEM_TYPES = [
   'body-secret',
   'verdict-body',
   'verdict-binding',
+  'verdict-given',
   'verdict-lineage',
   'verdict-env',
   'verdict-expired',

@@ -1,6 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
-import type { VerdictDto } from '@shared/contracts';
+import type { ListedVerdictDto } from '@shared/contracts';
 import { LocalTimePipe, TranslocoPipe } from '@console/shared/i18n';
 import { Chip, Seal, TeamGlyph } from '@console/shared/ui';
 import { GATE_ROLE_GLYPH, GATE_ROLE_ORDER, gateRoleOf, shortShaOf, verdictRowsOf } from './gate.model';
@@ -22,9 +22,7 @@ const FOLD_CHARS = 480;
   host: { class: 'tc-gate-block' },
 })
 export class VerdictList {
-  readonly verdicts = input.required<readonly VerdictDto[]>();
-  /** The pull request's head now: a verdict on another head is marked old. */
-  readonly headSha = input.required<string>();
+  readonly verdicts = input.required<readonly ListedVerdictDto[]>();
 
   protected readonly rows = computed(() => verdictRowsOf(this.verdicts()));
   protected readonly missingRoles = computed(() => {

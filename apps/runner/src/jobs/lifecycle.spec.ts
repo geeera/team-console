@@ -123,6 +123,61 @@ describe('job lifecycle', () => {
     expect(await readdir(join(fixture.home, 'jobs'))).toEqual([]);
   });
 
+  // #1612: config.json names no repository, as on a computer connected through the console and never touched again.
+  describe('a repository the console names', () => {
+    const repository = { id: 7, fullName: 'acme/product' };
+
+    /** The operator's own git config sends the GitHub address to the fixture, so the whole path runs offline. */
+    async function depsWithoutConfig<C extends JobConsole>(client: C) {
+      const operator = join(fixture.root, 'operator');
+      await mkdir(operator);
+      await writeFile(
+        join(operator, '.gitconfig'),
+        `[url "${fixture.repo}"]\n\tinsteadOf = https://github.com/acme/product.git\n`,
+      );
+      const base = depsFor(client, { config: runnerConfigFor(fixture.repo, { repositories: {} }) });
+      return {
+        ...base,
+        sourceEnv: { ...base.sourceEnv, HOME: operator },
+        repositoryLookup: async () => ({ fullName: 'acme/product', ownerId: 70 }),
+      };
+    }
+
+    it('runs the job with no file edited on the computer, and says once which repository it accepted', async () => {
+      const client = recordingConsole();
+      const deps = { ...(await depsWithoutConfig(client)), repository };
+      await expect(runJob(job(SCENARIO.ok), sentinels.jobToken, deps)).resolves.toMatchObject({
+        result: 'finished',
+      });
+      await expect(runJob(job(SCENARIO.ok), sentinels.jobToken, deps)).resolves.toMatchObject({
+        result: 'finished',
+      });
+      expect(client.sent.filter((event) => event.payload['repository'] !== undefined)).toEqual([
+        { level: 'info', kind: 'notice', payload: { repository: 'accepted', ...repository } },
+      ]);
+    });
+
+    it('refuses a changed repository before anything is fetched, with the reason alone in the metrics', async () => {
+      const client = recordingConsole();
+      const deps = await depsWithoutConfig(client);
+      await runJob(job(SCENARIO.ok), sentinels.jobToken, { ...deps, repository });
+      const report = await runJob(job(SCENARIO.ok), sentinels.jobToken, {
+        ...deps,
+        repository: { id: 8, fullName: 'acme/other' },
+      });
+      expect(report).toMatchObject({ result: 'failed', reason: 'repository-changed' });
+      expect(client.finished[1]?.metrics).toEqual({ reason: 'repository-changed' });
+    });
+
+    it('refuses as before when an older console names none', async () => {
+      const client = recordingConsole();
+      const deps = await depsWithoutConfig(client);
+      await expect(runJob(job(SCENARIO.ok), sentinels.jobToken, deps)).resolves.toMatchObject({
+        reason: 'repository-not-configured',
+      });
+    });
+  });
+
   describe('a console that answers the job with a redirect (#1616)', () => {
     const chatJob = () => jobFixture({ kind: 'chat', role: 'pm', items: [] });
 
@@ -385,6 +440,25 @@ describe('job lifecycle', () => {
       depsFor(client, { heartbeatMs: 300 }),
     );
     expect(report).toMatchObject({ result: 'failed', reason: 'lease-lost' });
+  }, 30_000);
+
+  it('holds the job no longer than the lease its claim gave', async () => {
+    const client = Object.assign(recordingConsole(), {
+      claim: async () => ({
+        kind: 'job' as const,
+        job: job(SCENARIO.hang),
+        jobToken: sentinels.jobToken,
+        leaseSeconds: 2,
+      }),
+    });
+    // No heartbeat is due within two seconds, so only the claim's lease can end this job.
+    const end = await runLoop('once', {
+      ...depsFor(client),
+      backend: new NoneBackend(fixture.home),
+      timing: { flushMs: 20 },
+    });
+    expect(end).toBe('ran');
+    expect(client.finished[0]?.metrics).toMatchObject({ reason: 'console-unreachable' });
   }, 30_000);
 
   it('heartbeats while the CLI runs', async () => {

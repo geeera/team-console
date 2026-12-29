@@ -10,6 +10,9 @@ export type LaunchRefusalReason =
   | 'oauth-on-hosted'
   | 'git-config-refused'
   | 'repository-not-configured'
+  | 'repository-changed'
+  | 'repository-owner-changed'
+  | 'repository-pins-unreadable'
   | 'project-not-allowed'
   | 'project-settings-refused'
   | 'plugin-missing'
@@ -19,6 +22,7 @@ export type LaunchRefusalReason =
   | 'claude-version-refused'
   | 'managed-settings-refused'
   | 'plugin-too-old'
+  | 'git-too-old'
   | 'team-config-invalid'
   | 'credential-source-mismatch';
 

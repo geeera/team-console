@@ -10,6 +10,8 @@ import {
   checkHeartbeatInput,
   checkJobEventsInput,
   finishCostOf,
+  isRunnerRepositoryRefusedTrigger,
+  isRunnerSetupReason,
   isUlid,
   type ClaimResponse,
   type HeartbeatResponse,
@@ -30,6 +32,7 @@ import {
 import {
   AuditRepo,
   JobsRepo,
+  ProjectsRepo,
   RunnerChecksRepo,
   RunnerLimitsRepo,
   RunnersRepo,
@@ -44,6 +47,8 @@ import { dispatchAdmittedActionsJobs } from '../actions/dispatch';
 import type { Identity } from '../auth/auth.types';
 import { recordPendingSighting } from '../auth/runner-auth';
 import type { ApiEnv } from '../env';
+import type { NoticePushOptions } from '../notices/notice-deps';
+import { noticeRefusedRepository } from '../notices/refused-repository';
 import type { ApiGitHub } from '../github';
 import { jsonBody } from '../json-body';
 import { SMALL_WRITE_MAX_BYTES, TEXT_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
@@ -214,9 +219,73 @@ export async function lostWriteRefusal(
     : problem(c, { type: 'job-lease-expired', title: 'Conflict', status: 409 });
 }
 
+/**
+ * A finish refused because "Stop everything" (#1559) cancelled the job is still its runner's word that the job ended:
+ * recorded once, with its cost, whatever the answer. Only that runner's own job; nothing else of the body is kept.
+ */
+async function recordStoppedEnd(c: Context, runner: RunnerIdentity, at: Date): Promise<void> {
+  const id = c.req.param('id') ?? '';
+  const jobs = new JobsRepo(c.env.DB);
+  const job = isUlid(id) ? await jobs.findStoppedUnreported(id, runner.runnerId) : null;
+  if (job === null) {
+    return;
+  }
+  const input = checkFinishJobInput(await jsonBody(c));
+  if (!input.ok) {
+    c.get('logger').warn('end of a stopped job not recorded', { jobId: job.id, field: input.field });
+    return;
+  }
+  const now = at.toISOString();
+  const costUsd = finishCostOf(input.value.metrics);
+  const recorded = await jobs.reportStopped(
+    job.id,
+    runner.runnerId,
+    now,
+    costUsd,
+    auditOf(
+      runner,
+      job,
+      now,
+      'job.stop-reported',
+      { stopId: job.stopId, kind: job.kind, slug: job.projectSlug, costKnown: costUsd !== null },
+      c.req.header('CF-IPCountry') ?? null,
+    ),
+    budgetPauseAuditOf(job, now),
+  );
+  if (recorded) {
+    c.get('logger').info('stopped job reported ended', { jobId: job.id, stopId: job.stopId });
+  }
+}
+
+/** `recordStoppedEnd` beside a refusal: its own failure is logged and never replaces the answer the runner is due. */
+async function noteStoppedEnd(c: Context, runner: RunnerIdentity, at: Date): Promise<void> {
+  try {
+    await recordStoppedEnd(c, runner, at);
+  } catch (error: unknown) {
+    c.get('logger').error('end of a stopped job not recorded', { error: errorFieldsOf(error) });
+  }
+}
+
+/** The `team.paused` row of the finish that reaches the project's monthly budget (#684). */
+function budgetPauseAuditOf(
+  job: Pick<JobRecord, 'id' | 'accountId' | 'projectSlug'>,
+  at: string,
+): NewAuditEvent {
+  return {
+    accountId: job.accountId,
+    at,
+    actorKind: 'system',
+    actor: 'budget',
+    kind: 'team.paused',
+    target: job.projectSlug,
+    details: { reason: 'budget', jobId: job.id },
+    ipCountry: null,
+  };
+}
+
 export function auditOf(
   runner: RunnerIdentity,
-  job: JobRecord,
+  job: Pick<JobRecord, 'id' | 'accountId'>,
   at: string,
   kind: NewAuditEvent['kind'],
   details: Readonly<Record<string, unknown>>,
@@ -241,7 +310,10 @@ export function auditOf(
  * job token it mints is accepted only with this runner's JWT (`job-auth.ts`, R4). Events and the finish summary go
  * through the shared redactor before an append-only row takes them.
  */
-export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<ApiEnv>> {
+export function createRunnerJobRoutes(
+  github: ApiGitHub,
+  notices: NoticePushOptions,
+): Hono<WorkerHonoEnv<ApiEnv>> {
   return new Hono<WorkerHonoEnv<ApiEnv>>()
     .post('/jobs/claim', writeLimit(SMALL_WRITE_MAX_BYTES), async (c) => {
       const runner = runnerOf(c);
@@ -372,6 +444,7 @@ export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
         ),
       );
       logger.info('job claimed', { jobId: job.id, runnerId: runner.runnerId, kind: job.kind });
+      const repository = await new ProjectsRepo(c.env.DB).linkedRepositoryOf(job.accountId, job.projectSlug);
       const body: ClaimResponse = {
         job: jobDtoOf(job, RUNNER_JOB_VIEW),
         jobToken: token,
@@ -380,6 +453,7 @@ export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
         scope: await scopeOf(runners, stored),
         // #687: the stamped revision's view; a change after this claim applies to the next one.
         ...(await claimTeamConfigOf(c.env.DB, job)),
+        ...(repository === null ? {} : { repository }),
       };
       return c.json(body);
     })
@@ -474,6 +548,7 @@ export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
       const now = new Date().toISOString();
       const job = await heldJobOf(c, runner, now);
       if (job instanceof Response) {
+        await noteStoppedEnd(c, runner, new Date(now));
         return job;
       }
       const input = checkFinishJobInput(await jsonBody(c));
@@ -488,6 +563,11 @@ export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
         logger.info('job finished without a cost', { jobId: job.id, slug: job.projectSlug });
       }
       const limitShare = await limitShareOf(c, runner, job, now);
+      // A setup refusal (#1612) carries its reason and nothing else: any other figure means something ran.
+      const { reason, ...otherMetrics } = input.value.metrics;
+      const setupRefusal =
+        input.value.result === 'failed' && isRunnerSetupReason(reason) ? reason : undefined;
+      const hasRun = Object.keys(otherMetrics).length > 0;
       const finished = await new JobsRepo(c.env.DB).finish(
         job.id,
         runner.runnerId,
@@ -498,30 +578,29 @@ export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
           job,
           now,
           'job.finished',
-          { result: input.value.result, kind: job.kind, slug: job.projectSlug, acted: input.value.acted },
+          {
+            result: input.value.result,
+            kind: job.kind,
+            slug: job.projectSlug,
+            acted: input.value.acted,
+            ...(setupRefusal === undefined ? {} : { refused: setupRefusal }),
+          },
           country,
         ),
         {
           costUsd: costUsd ?? 0,
-          pauseAudit: {
-            accountId: job.accountId,
-            at: now,
-            actorKind: 'system',
-            actor: 'budget',
-            kind: 'team.paused',
-            target: job.projectSlug,
-            details: { reason: 'budget', jobId: job.id },
-            ipCountry: null,
-          },
+          pauseAudit: budgetPauseAuditOf(job, now),
         },
         limitShare,
       );
       if (!finished) {
+        await noteStoppedEnd(c, runner, new Date());
         return lostWriteRefusal(c, runner, job.id, now);
       }
       // A usage or rate limit (#571) is the runner's quota, not the project's fault: the streak leaves it out, but only
-      // while this runner holds a pause (#596) — `metrics.reason` alone is the runner's say-so.
-      const limitReason = input.value.metrics['reason'];
+      // while this runner holds a pause (#596) — `metrics.reason` alone is the runner's say-so. A setup refusal (#1612)
+      // has the same budget and no pause, and only while nothing ran.
+      const streakReason = setupRefusal !== undefined && hasRun ? undefined : reason;
       const streak = await new TeamStateRepo(c.env.DB).recordOutcome(
         job.projectSlug,
         input.value.result,
@@ -537,7 +616,7 @@ export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
           ipCountry: null,
         },
         {
-          reason: limitReason,
+          reason: streakReason,
           runnerId: runner.runnerId,
           accountId: runner.accountId,
           audit: auditOf(
@@ -545,7 +624,7 @@ export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
             job,
             now,
             'job.streak-excluded',
-            { reason: limitReason, slug: job.projectSlug },
+            { reason: streakReason, slug: job.projectSlug },
             country,
           ),
         },
@@ -557,8 +636,11 @@ export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
         logger.info('failure left out of the streak', {
           jobId: job.id,
           runnerId: runner.runnerId,
-          reason: limitReason,
+          reason: streakReason,
         });
+      }
+      if (!hasRun && isRunnerRepositoryRefusedTrigger(setupRefusal)) {
+        await noticeRefusedRepository(c, notices, job, setupRefusal, now);
       }
       // #1039: any finish may be the last live job of a console run, so the run's next step is judged once, here.
       await wakeAfter(c.env.DB, logger, job.projectSlug, 'finish', new Date(now));

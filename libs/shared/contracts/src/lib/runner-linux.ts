@@ -43,6 +43,8 @@ export const LINUX_RUNNER_HOME = `${LINUX_STATE_DIR}/home`;
 export const LINUX_PODMAN_SOCKET = `${LINUX_STATE_DIR}/podman.sock`;
 /** Where that socket appears inside the runner's container. */
 export const LINUX_PODMAN_SOCKET_IN_RUNNER = '/run/team-console-runner/podman.sock';
+/** The service's container, by name (`runnerUnitOf` in the api). */
+export const LINUX_RUNNER_CONTAINER = 'team-console-runner';
 export const LINUX_RUNNER_UNIT = 'team-console-runner.service';
 export const LINUX_PODMAN_UNIT = 'team-console-runner-podman.service';
 export const LINUX_UNIT_DIR = '/etc/systemd/system';
