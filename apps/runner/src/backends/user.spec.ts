@@ -620,6 +620,7 @@ describe('user backend', () => {
     const planted = [
       '/x/\u001b[31mred',
       '/x/\u202egnp',
+      '/x/a\\u000a | b',
       ...Array.from({ length: 10 }, (_, at) => `/x/${String(at)}`),
     ];
     answer(SUDO(`wipe ${sandbox.root}`), {
@@ -631,8 +632,10 @@ describe('user backend', () => {
       () => '',
       (error: unknown) => (error instanceof BackendError ? error.message : 'another error'),
     );
-    expect(message).toContain('job-exec: could not remove: | /x/\\u001b[31mred | /x/\\u202egnp | /x/0 |');
-    expect(message).toMatch(/ \| and 4 more$/);
+    expect(message).toContain(
+      'job-exec: could not remove: | /x/\\u001b[31mred | /x/\\u202egnp | /x/a\\u005cu000a \\u007c b |',
+    );
+    expect(message).toMatch(/ \| and 5 more$/);
     expect(message).toMatch(/^[\x20-\x7e]+$/);
 
     answer(SUDO('sweep'), { code: 1, stdout: '', stderr: `/tmp/${'l'.repeat(500)}\n` });

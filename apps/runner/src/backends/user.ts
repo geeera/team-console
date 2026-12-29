@@ -56,7 +56,10 @@ const SWEEP_NOTICE_PATHS = 10;
 const LEFTOVER_LINES = 10;
 const LEFTOVER_LENGTH = 200;
 
-/** What could not be removed, for the runner's own log. A job chose the names, so only printable ASCII goes as it is. */
+/**
+ * What could not be removed, for the runner's own log. A job chose the names, so only printable ASCII goes as it is,
+ * without `\` and `|`: a name cannot imitate an escape or the separator.
+ */
 function leftoversOf(output: string | undefined): string {
   const lines = (output ?? '').split('\n').filter((line) => line !== '');
   if (lines.length === 0) {
@@ -67,7 +70,7 @@ function leftoversOf(output: string | undefined): string {
     .map((line) =>
       line
         .slice(0, LEFTOVER_LENGTH)
-        .replace(/[^\x20-\x7e]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`),
+        .replace(/[^\x20-\x7e]|[\\|]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`),
     );
   const more = lines.length - shown.length;
   return `: ${shown.join(' | ')}${more > 0 ? ` | and ${String(more)} more` : ''}`;
