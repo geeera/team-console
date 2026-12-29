@@ -5,6 +5,7 @@ import {
   resolveTeamConfig,
   type GateCiDto,
   type GateDto,
+  type GateMergeable,
   type GateReadinessDto,
   type GateSourceDto,
   type GateSourceStatusDto,
@@ -47,8 +48,9 @@ import {
   trackerAccess,
   trackerProjectOfContext,
 } from '../auth/tracker-access.middleware';
-import { gateDtoOf } from '../gate/gate-dto';
+import { gateDtoOf, mergeableOf } from '../gate/gate-dto';
 import { judgeGitHubPullRequest } from '../gate/github-judgement';
+import { headChecksOf } from '../gate/head-checks';
 import { linkedItemsOf, securityReadsOf } from '../gate/security-reads';
 import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
@@ -68,11 +70,12 @@ const P = '/api/v1/projects/:slug';
 
 /**
  * Subrequests of one console-tracker gate read, cold isolate: token 2 + the repository by id 1 + `project.yml` on the
- * base branch 1 + one page of changed files 1 + the head's CI 1 only when the mirror's is stale or unknown. D1: the
- * pull request with the project's gate source, the current team config, the linked items, the verdict of each
- * role in force — 4 queries. The GitHub-tracker judgement has its own, `GITHUB_GATE_BUDGET`.
+ * base branch 1 + one page of changed files 1 + the head's CI 1 only when the mirror's is stale or unknown + an open
+ * pull request's mergeability 1 + the names of its checks 3 only when CI has not passed. D1: the pull request with
+ * the project's gate source, the current team config, the linked items, the verdict of each role in force — 4
+ * queries. The GitHub-tracker judgement has its own, `GITHUB_GATE_BUDGET`.
  */
-export const GATE_READ_BUDGET = 6;
+export const GATE_READ_BUDGET = 10;
 
 const ROLE_OF_VERDICT: Readonly<Record<VerdictRecord['role'], GateRole>> = {
   qa: 'QA',
@@ -140,6 +143,39 @@ async function ciStateOf(
   }
   try {
     return GATE_CI_OF[await vcs.ci.status(ref, target.headSha)];
+  } catch (error: unknown) {
+    if (!(error instanceof VcsError)) {
+      throw error;
+    }
+    return 'unknown';
+  }
+}
+
+/** The state as judged, with the names that explain anything but a pass. */
+async function ciDtoOf(
+  vcs: VcsAdapter,
+  ref: RepoRef,
+  headSha: string,
+  state: GateCiDto['state'],
+): Promise<GateCiDto> {
+  const checks = state === 'pass' ? null : await headChecksOf(vcs, ref, headSha);
+  return checks === null ? { state } : { state, failing: checks.failing, pending: checks.pending };
+}
+
+/** The mirror keeps no mergeability: read live, and only said of the head this answer judges. */
+async function liveMergeableOf(
+  vcs: VcsAdapter,
+  ref: RepoRef,
+  target: PullRequestGateTarget,
+): Promise<GateMergeable> {
+  if (target.state !== 'open') {
+    return 'unknown';
+  }
+  try {
+    const pull = await vcs.pullRequests.detail(ref, target.number);
+    return pull === null || pull.headSha !== target.headSha || pull.baseRef !== target.baseRef
+      ? 'unknown'
+      : mergeableOf(pull.mergeable);
   } catch (error: unknown) {
     if (!(error instanceof VcsError)) {
       throw error;
@@ -288,6 +324,10 @@ async function readConsoleGate(
   await vcs.repository(ref);
   const reads = await securityReadsOf(vcs, ref, target);
   const ci = await ciStateOf(vcs, ref, target);
+  const [ciDto, mergeable] = await Promise.all([
+    ciDtoOf(vcs, ref, target.headSha, ci),
+    liveMergeableOf(vcs, ref, target),
+  ]);
   const judged = judgeGate(
     {
       number,
@@ -307,13 +347,12 @@ async function readConsoleGate(
     'the console gate',
   );
   const body: GateDto = gateDtoOf(judged, {
-    ci,
+    ci: ciDto,
     base: target.baseRef,
     headSha: target.headSha,
     source: 'console',
     gateSource: target.gateSource,
-    // The mirror keeps no mergeability, and this gate has never judged it: the console tracker's answer is unchanged.
-    mergeable: 'unknown',
+    mergeable,
     draft: target.draft,
     baseSha: null,
     judgedAt: new Date(github.now()).toISOString(),

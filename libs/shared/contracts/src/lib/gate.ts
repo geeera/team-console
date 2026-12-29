@@ -64,6 +64,12 @@ export interface GatePolicyDto {
 /** `pass` lets the verdicts decide; anything else (`fail`, `pending`, `unknown`) blocks. */
 export interface GateCiDto {
   readonly state: 'pass' | 'fail' | 'pending' | 'unknown';
+  /**
+   * The names of the head's failing and pending checks (#1567), read live when `state` is not `pass`; absent when it
+   * is, or when they could not be read. They explain the state and never decide it, so either may be empty. Untrusted.
+   */
+  readonly failing?: readonly string[];
+  readonly pending?: readonly string[];
 }
 
 /**
@@ -76,7 +82,10 @@ export type GateJudge = (typeof GATE_JUDGES)[number];
 export const isGateJudge = (value: unknown): value is GateJudge =>
   (GATE_JUDGES as readonly unknown[]).includes(value);
 
-/** GitHub's mergeability of the head: `unknown` while GitHub has not computed it, and on the console tracker. */
+/**
+ * GitHub's mergeability of the head: `unknown` while GitHub has not computed it, and on the console tracker also when
+ * the pull request is not open, could not be read, or is on another head than the one judged.
+ */
 export const GATE_MERGEABLE_STATES = ['clean', 'conflict', 'unknown'] as const;
 export type GateMergeable = (typeof GATE_MERGEABLE_STATES)[number];
 
@@ -217,7 +226,10 @@ export interface GateDto {
   readonly source: GateJudge;
   /** Which gate is authoritative for this project; with `github` this answer is the shadow. */
   readonly gate_source: GateSource;
-  /** #1556, additive from here on. GitHub's mergeability of the head (`unknown` on the console tracker). */
+  /**
+   * #1556, additive from here on. GitHub's mergeability of the head. On the console tracker a conflict does not make
+   * `passed` false (#1567): that judgement is compared with `pr gate`'s, which judges none.
+   */
   readonly mergeable: GateMergeable;
   readonly draft: boolean;
   /** When this judgement was made (ISO 8601); a page read may be up to 60 s old. */
