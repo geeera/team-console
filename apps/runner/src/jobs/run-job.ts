@@ -436,7 +436,6 @@ export async function runJob(
       upstream,
       sandbox,
       envs: gitEnvs,
-      context: plan.clone,
       open: () => backend.open(prepared),
     });
     await refuseProjectSettingsCommands(sandbox.clone);

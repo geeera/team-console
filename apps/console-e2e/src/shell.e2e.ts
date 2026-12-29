@@ -188,6 +188,9 @@ test.describe('with two active projects', () => {
       // account's runners (when a paused runner claims again, #17 / #571).
       'GET /api/v1/projects/team-console/chat',
       'GET /api/v1/projects/team-console/chat/status',
+      // Whether files are on here (#1555): the paperclip shows only then, and stage and production have them off, so the
+      // composer cannot wait for the owner's first press to ask.
+      'GET /api/v1/projects/team-console/attachments/limits',
       // The rails beside it (#1643): what waits for the owner, and the team's run.
       'GET /api/v1/projects/team-console/questions',
       'GET /api/v1/projects/team-console/orchestration/run',

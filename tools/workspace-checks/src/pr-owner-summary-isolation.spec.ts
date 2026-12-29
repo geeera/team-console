@@ -12,6 +12,8 @@ import * as ts from 'typescript';
  */
 
 const ROUTE = 'apps/api/src/routes/pr-summary.ts';
+/** Reads the body without that section, for a review job. */
+const REVIEW_INPUT = 'apps/api/src/routes/pr-review-input.ts';
 const PLAIN_TEXT = 'libs/shared/plain-text/src';
 /** Names that carry the text or make it. */
 const NAMES = [
@@ -27,6 +29,7 @@ const NAMES = [
 /** Every shipped file allowed to name one of them. */
 const ALLOWED: readonly string[] = [
   ROUTE,
+  REVIEW_INPUT,
   'apps/api/src/app.ts',
   `${PLAIN_TEXT}/index.ts`,
   `${PLAIN_TEXT}/lib/markdown-section.ts`,
@@ -100,6 +103,13 @@ describe('the PR author’s text for the owner stays on the page (#1556 slice 2)
   it('is named only by the route, its wiring, the contract and the console’s display', () => {
     const naming = SOURCES.filter((file) => namesIn(file).length > 0);
     expect(naming.filter((file) => !ALLOWED.includes(file))).toEqual([]);
+  });
+
+  it('is taken out of what a review job reads (#1567): the route names the cleaning and the heading alone', () => {
+    expect(namesIn(REVIEW_INPUT).sort()).toEqual(['FOR_THE_OWNER_HEADING', 'boundedPlainText']);
+    expect(readFileSync(join(workspaceRoot, REVIEW_INPUT), 'utf8')).toContain(
+      'withoutMarkdownSection(pull.body, FOR_THE_OWNER_HEADING)',
+    );
   });
 
   it.each(GATE_AND_OUTBOUND)('%s never reads it', (dir) => {
