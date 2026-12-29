@@ -128,7 +128,8 @@ for Linux (owner question 5).
   it for every installed slot before the first claim (sudo's children outlive the runner; launchd restarts it within
   30 s, **Verified** `templates.ts:108-110`); roots whose group is no slot's (a crash between `mkdir` and `chown`)
   and plugin or mirror copies of no known job are wiped **there only**. **As built (S1a):** each slot is a backend
-  instance of its own (`jobs/slots.ts`), so a kill, a reap and the job user's git are per slot already; `preflight(keep)`
+  instance of its own (`jobs/slots.ts`), so a kill and the job user's git go through the
+  slot's own; `user` slots share one job user until S1b, so the loop refuses more than one of them; `preflight(keep)`
   wipes every root but those of jobs in other slots, live or quarantined. Sorting left roots by their slot's group comes
   with the groups (S1b): until then the start-up pass of one slot would try the roots of all. `sweep` and `wipe` end
   after 10 minutes, by a reap, and count as failed.
@@ -390,7 +391,8 @@ C14 holds.
 | S6 | **Runbook and rendered fixtures.** | S | no | docs | the runbook states RR24–RR28 in plain words (C14) |
 
 S1a as built differs from its row in one part: `attempt` on heartbeat, events and finish is **not** in it. It does
-nothing until the server compares it, so it comes as a change of its own with S2. The runner's half that needs no server
+nothing until the server compares it, so it comes as a change of its own with S2, and S1c does not open without it: a
+finish already on its way when the job is handed out again would end the new attempt. The runner's half that needs no server
 is built: a job handed out again ends its older attempt completely, without a finish, before the new one starts
 (`superseded`), and the new one's lease counts from its claim. Also built ahead of S4, because two slots would lose a
 pause without it: a pause outlives the end of the jobs beside the one that met the limit, and counts once.

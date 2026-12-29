@@ -1,12 +1,14 @@
+import { PassThrough } from 'node:stream';
 import type { ClaimRunnerInput, JobEventInput } from '@shared/contracts';
 import { NoneBackend } from '../backends/none';
-import type { LaunchSpec, RunningJob, Sandbox } from '../backends/backend';
+import type { LaunchSpec, RunningJob, RunningProcess, Sandbox } from '../backends/backend';
 import { loadRunnerState } from '../budget/state';
 import type { ClaimOutcome } from '../client/runner-client';
 import { jobFixture, sentinels } from '../testing/fake-console';
 import { SCENARIO, makeRunnerHome, recordingConsole, runnerConfigFor } from '../testing/job-fixture';
 import { specLaunchControls } from '../testing/launch-controls';
 import { runLoop, stateAfter, type LoopDeps } from './loop';
+import { Slots } from './slots';
 
 /** ADR 0014 S1a: the loop with several slots. Two `none` backends on one home stand in for two job users. */
 
@@ -47,6 +49,32 @@ describe('the loop with two slots', () => {
       this.launched += 1;
       this.onLaunch();
       return running;
+    }
+  }
+
+  /** Its job's CLI says one last thing, a limit reading, as it is killed. */
+  class TalkativeSlot extends Slot {
+    private readonly output = new PassThrough();
+
+    override async launch(sandbox: Sandbox, spec: LaunchSpec): Promise<RunningJob> {
+      const running = await super.launch(sandbox, spec);
+      running.stdout.pipe(this.output);
+      return { ...running, stdout: this.output };
+    }
+
+    override async kill(running: RunningProcess): Promise<void> {
+      this.output.write(
+        `${JSON.stringify({
+          type: 'rate_limit_event',
+          rate_limit_info: {
+            status: 'allowed',
+            resetsAt: 1_798_600_000,
+            rateLimitType: 'five_hour',
+            utilization: 0.5,
+          },
+        })}\n`,
+      );
+      await super.kill(running);
     }
   }
 
@@ -136,7 +164,7 @@ describe('the loop with two slots', () => {
     const running = new Promise<void>((resolve) => {
       firstRuns = resolve;
     });
-    const slots = [new Slot(() => firstRuns()), new Slot()];
+    const slots = [new TalkativeSlot(() => firstRuns()), new Slot()];
     const { client, finished, sent } = consoleOf(
       [
         () => jobOf(FIRST, SCENARIO.hang),
@@ -151,13 +179,23 @@ describe('the loop with two slots', () => {
       finished.push([jobId, input.result, input.metrics['reason']]);
       shutdown.abort();
     };
+    const { heartbeat } = client;
+    client.heartbeat = async (...args) => {
+      logs.push('beat');
+      return await heartbeat(...args);
+    };
     await runLoop('loop', depsFor(client, slots));
 
     expect(slots.map((slot) => slot.launched)).toEqual([1, 1]);
     expect(finished).toEqual([[FIRST, 'finished', undefined]]);
     expect(sent.filter(([, event]) => event.kind === 'started')).toHaveLength(2);
+    // Its last words reach the runner, which asks for a beat with every new reading; none is sent for this attempt.
+    expect(logs.some((line) => line.includes('first rate_limit_event shape'))).toBe(true);
+    const handedOut = logs.findIndex((line) => line.includes('was handed out again'));
     const ended = logs.findIndex((line) => line === `job ${FIRST}: failed (superseded)`);
-    expect(ended).toBeGreaterThan(-1);
+    expect(handedOut).toBeGreaterThan(-1);
+    expect(ended).toBeGreaterThan(handedOut);
+    expect(logs.slice(handedOut, ended)).not.toContain('beat');
     expect(logs.slice(ended).some((line) => line === `job ${FIRST}: finished`)).toBe(true);
   }, 60_000);
 
@@ -239,6 +277,40 @@ describe('the loop with two slots', () => {
     expect(finished).toEqual([[FIRST, 'failed', 'runner-shutdown']]);
   }, 60_000);
 
+  it('leaves the pause a job announced on the console when the job beside it ends first', async () => {
+    let announced: () => void = () => undefined;
+    const isAnnounced = new Promise<void>((resolve) => {
+      announced = resolve;
+    });
+    let claimedAgain: () => void = () => undefined;
+    const isClaimedAgain = new Promise<void>((resolve) => {
+      claimedAgain = resolve;
+    });
+    const { client } = consoleOf(
+      [
+        () => jobOf(FIRST, SCENARIO.usageLimit),
+        async () => {
+          await isAnnounced;
+          return jobOf(SECOND, SCENARIO.ok);
+        },
+      ],
+      () => claimedAgain(),
+    );
+    const { pause } = client;
+    client.pause = async (input) => {
+      await pause(input);
+      announced();
+    };
+    client.finish = async (jobId) => {
+      if (jobId === FIRST) {
+        await isClaimedAgain;
+        shutdown.abort();
+      }
+    };
+    await runLoop('loop', depsFor(client, [new Slot(), new Slot()]));
+    expect(client.pauses).toEqual([expect.objectContaining({ reason: 'usage-limit' })]);
+  }, 60_000);
+
   it('counts one pause when two jobs meet the usage limit together', async () => {
     const { client } = consoleOf(
       [() => jobOf(FIRST, SCENARIO.usageLimit), () => jobOf(SECOND, SCENARIO.usageLimit)],
@@ -258,6 +330,14 @@ describe('the loop with two slots', () => {
       limitStreak: 1,
     });
   }, 60_000);
+});
+
+describe('Slots', () => {
+  it('refuses two slots of the user backend while they would share one job user', () => {
+    const user = () => Object.assign(new NoneBackend('/nowhere'), { kind: 'user' as const });
+    expect(() => new Slots([user(), user()], () => undefined)).toThrow('the user backend runs one slot');
+    expect(() => new Slots([user()], () => undefined)).not.toThrow();
+  });
 });
 
 describe('the state after a job that ended during a pause', () => {

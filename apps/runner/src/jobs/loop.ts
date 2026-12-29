@@ -210,13 +210,25 @@ async function claimAndRun(
   let scope = await startingScope(deps, log);
   // Nothing mirrored yet in this process: a pause still in force from `state.json` is posted again on start.
   let mirrored: RunnerPause | null = null;
+  let mirroring = Promise.resolve();
+  // One after the other: a job announces its limit while the loop may be posting too.
+  const mirror = (pause: RunnerPause | null): Promise<void> => {
+    mirroring = mirroring.then(async () => {
+      mirrored = await mirrorPause(deps, pause, mirrored);
+    });
+    return mirroring;
+  };
   // The one place that changes the state: two jobs that end together are counted one after the other.
   const takeReports = async (): Promise<void> => {
     for (const report of slots.takeReports()) {
       state = stateAfter({ ...state, pause: activePause(state, deps.now()) }, report);
       await saveRunnerState(deps.home, state);
     }
-    mirrored = await mirrorPause(deps, activePause(state, deps.now()), mirrored);
+    const pause = activePause(state, deps.now());
+    // A running job may have announced a limit its report has not brought yet; a pause that ran out ends by itself.
+    if (pause !== null || slots.liveCount === 0) {
+      await mirror(pause);
+    }
   };
 
   while (!deps.shutdown.aborted) {
@@ -326,9 +338,7 @@ async function claimAndRun(
           ...(deps.launchControls === undefined ? {} : { launchControls: deps.launchControls }),
           ...(deps.readRepositories === undefined ? {} : { readRepositories: deps.readRepositories }),
           ...(deps.repositoryLookup === undefined ? {} : { repositoryLookup: deps.repositoryLookup }),
-          announcePause: async (limitPause) => {
-            mirrored = await mirrorPause(deps, limitPause, mirrored);
-          },
+          announcePause: mirror,
           ...deps.timing,
         },
         teamConfig,

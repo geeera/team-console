@@ -264,6 +264,10 @@ export async function runJob(
     onLapse: () => stop('console-unreachable'),
   });
   const sendBeat = async (input: HeartbeatInput): Promise<void> => {
+    // The CLI's last output is still read after the kill, and a limit in it asks for a beat.
+    if (deps.superseded?.aborted) {
+      return;
+    }
     const sentAt = deps.now();
     try {
       await client.heartbeat(job.id, input);

@@ -39,6 +39,10 @@ export class Slots {
     if (backends.length === 0) {
       throw new RangeError('a runner needs at least one slot');
     }
+    // They would share one job user, whose reap and sweep reach every slot's job; S1b gives each slot its own.
+    if (backends.filter((backend) => backend.kind === 'user').length > 1) {
+      throw new RangeError('the user backend runs one slot');
+    }
     this.slots = backends.map((backend, index) => ({
       number: index + 1,
       backend,

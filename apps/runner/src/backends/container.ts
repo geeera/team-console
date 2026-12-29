@@ -78,13 +78,23 @@ export class ContainerBackend implements IsolationBackend {
   }
 
   private async leftContainers(keep: ReadonlySet<string> = new Set()): Promise<string[]> {
-    const kept = new Set<string>();
-    for (const jobId of keep) {
-      for (const container of await this.containersOf(`${JOB_LABEL}=${jobId}`)) {
-        kept.add(container);
-      }
+    const kept = new Set([...keep].map(containerNameOf));
+    // One listing: a container another slot starts between two would look like a leftover.
+    const { code, stdout } = await this.runtimeCall([
+      'ps',
+      '-a',
+      '--filter',
+      `label=${JOB_LABEL}`,
+      '--format',
+      '{{.ID}} {{.Names}}',
+    ]);
+    if (code !== 0) {
+      throw new BackendError(`${this.runtime} ps exited ${String(code)}`);
     }
-    return (await this.containersOf(JOB_LABEL)).filter((container) => !kept.has(container));
+    return stdout.split('\n').flatMap((line) => {
+      const [id = '', name = ''] = line.trim().split(' ');
+      return /^[0-9a-f]{12,64}$/.test(id) && !kept.has(name) ? [id] : [];
+    });
   }
 
   async preflight(keep?: ReadonlySet<string>): Promise<void> {
