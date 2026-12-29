@@ -9,11 +9,18 @@ export const READER_UNCONFIRMED_KEY = 'tc.reader-unconfirmed.v1';
 /** Everything stored under this prefix belongs to one person and goes when another one signs in. */
 export const PERSON_KEY_PREFIX = 'tc.person.';
 
+/** The reader is part of the key, so no timing between tabs can show one person's state to another. */
+export function personKeyOf(reader: string, name: string): string {
+  return `${PERSON_KEY_PREFIX}${reader}.${name}`;
+}
+
 const READER_ID = /^[0-9a-f]{32}$/;
 
 export interface ReaderChange {
   readonly from: string;
   readonly to: string;
+  /** A fresh answer named `to`; without it another tab passed the browser on, and this page only has to load again. */
+  readonly isAnswered: boolean;
 }
 
 /** One stored value of the person signed in. */
@@ -59,7 +66,7 @@ export class DeviceReader {
     const onStorage = (event: StorageEvent): void => {
       const reader = event.newValue;
       if (event.key === READER_KEY && isReaderId(reader) && this.own !== null && reader !== this.own) {
-        this.startChange(this.own, reader);
+        this.startChange({ from: this.own, to: reader, isAnswered: false });
       }
     };
     this.view?.addEventListener('storage', onStorage);
@@ -76,10 +83,14 @@ export class DeviceReader {
     if (!isReaderId(id) || askedAt !== this.asked || this.phase() === 'changing') {
       return;
     }
+    if (this.own !== null && this.own !== id) {
+      this.startChange({ from: this.own, to: id, isAnswered: true });
+      return;
+    }
     const stored = this.stored();
-    const other = [this.own, stored].find((reader) => reader !== null && reader !== id) ?? null;
-    if (other !== null) {
-      this.startChange(other, id);
+    if (stored !== null && stored !== id) {
+      // Another tab stored somebody else meanwhile: who is signed in now is for the next load to find out.
+      this.startChange({ from: id, to: stored, isAnswered: false });
       return;
     }
     if (this.own !== null && stored !== null && this.phase() === 'known') {
@@ -122,12 +133,12 @@ export class DeviceReader {
   }
 
   storageOf(name: string): PersonStorage {
-    const key = PERSON_KEY_PREFIX + name;
     return {
-      read: () => (this.isOpen() ? this.storage.read(key) : null),
+      read: () =>
+        this.own !== null && this.isOpen() ? this.storage.read(personKeyOf(this.own, name)) : null,
       write: (value) => {
-        if (this.isOpen()) {
-          this.view?.localStorage.setItem(key, value);
+        if (this.own !== null && this.isOpen()) {
+          this.view?.localStorage.setItem(personKeyOf(this.own, name), value);
         }
       },
       isOpen: () => this.isOpen(),
@@ -135,24 +146,20 @@ export class DeviceReader {
   }
 
   private isOpen(): boolean {
-    if (this.phase() !== 'known' || this.own === null) {
-      return false;
-    }
-    const stored = this.stored();
-    // Storage was cleared under an open page: what this page stores next has to name its reader again.
-    return stored === null ? this.storage.write(READER_KEY, this.own) : stored === this.own;
+    // Storage cleared under an open page stays closed until the next answer names the reader again (`seen`).
+    return this.phase() === 'known' && this.own !== null && this.stored() === this.own;
   }
 
-  private startChange(from: string, to: string): void {
+  private startChange(change: ReaderChange): void {
     if (this.phase() === 'changing') {
       return;
     }
     this.phase.set('changing');
-    if (this.stored() !== to) {
+    if (change.isAnswered && this.stored() !== change.to) {
       // A page closed half-way must not open on the earlier person's state.
       this.storage.write(READER_UNCONFIRMED_KEY, '1');
     }
-    this.change.set({ from, to });
+    this.change.set(change);
   }
 
   private stored(): string | null {

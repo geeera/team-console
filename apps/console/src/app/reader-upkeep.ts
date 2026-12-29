@@ -5,7 +5,10 @@ import { DeviceReader } from '@console/shared/platform';
 import { READER_CHANGE_PLATFORM } from './reader-change';
 import { ReaderHandover } from './reader-handover';
 
-/** What a change of person leaves for later: push that could not be ended, and pages the browser kept in memory. */
+/**
+ * What a change of person leaves for later: push that could not be ended, state a tab wrote too late, and pages the
+ * browser kept in memory.
+ */
 @Injectable({ providedIn: 'root' })
 export class ReaderUpkeep {
   private readonly reader = inject(DeviceReader);
@@ -16,6 +19,7 @@ export class ReaderUpkeep {
 
   /** Returns how to stop. */
   start(): () => void {
+    this.handover.dropOthersState();
     if (this.hold.isHeld()) {
       void this.handover.endPush();
     }

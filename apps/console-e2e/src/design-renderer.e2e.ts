@@ -190,7 +190,7 @@ test.describe('isolation', () => {
       return {
         origin: self.origin,
         cookie: await attempt(() => document.cookie),
-        storage: await attempt(() => localStorage.getItem('tc.person.state.v1')),
+        storage: await attempt(() => localStorage.getItem('tc.reader.v1')),
         parentDocument: await attempt(() => window.parent.document.title),
         api: await attempt(() => fetch('/api/v1/projects', { credentials: 'include' })),
         apiAbsolute: await attempt(() => fetch(`${location.origin}/api/v1/projects`)),

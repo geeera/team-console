@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { DeviceReader, PERSON_KEY_PREFIX, READER_KEY } from '@console/shared/platform';
+import { DeviceReader, personKeyOf, READER_KEY } from '@console/shared/platform';
 import {
   emptyPersistedState,
   parsePersistedState,
@@ -361,7 +361,7 @@ describe('PersistedStateStore', () => {
   describe('whose state it is', () => {
     const ANN = 'a'.repeat(32);
     const BEN = 'b'.repeat(32);
-    const KEY = PERSON_KEY_PREFIX + PERSISTED_STATE_NAME;
+    const KEY = personKeyOf(ANN, PERSISTED_STATE_NAME);
     const stored = () => parsePersistedState(localStorage.getItem(KEY));
     const answer = (id: string): void => {
       const reader = TestBed.inject(DeviceReader);

@@ -1,13 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { EarlierPush, PUSH_HOLD_KEY, PushHold } from '@console/entities/push';
-import { DeviceReader, PERSON_KEY_PREFIX, READER_KEY } from '@console/shared/platform';
+import { DeviceReader, personKeyOf, READER_KEY } from '@console/shared/platform';
 import { READER_CHANGE_PLATFORM, ReaderChanges } from './reader-change';
 import { ReaderUpkeep } from './reader-upkeep';
 import { READER_RELOAD_WINDOW_MS, ReaderHandover } from './reader-handover';
 
 const ANN = 'a'.repeat(32);
 const BEN = 'b'.repeat(32);
-const DRAFT = `${PERSON_KEY_PREFIX}draft`;
+const DRAFT = personKeyOf(ANN, 'draft');
+const BENS_DRAFT = personKeyOf(BEN, 'draft');
 
 describe('ReaderChanges, with ReaderUpkeep', () => {
   let stop: () => void = () => undefined;
@@ -111,12 +112,42 @@ describe('ReaderChanges, with ReaderUpkeep', () => {
   it('only loads again when another tab already handed the browser over', async () => {
     await start(ANN);
     localStorage.setItem(READER_KEY, BEN);
-    localStorage.setItem(DRAFT, "Ben's");
+    localStorage.setItem(BENS_DRAFT, "Ben's");
     window.dispatchEvent(new StorageEvent('storage', { key: READER_KEY, newValue: BEN }));
     await settle();
     expect(push.end).not.toHaveBeenCalled();
     expect(platform.reload).toHaveBeenCalledTimes(1);
-    expect(localStorage.getItem(DRAFT)).toBe("Ben's");
+    expect(localStorage.getItem(BENS_DRAFT)).toBe("Ben's");
+  });
+
+  it('ends nothing and deletes nothing when a tab’s word is no longer true: it only loads again', async () => {
+    localStorage.setItem(READER_KEY, BEN);
+    localStorage.setItem(BENS_DRAFT, "Ben's");
+    await start(BEN);
+    // Another tab named Ann, and the browser is Ben's again by the time this page acts.
+    window.dispatchEvent(new StorageEvent('storage', { key: READER_KEY, newValue: ANN }));
+    await settle();
+    expect(push.end).not.toHaveBeenCalled();
+    expect(localStorage.getItem(READER_KEY)).toBe(BEN);
+    expect(localStorage.getItem(BENS_DRAFT)).toBe("Ben's");
+    expect(platform.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('never leaves the browser without a reader, and drops what an earlier tab wrote too late on the next start', async () => {
+    const remove = vi.spyOn(Storage.prototype, 'removeItem');
+    await start(BEN);
+    expect(remove).not.toHaveBeenCalledWith(READER_KEY);
+    localStorage.setItem(DRAFT, 'too late');
+    await start(BEN);
+    expect(localStorage.getItem(DRAFT)).toBeNull();
+  });
+
+  it('stops when two changes keep taking turns', async () => {
+    await start(BEN);
+    await start(ANN);
+    expect(platform.reload).toHaveBeenCalledTimes(2);
+    expect((await start(BEN)).isStopped()).toBe(true);
+    expect(platform.reload).toHaveBeenCalledTimes(2);
   });
 
   it('keeps the device’s own choices and leaves no mark behind', async () => {

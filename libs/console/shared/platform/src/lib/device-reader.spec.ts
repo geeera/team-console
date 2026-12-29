@@ -1,9 +1,9 @@
 import { TestBed } from '@angular/core/testing';
-import { DeviceReader, PERSON_KEY_PREFIX, READER_KEY, READER_UNCONFIRMED_KEY } from './device-reader';
+import { DeviceReader, personKeyOf, READER_KEY, READER_UNCONFIRMED_KEY } from './device-reader';
 
 const ANN = 'a'.repeat(32);
 const BEN = 'b'.repeat(32);
-const DRAFT = `${PERSON_KEY_PREFIX}draft`;
+const DRAFT = personKeyOf(ANN, 'draft');
 
 /** A page of this browser; each call is another tab or another start over the same storage. */
 const open = (): DeviceReader => TestBed.runInInjectionContext(() => new DeviceReader());
@@ -87,10 +87,12 @@ describe('DeviceReader', () => {
       expect(reader.storageOf('draft').read()).toBe('kept');
     });
 
-    it('stays signed in with storage cleared under an open page, and is named again before the next write', () => {
+    it('stays signed in with storage cleared under an open page, and stores again once an answer names them', () => {
       const reader = open();
       localStorage.clear();
       toldByOtherTab(null, null);
+      reader.storageOf('draft').write('unnamed');
+      expect(localStorage.length).toBe(0);
       answer(reader, ANN);
       reader.storageOf('draft').write('new');
       expect(reader.change()).toBeNull();
@@ -137,7 +139,7 @@ describe('DeviceReader', () => {
       const draft = reader.storageOf('draft');
       answer(reader, BEN);
 
-      expect(reader.change()).toEqual({ from: ANN, to: BEN });
+      expect(reader.change()).toEqual({ from: ANN, to: BEN, isAnswered: true });
       expect(draft.read()).toBeNull();
       draft.write('late');
       expect(localStorage.getItem(DRAFT)).toBe("Ann's");
@@ -149,7 +151,7 @@ describe('DeviceReader', () => {
       open().unconfirm();
       const reader = open();
       answer(reader, BEN);
-      expect(reader.change()).toEqual({ from: ANN, to: BEN });
+      expect(reader.change()).toEqual({ from: ANN, to: BEN, isAnswered: true });
       expect(reader.storageOf('draft').read()).toBeNull();
     });
 
@@ -172,14 +174,30 @@ describe('DeviceReader', () => {
       answer(one, BEN);
       localStorage.setItem(READER_KEY, BEN);
       localStorage.removeItem(READER_UNCONFIRMED_KEY);
-      localStorage.setItem(DRAFT, "Ben's");
 
       // Even before the browser tells this tab.
       two.storageOf('draft').write("Ann's again");
       expect(two.storageOf('draft').read()).toBeNull();
       toldByOtherTab(BEN);
-      expect(two.change()).toEqual({ from: ANN, to: BEN });
-      expect(localStorage.getItem(DRAFT)).toBe("Ben's");
+      expect(two.change()).toEqual({ from: ANN, to: BEN, isAnswered: false });
+      expect(localStorage.getItem(DRAFT)).toBe("Ann's");
+      expect(localStorage.getItem(READER_UNCONFIRMED_KEY)).toBeNull();
+    });
+
+    it('never reads what a tab of the earlier one wrote too late', () => {
+      localStorage.setItem(READER_KEY, BEN);
+      const reader = open();
+      answer(reader, BEN);
+      expect(reader.storageOf('draft').isOpen()).toBe(true);
+      expect(reader.storageOf('draft').read()).toBeNull();
+    });
+
+    it('is not found by comparing with what another tab stored: this page only stops and loads again', () => {
+      const reader = open();
+      localStorage.setItem(READER_KEY, BEN);
+      answer(reader, ANN);
+      expect(reader.change()).toEqual({ from: ANN, to: BEN, isAnswered: false });
+      expect(localStorage.getItem(READER_KEY)).toBe(BEN);
       expect(localStorage.getItem(READER_UNCONFIRMED_KEY)).toBeNull();
     });
   });

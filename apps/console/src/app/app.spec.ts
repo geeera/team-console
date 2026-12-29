@@ -302,7 +302,7 @@ describe('App', () => {
     await boot('/p/a/questions');
     const pending = TestBed.inject(Sheet).confirm({ title: 'Приостановить?', message: 'Точно?' });
     await fixture.whenStable();
-    TestBed.inject(DeviceReader).change.set({ from: 'a'.repeat(32), to: 'b'.repeat(32) });
+    TestBed.inject(DeviceReader).change.set({ from: 'a'.repeat(32), to: 'b'.repeat(32), isAnswered: true });
     await fixture.whenStable();
     expect(TestBed.inject(Sheet).hasOpen()).toBe(false);
     await expect(pending).resolves.toBe(false);
@@ -312,7 +312,7 @@ describe('App', () => {
 
   it('offers the sign-in instead when the page may not load again by itself', async () => {
     await boot('/p/a/questions');
-    TestBed.inject(DeviceReader).change.set({ from: 'a'.repeat(32), to: 'b'.repeat(32) });
+    TestBed.inject(DeviceReader).change.set({ from: 'a'.repeat(32), to: 'b'.repeat(32), isAnswered: true });
     TestBed.inject(ReaderChanges).isStopped.set(true);
     await fixture.whenStable();
     expect(root().querySelector('[data-testid="session-sign-in"]')).not.toBeNull();
