@@ -7,7 +7,8 @@ import { spawn } from 'node:child_process';
  */
 
 const GIT_OUTPUT_MAX_BYTES = 4 * 1024 * 1024;
-const GIT_TIMEOUT_MS = 10 * 60 * 1000;
+/** For the runner's git and for the job user's. */
+export const GIT_TIMEOUT_MS = 10 * 60 * 1000;
 
 export class GitError extends Error {
   constructor(

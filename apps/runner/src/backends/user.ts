@@ -2,9 +2,17 @@ import { chown, lstat, mkdir, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { MANAGED_SETTINGS } from '../claude/managed-settings';
 import { assertPrivateDir, lstatOrNull, pathExists } from '../config/private-files';
-import { GitError, type GitRunner } from '../git/git';
+import { GIT_TIMEOUT_MS, GitError, type GitRunner } from '../git/git';
 import { removeTree } from '../git/workspace';
-import { SYSTEM_PATH, hostExec, hostSpawn, type Exec, type ExecResult, type Spawn } from '../host/exec';
+import {
+  ExecTimeoutError,
+  SYSTEM_PATH,
+  hostExec,
+  hostSpawn,
+  type Exec,
+  type ExecResult,
+  type Spawn,
+} from '../host/exec';
 import {
   BackendError,
   type CheckLaunchSpec,
@@ -92,19 +100,32 @@ export class UserBackend implements IsolationBackend {
     argv: readonly string[],
     env: Readonly<Record<string, string>>,
     cwd: string,
+    timeoutMs?: number,
   ): Promise<ExecResult> {
     return await this.exec(SUDO, this.sudoArgs('run'), {
       env: this.sudoEnv,
       stdin: jobExecSpecOf({ command, argv, env, cwd }),
+      timeoutMs,
     });
   }
 
   readonly jobGit: GitRunner = async (args, env) => {
-    const { code, stdout } = await this.runAsJob('git', args, env, '/');
-    if (code !== 0) {
-      throw new GitError(args.find((arg) => !arg.startsWith('-') && !arg.includes('=')) ?? 'git', code);
+    const subcommand = args.find((arg) => !arg.startsWith('-') && !arg.includes('=')) ?? 'git';
+    let result: ExecResult;
+    try {
+      result = await this.runAsJob('git', args, env, '/', GIT_TIMEOUT_MS);
+    } catch (error: unknown) {
+      if (error instanceof ExecTimeoutError) {
+        // sudo runs as root, out of the runner's reach: killing the job user's git is what ends it.
+        await this.reap();
+        throw new GitError(subcommand, null);
+      }
+      throw error;
     }
-    return stdout;
+    if (result.code !== 0) {
+      throw new GitError(subcommand, result.code);
+    }
+    return result.stdout;
   };
 
   private async jobGid(): Promise<number> {

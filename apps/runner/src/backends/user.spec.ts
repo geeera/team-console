@@ -4,7 +4,14 @@ import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { GitError } from '../git/git';
 import { assertCleanGitConfig } from '../git/git-config';
-import { SYSTEM_PATH, type Exec, type ExecOptions, type ExecResult, type Spawn } from '../host/exec';
+import {
+  ExecTimeoutError,
+  SYSTEM_PATH,
+  type Exec,
+  type ExecOptions,
+  type ExecResult,
+  type Spawn,
+} from '../host/exec';
 import { JobRegistry } from '../proxy/job-registry';
 import { startJobSocket } from '../proxy/socket-server';
 import { runCheck } from '../jobs/run-check';
@@ -59,13 +66,13 @@ describe('user backend', () => {
       }),
     };
   };
-  const backend = (overrides: { rootUid?: number } = {}): UserBackend =>
+  const backend = (overrides: { rootUid?: number; exec?: Exec } = {}): UserBackend =>
     new UserBackend({
       home,
       jobExec: JOB_EXEC,
       nodeDir: NODE_DIR,
       managedSettingsPath: settings,
-      exec,
+      exec: overrides.exec ?? exec,
       spawn,
       rootUid: overrides.rootUid ?? uid,
     });
@@ -424,6 +431,29 @@ describe('user backend', () => {
       cwd: '/',
     });
     await expect(user.jobGit(['clone', '/m', '/c'], { PATH: '/usr/bin' })).rejects.toBeInstanceOf(GitError);
+  });
+
+  it('ends the job user’s git when it does not finish in time, and fails as git does', async () => {
+    const limits: [string, number | undefined][] = [];
+    const hanging: Exec = async (command, args, options) => {
+      const line = [command, ...args].join(' ');
+      limits.push([line, options?.timeoutMs]);
+      if (line === SUDO('run')) {
+        throw new ExecTimeoutError(command);
+      }
+      return await exec(command, args, options);
+    };
+    const user = backend({ exec: hanging });
+    await expect(user.jobGit(['clone', '/m', '/c'], { PATH: '/usr/bin' })).rejects.toMatchObject({
+      name: 'GitError',
+      subcommand: 'clone',
+      exitCode: null,
+    });
+    // The runner may not signal sudo, which runs as root; killing the job user's git ends it.
+    expect(limits).toEqual([
+      [SUDO('run'), 600_000],
+      [SUDO('reap'), undefined],
+    ]);
   });
 
   it('hands the clone’s config listing to _tcjob’s git without the host’s own file (#1613)', async () => {
