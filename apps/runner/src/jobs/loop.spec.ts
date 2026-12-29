@@ -156,19 +156,16 @@ describe('a computer connected and never edited', () => {
   it('runs a refused project once its address is accepted between two jobs, without a restart', async () => {
     const repository = { id: 8, fullName: 'acme/later' };
     const other = { other: 'https://github.com/someone/other.git' };
-    // `repository accept` rewrites config.json while the service runs: each job must see the file as it is then.
-    const readRepositories = vi
-      .fn<NonNullable<LoopDeps['readRepositories']>>()
-      .mockResolvedValueOnce(other)
-      .mockResolvedValueOnce({ ...other, later: 'https://github.com/acme/later.git' });
-
-    const finishes = await finishesOf(
-      [
-        claimOf('01JD0000000000000000000001', 'later', repository, ['later']),
-        claimOf('01JD0000000000000000000002', 'later', repository, ['later']),
-      ],
-      { readRepositories },
-    );
+    const answers = [
+      claimOf('01JD0000000000000000000001', 'later', repository, ['later']),
+      claimOf('01JD0000000000000000000002', 'later', repository, ['later']),
+    ];
+    // `repository accept` rewrites config.json while the service runs: each job must see the file as it is then. A job
+    // may read it more than once, so the file changes with the second claim, not with a count of reads.
+    const finishes = await finishesOf(answers, {
+      readRepositories: async () =>
+        answers.length > 0 ? other : { ...other, later: 'https://github.com/acme/later.git' },
+    });
 
     expect(finishes).toEqual([
       expect.objectContaining({ result: 'failed', metrics: { reason: 'repository-owner-changed' } }),
