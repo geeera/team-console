@@ -124,3 +124,8 @@ export function boundedPlainText(text: string, maxCodePoints: number): BoundedTe
   }
   return { text: cleaned, truncated: false };
 }
+
+/** Untrusted text as one line: every run of whitespace is one space, then as `boundedPlainText`; `''` when nothing is left. */
+export function plainLineOf(text: string, maxCodePoints: number): string {
+  return boundedPlainText(text.replace(/\s+/gu, ' '), maxCodePoints)?.text ?? '';
+}

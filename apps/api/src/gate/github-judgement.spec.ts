@@ -468,7 +468,12 @@ describe('GET …/prs/:number/gate for a project on GitHub Issues (#1556)', () =
       github,
       query: '?fresh=1',
     });
-    expect(((await fresh.response.json()) as GateDto).ci.state).toBe('pending');
+    // #1567: anything but a pass comes with the names behind it.
+    expect(((await fresh.response.json()) as GateDto).ci).toMatchObject({
+      state: 'pending',
+      failing: [],
+      pending: expect.any(Array) as unknown,
+    });
 
     const invalid = await readGate(project, passingWorld(project.repoId), { github, query: '?fresh=yes' });
     expect(invalid.response.status).toBe(400);

@@ -10,14 +10,16 @@ import { boundedPlainText, withoutInvisibles, withoutMarkdownSection } from '@sh
 import { maskSecretsInText } from '@shared/redaction';
 import { problem, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
 import { RateLimitsRepo, VerdictsRepo, rateWindowOf, retryAfterOf } from '@worker/db';
-import { securityReasonsOf, summariseChecks } from '@worker/gate';
-import { VcsError, isForkHead, type RepoRef, type VcsAdapter } from '@worker/vcs';
+import { securityReasonsOf } from '@worker/gate';
+import { isForkHead, type RepoRef } from '@worker/vcs';
 import { GitHubVcsAdapter } from '@worker/vcs-github';
 import { trackerAccess, trackerProjectOfContext } from '../auth/tracker-access.middleware';
 import { REVIEW_INPUT_REFUSED_DETAIL } from '../auth/tracker-matrix';
 import type { ApiEnv } from '../env';
+import { headChecksOf } from '../gate/head-checks';
 import { runningReviewOf } from '../gate/review-job';
 import { linkedItemsOf, securityReadsOf } from '../gate/security-reads';
+import { lineOf } from '../gate/untrusted-text';
 import type { ApiGitHub } from '../github';
 import { repoOf, trackerProjectOf } from '../projects/lookup';
 import type { OwnerConnectionSource } from '../projects/owner-connection';
@@ -38,47 +40,13 @@ export const REVIEW_INPUT_BUDGET = 9;
 /** Reads of one job per hour: a review needs one, and a few more after a refusal. */
 export const REVIEW_INPUT_READS_PER_WINDOW = 20;
 export const REVIEW_INPUT_WINDOW_SECONDS = 3600;
-/** A title, a check's name or a path is one line. */
-const LINE_MAX_CODE_POINTS = 500;
 
 /** The author's text as a model may read it: secrets masked before the cut, so no cut hides half of one. */
 function cleaned(text: string, max: number): { readonly text: string; readonly truncated: boolean } {
   return boundedPlainText(maskSecretsInText(text).text, max) ?? { text: '', truncated: false };
 }
 
-const lineOf = (text: string): string => cleaned(text.replace(/\s+/gu, ' '), LINE_MAX_CODE_POINTS).text;
-
 const NO_CHECKS: ReviewInputChecksDto = { state: 'unknown', failing: [], pending: [], passing: [] };
-
-async function checksOf(vcs: VcsAdapter, ref: RepoRef, headSha: string): Promise<ReviewInputChecksDto> {
-  try {
-    const checks = await vcs.ci.checks(ref, headSha, 1);
-    const summary = summariseChecks(
-      checks.runs.items,
-      checks.statuses.items,
-      checks.suites.items.map((suite) => ({
-        id: suite.id,
-        app: { slug: suite.appSlug },
-        status: suite.status,
-      })),
-    );
-    const isComplete = checks.runs.complete && checks.statuses.complete && checks.suites.complete;
-    return {
-      state:
-        summary.state === 'fail' || (isComplete && (summary.state === 'pass' || summary.state === 'pending'))
-          ? summary.state
-          : 'unknown',
-      failing: summary.failing.map(lineOf),
-      pending: summary.pending.map(lineOf),
-      passing: summary.passing.map(lineOf),
-    };
-  } catch (error: unknown) {
-    if (!(error instanceof VcsError)) {
-      throw error;
-    }
-    return NO_CHECKS;
-  }
-}
 
 /**
  * `GET …/prs/:number/review-input` (#1567): what a running `review` job reads of its own pull request, so that it
@@ -206,7 +174,7 @@ async function readReviewInput(
     branch: lineOf(pull.headRef),
     head_sha: pull.headSha,
     draft: pull.draft,
-    checks: await checksOf(vcs, ref, pull.headSha),
+    checks: (await headChecksOf(vcs, ref, pull.headSha)) ?? NO_CHECKS,
     security_reasons: reasons.map((reason) => lineOf(reason.text)),
     items: linked.keys,
     previous_verdicts: own.slice(0, REVIEW_INPUT_VERDICTS_MAX).map((row) => ({
