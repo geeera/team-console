@@ -393,7 +393,7 @@ describe('ChatWakeLine’s paused lines', () => {
       render({ wake: 'failed', failure }, 'none', canManage);
 
     it.each<[string, string, string]>([
-      ['repository-not-configured', 'не знает, где лежит код проекта', 'Обновите раннер'],
+      ['repository-not-configured', 'не знает, где лежит код проекта', 'нажмите «Проверить снова»'],
       ['repository-changed', 'не принимал этот репозиторий', 'выполните команду на компьютере раннера'],
       ['repository-owner-changed', 'не принимал этот репозиторий', 'проверьте, кто менял проект'],
       [
@@ -466,10 +466,22 @@ describe('ChatWakeLine’s paused lines', () => {
       }
     });
 
-    it('gives a member the words alone', () => {
-      const line = refused('repository-changed', false);
-      expect(line.querySelector('tc-accept-repository, a')).toBeNull();
+    it('sends the owner to the project’s settings when the runner has no address', () => {
+      const link = refused('repository-not-configured').querySelector('a');
+      expect(link?.getAttribute('href')).toBe('/settings/projects/storify');
+      expect(link?.textContent?.trim()).toBe('Открыть настройку проекта');
     });
+
+    it.each(['repository-changed', 'plugin-too-old', 'repository-not-configured'])(
+      'tells a member who can fix it, and asks nothing of them: %s',
+      (failure) => {
+        const line = refused(failure, false);
+        expect(text(line)).toBe(
+          'Раннер не запустил задание из-за настроек. Исправить это может владелец проекта.',
+        );
+        expect(line.querySelector('tc-accept-repository, a, button')).toBeNull();
+      },
+    );
 
     it('keeps Retry for a failure a second try may fix', () => {
       const line = refused('runner-error');
