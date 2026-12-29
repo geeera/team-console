@@ -283,7 +283,7 @@
   top: var(--space-3);
   left: var(--space-3);
   width: min(calc(var(--space-16) * 6), calc(100% - 2 * var(--space-3)));
-  box-shadow: var(--shadow-3);
+  box-shadow: var(--shadow-2);
 }
 
 .dc__jump-field {
@@ -433,7 +433,7 @@
     right: var(--space-3);
     z-index: var(--z-raised);
     max-width: calc(100% - 2 * var(--space-3));
-    box-shadow: var(--shadow-3);
+    box-shadow: var(--shadow-2);
   }
 }
 

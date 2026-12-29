@@ -9,13 +9,8 @@ const CSS = readFileSync(join(HERE, 'tokens.css'), 'utf8').replace(/\/\*[\s\S]*?
 type Tokens = Record<string, string>;
 
 const ROOT = ':root';
-const PULT_DAY = "[data-skin='pult']";
-const PULT_NIGHT = ["[data-theme='dark'][data-skin='pult']", "[data-theme='dark'] [data-skin='pult']"];
-const PULT_NIGHT_AUTO = [
-  ":root:not([data-theme='light'])[data-skin='pult']",
-  ":root:not([data-theme='light']) [data-skin='pult']",
-];
-const PAPER_DARK = "[data-theme='dark']";
+const DARK = "[data-theme='dark']";
+const DARK_AUTO = ":root:not([data-theme='light'])";
 
 interface Rule {
   selectors: string[];
@@ -54,20 +49,6 @@ function resolve(tokens: Tokens, name: string, seen = new Set<string>()): string
   return ref?.[1] ? resolve(tokens, ref[1], new Set(seen).add(name)) : raw;
 }
 
-const root = declared(ROOT);
-
-/** The tokens an element carrying data-skin="pult" computes under a scheme (cascade by source order). */
-function skinTokens(scheme: 'day' | 'night' | 'night-auto'): Tokens {
-  const layers = {
-    day: [declared(PULT_DAY)],
-    night: [declared(PULT_DAY), ...PULT_NIGHT.map(declared)],
-    'night-auto': [declared(PULT_DAY), ...PULT_NIGHT_AUTO.map(declared)],
-  }[scheme];
-  const merged: Tokens = { ...root };
-  Object.assign(merged, ...layers);
-  return merged;
-}
-
 function hex(tokens: Tokens, name: string): string {
   const value = resolve(tokens, `--${name}`);
   if (!/^#[0-9a-f]{6}$/i.test(value)) {
@@ -76,14 +57,42 @@ function hex(tokens: Tokens, name: string): string {
   return value;
 }
 
-const SCHEMES = [
-  ['day', skinTokens('day')],
-  ['night', skinTokens('night')],
-  ['night by prefers-color-scheme', skinTokens('night-auto')],
+const light = declared(ROOT);
+const dark = { ...light, ...declared(DARK) };
+const darkAuto = { ...light, ...declared(DARK_AUTO) };
+
+const THEMES = [
+  ['light', light],
+  ['dark', dark],
+  ['dark by prefers-color-scheme', darkAuto],
 ] as const;
 
+/** `--hover` is 6 % of the ink over the ground; an sRGB blend is within a step of the browser's oklab mix. */
+const hoverOver = (tokens: Tokens, ground: string): string =>
+  blend(hex(tokens, 'text'), hex(tokens, ground), 0.06);
+
+/** Every ground text stands on (design 1618 system.md §2: the page, the sunken fill, the hover fill, the mat, the soft fills). */
+function textGrounds(tokens: Tokens): [string, string][] {
+  return [
+    ...['bg', 'surface', 'bg-sunken', 'surface-2', 'mat', 'accent-soft', 'danger-soft'].map(
+      (name): [string, string] => [`--${name}`, hex(tokens, name)],
+    ),
+    ['the hover fill on --bg', hoverOver(tokens, 'bg')],
+  ];
+}
+
+/** Where a control stands: the page, a card, the sunken fill, and the row it is in when that row is hovered. */
+function controlGrounds(tokens: Tokens): [string, string][] {
+  return [
+    ...['bg', 'surface', 'bg-sunken', 'surface-2'].map((name): [string, string] => [
+      `--${name}`,
+      hex(tokens, name),
+    ]),
+    ['the hover fill on --bg', hoverOver(tokens, 'bg')],
+  ];
+}
+
 const TEXTS = ['text', 'text-2', 'text-3', 'accent-text', 'success-text', 'warning-text', 'danger-text'];
-const GROUNDS = ['surface', 'surface-2', 'bg', 'bg-sunken'];
 const ROLES = ['intake', 'plan', 'build', 'check', 'guard', 'ship'];
 const FILLS = [
   ['accent-text', 'accent-soft'],
@@ -92,21 +101,22 @@ const FILLS = [
   ['danger-text', 'danger-soft'],
 ] as const;
 
-// The contrast table of #1160 (owner approval 2026-12-03).
-describe.each(SCHEMES)('«Пульт» skin — contrast in %s', (_scheme, tokens) => {
-  it.each(TEXTS.flatMap((text) => GROUNDS.map((on) => [text, on] as const)))(
-    '--%s reads at 4.5:1 on --%s',
-    (text, on) => {
-      expect(contrast(hex(tokens, text), hex(tokens, on))).toBeGreaterThanOrEqual(4.5);
+// The contrast table of «Разбор» (design 1618 system.md §2, ADR 0017).
+describe.each(THEMES)('«Разбор» — contrast in %s', (_theme, tokens) => {
+  it.each(TEXTS.flatMap((text) => textGrounds(tokens).map(([on, ground]) => [text, on, ground] as const)))(
+    '--%s reads at 4.5:1 on %s',
+    (text, _on, ground) => {
+      expect(contrast(hex(tokens, text), ground)).toBeGreaterThanOrEqual(4.5);
     },
   );
 
-  it.each(ROLES.flatMap((role) => GROUNDS.map((on) => [role, on] as const)))(
-    '--role-%s reads at 4.5:1 on --%s',
-    (role, on) => {
-      expect(contrast(hex(tokens, `role-${role}`), hex(tokens, on))).toBeGreaterThanOrEqual(4.5);
-    },
-  );
+  // system.md: «the lowest text pair is 4.95:1». Pinned with a little room, so a drift shows before it reaches 4.5.
+  it('keeps the weakest text pair at 4.9:1 or better', () => {
+    const ratios = TEXTS.flatMap((text) =>
+      textGrounds(tokens).map(([, ground]) => contrast(hex(tokens, text), ground)),
+    );
+    expect(Math.min(...ratios)).toBeGreaterThanOrEqual(4.9);
+  });
 
   it.each(FILLS)('--%s reads at 4.5:1 on its soft fill --%s', (text, fill) => {
     expect(contrast(hex(tokens, text), hex(tokens, fill))).toBeGreaterThanOrEqual(4.5);
@@ -114,35 +124,48 @@ describe.each(SCHEMES)('«Пульт» skin — contrast in %s', (_scheme, token
 
   it.each([
     ['accent-contrast', 'accent'],
+    ['action-contrast', 'action'],
     ['danger-contrast', 'danger'],
   ])('--%s reads at 4.5:1 on --%s', (text, on) => {
     expect(contrast(hex(tokens, text), hex(tokens, on))).toBeGreaterThanOrEqual(4.5);
   });
 
+  // WCAG 1.4.11: an unfilled control's edge and the focus ring hold 3:1 wherever the control stands.
   it.each(
     ['border-strong', 'control-edge', 'focus'].flatMap((edge) =>
-      ['surface', 'bg'].map((on) => [edge, on] as const),
+      controlGrounds(tokens).map(([on, ground]) => [edge, on, ground] as const),
     ),
-  )('--%s holds 3:1 on --%s', (edge, on) => {
-    expect(contrast(hex(tokens, edge), hex(tokens, on))).toBeGreaterThanOrEqual(3);
+  )('--%s holds 3:1 on %s', (edge, _on, ground) => {
+    expect(contrast(hex(tokens, edge), ground)).toBeGreaterThanOrEqual(3);
   });
 
   it('a focused input’s edge differs from the resting one by 3:1 (#1642)', () => {
     expect(contrast(hex(tokens, 'text'), hex(tokens, 'control-edge'))).toBeGreaterThanOrEqual(3);
   });
+
+  it('success and warning have no hue: ink on the sunken fill', () => {
+    for (const state of ['success', 'warning']) {
+      expect(hex(tokens, `${state}-text`)).toBe(hex(tokens, 'text'));
+      expect(hex(tokens, `${state}-soft`)).toBe(hex(tokens, 'bg-sunken'));
+    }
+  });
+
+  it('a card is not a second background: --surface is --bg', () => {
+    expect(hex(tokens, 'surface')).toBe(hex(tokens, 'bg'));
+  });
 });
 
-// The Monitor (#1180) is ink in every skin: `tc-night` text over its ground and its surface.
+// The Monitor (#1180) is ink in every theme: `tc-night` text over its ground and its surface.
 describe('Monitor — contrast on the ink screen', () => {
   it('a focused input’s edge differs from the resting one by 3:1 (#1642)', () => {
-    expect(contrast(hex(root, 'night-text'), hex(root, 'night-border-strong'))).toBeGreaterThanOrEqual(3);
+    expect(contrast(hex(light, 'night-text'), hex(light, 'night-border-strong'))).toBeGreaterThanOrEqual(3);
   });
 
   const MONITOR_TEXTS = ['night-text', 'night-text-2', ...ROLES.map((role) => `night-${role}`)];
   it.each(MONITOR_TEXTS.flatMap((text) => ['night-bg', 'night-surface'].map((on) => [text, on] as const)))(
     '--%s reads at 4.5:1 on --%s',
     (text, on) => {
-      expect(contrast(hex(root, text), hex(root, on))).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(hex(light, text), hex(light, on))).toBeGreaterThanOrEqual(4.5);
     },
   );
 });
@@ -164,14 +187,14 @@ function colourField(): { hues: string[]; opacity: number } {
   return { hues, opacity };
 }
 
+const PAGES = [
+  ['light', light],
+  ['dark', dark],
+] as const;
+
 // #1265: the axe gate takes the colour field off for its scan (support/axe.ts), so this is the only check of text
 // drawn over it. A mix of hues is never lighter than the lightest one, so each hue alone covers the worst case.
-describe.each([
-  ['Paper Desk light', root],
-  ['Paper Desk dark', { ...root, ...declared(PAPER_DARK) }],
-  ['«Пульт» day', skinTokens('day')],
-  ['«Пульт» night', skinTokens('night')],
-] as const)('Monitor colour field inside %s', (_page, page) => {
+describe.each(PAGES)('Monitor colour field inside the %s theme', (_page, page) => {
   const night: Tokens = { ...page, ...declared('.tc-night') };
   const { hues, opacity } = colourField();
 
@@ -198,14 +221,9 @@ describe.each([
   });
 });
 
-// `tc-night` (11c) is the ink canvas in every theme and skin: whatever the page around it is, a control inside reads
-// the ink pairs. #1221: the primary button kept the light theme's white text on --night-build (1.8:1).
-describe.each([
-  ['Paper Desk light', root],
-  ['Paper Desk dark', { ...root, ...declared(PAPER_DARK) }],
-  ['«Пульт» day', skinTokens('day')],
-  ['«Пульт» night', skinTokens('night')],
-] as const)('tc-night inside %s', (_page, page) => {
+// `tc-night` (11c) is the ink canvas in every theme: whatever the page around it is, a control inside reads the ink
+// pairs. #1221: the primary button kept the light theme's white text on --night-build (1.8:1).
+describe.each(PAGES)('tc-night inside the %s theme', (_page, page) => {
   const night: Tokens = { ...page, ...declared('.tc-night') };
 
   it.each(FILLS)('--%s reads at 4.5:1 on its soft fill --%s', (text, fill) => {
@@ -214,6 +232,7 @@ describe.each([
 
   it.each([
     ['accent-contrast', 'accent'],
+    ['action-contrast', 'action'],
     ['danger-contrast', 'danger'],
   ])('--%s reads at 4.5:1 on --%s', (text, on) => {
     expect(contrast(hex(night, text), hex(night, on))).toBeGreaterThanOrEqual(4.5);
@@ -226,19 +245,15 @@ describe.each([
   )('--%s reads at 4.5:1 on --%s', (text, on) => {
     expect(contrast(hex(night, text), hex(night, on))).toBeGreaterThanOrEqual(4.5);
   });
+
+  it.each(['surface', 'surface-2'])('--control-edge holds 3:1 on --%s', (on) => {
+    expect(contrast(hex(night, 'control-edge'), hex(night, on))).toBeGreaterThanOrEqual(3);
+  });
 });
 
-// #1145 T5 (owner, 2026-12-09): a chosen tab, segment, lane or open picker is raised paper on a sunken track, in every
-// skin and scheme. The chosen word reads on the chip, the others on the track; under «Пульт», whose control edges hold
-// 3:1, the chip's hairline holds it against the track too.
-describe.each([
-  ['Paper Desk light', root, false],
-  ['Paper Desk dark', { ...root, ...declared(PAPER_DARK) }, false],
-  ['«Пульт» day', skinTokens('day'), true],
-  ['«Пульт» night', skinTokens('night'), true],
-  ['«Пульт» night by prefers-color-scheme', skinTokens('night-auto'), true],
-] as const)('Selection in %s', (_page, tokens, holdsEdges) => {
-  it('is a paper chip: --selected-bg is --surface', () => {
+// #1145 T5: a chosen tab, segment, lane or open picker is the page colour on a sunken track.
+describe.each(THEMES)('Selection in %s', (_theme, tokens) => {
+  it('is a chip of the page colour: --selected-bg is --surface', () => {
     expect(hex(tokens, 'selected-bg')).toBe(hex(tokens, 'surface'));
   });
 
@@ -250,101 +265,63 @@ describe.each([
     expect(contrast(hex(tokens, 'text-2'), hex(tokens, 'bg-sunken'))).toBeGreaterThanOrEqual(4.5);
   });
 
-  it.runIf(holdsEdges)('--selected-border holds 3:1 on the track', () => {
+  it('--selected-border holds 3:1 on the track', () => {
     expect(contrast(hex(tokens, 'selected-border'), hex(tokens, 'bg-sunken'))).toBeGreaterThanOrEqual(3);
   });
 });
 
-describe('«Пульт» skin — structure', () => {
-  it('declares the two night selectors identically', () => {
-    const [dark = {}, auto = {}] = [PULT_NIGHT, PULT_NIGHT_AUTO].map((selectors) =>
-      declared(selectors[0] ?? ''),
+describe('one look — structure', () => {
+  // The values of design 1618 system.md §2, so a change of the palette is a change of the design first.
+  const SYSTEM: Record<string, readonly [string, string]> = {
+    '--bg': ['#ffffff', '#161819'],
+    '--surface': ['#ffffff', '#161819'],
+    '--bg-sunken': ['#eff1f1', '#25292b'],
+    '--surface-2': ['#eff1f1', '#25292b'],
+    '--mat': ['#eceeee', '#0e0f10'],
+    '--text': ['#14181a', '#eceeed'],
+    '--text-2': ['#454d51', '#bcc2c5'],
+    '--text-3': ['#5f676b', '#9aa1a5'],
+    '--border': ['#e2e5e6', '#2c3032'],
+    '--border-strong': ['#848b8f', '#747c80'],
+    '--control-edge': ['#848b8f', '#747c80'],
+    '--accent': ['#08686f', '#7cc8cd'],
+    '--accent-text': ['#08686f', '#7cc8cd'],
+    '--focus': ['#08686f', '#7cc8cd'],
+    '--accent-soft': ['#e3f0f1', '#1b3234'],
+    '--danger': ['#b3261e', '#f2938a'],
+    '--danger-text': ['#b3261e', '#f2938a'],
+    '--danger-soft': ['#fbeae8', '#3a2220'],
+    '--action': ['#14181a', '#eceeed'],
+    '--action-contrast': ['#ffffff', '#14181a'],
+  };
+
+  it.each(Object.entries(SYSTEM))('%s has the values of system.md', (name, [day, night]) => {
+    expect([light[name], dark[name], darkAuto[name]]).toEqual([day, night, night]);
+  });
+
+  it('declares the two dark selectors identically', () => {
+    expect(declared(DARK_AUTO)).toEqual(
+      Object.fromEntries(Object.keys(declared(DARK_AUTO)).map((name) => [name, declared(DARK)[name]])),
     );
-    expect(auto).toEqual(dark);
-    for (const selectors of [PULT_NIGHT, PULT_NIGHT_AUTO]) {
-      expect(declared(selectors[1] ?? '')).toEqual(declared(selectors[0] ?? ''));
-    }
+    expect(Object.keys(declared(DARK)).sort()).toEqual(Object.keys(declared(DARK_AUTO)).sort());
   });
 
-  it('uses the day border-strong of #1176', () => {
-    expect(hex(skinTokens('day'), 'border-strong')).toBe('#788596');
-  });
-
-  it('reuses the #1154 --night-* palette for night rather than copying it', () => {
-    const night = skinTokens('night');
-    expect(night['--bg']).toBe('var(--night-bg)');
-    expect(night['--surface']).toBe('var(--night-surface)');
-    expect(hex(night, 'role-guard')).toBe(hex(night, 'night-guard'));
-  });
-
-  it('declares the derived mixes again on the skin element', () => {
-    const skin = declared(PULT_DAY);
-    for (const name of [
-      '--hover',
-      '--hover-solid',
-      '--pressed',
-      '--accent-hover',
-      '--danger-hover',
-      '--skeleton',
-      '--switch-locked-track',
-    ]) {
-      expect(skin[name]).toContain('color-mix(');
-    }
-  });
-
-  it('has no data-scheme forcing in production tokens', () => {
+  it('has one look: no skin and no scheme forcing', () => {
+    expect(CSS).not.toContain('data-skin');
     expect(CSS).not.toContain('data-scheme');
   });
-});
 
-// Paper Desk must resolve exactly as on dev when `data-skin` is absent: a sample of the 9 / 10 values, pinned.
-describe('Paper Desk — untouched by the skin', () => {
-  const PAPER_LIGHT: Tokens = {
-    '--bg': '#f7f3ec',
-    '--surface': '#fffdf9',
-    '--text': '#29251f',
-    '--border-strong': '#cfc5b5',
-    '--accent': '#3e6a48',
-    '--accent-text': '#2f5638',
-    '--danger': '#9a3324',
-    '--focus': '#3e6a48',
-    '--hover': 'color-mix(in oklab, var(--text) 6%, transparent)',
-    '--skeleton': 'color-mix(in oklab, var(--text) 8%, transparent)',
-  };
-  const PAPER_DARK_SAMPLE: Tokens = {
-    '--bg': '#1c1a17',
-    '--surface': '#25221e',
-    '--text': '#eee8dd',
-    '--border-strong': '#4a443b',
-    '--accent': '#8fbc92',
-    '--danger': '#f0a091',
-    '--focus': '#a8d0aa',
-  };
-
-  it('keeps the light values on :root', () => {
-    expect(Object.fromEntries(Object.keys(PAPER_LIGHT).map((name) => [name, root[name]]))).toEqual(
-      PAPER_LIGHT,
-    );
+  it('has three levels of elevation: no third shadow and no glow', () => {
+    const names = ALL_RULES.flatMap((rule) => Object.keys(rule.tokens));
+    expect(names.filter((name) => /^--(shadow-3|ink-glow|owner-)/.test(name))).toEqual([]);
   });
 
-  it('keeps the dark values under data-theme=dark and under the OS preference', () => {
-    for (const selector of [PAPER_DARK, ":root:not([data-theme='light'])"]) {
-      const dark = declared(selector);
-      expect(Object.fromEntries(Object.keys(PAPER_DARK_SAMPLE).map((name) => [name, dark[name]]))).toEqual(
-        PAPER_DARK_SAMPLE,
-      );
-    }
-  });
-
-  it('remaps semantic tokens only behind data-skin', () => {
-    const semantic = /^--(bg|surface|text|border|accent|danger|focus|role|hover|pressed|skeleton)/;
-    for (const rule of ALL_RULES) {
-      const touchesSemantic = Object.keys(rule.tokens).some((name) => semantic.test(name));
-      // Judged per selector: `.tc-night` shares its block with the skin-gated plain monitor (#1182).
-      const isSkinOrPaper = rule.selectors.every(
-        (selector) => selector.includes("[data-skin='pult']") || !selector.includes('data-skin'),
-      );
-      expect(isSkinOrPaper || !touchesSemantic).toBe(true);
-    }
+  it('keeps of the old skin only the ink canvas’s own fills', () => {
+    const names = new Set(ALL_RULES.flatMap((rule) => Object.keys(rule.tokens)));
+    expect([...names].filter((name) => name.startsWith('--pult-')).sort()).toEqual([
+      '--pult-night-accent-contrast',
+      '--pult-night-danger',
+      '--pult-night-danger-contrast',
+    ]);
   });
 });

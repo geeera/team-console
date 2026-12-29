@@ -166,7 +166,7 @@
   overflow-y: auto;
   border-inline-start: var(--border-w) solid var(--night-border-strong);
   background: var(--night-surface);
-  box-shadow: var(--shadow-3);
+  box-shadow: var(--shadow-2);
   animation: drill-in var(--dur-base) var(--ease-enter) both;
 }
 

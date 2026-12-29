@@ -773,17 +773,13 @@ textarea {
 }
 
 /*
- * Running work (#1181, #1182): Card's and StatusCard's `live` — the accent edge and a soft glow; the card says
- * "running" in words either way. Static on purpose: the card's live dot already pulses, and a breathing shadow
- * repaints the board. The glow goes with the token values of «Разбор» (#1649).
+ * Running work (#1181, #1182): Card's and StatusCard's `live` — the accent edge; the card says "running" in words
+ * either way. No glow (ADR 0017): colour carries "this waits for you", not decoration.
  */
 .tc-card.tc-card--live,
 .tc-status-card.tc-status-card--live {
   border-color: var(--live-edge);
-  box-shadow:
-    var(--shadow-1),
-    0 0 var(--space-5) calc(var(--space-2) * -1) var(--live-edge);
-  transition-property: border-color, box-shadow;
+  transition-property: border-color;
   transition-duration: var(--dur-base);
   transition-timing-function: var(--ease-standard);
 }

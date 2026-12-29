@@ -7,7 +7,7 @@
   background: var(--surface);
   color: var(--text);
   border-radius: var(--r-sheet) var(--r-sheet) 0 0;
-  box-shadow: var(--shadow-3);
+  box-shadow: var(--shadow-2);
   outline: none;
   animation: tc-sheet-rise var(--dur-slow) var(--ease-enter) both;
 }

@@ -40,8 +40,8 @@ export const Dark: Story = { ...darkTheme };
 export const Phone: Story = { ...phoneViewport };
 
 /**
- * #1181: the ink stamp of a verdict row and of an answered question, on the page and on a monitor. It glows only on a
- * dark surface: in the dark scheme and on the monitor, which is ink in every scheme.
+ * #1181: the ink stamp of a verdict row and of an answered question, on the page and on a monitor, which is ink in
+ * every scheme.
  */
 const ink = `
   <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); max-width: var(--pane-w)">
@@ -90,7 +90,7 @@ const inks = `
 const inkColoursRender = () => ({ template: inks });
 export const InkColours: Story = { render: inkColoursRender };
 export const InkColoursDark: Story = { ...darkTheme, render: inkColoursRender };
-/** No press: the stamp is simply there, glow included. */
+/** No press: the stamp is simply there. */
 export const InkReducedMotion: Story = {
   globals: { ...darkTheme.globals, ...reducedMotion.globals },
   render: inkRender,

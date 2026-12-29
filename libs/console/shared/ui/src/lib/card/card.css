@@ -43,7 +43,7 @@
   right: auto;
 }
 
-/* `live` (#1181): the glow is a «Пульт» rule in base.css, shared with StatusCard. */
+/* `live` (#1181): the accent edge is a rule in base.css, shared with StatusCard. */
 
 :host(:focus-visible) {
   outline: var(--focus-w) solid var(--focus);

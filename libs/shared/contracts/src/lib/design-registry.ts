@@ -237,7 +237,6 @@ export const DESIGN_COMPONENTS = {
       '--warning-text',
       '--danger-text',
       '--text-2',
-      '--ink-glow',
       '--card-tilt',
       '--border-w',
     ],

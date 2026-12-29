@@ -100,8 +100,8 @@ export const SealedPhone: Story = { ...phoneViewport, render: sealedRender };
 export const Phone: Story = { ...phoneViewport, args: { stamp: null } };
 
 /**
- * #1181: running work — the accent edge and a soft glow beside an idle card. The words and the live dot carry the state;
- * the glow only decorates it.
+ * #1181: running work — the accent edge beside an idle card. The words and the live dot carry the state; the edge only
+ * repeats it.
  */
 const live = `
   <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4)">
