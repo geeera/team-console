@@ -637,7 +637,15 @@ prompt caching) and the managed settings still apply.
 `review`, `task` and `design-revision` are refused with `kind-not-run` ("not enabled in this runner release") until a
 release gives them a list; `slot-pm`, `slot-dev`, `slot-qa`, `burn`, `kickoff`, `audit`, `import` and `digest` are
 refused as not supported. The refusal comes before a mirror, clone or sandbox is made. A kind's list may also name its
-tools and the clone-relative paths its write tools may change (`Edit(./…)`); both are compiled into the runner.
+tools, the clone-relative paths its write tools may change (`Edit(./…)`) and the paths closed to them whatever else is
+open; all are compiled into the runner. `env.passthrough` variables reach `chat` jobs only.
+
+The list for `task` is written and tested, and the kind stays refused. It holds the console commands of the `task`
+skill, run from the runner's read-only plugin copy; `pr commit -m` and `pr link-pr`; `git switch -c`, `git merge
+--no-edit --` and `git add|rm|mv --`; `npm ci`; and `npx --no-install nx` with `run-many -t`, `affected -t`, `lint`,
+`typecheck`, `test`, `build` or `e2e`. Files of the clone may be written except `.git`, `.gitmodules`, `.claude`,
+`CLAUDE.md`, `.mcp.json`, `.npmrc`, `.husky`, `.vscode`, `.github` and `.product-team`: a change to those is not a
+developer job's. Reading a pull request, pushing and opening one are not in it yet. It needs plugin 0.18.0 or later.
 
 Before every session of a kind with a list, fresh, resumed or restarted, the runner checks:
 
