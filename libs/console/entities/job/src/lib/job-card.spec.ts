@@ -132,6 +132,14 @@ describe('JobCard', () => {
     expect(failed('dispatch-failed', 'pull').querySelector('[data-testid="job-actions-setup"]')).toBeNull();
   });
 
+  it('words the moment of the stop as the banner does (#1700)', () => {
+    const finishedAt = new Date().toISOString();
+    const root = render((host) =>
+      host.job.set(jobFixture({ state: 'cancelled', finishedAt, result: { reason: 'account-stopped' } })),
+    );
+    expect(text(root, 'job-stopped')).toMatch(/^Отменено: работа остановлена сегодня в \d{2}:\d{2}$/);
+  });
+
   // #1559: cut off before its computer said what it cost.
   it('says when "Stop everything" cancelled the job, and never that it was free', () => {
     const stopped = jobFixture({

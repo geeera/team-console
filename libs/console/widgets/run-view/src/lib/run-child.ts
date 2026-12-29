@@ -12,7 +12,7 @@ import {
 } from '@console/entities/job';
 import { elapsedMsOf, isLeaseLapsed, jobOutcomeTextOf } from '@console/entities/orchestration';
 import { RunnersStore } from '@console/entities/runner';
-import { LocalDayPipe, LocalTimePipe, TranslocoPipe } from '@console/shared/i18n';
+import { LocalWhenPipe, TranslocoPipe } from '@console/shared/i18n';
 import { LocalDurationPipe } from './duration';
 import { Chip, Icon, type ChipTone } from '@console/shared/ui';
 import type { JobEventDto, JobState, OrchestrationRunChildDto } from '@shared/contracts';
@@ -42,9 +42,8 @@ const TONES: Readonly<Record<JobState, ChipTone>> = {
     Icon,
     JobEventTail,
     JobHeldLine,
-    LocalDayPipe,
     LocalDurationPipe,
-    LocalTimePipe,
+    LocalWhenPipe,
     RunSummary,
     RunWatchLine,
     TranslocoPipe,
@@ -116,9 +115,7 @@ const TONES: Readonly<Record<JobState, ChipTone>> = {
       }
       @if (stoppedAt(); as at) {
         <p class="run-child__note" data-testid="run-child-stopped">
-          <tc-icon name="stop" size="sm" />{{
-            'jobs.card.stopped' | transloco: { day: (at | localDay), time: (at | localTime) }
-          }}
+          <tc-icon name="stop" size="sm" />{{ 'jobs.card.stopped' | transloco: { when: (at | localWhen) } }}
         </p>
       }
       @if (outcome(); as text) {
