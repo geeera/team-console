@@ -6,6 +6,7 @@ import { ru } from './support/i18n';
 import { settled } from './support/motion';
 import { scrollPageTo, scrollSettled } from './support/section-index';
 import { seed } from './support/stack';
+import { switchLanguage } from './support/language';
 import { switchToConsoleTracker } from './support/tracker-seed';
 
 /**
@@ -203,6 +204,52 @@ test.describe('desktop', () => {
       }
     }
   });
+
+  // #1649: a role's limits read as one line in ru, de and es (de wrapped all 14 rows into two-line buttons that
+  // almost touched the row lines), and the 14 roles still fit two screens in each language.
+  for (const lang of ['ru', 'de', 'es'] as const) {
+    test(`at 1440 every role's limits fit one line and the team two screens (${lang})`, async ({ page }) => {
+      if (lang !== 'ru') {
+        await page.goto('/settings');
+        await switchLanguage(page, lang);
+      }
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(URL);
+      await expect(page.getByTestId('role-dev')).toBeVisible();
+      await expect(page.getByTestId('schedule')).toBeVisible();
+      await settled(page);
+      await shoot(page, `team-1440-${lang}`);
+      const wrapped = await page.locator('tc-role-row [data-testid="role-limits"]').evaluateAll((buttons) =>
+        buttons.flatMap((button) => {
+          const text = button.querySelector('span');
+          if (text === null) {
+            return [];
+          }
+          const range = document.createRange();
+          range.selectNodeContents(text);
+          const tops = Array.from(range.getClientRects(), (rect) => rect.top);
+          // Parts of one line share a top within a pixel or two; a second line sits a line height lower.
+          return Math.max(...tops) - Math.min(...tops) > 4
+            ? [`${button.closest('tc-role-row')?.getAttribute('data-testid')}: «${text.textContent?.trim()}»`]
+            : [];
+        }),
+      );
+      expect(wrapped, 'limits on more than one line').toEqual([]);
+      // A button never meets its row's lines: one step of space above and below it, also if a language wraps it.
+      const touching = await page.locator('tc-role-row').evaluateAll((rows) =>
+        rows.flatMap((row) => {
+          const button = row.querySelector('[data-testid="role-limits"]')?.getBoundingClientRect();
+          const box = row.getBoundingClientRect();
+          return button !== undefined && Math.min(button.top - box.top, box.bottom - button.bottom) < 4
+            ? [row.getAttribute('data-testid') ?? '']
+            : [];
+        }),
+      );
+      expect(touching, 'limits buttons touching their row').toEqual([]);
+      const height = await scrollHeightOf(page);
+      expect(height, `scrollHeight ${height} at 1440 × 900`).toBeLessThanOrEqual(2 * 900);
+    });
+  }
 
   test('at 1920 the wide frame holds the same layout', async ({ page }) => {
     await openTeam(page, 1920, 1080);

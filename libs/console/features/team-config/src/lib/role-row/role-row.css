@@ -145,7 +145,8 @@
  */
 @container team-roles (min-width: 680px) {
   :host {
-    /* Fixed tracks after the name (a short field wide, the limits a third more), so every row lines up. */
+    /* Fixed tracks after the name (a short field wide, the limits a third more), so every row lines up. The name
+       column has no slack at 1440: a locked role's reason fills it within a few pixels in ru and de (#1649). */
     grid-template-columns: minmax(0, 1fr) var(--switch-w) var(--field-w-short) calc(
         var(--field-w-short) * 1.3
       );
@@ -160,9 +161,22 @@
     padding-block: 0;
   }
 
-  /* #1649: «120 мин · 400 шагов · 5 сразу» fits its track with the arrow inside; a longer language wraps. */
+  /* #1649: the limits are data, set as meta text, so ru and es are one line with the arrow inside. A longer
+     language (de) wraps between its parts, with space inside the button and around it, so it never meets the
+     row's lines or its neighbours. */
+  .role-row__limits {
+    margin-block: var(--space-1);
+  }
+
+  /* The arrow's own box carries its side space, so the button's end and gap are one step tighter. */
   .role-row__limits-button {
-    padding-inline: var(--space-3) var(--space-2);
+    gap: var(--space-1);
+    padding: var(--space-1) var(--space-1) var(--space-1) var(--space-2);
+  }
+
+  .role-row__limits-button > span {
+    font: var(--type-meta);
+    line-height: var(--lh-tight);
   }
 
   /* Actions inside a row are the small size (#1423 V2); a coarse pointer still gets its 44 px target. */
