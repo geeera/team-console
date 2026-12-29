@@ -17,7 +17,7 @@ import { applicationConfig, type Meta, type StoryObj } from '@storybook/angular'
 import { StopPanel } from './stop-panel';
 
 // `/stop` (#1559): one account's stop in every state, from fixed answers, so no request leaves Storybook and the
-// buttons open nothing. Language, theme and skin stay on the toolbar.
+// buttons open nothing. Language and theme stay on the toolbar.
 
 interface Args {
   readonly account: AccountMembershipDto;

@@ -334,13 +334,14 @@ describe('PersistedStateStore', () => {
 
     it('a late write leaves what the other tab chose since, also when the page is left before the write', () => {
       const { store, storage } = setup();
-      store.setSkin('classic');
+      // #1649: the retired `skin` choice gave way to the team view as the top-level choice both tabs make.
+      store.setTeamView('graph');
       store.setOwnsAccount(true);
-      inOtherTab(storage, { skin: 'pult', teamView: 'steps' });
+      inOtherTab(storage, { teamView: 'steps', showsStop: true });
       window.dispatchEvent(new Event('pagehide'));
       expect(parsePersistedState(storage.read())).toMatchObject({
-        skin: 'pult',
         teamView: 'steps',
+        showsStop: true,
         ownsAccount: true,
       });
     });
@@ -377,10 +378,19 @@ describe('PersistedStateStore', () => {
     vi.spyOn(storage, 'write').mockImplementationOnce(() => {
       throw new DOMException('full', 'QuotaExceededError');
     });
-    store.setSkin('classic');
+    // #1649: the retired skin was the immediate top-level write here; the New task draft is one too.
+    store.setQuickTaskDraft({
+      slug: 'a',
+      title: 'Half a thought',
+      body: '',
+      kind: 'feature',
+      sprintTarget: 'next',
+      idempotencyKey: 'key-2',
+      savedAt: '2030-01-01T10:00:00Z',
+    });
     store.setChatDraft('a', 'kept, longer');
     expect(parsePersistedState(storage.read())).toMatchObject({
-      skin: 'classic',
+      quickTaskDraft: { title: 'Half a thought' },
       projects: { a: { chatDraft: 'kept, longer' } },
     });
   });

@@ -45,7 +45,7 @@ export const CHECK_GLYPH_CLASS = 'tc-check-glyph';
  * One option: a native radio or checkbox, its words, and an optional quieter line (`[tc-choice-hint]`, give it an
  * id and point the input's `aria-describedby` at it). Standalone it is a checkbox row; inside a `tc-choice-group` a
  * row of the list. The whole row is the tap target (at least the touch control height). The input keeps the
- * browser's semantics and keyboard; its box or dot is the kit's (`.tc-check-glyph`, #1423), so it follows the skin,
+ * browser's semantics and keyboard; its box or dot is the kit's (`.tc-check-glyph`, #1423), so it follows the theme,
  * the scheme and forced colours like every other control.
  *
  * `off` (#107) is unavailable with a reason: the input stays focusable and in the radio group's arrow order, carries
