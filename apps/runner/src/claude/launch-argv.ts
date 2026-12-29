@@ -1,4 +1,4 @@
-import { confinedToolSetOf, TOOL_NAME, type ConfinedToolSet } from './launch-rules';
+import { confinedToolSetOf, jobFilesRuleOf, TOOL_NAME, type ConfinedToolSet } from './launch-rules';
 import { SESSION_ID } from './stream-json';
 
 /**
@@ -67,6 +67,11 @@ export interface LaunchArgvInput {
   /** Clone-relative globs the write tools may change, as `Edit(<glob>)` (#1567); needs a write tool in `tools`. */
   readonly edits?: readonly string[] | undefined;
   /**
+   * The job's temp folder, links resolved, for a kind that opens attached files (#1567): Read may then open what is in
+   * its `tc-files`, and nothing else outside the clone.
+   */
+  readonly jobFilesIn?: string | undefined;
+  /**
    * The session to continue (#1320): its id as the stream gave it, never from the console or a file. The CLI restores
    * no flag on a resume, so every control above is passed again exactly as on the first launch.
    */
@@ -82,6 +87,7 @@ export function claudeLaunchArgv({
   allowedCommands,
   tools,
   edits,
+  jobFilesIn,
   resume,
 }: LaunchArgvInput): string[] {
   if (resume !== undefined && !SESSION_ID.test(resume)) {
@@ -97,13 +103,17 @@ export function claudeLaunchArgv({
   if (allowedCommands?.every(({ command }) => COMMAND.test(command)) === false) {
     throw new RangeError('allowedCommands must be plain words');
   }
-  if (allowedCommands === undefined && (tools !== undefined || edits !== undefined)) {
-    throw new RangeError('tools and edits confine a session that names its commands');
+  if (allowedCommands === undefined && (tools ?? edits ?? jobFilesIn) !== undefined) {
+    throw new RangeError('tools, edits and attached files confine a session that names its commands');
   }
   const toolSet =
     allowedCommands === undefined
       ? null
       : confinedToolSetOf(tools ?? CONFINED_TOOLS, edits ?? [], disallowedTools);
+  if (jobFilesIn !== undefined && !(tools ?? CONFINED_TOOLS).includes('Read')) {
+    throw new RangeError('attached files are opened with Read');
+  }
+  const readRules = jobFilesIn === undefined ? [] : [jobFilesRuleOf(jobFilesIn)];
   return [
     '-p',
     prompt,
@@ -116,7 +126,9 @@ export function claudeLaunchArgv({
     ...(maxTurns === undefined ? [] : ['--max-turns', String(maxTurns)]),
     // The flag takes a list: it sits before another flag, so it can never swallow a later value.
     ...(disallowedTools.length === 0 ? [] : ['--disallowedTools', ...disallowedTools]),
-    ...(allowedCommands === undefined || toolSet === null ? [] : confinedArgv(toolSet, allowedCommands)),
+    ...(allowedCommands === undefined || toolSet === null
+      ? []
+      : confinedArgv(toolSet, readRules, allowedCommands)),
     '--settings',
     settingsPath,
     '--setting-sources',
@@ -127,13 +139,15 @@ export function claudeLaunchArgv({
   ];
 }
 
-/** `--tools`, `dontAsk` and the rules of a session confined to named commands (#1553), its edit rules first (#1567). */
+/** `--tools`, `dontAsk` and the rules of a session confined to named commands (#1553), its path rules first (#1567). */
 function confinedArgv(
   { tools, editRules }: ConfinedToolSet,
+  readRules: readonly string[],
   allowedCommands: readonly AllowedCommand[],
 ): string[] {
   const rules = [
     ...editRules,
+    ...readRules,
     ...allowedCommands.map(
       ({ command, anyArguments }) => `Bash(${command}${anyArguments === true ? ':*' : ''})`,
     ),

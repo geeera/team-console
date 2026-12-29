@@ -9,6 +9,7 @@ import { kindLaunchOf, toolControlsOf } from './prompts';
  * `kind-not-run` and a message that says whether it waits for a later release or is never run.
  */
 
+const PATHS = { pluginRoot: '/r/plugin/t', tempFolder: '/r/jobs/J/tmp' };
 const NOT_ENABLED = ['orchestrate', 'review', 'task', 'design-revision'];
 const NOT_SUPPORTED = ['slot-pm', 'slot-dev', 'slot-qa', 'burn', 'kickoff', 'audit', 'import', 'digest'];
 
@@ -52,16 +53,18 @@ describe('listedLaunchOf', () => {
     expect(refusalOf('deploy').reason).toBe('kind-unknown');
   });
 
-  it('gives no kind tools, edit globs or a plugin minimum it was not checked with', () => {
-    for (const kind of JOB_KINDS) {
-      const { tools, edits, minPlugin } = kindLaunchOf(kind);
-      expect({ kind, tools, edits, minPlugin }).toEqual({
+  it('gives no kind it launches other tools, an edit glob, attached files, the plugin copy or a plugin minimum', () => {
+    for (const kind of JOB_KINDS.filter((name) => typeof kindLaunchOf(name).commands !== 'string')) {
+      const { tools, edits, opensJobFiles, runsPluginCopy, minPlugin } = kindLaunchOf(kind);
+      expect({ kind, set: [tools, edits, opensJobFiles, runsPluginCopy, minPlugin] }).toEqual({
         kind,
-        tools: undefined,
-        edits: undefined,
-        minPlugin: undefined,
+        set: [undefined, undefined, undefined, undefined, undefined],
       });
     }
+  });
+
+  it('gives chat alone the operator passthrough', () => {
+    expect(JOB_KINDS.filter((kind) => kindLaunchOf(kind).takesPassthrough !== undefined)).toEqual(['chat']);
   });
 });
 
@@ -72,7 +75,7 @@ describe('the chat launch (#1553), unchanged by #1567', () => {
       model: 'claude-sonnet-5',
       settingsPath: '/r/managed-settings.json',
       maxTurns: 40,
-      ...toolControlsOf(listedLaunchOf('chat')),
+      ...toolControlsOf(listedLaunchOf('chat'), PATHS),
     });
     expect(argv).toEqual([
       '-p',
