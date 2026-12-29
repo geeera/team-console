@@ -148,6 +148,7 @@ const RULES: Readonly<Record<string, ServiceRule>> = {
   'PUT /api/v1/push/subscriptions': 'owner-only',
   'DELETE /api/v1/push/subscriptions': 'owner-only',
   'POST /api/v1/push/test': 'owner-only',
+  'POST /api/v1/push/release': 'owner-only',
   // #793 slice 4: a read mark is a user's own; `userOrOwnerMiddleware` refuses the service identity as on `/push`.
   'POST /api/v1/notices/read-all': 'owner-only',
   'POST /api/v1/notices/:id/read': 'owner-only',

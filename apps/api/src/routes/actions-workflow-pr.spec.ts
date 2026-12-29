@@ -32,6 +32,7 @@ import {
   type GitHubCall,
   type StubGitHub,
 } from '../testing/github-kit';
+import { inOneRateWindow } from '../testing/runner-kit';
 import {
   seedMembership,
   seedSession,
@@ -634,30 +635,33 @@ describe('who may open it (security note row "Cross-tenant or member trigger")',
 
 describe('refusals and failures', () => {
   it(`answers 429 past ${String(WORKFLOW_PR_PER_PROJECT)} attempts of a project in an hour, without calling GitHub`, async () => {
-    const fixture = await seedProject();
-    fixture.world.workflow = rendering.text;
-    for (let index = 0; index < WORKFLOW_PR_PER_PROJECT; index += 1) {
-      expect((await open(fixture)).status).toBe(422);
-    }
-    const before = fixture.stub.calls.length;
-    const limited = await open(fixture);
-    expect(limited.status).toBe(429);
-    expect(await slugOf(limited)).toBe('rate-limited');
-    expect(Number(limited.headers.get('Retry-After'))).toBeGreaterThan(0);
-    expect(fixture.stub.calls.length).toBe(before);
-    // Another project of the account keeps its own budget.
-    expect((await open(await seedProject())).status).toBe(201);
+    await inOneRateWindow(async () => {
+      const fixture = await seedProject();
+      fixture.world.workflow = rendering.text;
+      for (let index = 0; index < WORKFLOW_PR_PER_PROJECT; index += 1) {
+        expect((await open(fixture)).status).toBe(422);
+      }
+      const before = fixture.stub.calls.length;
+      const limited = await open(fixture);
+      expect(limited.status).toBe(429);
+      expect(await slugOf(limited)).toBe('rate-limited');
+      expect(Number(limited.headers.get('Retry-After'))).toBeGreaterThan(0);
+      expect(fixture.stub.calls.length).toBe(before);
+      // Another project of the account keeps its own budget.
+      expect((await open(await seedProject())).status).toBe(201);
+    });
   });
 
   it('logs the volume line at error level once the attempts of all accounts pass the threshold, and refuses nothing', async () => {
-    await env.DB.prepare(
-      `INSERT INTO rate_limits (key, window_start, count) VALUES ('all:actions-setup-pr', ?1, 30)`,
-    )
-      .bind(String(Math.floor(Date.now() / 3_600_000) * 3600))
-      .run();
-    const fixture = await seedProject();
     const logs: string[] = [];
-    expect((await open(fixture, { logs })).status).toBe(201);
+    await inOneRateWindow(async () => {
+      await env.DB.prepare(
+        `INSERT INTO rate_limits (key, window_start, count) VALUES ('all:actions-setup-pr', ?1, 30)`,
+      )
+        .bind(String(Math.floor(Date.now() / 3_600_000) * 3600))
+        .run();
+      expect((await open(await seedProject(), { logs })).status).toBe(201);
+    });
     const line = logs
       .map((entry) => JSON.parse(entry) as Record<string, unknown>)
       .find((entry) => entry['message'] === 'actions setup write volume');

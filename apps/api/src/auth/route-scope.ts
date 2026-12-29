@@ -19,6 +19,7 @@ import { scopeOf } from './scope';
  * - `own-user`: the user's own connection; the owner's until T-4 binds it per user.
  * - `own-devices`: the caller's own push devices (#793): any signed-in account owner (the environment's owner
  *   included), rows scoped to their user id in `routes/push.ts`; a member gets 403 `account-owner-only`.
+ * - `held-device`: the push subscription of the browser that sends it, proved by its keys; any signed-in user.
  * - `own-notices`: the caller's own notice inbox (#793 slice 4): the accounts they own, from the identity's
  *   memberships, and their own read marks (`routes/notices.ts`); a member gets 403 `account-owner-only`, another
  *   account's notice id 404 `notice-not-found`.
@@ -36,6 +37,7 @@ export type ScopeRule =
   | 'account'
   | 'own-user'
   | 'own-devices'
+  | 'held-device'
   | 'own-notices'
   | 'operator'
   | 'runner'
@@ -162,6 +164,7 @@ export const ROUTE_SCOPES = {
   'PUT /api/v1/push/subscriptions': 'own-devices',
   'DELETE /api/v1/push/subscriptions': 'own-devices',
   'POST /api/v1/push/test': 'own-devices',
+  'POST /api/v1/push/release': 'held-device',
   // #793 slice 4: the owner's notice inbox over the accounts the identity owns; read marks are the user's own.
   'GET /api/v1/notices': 'own-notices',
   'POST /api/v1/notices/read-all': 'own-notices',
@@ -350,11 +353,12 @@ export const routeScopeMiddleware: MiddlewareHandler<WorkerHonoEnv<ApiEnv>> = as
     case 'projects':
     case 'own-user':
     case 'own-devices':
+    case 'held-device':
     case 'own-notices':
     case 'account':
       // A job's scope is one project. The service identity passes here and is judged by the route's own gate
       // (`ownerOnlyMiddleware` on `own-user`, `userOrOwnerMiddleware` and the owner-membership check on
-      // `own-devices` and `own-notices`, no membership on `account`), so its refusals keep their log lines.
+      // `own-devices` and `own-notices`, the first alone on `held-device`, no membership on `account`), so its refusals keep their log lines.
       if (scope.kind !== 'accounts') {
         return refuse('no-account-scope');
       }

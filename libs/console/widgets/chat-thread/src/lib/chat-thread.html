@@ -96,7 +96,11 @@
         [pause]="pause()"
         [resumeHint]="resumeHint()"
         [clock]="turnClock()"
+        [slug]="slug()"
+        [repo]="repo()"
+        [canManage]="showsComposer()"
         (retry)="store.wakePm()"
+        (resumeRequest)="resumeTeam()"
       />
       @if (store.wake()?.pluginUpdate && showsComposer()) {
       <!-- #1553: the runner held the PM's actions back for an old plugin; the cure is the owner's update. -->

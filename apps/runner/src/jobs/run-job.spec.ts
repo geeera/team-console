@@ -641,7 +641,9 @@ describe('runJob for a console run’s step and child (#1039)', () => {
     expect(launch?.env['TC_JOB_TOKEN']).toBe(sentinels.jobToken);
     expect(promptLinesOf(launch?.argv ?? []).slice(2)).toEqual([
       'Run the product-team skill `orchestrate` as the orchestrator role for project team-console.',
-      'Its instructions are in .claude/skills/orchestrate/SKILL.md: read that file first and follow it. Run its commands exactly as it spells them.',
+      expect.stringMatching(
+        /^Its instructions are in \.claude\/skills\/orchestrate\/SKILL\.md: .* where it writes \.claude\/product-team\/scripts\/, write \/.+\/scripts\/ instead\./,
+      ),
       'No items were named.',
     ]);
     // The process itself saw the variable: the fake CLI lists its env's names.

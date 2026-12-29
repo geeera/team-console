@@ -23,6 +23,7 @@ const job = (state: JobState, createdAt = AFTER, reason: string | null = null) =
   state,
   createdAt,
   reason,
+  platform: 'linux' as const,
 });
 
 describe('chatStatusOf (ADR 0011 decision 4)', () => {
@@ -71,12 +72,20 @@ describe('chatStatusOf (ADR 0011 decision 4)', () => {
     expect(chatStatusOf(input({ pending: 3, lastJob: job('queued') }))).toEqual({
       wake: 'queued',
       failure: null,
+      refusedOn: null,
       pending: 3,
       job: { id: JOB, state: 'queued' },
       runnerAvailability: 'ready',
       pausedBy: null,
       latestMessageId: '01M6YSNJ0000000000000CHAT1',
     });
+  });
+
+  it('names the refusing computer’s system beside a launch refusal only (#1612)', () => {
+    const refusedOn = (reason: string) =>
+      chatStatusOf(input({ lastJob: job('failed', AFTER, reason) })).refusedOn;
+    expect(refusedOn('repository-changed')).toBe('linux');
+    expect(refusedOn('console-blocked')).toBeNull();
   });
 
   // #1616: the reason is the runner's text, so only a known one becomes the owner's words.

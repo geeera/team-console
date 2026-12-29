@@ -4,6 +4,7 @@ export * from './lib/runners.api';
 export * from './lib/runner-check.model';
 export * from './lib/runner-check-view';
 export * from './lib/runner-host';
+export * from './lib/accept-repository';
 export * from './lib/runners.store';
 export * from './lib/project-write-access';
 export * from './lib/enrolment-watch';

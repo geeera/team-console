@@ -302,6 +302,23 @@ describe('account scope on every route (threat model C9, RR12)', () => {
     });
   });
 
+  describe('held-device routes', () => {
+    it('lists the release of a push subscription alone', () => {
+      expect(ofRule('held-device')).toEqual(['POST /api/v1/push/release']);
+    });
+
+    it.each(ofRule('held-device'))('%s admits a member, and no job or service identity', async (route) => {
+      const { method, path } = concrete(route, '');
+      const member = await sendAsSession(await seedSessionUser('member'), method, path, {});
+      expect(member.status).toBe(422);
+      const job = await send(method as 'POST', path, {}, { job: jobActor('pm') });
+      expect(job.status).toBe(403);
+      const service = await sendAsService(method, path, {});
+      expect(service.status).toBe(403);
+      expect(await slugOf(service)).toBe('owner-only');
+    });
+  });
+
   // #793 slice 4: the notice inbox is per user over the accounts they own; a member is refused as on the push routes.
   describe('own-notices routes', () => {
     it('lists the notice routes', () => {
@@ -427,6 +444,7 @@ describe('account scope on every route (threat model C9, RR12)', () => {
         ...ofRule('projects'),
         ...ofRule('own-user'),
         ...ofRule('own-devices'),
+        ...ofRule('held-device'),
         ...ofRule('account'),
       ]) {
         const [method = '', pattern = ''] = route.split(' ');

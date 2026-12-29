@@ -86,6 +86,7 @@ export function chatTurnPhaseOf(isSending: boolean, view: ChatWakeView): ChatTur
       return 'working';
     case 'no-answer':
     case 'console-blocked':
+    case 'launch-refused':
     case 'wake-failed':
       return 'failed';
     case 'account-stopped':

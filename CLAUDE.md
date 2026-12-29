@@ -986,7 +986,8 @@ the hooks webhook path keeps `sendToAll`). Payload encryption and the VAPID JWT 
 `userOrOwnerMiddleware` + an `owner` membership, a member gets 403 `account-owner-only`; the `own-devices` scope rule), each over
 their own devices (`DeviceOwner` of `@worker/db`: `user_id` from the identity, user-less 0050 rows seen, removed and adopted by
 the environment's owner alone; another user's endpoint is 409 `push-endpoint-owned`, never re-assigned; `language` in the PUT
-body from the console, default `ru`); `PushSubscriptionsRepo` (`listOf`, `listForUsers`, `removeOf`, `upsert`) /
+body from the console, default `ru`); `POST …/release` (`held-device`, any signed-in user) removes the row of the browser that
+sends its whole subscription, keys included; `PushSubscriptionsRepo` (`listOf`, `listForUsers`, `removeOf`, `removeHeld`, `upsert`) /
 `PushTestSendsRepo` in `@worker/db`. Vars `VAPID_PUBLIC_KEY` (empty in the repo, from deploy.yml) and `VAPID_SUBJECT` (an https URL),
 secret `VAPID_PRIVATE_KEY`; any of them unusable → 503 `push-misconfigured`. Locally `nx run api:fake-push` (127.0.0.1:9997,
 `@worker/push/testing`'s `FakePushService`: hands out subscriptions, decrypts every delivery, verifies the JWT) + `--var

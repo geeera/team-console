@@ -89,18 +89,31 @@
     "paused": "{{name}}: wstrzymano. Zespół nie pracuje, wiadomości poczekają.",
     "pausedLead": "{{name}}: wstrzymano.",
     "pausedStreak": "Zespół zatrzymał się sam po {{n}} nieudanych uruchomieniach z rzędu.",
+    "pauseCause": "Ostatnie nieudane zadanie: {{kind}}.",
     "resumeHint": {
       "word": {
-        "resume": "Aby wznowić, napisz „продолжай” (lub „resume”).",
-        "continue": "Aby kontynuować, napisz „продолжай” (lub „resume”)."
+        "resume": "Aby wznowić, napisz „продолжай” (lub „resume”)."
       },
       "actions": {
-        "resume": "Aby wznowić, otwórz Działania → Wznów.",
-        "continue": "Aby kontynuować, otwórz Działania → Wznów."
+        "resume": "Aby wznowić, otwórz Działania → Wznów."
       }
     },
     "noAnswer": "PM nie odpowiedział. Wiadomość zapisano — można wysłać ją ponownie.",
     "consoleBlocked": "PM nie mógł odpowiedzieć: jego żądania trafiły na stronę logowania zamiast do konsoli. Należy przepuścić /api/v1/runner/* bez logowania w ochronie konsoli (np. Cloudflare Access) i spróbować ponownie. Wiadomość zapisano.",
+    "refusal": {
+      "address": "Runner nie uruchomił zadania: nie wie, gdzie jest kod projektu. Proszę zaktualizować runnera; nowa wersja sama otrzymuje adres.",
+      "repository": "Runner nie uruchomił zadania: jego komputer nie zaakceptował tego repozytorium projektu. Jeśli to nieoczekiwane, proszę sprawdzić, kto zmienił projekt. Jeśli wszystko się zgadza, proszę uruchomić polecenie na komputerze runnera i odpowiedzieć yes.",
+      "access": "Runner nie uruchomił zadania: jego komputer nie może odczytać repozytorium projektu. Repozytorium jest prywatne, ma nową nazwę lub zostało usunięte. Proszę sprawdzić jego adres w projekcie i dać użytkownikowi runnera dostęp do odczytu.",
+      "project": "Runner nie uruchomił zadania: ten projekt nie jest dozwolony na jego komputerze. Proszę zezwolić na projekt w ustawieniach runnera na tym komputerze.",
+      "credential": "Runner nie uruchomił zadania: nie mógł zalogować się do Claude. Proszę sprawdzić logowanie do Claude na komputerze runnera.",
+      "tools": "Runner nie uruchomił zadania: wersja Claude Code lub git na jego komputerze jest nieodpowiednia. Proszę je zaktualizować.",
+      "pluginMissing": "Runner nie uruchomił zadania: w głównej gałęzi projektu nie ma wtyczki zespołu. Proszę podłączyć zespół w tym repozytorium i przyjąć jego PR.",
+      "pluginOld": "Runner nie uruchomił zadania: wtyczka zespołu w projekcie jest przestarzała. Proszę wykonać polecenie w folderze projektu i scalić zmianę z główną gałęzią.",
+      "other": "Runner nie uruchomił zadania z powodu ustawień, kod „{{code}}”. Ponowienie bez poprawki nie pomoże: proszę sprawdzić runnera na stronie „Runnery”.",
+      "pluginCopyAria": "Kopiuj polecenie aktualizacji wtyczki",
+      "after": "Wiadomość jest zapisana.",
+      "retry": "Naprawione, ponów"
+    },
     "sent": "Wysłano",
     "notSent": "Nie wysłano. Ponów",
     "emptyTitle": "Na razie pusto",
@@ -376,8 +389,6 @@
       "resumed": "Joby znów się uruchamiają. Anulowane przy zatrzymaniu nie wróciły do kolejki. Jeśli było to nieoczekiwane, na stronie zatrzymania widać, kto i kiedy to zrobił."
     },
     "repositoryRefused": {
-      "command": "Polecenie dla {{os}}",
-      "copyAria": "Kopiuj polecenie dla {{os}}",
       "repository-changed": "Projekt „{{project}}” wskazuje teraz inne repozytorium niż to, które zaakceptował komputer z runnerem. Zadania projektu się tam nie uruchamiają. Jeśli to nieoczekiwane, proszę sprawdzić, kto zmienił projekt. Jeśli wszystko się zgadza, proszę zaakceptować repozytorium na komputerze.",
       "repository-owner-changed": "Repozytorium projektu „{{project}}” należy do właściciela na GitHubie, którego komputer z runnerem jeszcze nie zaakceptował. Zadania projektu się tam nie uruchamiają. Jeśli to nieoczekiwane, proszę sprawdzić, kto zmienił projekt. Jeśli wszystko się zgadza, proszę zaakceptować repozytorium na komputerze."
     },
@@ -3496,6 +3507,12 @@
         "changed": "Teraz coś innego: {{label}}.",
         "silent": "Runner jeszcze się nie zgłosił."
       }
+    },
+    "acceptRepository": {
+      "command": "Polecenie dla {{os}}",
+      "copyAria": "Kopiuj polecenie dla {{os}}",
+      "title": "Runner odrzucił repozytorium projektu?",
+      "body": "Dzieje się tak, gdy zmieniło się repozytorium projektu lub jego właściciel na GitHubie. Proszę porównać nazwę repozytorium, uruchomić polecenie na komputerze runnera i odpowiedzieć yes."
     }
   },
   "jobs": {
