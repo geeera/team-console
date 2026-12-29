@@ -504,12 +504,11 @@ test('a number left invalid keeps its text and error and blocks the review until
     await expect(budget).toHaveValue('abc');
     await expect(budget).toHaveAttribute('aria-invalid', 'true');
     await expect(errorOf('budget.monthly_usd')).toBeVisible();
-    // The box draws the edge, red for its invalid input (#1642).
+    // The box draws the edge, red for its invalid input (#1642), at the ring's width so focus still shows (#1649).
     await budget.focus();
-    await expect(page.locator('.tc-field-edge', { has: budget })).toHaveCSS(
-      'outline-color',
-      await tokenColorOf(page, 'var(--danger-text)'),
-    );
+    const edge = page.locator('.tc-field-edge', { has: budget });
+    await expect(edge).toHaveCSS('outline-color', await tokenColorOf(page, 'var(--danger-text)'));
+    await expect(edge).toHaveCSS('outline-width', '2px');
     await expectAccessible(page, 'Settings › Team, two numbers left invalid');
 
     // Fixed one by one: the review stays blocked until the last one is right, then goes.

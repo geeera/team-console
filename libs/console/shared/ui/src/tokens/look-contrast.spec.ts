@@ -139,8 +139,18 @@ describe.each(THEMES)('«Разбор» — contrast in %s', (_theme, tokens) =>
     expect(contrast(hex(tokens, edge), ground)).toBeGreaterThanOrEqual(3);
   });
 
-  it('a focused input’s edge differs from the resting one by 3:1 (#1642)', () => {
-    expect(contrast(hex(tokens, 'text'), hex(tokens, 'control-edge'))).toBeGreaterThanOrEqual(3);
+  // #1649: the calm focus edge of a text input is the accent, and an invalid one's is red; each holds 3:1 against
+  // whatever surrounds the field.
+  it('the focused input’s edge is the accent', () => {
+    expect(hex(tokens, 'field-focus-edge')).toBe(hex(tokens, 'accent'));
+  });
+
+  it.each(
+    ['field-focus-edge', 'danger-text'].flatMap((edge) =>
+      controlGrounds(tokens).map(([on, ground]) => [edge, on, ground] as const),
+    ),
+  )('a focused input’s edge in --%s holds 3:1 on %s', (edge, _on, ground) => {
+    expect(contrast(hex(tokens, edge), ground)).toBeGreaterThanOrEqual(3);
   });
 
   it('success and warning have no hue: ink on the sunken fill', () => {
@@ -157,8 +167,9 @@ describe.each(THEMES)('«Разбор» — contrast in %s', (_theme, tokens) =>
 
 // The Monitor (#1180) is ink in every theme: `tc-night` text over its ground and its surface.
 describe('Monitor — contrast on the ink screen', () => {
-  it('a focused input’s edge differs from the resting one by 3:1 (#1642)', () => {
-    expect(contrast(hex(light, 'night-text'), hex(light, 'night-border-strong'))).toBeGreaterThanOrEqual(3);
+  it.each(['night-bg', 'night-surface'])('a focused input’s edge holds 3:1 on --%s (#1649)', (on) => {
+    const night: Tokens = { ...light, ...declared('.tc-night') };
+    expect(contrast(hex(night, 'field-focus-edge'), hex(night, on))).toBeGreaterThanOrEqual(3);
   });
 
   const MONITOR_TEXTS = ['night-text', 'night-text-2', ...ROLES.map((role) => `night-${role}`)];
@@ -304,6 +315,12 @@ describe('one look — structure', () => {
       Object.fromEntries(Object.keys(declared(DARK_AUTO)).map((name) => [name, declared(DARK)[name]])),
     );
     expect(Object.keys(declared(DARK)).sort()).toEqual(Object.keys(declared(DARK_AUTO)).sort());
+  });
+
+  it('draws a focused input’s edge thinner than the focus ring (#1649)', () => {
+    const px = (name: string): number => Number(/^([\d.]+)px$/.exec(resolve(light, name))?.[1]);
+    expect(px('--field-focus-w')).toBeGreaterThan(px('--border-w'));
+    expect(px('--field-focus-w')).toBeLessThan(px('--focus-w'));
   });
 
   it('has one look: no skin and no scheme forcing', () => {

@@ -110,6 +110,9 @@
   --border-w-strong: 2px; /* rule lines on recommendations and receipts */
   --focus-w: 2px;
   --focus-offset: 2px;
+  /* #1649: a focused text input's edge, calmer than the ring; an invalid one keeps --focus-w, so its red edge still
+     thickens on focus where 1.5 px snaps to the border's one device pixel */
+  --field-focus-w: 1.5px;
 
   /* #1145: one control height per input. Every control reads --control-h (36px with a fine pointer); on touch both
      become the 44px tap target (§4b below), so a row of controls on a Mac shares one height. */
@@ -440,8 +443,8 @@
 [data-theme],
 .tc-night {
   --hover: color-mix(in oklab, var(--text) 6%, transparent);
-  /* #1642: the edge of a focused text input */
-  --field-focus-edge: var(--text);
+  /* #1642, #1649: the edge of a focused text input takes the accent, ≥ 3:1 on every ground (look-contrast.spec) */
+  --field-focus-edge: var(--accent);
   --hover-solid: color-mix(in oklab, var(--surface) 93%, var(--text) 7%);
   --pressed: color-mix(in oklab, var(--text) 10%, transparent);
   --pressed-solid: color-mix(in oklab, var(--surface) 90%, var(--text) 10%);

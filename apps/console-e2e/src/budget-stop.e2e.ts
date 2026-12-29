@@ -240,9 +240,10 @@ test('Raise budget states the overshoot bound and saves a budget above the spend
 
     // The current budget is not above the spend: the field says why and Save stays off.
     await expect(field).toHaveAttribute('aria-invalid', 'true');
-    // Focus thickens the edge and keeps it red (#1642).
+    // Focus thickens the edge to the ring's width and keeps it red (#1642, #1649).
     await field.focus();
     await expect(field).toHaveCSS('outline-color', await tokenColorOf(page, 'var(--danger-text)'));
+    await expect(field).toHaveCSS('outline-width', '2px');
     await expect(dialog.getByRole('button', { name: ru('budget.raise.confirm') })).toBeDisabled();
 
     await field.fill('25');
