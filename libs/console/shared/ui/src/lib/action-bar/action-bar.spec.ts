@@ -70,7 +70,7 @@ describe('blockedOf', () => {
 @Component({
   imports: [ActionBar, ActionBarItem, Button],
   template: `
-    <tc-action-bar [collapse]="collapse()">
+    <tc-action-bar [collapse]="collapse()" [foldPinned]="foldPinned()">
       <button
         tc-button
         type="button"
@@ -109,6 +109,7 @@ describe('blockedOf', () => {
 })
 class Host {
   readonly collapse = signal(true);
+  readonly foldPinned = signal(false);
   readonly pressed = signal<string | null>(null);
   readonly shareOff = signal(false);
   readonly exportBusy = signal(false);
@@ -259,6 +260,20 @@ describe('ActionBar', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('never takes a second row when every action can fold, not even before it is measured (#1555)', async () => {
+    const { fixture, bar } = await render(400);
+    const isOneRow = () => bar.classList.contains('tc-action-bar--one-row');
+    // Pinned actions wider than the row still wrap.
+    expect(isOneRow()).toBe(false);
+    fixture.componentInstance.foldPinned.set(true);
+    fixture.detectChanges();
+    expect(isOneRow()).toBe(true);
+    // Without folding the bar wraps, whatever could fold.
+    fixture.componentInstance.collapse.set(false);
+    fixture.detectChanges();
+    expect(isOneRow()).toBe(false);
   });
 
   it('wraps instead of collapsing when collapse is off', async () => {

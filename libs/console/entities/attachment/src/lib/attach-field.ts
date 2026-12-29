@@ -102,7 +102,7 @@ export class AttachField {
       case 'folder':
         return this.t('attachments.err.folder');
       case 'blocked':
-        return this.hasFailed() ? this.t('attachments.blocked') : null;
+        return this.hasFailed() ? this.problemText() : null;
       case null:
         return null;
     }
@@ -156,15 +156,23 @@ export class AttachField {
 
   /**
    * A refused send: `true` when it was refused over the files, which then ask to be uploaded again. Anything else is the
-   * host's own failure to show.
+   * host's own failure to show. `carried` names the files of an earlier send whose repeat was refused: with none of them
+   * here any more, that refusal is the host's to show too.
    */
-  tookRefusal(problemSlug: string | null | undefined): boolean {
+  tookRefusal(problemSlug: string | null | undefined, carried?: readonly string[]): boolean {
     if (problemSlug !== 'attachment-not-found' && problemSlug !== 'attachment-not-linkable') {
       return false;
     }
-    this.uploads.refuseReady();
+    if (!this.uploads.refuseReady(carried) && carried !== undefined) {
+      return false;
+    }
     this.showProblem();
     return true;
+  }
+
+  /** An earlier send with these files was stored after all: they leave the form, the others stay. */
+  releaseSent(ids: readonly string[]): void {
+    this.uploads.releaseSent(ids);
   }
 
   clear(): void {
@@ -185,7 +193,14 @@ export class AttachField {
     this.notice.set('blocked');
     const failed = this.rows().findIndex((row) => row.state.kind === 'failed');
     this.focusRow(failed);
-    this.announcements.say(this.t('attachments.blocked'));
+    this.announcements.say(this.problemText());
+  }
+
+  private problemText(): string {
+    const isRefused = this.rows().some(
+      ({ state }) => state.kind === 'failed' && state.failure.kind === 'refused',
+    );
+    return this.t(isRefused ? 'attachments.refused' : 'attachments.blocked');
   }
 
   openPicker(): void {

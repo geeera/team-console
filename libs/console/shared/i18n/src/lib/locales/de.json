@@ -6093,6 +6093,7 @@
     "inStrip": "Dateien: {{n}}",
     "sendWaiting": "Wird nach dem Hochladen gesendet",
     "blocked": "Eine der Dateien wurde nicht hochgeladen. Versuchen Sie es erneut oder entfernen Sie sie",
+    "refused": "Eine der Dateien wurde gelöscht oder bereits gesendet. Laden Sie die Dateien erneut hoch oder entfernen Sie sie",
     "onlyFiles": "Dateien angehängt",
     "row": {
       "queued": "Wartet",
@@ -6119,6 +6120,7 @@
       "rate": "Zu viele Uploads hintereinander. Versuchen Sie es in {{n}} Min. erneut",
       "budget": "Das Upload-Limit für heute ist aufgebraucht. Versuchen Sie es morgen erneut",
       "check": "Die Datei konnte nicht geprüft werden. Laden Sie sie erneut hoch",
+      "refused": "Laden Sie die Datei erneut hoch",
       "connection": "Die Verbindung wurde unterbrochen",
       "offline": "Kein Netz. Das Hochladen wird fortgesetzt, sobald die Verbindung wieder da ist",
       "metadata": "Die Ortsdaten konnten nicht aus dem Foto entfernt werden, deshalb wurde es nicht gesendet. Speichern Sie das Foto neu, zum Beispiel als PNG",

@@ -215,18 +215,37 @@ export class AttachmentUploads {
 
   /**
    * The server refused the message over its files (deleted meanwhile, or never sent for a day): each uploads anew. The
-   * refused send wrote nothing, so the files only it carried may be deleted again.
+   * refused send wrote nothing, so the files only it carried may be deleted again. With `carried`, an earlier send was
+   * refused instead of the latest one: only its files upload anew, and none is freed, since a later send may hold them.
+   * Answers whether a file here was refused.
    */
-  refuseReady(): void {
-    for (const id of this.firstSentNow) {
-      this.maybeSent.delete(id);
-    }
-    this.firstSentNow = [];
-    for (const row of this.list()) {
-      if (row.state.kind === 'ready') {
-        this.set(row.key, { kind: 'failed', failure: attachmentFailureOfKind('restart'), canRetry: true });
+  refuseReady(carried?: readonly string[]): boolean {
+    if (carried === undefined) {
+      for (const id of this.firstSentNow) {
+        this.maybeSent.delete(id);
       }
+      this.firstSentNow = [];
     }
+    const refused = this.list().filter(
+      ({ state }) =>
+        state.kind === 'ready' && (carried === undefined || carried.includes(state.attachment.id)),
+    );
+    for (const row of refused) {
+      this.set(row.key, { kind: 'failed', failure: attachmentFailureOfKind('refused'), canRetry: true });
+    }
+    return refused.length > 0;
+  }
+
+  /** An earlier send with `ids` was stored after all: those files are its own now, the rest stay for the next message. */
+  releaseSent(ids: readonly string[]): void {
+    const sent = this.list().filter(
+      ({ state }) => state.kind === 'ready' && ids.includes(state.attachment.id),
+    );
+    for (const row of sent) {
+      this.uploads.delete(row.key);
+    }
+    this.list.update((before) => before.filter((row) => !sent.includes(row)));
+    this.settle();
   }
 
   /** The message was sent: its files are its own now, the next message starts empty. */
@@ -467,5 +486,5 @@ function isProjectRefusal(failure: AttachmentFailure): boolean {
 
 /** The server gave this upload up (or no longer knows it), so only a new one can finish. */
 function needsFreshUpload(failure: AttachmentFailure): boolean {
-  return failure.kind === 'restart' || failure.kind === 'not-found';
+  return failure.kind === 'restart' || failure.kind === 'refused' || failure.kind === 'not-found';
 }

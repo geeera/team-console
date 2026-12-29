@@ -6093,6 +6093,7 @@
     "inStrip": "Archivos: {{n}}",
     "sendWaiting": "Se enviará al terminar la carga",
     "blocked": "Uno de los archivos no se cargó. Vuelva a intentarlo o quítelo",
+    "refused": "Uno de los archivos se eliminó o ya se envió. Cargue los archivos de nuevo o quítelos",
     "onlyFiles": "Archivos adjuntos",
     "row": {
       "queued": "En cola",
@@ -6119,6 +6120,7 @@
       "rate": "Demasiadas cargas seguidas. Inténtelo en {{n}} min",
       "budget": "El límite de cargas de hoy se ha agotado. Inténtelo mañana",
       "check": "No se pudo comprobar el archivo. Cárguelo de nuevo",
+      "refused": "Cargue el archivo de nuevo",
       "connection": "Se perdió la conexión",
       "offline": "Sin conexión. La carga seguirá cuando vuelva la red",
       "metadata": "No pudimos quitar los datos de ubicación de la foto, por eso no se envió. Guárdela de nuevo, por ejemplo en PNG",

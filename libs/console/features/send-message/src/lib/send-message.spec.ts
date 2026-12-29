@@ -594,6 +594,80 @@ describe('SendMessage', () => {
       kit.http.expectNone(`${FILES_URL}/${PHOTO.id}`);
     });
 
+    const SECOND = attachmentFixture({ id: '01KD0000000000000000000002', mediaType: 'image/png' });
+
+    /** A send with the photo that got no answer; the owner then adds a second file. */
+    async function dropThenAdd() {
+      const kit = await withFiles();
+      await kit.pick();
+      await kit.finish();
+      kit.type('See this');
+      const first = kit.fixture.componentInstance.send();
+      const dropped = kit.http.expectOne(URL);
+      dropped.error(new ProgressEvent('error'), { status: 0 });
+      await first;
+      await kit.pick('second.png');
+      await kit.finish(SECOND);
+      return { ...kit, key: (dropped.request.body as { clientKey: string }).clientKey };
+    }
+
+    it.each(['See this', 'And this'])(
+      'keeps only the file not sent yet when the row’s Retry lands after the owner went on (%s)',
+      async (text) => {
+        const kit = await dropThenAdd();
+        kit.type(text);
+        const retried = kit.store.retry(kit.key);
+        stored(kit.http.expectOne(URL), 'See this');
+        await retried;
+        await settle(kit);
+        expect(kit.rows()).toBe(1);
+        expect(kit.field.value).toBe(text);
+        const next = kit.fixture.componentInstance.send();
+        const request = kit.http.expectOne(URL);
+        expect(request.request.body).toMatchObject({ body: text, attachments: [SECOND.id] });
+        stored(request, text);
+        await next;
+      },
+    );
+
+    it('asks again only for the files of the refused Retry, and deletes none a later send may hold', async () => {
+      const kit = await dropThenAdd();
+      const second = kit.fixture.componentInstance.send();
+      kit.http.expectOne(URL).error(new ProgressEvent('error'), { status: 0 });
+      await second;
+      const retried = kit.store.retry(kit.key);
+      const refusal = problem(404, 'attachment-not-found');
+      kit.http.expectOne(URL).flush(refusal.body, refusal);
+      await retried;
+      await settle(kit);
+      const states = [...kit.root.querySelectorAll('[data-testid="attach-row"]')].map((row) =>
+        row.getAttribute('data-state'),
+      );
+      expect(states).toEqual(['failed', 'ready']);
+      expect(kit.root.querySelector('[data-testid="attach-notice"]')?.textContent).toContain(
+        'Один из файлов удалён или уже отправлен',
+      );
+      kit.fixture.destroy();
+      kit.http.expectNone((request) => request.method === 'DELETE');
+    });
+
+    it('says why a refused Retry was not sent when its file is no longer in the field', async () => {
+      const kit = await dropThenAdd();
+      kit.type('And this');
+      kit.root.querySelector<HTMLElement>('[data-testid="attach-remove"]')?.click();
+      await settle(kit);
+      const retried = kit.store.retry(kit.key);
+      const refusal = problem(409, 'attachment-not-linkable');
+      kit.http.expectOne(URL).flush(refusal.body, refusal);
+      await retried;
+      await settle(kit);
+      expect(kit.rows()).toBe(1);
+      expect(kit.has('attach-retry')).toBe(false);
+      expect(kit.root.querySelector('[data-testid="chat-send-error"]')?.textContent).toContain(
+        'Один из файлов удалён или уже отправлен',
+      );
+    });
+
     it.each(['attachment-not-found', 'attachment-not-linkable'])(
       'keeps the text and asks for the file again on %s, leaving no unsent row',
       async (slug) => {
