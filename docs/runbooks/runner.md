@@ -643,9 +643,10 @@ open; all are compiled into the runner. `env.passthrough` variables reach `chat`
 The list for `task` is written and tested, and the kind stays refused. It holds the console commands of the `task`
 skill, run from the runner's read-only plugin copy; `pr commit -m` and `pr link-pr`; `git switch -c`, `git merge
 --no-edit --` and `git add|rm|mv --`; `npm ci`; and `npx --no-install nx` with `run-many -t`, `affected -t`, `lint`,
-`typecheck`, `test`, `build` or `e2e`. Files of the clone may be written except `.git`, `.gitmodules`, `.claude`,
-`CLAUDE.md`, `.mcp.json`, `.npmrc`, `.husky`, `.vscode`, `.github` and `.product-team`: a change to those is not a
-developer job's. Reading a pull request, pushing and opening one are not in it yet. It needs plugin 0.18.0 or later.
+`typecheck`, `test`, `build` or `e2e`. Write and Edit change files of the clone except `.git`, `.gitmodules`,
+`.claude`, `CLAUDE.md`, `.mcp.json`, `.npmrc`, `.husky`, `.vscode`, `.github` and `.product-team`: a change to those
+is not a developer job's. Reading a pull request, pushing and opening one are not in it yet. It needs plugin 0.18.0 or
+later.
 
 The list for `orchestrate` is written and tested the same way, and the kind stays refused: `backlog
 job|next|marker|children|list|show|move|label|link|create|dispatch` and `pr request-reviews`, with Bash and Read only.
