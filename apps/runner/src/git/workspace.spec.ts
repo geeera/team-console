@@ -144,8 +144,10 @@ describe('what a job reads is in its own folder (#1554)', { timeout: 30_000 }, (
 
   it('gives a job of another user a copy of the mirror and the plugin before the folder is opened', async () => {
     const asked: string[] = [];
+    let copied: number | undefined;
     const jobGit: GitRunner = async (args, env) => {
       asked.push(args.join(' '));
+      copied ??= (await stat(join(fixture.root, 'job-a', 'mirror', 'HEAD'))).ino;
       return await runGit(args, env);
     };
     const { root, code, atOpening } = await prepared('job-a', jobGit);
@@ -157,10 +159,10 @@ describe('what a job reads is in its own folder (#1554)', { timeout: 30_000 }, (
     // The job's user never reads the project's mirror itself.
     expect(asked.some((line) => line.includes(join(root, 'mirror')))).toBe(true);
     expect(asked.filter((line) => line.includes(code.mirror))).toEqual([]);
-    const [shared, own] = await Promise.all(
-      [code.mirror, join(root, 'mirror')].map((dir) => stat(join(dir, 'HEAD'))),
-    );
-    expect(own?.ino).not.toBe(shared?.ino);
+    expect(copied).toBeGreaterThan(0);
+    expect(copied).not.toBe((await stat(join(code.mirror, 'HEAD'))).ino);
+    // Gone before the job starts, so it can keep no link to the project's history.
+    expect((await readdir(root)).sort()).toEqual(['clone', 'plugin']);
   });
 
   it('closes the folder of all mirrors to the job’s user, one an earlier release left open included', async () => {

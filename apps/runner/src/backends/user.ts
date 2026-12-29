@@ -1,4 +1,4 @@
-import { chmod, chown, lstat, mkdir, readdir, readFile } from 'node:fs/promises';
+import { chmod, chown, lstat, mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { MANAGED_SETTINGS } from '../claude/managed-settings';
 import { assertPrivateDir, lstatOrNull, pathExists } from '../config/private-files';
@@ -258,6 +258,17 @@ export class UserBackend implements IsolationBackend {
     }
   }
 
+  /** Releases before #1554 left these in the home, open to the job user. */
+  private async closeEarlierLayout(): Promise<void> {
+    const { home } = this.options;
+    const work = join(home, 'work');
+    if (await pathExists(work)) {
+      await chmod(work, 0o700);
+    }
+    await removeTree(join(home, 'plugin'));
+    await rm(join(home, 'managed-settings.json'), { force: true });
+  }
+
   async preflight(): Promise<void> {
     await this.assertManagedSettings();
     const { home } = this.options;
@@ -268,6 +279,7 @@ export class UserBackend implements IsolationBackend {
         `${home} must be ${RUNNER_USER}:${JOB_USER} 0${RUNNER_HOME_MODE.toString(8)} (re-run "team-console-runner install --backend user --yes", which sets it)`,
       );
     }
+    await this.closeEarlierLayout();
     await this.reap();
     const left = await this.remaining();
     if (left.length > 0) {

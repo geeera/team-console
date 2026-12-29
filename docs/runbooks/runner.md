@@ -664,11 +664,10 @@ No release starts `task` jobs yet.
 
 **What a job reads is in its own folder (#1554).** `<runner home>/jobs/<job id>/` holds, besides the four folders below,
 `plugin/<tree>/` (the plugin of the default branch, read-only), `managed-settings.json` (0444) and, on `user`,
-`mirror/`: a copy of the project's mirror that takes no disk space on APFS. The runner writes them while the folder is
+`mirror/`: a copy of the project's mirror that takes no disk space on APFS, deleted once the job's clone is made. The runner writes them while the folder is
 closed to `_tcjob` and opens it afterwards; all of it goes with the folder when the job ends. `work/` with the projects'
 mirrors is closed to `_tcjob`. Claude Code's temporary files are in the job's `tmp/`, no longer in `/tmp/claude-<uid>`. Earlier
-releases kept `plugin/` and `managed-settings.json` in the runner's home: nothing reads them any more, and they can be
-deleted.
+releases kept `plugin/` and `managed-settings.json` in the runner's home; on `user` the runner deletes them at its start.
 
 What the plugin relies on of a job (pinned by `jobs/plugin-contract.spec.ts`): `<runner home>/jobs/<job id>/{home,tmp,
 clone,sock}`, the socket at `sock/tc.sock`, `TC_API_URL=http://tc/api/v1`, and chat's commands spelled relative to the

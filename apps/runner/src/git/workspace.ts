@@ -328,7 +328,7 @@ export interface JobCode {
 /**
  * Everything of the project a job reads, in its folder: the plugin, written while the folder is still closed, and the
  * clone. Both come from one state of the mirror. Where the job is another user, that user makes the clone, from a copy
- * of the mirror, after the folder is open.
+ * of the mirror, after the folder is open; the copy is gone before the job starts.
  */
 export async function prepareJobCode(input: JobCodeInput): Promise<JobCode> {
   const { home, slug, upstream, sandbox, envs, context } = input;
@@ -346,6 +346,9 @@ export async function prepareJobCode(input: JobCodeInput): Promise<JobCode> {
   await input.open();
   if (jobMirror !== null) {
     await cloneForJob(jobMirror, sandbox.clone, upstream, envs, context);
+    // Before anything of the job runs: macOS lets it hard-link a file it can read, and a sweep never finds that link,
+    // since its owner is the runner.
+    await removeTree(jobMirror);
   }
   return code;
 }

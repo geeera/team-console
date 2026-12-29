@@ -164,6 +164,21 @@ describe('user backend', () => {
     await expect(stat(sandbox.root)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
+  it('closes what earlier releases left open to the job user in the home (#1554)', async () => {
+    await mkdir(join(home, 'work', 'demo'), { recursive: true });
+    await chmod(join(home, 'work'), 0o750);
+    const tree = join(home, 'plugin', 'abc');
+    await mkdir(tree, { recursive: true });
+    await writeFile(join(tree, 'README.md'), 'x', { mode: 0o444 });
+    await chmod(tree, 0o555);
+    await writeFile(join(home, 'managed-settings.json'), '{}', { mode: 0o444 });
+    await backend().preflight();
+    expect((await stat(join(home, 'work'))).mode & 0o777).toBe(0o700);
+    expect((await stat(join(home, 'work', 'demo'))).isDirectory()).toBe(true);
+    await expect(stat(join(home, 'plugin'))).rejects.toMatchObject({ code: 'ENOENT' });
+    await expect(stat(join(home, 'managed-settings.json'))).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
   it('refuses to start a job while a _tcjob process remains after the pkill', async () => {
     answer('/usr/bin/pgrep -u _tcjob', { code: 0, stdout: '501\n502\n' });
     await expect(backend().preflight()).rejects.toThrow(/_tcjob process is still running \(pid 501, 502\)/);
