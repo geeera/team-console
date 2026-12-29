@@ -73,3 +73,4 @@ export * from './lib/schedule';
 export * from './lib/goal';
 export * from './lib/team-graph';
 export * from './lib/analytics';
+export * from './lib/reader';
