@@ -79,6 +79,7 @@ describe('runJob: the push of a task job (#1371)', { timeout: 60_000 }, () => {
       kind,
       preflight: () => inner.preflight(),
       prepare: (job) => inner.prepare(job),
+      open: (sandbox) => inner.open(sandbox),
       launch: async (sandbox, spec) => {
         const launched = await inner.launch(sandbox, spec);
         clone = sandbox.clone;

@@ -26,7 +26,7 @@ describe('mirror, clone and the vendored plugin', () => {
     await fixture.done();
   });
 
-  it('vendors the plugin read-only, outside the clone, and re-extracts a tampered copy', async () => {
+  it('vendors the plugin read-only, outside the clone, a copy of its own for each job', async () => {
     const mirror = await syncMirror(fixture.home, 'team-console', fixture.repo, envs);
     const clone = join(fixture.root, 'clone');
     await cloneForJob(mirror, clone, fixture.repo, envs);
@@ -40,13 +40,15 @@ describe('mirror, clone and the vendored plugin', () => {
     expect((await stat(join(plugin, 'scripts', 'pr'))).mode & 0o777).toBe(0o555);
     await expect(writeFile(join(plugin, 'README.md'), 'swapped')).rejects.toMatchObject({ code: 'EACCES' });
 
-    // A process of the same uid can still chmod it back (the `none` backend has no second uid): the next job's
-    // extraction replaces whatever it left.
+    // A process of the same uid can still chmod it back (the `none` backend has no second uid): it reaches its own
+    // copy alone, and the next job's comes from the mirror again (#1554).
     await chmod(join(plugin, 'README.md'), 0o644);
     await writeFile(join(plugin, 'README.md'), 'swapped');
-    const again = await vendorPlugin(fixture.home, mirror, envs.job);
-    expect(again).toBe(plugin);
-    expect(await readFile(join(again, 'README.md'), 'utf8')).toBe('plugin\n');
+    const nextJob = join(fixture.root, 'next-job');
+    await mkdir(nextJob);
+    const next = await vendorPlugin(nextJob, mirror, envs.job);
+    expect(next.startsWith(join(nextJob, 'plugin'))).toBe(true);
+    expect(await readFile(join(next, 'README.md'), 'utf8')).toBe('plugin\n');
   });
 
   it('takes the plugin from the default branch, not from the job’s clone', async () => {

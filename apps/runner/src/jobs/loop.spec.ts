@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import type { IsolationBackend } from '../backends/backend';
 import { NoneBackend } from '../backends/none';
-import { createPrivateSandbox } from '../backends/sandbox';
+import { createPrivateSandbox, openPrivateSandbox } from '../backends/sandbox';
 import { RunnerClient } from '../client/runner-client';
 import type { RunnerConfig } from '../config/config';
 import { removeTree } from '../git/workspace';
@@ -176,6 +176,7 @@ describe('the loop and runner checks', () => {
       calls.push(`prepare ${job.jobId}`);
       return await createPrivateSandbox(fixture.home, job);
     },
+    open: openPrivateSandbox,
     launch: async () => {
       throw new Error('no job in these specs');
     },

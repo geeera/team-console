@@ -10,7 +10,7 @@ import type { GitHubRepositoryLookup } from '../client/github-repository';
 import { updateRunnerConfig } from '../config/config';
 import { pathExists, readPrivateFile, replacePrivateFile } from '../config/private-files';
 import { LaunchRefusal } from '../jobs/refusal';
-import { mirrorPathOf, removeTree } from './workspace';
+import { removeMirror } from './workspace';
 
 /**
  * Which repository a project's job runs on (#1612). Its code runs with the owner's Claude credential, so the console
@@ -144,7 +144,7 @@ export async function acceptRepository(home: string, slug: string, fullName: str
     ...config,
     repositories: { ...config.repositories, [slug]: repositoryUrlOf(fullName) },
   }));
-  await removeTree(mirrorPathOf(home, slug));
+  await removeMirror(home, slug);
 }
 
 /** The address to fetch the project from, or a refusal before anything is fetched. */
@@ -199,7 +199,7 @@ export async function projectRepositoryOf(input: ProjectRepositoryInput): Promis
   const accepted: ClaimRepositoryDto = { id: offered.id, fullName: offered.fullName };
   if (pin !== undefined) {
     // The mirror still names the old address; the next fetch clones it again.
-    await removeTree(mirrorPathOf(home, slug));
+    await removeMirror(home, slug);
   }
   const isRememberedOwner =
     pins === null ||

@@ -159,6 +159,38 @@ describe('runJob with the claim’s team configuration (#685)', () => {
     expect(isClaimRepository(claim.response.body.repository)).toBe(true);
   });
 
+  it('gives two jobs of one project at the same time nothing in common to read or write (#1554)', async () => {
+    await plantApiKey();
+    const backend = new RecordingBackend(fixture.home);
+    const config = runnerConfigFor(fixture.repo, { credential: apiKeyCredential });
+    const { teamConfig } = claim.response.body;
+    const ids = ['01JAAAAAAAAAAAAAAAAAAAAAAA', '01JBBBBBBBBBBBBBBBBBBBBBBB'];
+    const reports = await Promise.all(
+      ids.map((id) =>
+        runJob(
+          { ...jobFixture({ items: [SCENARIO.launch] }), id },
+          sentinels.jobToken,
+          { ...depsFor(recordingConsole(), config), backend },
+          teamConfig,
+        ),
+      ),
+    );
+
+    expect(reports.map((report) => report.result)).toEqual(['finished', 'finished']);
+    expect(backend.launches).toHaveLength(2);
+    for (const id of ids) {
+      const root = join(fixture.home, 'jobs', id);
+      const launched = backend.launches.find((spec) => spec.cwd.startsWith(root));
+      const { HOME, TMPDIR, CLAUDE_CODE_TMPDIR, TC_RUNNER_SOCKET } = launched?.env ?? {};
+      const paths = [
+        launched?.readOnly.plugin,
+        launched?.readOnly.managedSettings,
+        ...[HOME, TMPDIR, CLAUDE_CODE_TMPDIR, TC_RUNNER_SOCKET],
+      ];
+      expect(paths.filter((path) => path?.startsWith(`${root}/`) !== true)).toEqual([]);
+    }
+  }, 30_000);
+
   it('launches with the view’s model, turn limit and effort, as separate argv elements', async () => {
     const { client, report } = await launch(claim.response.body.teamConfig);
     const orchestrator = claim.response.body.teamConfig.roles.orchestrator;
@@ -399,6 +431,7 @@ function reportingAs(kind: 'container', inner: RecordingBackend): IsolationBacke
     kind,
     preflight: () => inner.preflight(),
     prepare: (job) => inner.prepare(job),
+    open: (sandbox) => inner.open(sandbox),
     launch: (sandbox, spec) => inner.launch(sandbox, spec),
     launchCheck: (sandbox, spec) => inner.launchCheck(sandbox, spec),
     kill: (running) => inner.kill(running),

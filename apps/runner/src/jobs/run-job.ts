@@ -42,7 +42,7 @@ import { assertPatchedGit } from '../git/patched-git';
 import { assertPluginAtLeast, chatActDecisionOf, type PluginCheckInput } from '../git/plugin-version';
 import { gitHubRepositoryLookup, type GitHubRepositoryLookup } from '../client/github-repository';
 import { projectRepositoryOf } from '../git/project-repository';
-import { cloneForJob, syncMirror, vendorPluginSource } from '../git/workspace';
+import { prepareJobCode } from '../git/workspace';
 import { JobLimits, limitResetOf, shapeLoggerOnce, signInOf } from '../limits/limits-state';
 import type { StreamRateLimit } from '../limits/rate-limit-event';
 import type { JobRegistry } from '../proxy/job-registry';
@@ -410,10 +410,17 @@ export async function runJob(
       runner: config.vcs === undefined ? runnerGit : withReadToken(runnerGit, upstream, config.vcs.readToken),
       job: jobGitEnvOf(runnerGit, sandbox.home),
     };
-    const mirror = await syncMirror(deps.home, job.projectSlug, upstream, gitEnvs);
-    await cloneForJob(mirror, sandbox.clone, upstream, gitEnvs, plan.clone);
+    const settingsPath = await writeManagedSettings(sandbox.root, plan.settings);
+    const { mirror, plugin: pluginSource } = await prepareJobCode({
+      home: deps.home,
+      slug: job.projectSlug,
+      upstream,
+      sandbox,
+      envs: gitEnvs,
+      context: plan.clone,
+      open: () => backend.open(prepared),
+    });
     await refuseProjectSettingsCommands(sandbox.clone);
-    const pluginSource = await vendorPluginSource(deps.home, mirror, gitEnvs.job, backend.sharedDirMode);
     const pluginRoot = pluginSource.root;
     const pluginCheck: PluginCheckInput = {
       mirror,
@@ -441,7 +448,6 @@ export async function runJob(
         payload: chatAct.allowed ? { chatAct: 'allowed' } : { chatAct: 'withheld', reason: chatAct.reason },
       });
     }
-    const settingsPath = await writeManagedSettings(deps.home, plan.settings);
     if (passedThrough.length > 0) {
       events.push({ level: 'warn', kind: 'notice', payload: { passthrough: passedThrough } });
     }

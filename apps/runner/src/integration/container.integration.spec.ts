@@ -88,12 +88,14 @@ describe.skipIf(IMAGE === undefined || IMAGE === '')('integration: container bac
   it('mounts: read-only root, no TC_RUNNER_HOME, the clone the only writable mount, the socket reachable', async () => {
     await writeFile(join(fixture.home, 'config.json'), '{}', { mode: 0o600 });
     await mkdir(join(fixture.home, 'keys'), { mode: 0o700 });
-    const plugin = join(fixture.home, 'plugin', 'tree');
+    const sandbox = await backend.prepare({ jobId: JOB_ID, projectSlug: 'team-console' });
+    // Beside the job's writable folders, where the job loop puts them.
+    const plugin = join(sandbox.root, 'plugin', 'tree');
     await mkdir(plugin, { recursive: true });
     await writeFile(join(plugin, 'README.md'), 'plugin', { mode: 0o444 });
-    const settings = join(fixture.home, 'managed-settings.json');
+    const settings = join(sandbox.root, 'managed-settings.json');
     await writeFile(settings, '{}', { mode: 0o444 });
-    const sandbox = await backend.prepare({ jobId: JOB_ID, projectSlug: 'team-console' });
+    await backend.open(sandbox);
     await mkdir(sandbox.clone, { mode: 0o700 });
     const socket = await startJobSocket({
       socketPath: join(sandbox.socketDir, 'tc.sock'),
@@ -201,6 +203,7 @@ describe.skipIf(IMAGE === undefined || IMAGE === '')('integration: container bac
 
   it('a check container has no network: a connection from inside fails', async () => {
     const sandbox = await backend.prepare({ jobId: CHECK_ID, projectSlug: null });
+    await backend.open(sandbox);
     try {
       const running = await backend.launchCheck(sandbox, {
         command: 'node',

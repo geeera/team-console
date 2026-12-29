@@ -112,6 +112,8 @@ export function buildJobEnv(input: JobEnvInput): JobEnv {
     TC_HANDOFF_FILE: input.handoffFile,
     HOME: input.home,
     TMPDIR: input.tmp,
+    // The CLI's own temporary files, else in the /tmp all jobs share (#1554).
+    CLAUDE_CODE_TMPDIR: input.tmp,
     PATH: input.toolchainPath,
     LANG: JOB_LANG,
     TZ: JOB_TZ,

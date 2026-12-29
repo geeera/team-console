@@ -1,13 +1,13 @@
 import { constants } from 'node:fs';
-import { open, rm } from 'node:fs/promises';
+import { open } from 'node:fs/promises';
 import { join } from 'node:path';
 import { TEAM_EFFORTS, type TeamEffort } from '@shared/contracts';
 
 /**
  * Claude Code settings the runner owns (ADR 0008 decision 8, threat model C3 cross-job row (a)): every hook off, so a
  * `SessionStart` hook a job plants in a user or project settings file never runs, and no auto-update. Passed with
- * `--settings`; on `user`/`container` the same base is also installed at the CLI's managed path (2-B-3). Rewritten
- * before every job (a tampered copy never survives) and left without write bits.
+ * `--settings`; on `user`/`container` the same base is also installed at the CLI's managed path (2-B-3). One file per
+ * job, in the job's own folder, written while that folder is still closed to the job and left without write bits.
  */
 
 export const MANAGED_SETTINGS_FILE = 'managed-settings.json';
@@ -41,14 +41,14 @@ export function jobSettingsOf(settings: JobSettings): Record<string, unknown> {
   };
 }
 
-export const managedSettingsPathOf = (home: string): string => join(home, MANAGED_SETTINGS_FILE);
+export const managedSettingsPathOf = (jobRoot: string): string => join(jobRoot, MANAGED_SETTINGS_FILE);
 
+/** Fails when the file is there already: only the runner writes it, once. */
 export async function writeManagedSettings(
-  home: string,
+  jobRoot: string,
   settings: JobSettings = DEFAULT_JOB_SETTINGS,
 ): Promise<string> {
-  const path = managedSettingsPathOf(home);
-  await rm(path, { force: true });
+  const path = managedSettingsPathOf(jobRoot);
   const handle = await open(
     path,
     constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW,

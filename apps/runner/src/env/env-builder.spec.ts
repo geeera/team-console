@@ -69,6 +69,7 @@ describe('env-builder (ADR 0008 decision 4)', () => {
       TC_HANDOFF_FILE: '/r/jobs/J/sock/handoff.md',
       HOME: '/r/jobs/J/home',
       TMPDIR: '/r/jobs/J/tmp',
+      CLAUDE_CODE_TMPDIR: '/r/jobs/J/tmp',
       PATH: '/opt/tc/bin:/usr/bin:/bin',
       LANG: 'en_US.UTF-8',
       TZ: 'UTC',

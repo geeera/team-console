@@ -117,6 +117,7 @@ describe('user backend', () => {
     const user = backend();
     await user.preflight();
     const sandbox = await user.prepare({ jobId: JOB_ID, projectSlug: 'team-console' });
+    await user.open(sandbox);
     const running = await user.launch(sandbox, spec(sandbox));
     exitJob({ exitCode: 0, signal: null });
     await running.exited;
@@ -176,6 +177,7 @@ describe('user backend', () => {
   it('fails cleanup when a _tcjob process survives it, so the next preflight refuses', async () => {
     const user = backend();
     const sandbox = await user.prepare({ jobId: JOB_ID, projectSlug: 'team-console' });
+    await user.open(sandbox);
     answer('/usr/bin/pgrep -u _tcjob', { code: 0, stdout: '777\n' });
     await expect(user.cleanup(sandbox)).rejects.toThrow(/survived the job \(pid 777\)/);
   });
@@ -253,6 +255,7 @@ describe('user backend', () => {
   // reachable from a unit spec (#659 / #584 item 2).
   it('gives the job a sticky root and a socket only its group reaches (#584)', async () => {
     const sandbox = await backend().prepare({ jobId: JOB_ID, projectSlug: 'team-console' });
+    await backend().open(sandbox);
     const root = await stat(sandbox.root);
     expect(root.mode & 0o7777).toBe(0o1770);
     expect(root.gid).toBe(gid);
@@ -402,6 +405,7 @@ describe('user backend', () => {
   it('kills by pkill -9 -u _tcjob and waits for the job to end', async () => {
     const user = backend();
     const sandbox = await user.prepare({ jobId: JOB_ID, projectSlug: 'team-console' });
+    await user.open(sandbox);
     const running: RunningJob = await user.launch(sandbox, spec(sandbox));
     const killed = user.kill(running);
     exitJob({ exitCode: null, signal: 'SIGKILL' });
@@ -541,9 +545,46 @@ describe('user backend', () => {
     });
   });
 
+  it('keeps the folder closed to the job until it is opened (#1554)', async () => {
+    const user = backend();
+    const sandbox = await user.prepare({ jobId: JOB_ID, projectSlug: 'team-console' });
+    expect((await stat(sandbox.root)).mode & 0o7777).toBe(0o700);
+    expect(calls.map((call) => call.line)).toEqual(['/usr/bin/id -g _tcjob']);
+    await user.open(sandbox);
+    expect((await stat(sandbox.root)).mode & 0o7777).toBe(0o1770);
+    expect(calls.map((call) => call.line).slice(1)).toEqual([SUDO('run')]);
+  });
+
+  it('names what could not be removed, bounded and escaped (#1694)', async () => {
+    const user = backend();
+    const sandbox = await user.prepare({ jobId: JOB_ID, projectSlug: 'team-console' });
+    await user.open(sandbox);
+    const planted = [
+      '/x/\u001b[31mred',
+      '/x/\u202egnp',
+      ...Array.from({ length: 10 }, (_, at) => `/x/${String(at)}`),
+    ];
+    answer(SUDO(`wipe ${sandbox.root}`), {
+      code: 1,
+      stdout: '',
+      stderr: `job-exec: could not remove:\n${planted.join('\n')}\n/x/${'l'.repeat(500)}\n`,
+    });
+    const message = await user.cleanup(sandbox).then(
+      () => '',
+      (error: unknown) => (error instanceof BackendError ? error.message : 'another error'),
+    );
+    expect(message).toContain('job-exec: could not remove: | /x/\\u001b[31mred | /x/\\u202egnp | /x/0 |');
+    expect(message).toMatch(/ \| and 4 more$/);
+    expect(message).toMatch(/^[\x20-\x7e]+$/);
+
+    answer(SUDO('sweep'), { code: 1, stdout: '', stderr: `/tmp/${'l'.repeat(500)}\n` });
+    await expect(user.settle()).rejects.toThrow(new RegExp(`sweep exited 1: /tmp/l{195}$`));
+  });
+
   it('fails when the sweep leaves anything, before and after a job', async () => {
     const user = backend();
     const sandbox = await user.prepare({ jobId: JOB_ID, projectSlug: 'team-console' });
+    await user.open(sandbox);
     answer(SUDO('sweep'), { code: 1, stdout: '' });
     await expect(user.settle()).rejects.toThrow(/sweep exited 1/);
     await expect(user.cleanup(sandbox)).rejects.toThrow(/sweep exited 1/);

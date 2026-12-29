@@ -192,7 +192,7 @@ What `--yes` does. It writes only these paths (decision 11, threat model C11):
   `_tcrunner` (home = `TC_RUNNER_HOME`, default `/Users/_tcrunner`, primary group `_tcjob`). Both are hidden, have
   shell `/usr/bin/false` and no password. An existing user is kept, but the installer refuses one that is in `admin`.
 - It creates `TC_RUNNER_HOME` as `_tcrunner:_tcjob 0710`, with `credentials/` and `logs/` at 0700. A job can only
-  pass through the home to `jobs/`, `work/` and `plugin/`; it cannot list it (#599). The runner refuses to start a job
+  pass through the home to `jobs/`; it cannot list it (#599). The runner refuses to start a job
   when the home has any other mode. A home that an older release made 0750 is narrowed the next time you run
   `install --yes`. The installer refuses to go on when the home, `credentials` or `logs` is a symlink or a file, and
   it never sets a mode through a link (#598).
@@ -662,6 +662,14 @@ the job's commits for that. A `task` job is refused with `git-too-old` unless th
 `git` on the service's PATH (Homebrew's, else Apple's); update it with `brew upgrade git` or the Command Line Tools.
 No release starts `task` jobs yet.
 
+**What a job reads is in its own folder (#1554).** `<runner home>/jobs/<job id>/` holds, besides the four folders below,
+`plugin/<tree>/` (the plugin of the default branch, read-only), `managed-settings.json` (0444) and, on `user`,
+`mirror/`: a copy of the project's mirror that takes no disk space on APFS. The runner writes them while the folder is
+closed to `_tcjob` and opens it afterwards; all of it goes with the folder when the job ends. `work/` with the projects'
+mirrors is closed to `_tcjob`. Claude Code's temporary files are in the job's `tmp/`, no longer in `/tmp/claude-<uid>`. Earlier
+releases kept `plugin/` and `managed-settings.json` in the runner's home: nothing reads them any more, and they can be
+deleted.
+
 What the plugin relies on of a job (pinned by `jobs/plugin-contract.spec.ts`): `<runner home>/jobs/<job id>/{home,tmp,
 clone,sock}`, the socket at `sock/tc.sock`, `TC_API_URL=http://tc/api/v1`, and chat's commands spelled relative to the
 clone, the session's working directory.
@@ -1071,7 +1079,8 @@ step is expected to pass.
    that only that user may delete. Start the runner again (step 3 of "By hand").
 
    **When the runner refuses because of a leftover.** `logs/runner.log` says "files of _tcjob are left in …" or "could
-   not remove the job's files in …" with the job's folder, or "sweep exited 1". The runner then exits, launchd
+   not remove the job's files in …" with the job's folder, or "sweep exited 1", and then the first ten names (anything
+   but plain characters in a name is written as `\uXXXX`). The runner then exits, launchd
    starts it again, and each start tries the cleanup again, opening a folder it had closed (#1694). So act only when
    the message keeps coming back. What is left was written by a job, so end the job user's processes before anything
    else, and never paste a name you find there into a command unquoted.
