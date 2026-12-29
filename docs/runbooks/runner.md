@@ -251,12 +251,14 @@ job's project, and the runner builds the `https://github.com/<owner>/<name>.git`
   (it was renamed). `repository-owner-changed`: the repository belongs to another GitHub owner. If you did not expect
   it, find out why before you do anything else. To accept it, run
   `sudo /usr/local/lib/team-console-runner/bin/team-console-runner repository accept <project> <owner>/<name>` on the
-  Mac; the notice in the console shows the full command for a Mac and for Linux. Compare the repository's name before you
-  run it. It writes the address into `repositories`, which accepts the owner too, and the next job uses it: no restart.
+  Mac; the notice, the project's chat and the runner's check in the console show the full command for a Mac and for Linux. The command shows what the
+  computer accepts now and what a yes adds, and takes nothing without a yes typed in a terminal. Compare the
+  repository's name before you answer. It writes the address into `repositories`, which accepts the owner too, and the next job uses it: no restart.
   The account's owners get a notice of both refusals, at most once a day per project.
 - `repository-pins-unreadable`: `repositories.json` is damaged or readable by others. Check what happened first. Removing
   the file makes the next repository of every project a first one again.
-- A private repository also needs git access for the runner's own user; the address alone does not give it.
+- `repository-no-access`: git was refused the repository, because it is private, renamed or gone. A private repository
+  needs git access for the runner's own user; the address alone does not give it.
 
 ## Linux: one command (#634 PR 7)
 
@@ -637,7 +639,20 @@ prompt caching) and the managed settings still apply.
 `review`, `task` and `design-revision` are refused with `kind-not-run` ("not enabled in this runner release") until a
 release gives them a list; `slot-pm`, `slot-dev`, `slot-qa`, `burn`, `kickoff`, `audit`, `import` and `digest` are
 refused as not supported. The refusal comes before a mirror, clone or sandbox is made. A kind's list may also name its
-tools and the clone-relative paths its write tools may change (`Edit(./…)`); both are compiled into the runner.
+tools, the clone-relative paths its write tools may change (`Edit(./…)`) and the paths closed to them whatever else is
+open; all are compiled into the runner. `env.passthrough` variables reach `chat` jobs only.
+
+The list for `task` is written and tested, and the kind stays refused. It holds the console commands of the `task`
+skill, run from the runner's read-only plugin copy; `pr commit -m` and `pr link-pr`; `git switch -c`, `git merge
+--no-edit --` and `git add|rm|mv --`; `npm ci`; and `npx --no-install nx` with `run-many -t`, `affected -t`, `lint`,
+`typecheck`, `test`, `build` or `e2e`. Write and Edit change files of the clone except `.git`, `.gitmodules`,
+`.claude`, `CLAUDE.md`, `.mcp.json`, `.npmrc`, `.husky`, `.vscode`, `.github` and `.product-team`: a change to those
+is not a developer job's. Reading a pull request, pushing and opening one are not in it yet. It needs plugin 0.18.0 or
+later.
+
+The list for `orchestrate` is written and tested the same way, and the kind stays refused: `backlog
+job|next|marker|children|list|show|move|label|link|create|dispatch` and `pr request-reviews`, with Bash and Read only.
+Reading pull requests and their gate, and merging, are not in it.
 
 Before every session of a kind with a list, fresh, resumed or restarted, the runner checks:
 

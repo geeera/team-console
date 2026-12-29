@@ -207,6 +207,18 @@ export class PushSubscriptionsRepo {
     return result.meta.changes > 0;
   }
 
+  /**
+   * Removes the row whoever's device it is, when the caller holds the whole subscription: its keys never leave the
+   * browser and this table, so they prove the browser, not the user. Returns whether a row was removed.
+   */
+  async removeHeld(held: Pick<NewPushSubscription, 'endpoint' | 'p256dh' | 'auth'>): Promise<boolean> {
+    const result = await this.db
+      .prepare('DELETE FROM push_subscriptions WHERE endpoint = ?1 AND p256dh = ?2 AND auth = ?3')
+      .bind(held.endpoint, held.p256dh, held.auth)
+      .run();
+    return result.meta.changes > 0;
+  }
+
   async markSuccess(endpoint: string, at: string): Promise<void> {
     await this.db
       .prepare('UPDATE push_subscriptions SET last_success_at = ?2, failures = 0 WHERE endpoint = ?1')

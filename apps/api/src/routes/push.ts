@@ -118,7 +118,8 @@ function userAgentOf(c: Context): string | null {
  * Web push (#11; ADR 0001 decisions 3 and 5): `/api/v1/push/*`, behind the Access check and the same-origin rule of
  * #8 like every API route. For account owners (#793): the environment's owner as before, and any signed-in user who
  * owns an account, each over their own devices only (`DeviceOwner`). The CI service token, a job and a member may
- * not add a device, list one or send to one.
+ * not add a device, list one or send to one. `/release` alone is any signed-in user's: it ends the pushes of the
+ * browser that holds the subscription.
  */
 export function createPushRoutes(options: PushRoutesOptions = {}): Hono<WorkerHonoEnv<ApiEnv>> {
   const now = options.now ?? Date.now;
@@ -136,6 +137,18 @@ export function createPushRoutes(options: PushRoutesOptions = {}): Hono<WorkerHo
 
   return new Hono<WorkerHonoEnv<ApiEnv>>()
     .use('*', userOrOwnerMiddleware)
+    .post('/release', limit, async (c) => {
+      // Above the owner check: any signed-in user may turn push off on the browser they hold. The keys prove the
+      // browser, and the answer is the same whether a row matched.
+      const check = checkPushSubscription(await jsonBody(c));
+      if (!check.ok) {
+        c.get('logger').warn('push release refused', { reason: check.reason });
+        return invalidSubscription(c, check.reason);
+      }
+      const removed = await new PushSubscriptionsRepo(c.env.DB).removeHeld(check.subscription);
+      c.get('logger').info('push subscription released', { removed });
+      return c.body(null, 204);
+    })
     .use(
       '*',
       accountOwnerOnlyMiddleware({

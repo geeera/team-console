@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { chmod, mkdir, mkdtemp, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fixtureGit, makeRunnerHome } from '../testing/job-fixture';
@@ -46,6 +48,26 @@ describe('mirror refs and HEAD stay the upstream’s (#721)', { timeout: 30_000 
       join(await vendorPlugin(await mkdtemp(join(fixture.root, 'job-')), mirror(), envs.job), 'README.md'),
       'utf8',
     );
+
+  // A server that answers as GitHub does for a private repository without a credential, then one that is broken.
+  it.each([
+    [401, { reason: 'repository-no-access' }],
+    [404, { reason: 'repository-no-access' }],
+    [500, { name: 'GitError' }],
+  ])('tells a repository this computer may not read from a broken server: %i', async (status, expected) => {
+    const server = createServer((_, response) => {
+      response.writeHead(status, status === 401 ? { 'WWW-Authenticate': 'Basic realm="GitHub"' } : {}).end();
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const { port } = server.address() as AddressInfo;
+      await expect(
+        syncMirror(fixture.home, 'private', `http://127.0.0.1:${String(port)}/acme/private.git`, envs),
+      ).rejects.toMatchObject(expected);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
 
   it('refuses a mirror whose fetch refspec maps another branch onto the default one, before fetching', async () => {
     await syncMirror(fixture.home, 'team-console', fixture.repo, envs);

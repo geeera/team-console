@@ -42,6 +42,7 @@ const RAILS_FROM = '(min-width: 1120px)';
         <tc-chat-thread
           [slug]="project.slug"
           [name]="project.name"
+          [repo]="project.repo"
           [canWrite]="canWrite()"
           [pause]="pauseLine()"
           [takesCommandWords]="project.takesCommandWords"
@@ -79,6 +80,7 @@ export class ChatSectionPage {
         : {
             slug: found.slug,
             name: found.displayName,
+            repo: found.repo,
             accountId: found.accountId ?? undefined,
             // The Worker runs a command word on `tracker = 'console'` alone; a cut-over project refuses it.
             takesCommandWords: found.tracker === 'console',
@@ -88,6 +90,7 @@ export class ChatSectionPage {
       equal: (a, b) =>
         a?.slug === b?.slug &&
         a?.name === b?.name &&
+        a?.repo === b?.repo &&
         a?.accountId === b?.accountId &&
         a?.takesCommandWords === b?.takesCommandWords,
     },

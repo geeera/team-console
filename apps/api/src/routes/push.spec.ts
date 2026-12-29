@@ -448,6 +448,66 @@ describe('the VAPID private key (row 3)', () => {
   });
 });
 
+describe('POST /api/v1/push/release', () => {
+  it('ends the pushes of the browser that holds the subscription, whoever registered it', async () => {
+    const h = harness();
+    const alice = await seedSessionUser('owner');
+    const device = await h.service.subscribe('web.push.apple.com');
+    const elsewhere = await h.service.subscribe('web.push.apple.com');
+    await callAs(h, alice, 'PUT', '/subscriptions', device);
+    await callAs(h, alice, 'PUT', '/subscriptions', elsewhere);
+
+    const released = await callAs(h, await seedSessionUser('member'), 'POST', '/release', device);
+
+    expect(released.status).toBe(204);
+    await expect(storedEndpoints()).resolves.toEqual([elsewhere.endpoint]);
+    expect(h.logs.join('\n')).not.toContain(new URL(device.endpoint).pathname);
+  });
+
+  it('lets the browser be subscribed anew afterwards', async () => {
+    const h = harness();
+    const bob = await seedSessionUser('owner');
+    const device = await h.service.subscribe('web.push.apple.com');
+    await callAs(h, await seedSessionUser('owner'), 'PUT', '/subscriptions', device);
+    await callAs(h, bob, 'POST', '/release', device);
+
+    expect((await callAs(h, bob, 'PUT', '/subscriptions', device)).status).toBe(204);
+    expect(await rowOf(device.endpoint)).toMatchObject({ user_id: bob.userId });
+  });
+
+  it('removes nothing without the right keys and answers as for a device never stored', async () => {
+    const h = harness();
+    const bob = await seedSessionUser('owner');
+    const device = await h.service.subscribe('web.push.apple.com');
+    const other = await h.service.subscribe('web.push.apple.com');
+    await callAs(h, await seedSessionUser('owner'), 'PUT', '/subscriptions', device);
+
+    for (const keys of [
+      other.keys,
+      { ...device.keys, auth: other.keys.auth },
+      { ...device.keys, p256dh: other.keys.p256dh },
+    ]) {
+      const guessed = await callAs(h, bob, 'POST', '/release', { endpoint: device.endpoint, keys });
+      expect(guessed.status).toBe(204);
+    }
+    expect((await callAs(h, bob, 'POST', '/release', other)).status).toBe(204);
+    expect((await callAs(h, bob, 'POST', '/release', { endpoint: device.endpoint })).status).toBe(422);
+    await expect(storedEndpoints()).resolves.toEqual([device.endpoint]);
+  });
+
+  it('refuses a cross-site request', async () => {
+    const h = harness();
+    const device = await h.service.subscribe('web.push.apple.com');
+    await call(h, 'PUT', '/subscriptions', device);
+
+    const crossSite = await call(h, 'POST', '/release', device, {
+      headers: { ...WRITE_HEADERS, 'Sec-Fetch-Site': 'cross-site' },
+    });
+    expect(crossSite.status).toBe(403);
+    await expect(storedEndpoints()).resolves.toEqual([device.endpoint]);
+  });
+});
+
 describe('account owners (#793)', () => {
   it('lets a session user who owns an account subscribe: user_id from the identity, language from the body', async () => {
     const h = harness();

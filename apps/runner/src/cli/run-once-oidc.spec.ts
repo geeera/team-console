@@ -287,10 +287,10 @@ describe('run-once --oidc', () => {
       expect(wire.finished).toEqual([
         expect.objectContaining({
           result: 'failed',
-          metrics: expect.objectContaining({ reason: 'runner-error' }),
+          metrics: expect.objectContaining({ reason: 'repository-no-access' }),
         }),
       ]);
-      expect(err.join('\n')).toContain('GitError: git clone failed');
+      expect(err.join('\n')).toContain('repository-no-access');
     },
     E2E_TIMEOUT_MS,
   );

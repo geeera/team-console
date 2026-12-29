@@ -90,6 +90,8 @@ export interface JobEnvInput {
   /** The claim's `access.source`; `null` for a claim without a team configuration (an older console). */
   readonly accessSource: AccessSource | null;
   readonly passthrough: readonly string[];
+  /** `false` gives the job none of the passthrough variables (#1567); a refused name still refuses the job. */
+  readonly givesPassthrough: boolean;
   /** The runner's own environment; read for the passthrough names only. */
   readonly source: Readonly<Record<string, string | undefined>>;
 }
@@ -130,7 +132,7 @@ export function buildJobEnv(input: JobEnvInput): JobEnv {
       );
     }
     const value = input.source[name];
-    if (value !== undefined) {
+    if (value !== undefined && input.givesPassthrough) {
       env[name] = value;
       passedThrough.push(name);
     }

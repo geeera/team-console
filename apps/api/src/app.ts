@@ -4,6 +4,7 @@ import { accountReadLimitMiddleware } from './auth/account-read-limit.middleware
 import { authMiddleware } from './auth/auth.middleware';
 import { csrfMiddleware } from './auth/csrf.middleware';
 import { jobProjectDoor } from './auth/job-project-door';
+import { readerIdMiddleware } from './auth/reader-id.middleware';
 import { routeScopeMiddleware } from './auth/route-scope';
 import { jobScopeMiddleware } from './auth/tracker-access.middleware';
 import { createAccountRoutes } from './routes/accounts';
@@ -135,7 +136,14 @@ export function createApiApp(options: CreateApiAppOptions = {}): Hono<WorkerHono
   // proves every /api route sits behind it. Hono's '/api/*' also matches '/api' itself. A job identity goes no
   // further than the tracker's matrix routes (#444). Then the deny-by-default scope inventory (#466,
   // `route-scope.spec.ts`): a route it does not list is unreachable.
-  app.use('/api/*', authMiddleware, jobScopeMiddleware, routeScopeMiddleware, csrfMiddleware);
+  app.use(
+    '/api/*',
+    authMiddleware,
+    readerIdMiddleware,
+    jobScopeMiddleware,
+    routeScopeMiddleware,
+    csrfMiddleware,
+  );
   // Per-identity reads of the account routes (#879); after the inventory, so an unscoped path is never counted.
   // Hono's '/accounts/*' also matches '/accounts' itself.
   app.use('/api/v1/accounts/*', accountReadLimitMiddleware);

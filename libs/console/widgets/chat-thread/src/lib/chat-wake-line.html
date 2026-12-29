@@ -50,11 +50,21 @@
   {{ 'commands.banner.budgetRest' | transloco }}
 </p>
 } @case ('failure-streak') {
-<p class="wake__line wake__line--paused m-swap" data-testid="chat-failure-streak">
+<div class="wake__line wake__line--paused m-swap" data-testid="chat-failure-streak">
   <b>{{ 'chat.pausedLead' | transloco: { name: name() } }}</b>
-  {{ 'chat.pausedStreak' | transloco: { n: failureStreak } }} @if (resumeHint() !== 'none') { {{
-  'chat.resumeHint.' + resumeHint() + '.continue' | transloco }} }
-</p>
+  <span>{{ 'chat.pausedStreak' | transloco: { n: failureStreak } }}</span>
+  @if (status()?.pauseCause; as cause) {
+  <span data-testid="chat-pause-cause"
+    >{{ 'chat.pauseCause' | transloco: { kind: ('jobs.kind.' + cause.kind | transloco) } }}</span
+  >
+  }
+  <ng-container [ngTemplateOutlet]="refused" />
+  @if (canStartWork()) {
+  <button tc-button size="sm" type="button" data-testid="chat-resume" (click)="resumeRequest.emit()">
+    {{ 'commands.banner.resume' | transloco }}
+  </button>
+  }
+</div>
 } @case ('role-disabled') {
 <p class="wake__line wake__line--paused m-swap">
   <b>{{ 'teamConfig.role.name.pm' | transloco }}</b>
@@ -74,6 +84,16 @@
     {{ 'ui.error.retry' | transloco }}
   </button>
 </p>
+} @case ('launch-refused') {
+<div class="wake__line wake__line--paused m-swap" data-testid="chat-launch-refused">
+  <ng-container [ngTemplateOutlet]="refused" />
+  <span>{{ 'chat.refusal.after' | transloco }}</span>
+  @if (canStartWork()) {
+  <button tc-button size="sm" type="button" data-testid="chat-refusal-retry" (click)="retry.emit()">
+    {{ 'chat.refusal.retry' | transloco }}
+  </button>
+  }
+</div>
 } @case ('wake-failed') {
 <p class="wake__line wake__line--failed m-swap" data-testid="chat-wake-failed">
   <span>{{ wakeFailureKey() ?? 'jobs.err.error' | transloco }}</span>
@@ -82,3 +102,26 @@
   </button>
 </p>
 } } }
+
+<ng-template #refused>
+  @if (refusal(); as refusal) {
+  <span data-testid="chat-refusal"
+    >{{ 'chat.refusal.' + refusal.copy | transloco: { code: refusal.code } }}</span
+  >
+  @if (canManage()) { @if (refusal.copy === 'repository') { @if (repo(); as repo) {
+  <tc-accept-repository class="wake__commands" [slug]="slug()" [repo]="repo" [platform]="refusal.platform" />
+  } } @if (refusal.copy === 'pluginMissing') {
+  <span>{{ 'settings.step.yml.how' | transloco }}</span>
+  } @else if (refusal.copy === 'pluginOld') {
+  <tc-copy-code
+    class="wake__commands"
+    [code]="pluginUpdateCommand"
+    [ariaLabel]="'chat.refusal.pluginCopyAria' | transloco"
+    [copyLabel]="'runners.enrol.copy' | transloco"
+    [copiedLabel]="'runners.enrol.copied' | transloco"
+    [failedNote]="'runners.enrol.copyFailed' | transloco"
+  />
+  } @else {
+  <a class="wake__link" [routerLink]="runnersUrl">{{ 'jobs.none.open' | transloco }}</a>
+  } } }
+</ng-template>

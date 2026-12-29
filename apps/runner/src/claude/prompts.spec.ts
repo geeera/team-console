@@ -28,6 +28,7 @@ import {
  */
 
 const PLUGIN_ROOT = '/r/plugins/abc/.claude/product-team';
+const PATHS = { pluginRoot: PLUGIN_ROOT, tempFolder: '/r/jobs/J/tmp' };
 
 const promptFor = (kind: string, role: string, items: readonly number[]): string =>
   promptOf({ job: { kind, role, items: [...items], projectSlug: 'team-console' }, pluginRoot: PLUGIN_ROOT });
@@ -95,7 +96,7 @@ describe('promptOf', () => {
 
 describe('toolControlsOf', () => {
   it('leaves a chat turn its own commands, no subagent and no web tool (#1553)', () => {
-    const { disallowedTools, allowedCommands } = toolControlsOf(listedLaunchOf('chat'));
+    const { disallowedTools, allowedCommands } = toolControlsOf(listedLaunchOf('chat'), PATHS);
     expect(disallowedTools).toEqual(['Agent', 'Task', 'WebFetch', 'WebSearch']);
     expect(
       allowedCommands.map(({ command, anyArguments }) => `${command}${anyArguments === true ? ' …' : ''}`),
@@ -119,7 +120,7 @@ describe('toolControlsOf', () => {
 });
 
 describe('the exact chat commands (ADR 0011 d.12)', () => {
-  const allowed = toolControlsOf(listedLaunchOf('chat')).allowedCommands;
+  const allowed = toolControlsOf(listedLaunchOf('chat'), PATHS).allowedCommands;
   const exact = allowed.filter((rule) => rule.anyArguments !== true);
   const bodyFileRules = exact.filter(({ command }) => command.endsWith(' --body-file -'));
 
@@ -135,7 +136,7 @@ describe('the exact chat commands (ADR 0011 d.12)', () => {
       prompt: 'P',
       model: 'm',
       settingsPath: '/s.json',
-      ...toolControlsOf(listedLaunchOf('chat')),
+      ...toolControlsOf(listedLaunchOf('chat'), PATHS),
     });
     for (const { command } of exact) {
       expect(argv).toContain(`Bash(${command})`);
@@ -186,7 +187,7 @@ describe('the exact chat commands (ADR 0011 d.12)', () => {
 
 describe('the vendored pm-chat skill against the chat allow-list (#1553)', () => {
   const skill = readFileSync(new URL('../../../../.claude/skills/pm-chat/SKILL.md', import.meta.url), 'utf8');
-  const allowed = toolControlsOf(listedLaunchOf('chat')).allowedCommands;
+  const allowed = toolControlsOf(listedLaunchOf('chat'), PATHS).allowedCommands;
   /** `CH` and `B` as the skill defines them; a definition the runner does not allow fails below. */
   const aliases = new Map(
     [...skill.matchAll(/`(CH|B)` = `([^`]+)`/g)].map(([, name = '', path = '']) => [name, path]),
@@ -226,7 +227,7 @@ describe('the vendored pm-chat skill against the chat allow-list (#1553)', () =>
 
 describe("the vendored pm-chat skill's here-document examples (#1553, QA on PR #1600)", () => {
   const skill = readFileSync(new URL('../../../../.claude/skills/pm-chat/SKILL.md', import.meta.url), 'utf8');
-  const allowed = toolControlsOf(listedLaunchOf('chat')).allowedCommands;
+  const allowed = toolControlsOf(listedLaunchOf('chat'), PATHS).allowedCommands;
   const examples = hereDocExamplesOf(skill);
 
   it('finds them, each with the template of the marker the chat script printed, never a marker of its own', () => {
@@ -285,9 +286,9 @@ describe('chat act alone held back (#1553, plugin-version.ts)', () => {
 
 describe('kindLaunchOf', () => {
   it.each(['orchestrate', 'task', 'review'])(
-    '%s launches without subagents (ADR 0010 decision 4)',
+    '%s launches without subagents (ADR 0010 decision 4) and is not enabled',
     (kind) => {
-      expect(kindLaunchOf(kind)).toEqual({ skill: kind, subagents: false, commands: 'not-enabled' });
+      expect(kindLaunchOf(kind)).toMatchObject({ skill: kind, subagents: false, commands: 'not-enabled' });
     },
   );
 

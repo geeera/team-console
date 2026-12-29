@@ -7,7 +7,7 @@ import {
   type ClaimRepositoryDto,
 } from '@shared/contracts';
 import type { GitHubRepositoryLookup } from '../client/github-repository';
-import { updateRunnerConfig } from '../config/config';
+import { loadRunnerConfig, updateRunnerConfig } from '../config/config';
 import { pathExists, readPrivateFile, replacePrivateFile } from '../config/private-files';
 import { KeyedLock } from '../host/keyed-lock';
 import { LaunchRefusal } from '../jobs/refusal';
@@ -135,6 +135,40 @@ const changed = (slug: string): LaunchRefusal =>
     'repository-changed',
     `the console names another repository for ${slug} than this computer accepted; if you expected it, ${acceptHint(slug)}`,
   );
+
+/** What this computer takes now, for the admin to compare with what they are about to accept. */
+export interface AcceptedRepositories {
+  /** The project's own address without any credential in it; `null` before its first job. */
+  readonly address: string | null;
+  /** GitHub logins; empty while the first owner a job names is taken. */
+  readonly owners: readonly string[];
+}
+
+export async function acceptedRepositoriesOf(home: string, slug: string): Promise<AcceptedRepositories> {
+  const configured = (await loadRunnerConfig(home)).repositories ?? {};
+  const pins = await loadPins(home);
+  const pin = pins !== null && Object.hasOwn(pins.repositories, slug) ? pins.repositories[slug] : undefined;
+  const address = Object.hasOwn(configured, slug)
+    ? configured[slug]
+    : pin === undefined
+      ? undefined
+      : repositoryUrlOf(pin.fullName);
+  const owners = new Set(configuredOwnersOf(configured));
+  if (pins !== null) {
+    owners.add(pins.owner.login.toLowerCase());
+  }
+  return { address: address === undefined ? null : withoutCredential(address), owners: [...owners].sort() };
+}
+
+function withoutCredential(address: string): string {
+  if (!URL.canParse(address)) {
+    return address;
+  }
+  const url = new URL(address);
+  url.username = '';
+  url.password = '';
+  return url.href;
+}
 
 /**
  * `repository accept` (#1612): the computer's admin takes the repository, and with it its GitHub owner, as if they had

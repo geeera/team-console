@@ -1,3 +1,5 @@
+import { realpath } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 import {
   CONSOLE_BLOCKED_REASON,
   JOB_LEASE_SECONDS,
@@ -420,6 +422,7 @@ export async function runJob(
       credential,
       accessSource: plan.accessSource,
       passthrough: config.env?.passthrough ?? [],
+      givesPassthrough: kind.takesPassthrough === true,
       source: deps.sourceEnv,
     });
     const gitEnvs = {
@@ -466,6 +469,10 @@ export async function runJob(
         payload: chatAct.allowed ? { chatAct: 'allowed' } : { chatAct: 'withheld', reason: chatAct.reason },
       });
     }
+    // `files get` prints the path with its links resolved. The job's root is the runner's own and the temp folder in it
+    // the job user's, so only the root is resolved. In a container the folder is mounted under the path as it is.
+    const tempFolder =
+      backend.kind === 'container' ? sandbox.tmp : join(await realpath(sandbox.root), basename(sandbox.tmp));
     if (passedThrough.length > 0) {
       events.push({ level: 'warn', kind: 'notice', payload: { passthrough: passedThrough } });
     }
@@ -552,7 +559,7 @@ export async function runJob(
                 model: plan.model,
                 settingsPath,
                 ...(session.maxTurns === undefined ? {} : { maxTurns: session.maxTurns }),
-                ...toolControlsOf(launchKind),
+                ...toolControlsOf(launchKind, { pluginRoot, tempFolder }),
                 ...(session.resume === undefined ? {} : { resume: session.resume }),
               }),
               env,

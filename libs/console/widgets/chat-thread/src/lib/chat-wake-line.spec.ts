@@ -23,8 +23,12 @@ import type { ChatTurnClock } from './chat-turn';
     [pause]="pause()"
     [resumeHint]="hint()"
     [clock]="clock()"
+    [canManage]="canManage()"
     name="Storify"
+    slug="storify"
+    repo="acme/storify"
     (retry)="retried = retried + 1"
+    (resumeRequest)="resumed = resumed + 1"
   />`,
 })
 class Host {
@@ -34,7 +38,9 @@ class Host {
   readonly pause = signal<ChatPauseLine | null>(null);
   readonly hint = signal<ChatResumeHint>('none');
   readonly clock = signal<ChatTurnClock | null>(null);
+  readonly canManage = signal(false);
   retried = 0;
+  resumed = 0;
 }
 
 const failure = (kind: ChatFailure['kind']): ChatFailure => ({
@@ -74,6 +80,16 @@ describe('chatWakeViewOf', () => {
       'queued, paused by the budget',
       { wake: 'queued', pending: 1, runnerAvailability: 'team-paused', pausedBy: 'system:budget' },
       'budget',
+    ],
+    [
+      'failed, and the streak paused the team',
+      { wake: 'failed', pending: 1, pausedBy: 'system:failure-streak' },
+      'failure-streak',
+    ],
+    [
+      'refused by the runner',
+      { wake: 'failed', pending: 1, failure: 'repository-changed' },
+      'launch-refused',
     ],
     [
       'queued, paused by a failure streak',
@@ -302,33 +318,66 @@ describe('chatResumeHintOf', () => {
 });
 
 describe('ChatWakeLine’s paused lines', () => {
-  function render(status: Partial<ChatStatusDto>, hint: ChatResumeHint): HTMLElement {
+  let host: Host;
+  const resumed = () => host.resumed;
+  function render(status: Partial<ChatStatusDto>, hint: ChatResumeHint, canManage = false): HTMLElement {
     TestBed.configureTestingModule({ imports: [Host], providers: [provideConsoleI18n(), provideRouter([])] });
     const fixture = TestBed.createComponent(Host);
     fixture.componentInstance.status.set(chatStatusFixture({ wake: 'queued', pending: 1, ...status }));
+    host = fixture.componentInstance;
+    host.canManage.set(canManage);
     fixture.componentInstance.hint.set(hint);
     fixture.detectChanges();
     return (fixture.nativeElement as HTMLElement).querySelector('tc-chat-wake') as HTMLElement;
   }
-  const text = (el: HTMLElement) => el.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  /** Each part of a line is its own flex item, so the parts are joined as a reader sees them. */
+  const text = (el: HTMLElement) =>
+    [...(el.firstElementChild?.childNodes ?? [])]
+      .filter((node) => node.nodeType !== Node.COMMENT_NODE)
+      .map((node) => node.textContent?.replace(/\s+/g, ' ').trim() ?? '')
+      .filter((part) => part !== '')
+      .join(' ');
 
-  it('names the team’s own stop and the count, then the word to an owner who may write', () => {
-    const line = render({ pausedBy: 'system:failure-streak' }, 'word');
+  const streak: Partial<ChatStatusDto> = {
+    pausedBy: 'system:failure-streak',
+    pauseCause: { kind: 'chat', failure: null },
+  };
+  const resumeButton = (line: HTMLElement) =>
+    line.querySelector<HTMLButtonElement>('[data-testid="chat-resume"]');
+
+  it('names the team’s own stop, what failed last, and gives the owner «Возобновить»', () => {
+    const line = render(streak, 'word', true);
     expect(text(line)).toBe(
-      'Storify на паузе. Команда остановилась сама после 3 неудачных запусков подряд. Чтобы продолжить, напишите «продолжай».',
+      'Storify на паузе. Команда остановилась сама после 3 неудачных запусков подряд. Последним не удалось задание «Чат с PM». Возобновить',
     );
+    resumeButton(line)?.click();
+    expect(resumed()).toBe(1);
   });
 
-  it('names the cause and the Actions panel on a project still on GitHub Issues, never the word', () => {
-    const line = render({ pausedBy: 'system:failure-streak' }, 'actions');
-    expect(text(line)).toContain('Команда остановилась сама после 3 неудачных запусков подряд.');
-    expect(text(line)).toContain('откройте «Действия» → «Возобновить»');
-    expect(text(line)).not.toContain('продолжай');
+  it('says why the runner refused the last job, when it did', () => {
+    const line = render(
+      { ...streak, pauseCause: { kind: 'slot-dev', failure: 'credential-missing' } },
+      'word',
+      true,
+    );
+    expect(text(line)).toContain('Последним не удалось задание «Слот разработки».');
+    expect(text(line)).toContain('он не смог войти в Claude');
   });
 
-  it('gives a member the cause alone', () => {
-    const line = render({ pausedBy: 'system:failure-streak' }, 'none');
-    expect(text(line)).toBe('Storify на паузе. Команда остановилась сама после 3 неудачных запусков подряд.');
+  it('gives a member the cause and no button', () => {
+    const member = render(streak, 'none');
+    expect(text(member)).toContain('Последним не удалось задание «Чат с PM».');
+    expect(resumeButton(member)).toBeNull();
+  });
+
+  it('gives no button while the whole account is stopped', () => {
+    expect(resumeButton(render({ ...streak, accountStopped: true }, 'none', true))).toBeNull();
+  });
+
+  it('reads the pause without a cause from an older API', () => {
+    expect(text(render({ pausedBy: 'system:failure-streak' }, 'none'))).toBe(
+      'Storify на паузе. Команда остановилась сама после 3 неудачных запусков подряд.',
+    );
   });
 
   it('adds the word to the owner’s own pause', () => {
@@ -337,5 +386,94 @@ describe('ChatWakeLine’s paused lines', () => {
 
   it('adds nothing to a budget stop', () => {
     expect(text(render({ pausedBy: 'system:budget' }, 'word'))).not.toContain('продолжай');
+  });
+
+  describe('a job the runner would not start (#1612)', () => {
+    const refused = (failure: string, canManage = true) =>
+      render({ wake: 'failed', failure }, 'none', canManage);
+
+    it.each<[string, string, string]>([
+      ['repository-not-configured', 'не знает, где лежит код проекта', 'Обновите раннер'],
+      ['repository-changed', 'не принимал этот репозиторий', 'выполните команду на компьютере раннера'],
+      ['repository-owner-changed', 'не принимал этот репозиторий', 'проверьте, кто менял проект'],
+      [
+        'repository-no-access',
+        'не может прочитать репозиторий',
+        'дайте пользователю раннера доступ на чтение',
+      ],
+      ['project-not-allowed', 'этот проект не разрешён', 'Разрешите проект'],
+      ['credential-missing', 'не смог войти в Claude', 'Проверьте вход в Claude'],
+      ['git-too-old', 'не подходит версия', 'Обновите их'],
+      ['plugin-missing', 'нет плагина команды', '/adopt для существующего кода'],
+      ['plugin-too-old', 'плагин команды в проекте устарел', 'Выполните команду в папке проекта'],
+      ['git-config-refused', 'код «git-config-refused»', 'проверьте раннер'],
+    ])(
+      '%s: says what is wrong and what to do, and starts the message again once fixed',
+      (failure, wrong, remedy) => {
+        const line = refused(failure);
+        expect(text(line)).toContain(wrong);
+        expect(text(line)).toContain(remedy);
+        expect(text(line)).toContain('Ваше сообщение сохранено.');
+        expect(line.querySelector('[data-testid="chat-wake-retry"]')).toBeNull();
+        const again = line.querySelector<HTMLButtonElement>('[data-testid="chat-refusal-retry"]');
+        expect(again?.textContent?.trim()).toBe('Исправлено, повторить');
+        again?.click();
+        expect(host.retried).toBe(1);
+      },
+    );
+
+    it('offers no new start to a member, nor while all work is stopped (#1559)', () => {
+      const again = '[data-testid="chat-refusal-retry"]';
+      expect(refused('repository-changed', false).querySelector(again)).toBeNull();
+      TestBed.resetTestingModule();
+      const stopped = render(
+        { wake: 'failed', failure: 'repository-changed', accountStopped: true },
+        'none',
+        true,
+      );
+      expect(text(stopped)).toContain('Ваше сообщение сохранено.');
+      expect(stopped.querySelector(again)).toBeNull();
+    });
+
+    it.each(['mac', 'linux'] as const)(
+      'shows only the command of the computer that refused: %s',
+      (refusedOn) => {
+        const line = render({ wake: 'failed', failure: 'repository-changed', refusedOn }, 'none', true);
+        const codes = [...line.querySelectorAll('[data-testid="copy-code-text"]')].map(
+          (code) => code.textContent,
+        );
+        expect(codes).toHaveLength(1);
+        expect(codes[0]?.includes('podman')).toBe(refusedOn === 'linux');
+      },
+    );
+
+    it('gives the owner the command that updates an old plugin, and a member none', () => {
+      const code = '[data-testid="copy-code-text"]';
+      expect(refused('plugin-too-old').querySelector(code)?.textContent).toBe(
+        'python3 .claude/product-team/scripts/vendor self-update',
+      );
+      TestBed.resetTestingModule();
+      expect(refused('plugin-too-old', false).querySelector(code)).toBeNull();
+    });
+
+    it('gives the owner the exact command for a refused repository, and a member none', () => {
+      const codes = (line: HTMLElement) =>
+        [...line.querySelectorAll('[data-testid="copy-code-text"]')].map((code) => code.textContent);
+      const commands = codes(refused('repository-changed'));
+      expect(commands).toHaveLength(2);
+      for (const command of commands) {
+        expect(command).toMatch(/^sudo .* repository accept storify acme\/storify$/);
+      }
+    });
+
+    it('gives a member the words alone', () => {
+      const line = refused('repository-changed', false);
+      expect(line.querySelector('tc-accept-repository, a')).toBeNull();
+    });
+
+    it('keeps Retry for a failure a second try may fix', () => {
+      const line = refused('runner-error');
+      expect(line.querySelector('[data-testid="chat-wake-retry"]')).not.toBeNull();
+    });
   });
 });
