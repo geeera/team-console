@@ -162,7 +162,8 @@ export const ORCHESTRATE_LAUNCH: ListedKindLaunch = {
   subagents: false,
   commands: ORCHESTRATE_COMMANDS,
   runsPluginCopy: true,
-  minPlugin: '0.18.0',
+  // The first plugin whose step reads pull requests and their gate from the console.
+  minPlugin: '0.19.0',
 };
 
 /** One row per kind this build can launch: a kind added to the contract does not compile until it has one. */
