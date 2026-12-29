@@ -66,6 +66,8 @@ export interface LaunchArgvInput {
   readonly tools?: readonly string[] | undefined;
   /** Clone-relative globs the write tools may change, as `Edit(<glob>)` (#1567); needs a write tool in `tools`. */
   readonly edits?: readonly string[] | undefined;
+  /** Clone-relative globs closed to the write tools (#1567): a deny rule, which wins over every `edits` glob. */
+  readonly closedToEdits?: readonly string[] | undefined;
   /**
    * The job's temp folder, links resolved, for a kind that opens attached files (#1567): Read may then open what is in
    * its `tc-files`, and nothing else outside the clone.
@@ -87,6 +89,7 @@ export function claudeLaunchArgv({
   allowedCommands,
   tools,
   edits,
+  closedToEdits,
   jobFilesIn,
   resume,
 }: LaunchArgvInput): string[] {
@@ -103,17 +106,18 @@ export function claudeLaunchArgv({
   if (allowedCommands?.every(({ command }) => COMMAND.test(command)) === false) {
     throw new RangeError('allowedCommands must be plain words');
   }
-  if (allowedCommands === undefined && (tools ?? edits ?? jobFilesIn) !== undefined) {
+  if (allowedCommands === undefined && (tools ?? edits ?? closedToEdits ?? jobFilesIn) !== undefined) {
     throw new RangeError('tools, edits and attached files confine a session that names its commands');
   }
   const toolSet =
     allowedCommands === undefined
       ? null
-      : confinedToolSetOf(tools ?? CONFINED_TOOLS, edits ?? [], disallowedTools);
+      : confinedToolSetOf(tools ?? CONFINED_TOOLS, edits ?? [], disallowedTools, closedToEdits);
   if (jobFilesIn !== undefined && !(tools ?? CONFINED_TOOLS).includes('Read')) {
     throw new RangeError('attached files are opened with Read');
   }
   const readRules = jobFilesIn === undefined ? [] : [jobFilesRuleOf(jobFilesIn)];
+  const denied = [...disallowedTools, ...(toolSet?.closedRules ?? [])];
   return [
     '-p',
     prompt,
@@ -125,7 +129,7 @@ export function claudeLaunchArgv({
     model,
     ...(maxTurns === undefined ? [] : ['--max-turns', String(maxTurns)]),
     // The flag takes a list: it sits before another flag, so it can never swallow a later value.
-    ...(disallowedTools.length === 0 ? [] : ['--disallowedTools', ...disallowedTools]),
+    ...(denied.length === 0 ? [] : ['--disallowedTools', ...denied]),
     ...(allowedCommands === undefined || toolSet === null
       ? []
       : confinedArgv(toolSet, readRules, allowedCommands)),

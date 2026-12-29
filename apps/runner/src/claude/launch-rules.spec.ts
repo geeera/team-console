@@ -60,7 +60,16 @@ describe('confinedToolSetOf', () => {
     expect(confinedToolSetOf(['Bash', 'Read', 'Edit'], ['./docs/design/**'], [])).toEqual({
       tools: 'Bash,Read,Edit',
       editRules: ['Edit(./docs/design/**)'],
+      closedRules: [],
     });
+  });
+
+  it('renders each closed glob as a rule of its own, judged like an edit glob', () => {
+    expect(confinedToolSetOf(['Edit'], ['./**'], [], ['./.github/**']).closedRules).toEqual([
+      'Edit(./.github/**)',
+    ]);
+    expect(() => confinedToolSetOf(['Edit'], ['./**'], [], ['../x'])).toThrow(RangeError);
+    expect(() => confinedToolSetOf(['Read'], [], [], ['./.github/**'])).toThrow(RangeError);
   });
 
   it.each([['Edit'], ['Write'], ['MultiEdit'], ['NotebookEdit']])(

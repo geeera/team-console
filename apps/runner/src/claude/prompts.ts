@@ -28,6 +28,8 @@ export interface KindLaunch {
   readonly tools?: readonly string[];
   /** Clone-relative path globs the write tools may change, rendered as `Edit(<glob>)` (#1567). */
   readonly edits?: readonly string[];
+  /** Clone-relative path globs no write tool may change, whatever `edits` opens (#1567). */
+  readonly closedToEdits?: readonly string[];
   /** The kind opens the owner's attached files: Read reaches the job's own `tc-files` folder too (#1567). */
   readonly opensJobFiles?: boolean;
   /**
@@ -70,6 +72,70 @@ const CHAT_COMMANDS: readonly AllowedCommand[] = [
   { command: `${SCRIPTS}/backlog list`, anyArguments: true },
 ];
 
+/** What decides how a session, a hook, a package manager or CI behaves: a developer job proposes no change to these. */
+const TASK_CLOSED_TO_EDITS: readonly string[] = [
+  './**/.git/**',
+  './**/.gitmodules',
+  './**/.claude/**',
+  './**/CLAUDE.md',
+  './**/.mcp.json',
+  './**/.npmrc',
+  './**/.husky/**',
+  './**/.vscode/**',
+  './.github/**',
+  './.product-team/**',
+];
+
+/** The nx targets a developer job runs: the project's contract commands, by name. */
+const NX = 'npx --no-install nx';
+const TASK_NX_COMMANDS: readonly AllowedCommand[] = [
+  'run-many -t',
+  'affected -t',
+  'lint',
+  'typecheck',
+  'test',
+  'build',
+  'e2e',
+].map((target) => ({ command: `${NX} ${target}`, anyArguments: true }));
+
+/**
+ * What a developer job runs (#1567). The git rows end in `--` or name a new branch, so what follows is a path or a
+ * name, never an option. Reading a pull request, pushing and opening one are not here: they come with their own routes.
+ */
+const TASK_COMMANDS: readonly AllowedCommand[] = [
+  { command: `${SCRIPTS}/backlog job` },
+  { command: `${SCRIPTS}/backlog next` },
+  { command: `${SCRIPTS}/backlog marker` },
+  { command: `${SCRIPTS}/backlog show`, anyArguments: true },
+  { command: `${SCRIPTS}/backlog move`, anyArguments: true },
+  { command: `${SCRIPTS}/backlog comment`, anyArguments: true },
+  { command: `${SCRIPTS}/files list`, anyArguments: true },
+  { command: `${SCRIPTS}/files get`, anyArguments: true },
+  { command: `${SCRIPTS}/pr commit -m`, anyArguments: true },
+  { command: `${SCRIPTS}/pr link-pr`, anyArguments: true },
+  { command: 'git switch -c', anyArguments: true },
+  { command: 'git merge --no-edit --', anyArguments: true },
+  { command: 'git add --', anyArguments: true },
+  { command: 'git rm --', anyArguments: true },
+  { command: 'git mv --', anyArguments: true },
+  { command: 'npm ci' },
+  ...TASK_NX_COMMANDS,
+];
+
+/** The launch of a `task` job, checked by `task-launch.spec.ts`; the table below still refuses the kind. */
+export const TASK_LAUNCH: ListedKindLaunch = {
+  skill: 'task',
+  subagents: false,
+  commands: TASK_COMMANDS,
+  tools: ['Bash', 'Read', 'Glob', 'Grep', 'Write', 'Edit'],
+  edits: ['./**'],
+  closedToEdits: TASK_CLOSED_TO_EDITS,
+  opensJobFiles: true,
+  runsPluginCopy: true,
+  // The first plugin release whose skill spells the git commands this way.
+  minPlugin: '0.18.0',
+};
+
 /** One row per kind this build can launch: a kind added to the contract does not compile until it has one. */
 const KIND_LAUNCH: Readonly<Record<JobKind, KindLaunch>> = {
   'slot-pm': { skill: 'slot-pm', subagents: true, commands: 'not-supported' },
@@ -83,7 +149,7 @@ const KIND_LAUNCH: Readonly<Record<JobKind, KindLaunch>> = {
   import: { skill: 'import', subagents: true, commands: 'not-supported' },
   digest: { skill: 'digest', subagents: true, commands: 'not-supported' },
   orchestrate: { skill: 'orchestrate', subagents: false, commands: 'not-enabled' },
-  task: { skill: 'task', subagents: false, commands: 'not-enabled' },
+  task: { ...TASK_LAUNCH, commands: 'not-enabled' },
   'design-revision': { skill: 'design-revision', subagents: false, commands: 'not-enabled' },
 };
 
@@ -127,13 +193,14 @@ export interface LaunchPaths {
 
 /** The tool controls of a kind's launch, for `claudeLaunchArgv`. */
 export function toolControlsOf(
-  { subagents, commands, tools, edits, opensJobFiles, runsPluginCopy }: ListedKindLaunch,
+  { subagents, commands, tools, edits, closedToEdits, opensJobFiles, runsPluginCopy }: ListedKindLaunch,
   { pluginRoot, tempFolder }: LaunchPaths,
 ): {
   readonly disallowedTools: readonly string[];
   readonly allowedCommands: readonly AllowedCommand[];
   readonly tools?: readonly string[];
   readonly edits?: readonly string[];
+  readonly closedToEdits?: readonly string[];
   readonly jobFilesIn?: string;
 } {
   return {
@@ -145,6 +212,7 @@ export function toolControlsOf(
     ...(opensJobFiles === true ? { jobFilesIn: tempFolder } : {}),
     ...(tools === undefined ? {} : { tools }),
     ...(edits === undefined ? {} : { edits }),
+    ...(closedToEdits === undefined ? {} : { closedToEdits }),
   };
 }
 

@@ -58,6 +58,8 @@ export interface ConfinedToolSet {
   readonly tools: string;
   /** `Edit(<glob>)` rules, before the command rules in `--allowedTools`. */
   readonly editRules: readonly string[];
+  /** `Edit(<glob>)` rules for `--disallowedTools`: closed whatever `editRules` opens. */
+  readonly closedRules: readonly string[];
 }
 
 /**
@@ -68,6 +70,7 @@ export function confinedToolSetOf(
   tools: readonly string[],
   edits: readonly string[],
   disallowedTools: readonly string[],
+  closedToEdits: readonly string[] = [],
 ): ConfinedToolSet {
   if (tools.length === 0 || !tools.every((tool) => TOOL_NAME.test(tool))) {
     throw new RangeError('tools must be tool names');
@@ -78,15 +81,16 @@ export function confinedToolSetOf(
   if (tools.some((tool) => disallowedTools.includes(tool))) {
     throw new RangeError('tools must not name a disallowed tool');
   }
-  if (!edits.every(isCloneGlob)) {
+  if (![...edits, ...closedToEdits].every(isCloneGlob)) {
     throw new RangeError('edits must be ./-relative globs inside the clone');
   }
   const writes = tools.some((tool) => WRITE_TOOLS.includes(tool));
   if (writes && edits.length === 0) {
     throw new RangeError('a write tool needs at least one edit glob');
   }
-  if (!writes && edits.length > 0) {
+  if (!writes && edits.length + closedToEdits.length > 0) {
     throw new RangeError('an edit glob needs a write tool');
   }
-  return { tools: tools.join(','), editRules: edits.map((glob) => `Edit(${glob})`) };
+  const ruleOf = (glob: string): string => `Edit(${glob})`;
+  return { tools: tools.join(','), editRules: edits.map(ruleOf), closedRules: closedToEdits.map(ruleOf) };
 }

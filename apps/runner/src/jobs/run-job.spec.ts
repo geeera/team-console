@@ -648,12 +648,19 @@ describe('runJob for a console run’s step and child (#1039)', () => {
     expect(report).toEqual({ result: 'finished', reason: null, limit: null });
     const launch = backend.launches[0];
     const argv = launch?.argv ?? [];
-    expect(disallowedOf(argv)).toEqual(['Agent', 'Task', 'WebFetch', 'WebSearch']);
+    expect(disallowedOf(argv)).toEqual(expect.arrayContaining(['Agent', 'Task', 'WebFetch', 'WebSearch']));
     expect(argv[argv.indexOf('--model') + 1]).toBe('claude-opus-5-5');
     expect(launch?.env['TC_JOB_ID']).toBe(jobId);
+    // The one folder outside the clone Read may open is the job's own.
+    const readRules = argv.filter((arg) => arg.startsWith('Read('));
+    expect(readRules).toHaveLength(1);
+    expect(readRules[0]).toContain(`/${jobId}/`);
+    expect(readRules[0]).toMatch(/\/tc-files\/\*\*\)$/);
     expect(promptLinesOf(argv).slice(2)).toEqual([
       'Run the product-team skill `task` as the dev role for project team-console.',
-      'Its instructions are in .claude/skills/task/SKILL.md: read that file first and follow it. Run its commands exactly as it spells them.',
+      expect.stringMatching(
+        /^Its instructions are in \.claude\/skills\/task\/SKILL\.md: .* where it writes \.claude\/product-team\/scripts\/, write \/.+\/scripts\/ instead\./,
+      ),
       'Items: #1.',
     ]);
   }, 30_000);
@@ -673,7 +680,7 @@ describe('runJob for a console run’s step and child (#1039)', () => {
     const argv = backend.launches[0]?.argv ?? [];
     expect(argv[argv.indexOf('--model') + 1]).toBe(view.roles['dev-light'].model);
     expect(argv[argv.indexOf('--max-turns') + 1]).toBe(String(view.roles['dev-light'].max_turns));
-    expect(disallowedOf(argv)).toEqual(['Agent', 'Task', 'WebFetch', 'WebSearch']);
+    expect(disallowedOf(argv)).toEqual(expect.arrayContaining(['Agent', 'Task', 'WebFetch', 'WebSearch']));
   }, 30_000);
 
   it.each<[string, string, string[] | null]>([

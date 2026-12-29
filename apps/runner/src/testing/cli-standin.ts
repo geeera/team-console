@@ -15,14 +15,18 @@ import { dirname, isAbsolute, join } from 'node:path';
 
 /** One tool call of the scripted model. */
 export interface ToolCall {
-  readonly name: 'Bash' | 'Read' | 'Write' | 'Edit';
+  readonly name: 'Bash' | 'Read' | 'Write' | 'Edit' | 'Glob' | 'Grep';
   readonly input: Readonly<Record<string, string>>;
 }
 
 export interface ScriptedCall {
   readonly argv: readonly string[];
   readonly call: ToolCall;
+  /** A call the same session makes first: the CLI edits an existing file only after a Read of it. */
+  readonly after?: ToolCall;
   readonly scripts: readonly string[];
+  /** The job's temp folder, handed to the CLI as `TMPDIR` and `CLAUDE_CODE_TMPDIR`; absent leaves both unset. */
+  readonly tempFolder?: string;
   /**
    * An existing folder with the stub clone in `clone`, kept after the run, so a spec can put files beside the clone;
    * absent is a fresh one.
@@ -83,13 +87,11 @@ function textTurn(text: string): readonly Event[] {
   ];
 }
 
-function toolTurn({ name, input }: ToolCall): readonly Event[] {
+function toolTurn({ name, input }: ToolCall, id: string): readonly Event[] {
   return [
-    ['message_start', { message: MESSAGE }],
-    [
-      'content_block_start',
-      { index: 0, content_block: { type: 'tool_use', id: 'toolu_standin', name, input: {} } },
-    ],
+    // The CLI joins turns that share a message id, and their results with them.
+    ['message_start', { message: { ...MESSAGE, id: `msg_${id}` } }],
+    ['content_block_start', { index: 0, content_block: { type: 'tool_use', id, name, input: {} } }],
     [
       'content_block_delta',
       {
@@ -155,6 +157,26 @@ function textOf(content: unknown): string {
     : '';
 }
 
+/** How many tool results the conversation holds: which of the scripted calls comes next. */
+function resultsIn(body: unknown): number {
+  if (typeof body !== 'object' || body === null || !('messages' in body) || !Array.isArray(body.messages)) {
+    return 0;
+  }
+  return body.messages
+    .flatMap((message: unknown): unknown[] =>
+      typeof message === 'object' &&
+      message !== null &&
+      'content' in message &&
+      Array.isArray(message.content)
+        ? message.content
+        : [],
+    )
+    .filter(
+      (block) =>
+        typeof block === 'object' && block !== null && 'type' in block && block.type === 'tool_result',
+    ).length;
+}
+
 const hasTools = (body: unknown): boolean =>
   typeof body === 'object' &&
   body !== null &&
@@ -171,7 +193,15 @@ export async function runScriptedBash({ argv, script, scripts }: ScriptedBash): 
 }
 
 /** `runScriptedBash` for any tool: `ran` tells whether a stub script ran, `result` is what the tool answered. */
-export async function runScriptedCall({ argv, call, scripts, root }: ScriptedCall): Promise<BashOutcome> {
+export async function runScriptedCall({
+  argv,
+  call,
+  after,
+  scripts,
+  tempFolder,
+  root,
+}: ScriptedCall): Promise<BashOutcome> {
+  const calls = after === undefined ? [call] : [after, call];
   const dir = root ?? (await mkdtemp(join(tmpdir(), 'tcr-cli-')));
   const clone = join(dir, 'clone');
   const seen: { result: string | null } = { result: null };
@@ -187,8 +217,10 @@ export async function runScriptedCall({ argv, call, scripts, root }: ScriptedCal
       if (toolResult !== null) {
         seen.result = textOf(toolResult.content);
       }
-      // A side request without tools (a title, a summary) and the turn after the tool result both just end.
-      send(response, !hasTools(body) || toolResult !== null ? textTurn('done') : toolTurn(call));
+      // A side request without tools (a title, a summary) and the turn after the last tool result both just end.
+      const step = resultsIn(body);
+      const next = hasTools(body) ? calls[step] : undefined;
+      send(response, next === undefined ? textTurn('done') : toolTurn(next, `toolu_standin${String(step)}`));
     })().catch((error: unknown) => {
       response.writeHead(500);
       response.end(error instanceof Error ? error.name : 'error');
@@ -223,6 +255,7 @@ export async function runScriptedCall({ argv, call, scripts, root }: ScriptedCal
             DISABLE_AUTOUPDATER: '1',
             DISABLE_TELEMETRY: '1',
             CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+            ...(tempFolder === undefined ? {} : { TMPDIR: tempFolder, CLAUDE_CODE_TMPDIR: tempFolder }),
           },
           stdio: 'ignore',
         },
