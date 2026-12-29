@@ -1,7 +1,8 @@
 # ADR 0002: Visual direction — Paper Desk
 
 Status: accepted (2026-09-29, owner). Builds on [ADR 0001](0001-stack-and-architecture.md). Decision 1 superseded by
-[ADR 0012](0012-visual-direction-pult.md) (2026-12-03, «Пульт»); decision 2 stands.
+[ADR 0012](0012-visual-direction-pult.md) (2026-12-03, «Пульт»), which [ADR 0017](0017-visual-direction-razbor.md)
+superseded in turn (2026-12-25, «Разбор», one look); decision 2 stands.
 
 ## Context
 
