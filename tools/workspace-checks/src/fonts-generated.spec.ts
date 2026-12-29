@@ -31,8 +31,8 @@ describe('generated fonts', () => {
       cpSync(join(workspaceRoot, '.prettierrc'), join(root, '.prettierrc'));
 
       const css = join(root, baseCss);
-      appendFileSync(join(root, fontsDir, 'source-sans-3-latin-400-normal.woff2'), 'x');
-      writeFileSync(join(root, fontsDir, 'source-sans-3-latin-900-normal.woff2'), 'x');
+      appendFileSync(join(root, fontsDir, 'ibm-plex-sans-latin-400-normal.woff2'), 'x');
+      writeFileSync(join(root, fontsDir, 'ibm-plex-sans-latin-900-normal.woff2'), 'x');
       writeFileSync(css, `${startMarker}\n/* fonts:end */\n`);
     });
 
@@ -42,8 +42,8 @@ describe('generated fonts', () => {
       const run = generate('--check', '--root', root);
       expect(run.status).toBe(1);
       expect(run.stderr).toContain(`differs: ${baseCss}`);
-      expect(run.stderr).toContain(`differs: ${fontsDir}/source-sans-3-latin-400-normal.woff2`);
-      expect(run.stderr).toContain(`not generated: ${fontsDir}/source-sans-3-latin-900-normal.woff2`);
+      expect(run.stderr).toContain(`differs: ${fontsDir}/ibm-plex-sans-latin-400-normal.woff2`);
+      expect(run.stderr).toContain(`not generated: ${fontsDir}/ibm-plex-sans-latin-900-normal.woff2`);
       expect(generate('--check', '--root', root).status).toBe(1);
     });
 

@@ -179,7 +179,7 @@ test.describe('with two active projects', () => {
     const countdown = tileOf(page, 'team-console').getByTestId('countdown');
     await expect(countdown).toHaveText(ru('overview.countdown.few', { n: 3 }));
     await expect(countdown).not.toHaveClass(/ov__countdown--today/);
-    await expect(countdown).toHaveCSS('font-family', /Source Serif 4/);
+    await expect(countdown).toHaveCSS('font-family', /^"?IBM Plex Sans/);
     const fill = tileOf(page, 'team-console').locator('.tc-meter__fill');
     await expect(fill).toHaveClass(/tc-meter__fill--appear/);
     await expect(fill, 'the fill grows over a real duration').not.toHaveCSS('animation-duration', '0s');

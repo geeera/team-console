@@ -14,9 +14,8 @@
           "externalDependencies": [
             "vitest",
             "prettier",
-            "@fontsource/source-code-pro",
-            "@fontsource/source-sans-3",
-            "@fontsource/source-serif-4"
+            "@fontsource/ibm-plex-sans",
+            "@fontsource/source-code-pro"
           ]
         }
       ]

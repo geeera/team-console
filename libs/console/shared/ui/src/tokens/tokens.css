@@ -12,8 +12,8 @@
  * Both attributes are what the Storybook toolbar and a future user setting flip.
  */
 
-/* 1 · type — one OFL family with Cyrillic for the interface, IBM Plex Sans in 400 and 600 (700 for the few bold
- *     marks); titles are the same face, set tighter. Code keeps Source Code Pro. */
+/* 1 · type — one OFL family with Cyrillic for the interface, IBM Plex Sans in 400 and 600; titles are the same face,
+ *     set tighter. Code keeps Source Code Pro. */
 :root {
   --font-display: 'IBM Plex Sans', -apple-system, system-ui, 'Segoe UI', sans-serif;
   --font-body: 'IBM Plex Sans', -apple-system, system-ui, 'Segoe UI', sans-serif;
@@ -45,7 +45,8 @@
   --fw-regular: 400;
   --fw-medium: 500;
   --fw-semibold: 600;
-  --fw-bold: 700;
+  /* Plex ships at 400 and 600 only: a bold mark is 600, so the browser never paints a synthetic 700 */
+  --fw-bold: 600;
   --fw-display: 600;
 
   --ls-caps: 0.06em; /* small caps and uppercase kickers */

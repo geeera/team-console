@@ -49,7 +49,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expectAccessible(page, `All projects in «Пульт» (${colorScheme})`);
     });
 
-    test('Board: the team line is a monitor leading to «Команда»; ids in the mono face', async ({ page }) => {
+    test('Board: the team line is a monitor leading to «Команда»; ids in the text face', async ({ page }) => {
       await page.goto(`/p/${SLUG}/board?tab=runs`);
       await turnOnPult(page);
       const line = page.getByTestId('runs').getByTestId('run-board-line');
@@ -61,7 +61,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.goto(`/p/${SLUG}/board`);
       const number = page.locator('.sprint-item__number:visible').first();
       await expect(number).toBeVisible();
-      expect(await number.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/Source Code Pro/);
+      // ADR 0017: issue and PR numbers are the text face with tabular figures.
+      await expect(number).toHaveCSS('font-family', /^"?IBM Plex Sans/);
+      await expect(number).toHaveCSS('font-variant-numeric', 'tabular-nums');
       await expectAccessible(page, `Board in «Пульт» (${colorScheme})`);
     });
 
