@@ -136,6 +136,35 @@ export const TASK_LAUNCH: ListedKindLaunch = {
   minPlugin: '0.18.0',
 };
 
+/**
+ * What a step of a run does (#1567): it reads and moves items, starts developer jobs and asks for reviews, all through
+ * the console. It runs no code of the repository. Reading pull requests, their gate and follow-ups, and merging, are not
+ * here: each comes with its own route.
+ */
+const ORCHESTRATE_COMMANDS: readonly AllowedCommand[] = [
+  { command: `${SCRIPTS}/backlog job` },
+  { command: `${SCRIPTS}/backlog next` },
+  { command: `${SCRIPTS}/backlog marker` },
+  { command: `${SCRIPTS}/backlog children`, anyArguments: true },
+  { command: `${SCRIPTS}/backlog list`, anyArguments: true },
+  { command: `${SCRIPTS}/backlog show`, anyArguments: true },
+  { command: `${SCRIPTS}/backlog move`, anyArguments: true },
+  { command: `${SCRIPTS}/backlog label`, anyArguments: true },
+  { command: `${SCRIPTS}/backlog link`, anyArguments: true },
+  { command: `${SCRIPTS}/backlog create`, anyArguments: true },
+  { command: `${SCRIPTS}/backlog dispatch`, anyArguments: true },
+  { command: `${SCRIPTS}/pr request-reviews`, anyArguments: true },
+];
+
+/** The launch of an `orchestrate` job, checked by `orchestrate-launch.spec.ts`; the table below still refuses the kind. */
+export const ORCHESTRATE_LAUNCH: ListedKindLaunch = {
+  skill: 'orchestrate',
+  subagents: false,
+  commands: ORCHESTRATE_COMMANDS,
+  runsPluginCopy: true,
+  minPlugin: '0.18.0',
+};
+
 /** One row per kind this build can launch: a kind added to the contract does not compile until it has one. */
 const KIND_LAUNCH: Readonly<Record<JobKind, KindLaunch>> = {
   'slot-pm': { skill: 'slot-pm', subagents: true, commands: 'not-supported' },
@@ -148,7 +177,7 @@ const KIND_LAUNCH: Readonly<Record<JobKind, KindLaunch>> = {
   kickoff: { skill: 'kickoff', subagents: true, commands: 'not-supported' },
   import: { skill: 'import', subagents: true, commands: 'not-supported' },
   digest: { skill: 'digest', subagents: true, commands: 'not-supported' },
-  orchestrate: { skill: 'orchestrate', subagents: false, commands: 'not-enabled' },
+  orchestrate: { ...ORCHESTRATE_LAUNCH, commands: 'not-enabled' },
   task: { ...TASK_LAUNCH, commands: 'not-enabled' },
   'design-revision': { skill: 'design-revision', subagents: false, commands: 'not-enabled' },
 };
