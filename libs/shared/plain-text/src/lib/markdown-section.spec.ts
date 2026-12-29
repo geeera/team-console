@@ -1,4 +1,4 @@
-import { markdownSectionOf } from './markdown-section';
+import { markdownSectionOf, withoutMarkdownSection } from './markdown-section';
 import { MARKDOWN_MAX_LENGTH } from './plain-text';
 
 const HEADING = 'For the owner';
@@ -143,6 +143,55 @@ describe('markdownSectionOf', () => {
     for (const body of hostile) {
       markdownSectionOf(body, HEADING);
     }
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
+});
+
+describe('withoutMarkdownSection', () => {
+  const without = (lines: readonly string[]): string => withoutMarkdownSection(lines.join('\n'), HEADING);
+
+  it('takes out the heading and its text, and keeps the rest as written', () => {
+    expect(
+      without([
+        '## Summary',
+        'One',
+        '',
+        '## for the  OWNER ##',
+        'Secret',
+        '',
+        '### Next',
+        'Two <!-- seen -->',
+      ]),
+    ).toBe(['## Summary', 'One', '', '### Next', 'Two <!-- seen -->'].join('\n'));
+  });
+
+  it('takes out only the section markdownSectionOf reads, so a second one stays visible', () => {
+    const lines = ['## For the owner', 'A', '## For the owner', 'B', '# Keep'];
+    expect(markdownSectionOf(lines.join('\n'), HEADING)).toBe('A');
+    expect(without(lines)).toBe('## For the owner\nB\n# Keep');
+  });
+
+  it('keeps the setext heading that ends the section', () => {
+    expect(without(['## For the owner', 'Gone', '', 'Next part', '---', 'Kept'])).toBe(
+      'Next part\n---\nKept',
+    );
+  });
+
+  it('leaves a heading inside a fence or a comment alone', () => {
+    const lines = ['```', '## For the owner', '```', '<!--', '## For the owner', '-->', 'Text'];
+    expect(without(lines)).toBe(lines.join('\n'));
+  });
+
+  it('answers a text without the section as it is', () => {
+    expect(without(['## Summary', 'One'])).toBe('## Summary\nOne');
+    expect(without([])).toBe('');
+  });
+
+  it('stays linear on hostile input', () => {
+    const started = performance.now();
+    withoutMarkdownSection('## For the owner\n'.repeat(4_000), HEADING);
+    withoutMarkdownSection(`## For the owner\n${'a\n-\n'.repeat(16_000)}`, HEADING);
+    withoutMarkdownSection('a\n'.repeat(32_000), HEADING);
     expect(performance.now() - started).toBeLessThan(1_000);
   });
 });

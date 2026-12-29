@@ -754,6 +754,13 @@ pull request has another head or base (`review-target-moved`) and wakes the run:
 `PullRequestsRepo.upsert`; the hooks delivery, both provider syncs and the review request do. A run is refused a repeat (#1636):
 409 `review-repeated` naming the roles, nothing enqueued, once the role's verdict on this head and base is recorded or
 its changes requested holds on the head (`verdictGiven`, judged again inside the insert: `reviewsUnanswered`) or `REVIEW_TRIES_MAX` (3) of its reviews ended without one (`triesUsed`; a cancelled one is no try). The owner's request skips that rule: no parent, `requested_by` `owner`, no page sends it yet.
+Review input (#1567): `GET prs/:number/review-input` (`routes/pr-review-input.ts`, matrix: the review roles) answers a
+running `review` job, on its own pull request only (`runningReviewOf`, `gate/review-job.ts`, shared with `POST verdicts`),
+`ReviewInputDto`: title, body, checks, why SECURITY is needed (`securityReadsOf`, shared with the gate), linked keys and
+its own role's earlier verdicts. Read live, not cached; 20 reads per job and hour. It never answers another role's
+verdict, GitHub's comments or the *For the owner* section, and answers no text once the head or the base moved. Every
+other caller gets one and the same 403 `review-input-refused`.
+
 Linked items (#627, the merge gate; #628 item 1): `GET prs/:number/items` (`routes/pull-requests.ts`, matrix `READ`)
 answers `PullRequestItemsDto` — the items whose `pr-linked` events name that number (`ItemFilter.pullRequest` in
 `ItemsRepo.list`, over migration 0025's index), closed ones included, as `ItemSummaryDto`s with their labels, paged
