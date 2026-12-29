@@ -99,8 +99,8 @@ const TASK_NX_COMMANDS: readonly AllowedCommand[] = [
 ].map((target) => ({ command: `${NX} ${target}`, anyArguments: true }));
 
 /**
- * What a developer job runs (#1567). The git rows end in `--` or name a new branch, so what follows is a path or a
- * name, never an option. Reading a pull request, pushing and opening one are not here: they come with their own routes.
+ * What a developer job runs (#1567). The git rows that take a path or a ref end in `--`: what follows is a name, never
+ * an option. Reading a pull request, pushing and opening one are not here: they come with their own routes.
  */
 const TASK_COMMANDS: readonly AllowedCommand[] = [
   { command: `${SCRIPTS}/backlog job` },
