@@ -263,8 +263,8 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   row, and `jobScopeMiddleware` refuses it every write but `POST …/chat/replies` (403 `chat-kind`;
   `isRefusedToJobKind` in `auth/tracker-matrix.ts`, an allow-list, so a new write row stays closed to it). `orchestrate`
   and `task` have such lists too (#1567, 403 `job-kind`): what their skills' commands write; neither writes a team
-  `decision`, and a step finishes or closes an item only with a linked pull request merged in `pull_requests` (403
-  `transition-role`, reason `not-merged`). The runner
+  `decision`; a step changes the status and labels of an open item, and finishes or closes one only when its newest linked
+  pull request is merged in `pull_requests` (403 `transition-role`, reason `not-merged`). The runner
   launches it with `--permission-mode dontAsk` and Bash allowed for exactly the skill's own commands
   (`CHAT_COMMANDS` in `apps/runner/src/claude/prompts.ts`; a skill change that needs another command changes that list;
   the CLI judges each part of a pipe on its own, so text from a read-only command in the clone or a here-document under

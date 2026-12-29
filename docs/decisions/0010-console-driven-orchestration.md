@@ -346,11 +346,12 @@ for any other write; a write row added to the matrix later is refused until it i
 
 | Kind | Writes |
 | --- | --- |
-| `orchestrate` | an item's change, a link of an item, a comment, a review request, its children |
+| `orchestrate` | the status and labels of an open item, a link of an item, a comment, a review request, its children |
 | `task` | a change of the item it holds, a comment, a pull request link |
 
 - Neither writes a team `decision` (403 `comment-kind`); a `note` is what gives a status change its reason.
-- A step finishes or closes an item only when a pull request linked to it is `merged` in `pull_requests` (403
+- A step changes no text and no planning field, and reopens nothing (403 `transition-role`).
+- A step finishes or closes an item only when the newest pull request linked to it is `merged` in `pull_requests` (403
   `transition-role`, reason `not-merged`). An item without a linked pull request is the owner's to finish. The owner
   and jobs of other kinds finish items as before.
 

@@ -220,9 +220,26 @@ export function transitionRefusal(
   if (ownerOnly !== null) {
     return ownerOnly;
   }
-  return actor.kind === 'member'
-    ? memberRefusal(transition)
-    : roleRefusal(actor.role, holdsItem(actor, itemNumber), transition);
+  if (actor.kind === 'member') {
+    return memberRefusal(transition);
+  }
+  return (
+    (actor.jobKind === 'orchestrate' ? stepRefusal(transition) : null) ??
+    roleRefusal(actor.role, holdsItem(actor, itemNumber), transition)
+  );
+}
+
+/** A run's step changes the status and the labels of an open item (#1567), less than its `orchestrator` role may. */
+function stepRefusal({
+  before,
+  after,
+  changesText,
+  changesPlanning,
+}: ItemTransition): TransitionRefusal | null {
+  const reopens = (before?.closed ?? false) && !after.closed;
+  return changesText || changesPlanning || reopens
+    ? { type: 'transition-role', reason: 'role-cannot-edit' }
+    : null;
 }
 
 export type CommentKindRefusal = { readonly type: 'comment-kind'; readonly reason: CommentKind };

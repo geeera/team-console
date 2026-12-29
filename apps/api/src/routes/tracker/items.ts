@@ -168,10 +168,10 @@ async function unknownLabels(
     : invalid(c, 'item-invalid', field, 'A label is not one of the project labels; create it first');
 }
 
-/** Whether a pull request linked to the item is merged in the console's own records. */
-async function hasMergedPullRequest(db: D1Database, slug: string, itemNumber: number): Promise<boolean> {
+/** Whether the item's newest linked pull request is merged in the console's records; an older one says nothing of it. */
+async function isNewestPullRequestMerged(db: D1Database, slug: string, itemNumber: number): Promise<boolean> {
   const linked = await new ItemEventsRepo(db).linkedPullRequestsOf(slug, [itemNumber]);
-  return linked.some((pullRequest) => pullRequest.state === 'merged');
+  return linked.at(-1)?.state === 'merged';
 }
 
 /**
@@ -400,7 +400,7 @@ export function createTrackerItemRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<A
             }
             if (
               needsMergedPullRequest(policyActor, outcome.plan.transition) &&
-              !(await hasMergedPullRequest(c.env.DB, project.slug, item.number))
+              !(await isNewestPullRequestMerged(c.env.DB, project.slug, item.number))
             ) {
               return transitionProblem(c, { type: 'transition-role', reason: 'not-merged' });
             }

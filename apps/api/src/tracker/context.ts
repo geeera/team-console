@@ -103,7 +103,7 @@ export function transitionProblem(c: Context, refusal: TransitionRefusal): Respo
         : refusal.type === 'transition-owner-only'
           ? 'Only an owner decision makes this change'
           : refusal.reason === 'not-merged'
-            ? 'A step finishes an item only once a pull request linked to it is merged'
+            ? 'A step finishes an item only once the newest pull request linked to it is merged'
             : 'This role cannot make this change',
     extensions: { reason: refusal.reason },
   });
