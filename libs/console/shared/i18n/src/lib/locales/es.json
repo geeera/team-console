@@ -2260,6 +2260,11 @@
       "open": "Abrir trabajos"
     }
   },
+  "when": {
+    "today": "hoy, {{time}}",
+    "yesterday": "ayer, {{time}}",
+    "day": "{{day}}, {{time}}"
+  },
   "ui": {
     "close": "Cerrar",
     "back": "Atrás",
@@ -3567,7 +3572,7 @@
       "noEvents": "El runner aún no ha enviado eventos.",
       "eventsFailed": "No se pudieron actualizar los eventos; se muestran los últimos recibidos.",
       "checkActionsSetup": "Revisar la configuración de GitHub Actions",
-      "stopped": "Cancelado: trabajo detenido, {{day}}, {{time}}",
+      "stopped": "Cancelado: trabajo detenido, {{when}}",
       "costUnknown": "desconocido"
     },
     "view": {
@@ -3748,6 +3753,7 @@
     "title": "Ejecución del equipo",
     "openRun": "Abrir la ejecución",
     "boardLine": "En curso · paso {{n}} de {{max}}",
+    "boardLineStopped": "A la espera de reanudar · paso {{n}} de {{max}}",
     "state": {
       "starting": "La ejecución está comenzando: el primer paso está en cola.",
       "startingOffline": "El primer paso comenzará cuando el runner vuelva.",
@@ -6195,9 +6201,6 @@
       "stoppedAria": "Trabajo detenido: {{when}}. Abrir detalles"
     },
     "when": {
-      "today": "hoy, {{time}}",
-      "yesterday": "ayer, {{time}}",
-      "day": "{{day}}, {{time}}",
       "other": "{{day}}, {{time}}"
     },
     "confirm": {
