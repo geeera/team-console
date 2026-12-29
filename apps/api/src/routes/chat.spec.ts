@@ -152,7 +152,7 @@ describe('POST …/chat', () => {
   });
 
   it(`limits sends to ${String(CHAT_SENDS_PER_MINUTE)} a minute per project, with Retry-After`, async () => {
-    // A minute boundary between the seed and the send would start a fresh window, so the case reruns then (#959).
+    // A minute boundary between the seed and the send would start a fresh window (#959).
     const { slug, response } = await inOneRateWindow(async () => {
       const seeded = await seedGitHubProject();
       const window = String(Math.floor(Date.now() / 60_000) * 60);
