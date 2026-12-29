@@ -371,7 +371,7 @@ export async function runJob(
     const upstream = await projectRepositoryOf({
       home: deps.home,
       slug: job.projectSlug,
-      configured: deps.readRepositories === undefined ? config.repositories : await deps.readRepositories(),
+      readConfigured: deps.readRepositories ?? (async () => config.repositories),
       offered: deps.repository,
       lookup: deps.repositoryLookup ?? gitHubRepositoryLookup(),
       onAccepted: ({ id, fullName }, renamed) => {

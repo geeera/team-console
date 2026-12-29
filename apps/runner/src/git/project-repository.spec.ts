@@ -32,11 +32,17 @@ describe('projectRepositoryOf (#1612)', () => {
   });
   afterEach(() => rm(home, { recursive: true, force: true }));
 
-  const resolve = (offered: unknown, overrides: Partial<ProjectRepositoryInput> = {}) =>
+  const resolve = (
+    offered: unknown,
+    {
+      configured,
+      ...overrides
+    }: Partial<ProjectRepositoryInput> & { configured?: Readonly<Record<string, string>> | undefined } = {},
+  ) =>
     projectRepositoryOf({
       home,
       slug: 'product',
-      configured: undefined,
+      readConfigured: async () => configured,
       offered,
       lookup: async (id) => {
         asked.push(id);
@@ -54,6 +60,54 @@ describe('projectRepositoryOf (#1612)', () => {
     await expect(resolve(PRODUCT, { configured })).resolves.toBe('https://git.example/own.git');
     expect(asked).toEqual([]);
     await expect(pathExists(pinsPath())).resolves.toBe(false);
+  });
+
+  it('accepts one GitHub owner when the first jobs of two projects start together', async () => {
+    github[8] = { fullName: 'Other/tool', ownerId: 80 };
+    const [first, second] = await Promise.allSettled([
+      resolve(PRODUCT),
+      resolve({ id: 8, fullName: 'Other/tool' }, { slug: 'tool' }),
+    ]);
+    expect(first).toEqual({ status: 'fulfilled', value: URL_OF_PRODUCT });
+    expect(second).toEqual({ status: 'rejected', reason: refusal('repository-owner-changed') });
+    expect(accepted).toEqual([{ repository: PRODUCT, renamed: false }]);
+    expect(JSON.parse(await pins())).toEqual({
+      schema: 1,
+      owner: { id: 70, login: 'Acme' },
+      repositories: { product: PRODUCT },
+    });
+  });
+
+  it('keeps both entries when the first jobs of two projects of one owner start together', async () => {
+    const tool = { id: 8, fullName: 'Acme/tool' };
+    github[8] = { fullName: 'Acme/tool', ownerId: 70 };
+    await Promise.all([resolve(PRODUCT), resolve(tool, { slug: 'tool' })]);
+    expect(JSON.parse(await pins())).toMatchObject({ repositories: { product: PRODUCT, tool } });
+  });
+
+  it('takes what `repository accept` wrote while GitHub was asked, and remembers nothing', async () => {
+    let configured: Record<string, string> = {};
+    const resolved = resolve(PRODUCT, {
+      readConfigured: async () => configured,
+      lookup: async () => {
+        configured = { product: 'https://github.com/Acme/moved.git' };
+        return { fullName: 'Acme/product', ownerId: 70 };
+      },
+    });
+    await expect(resolved).resolves.toBe('https://github.com/Acme/moved.git');
+    await expect(pathExists(pinsPath())).resolves.toBe(false);
+  });
+
+  it('holds a first job to the owner `repository accept` vouched for while GitHub was asked', async () => {
+    let configured: Record<string, string> = {};
+    const resolved = resolve(PRODUCT, {
+      readConfigured: async () => configured,
+      lookup: async () => {
+        configured = { tool: 'https://github.com/Other/tool.git' };
+        return { fullName: 'Acme/product', ownerId: 70 };
+      },
+    });
+    await expect(resolved).rejects.toEqual(refusal('repository-owner-changed'));
   });
 
   it('builds the GitHub address of a repository the console names, and remembers it privately', async () => {
