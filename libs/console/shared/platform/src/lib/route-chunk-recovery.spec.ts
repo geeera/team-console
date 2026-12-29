@@ -7,6 +7,8 @@ import type { DeviceStorage } from './device-storage';
 import {
   CHUNK_RECOVERY_PLATFORM,
   CHUNK_RELOAD_MARK_KEY,
+  CHUNK_RELOADS_MAX,
+  FIRST_SCREEN_WAIT_MS,
   isChunkLoadError,
   RouteChunkRecovery,
   type ChunkRecoveryPlatform,
@@ -64,6 +66,9 @@ describe('isChunkLoadError', () => {
   });
 });
 
+/** The mark of a tab whose automatic reloads are used up. */
+const SPENT = String(CHUNK_RELOADS_MAX);
+
 describe('RouteChunkRecovery', () => {
   let storage: MemoryStorage;
   let load: ReturnType<typeof vi.fn<(url: string) => void>>;
@@ -107,32 +112,45 @@ describe('RouteChunkRecovery', () => {
     const { recovery } = await startAt('/overview');
 
     expect(load).toHaveBeenCalledExactlyOnceWith('/overview');
-    expect(storage.read(CHUNK_RELOAD_MARK_KEY)).toBe('/overview');
+    expect(storage.read(CHUNK_RELOAD_MARK_KEY)).toBe('1');
     expect(recovery.failed()).toBe(false);
   });
 
-  it('does not reload a second time when the reloaded page fails too, and shows the error state', async () => {
-    await startAt('/overview');
-    load.mockClear();
+  it('gives the reloaded page one last reload, then shows the error state instead of a loop', async () => {
+    const second = await startAt('/overview').then(() => startAt('/overview'));
 
-    const { recovery } = await startAt('/overview');
+    expect(load.mock.calls).toEqual([['/overview'], ['/overview']]);
+    expect(second.recovery.failed()).toBe(false);
 
-    expect(load).not.toHaveBeenCalled();
-    expect(recovery.failed()).toBe(true);
+    const third = await startAt('/overview');
+
+    expect(load).toHaveBeenCalledTimes(CHUNK_RELOADS_MAX);
+    expect(third.recovery.failed()).toBe(true);
     expect(console.error).toHaveBeenCalledWith(
-      '[chunks] a screen did not load after a reload; showing the error state',
+      '[chunks] a screen did not load after its reloads; showing the error state',
       '/overview',
     );
   });
 
-  it('reloads the failed screen from the error state on request, keeping the mark so it cannot loop', async () => {
+  it('takes the mark of an older build, a URL, for the one reload that build made', async () => {
     storage.write(CHUNK_RELOAD_MARK_KEY, '/overview');
+
+    await startAt('/overview');
+    expect(load).toHaveBeenCalledTimes(1);
+
+    const { recovery } = await startAt('/overview');
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(recovery.failed()).toBe(true);
+  });
+
+  it('reloads the failed screen from the error state on request, keeping the mark so it cannot loop', async () => {
+    storage.write(CHUNK_RELOAD_MARK_KEY, SPENT);
     const { recovery } = await startAt('/overview');
 
     recovery.reload();
 
     expect(load).toHaveBeenCalledExactlyOnceWith('/overview');
-    expect(storage.read(CHUNK_RELOAD_MARK_KEY)).toBe('/overview');
+    expect(storage.read(CHUNK_RELOAD_MARK_KEY)).toBe(SPENT);
   });
 
   it('clears the mark and the error state once a screen opens, so a later failure reloads again', async () => {
@@ -178,6 +196,62 @@ describe('RouteChunkRecovery', () => {
     expect(storage.read(CHUNK_RELOAD_MARK_KEY)).toBeNull();
   });
 
+  describe('what waits for the first screen (#1316)', () => {
+    /** Whether the background may load by now. */
+    async function isSettled(recovery: RouteChunkRecovery): Promise<boolean> {
+      const settled = vi.fn();
+      void recovery.firstScreenSettled().then(settled);
+      await Promise.resolve();
+      await Promise.resolve();
+      return settled.mock.calls.length > 0;
+    }
+
+    it('goes on once a screen has opened, also when asked after that', async () => {
+      const { recovery } = await startAt('/settings');
+
+      expect(await isSettled(recovery)).toBe(true);
+    });
+
+    it('waits while the page is about to reload, and for a first screen still on its way', async () => {
+      const { recovery } = await startAt('/overview');
+      expect(await isSettled(recovery)).toBe(false);
+
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [provideRouter([{ path: 'settings', component: Screen }])],
+      });
+      const early = TestBed.inject(RouteChunkRecovery);
+      expect(await isSettled(early)).toBe(false);
+      await TestBed.inject(Router).navigateByUrl('/settings');
+      expect(await isSettled(early)).toBe(true);
+    });
+
+    it('waits no longer than its limit for a screen that does not come', async () => {
+      vi.useFakeTimers();
+      try {
+        TestBed.configureTestingModule({ providers: [provideRouter([])] });
+        const recovery = TestBed.inject(RouteChunkRecovery);
+        void recovery.firstScreenSettled();
+
+        vi.advanceTimersByTime(FIRST_SCREEN_WAIT_MS - 1);
+        expect(recovery.isFirstScreenSettled()).toBe(false);
+        vi.advanceTimersByTime(1);
+        expect(recovery.isFirstScreenSettled()).toBe(true);
+        expect(await isSettled(recovery)).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('goes on behind the error state, and when the screen’s own code threw', async () => {
+      storage.write(CHUNK_RELOAD_MARK_KEY, SPENT);
+      expect(await isSettled((await startAt('/overview')).recovery)).toBe(true);
+
+      overview = () => Promise.reject(new TypeError('boom'));
+      expect(await isSettled((await startAt('/overview')).recovery)).toBe(true);
+    });
+  });
+
   describe('the address bar (#1525)', () => {
     const failedUrl = '/p/a/questions?x=1#2';
 
@@ -211,7 +285,7 @@ describe('RouteChunkRecovery', () => {
     }
 
     it('keeps the failed first screen’s path, query and fragment while the error state shows', async () => {
-      storage.write(CHUNK_RELOAD_MARK_KEY, failedUrl);
+      storage.write(CHUNK_RELOAD_MARK_KEY, SPENT);
 
       const { recovery, browser } = await openAt(failedUrl);
 
@@ -261,7 +335,7 @@ describe('RouteChunkRecovery', () => {
       recovery.lazyChunkFailed(controlChunkFailure());
 
       expect(load).toHaveBeenCalledExactlyOnceWith('/settings');
-      expect(storage.read(CHUNK_RELOAD_MARK_KEY)).toBe('/settings');
+      expect(storage.read(CHUNK_RELOAD_MARK_KEY)).toBe('1');
       expect(recovery.failed()).toBe(false);
     });
 

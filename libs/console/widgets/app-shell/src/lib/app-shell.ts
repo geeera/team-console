@@ -224,6 +224,9 @@ export class AppShell {
   /** What the phone top bar says: the project, the cross-project screen, or the app. */
   protected readonly titleKey = computed(() => areaTitleKeyOf(this.area()) ?? 'app.name');
 
+  /** The shell's own lazy parts share files with the screens, so they load after the first one (#1316). */
+  protected readonly isFirstScreenSettled = this.chunks.isFirstScreenSettled;
+
   constructor() {
     const destroyRef = inject(DestroyRef);
     // Cross-project routes have no guard that awaits the list; the sidebar needs it either way.
@@ -317,6 +320,8 @@ export class AppShell {
       }
       isLoading = true;
       try {
+        // A background file the browser drops would otherwise take the first screen down with it (#1316).
+        await this.chunks.firstScreenSettled();
         const start = await load();
         if (isDestroyed) {
           return;

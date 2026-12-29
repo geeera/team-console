@@ -10,6 +10,7 @@ import {
 import { Meta } from '@angular/platform-browser';
 import { DeploymentStore } from '@console/entities/app-info';
 import { AccessSession } from '@console/shared/api';
+import { RouteChunkRecovery } from '@console/shared/platform';
 import { PersistedStateStore } from '@console/shared/persisted-state';
 import { OpenSheets } from '@console/shared/ui';
 import { AppShell, syncDocumentTitle } from '@console/widgets/app-shell';
@@ -31,7 +32,7 @@ import { UpdatedNote } from './updated-note';
     } @else {
       <tc-app-shell />
     }
-    @defer (on idle) {
+    @defer (when isFirstScreenSettled()) {
       <tc-update-banner />
       <tc-updated-note />
     }
@@ -47,6 +48,7 @@ import { UpdatedNote } from './updated-note';
 export class App {
   protected readonly session = inject(AccessSession);
   protected readonly routeAnnouncement: Signal<string>;
+  protected readonly isFirstScreenSettled = inject(RouteChunkRecovery).isFirstScreenSettled;
 
   constructor() {
     const deployment = inject(DeploymentStore);
