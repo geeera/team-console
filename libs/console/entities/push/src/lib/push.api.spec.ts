@@ -6,6 +6,7 @@ import {
   isPushConfigDto,
   isPushSendResultDto,
   PUSH_CONFIG_URL,
+  PUSH_RELEASE_URL,
   PUSH_SUBSCRIPTIONS_URL,
   PUSH_TEST_URL,
   PushApi,
@@ -90,6 +91,17 @@ describe('PushApi', () => {
     expect(del.request.body).toEqual({ endpoint: subscription.endpoint });
     del.flush('', { status: 204, statusText: 'No Content' });
     await removing;
+  });
+
+  it('releases a subscription by its endpoint and keys, in a request that outlives the page', async () => {
+    const keys = { p256dh: 'a', auth: 'b' };
+    const releasing = api.release({ endpoint: 'https://fcm.googleapis.com/x', expirationTime: null, keys });
+    const post = http.expectOne(PUSH_RELEASE_URL);
+    expect(post.request.method).toBe('POST');
+    expect(post.request.body).toEqual({ endpoint: 'https://fcm.googleapis.com/x', keys });
+    expect(post.request.keepalive).toBe(true);
+    post.flush('', { status: 204, statusText: 'No Content' });
+    await releasing;
   });
 
   it('sends the test in the given language', async () => {

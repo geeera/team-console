@@ -1,7 +1,9 @@
 import { TestBed } from '@angular/core/testing';
+import { DeviceReader, PERSON_KEY_PREFIX, READER_KEY } from '@console/shared/platform';
 import {
   emptyPersistedState,
   parsePersistedState,
+  PERSISTED_STATE_NAME,
   TASK_DRAFTS_MAX,
   type PersistedStateV1,
 } from './persisted-state.model';
@@ -197,6 +199,7 @@ describe('PersistedStateStore', () => {
       write: () => {
         throw new DOMException('quota', 'QuotaExceededError');
       },
+      isOpen: () => true,
     };
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const { store } = setup(storage);
@@ -258,47 +261,6 @@ describe('PersistedStateStore', () => {
     expect(store.taskDraftOf('a', TASK_DRAFTS_MAX + 2)?.comment).toBe(`c${String(TASK_DRAFTS_MAX + 2)}`);
   });
 
-  describe('skin (#1179)', () => {
-    it('is «Пульт» until the owner chooses (#1253)', () => {
-      expect(setup().store.skin()).toBe('pult');
-    });
-
-    it('keeps a stored classic look', () => {
-      const stored = memoryPersistedStateStorage(
-        JSON.stringify({ ...emptyPersistedState(), skin: 'classic' }),
-      );
-      expect(setup(stored).store.skin()).toBe('classic');
-    });
-
-    it('writes a choice at once, so the pre-paint script sees it on the next load', () => {
-      const { store, storage } = setup();
-      store.setSkin('classic');
-      expect(store.skin()).toBe('classic');
-      expect(parsePersistedState(storage.read()).skin).toBe('classic');
-    });
-
-    it('stores a choice of the default too, so a later default never overrides it', () => {
-      const { store, storage } = setup();
-      store.setSkin('pult');
-      expect(parsePersistedState(storage.read()).skin).toBe('pult');
-    });
-
-    it('restores the stored choice and does not write when nothing changed', () => {
-      const stored = memoryPersistedStateStorage(JSON.stringify({ ...emptyPersistedState(), skin: 'pult' }));
-      const write = vi.spyOn(stored, 'write');
-      const { store } = setup(stored);
-      expect(store.skin()).toBe('pult');
-      store.setSkin('pult');
-      expect(write).not.toHaveBeenCalled();
-    });
-
-    it('keeps the rest of the state when the skin changes', () => {
-      const { store, storage } = setup();
-      store.setActiveSlug('a');
-      store.setSkin('pult');
-      expect(parsePersistedState(storage.read())).toMatchObject({ activeSlug: 'a', skin: 'pult' });
-    });
-  });
   describe('team view (#1155)', () => {
     it('is the graph until the owner switches to the steps', () => {
       expect(setup().store.teamView()).toBe('graph');
@@ -337,32 +299,20 @@ describe('PersistedStateStore', () => {
     expect(parsePersistedState(storage.read()).showsStop).toBe(true);
   });
 
-  it('forgets what it kept about the reader, and nothing else (#1689)', () => {
-    const { store, storage } = setup();
-    store.setTeamView('steps');
-    store.setOwnsAccount(false);
-    store.setShowsStop(true);
-    store.forgetReader();
-    vi.runAllTimers();
-    const kept = parsePersistedState(storage.read());
-    expect(kept).not.toHaveProperty('ownsAccount');
-    expect(kept).not.toHaveProperty('showsStop');
-    expect(kept.teamView).toBe('steps');
-  });
-
   describe('two tabs of one browser (#1689)', () => {
     const inOtherTab = (storage: PersistedStateStorage, change: Partial<PersistedStateV1>): void =>
       storage.write(JSON.stringify({ ...parsePersistedState(storage.read()), ...change }));
 
     it('a late write leaves what the other tab chose since, also when the page is left before the write', () => {
       const { store, storage } = setup();
-      store.setSkin('classic');
+      store.setTeamView('steps');
+      store.flush();
       store.setOwnsAccount(true);
-      inOtherTab(storage, { skin: 'pult', teamView: 'steps' });
+      inOtherTab(storage, { teamView: 'graph', collapsed: true });
       window.dispatchEvent(new Event('pagehide'));
       expect(parsePersistedState(storage.read())).toMatchObject({
-        skin: 'pult',
-        teamView: 'steps',
+        teamView: 'graph',
+        collapsed: true,
         ownsAccount: true,
       });
     });
@@ -399,11 +349,74 @@ describe('PersistedStateStore', () => {
     vi.spyOn(storage, 'write').mockImplementationOnce(() => {
       throw new DOMException('full', 'QuotaExceededError');
     });
-    store.setSkin('classic');
+    store.setTeamView('steps');
+    store.flush();
     store.setChatDraft('a', 'kept, longer');
     expect(parsePersistedState(storage.read())).toMatchObject({
-      skin: 'classic',
+      teamView: 'steps',
       projects: { a: { chatDraft: 'kept, longer' } },
+    });
+  });
+
+  describe('whose state it is', () => {
+    const ANN = 'a'.repeat(32);
+    const BEN = 'b'.repeat(32);
+    const KEY = PERSON_KEY_PREFIX + PERSISTED_STATE_NAME;
+    const stored = () => parsePersistedState(localStorage.getItem(KEY));
+    const answer = (id: string): void => {
+      const reader = TestBed.inject(DeviceReader);
+      reader.seen(id, reader.askedAt());
+    };
+
+    beforeEach(() => {
+      localStorage.setItem(READER_KEY, ANN);
+      localStorage.setItem(
+        KEY,
+        JSON.stringify({
+          ...emptyPersistedState(),
+          pinned: ['a'],
+          projects: { a: { lastPath: 'chat', scroll: {}, chatDraft: 'typed before' } },
+        }),
+      );
+    });
+
+    afterEach(() => localStorage.clear());
+
+    it('holds it back after an expired session, then brings it all back to the same person, later changes on top', () => {
+      TestBed.inject(DeviceReader).unconfirm();
+      const store = TestBed.inject(PersistedStateStore);
+      expect(store.pinned()).toEqual([]);
+      expect(store.projectState('a')).toBeUndefined();
+      store.setTeamView('steps');
+      vi.runAllTimers();
+      expect(stored().teamView).toBeUndefined();
+
+      answer(ANN);
+      expect(store.pinned()).toEqual(['a']);
+      expect(store.projectState('a')?.chatDraft).toBe('typed before');
+      expect(store.teamView()).toBe('steps');
+      expect(stored()).toMatchObject({ pinned: ['a'], teamView: 'steps' });
+    });
+
+    it('never writes one person’s changes once another one signed in, also when the page is left', () => {
+      const store = TestBed.inject(PersistedStateStore);
+      store.setTeamView('steps');
+      const reader = TestBed.inject(DeviceReader);
+      answer(BEN);
+      reader.handOver({ from: ANN, to: BEN });
+      store.setChatDraft('a', 'late');
+      window.dispatchEvent(new Event('pagehide'));
+      vi.runAllTimers();
+      expect(localStorage.getItem(KEY)).toBeNull();
+    });
+
+    it('stores what a new device was told before its first answer once that answer names the reader', () => {
+      localStorage.clear();
+      const store = TestBed.inject(PersistedStateStore);
+      store.setChatDraft('a', 'first words');
+      expect(localStorage.getItem(KEY)).toBeNull();
+      answer(ANN);
+      expect(stored().projects['a']?.chatDraft).toBe('first words');
     });
   });
 });

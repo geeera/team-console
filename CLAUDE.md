@@ -555,7 +555,16 @@ navigation to the same URL with `?ngsw-bypass=1` (stripped again in `main.ts`), 
 owner out. Build time reaches the app through the build `define`
 `__TC_BUILT_AT__` (defaults to `local`); the version comes from `package.json`.
 
-Spaces shell (#23): `@console/shared/persisted-state` (`PersistedStateStore` over `localStorage` key `tc.state.v1`,
+On-device state is kept per person: `DeviceReader` (`@console/shared/platform`) keeps the state of the last reader only,
+under the key prefix `tc.person.` (`storageOf(name)`: use it for anything that belongs to a person; a key outside the
+prefix is the device's own). `readerInterceptor` hands it `X-Console-Reader` of each fresh 2xx `/api` answer. Only a
+different, present id is another person: `ReaderHandover` (`apps/console/src/app/reader-change.ts`) then ends the browser's
+push subscription (`EarlierPush`; while one may remain, `PushHold` keeps push off with one line in Settings and later
+starts retry), deletes the prefix and reloads once. After an expired session nothing stored is read until an answer names
+its reader. The id is a storage label: never branch on it for access, never log it. The look has its own device key
+(`SkinStore`, `tc.skin.v1`).
+
+Spaces shell (#23): `@console/shared/persisted-state` (`PersistedStateStore` over the person's `state.v1`,
 guarded by `isPersistedStateV1`, debounced writes, immediate for the chat draft, flushed on `visibilitychange`/`pagehide`;
 never sent to the Worker), `@console/entities/project` (`ProjectsStore` — `ready()` gates the `p/:slug` `canMatch`
 guard; `NeedsYouCounts` polls `GET /api/v1/needs-you` per minute while visible; `spaceUrlOf`/`spaceLocationOf`),
@@ -1121,7 +1130,8 @@ empty or malformed Access vars fail closed. `csrfMiddleware` then requires `Sec-
 `Origin`) and JSON bodies on writes (403 `csrf`, 415). Only `ENVIRONMENT=local` + `AUTH_MODE=local` together skip
 the JWT check (the api vitest config binds both so route specs run; `auth.middleware.spec.ts` uses
 `src/testing/access-kit.ts` to sign tokens and stub the JWKS). Log `identity.kind` only, never the email or token
-(nor a job stand-in's token or payload).
+(nor a job stand-in's token or payload). `readerIdMiddleware` runs after them and puts `X-Console-Reader` on `no-store` answers
+to a signed-in person; it grants nothing and is never read from a request.
 Account scope (#466, ADR 0008 decision 2, T-2): before the Access check, a live `__Host-tc_session` cookie
 (`auth/session.ts`: 43 base64url characters, SHA-256 looked up in `sessions`, unrevoked and unexpired; T-3 creates
 them) mints `{kind: 'user', door: 'session', userId, memberships}` with the memberships read from `account_members`

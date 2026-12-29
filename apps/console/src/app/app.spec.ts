@@ -8,6 +8,7 @@ import { NEEDS_YOU_URL, PROJECTS_URL, ProjectsStore } from '@console/entities/pr
 import { AccessSession, PAGE_LOCATION } from '@console/shared/api';
 import { provideAppConfig } from '@console/shared/config';
 import { provideConsoleI18n } from '@console/shared/i18n';
+import { DeviceReader, READER_KEY, READER_UNCONFIRMED_KEY } from '@console/shared/platform';
 import { Sheet } from '@console/shared/ui';
 import {
   emptyPersistedState,
@@ -18,6 +19,7 @@ import {
 import { ProjectDto, isReservedSlug } from '@shared/contracts';
 import { App } from './app';
 import { appRoutes } from './app.routes';
+import { READER_CHANGE_PLATFORM, ReaderHandover } from './reader-change';
 import { projectExists } from './shell.guards';
 
 const project = (slug: string, archivedAt: string | null = null): ProjectDto => ({
@@ -97,6 +99,10 @@ describe('App', () => {
         provideAppConfig({ name: 'Team Console', version: '0.0.0', builtAt: 'local' }),
         { provide: PERSISTED_STATE_STORAGE, useValue: memoryPersistedStateStorage(stored) },
         { provide: PAGE_LOCATION, useValue: pageLocation },
+        {
+          provide: READER_CHANGE_PLATFORM,
+          useValue: { reload: () => undefined, endEarlierPush: async () => true },
+        },
       ],
     }).compileComponents();
     await TestBed.inject(ApplicationInitStatus).donePromise;
@@ -116,6 +122,8 @@ describe('App', () => {
   }
 
   afterEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
     // The question lists (#16) and the sprint board (#18) read on their own; these routing tests do not look at them.
     http
       .match(NEEDS_YOU_URL)
@@ -278,13 +286,35 @@ describe('App', () => {
     expect(new URL(pageLocation.assigned[0] ?? '').searchParams.get('ngsw-bypass')).toBe('1');
   });
 
-  it('forgets the last reader’s layout once the session expires: the next sign-in may be another person’s (#1689)', async () => {
+  it('writes what was changed and asks who is next once the session expires: it may be another person (#1689)', async () => {
+    localStorage.setItem(READER_KEY, 'a'.repeat(32));
     await boot('/p/a/questions');
-    const persisted = TestBed.inject(PersistedStateStore);
-    persisted.setOwnsAccount(false);
+    const flushed = vi.spyOn(TestBed.inject(PersistedStateStore), 'flush');
+    const unconfirmed = vi.spyOn(TestBed.inject(DeviceReader), 'unconfirm');
     TestBed.inject(AccessSession).markExpired();
     await fixture.whenStable();
-    expect(persisted.ownsAccount()).toBeUndefined();
+    expect(localStorage.getItem(READER_UNCONFIRMED_KEY)).not.toBeNull();
+    expect(flushed.mock.invocationCallOrder[0]).toBeLessThan(unconfirmed.mock.invocationCallOrder[0] ?? 0);
+  });
+
+  it('draws no screen and no sheet once another person signed in, until the page has loaded again', async () => {
+    await boot('/p/a/questions');
+    const pending = TestBed.inject(Sheet).confirm({ title: 'Приостановить?', message: 'Точно?' });
+    await fixture.whenStable();
+    TestBed.inject(DeviceReader).change.set({ from: 'a'.repeat(32), to: 'b'.repeat(32) });
+    await fixture.whenStable();
+    expect(TestBed.inject(Sheet).hasOpen()).toBe(false);
+    await expect(pending).resolves.toBe(false);
+    expect(root().querySelector('tc-app-shell')).toBeNull();
+    expect(root().querySelector('[data-testid="reader-handover"]')?.textContent).toContain('Загрузка…');
+  });
+
+  it('offers the sign-in instead when the page may not load again by itself', async () => {
+    await boot('/p/a/questions');
+    TestBed.inject(DeviceReader).change.set({ from: 'a'.repeat(32), to: 'b'.repeat(32) });
+    TestBed.inject(ReaderHandover).isStopped.set(true);
+    await fixture.whenStable();
+    expect(root().querySelector('[data-testid="session-sign-in"]')).not.toBeNull();
   });
 
   it('closes every open sheet once the session expires and puts focus on the sign-in (#367)', async () => {

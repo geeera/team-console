@@ -28,8 +28,8 @@ const pageScroller = (page: Page) => page.locator('html');
 
 const TEAM_STATUS = '/api/v1/projects/team-console/team/status';
 
-/** The device-local UI state key (`PERSISTED_STATE_KEY` in `persisted-state.model.ts`). */
-const PERSISTED_STATE_KEY = 'tc.state.v1';
+/** The person's UI state on this device (`PERSISTED_STATE_NAME` in `persisted-state.model.ts`). */
+const PERSISTED_STATE_KEY = 'tc.person.state.v1';
 
 /** Writes a project's saved last section directly into storage, as an older app version would have. */
 async function setLastPath(page: Page, slug: string, lastPath: string): Promise<void> {

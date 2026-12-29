@@ -81,7 +81,9 @@ test('an empty thread offers suggestions right above the composer; a chip fills 
   await expectAccessible(page, 'Chat, a suggestion in the composer');
 
   // The text is the persisted chat draft: it is still there after a reload, and still unsent.
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('tc.state.v1') ?? '')).toContain(text);
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('tc.person.state.v1') ?? ''))
+    .toContain(text);
   await page.reload();
   await expect(page.getByTestId('chat-field')).toHaveValue(text);
   await expect(page.getByTestId('chat-empty')).toBeVisible();

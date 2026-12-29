@@ -459,7 +459,8 @@
       "title": "Mitteilungen funktionieren hier nicht",
       "old-ios": "Web-Mitteilungen benötigen iOS 16.4 oder neuer. Aktualisieren Sie unter Einstellungen → Allgemein → Softwareupdate.",
       "in-app": "Team Console ist in einer anderen App geöffnet. Öffnen Sie den Link in Safari und fügen Sie ihn dann zum Home-Bildschirm hinzu.",
-      "no-push": "Dieser Browser unterstützt keine Web-Mitteilungen. Öffnen Sie Team Console in Safari, Chrome oder Firefox."
+      "no-push": "Dieser Browser unterstützt keine Web-Mitteilungen. Öffnen Sie Team Console in Safari, Chrome oder Firefox.",
+      "held": "Der Browser hält noch ein früheres Mitteilungs-Abo, daher sind Mitteilungen auf diesem Gerät aus. Schließen Sie Team Console und öffnen Sie es erneut."
     },
     "error": {
       "title": "Mitteilungen konnten nicht eingeschaltet werden",
