@@ -25,6 +25,7 @@ import { NetworkStatus } from '@console/shared/api';
 import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { PersistedStateStore } from '@console/shared/persisted-state';
 import { Button, Chip, Icon, IconButton } from '@console/shared/ui';
+import { truncateText } from '@console/shared/utils';
 import {
   CHAT_BODY_MAX_CHARS,
   chatCommandOf,
@@ -35,6 +36,9 @@ import {
 } from '@shared/contracts';
 
 let nextId = 0;
+
+/** Enough of a refused message to know which one it was. */
+const FAILED_WORDS_MAX = 80;
 
 /** A send as it went out: a retry repeats exactly this text, card and files under the same key, so one row is stored. */
 interface PendingMessage {
@@ -119,9 +123,17 @@ export class SendMessage {
   );
   /** The last failure of this composer's send, worded by its key; a 422 also marks the field. */
   protected readonly failure = signal<ChatFailure | null>(null);
-  protected readonly failureKey = computed(() => {
+  /** The first words of an earlier message the failure is about, when it is not the one in the field. */
+  private readonly failedWords = signal<string | null>(null);
+  protected readonly failureLine = computed(() => {
     const failure = this.failure();
-    return failure === null ? null : chatFailureKeyOf(failure);
+    if (failure === null) {
+      return null;
+    }
+    const text = this.failedWords();
+    return failure.kind === 'files-refused' && text !== null
+      ? { key: 'chat.filesRefusedNamed', params: { text } }
+      : { key: chatFailureKeyOf(failure), params: {} };
   });
   protected readonly isInvalid = computed(
     () => this.failure()?.kind === 'invalid' || this.failure()?.kind === 'key-reused',
@@ -213,9 +225,7 @@ export class SendMessage {
           const refusal = this.store.takeRefusal(mine.key);
           if (refusal !== null) {
             // The Retry was refused, not stored: the text stays with the reason, and the chip of that card goes.
-            if (!this.files().tookRefusal(refusal.slug, idsOf(mine.files))) {
-              this.failure.set(refusal);
-            }
+            this.showRefusal(refusal, mine.files);
             if (mine.confirms !== undefined) {
               this.spendChip(mine.confirms);
               this.isAutoChipHeld.set(true);
@@ -325,12 +335,14 @@ export class SendMessage {
       this.isSendingOwn.set(false);
     }
     if (!result.ok) {
-      if (files.tookRefusal(result.failure.slug)) {
-        // Nothing was stored: the text stays and each file asks to be uploaded again.
+      if (result.failure.kind === 'files-refused') {
+        // Nothing was stored: the text stays, and each file still here asks to be uploaded again.
+        this.showRefusal(result.failure);
         this.pending = null;
         this.store.takeRefusal(pending.key);
         return;
       }
+      this.failedWords.set(null);
       this.failure.set(result.failure);
       if (attached.length > 0) {
         this.unanswered.set(pending.key, pending);
@@ -375,7 +387,7 @@ export class SendMessage {
    * takes its files out of the field, a refused one says so. Another project's rows left with the switch, unanswered.
    */
   private settleUnanswered(pendingKeys: ReadonlySet<string>): void {
-    for (const [key, { slug, files }] of this.unanswered) {
+    for (const [key, { slug, body, files }] of this.unanswered) {
       if (pendingKeys.has(key)) {
         continue;
       }
@@ -386,10 +398,21 @@ export class SendMessage {
       const refusal = this.store.takeRefusal(key);
       if (refusal === null) {
         this.files().releaseSent(idsOf(files));
-      } else if (!this.files().tookRefusal(refusal.slug, idsOf(files))) {
-        this.failure.set(refusal);
+      } else {
+        this.showRefusal(refusal, files, body);
       }
     }
+  }
+
+  /**
+   * A refused send: the files still here say so themselves, else the line under the field does. `carried` are the files
+   * of a send the thread repeated; `body` is its text when the field no longer holds it, since its row is gone too.
+   */
+  private showRefusal(refusal: ChatFailure, carried?: readonly AttachmentDto[], body = ''): void {
+    const isOnFiles = this.files().tookRefusal(refusal.slug, carried && idsOf(carried));
+    const words = body.trim().replace(/\s+/g, ' ');
+    this.failedWords.set(words === '' ? null : truncateText(words, FAILED_WORDS_MAX));
+    this.failure.set(isOnFiles ? null : refusal);
   }
 
   /** Empties the field of a stored message. Changed since, it keeps the owner's text and the files not sent yet. */

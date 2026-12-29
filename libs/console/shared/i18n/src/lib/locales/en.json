@@ -116,6 +116,8 @@
     },
     "sent": "Sent",
     "notSent": "Not sent. Retry",
+    "filesRefused": "Message not sent: its files were deleted or already sent",
+    "filesRefusedNamed": "Message “{{text}}” not sent: its files were deleted or already sent",
     "emptyTitle": "Nothing here yet",
     "emptyHint": "Tell the PM what you need: a task, a question or an idea. The reply appears here.",
     "emptyHintReadOnly": "The team's conversation with the PM appears here.",

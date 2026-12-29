@@ -116,6 +116,8 @@
     },
     "sent": "Enviada",
     "notSent": "Não enviada. Tentar de novo",
+    "filesRefused": "Mensagem não enviada: os arquivos dela foram excluídos ou já foram enviados",
+    "filesRefusedNamed": "Mensagem “{{text}}” não enviada: os arquivos dela foram excluídos ou já foram enviados",
     "emptyTitle": "Nada aqui ainda",
     "emptyHint": "Diga ao PM o que você precisa: uma tarefa, uma pergunta ou uma ideia. A resposta aparece aqui.",
     "emptyHintReadOnly": "A conversa da equipe com o PM aparece aqui.",

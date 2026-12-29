@@ -116,6 +116,8 @@
     },
     "sent": "Wysłano",
     "notSent": "Nie wysłano. Ponów",
+    "filesRefused": "Nie wysłano wiadomości: jej pliki usunięto albo już wysłano",
+    "filesRefusedNamed": "Nie wysłano wiadomości „{{text}}”: jej pliki usunięto albo już wysłano",
     "emptyTitle": "Na razie pusto",
     "emptyHint": "Można napisać do PM, czego potrzeba: zadanie, pytanie lub pomysł. Odpowiedź pojawi się tutaj.",
     "emptyHintReadOnly": "Rozmowa zespołu z PM pojawi się tutaj.",

@@ -116,6 +116,8 @@
     },
     "sent": "Gesendet",
     "notSent": "Nicht gesendet. Wiederholen",
+    "filesRefused": "Nachricht nicht gesendet: Die Dateien wurden gelöscht oder bereits gesendet",
+    "filesRefusedNamed": "Nachricht „{{text}}“ nicht gesendet: Die Dateien wurden gelöscht oder bereits gesendet",
     "emptyTitle": "Hier ist noch nichts",
     "emptyHint": "Sagen Sie dem PM, was Sie brauchen: eine Aufgabe, eine Frage oder eine Idee. Die Antwort erscheint hier.",
     "emptyHintReadOnly": "Der Austausch des Teams mit dem PM erscheint hier.",

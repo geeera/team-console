@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -651,21 +652,73 @@ describe('SendMessage', () => {
       kit.http.expectNone((request) => request.method === 'DELETE');
     });
 
-    it('says why a refused Retry was not sent when its file is no longer in the field', async () => {
+    const REFUSED = problem(409, 'attachment-not-linkable');
+    const sendError = (root: HTMLElement) =>
+      root.querySelector('[data-testid="chat-send-error"]')?.textContent?.trim();
+
+    it('names the refused earlier message when its file is no longer in the field', async () => {
       const kit = await dropThenAdd();
       kit.type('And this');
       kit.root.querySelector<HTMLElement>('[data-testid="attach-remove"]')?.click();
       await settle(kit);
       const retried = kit.store.retry(kit.key);
-      const refusal = problem(409, 'attachment-not-linkable');
-      kit.http.expectOne(URL).flush(refusal.body, refusal);
+      kit.http.expectOne(URL).flush(REFUSED.body, REFUSED);
       await retried;
       await settle(kit);
       expect(kit.rows()).toBe(1);
       expect(kit.has('attach-retry')).toBe(false);
-      expect(kit.root.querySelector('[data-testid="chat-send-error"]')?.textContent).toContain(
-        'Один из файлов удалён или уже отправлен',
+      expect(sendError(kit.root)).toBe(
+        'Сообщение «See this» не отправлено: его файлы удалены или уже отправлены',
       );
+    });
+
+    it('says why its own send was refused when an earlier one took the files meanwhile', async () => {
+      const kit = await withFiles();
+      const announced = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce');
+      await kit.pick();
+      await kit.finish();
+      kit.type('See this');
+      const first = kit.fixture.componentInstance.send();
+      const dropped = kit.http.expectOne(URL);
+      dropped.error(new ProgressEvent('error'), { status: 0 });
+      await first;
+      kit.type('And this');
+      const second = kit.fixture.componentInstance.send();
+      const own = kit.http.expectOne(URL);
+      const retried = kit.store.retry((dropped.request.body as { clientKey: string }).clientKey);
+      stored(kit.http.expectOne(URL), 'See this');
+      await retried;
+      await settle(kit);
+      own.flush(REFUSED.body, REFUSED);
+      await second;
+      await settle(kit);
+      expect(kit.field.value).toBe('And this');
+      expect(sendError(kit.root)).toBe('Сообщение не отправлено: его файлы удалены или уже отправлены');
+      expect(announced.mock.calls.flat()).not.toContain(
+        'Один из файлов не загрузился. Повторите загрузку или уберите его',
+      );
+      // The text goes again as a message of its own, without the files.
+      const third = kit.fixture.componentInstance.send();
+      const again = kit.http.expectOne(URL);
+      expect(again.request.body).toMatchObject({ body: 'And this' });
+      expect(again.request.body).not.toHaveProperty('attachments');
+      stored(again, 'And this');
+      await third;
+    });
+
+    it('drops the earlier error once a refused Retry marks the files themselves', async () => {
+      const kit = await dropThenAdd();
+      const second = kit.fixture.componentInstance.send();
+      kit.http.expectOne(URL).error(new ProgressEvent('error'), { status: 0 });
+      await second;
+      await settle(kit);
+      expect(kit.has('chat-send-error')).toBe(true);
+      const retried = kit.store.retry(kit.key);
+      kit.http.expectOne(URL).flush(REFUSED.body, REFUSED);
+      await retried;
+      await settle(kit);
+      expect(kit.has('attach-notice')).toBe(true);
+      expect(kit.has('chat-send-error')).toBe(false);
     });
 
     it.each(['attachment-not-found', 'attachment-not-linkable'])(

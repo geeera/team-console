@@ -155,15 +155,15 @@ export class AttachField {
   }
 
   /**
-   * A refused send: `true` when it was refused over the files, which then ask to be uploaded again. Anything else is the
-   * host's own failure to show. `carried` names the files of an earlier send whose repeat was refused: with none of them
-   * here any more, that refusal is the host's to show too.
+   * A refused send: `true` when it was refused over files still here, which then ask to be uploaded again. Anything else
+   * is the host's own failure to show, a refusal over files that have left the field meanwhile included. `carried` names
+   * the files of an earlier send whose repeat was refused.
    */
   tookRefusal(problemSlug: string | null | undefined, carried?: readonly string[]): boolean {
     if (problemSlug !== 'attachment-not-found' && problemSlug !== 'attachment-not-linkable') {
       return false;
     }
-    if (!this.uploads.refuseReady(carried) && carried !== undefined) {
+    if (!this.uploads.refuseReady(carried)) {
       return false;
     }
     this.showProblem();
