@@ -139,11 +139,19 @@ export class AppShell {
   /** «Лимиты» are the account owner's too (#1326): the same owner signal, at no extra request. */
   protected readonly showsLimits = this.showsNotices;
   /**
+   * Whether the owner's rows may still come. After a failed read only on a known owner's device: elsewhere the places
+   * would stay empty for as long as the server fails.
+   */
+  private readonly expectsOwnerRows = computed(() => {
+    const ownsAccount = this.state.ownsAccount();
+    return ownsAccount ?? (this.notices()?.store.failure() ?? null) === null;
+  });
+  /**
    * #1689: the place of the owner's rows is kept until their read has answered, so their arrival moves no link out
    * from under a press. Someone who turns out to own no account loses the empty places at once, or when the pointer
    * leaves the sidebar's rows if it is on one, and has none from the start on the next visit.
    */
-  protected readonly keepsOwnerPlaces = signal(this.state.ownsAccount() !== false);
+  protected readonly keepsOwnerPlaces = signal(this.expectsOwnerRows());
   /** The same for the stop row (#1559), where this device saw it last: while it is not offered, nothing is kept. */
   protected readonly keepsStopPlace = signal(this.state.showsStop());
   private readonly isPointerOnRow = signal(false);
@@ -251,9 +259,9 @@ export class AppShell {
     });
     // Only ever closes a place: one that opened by itself would move the rows it is there to hold.
     effect(() => {
-      const closesOwner = this.state.ownsAccount() === false;
+      const closesOwner = !this.expectsOwnerRows();
       const closesStop = !this.state.showsStop();
-      if (this.hasSidebar() && this.isPointerOnRow()) {
+      if (this.isPointerOnRow()) {
         return;
       }
       if (closesOwner) {
@@ -261,6 +269,13 @@ export class AppShell {
       }
       if (closesStop) {
         this.keepsStopPlace.set(false);
+      }
+    });
+    // A sidebar that goes away under the pointer sends no leave.
+    effect(() => {
+      if (!this.hasSidebar()) {
+        this.clearRowLeave();
+        this.isPointerOnRow.set(false);
       }
     });
     destroyRef.onDestroy(() => this.clearRowLeave());
@@ -440,7 +455,7 @@ export class AppShell {
   }
 
   private onNavigated(url: string): void {
-    this.keepsOwnerPlaces.set(this.state.ownsAccount() !== false);
+    this.keepsOwnerPlaces.set(this.expectsOwnerRows());
     this.keepsStopPlace.set(this.state.showsStop());
     const location = spaceLocationOf(url);
     let top = 0;

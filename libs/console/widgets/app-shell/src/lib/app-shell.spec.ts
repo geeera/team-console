@@ -24,7 +24,7 @@ import {
   PersistedStateStore,
 } from '@console/shared/persisted-state';
 import type { AccountMembershipListDto, AccountNoticeDto, AccountNoticeListDto } from '@shared/contracts';
-import { of } from 'rxjs';
+import { BehaviorSubject, map, of } from 'rxjs';
 import { AppShell, ROW_LEAVE_MS } from './app-shell';
 import { shellAreaOf } from './shell-location';
 
@@ -71,6 +71,8 @@ describe('AppShell', () => {
     readonly holdNotices?: boolean;
     /** What `GET /api/v1/accounts` answers the «Остановить всё» row (#1559); by default the caller owns nothing. */
     readonly accounts?: AccountMembershipListDto;
+    /** A window that changes its width under the shell, in place of `wide`'s fixed answer. */
+    readonly isNarrow?: BehaviorSubject<boolean>;
   }
 
   async function setup(
@@ -107,7 +109,11 @@ describe('AppShell', () => {
         { provide: PERSISTED_STATE_STORAGE, useValue: memoryPersistedStateStorage(stored) },
         {
           provide: BreakpointObserver,
-          useValue: { isMatched: () => !wide, observe: () => of({ matches: !wide, breakpoints: {} }) },
+          useValue: {
+            isMatched: () => !wide,
+            observe: () =>
+              (options.isNarrow ?? of(!wide)).pipe(map((matches) => ({ matches, breakpoints: {} }))),
+          },
         },
         ...(options.chunkPlatform === undefined
           ? []
@@ -677,12 +683,35 @@ describe('AppShell', () => {
       expect(places()).toBe(0);
     });
 
-    it('stay when the read failed: that says nothing about ownership', async () => {
+    it('close when the read failed and the device knows of no account, also after a navigation', async () => {
       await setup(true, undefined, 503);
+      await turn();
+      expect(places()).toBe(0);
       await router.navigateByUrl('/decisions');
       await fixture.whenStable();
-      expect(places()).toBe(2);
+      expect(places()).toBe(0);
+      // A failure says nothing about ownership: the next visit waits for the answer again.
       expect(state.ownsAccount()).toBeUndefined();
+    });
+
+    it('stay when the read failed on a known owner’s device: the rows come back to them', async () => {
+      await setup(true, JSON.stringify({ ...emptyPersistedState(), ownsAccount: true }), 503);
+      await turn();
+      expect(places()).toBe(2);
+    });
+
+    it('forget a pointer that was on a row when the sidebar went away', async () => {
+      const isNarrow = new BehaviorSubject(false);
+      const read = await setup(true, undefined, 403, { holdNotices: true, isNarrow });
+      pointAt(ROW);
+      isNarrow.next(true);
+      await turn();
+      isNarrow.next(false);
+      await turn();
+      expect(places()).toBe(2);
+      read.flush(null, { status: 403, statusText: 'Forbidden' });
+      await turn();
+      expect(places()).toBe(0);
     });
   });
 });
