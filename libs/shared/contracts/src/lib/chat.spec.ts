@@ -161,6 +161,16 @@ describe('isChatStatusDto', () => {
     },
   );
 
+  it('admits the refusing computer’s system or none, and nothing else (#1612)', () => {
+    for (const refusedOn of ['mac', 'linux', null]) {
+      expect(isChatStatusDto({ ...STATUS, refusedOn })).toBe(true);
+    }
+    expect(isChatStatusDto({ ...STATUS, refusedOn: 'windows' })).toBe(false);
+    expect(
+      isChatStatusDto({ ...STATUS, pauseCause: { kind: 'chat', failure: null, refusedOn: 'windows' } }),
+    ).toBe(false);
+  });
+
   it.each([7, true, {}])('refuses the failure %j: not a string', (failure) => {
     expect(isChatStatusDto({ ...STATUS, failure })).toBe(false);
   });

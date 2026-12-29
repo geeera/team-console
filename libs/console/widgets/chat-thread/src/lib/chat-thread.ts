@@ -27,6 +27,7 @@ import {
   type PendingSend,
 } from '@console/entities/chat';
 import { SendMessage } from '@console/features/send-message';
+import { TeamCommands } from '@console/features/team-commands';
 import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import {
   ActionChip,
@@ -154,6 +155,7 @@ export class ChatThread {
   /** The last known height of the composer and the tail, for `followGrowth`. */
   private readonly heights = new WeakMap<Element, number>();
   private readonly transloco = inject(TranslocoService);
+  private readonly commands = inject(TeamCommands);
   private readonly injector = inject(Injector);
 
   readonly slug = input.required<string>();
@@ -161,6 +163,8 @@ export class ChatThread {
   readonly name = input.required<string>();
   /** `false` for a member of the project's account: the thread is read-only for them. */
   readonly canWrite = input(true);
+  /** `owner/name` of the project's repository, for the command that accepts it on a runner's computer (#1612). */
+  readonly repo = input<string | null>(null);
   /** The runners' pause line for the owner (the board's #571 copy); `null` for a member or while unknown. */
   readonly pause = input<ChatPauseLine | null>(null);
   /** The project is on the console's tracker (`tracker = 'console'`), the only place the chat's command words run. */
@@ -276,6 +280,15 @@ export class ChatThread {
   private toldRefusal: object | null = null;
   private announced = 0;
   private newReplyWatch: IntersectionObserver | null = null;
+
+  /** «Возобновить» on the line of a team that stopped itself (#1612): the same confirmation as in «Действия». */
+  protected async resumeTeam(): Promise<void> {
+    const outcome = await this.commands.resume({ slug: this.slug(), name: this.name() });
+    if (outcome !== null) {
+      this.teamChanged.emit();
+      await this.store.refreshStatus();
+    }
+  }
 
   constructor() {
     effect((onCleanup) => {

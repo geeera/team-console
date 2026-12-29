@@ -39,6 +39,7 @@ import {
   stubGitHub,
   type StubGitHub,
 } from '../testing/github-kit';
+import { inOneRateWindow } from '../testing/runner-kit';
 import {
   seedAccountProject,
   seedMembership,
@@ -567,18 +568,20 @@ describe('refusals', () => {
   });
 
   it(`answers 429 rate-limited past ${String(READINESS_CHECKS_PER_WINDOW)} checks of a project, without calling GitHub`, async () => {
-    const fixture = await seedReadyProject();
-    for (let index = 0; index < READINESS_CHECKS_PER_WINDOW; index += 1) {
-      expect((await check(fixture)).status).toBe(200);
-    }
-    const before = fixture.stub.calls.length;
-    const limited = await check(fixture);
-    expect(limited.status).toBe(429);
-    expect(await slugOf(limited)).toBe('rate-limited');
-    expect(Number(limited.headers.get('Retry-After'))).toBeGreaterThan(0);
-    expect(fixture.stub.calls.length).toBe(before);
-    // Another project keeps its own budget.
-    expect((await check(await seedReadyProject())).status).toBe(200);
+    await inOneRateWindow(async () => {
+      const fixture = await seedReadyProject();
+      for (let index = 0; index < READINESS_CHECKS_PER_WINDOW; index += 1) {
+        expect((await check(fixture)).status).toBe(200);
+      }
+      const before = fixture.stub.calls.length;
+      const limited = await check(fixture);
+      expect(limited.status).toBe(429);
+      expect(await slugOf(limited)).toBe('rate-limited');
+      expect(Number(limited.headers.get('Retry-After'))).toBeGreaterThan(0);
+      expect(fixture.stub.calls.length).toBe(before);
+      // Another project keeps its own budget.
+      expect((await check(await seedReadyProject())).status).toBe(200);
+    });
   });
 });
 

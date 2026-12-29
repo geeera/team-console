@@ -1,6 +1,7 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { ApplicationInitStatus, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { ProjectsStore } from '@console/entities/project';
 import {
   RunnersApi,
   runnerCheckFixture,
@@ -11,7 +12,12 @@ import {
 import { NetworkStatus } from '@console/shared/api';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import { DIALOG_DATA, DialogRef, Sheet } from '@console/shared/ui';
-import { OWNER_ACCOUNT_ID, type RunnerDto } from '@shared/contracts';
+import {
+  acceptRepositoryCommandOf,
+  OWNER_ACCOUNT_ID,
+  type ProjectDto,
+  type RunnerDto,
+} from '@shared/contracts';
 import { of } from 'rxjs';
 import { ManageRunner } from './manage-runner';
 import { RunnerCheckDialog, type RunnerCheckData } from './runner-check-dialog';
@@ -47,12 +53,14 @@ describe('RunnerCheckDialog (#1062)', () => {
       value: runnerCheckFixture({ state: 'passed', claudeVersion: '2.1.4' }),
     }),
     extra = {},
+    projects = [],
   }: {
     runner?: RunnerDto;
     online?: boolean;
     startCheck?: () => RunnerResult<RunnerCheck>;
     readCheck?: () => RunnerResult<RunnerCheck>;
     extra?: Partial<RunnerCheckData>;
+    projects?: readonly Pick<ProjectDto, 'slug' | 'repo' | 'displayName'>[];
   } = {}) {
     const close = vi.fn();
     const api = {
@@ -63,6 +71,10 @@ describe('RunnerCheckDialog (#1062)', () => {
       providers: [
         provideConsoleI18n(),
         { provide: RunnersApi, useValue: api },
+        {
+          provide: ProjectsStore,
+          useValue: { bySlug: (slug: string) => projects.find((project) => project.slug === slug) },
+        },
         { provide: DialogRef, useValue: { close } },
         { provide: NetworkStatus, useValue: { online: signal(online) } },
         {
@@ -88,6 +100,24 @@ describe('RunnerCheckDialog (#1062)', () => {
 
   afterEach(() => {
     document.body.innerHTML = '';
+  });
+
+  it('shows the command that accepts a served project’s repository, for the runner’s own system (#1612)', async () => {
+    const { find } = await render({
+      runner: runnerFixture({
+        servedProjects: ['storify', 'not-listed-here'].map((slug) => ({
+          slug,
+          accessSource: 'subscription',
+          fit: true,
+        })),
+      }),
+      projects: [{ slug: 'storify', repo: 'acme/storify', displayName: 'Storify' }],
+    });
+    const section = find('runner-check-repositories');
+    const codes = [...(section?.querySelectorAll('[data-testid="copy-code-text"]') ?? [])];
+    expect(codes.map((code) => code.textContent)).toEqual([
+      acceptRepositoryCommandOf('mac', 'storify', 'acme/storify'),
+    ]);
   });
 
   it('starts the check as it opens, announces the start, and shows the pass for a Mac', async () => {

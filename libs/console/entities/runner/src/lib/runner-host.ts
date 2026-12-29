@@ -4,28 +4,16 @@ import {
   RELEASE_HOST,
   RELEASE_REPOSITORY,
   RUNNER_INSTALLED_LAUNCHER,
+  knownRunnerPlatformOf,
   type RunnerDto,
+  type RunnerPlatform,
 } from '@shared/contracts';
 
-/**
- * The machine a self-hosted runner works on, as the owner fixes it: a Mac (`user` backend, #634 PR 4) or Linux
- * (`container` backend, the one command of #634 PR 7). The commands and the copy of a fix differ between the two.
- */
-export type RunnerPlatform = 'mac' | 'linux';
+export type { RunnerPlatform };
 
-/**
- * An enrolled runner's platform (#1062): its backend first, since that is what the fixes target; a runner without
- * one of the two (`none`, a dev runner) by the OS it reported.
- */
+/** An enrolled runner's platform (#1062), so the fix and its copy fit the machine; Linux where nothing says. */
 export function runnerPlatformOf(runner: Pick<RunnerDto, 'isolation' | 'host'>): RunnerPlatform {
-  switch (runner.isolation) {
-    case 'user':
-      return 'mac';
-    case 'container':
-      return 'linux';
-    default:
-      return runner.host.os === 'darwin' ? 'mac' : 'linux';
-  }
+  return knownRunnerPlatformOf(runner.isolation, runner.host.os) ?? 'linux';
 }
 
 /** The runbook a customer can read (this repository is public), at the branch production ships from. */

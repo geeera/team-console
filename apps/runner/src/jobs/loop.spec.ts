@@ -19,7 +19,7 @@ import {
 } from '../testing/fake-console';
 import { SCENARIO, makeRunnerHome, recordingConsole, runnerConfigFor } from '../testing/job-fixture';
 import { specLaunchControls } from '../testing/launch-controls';
-import { runLoop } from './loop';
+import { runLoop, type LoopDeps } from './loop';
 
 /** #592 item 4: the loop's own log lines pass the redactor, as the job's do. */
 
@@ -77,26 +77,24 @@ describe('a computer connected and never edited', () => {
     await fixture.done();
   });
 
-  it('runs its first project, and one added later', async () => {
+  const claimOf = (id: string, slug: string, repository: unknown, projects: string[]) =>
+    json(200, {
+      job: { ...jobFixture({ items: [SCENARIO.ok] }), id, projectSlug: slug },
+      jobToken: sentinels.jobToken,
+      leaseSeconds: 300,
+      scope: { projectScope: 'all', allowedProjects: [], projects },
+      repository,
+    });
+
+  /** Answers the claims in turn, then stops the loop; returns what each job reported as its end. */
+  async function finishesOf(answers: Response[], deps: Partial<LoopDeps> = {}): Promise<unknown[]> {
     const operator = join(fixture.root, 'operator');
     await mkdir(operator);
-    // Sends both GitHub addresses to the fixture, so nothing leaves the machine.
+    // Sends the GitHub addresses to the fixture, so nothing leaves the machine.
     await writeFile(
       join(operator, '.gitconfig'),
       `[url "${fixture.repo}"]\n\tinsteadOf = https://github.com/acme/first.git\n\tinsteadOf = https://github.com/acme/later.git\n`,
     );
-    const claimOf = (id: string, slug: string, repository: unknown, projects: string[]) =>
-      json(200, {
-        job: { ...jobFixture({ items: [SCENARIO.ok] }), id, projectSlug: slug },
-        jobToken: sentinels.jobToken,
-        leaseSeconds: 300,
-        scope: { projectScope: 'all', allowedProjects: [], projects },
-        repository,
-      });
-    const answers = [
-      claimOf('01JD0000000000000000000001', 'first', { id: 7, fullName: 'acme/first' }, ['first']),
-      claimOf('01JD0000000000000000000002', 'later', { id: 8, fullName: 'acme/later' }, ['first', 'later']),
-    ];
     const shutdown = new AbortController();
     const fake = fakeConsole((request) => {
       if (request.url.endsWith('/api/v1/runner/jobs/claim')) {
@@ -136,11 +134,44 @@ describe('a computer connected and never edited', () => {
       sleep: async () => undefined,
       launchControls: specLaunchControls(fixture.root),
       repositoryLookup: async (id) => ({ fullName: id === 7 ? 'acme/first' : 'acme/later', ownerId: 70 }),
+      ...deps,
     });
+    return fake.requests
+      .filter((request) => request.url.endsWith('/finish'))
+      .map((request) => JSON.parse(request.body ?? '') as unknown);
+  }
 
-    const finishes = fake.requests.filter((request) => request.url.endsWith('/finish'));
-    expect(finishes.map((request) => JSON.parse(request.body ?? '') as unknown)).toEqual([
+  it('runs its first project, and one added later', async () => {
+    const finishes = await finishesOf([
+      claimOf('01JD0000000000000000000001', 'first', { id: 7, fullName: 'acme/first' }, ['first']),
+      claimOf('01JD0000000000000000000002', 'later', { id: 8, fullName: 'acme/later' }, ['first', 'later']),
+    ]);
+
+    expect(finishes).toEqual([
       expect.objectContaining({ result: 'finished' }),
+      expect.objectContaining({ result: 'finished' }),
+    ]);
+  });
+
+  it('runs a refused project once its address is accepted between two jobs, without a restart', async () => {
+    const repository = { id: 8, fullName: 'acme/later' };
+    const other = { other: 'https://github.com/someone/other.git' };
+    // `repository accept` rewrites config.json while the service runs: each job must see the file as it is then.
+    const readRepositories = vi
+      .fn<NonNullable<LoopDeps['readRepositories']>>()
+      .mockResolvedValueOnce(other)
+      .mockResolvedValueOnce({ ...other, later: 'https://github.com/acme/later.git' });
+
+    const finishes = await finishesOf(
+      [
+        claimOf('01JD0000000000000000000001', 'later', repository, ['later']),
+        claimOf('01JD0000000000000000000002', 'later', repository, ['later']),
+      ],
+      { readRepositories },
+    );
+
+    expect(finishes).toEqual([
+      expect.objectContaining({ result: 'failed', metrics: { reason: 'repository-owner-changed' } }),
       expect.objectContaining({ result: 'finished' }),
     ]);
   });

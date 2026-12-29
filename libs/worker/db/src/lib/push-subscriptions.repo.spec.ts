@@ -308,6 +308,19 @@ describe('PushSubscriptionsRepo per user (#793)', () => {
     });
   });
 
+  describe('removeHeld', () => {
+    it('removes the row for its exact keys, whoever owns it, and no other row', async () => {
+      await repo().upsert(device(1), T0, 10);
+      await repo().upsert(device(2), T0, 10);
+      const { endpoint, p256dh, auth } = device(1);
+
+      await expect(repo().removeHeld({ endpoint, p256dh, auth: device(2).auth })).resolves.toBe(false);
+      await expect(repo().removeHeld({ endpoint, p256dh: device(2).p256dh, auth })).resolves.toBe(false);
+      await expect(repo().removeHeld({ endpoint, p256dh, auth })).resolves.toBe(true);
+      await expect(endpointsOf(ALICE)).resolves.toEqual([device(2).endpoint]);
+    });
+  });
+
   describe('listOf and removeOf', () => {
     beforeEach(async () => {
       await repo().upsert(device(1), at(1), 10);

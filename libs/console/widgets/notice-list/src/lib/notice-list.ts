@@ -3,9 +3,10 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { RouterLink } from '@angular/router';
 import { NoticeCard, noticeGroupsOf, NoticesStore } from '@console/entities/notice';
 import { ProjectsStore } from '@console/entities/project';
+import { AcceptRepository } from '@console/entities/runner';
 import { TranslocoPipe, TranslocoPluralPipe } from '@console/shared/i18n';
-import { Banner, Button, CopyCode, Icon, StateBlock } from '@console/shared/ui';
-import { acceptRepositoryCommandOf, noticeProjectSlugsOf, type AccountNoticeDto } from '@shared/contracts';
+import { Banner, Button, Icon, StateBlock } from '@console/shared/ui';
+import { noticeProjectSlugsOf, type AccountNoticeDto, type ProjectDto } from '@shared/contracts';
 
 /** Where a notice sends the owner to check who serves the project (UX note "Secondary link"). */
 export const NOTICE_RUNNERS_URL = '/settings/runners';
@@ -21,9 +22,9 @@ export const NOTICE_STOP_URL = '/stop';
 @Component({
   selector: 'tc-notice-list',
   imports: [
+    AcceptRepository,
     Banner,
     Button,
-    CopyCode,
     Icon,
     NgTemplateOutlet,
     NoticeCard,
@@ -143,23 +144,8 @@ export const NOTICE_STOP_URL = '/stop';
 
     <ng-template #row let-notice>
       <tc-notice-card [notice]="notice" [projectNames]="projectNamesOf(notice)">
-        @if (acceptCommandsOf(notice); as commands) {
-          <dl tc-notice-commands class="notice-list__commands" data-testid="notice-accept-commands">
-            @for (command of commands; track command.os) {
-              <div>
-                <dt>{{ 'notices.repositoryRefused.command' | transloco: { os: command.os } }}</dt>
-                <dd>
-                  <tc-copy-code
-                    [code]="command.code"
-                    [ariaLabel]="'notices.repositoryRefused.copyAria' | transloco: { os: command.os }"
-                    [copyLabel]="'runners.enrol.copy' | transloco"
-                    [copiedLabel]="'runners.enrol.copied' | transloco"
-                    [failedNote]="'runners.enrol.copyFailed' | transloco"
-                  />
-                </dd>
-              </div>
-            }
-          </dl>
+        @if (refusedProjectOf(notice); as project) {
+          <tc-accept-repository tc-notice-commands [slug]="project.slug" [repo]="project.repo" />
         }
         <span tc-notice-actions class="notice-list__row-actions">
           @if (notice.kind === 'account.stop') {
@@ -234,22 +220,6 @@ export const NOTICE_STOP_URL = '/stop';
       gap: var(--space-2);
     }
 
-    .notice-list__commands {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-2);
-      margin: 0;
-    }
-
-    .notice-list__commands dt {
-      font-size: var(--fs-sm);
-      color: var(--text-2);
-    }
-
-    .notice-list__commands dd {
-      margin: 0;
-    }
-
     .notice-list__failure {
       margin: 0;
       color: var(--danger-text);
@@ -272,26 +242,12 @@ export class NoticeList {
     );
   }
 
-  /**
-   * What the computer's admin runs to accept the repository the project has now (#1612), per system since a notice names
-   * no runner; `null` for another kind and for a project this console does not list.
-   */
-  protected acceptCommandsOf(
-    notice: AccountNoticeDto,
-  ): readonly { readonly os: string; readonly code: string }[] | null {
+  /** The project whose repository a runner refused (#1612); `null` for another notice or one this console does not list. */
+  protected refusedProjectOf(notice: AccountNoticeDto): ProjectDto | null {
     const [slug] = noticeProjectSlugsOf(notice.payload);
-    const project = slug === undefined ? undefined : this.projects.bySlug(slug);
-    if (notice.kind !== 'runner.repository_refused' || project === undefined || project === null) {
-      return null;
-    }
-    const mac = acceptRepositoryCommandOf('mac', project.slug, project.repo);
-    const linux = acceptRepositoryCommandOf('linux', project.slug, project.repo);
-    return mac === null || linux === null
-      ? null
-      : [
-          { os: 'macOS', code: mac },
-          { os: 'Linux', code: linux },
-        ];
+    return notice.kind === 'runner.repository_refused' && slug !== undefined
+      ? (this.projects.bySlug(slug) ?? null)
+      : null;
   }
 
   protected retry(): void {
