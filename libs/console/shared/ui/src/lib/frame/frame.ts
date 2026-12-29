@@ -60,11 +60,13 @@ import { externalHrefOf, frameSrcOf, trustedFrameSrc } from './frame-src';
         rel="noopener noreferrer"
       >
         <span class="tc-frame__host">{{ host() }}</span>
+        <!-- #1649: the mark rides inside the label behind a word joiner (U+2060), so it wraps with the last word
+             and never lands alone on a line. -->
         <span class="tc-frame__open-label"
           >{{ 'ui.frame.open' | transloco
-          }}<span class="tc-sr-only"> {{ 'ui.frame.newTab' | transloco }}</span></span
-        >
-        <tc-icon name="external" size="sm" />
+          }}<span class="tc-sr-only"> {{ 'ui.frame.newTab' | transloco }}</span
+          >&#8288;<tc-icon name="external" size="sm"
+        /></span>
       </a>
     }
   `,
