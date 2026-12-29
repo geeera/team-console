@@ -1090,7 +1090,7 @@ step is expected to pass.
       runner then starts by itself and tries again.
    3. For a job's folder, remove all of it: nothing in it is kept, and its name is only the job's id. Unlock only what
       `_tcjob` owns, never with `-R`: the folder may hold a hard link to a system file, which would lose its own flags
-      and ACL.
+      and ACL. `/Users/_tcrunner` is the default home; put yours there if `TC_RUNNER_HOME` names another.
 
       ```bash
       sudo find -x /Users/_tcrunner/jobs/<job id> -user _tcjob -exec chflags -h nouchg,noschg {} +
@@ -1106,6 +1106,14 @@ step is expected to pass.
 
    4. For the sweep, `sudo -u _tcjob <prefix>/bin/job-exec sweep` names on stderr what it could not remove. Look at it
       with `ls -lab`, then use the same three commands on that one path, in single quotes.
+      A name with a quote, or one shown with `\` escapes, cannot be typed safely. Then run the first two commands on the
+      swept directory that holds it instead (they touch only what `_tcjob` owns), read the entry's inode number with
+      `ls -laib`, and delete it by that number:
+
+      ```bash
+      sudo find -x <the swept directory> -inum <number> -user _tcjob -exec rm -rfx {} +
+      ```
+
    5. Start the runner again.
 
 7. Start a background process as `_tcjob` (`sudo -u _tcjob sleep 999 &`) and wait for the next poll. The runner
