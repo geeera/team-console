@@ -25,7 +25,7 @@ import { NetworkStatus } from '@console/shared/api';
 import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { PersistedStateStore } from '@console/shared/persisted-state';
 import { Button, Chip, Icon, IconButton } from '@console/shared/ui';
-import { truncateText } from '@console/shared/utils';
+import { isolatedText, truncateText } from '@console/shared/utils';
 import {
   CHAT_BODY_MAX_CHARS,
   chatCommandOf,
@@ -411,7 +411,7 @@ export class SendMessage {
   private showRefusal(refusal: ChatFailure, carried?: readonly AttachmentDto[], body = ''): void {
     const isOnFiles = this.files().tookRefusal(refusal.slug, carried && idsOf(carried));
     const words = body.trim().replace(/\s+/g, ' ');
-    this.failedWords.set(words === '' ? null : truncateText(words, FAILED_WORDS_MAX));
+    this.failedWords.set(words === '' ? null : isolatedText(truncateText(words, FAILED_WORDS_MAX)));
     this.failure.set(isOnFiles ? null : refusal);
   }
 

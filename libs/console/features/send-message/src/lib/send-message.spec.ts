@@ -668,7 +668,7 @@ describe('SendMessage', () => {
       expect(kit.rows()).toBe(1);
       expect(kit.has('attach-retry')).toBe(false);
       expect(sendError(kit.root)).toBe(
-        'Сообщение «See this» не отправлено: его файлы удалены или уже отправлены',
+        'Сообщение «\u2068See this\u2069» не отправлено: его файлы удалены или уже отправлены',
       );
     });
 
@@ -705,6 +705,41 @@ describe('SendMessage', () => {
       stored(again, 'And this');
       await third;
     });
+
+    it.each(['stored', 'refused'])(
+      'leaves the next project’s files, text and errors alone when a send of the last one ends as %s',
+      async (outcome) => {
+        const kit = await dropThenAdd();
+        kit.type('And this');
+        const retried = kit.store.retry(kit.key);
+        const late = kit.http.expectOne(URL);
+
+        // The switch keeps the files in the field and uploads them again, now into the project it leads to.
+        const other = 'other-project';
+        kit.store.watch(other)();
+        kit.fixture.componentRef.setInput('slug', other);
+        kit.fixture.detectChanges();
+        kit.http.expectOne(`/api/v1/projects/${other}/attachments/limits`).flush(LIMITS_FIXTURE);
+        await settle(kit);
+        kit.type('For the other project');
+        expect(kit.rows()).toBe(2);
+        expect(kit.http.match(`/api/v1/projects/${other}/attachments`)).toHaveLength(2);
+
+        if (outcome === 'stored') {
+          stored(late, 'See this');
+        } else {
+          late.flush(REFUSED.body, REFUSED);
+        }
+        await retried;
+        await settle(kit);
+
+        expect(kit.rows()).toBe(2);
+        expect(kit.has('attach-retry')).toBe(false);
+        expect(kit.has('attach-notice')).toBe(false);
+        expect(kit.has('chat-send-error')).toBe(false);
+        expect(kit.drafts.projects()[other]?.chatDraft).toBe('For the other project');
+      },
+    );
 
     it('drops the earlier error once a refused Retry marks the files themselves', async () => {
       const kit = await dropThenAdd();

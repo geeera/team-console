@@ -9,3 +9,4 @@ export { pageOnOrigin, uncheckedUrl } from './lib/page-on-origin';
 export type { UncheckedUrl } from './lib/page-on-origin';
 export { safeGitHubUrl } from './lib/safe-github-url';
 export { truncateText } from './lib/truncate-text';
+export { isolatedText } from './lib/isolated-text';
