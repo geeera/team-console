@@ -5,6 +5,7 @@ import { OWNER_ACCOUNT_ID } from '@shared/contracts';
 
 export const VERDICT_ROW_HEAD = 'a'.repeat(40);
 const KEYED_AT = '2026-12-01T00:00:00.000Z';
+const JWK = JSON.stringify({ kty: 'OKP', crv: 'Ed25519', x: 'x'.repeat(43) });
 
 let counter = 0;
 export const ulid = (): string => {
@@ -19,22 +20,26 @@ export interface Signer {
   readonly keyId: number;
 }
 
+async function roleKey(runnerId: string, role: 'qa' | 'reviewer' | 'security'): Promise<number> {
+  const key = await env.DB.prepare(
+    `INSERT INTO role_keys (runner_id, role, public_key_jwk, thumbprint, created_at)
+     VALUES (?1, ?2, ?3, ?4, ?5) RETURNING id`,
+  )
+    .bind(runnerId, role, JWK, hex(43), KEYED_AT)
+    .first<{ id: number }>();
+  return key?.id ?? 0;
+}
+
+/** An enrolled runner with a reviewer key. */
 export async function signer(isolation = 'user'): Promise<Signer> {
   const runnerId = ulid();
-  const jwk = JSON.stringify({ kty: 'OKP', crv: 'Ed25519', x: 'x'.repeat(43) });
   await env.DB.prepare(
     `INSERT INTO runners (id, account_id, name, public_key_jwk, isolation, version, enrolled_at)
      VALUES (?1, ?2, 'r', ?3, ?4, '0.1.0', ?5)`,
   )
-    .bind(runnerId, OWNER_ACCOUNT_ID, jwk, isolation, KEYED_AT)
+    .bind(runnerId, OWNER_ACCOUNT_ID, JWK, isolation, KEYED_AT)
     .run();
-  const key = await env.DB.prepare(
-    `INSERT INTO role_keys (runner_id, role, public_key_jwk, thumbprint, created_at)
-     VALUES (?1, 'reviewer', ?2, ?3, ?4) RETURNING id`,
-  )
-    .bind(runnerId, jwk, hex(43), KEYED_AT)
-    .first<{ id: number }>();
-  return { runnerId, keyId: key?.id ?? 0 };
+  return { runnerId, keyId: await roleKey(runnerId, 'reviewer') };
 }
 
 export async function pullRequest(
@@ -68,6 +73,9 @@ export async function verdict(
   given: 'approved' | 'changes-requested' = 'approved',
   options: {
     readonly headSha?: string;
+    /** The reviewer unless told; another role gets its own key. */
+    readonly role?: 'qa' | 'security';
+    readonly parentJobId?: string;
     /** When the review was asked for; with its verdict unless told. */
     readonly askedAt?: string;
     /** The run's step, or the owner by hand (the default). */
@@ -75,10 +83,12 @@ export async function verdict(
   } = {},
 ): Promise<string> {
   const id = ulid();
+  const keyId = options.role === undefined ? by.keyId : await roleKey(by.runnerId, options.role);
   await env.DB.batch([
     env.DB.prepare(
-      `INSERT INTO jobs (id, account_id, project_slug, kind, role, requested_by, state, created_at, finished_at)
-       VALUES (?1, ?2, ?3, 'review', 'reviewer', ?5, 'finished', ?4, ?6)`,
+      `INSERT INTO jobs (id, account_id, project_slug, kind, role, requested_by, state, created_at, finished_at,
+         parent_job_id)
+       VALUES (?1, ?2, ?3, 'review', ?7, ?5, 'finished', ?4, ?6, ?8)`,
     ).bind(
       id,
       OWNER_ACCOUNT_ID,
@@ -86,11 +96,13 @@ export async function verdict(
       options.askedAt ?? createdAt,
       options.askedBy === 'run' ? 'job:step' : 'owner',
       createdAt,
+      options.role ?? 'reviewer',
+      options.parentJobId ?? null,
     ),
     env.DB.prepare(
       `INSERT INTO verdicts (id, account_id, project_slug, pull_request_id, pr_number, head_sha, role, verdict, body,
          body_sha256, job_id, runner_id, role_key_id, payload, signature, nonce, env, issued_at, created_at, base_ref)
-       SELECT ?1, ?2, ?3, p.id, p.number, coalesce(?12, p.head_sha), 'reviewer', ?5, 'x', ?6, ?1, ?7, ?8, '{}', ?9, ?10, 'x',
+       SELECT ?1, ?2, ?3, p.id, p.number, coalesce(?12, p.head_sha), ?13, ?5, 'x', ?6, ?1, ?7, ?8, '{}', ?9, ?10, 'x',
          ?11, ?11, p.base_ref FROM pull_requests p WHERE p.id = ?4`,
     ).bind(
       id,
@@ -100,11 +112,12 @@ export async function verdict(
       given,
       'c'.repeat(64),
       by.runnerId,
-      by.keyId,
+      keyId,
       's'.repeat(86),
       hex(22),
       createdAt,
       options.headSha ?? null,
+      options.role ?? 'reviewer',
     ),
   ]);
   return id;

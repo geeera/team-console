@@ -268,6 +268,18 @@ describe('POST /api/v1/projects/:slug/prs/:number/reviews', () => {
     expect(await reviewRows(project.slug)).toHaveLength(0);
   });
 
+  it('refuses a head from a fork with 409, whoever asks, writing nothing', async () => {
+    const { project, path, request } = await seeded();
+    await env.DB.prepare(`UPDATE pull_requests SET head_fork = 1 WHERE project_slug = ?1`)
+      .bind(project.slug)
+      .run();
+    for (const response of [await request({ roles: ['qa'] }), await send('POST', path, { roles: ['qa'] })]) {
+      expect(response.status).toBe(409);
+      expect(await slugOf(response)).toBe('pull-request-fork');
+    }
+    expect(await reviewRows(project.slug)).toHaveLength(0);
+  });
+
   it('refuses a body over 4 KB with 413 before reading it', async () => {
     const { request } = await seeded();
     const response = await request({ roles: ['qa'], note: 'x'.repeat(5000) });
@@ -360,6 +372,22 @@ describe('POST …/prs/:number/reviews refuses a run a review it had (#1636)', (
     expect(await refused.json()).toMatchObject({ verdictGiven: ['qa'], triesUsed: [] });
     await move(`head_sha = '${'d'.repeat(40)}'`);
     expect((await ask()).status).toBe(201);
+  });
+
+  it('refuses a run on another pull request with the commit the role asked for changes on', async () => {
+    const { world } = await reviewed();
+    const { slug } = world.project;
+    await seedPullRequest(slug, 6, { headSha: VERDICT_HEAD });
+    const response = await sendAsJob(
+      world.parent.runner,
+      world.parent.jobToken,
+      'POST',
+      `/api/v1/projects/${slug}/prs/6/reviews`,
+      { roles: ['qa'] },
+    );
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ verdictGiven: ['qa'] });
+    expect(await reviewRows(slug)).toHaveLength(1);
   });
 
   it('judges a verdict of its own role only', async () => {

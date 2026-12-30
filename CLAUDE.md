@@ -765,19 +765,20 @@ is the orchestrator job's and the owner's (matrix row, 403 `review-request-role`
 its parent the requester's own job, from the identity, never the body: a claimed or running `orchestrator` job of the project, else
 403 `review-lineage`. It enqueues one `review` job per role (`qa|reviewer|security`, `REVIEW_JOB_ROLES`) with `parent_job_id`
 and payload `{pr, head_sha, base_ref, role}`, head and base from `pull_requests` (404 `pull-request-not-found`, 409
-`pull-request-not-open`), in one batch (`JobsRepo.enqueueAll`); the dedupe key `slug:review:N:head:role` answers a repeat
-with the live jobs (200). The request carries no text (#1567): a member besides `roles` is 422 `review-request-invalid`. The
-audit row carries ids and enums only. `cancelMovedReviews` (`@worker/orchestration`) cancels a project's live reviews whose
-pull request has another head or base (`review-target-moved`) and wakes the run: call it after every
-`PullRequestsRepo.upsert`; the hooks delivery, both provider syncs and the review request do. A run is refused a repeat (#1636):
-409 `review-repeated` naming the roles, nothing enqueued, once the role's verdict on this head and base is recorded or
-its changes requested holds on the head, on any pull request of the project (`verdictGiven`) or `REVIEW_TRIES_MAX` (3)
-of its reviews ended without one (`triesUsed`; a cancelled one is no try). Across commits (#1567) the run stops once the
-role asked for changes on `REVIEW_REFUSED_COMMITS_MAX` (3) of them (`roundsUsed`) or `REVIEW_TRIES_PER_PULL_REQUEST_MAX`
-(6) reviews ended without a verdict (`triesUsed`); every unmerged pull request of the same head branch counts along. A
-verdict of a review the owner asked for after that starts both counts over (`askedByOwnerSinceSql`, which also decides
-what lifts changes requested). All but the tries per commit are judged again inside the insert (`reviewsAskable`). The
-owner's request skips the rule: no parent, `requested_by` `owner`, no page sends it yet.
+`pull-request-not-open`; a fork: `pull-request-fork`), in one batch (`JobsRepo.enqueueAll`); the dedupe key
+`slug:review:N:head:role` answers a repeat with the live jobs (200). The request carries no text (#1567): a member
+besides `roles` is 422 `review-request-invalid`. The audit row carries ids and enums only. `cancelMovedReviews`
+(`@worker/orchestration`) cancels a project's live reviews whose pull request has another head or base
+(`review-target-moved`) and wakes the run: call it after every `PullRequestsRepo.upsert`; the hooks delivery, both
+provider syncs and the review request do. A run is refused a repeat (#1636): 409 `review-repeated` naming the roles,
+nothing enqueued, once the role's verdict on this head and base is recorded or its changes requested holds on the head,
+on any pull request of the project (`verdictGiven`) or `REVIEW_TRIES_MAX` (3) of its reviews ended without one
+(`triesUsed`; a cancelled one is no try). Across commits (#1567) the run stops once the role asked for changes on
+`REVIEW_REFUSED_COMMITS_MAX` (3) of them (`roundsUsed`) or `REVIEW_TRIES_PER_PULL_REQUEST_MAX` (6) reviews ended without
+a verdict (`triesUsed`); every unmerged pull request of the same head branch counts along, forks aside. A verdict of a
+review the owner asked for after that starts both counts over (`askedByOwnerSinceSql`, which also decides what lifts
+changes requested). All but the tries per commit are judged again inside the insert (`reviewsAskable`). The owner's
+request skips the rule: no parent, `requested_by` `owner`, no page sends it yet.
 Review input (#1567): `GET prs/:number/review-input` (`routes/pr-review-input.ts`, matrix: the review roles) answers a
 running `review` job, on its own pull request only (`runningReviewOf`, `gate/review-job.ts`, shared with `POST verdicts`),
 `ReviewInputDto`: title, body, `merge_base` (GitHub's compare, not the clone's), checks, why SECURITY is needed

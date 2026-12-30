@@ -403,7 +403,7 @@ async function requestReviews(c: Context, github: ApiGitHub): Promise<Response> 
   if (stopped !== null) {
     return stopped;
   }
-  const pull = await new PullRequestsRepo(c.env.DB).find(row.slug, number);
+  const pull = await new PullRequestsRepo(c.env.DB).gateTargetOf(row.slug, number);
   if (pull === null) {
     return problem(c, { type: 'pull-request-not-found', title: 'Pull request not found', status: 404 });
   }
@@ -413,6 +413,14 @@ async function requestReviews(c: Context, github: ApiGitHub): Promise<Response> 
       title: 'The pull request is not open',
       status: 409,
       detail: 'Reviews are requested on an open pull request only',
+    });
+  }
+  if (pull.headFork === true) {
+    return problem(c, {
+      type: 'pull-request-fork',
+      title: 'The head lives in a fork',
+      status: 409,
+      detail: 'A head from a fork is never reviewed by the team',
     });
   }
   const keyOf = (role: ReviewJobRole): string => reviewDedupeKeyOf(row.slug, number, pull.headSha, role);

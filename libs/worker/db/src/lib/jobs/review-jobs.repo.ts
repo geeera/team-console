@@ -42,7 +42,8 @@ interface PullRequestAt {
 
 /**
  * A verdict that answers a run's request for a review of `head` onto `base` (#1636, #1567): one given for both, or
- * "changes requested" that still holds on the head, on whichever pull request it was given. `role` and the rest are SQL expressions.
+ * "changes requested" that still holds on the head, on whichever pull request it was given. `role` and the rest are
+ * SQL expressions.
  */
 const answeredSql = (
   role: string,
@@ -59,7 +60,7 @@ const answeredSql = (
 const sameWorkSql = (column: 'id' | 'number', at: PullRequestAt): string => `(
   SELECT q.${column} FROM pull_requests p CROSS JOIN pull_requests q INDEXED BY pull_requests_state
     ON q.project_slug = p.project_slug AND q.state IN ('open', 'closed') AND q.head_ref = p.head_ref
-      AND q.head_fork IS NOT 1
+      AND (q.head_fork IS NOT 1 OR q.id = p.id)
   WHERE p.project_slug = ${at.slug} AND p.number = ${at.number})`;
 
 /** A verdict of a review the owner asked for after `since` starts a role's counts over. */

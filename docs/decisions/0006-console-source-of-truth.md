@@ -384,7 +384,8 @@ Amendment (#1567, migration `0080_verdict_base_once_per_job`):
 - **A run's reviews of one pull request are limited across commits** (#1567). Once a role asked for changes on 3 commits,
   or 6 of its reviews ended without a verdict, only the owner can ask that role again (`review-repeated`). Unmerged pull
   requests of the same head branch count together, approvals never count, and the verdict of a review the owner asked for
-  afterwards starts the counts over. The limits are fixed: `max_rework_rounds` stays guidance for the orchestrator.
+  afterwards starts the counts over. The limits are fixed: `max_rework_rounds` stays guidance for the orchestrator. A
+  head from a fork gets no review job at all (`pull-request-fork`).
 - **Changes requested stays in force on its commit** (#1567, owner decision 2026-12-27). Only a new commit or the verdict
   of a review the owner asked for after it lifts it. Until then the gate answers it for the role, whatever newer verdict a
   run's review gave, whatever the base branch is and on every pull request of the project with that commit (migration

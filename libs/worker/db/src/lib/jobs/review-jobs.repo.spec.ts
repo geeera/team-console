@@ -122,6 +122,40 @@ describe('commits a role asked for changes on', () => {
   });
 });
 
+describe('what the counts tell apart', () => {
+  it('counts a commit refused on two pull requests of the branch as two reviews', async () => {
+    const w = await world();
+    const other = await pullRequest(w.slug, 6);
+    for (const id of [w.id, other]) {
+      await verdict(w.slug, id, w.by, at(1), 'changes-requested', { headSha: head(1), askedBy: 'run' });
+    }
+    expect((await w.history()).refusedCommits).toBe(2);
+  });
+
+  it('counts a fork’s own reviews', async () => {
+    const w = await world();
+    await env.DB.prepare(`UPDATE pull_requests SET head_fork = 1 WHERE id = ?1`).bind(w.id).run();
+    await w.refuse(3);
+    await w.end();
+    expect(await w.history()).toMatchObject({ refusedCommits: 3, endedWithoutVerdict: 1 });
+  });
+
+  it('does not start over with the owner’s review of another role', async () => {
+    const w = await world();
+    await w.refuse(3);
+    await verdict(w.slug, w.id, w.by, at(30), 'approved', { headSha: head(9), role: 'qa' });
+    expect((await w.history()).refusedCommits).toBe(3);
+  });
+
+  it('does not start over with a review that has a parent job', async () => {
+    const w = await world();
+    await w.refuse(3);
+    const parentJobId = await verdict(w.slug, w.id, w.by, at(29), 'approved', { askedBy: 'run' });
+    await verdict(w.slug, w.id, w.by, at(30), 'approved', { headSha: head(9), parentJobId });
+    expect((await w.history()).refusedCommits).toBe(3);
+  });
+});
+
 describe('changes requested on a commit that another pull request carries', () => {
   it('refuses a run there too, whatever the branch, until the owner’s review answers', async () => {
     const w = await world();
@@ -133,6 +167,10 @@ describe('changes requested on a commit that another pull request carries', () =
     await verdict(w.slug, w.id, w.by, at(5), 'approved', { headSha: head(9) });
     expect((await w.history()).hasVerdict).toBe(true);
     await verdict(w.slug, other, w.by, at(6), 'approved');
+    expect((await w.history()).hasVerdict).toBe(false);
+    const third = await pullRequest(w.slug, 8, { headRef: 'feature/w' });
+    await verdict(w.slug, third, w.by, at(7), 'changes-requested', { askedBy: 'run' });
+    await verdict(w.slug, other, w.by, at(8), 'approved');
     expect((await w.history()).hasVerdict).toBe(false);
     expect(await isAskable(w.target, ['reviewer'])).toBe(true);
   });
