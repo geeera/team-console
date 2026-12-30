@@ -137,10 +137,14 @@ const LINKED_INSTALLATION_SQL = `(SELECT CAST(inst.installation_id AS INTEGER) F
     WHERE inst.provider = p.provider AND inst.installation_id = CAST(p.installation_id AS TEXT)
       AND inst.account_id = p.account_id AND inst.unlinked_at IS NULL AND inst.suspended_at IS NULL)`;
 
-/** Over `jobs`: its project, in its account, still has the repository and the linked installation of these terms. */
+/**
+ * Over `jobs`: its project, in its account and not archived, still has the repository and the linked installation of these
+ * terms. Archiving a project ends no live job, so it is judged here.
+ */
 const repositoryHoldsSql = (repoId: string, installationId: string): string => `EXISTS (
     SELECT 1 FROM projects p
-    WHERE p.slug = jobs.project_slug AND p.account_id = jobs.account_id AND p.repo_id = ${repoId}
+    WHERE p.slug = jobs.project_slug AND p.account_id = jobs.account_id AND p.archived_at IS NULL
+      AND p.repo_id = ${repoId}
       AND ${LINKED_INSTALLATION_SQL} = ${installationId})`;
 
 /** ?1 job, ?2 runner, ?3 now, ?4 attempt, ?5 repository, ?6 installation. */
@@ -150,23 +154,28 @@ const ADMITTED_SQL = `EXISTS (
       AND jobs.attempt = ?4 AND ${RUNNER_STILL_ALLOWS_SQL} AND ${accountNotStoppedSql('jobs.account_id')}
       AND ${repositoryHoldsSql('?5', '?6')})`;
 
-/** The attempt had a token its runner held: one that was withheld or lost on the way does not count. */
+/**
+ * The attempt had a token its runner held: one that was withheld or lost on the way does not count. One never reported
+ * counts from its expiry; until then it is the live token.
+ */
 const USED_SQL = `EXISTS (
     SELECT 1 FROM job_read_tokens t
-    WHERE t.job_id = ?1 AND t.attempt = ?4 AND t.outcome IS NOT NULL AND t.outcome <> 'unknown')`;
+    WHERE t.job_id = ?1 AND t.attempt = ?4 
+      AND ((t.outcome IS NOT NULL AND t.outcome <> 'unknown')
+        OR (t.status = 'issued' AND t.settled_at IS NULL AND t.expires_at <= ?3)))`;
 
 const NOT_STOPPED_SQL = `NOT EXISTS (${operatorStopSelectSql('job-read-token')})`;
 
 export class JobReadTokensRepo {
   constructor(private readonly db: D1Database) {}
 
-  /** `null` when the account has no such project. */
+  /** `null` when the account has no such active project. */
   async factsOf(accountId: string, projectSlug: string): Promise<JobReadFactsRecord | null> {
     const row = await this.db
       .prepare(
         `SELECT p.repo, p.repo_id, ${LINKED_INSTALLATION_SQL} AS linked_installation_id,
            ${accountNotStoppedSql('p.account_id')} AS account_running
-         FROM projects p WHERE p.slug = ?1 AND p.account_id = ?2`,
+         FROM projects p WHERE p.slug = ?1 AND p.account_id = ?2 AND p.archived_at IS NULL`,
       )
       .bind(projectSlug, accountId)
       .first<{

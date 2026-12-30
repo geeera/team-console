@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
-import { lineGridsOn } from './support/skin';
+import { lineGridsOn, SKIN_KEY } from './support/skin';
 import { seed } from './support/stack';
 import { switchToConsoleTracker } from './support/tracker-seed';
 
@@ -21,16 +21,15 @@ test.beforeAll(async ({ stack }, testInfo) => {
   await switchToConsoleTracker(testInfo.workerIndex, SLUG, 'TC');
 });
 
-/** The device's stored UI state, or null when it has none. */
-const storedState = (page: Page) =>
-  page.evaluate(() => JSON.parse(localStorage.getItem('tc.state.v1') ?? 'null') as { skin?: string } | null);
+/** The device's stored look, or null when it chose none. */
+const storedSkin = (page: Page) => page.evaluate((key) => localStorage.getItem(key), SKIN_KEY);
 
 test('a device with no saved choice opens in «Пульт», theme-color included (#1253)', async ({ page }) => {
   await page.goto('/settings');
   await expect(page.getByRole('group', { name: ru('settings.skin.choose') })).toBeVisible();
   await expect(html(page)).toHaveAttribute('data-skin', 'pult');
   await expect(choice(page, 'pult')).toBeChecked();
-  expect((await storedState(page))?.skin, 'the default is not written as a choice').toBeUndefined();
+  expect(await storedSkin(page), 'the default is not written as a choice').toBeNull();
 
   const colours = await page.evaluate(() => {
     const read = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -43,12 +42,10 @@ test('a device with no saved choice opens in «Пульт», theme-color include
   expect(colours.tags).toEqual(colours.pult);
   await expectAccessible(page, 'Settings in the default «Пульт»');
 
-  // A device that stored other UI state before #1253 but never chose a skin follows the default too.
-  await page.evaluate(() =>
-    localStorage.setItem(
-      'tc.state.v1',
-      JSON.stringify({ version: 1, activeSlug: 'team-console', pinned: [], collapsed: true, projects: {} }),
-    ),
+  // A device whose older console stored other UI state but no look follows the default too.
+  await page.evaluate(
+    (state) => localStorage.setItem('tc.state.v1', state),
+    JSON.stringify({ version: 1, activeSlug: 'team-console', pinned: [], collapsed: true, projects: {} }),
   );
   await page.reload();
   await expect(html(page)).toHaveAttribute('data-skin', 'pult');
@@ -68,7 +65,7 @@ test('a saved Paper Desk is kept and applied before the first paint; switching b
   await page.goto('/settings');
   await choice(page, 'classic').check();
   await expect(html(page)).not.toHaveAttribute('data-skin', /.*/);
-  expect((await storedState(page))?.skin).toBe('classic');
+  expect(await storedSkin(page)).toBe('classic');
   await expectAccessible(page, 'Settings with Paper Desk');
 
   // Records whether the markup's «Пульт» was taken off while the parser was still in <head>, before <body> existed.
@@ -92,7 +89,7 @@ test('a saved Paper Desk is kept and applied before the first paint; switching b
 
   await choice(page, 'pult').check();
   await expect(html(page)).toHaveAttribute('data-skin', 'pult');
-  expect((await storedState(page))?.skin, 'an explicit «Пульт» is stored like any choice').toBe('pult');
+  expect(await storedSkin(page), 'an explicit «Пульт» is stored like any choice').toBe('pult');
   await page.reload();
   await expect(html(page)).toHaveAttribute('data-skin', 'pult');
   await expect(choice(page, 'pult')).toBeChecked();

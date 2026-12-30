@@ -1,11 +1,11 @@
 import type { APIRequestContext, Page } from '@playwright/test';
-import type { AccountNoticeListDto, PushSubscriptionRequest } from '@shared/contracts';
+import type { AccountNoticeListDto } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import {
+  deviceOf,
   emulatePush,
   fakePushDeliveries,
-  fakePushDevice,
   tapNotification,
   type FakeDelivery,
 } from './support/push';
@@ -24,7 +24,6 @@ import { addProject, apiClient, runCron, type Stack } from './support/stack';
 const REPO = 'geeera/team-console';
 const SLUG = 'team-console';
 const NOTICES = '/api/v1/notices';
-const PUSH_SUBSCRIPTIONS = '/api/v1/push/subscriptions';
 // The owner-approved push copy (`@worker/push` copy.ts, approved on #793 2026-11-29), which the console cannot import.
 const PUSH_TITLE = 'Новый проект на общих раннерах';
 const pushBodyOf = (project: string): string => `Проект «${project}»: подробности в консоли.`;
@@ -48,19 +47,6 @@ async function expectUnreadBadge(page: Page, unread: 0 | 1 | 2): Promise<void> {
   } else {
     await expect(entry.locator('tc-count-badge')).toContainText(label);
   }
-}
-
-/** A device of the fake push service stored for `owner` (its session), in Russian. */
-async function deviceOf(stack: Stack, owner: SessionOwner): Promise<PushSubscriptionRequest> {
-  const device = await fakePushDevice(stack);
-  const api = await ownerApiClient(stack, owner);
-  try {
-    const stored = await api.put(PUSH_SUBSCRIPTIONS, { data: { ...device, language: 'ru' } });
-    expect(stored.ok(), `PUT ${PUSH_SUBSCRIPTIONS}: ${stored.status()} ${await stored.text()}`).toBe(true);
-  } finally {
-    await api.dispose();
-  }
-  return device;
 }
 
 async function inboxOf(stack: Stack, owner: SessionOwner): Promise<AccountNoticeListDto> {

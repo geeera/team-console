@@ -73,6 +73,7 @@ export class PushSettingsCard {
       case 'old-ios':
       case 'in-app':
       case 'no-push':
+      case 'held':
         return 'unsupported';
       default:
         return view;

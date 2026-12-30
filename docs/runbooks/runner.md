@@ -637,7 +637,7 @@ prompt caching) and the managed settings still apply.
 
 **Which kinds a runner starts (#1567).** Only a kind with a command list starts; today that is `chat`. `orchestrate`,
 `review`, `task` and `design-revision` are refused with `kind-not-run` ("not enabled in this runner release") until a
-release gives them a list; `slot-pm`, `slot-dev`, `slot-qa`, `burn`, `kickoff`, `audit`, `import` and `digest` are
+release switches them on; `slot-pm`, `slot-dev`, `slot-qa`, `burn`, `kickoff`, `audit`, `import` and `digest` are
 refused as not supported. The refusal comes before a mirror, clone or sandbox is made. A kind's list may also name its
 tools, the clone-relative paths its write tools may change (`Edit(./…)`) and the paths closed to them whatever else is
 open; all are compiled into the runner. `env.passthrough` variables reach `chat` jobs only.
@@ -652,7 +652,7 @@ later.
 
 The list for `orchestrate` is written and tested the same way, and the kind stays refused: `backlog
 job|next|marker|children|list|show|move|label|link|create|dispatch` and `pr request-reviews`, with Bash and Read only.
-Reading pull requests and their gate, and merging, are not in it.
+Reading pull requests and their gate, and merging, are not in it. It needs plugin 0.19.0 or later.
 
 Before every session of a kind with a list, fresh, resumed or restarted, the runner checks:
 

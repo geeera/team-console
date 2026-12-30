@@ -341,12 +341,12 @@ Slice 1 ships the console's half, **switched off in every environment**. No runn
 - **Who may get one.** The runner that holds a job's live lease, on its own runner JWT, for any kind of job, on a runner
   whose isolation is `user`. Other isolations are refused until a test shows that a job there cannot see the token.
 - **What it can do.** Read the contents of one repository, named by the id in the project's row (scoped mint kind
-  `job-read`: `contents: read`). A project's repository id never
-  changes once set (migration 0018). The request names nothing. The runner checks the answer against its claim.
+  `job-read`: `contents: read`). A project's repository id never changes once set (migration 0018), and an archived
+  project gives no token. The request names nothing. The runner checks the answer against its claim.
 - **Consent.** Once switched on, a runner can read every repository of the projects in its scope. The runner-scope screen
   says so before the switch is turned on in any environment.
-- **Limits.** One token per attempt of a job that its runner held, one live token per job, an hourly cap, and a wait
-  after repeated lost answers, all judged inside the insert. The hand-over judges again the lease, the scope, the
+- **Limits.** One token per attempt of a job that its runner held (one never reported counts once it expires), one live
+  token per job, an hourly cap, and a wait after repeated lost answers, all judged inside the insert. The hand-over judges again the lease, the scope, the
   repository, the installation, the account's stop and the operator's. A token that fails it is revoked, not handed out.
 - **The record.** `job_read_tokens` (migration 0084), a table of its own: push tokens hang on a branch. Never the token.
   Outcomes: `fetched`, `failed`, `unused`, `unknown` (lost on the way, possibly used).

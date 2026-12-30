@@ -197,8 +197,10 @@ export function createRunnerPushTokenRoutes(github: ApiGitHub): Hono<WorkerHonoE
       const runner = runnerOf(c);
       const jobId = c.req.param('id');
       const tokenId = c.req.param('token');
+      const notFound = (): Response =>
+        refuse(c, 'vcs-token-not-found', 404, 'No push token of this runner has that id');
       if (!isUlid(jobId) || !isUlid(tokenId)) {
-        return refuse(c, 'vcs-token-not-found', 404, 'No push token of this runner has that id');
+        return notFound();
       }
       const input = checkSettleJobPushTokenInput(await jsonBody(c));
       if (!input.ok) {
@@ -219,7 +221,7 @@ export function createRunnerPushTokenRoutes(github: ApiGitHub): Hono<WorkerHonoE
         stored.runnerId !== runner.runnerId ||
         stored.accountId !== runner.accountId
       ) {
-        return refuse(c, 'vcs-token-not-found', 404, 'No push token of this runner has that id');
+        return notFound();
       }
       const now = new Date().toISOString();
       const country = c.req.header('CF-IPCountry') ?? null;
@@ -261,7 +263,7 @@ export function createRunnerPushTokenRoutes(github: ApiGitHub): Hono<WorkerHonoE
         case 'replayed':
           return c.json(settlementOf(settled.record), 200);
         case 'not-found':
-          return refuse(c, 'vcs-token-not-found', 404, 'No push token of this runner has that id');
+          return notFound();
         case 'not-issued':
           return refuse(c, 'vcs-token-not-issued', 409, 'This push token was never handed out');
         case 'late':

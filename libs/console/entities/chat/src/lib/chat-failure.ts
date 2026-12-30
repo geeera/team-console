@@ -124,7 +124,7 @@ const FAILURE_KEYS: Readonly<Record<ChatFailureKind, string>> = {
   'action-conflict': 'chat.actionErr.conflict',
   'action-not-found': 'chat.actionErr.notFound',
   'confirm-word': 'chat.actionErr.confirmWord',
-  'files-refused': 'attachments.blocked',
+  'files-refused': 'chat.filesRefused',
   'files-off': 'attachments.err.off',
   offline: 'commands.error.offline',
   timeout: 'jobs.err.timeout',

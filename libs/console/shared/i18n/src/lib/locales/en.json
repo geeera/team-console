@@ -116,6 +116,8 @@
     },
     "sent": "Sent",
     "notSent": "Not sent. Retry",
+    "filesRefused": "Message not sent: its files were deleted or already sent",
+    "filesRefusedNamed": "Message “{{text}}” not sent: its files were deleted or already sent",
     "emptyTitle": "Nothing here yet",
     "emptyHint": "Tell the PM what you need: a task, a question or an idea. The reply appears here.",
     "emptyHintReadOnly": "The team's conversation with the PM appears here.",
@@ -470,7 +472,8 @@
       "title": "Notifications don’t work here",
       "old-ios": "Web notifications need iOS 16.4 or later. Update in Settings → General → Software Update.",
       "in-app": "Team Console is open inside another app. Open the link in Safari, then add it to your Home Screen.",
-      "no-push": "This browser has no web notifications. Open Team Console in Safari, Chrome or Firefox."
+      "no-push": "This browser has no web notifications. Open Team Console in Safari, Chrome or Firefox.",
+      "held": "The browser still holds an earlier notification subscription, so notifications are off on this device. Close Team Console and open it again."
     },
     "error": {
       "title": "Couldn’t turn notifications on",
@@ -6116,6 +6119,7 @@
     "inStrip": "Files: {{n}}",
     "sendWaiting": "Will send after the upload",
     "blocked": "One of the files didn’t upload. Try it again or remove it",
+    "refused": "One of the files was deleted or already sent. Upload the files again or remove them",
     "onlyFiles": "Files attached",
     "row": {
       "queued": "Waiting",
@@ -6142,6 +6146,7 @@
       "rate": "Too many uploads in a row. Try again in {{n}} min",
       "budget": "Today’s upload limit is used up. Try again tomorrow",
       "check": "The file couldn’t be checked. Upload it again",
+      "refused": "Upload the file again",
       "connection": "The connection dropped",
       "offline": "You’re offline. The upload will go on when the connection is back",
       "metadata": "We couldn’t remove the location data from this photo, so it wasn’t sent. Save the photo again, for example as PNG",

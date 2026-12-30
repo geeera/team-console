@@ -255,6 +255,10 @@ latest at its expiry within the hour. The stop is lifted, and the switch is set,
 are `job.read-token-minted`, `job.read-token-withheld` and `job.read-token-settled`; a minted row with no settled one is a
 token whose runner never reported, so count it as live until its `expiresAt`.
 
+The console keeps no token, so it cannot revoke one it handed out. To end them all at once, suspend the app's installation
+on GitHub: that also stops everything else the console does with those repositories. If the app key itself may have leaked,
+follow the incident steps for the key instead.
+
 ## A secret in tracker text: rotate, then scrub (#462, #477)
 
 A credential ended up in stored tracker text: an item's title or body, a comment, an ask, the PM's reason on a

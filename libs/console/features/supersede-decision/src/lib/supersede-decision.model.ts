@@ -6,6 +6,7 @@ import {
   UnexpectedDecisionLogResponse,
 } from '@console/entities/decision-log';
 import { projectAccountRoleOf } from '@console/entities/runner';
+import { truncateText } from '@console/shared/utils';
 import type { AccountMembershipDto, DecisionLogEntryDto, DecisionLogRef } from '@shared/contracts';
 
 /** The later decisions of the same project that may replace one, the same task's first (UX §7.2 step 3). */
@@ -124,14 +125,8 @@ export function canMarkSuperseded(
   return accountId !== undefined && projectAccountRoleOf(memberships, accountId) === 'owner';
 }
 
-/** `text` cut to `max` code points with «…», never inside a surrogate pair. */
-export function truncateWords(text: string, max: number): string {
-  const chars = Array.from(text);
-  return chars.length > max ? `${chars.slice(0, max).join('')}…` : text;
-}
-
 /** The replacing entry's words as the «Заменено решением …» link shows them: one line, cut with «…»; `null`: none. */
 export function replacementWordsOf(ref: Pick<DecisionLogRef, 'ownerSaid'>): string | null {
   const words = ref.ownerSaid.trim().replace(/\s+/g, ' ');
-  return words === '' ? null : truncateWords(words, REPLACEMENT_WORDS_MAX);
+  return words === '' ? null : truncateText(words, REPLACEMENT_WORDS_MAX);
 }

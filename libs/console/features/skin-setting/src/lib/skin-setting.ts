@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { TranslocoPipe } from '@console/shared/i18n';
-import { isSkin, PersistedStateStore, SKINS } from '@console/shared/persisted-state';
+import { isSkin, SKINS, SkinStore } from '@console/shared/persisted-state';
 import { Segment, SegmentedRadio } from '@console/shared/ui';
 
 /**
@@ -37,7 +37,7 @@ import { Segment, SegmentedRadio } from '@console/shared/ui';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SkinSetting {
-  private readonly store = inject(PersistedStateStore);
+  private readonly store = inject(SkinStore);
 
   /** The id of an outside hint (e.g. the device group's "this device only" lead), read from each radio directly. */
   readonly describedBy = input<string>();

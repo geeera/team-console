@@ -1,10 +1,10 @@
-import { PERSISTED_STATE_KEY, PERSISTED_STATE_VERSION } from '@console/shared/persisted-state';
+import { OLD_STATE_KEY, SKIN_KEY } from '@console/shared/persisted-state';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /**
- * `public/skin-init.js` runs before the app (#1179) and cannot import the model, so this runs the real file against
- * the model's own key and version: a change to either one fails here instead of flashing «Пульт» on a device that chose Paper Desk.
+ * `public/skin-init.js` runs before the app (#1179) and cannot import it, so this runs the real file against
+ * `SkinStore`'s own keys: a change to either one fails here instead of flashing «Пульт» on a device that chose Paper Desk.
  */
 const script = readFileSync(join(import.meta.dirname, '..', '..', 'public', 'skin-init.js'), 'utf8');
 
@@ -26,25 +26,29 @@ describe('skin-init.js', () => {
   });
 
   it('takes «Пульт» off for a device that chose the classic look', () => {
-    localStorage.setItem(
-      PERSISTED_STATE_KEY,
-      JSON.stringify({ version: PERSISTED_STATE_VERSION, skin: 'classic' }),
-    );
+    localStorage.setItem(SKIN_KEY, 'classic');
     run();
     expect(root.hasAttribute('data-skin')).toBe(false);
   });
 
-  it.each([
-    ['nothing stored', null],
-    ['a stored «Пульт»', JSON.stringify({ version: PERSISTED_STATE_VERSION, skin: 'pult' })],
-    ['no skin yet', JSON.stringify({ version: PERSISTED_STATE_VERSION })],
-    ['an unknown skin', JSON.stringify({ version: PERSISTED_STATE_VERSION, skin: 'neon' })],
-    ['another version', JSON.stringify({ version: PERSISTED_STATE_VERSION + 1, skin: 'classic' })],
-    ['garbage', '{not json'],
+  it('does so on the first start after an update too, while the look is still in the old state', () => {
+    localStorage.setItem(OLD_STATE_KEY, JSON.stringify({ version: 1, skin: 'classic' }));
+    run();
+    expect(root.hasAttribute('data-skin')).toBe(false);
+  });
+
+  it.each<[string, Record<string, string>]>([
+    ['nothing stored', {}],
+    ['a stored «Пульт»', { [SKIN_KEY]: 'pult' }],
+    ['an unknown look', { [SKIN_KEY]: 'neon' }],
+    [
+      'a stored «Пульт» over an old state',
+      { [SKIN_KEY]: 'pult', [OLD_STATE_KEY]: JSON.stringify({ version: 1, skin: 'classic' }) },
+    ],
+    ['an old state with no look', { [OLD_STATE_KEY]: JSON.stringify({ version: 1 }) }],
+    ['a garbled old state', { [OLD_STATE_KEY]: '{not json' }],
   ])('keeps the default «Пульт» for %s', (_name, stored) => {
-    if (stored !== null) {
-      localStorage.setItem(PERSISTED_STATE_KEY, stored);
-    }
+    Object.entries(stored).forEach(([key, value]) => localStorage.setItem(key, value));
     run();
     expect(root.getAttribute('data-skin')).toBe('pult');
   });

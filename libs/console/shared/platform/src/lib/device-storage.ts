@@ -9,6 +9,8 @@ export interface DeviceStorage {
   /** `false` when the value could not be stored. */
   write(key: string, value: string): boolean;
   remove(key: string): void;
+  /** Every key stored; none when storage is unavailable. */
+  keys(): string[];
 }
 
 export function deviceStorageOf(
@@ -52,6 +54,16 @@ export function deviceStorageOf(
         storage?.removeItem(key);
       } catch (error: unknown) {
         console.warn(`${owner}: could not remove ${key}`, error);
+      }
+    },
+    keys() {
+      try {
+        return Array.from({ length: storage?.length ?? 0 }, (_, index) => storage?.key(index) ?? null).filter(
+          (key) => key !== null,
+        );
+      } catch (error: unknown) {
+        console.warn(`${owner}: could not list what is stored`, error);
+        return [];
       }
     },
   };

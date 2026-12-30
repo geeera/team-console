@@ -20,6 +20,8 @@ import { REVIEW_INPUT_READS_PER_WINDOW } from './pr-review-input';
 // #1567: what a review job reads of its own pull request without a GitHub key: who is answered, what is refused before
 // any of the text, and what the answer leaves out. The world is `verdict-kit`'s: a real claimed and started review.
 
+const MERGE_BASE = 'b'.repeat(40);
+
 // Assembled at run time so the repository's secret scan never sees a token-shaped literal.
 const GITHUB_TOKEN = ['gh', 's_', 'A1b2'.repeat(9)].join('');
 
@@ -31,6 +33,8 @@ interface GitHubWorld {
   readonly base?: string;
   readonly headRepository?: string;
   readonly missing?: boolean;
+  /** `null`: GitHub finds no commit the head shares with the base. */
+  readonly mergeBase?: string | null;
   readonly files?: readonly string[];
   /** `project.yml` of the base branch alone: a read of the head finds none. */
   readonly projectYml?: string;
@@ -78,6 +82,9 @@ function gitHubOf(
         updated_at: '2026-12-25T10:00:00Z',
         html_url: `https://github.com/${repo}/pull/${String(VERDICT_PR)}`,
       });
+    }
+    if (path === `/repos/${repo}/compare/dev...${VERDICT_HEAD}` && world.mergeBase !== null) {
+      return json(200, { merge_base_commit: { sha: world.mergeBase ?? MERGE_BASE }, commits: [] });
     }
     if (path.endsWith('/files')) {
       return json(
@@ -203,6 +210,7 @@ describe('GET …/prs/:number/review-input', () => {
       base: 'dev',
       branch: 'feature/x',
       head_sha: VERDICT_HEAD,
+      merge_base: MERGE_BASE,
       draft: false,
       checks: { state: 'pending', failing: [], pending: ['e2e'], passing: ['lint'] },
       items: [],
@@ -335,6 +343,7 @@ describe('GET …/prs/:number/review-input', () => {
     ['the base changed', { base: 'main' }, 409, 'verdict-stale-head'],
     ['it was closed', { state: 'closed' }, 409, 'pull-request-not-open'],
     ['its head is a fork’s', { headRepository: 'someone/fork' }, 409, 'pull-request-fork'],
+    ['the head shares no commit with its base', { mergeBase: null }, 409, 'pull-request-no-merge-base'],
     ['GitHub has no such pull request', { missing: true }, 404, 'pull-request-not-found'],
   ])('answers none of the text when %s', async (_case, gitHub, status, slug) => {
     const world = await seedReviewWorld();

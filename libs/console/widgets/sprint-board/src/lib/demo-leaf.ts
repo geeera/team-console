@@ -8,8 +8,9 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { DeviceReader } from '@console/shared/platform';
 import { Chip } from '@console/shared/ui';
-import { DEMO_LEAF_KEY, isDemoLeafSeen, tornLeafOf, type DemoLeafSeen } from './demo-leaf-memory';
+import { DEMO_LEAF_NAME, isDemoLeafSeen, tornLeafOf, type DemoLeafSeen } from './demo-leaf-memory';
 
 /** The storage seam; tests supply an in-memory one. Device-local only, never sent to the Worker. */
 export interface DemoLeafStorage {
@@ -20,20 +21,7 @@ export interface DemoLeafStorage {
 
 export const DEMO_LEAF_STORAGE = new InjectionToken<DemoLeafStorage>('DEMO_LEAF_STORAGE', {
   providedIn: 'root',
-  factory: () => {
-    const view = inject(DOCUMENT).defaultView;
-    return {
-      read: () => {
-        try {
-          return view?.localStorage.getItem(DEMO_LEAF_KEY) ?? null;
-        } catch {
-          // Storage disabled: behave like a first visit.
-          return null;
-        }
-      },
-      write: (value) => view?.localStorage.setItem(DEMO_LEAF_KEY, value),
-    };
-  },
+  factory: () => inject(DeviceReader).storageOf(DEMO_LEAF_NAME),
 });
 
 /** Once per page session, whatever number of boards open (#363). */
