@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -605,6 +606,167 @@ describe('SendMessage', () => {
       // The file belongs to the message now: leaving the chat deletes nothing.
       kit.fixture.destroy();
       kit.http.expectNone(`${FILES_URL}/${PHOTO.id}`);
+    });
+
+    const SECOND = attachmentFixture({ id: '01KD0000000000000000000002', mediaType: 'image/png' });
+
+    /** A send with the photo that got no answer; the owner then adds a second file. */
+    async function dropThenAdd() {
+      const kit = await withFiles();
+      await kit.pick();
+      await kit.finish();
+      kit.type('See this');
+      const first = kit.fixture.componentInstance.send();
+      const dropped = kit.http.expectOne(URL);
+      dropped.error(new ProgressEvent('error'), { status: 0 });
+      await first;
+      await kit.pick('second.png');
+      await kit.finish(SECOND);
+      return { ...kit, key: (dropped.request.body as { clientKey: string }).clientKey };
+    }
+
+    it.each(['See this', 'And this'])(
+      'keeps only the file not sent yet when the row’s Retry lands after the owner went on (%s)',
+      async (text) => {
+        const kit = await dropThenAdd();
+        kit.type(text);
+        const retried = kit.store.retry(kit.key);
+        stored(kit.http.expectOne(URL), 'See this');
+        await retried;
+        await settle(kit);
+        expect(kit.rows()).toBe(1);
+        expect(kit.field.value).toBe(text);
+        const next = kit.fixture.componentInstance.send();
+        const request = kit.http.expectOne(URL);
+        expect(request.request.body).toMatchObject({ body: text, attachments: [SECOND.id] });
+        stored(request, text);
+        await next;
+      },
+    );
+
+    it('asks again only for the files of the refused Retry, and deletes none a later send may hold', async () => {
+      const kit = await dropThenAdd();
+      const second = kit.fixture.componentInstance.send();
+      kit.http.expectOne(URL).error(new ProgressEvent('error'), { status: 0 });
+      await second;
+      const retried = kit.store.retry(kit.key);
+      const refusal = problem(404, 'attachment-not-found');
+      kit.http.expectOne(URL).flush(refusal.body, refusal);
+      await retried;
+      await settle(kit);
+      const states = [...kit.root.querySelectorAll('[data-testid="attach-row"]')].map((row) =>
+        row.getAttribute('data-state'),
+      );
+      expect(states).toEqual(['failed', 'ready']);
+      expect(kit.root.querySelector('[data-testid="attach-notice"]')?.textContent).toContain(
+        'Один из файлов удалён или уже отправлен',
+      );
+      kit.fixture.destroy();
+      kit.http.expectNone((request) => request.method === 'DELETE');
+    });
+
+    const REFUSED = problem(409, 'attachment-not-linkable');
+    const sendError = (root: HTMLElement) =>
+      root.querySelector('[data-testid="chat-send-error"]')?.textContent?.trim();
+
+    it('names the refused earlier message when its file is no longer in the field', async () => {
+      const kit = await dropThenAdd();
+      kit.type('And this');
+      kit.root.querySelector<HTMLElement>('[data-testid="attach-remove"]')?.click();
+      await settle(kit);
+      const retried = kit.store.retry(kit.key);
+      kit.http.expectOne(URL).flush(REFUSED.body, REFUSED);
+      await retried;
+      await settle(kit);
+      expect(kit.rows()).toBe(1);
+      expect(kit.has('attach-retry')).toBe(false);
+      expect(sendError(kit.root)).toBe(
+        'Сообщение «\u2068See this\u2069» не отправлено: его файлы удалены или уже отправлены',
+      );
+    });
+
+    it('says why its own send was refused when an earlier one took the files meanwhile', async () => {
+      const kit = await withFiles();
+      const announced = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce');
+      await kit.pick();
+      await kit.finish();
+      kit.type('See this');
+      const first = kit.fixture.componentInstance.send();
+      const dropped = kit.http.expectOne(URL);
+      dropped.error(new ProgressEvent('error'), { status: 0 });
+      await first;
+      kit.type('And this');
+      const second = kit.fixture.componentInstance.send();
+      const own = kit.http.expectOne(URL);
+      const retried = kit.store.retry((dropped.request.body as { clientKey: string }).clientKey);
+      stored(kit.http.expectOne(URL), 'See this');
+      await retried;
+      await settle(kit);
+      own.flush(REFUSED.body, REFUSED);
+      await second;
+      await settle(kit);
+      expect(kit.field.value).toBe('And this');
+      expect(sendError(kit.root)).toBe('Сообщение не отправлено: его файлы удалены или уже отправлены');
+      expect(announced.mock.calls.flat()).not.toContain(
+        'Один из файлов не загрузился. Повторите загрузку или уберите его',
+      );
+      // The text goes again as a message of its own, without the files.
+      const third = kit.fixture.componentInstance.send();
+      const again = kit.http.expectOne(URL);
+      expect(again.request.body).toMatchObject({ body: 'And this' });
+      expect(again.request.body).not.toHaveProperty('attachments');
+      stored(again, 'And this');
+      await third;
+    });
+
+    it.each(['stored', 'refused'])(
+      'leaves the next project’s files, text and errors alone when a send of the last one ends as %s',
+      async (outcome) => {
+        const kit = await dropThenAdd();
+        kit.type('And this');
+        const retried = kit.store.retry(kit.key);
+        const late = kit.http.expectOne(URL);
+
+        // The switch keeps the files in the field and uploads them again, now into the project it leads to.
+        const other = 'other-project';
+        kit.store.watch(other)();
+        kit.fixture.componentRef.setInput('slug', other);
+        kit.fixture.detectChanges();
+        kit.http.expectOne(`/api/v1/projects/${other}/attachments/limits`).flush(LIMITS_FIXTURE);
+        await settle(kit);
+        kit.type('For the other project');
+        expect(kit.rows()).toBe(2);
+        expect(kit.http.match(`/api/v1/projects/${other}/attachments`)).toHaveLength(2);
+
+        if (outcome === 'stored') {
+          stored(late, 'See this');
+        } else {
+          late.flush(REFUSED.body, REFUSED);
+        }
+        await retried;
+        await settle(kit);
+
+        expect(kit.rows()).toBe(2);
+        expect(kit.has('attach-retry')).toBe(false);
+        expect(kit.has('attach-notice')).toBe(false);
+        expect(kit.has('chat-send-error')).toBe(false);
+        expect(kit.drafts.projects()[other]?.chatDraft).toBe('For the other project');
+      },
+    );
+
+    it('drops the earlier error once a refused Retry marks the files themselves', async () => {
+      const kit = await dropThenAdd();
+      const second = kit.fixture.componentInstance.send();
+      kit.http.expectOne(URL).error(new ProgressEvent('error'), { status: 0 });
+      await second;
+      await settle(kit);
+      expect(kit.has('chat-send-error')).toBe(true);
+      const retried = kit.store.retry(kit.key);
+      kit.http.expectOne(URL).flush(REFUSED.body, REFUSED);
+      await retried;
+      await settle(kit);
+      expect(kit.has('attach-notice')).toBe(true);
+      expect(kit.has('chat-send-error')).toBe(false);
     });
 
     it.each(['attachment-not-found', 'attachment-not-linkable'])(
