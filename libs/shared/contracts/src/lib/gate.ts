@@ -1,5 +1,6 @@
-import type { ReviewJobRole } from './job';
-import { checked, isRecord, oneOf, record, type InputCheck } from './tracker/inputs';
+import { isUlid } from './account';
+import { REVIEW_JOB_ROLES, type ReviewJobRole } from './job';
+import { checked, isRecord, oneOf, record, text, type InputCheck } from './tracker/inputs';
 
 /**
  * Which gate decides a project's merges (#446 Phase 2-C, owner decision D5 (a)): `github` keeps the GitHub-era
@@ -288,16 +289,88 @@ export interface GateShadowWindowDto {
   readonly met: boolean;
 }
 
+/** Owner decision 2026-12-27 (#1567): how many merges whose verdicts the owner read in full open the switch. */
+export const MERGE_EVIDENCE_MIN_MERGES = 10;
+/** A confirmation older than this no longer counts. */
+export const MERGE_EVIDENCE_MAX_AGE_DAYS = 30;
+
+/**
+ * The other way to open the switch (#1567), for a project whose reviews are console jobs and leave nothing on GitHub
+ * to compare with: a rehearsal on another project of the account, then merges whose verdicts the owner confirmed
+ * reading. The two ways never add up.
+ */
+export interface GateMergeEvidenceDto {
+  /** Where the owner recorded the rehearsal; no merge counts before it. */
+  readonly rehearsal: { readonly projectSlug: string; readonly at: string } | null;
+  readonly confirmedMerges: number;
+  /** Among them, one that needed SECURITY. */
+  readonly hasSecurityMerge: boolean;
+  /** Among them, one that was sent back and passed later. */
+  readonly hasSentBackMerge: boolean;
+  readonly met: boolean;
+}
+
+/** `POST …/gate-rehearsals` (#1567, owner only): the project the rehearsal took place on. */
+export interface GateRehearsalInput {
+  readonly projectSlug: string;
+}
+
+export interface GateRehearsalDto {
+  readonly projectSlug: string;
+  readonly at: string;
+}
+
+export function checkGateRehearsalInput(body: unknown): InputCheck<GateRehearsalInput> {
+  return checked(() => {
+    const fields = record(body, ['projectSlug']);
+    return { projectSlug: text('projectSlug', fields['projectSlug'], 64, 1) };
+  });
+}
+
+/** `POST …/prs/:number/gate-confirmations` (#1567, owner only): "I have read these verdicts of this head". */
+export interface GateConfirmationInput {
+  readonly headSha: string;
+  /** Every verdict that counts for the gate, one per required role. */
+  readonly verdictIds: readonly string[];
+}
+
+export interface GateConfirmationDto {
+  readonly number: number;
+  readonly headSha: string;
+  readonly at: string;
+}
+
+const HEAD_SHA = /^[0-9a-f]{40}$/;
+const isHeadSha = (value: unknown): value is string => typeof value === 'string' && HEAD_SHA.test(value);
+const isVerdictIds = (value: unknown): value is readonly string[] =>
+  Array.isArray(value) &&
+  value.length >= 1 &&
+  value.length <= REVIEW_JOB_ROLES.length &&
+  value.every(isUlid) &&
+  new Set(value).size === value.length;
+
+export function checkGateConfirmationInput(body: unknown): InputCheck<GateConfirmationInput> {
+  return checked(() => {
+    const fields = record(body, ['headSha', 'verdictIds']);
+    return {
+      headSha: oneOf('headSha', fields['headSha'], isHeadSha),
+      verdictIds: oneOf('verdictIds', fields['verdictIds'], isVerdictIds),
+    };
+  });
+}
+
 /** `GET /api/v1/projects/:slug/gate-source` (#1106, owner only): the switch's value and what it waits for. */
 export interface GateSourceStatusDto {
   readonly gateSource: GateSource;
   readonly readiness: GateReadinessDto;
   readonly shadow: GateShadowWindowDto;
+  readonly evidence: GateMergeEvidenceDto;
 }
 
 /**
  * Why the switch to the console gate is held back (#1106 Q3 (a), enforced by `PUT …/gate-source` since #1137), in the
- * order the owner fixes them. The API's 409 `gate-source-held` names them in `blockers`; the console shows the same.
+ * order the owner fixes them. `shadow-window` is lifted by the window or, on its own, by the confirmed merges (#1567).
+ * The API's 409 `gate-source-held` names them in `blockers`; the console shows the same.
  */
 export const GATE_SWITCH_BLOCKERS = ['no-runner', 'role-keys', 'shadow-window'] as const;
 export type GateSwitchBlocker = (typeof GATE_SWITCH_BLOCKERS)[number];
@@ -307,7 +380,7 @@ export const isGateSwitchBlocker = (value: unknown): value is GateSwitchBlocker 
 
 /** Empty when the switch to the console is open. Switching back to GitHub is never held. */
 export function gateSwitchBlockersOf(
-  status: Pick<GateSourceStatusDto, 'readiness' | 'shadow'>,
+  status: Pick<GateSourceStatusDto, 'readiness' | 'shadow' | 'evidence'>,
 ): GateSwitchBlocker[] {
   const blockers: GateSwitchBlocker[] = [];
   if (status.readiness.runners.length === 0) {
@@ -315,7 +388,7 @@ export function gateSwitchBlockersOf(
   } else if (!status.readiness.ready) {
     blockers.push('role-keys');
   }
-  if (!status.shadow.met) {
+  if (!status.shadow.met && !status.evidence.met) {
     blockers.push('shadow-window');
   }
   return blockers;

@@ -251,6 +251,13 @@ export type {
 export { ProjectDispatchRepo } from './lib/jobs/project-dispatch.repo';
 export { GateSourceRepo } from './lib/gate/gate-source.repo';
 export type { GateSourceWrite } from './lib/gate/gate-source.repo';
+export { GateEvidenceRepo, mergeEvidenceOf } from './lib/gate/gate-evidence.repo';
+export type {
+  ConfirmedMergeRecord,
+  GateRehearsalRecord,
+  NewGateConfirmation,
+  NewGateRehearsal,
+} from './lib/gate/gate-evidence.repo';
 export {
   GateReadinessRepo,
   SHADOW_NOTICES_READ_MAX,

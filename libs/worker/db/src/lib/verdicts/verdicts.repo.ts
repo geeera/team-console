@@ -284,6 +284,18 @@ export class VerdictsRepo {
     return row === null ? null : toRecord(row);
   }
 
+  /** The verdict of the pull request recorded last, on whatever head: by insertion, as clocks of two Workers may differ. */
+  async newestIdOf(slug: string, number: number): Promise<string | null> {
+    const row = await this.db
+      .prepare(
+        `SELECT v.id FROM verdicts v JOIN pull_requests p ON p.id = v.pull_request_id
+         WHERE p.project_slug = ?1 AND p.number = ?2 ORDER BY v.rowid DESC LIMIT 1`,
+      )
+      .bind(slug, number)
+      .first<{ id: string }>();
+    return row?.id ?? null;
+  }
+
   /** The verdict a review job gave (one since 0080; the first of an older job that gave more), or `null`. */
   async findByJob(jobId: string): Promise<VerdictRecord | null> {
     const row = await this.db
