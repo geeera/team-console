@@ -62,7 +62,8 @@ export class RoleRow {
       return 'teamConfig.role.security';
     }
     if (this.isLocked()) {
-      return 'teamConfig.role.locked';
+      // The list says why once, above it (#1649); the team graph's quick edit keeps the whole `locked` line.
+      return 'teamConfig.role.lockedShort';
     }
     return this.settings().enabled ? null : 'teamConfig.role.off';
   });

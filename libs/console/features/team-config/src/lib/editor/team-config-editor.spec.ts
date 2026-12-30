@@ -90,7 +90,7 @@ describe('TeamConfigEditor', () => {
       const description = (toggle.getAttribute('aria-describedby') ?? '')
         .split(' ')
         .map((id) => document.getElementById(id)?.textContent?.trim());
-      expect(description).toEqual([t('teamConfig.role.locked'), t('teamConfig.role.lockedLead')]);
+      expect(description).toEqual([t('teamConfig.role.lockedShort'), t('teamConfig.role.lockedLead')]);
     }
     const security = testId(el, 'role-security') as HTMLElement;
     expect(security.querySelector('[role="switch"]')).toBeNull();

@@ -4078,7 +4078,8 @@
         "ux-designer": "Projektant UX",
         "ui-designer": "Projektant UI"
       },
-      "locked": "Zawsze włączona",
+      "locked": "Zawsze włączona: bez niej zespół nie działa.",
+      "lockedShort": "Zawsze włączona",
       "lockedLead": "Role z kłódką są zawsze włączone: bez nich zespół nie działa.",
       "security": "Rozstrzyga kontrola bezpieczeństwa; bez możliwości zmiany.",
       "off": "Wyłączona: nie powstają dla niej joby.",

@@ -4078,7 +4078,8 @@
         "ux-designer": "Diseñador UX",
         "ui-designer": "Diseñador UI"
       },
-      "locked": "Siempre activo",
+      "locked": "Siempre activo: el equipo no puede trabajar sin él.",
+      "lockedShort": "Siempre activo",
       "lockedLead": "Los roles con candado están siempre activos: el equipo no puede trabajar sin ellos.",
       "security": "Lo decide la comprobación de seguridad; no es configurable.",
       "off": "Desactivado: no se crean jobs para este rol.",

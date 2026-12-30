@@ -92,7 +92,7 @@ test('the owner opens Team, edits roles, a model and the budget by keyboard alon
     await expect(orchestrator).toHaveAttribute('aria-disabled', 'true');
     // #1649: the row says «Всегда включена»; the why is the list's one line above, which describes the switch too.
     await expect(orchestrator).toHaveAccessibleDescription(
-      `${ru('teamConfig.role.locked')} ${ru('teamConfig.role.lockedLead')}`,
+      `${ru('teamConfig.role.lockedShort')} ${ru('teamConfig.role.lockedLead')}`,
     );
     await expect(page.getByTestId('role-security').getByRole('switch')).toHaveCount(0);
     // The suggested budget is a hint, never a value.
