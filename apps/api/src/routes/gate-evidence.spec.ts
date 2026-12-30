@@ -15,6 +15,7 @@ import {
   jobActor,
   pullRequestsGitHub,
   seedGitHubProject,
+  seedPullRequest,
   seedTrackerProject,
   send,
   slugOf,
@@ -148,6 +149,17 @@ describe('POST …/prs/:number/gate-confirmations', () => {
     const response = await confirm(gate, { headSha: HEAD, verdictIds: [] });
     expect(response.status).toBe(422);
     expect(await response.json()).toMatchObject({ field: 'verdictIds' });
+  });
+
+  it('refuses a project that has not moved to the console', async () => {
+    const slug = await seedGitHubProject();
+    await seedPullRequest(slug, NUMBER, { headSha: HEAD });
+    const response = await send('POST', `${P}/${slug}/prs/${String(NUMBER)}/gate-confirmations`, {
+      headSha: HEAD,
+      verdictIds: ['01M6YSNJ000000000000000001'],
+    });
+    expect(response.status).toBe(409);
+    expect(await slugOf(response)).toBe('tracker-not-cut-over');
   });
 
   it('is never a job’s', async () => {

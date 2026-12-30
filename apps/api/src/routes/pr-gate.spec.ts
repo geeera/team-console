@@ -609,21 +609,22 @@ describe('PUT …/gate-source', () => {
     const sentBack = await recordVerdict(gate, 'qa', 'changes-requested', { createdAt: daysAgo(19) });
     const rehearsalSlug = await seedGitHubProject();
     await new GateEvidenceRepo(env.DB).recordRehearsal(
-      { id: '01M6YSNJ0000000000GR000001', projectSlug: slug, rehearsalSlug, at: daysAgo(20), by: 'owner' },
+      { id: '01M6YSNJ0000000000GR000001', projectSlug: slug, rehearsalSlug, at: daysAgo(40), by: 'owner' },
       audit('project.gate-rehearsal-recorded', slug),
     );
     const { gates } = resolveTeamConfig(null, { revision: 0, accessSource: 'subscription' });
-    for (let pr = 101; pr <= 109; pr += 1) {
+    // 110 is confirmed too long ago to count.
+    for (let pr = 101; pr <= 110; pr += 1) {
       await seedPullRequest(slug, pr, { headSha: HEAD });
     }
     await env.DB.prepare(
       `INSERT INTO gate_confirmations (id, project_slug, pull_request_id, head_sha, base_ref, verdict_ids,
          newest_verdict_id, needed_security, required_rule, created_at, created_by)
        SELECT '01M6YSNJ0000000000GC000' || printf('%03d', number), project_slug, id, head_sha, base_ref,
-         json_array(?4), ?4, number = 101, ?2, ?3, 'owner'
+         json_array(?4), ?4, number = 101, ?2, iif(number = 110, ?5, ?3), 'owner'
        FROM pull_requests WHERE project_slug = ?1`,
     )
-      .bind(slug, requiredRuleOf(gates), daysAgo(10), sentBack)
+      .bind(slug, requiredRuleOf(gates), daysAgo(10), sentBack, daysAgo(31))
       .run();
     const merge = (number: number): Promise<unknown> =>
       env.DB.prepare(
