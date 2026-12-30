@@ -173,6 +173,9 @@ export const TRACKER_MATRIX = {
   // #1103 (D5 (a)): which gate decides the project's merges is the owner's alone.
   [`GET ${P}/gate-source`]: OWNER_ONLY('The gate-source switch and its readiness are the owner’s'),
   [`PUT ${P}/gate-source`]: OWNER_ONLY('Which gate decides merges is the owner’s'),
+  // #1567: so is the evidence that opens the switch.
+  [`POST ${P}/gate-rehearsals`]: OWNER_ONLY('A rehearsal is recorded by the owner'),
+  [`POST ${P}/prs/:number/gate-confirmations`]: OWNER_ONLY('Verdicts are confirmed as read by the owner'),
   // #1037: the scheduled start is the account's to read and the owner's to set; no job reads or writes it.
   [`GET ${P}/schedule`]: ACCOUNT_READ('The schedule is read by the account'),
   [`PUT ${P}/schedule`]: OWNER_ONLY('The schedule is the owner’s'),

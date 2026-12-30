@@ -149,6 +149,8 @@ export const ROUTE_SCOPES = {
   [`GET ${P}/prs/:number/summary`]: PROJECT,
   [`GET ${P}/gate-source`]: PROJECT,
   [`PUT ${P}/gate-source`]: PROJECT,
+  [`POST ${P}/gate-rehearsals`]: PROJECT,
+  [`POST ${P}/prs/:number/gate-confirmations`]: PROJECT,
   // #1037: the project's scheduled start.
   [`GET ${P}/schedule`]: PROJECT,
   [`PUT ${P}/schedule`]: PROJECT,

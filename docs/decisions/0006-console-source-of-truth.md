@@ -162,6 +162,7 @@ creates a row (24 h), `If-Match: "<version>"` on item updates (412 `item-version
 | `POST …/items/:key/decisions`, `…/requests` | **owner only** | — | — |
 | `POST …/requests/:id/handled` | — | `pm` | — |
 | `POST …/prs/:number/verdicts` | — | `qa`, `reviewer`, `security` (signed) | — |
+| `POST …/gate-rehearsals`, `POST …/prs/:number/gate-confirmations` (#1567) | **owner only** | — | — |
 | `GET …/prs/:number/review-input` | — | `qa`, `reviewer`, `security` (the running review job's own pull request) | — |
 | `GET …/prs/:number/gate`; `POST …/prs/:number/merge` | yes (read) | `orchestrator` (merge, after the gate) | — |
 | `POST …/jobs` (Run now), `POST …/team/pause|resume` | yes | `orchestrator` (`pause` on the failure streak) | — |
@@ -344,7 +345,11 @@ Amendment (#1102, Phase 2-C S1, migration `0055_verdicts`; architect note on #44
   D1, owner-only), not from `project.yml` on the default branch; the base branch's `security_paths` can only add.
   `projects.gate_source` (`github` by default, D5: per project, owner-only, audited) says which gate decides; while
   it is `github` the console's gate runs in shadow, and a mismatch never passes anything (D1: at least 10 merged PRs
-  with zero mismatch and 7 days before a switch). A fork head (`pull_requests.head_fork = 1`) is never reviewed.
+  with zero mismatch and 7 days before a switch). A project whose reviews are console jobs leaves nothing on GitHub to
+  compare with, so since #1567 (owner decision 2026-12-27) a second way opens the switch: a rehearsal on another project,
+  then 10 merges whose verdicts the owner confirmed reading in full, one of which needed SECURITY and one was sent back,
+  none confirmed more than 30 days ago. The two ways never add up, and the switch stays the owner's click. A fork head
+  (`pull_requests.head_fork = 1`) is never reviewed.
 - **Mirror to GitHub, as the carry-over** (D4): the review skill posts the GitHub review beside the verdict row until
   Phase 6, which retires the review App and `PT_*`. The "Not yet" bullet on mirroring is answered by this.
 - **Trust boundary.** A verdict proves that a `review` job of role R the console enqueued for (PR, head), running on
