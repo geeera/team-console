@@ -144,11 +144,19 @@ export interface ReviewWorld {
  * claimed `parentKind` job (an `orchestrate` step unless a case wants another lineage), and the reviewer's role key.
  */
 export async function seedReviewWorld(
-  options: { readonly role?: ReviewJobRole; readonly parentKind?: string; readonly start?: boolean } = {},
+  options: {
+    readonly role?: ReviewJobRole;
+    readonly parentKind?: string;
+    readonly start?: boolean;
+    readonly baseRef?: string;
+  } = {},
 ): Promise<ReviewWorld> {
   const role = options.role ?? 'reviewer';
   const project = await seedTrackerProject();
-  await seedPullRequest(project.slug, VERDICT_PR, { headSha: VERDICT_HEAD });
+  await seedPullRequest(project.slug, VERDICT_PR, {
+    headSha: VERDICT_HEAD,
+    ...(options.baseRef === undefined ? {} : { baseRef: options.baseRef }),
+  });
   const parentKind = options.parentKind ?? 'orchestrate';
   const parent = await seedClaimedJob(project.slug, parentKind === 'task' ? 'orchestrate' : parentKind);
   const reviewJobId =

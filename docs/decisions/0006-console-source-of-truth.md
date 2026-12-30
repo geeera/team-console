@@ -370,7 +370,8 @@ Amendment (#1567, migration `0080_verdict_base_once_per_job`):
   and its item.
 - **A review job reads its pull request from the console** (#1567). `GET …/prs/:number/review-input` answers the text, the
   checks, the commit the changes start from and the reasons for a SECURITY review of the job's own pull request, and its
-  role's own earlier verdicts; the code comes from the job's clone. The job needs no GitHub key, and the console no new permission.
+  role's own earlier verdicts; the code comes from the job's clone. The job needs no GitHub key, and the console no new
+  permission.
 - **A review of an earlier head or base is cancelled** (`review-target-moved`) when the pull request moves, whether queued
   or running, and the run is woken to ask for a new one.
 - **A run gets a review once per head and base** (#1636, migration `0081_review_jobs_by_target`, an index). Once the role's

@@ -102,8 +102,8 @@ export function policyActorOfContext(c: WorkerContext<ApiEnv>): PolicyActor {
  * mounted once on `/api/*` after the auth seam, it refuses a job on every other route (403 `owner-only`) before that
  * route's code runs — the registry, the owner's answer and connection routes and the other GitHub-backed reads were
  * written for the owner and the service and judge neither the job's role nor its project. A kind narrower than its
- * role is then refused every write it does not list: `chat` (#1553, 403 `chat-kind`), `orchestrate` and `task` (#1567,
- * 403 `job-kind`, or the row's own answer where the role alone is refused).
+ * role is then refused every write it does not list: `chat` (#1553, 403 `chat-kind`), `orchestrate`, `task` and
+ * `review` (#1567, 403 `job-kind`, or the row's own answer where the role alone is refused).
  */
 export const jobScopeMiddleware: MiddlewareHandler<WorkerHonoEnv<ApiEnv>> = async (c, next) => {
   const identity = c.get('identity');

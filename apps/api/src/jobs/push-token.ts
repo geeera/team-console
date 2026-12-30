@@ -325,8 +325,8 @@ export async function issueJobPushToken(
   };
   const issued = expiresAt !== null && (await recordIssued(expiresAt));
   if (!issued) {
-    // The job ended (a cancel, a lapse, a revoke), the operator's stop or the account's was set while GitHub minted, or
-    // the mint outran its deadline: the token is revoked here and never handed out.
+    // The job ended (a cancel, a lapse, a revoke), its project was archived, the operator's stop or the account's was set
+    // while GitHub minted, or the mint outran its deadline: the token is revoked here and never handed out.
     const revoke = await connection.auth.revokeScoped(token);
     if (expiresAt === null) {
       await withhold('internal', null, revoke);
@@ -342,7 +342,7 @@ export async function issueJobPushToken(
       return { kind: 'account-stopped' };
     }
     await withhold('job-ended', null, revoke);
-    return { kind: 'not-admitted' };
+    return facts === null ? { kind: 'repository' } : { kind: 'not-admitted' };
   }
   logger.info('job push token issued', { jobId: job.id, grantId: tokenId, repositoryId });
   return {

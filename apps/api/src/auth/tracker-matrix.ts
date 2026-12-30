@@ -420,8 +420,8 @@ const JOB_QUERY_REQUIRED: Partial<Readonly<Record<TrackerRoute, string>>> = {
  * writes its replies and its chat actions, nothing else (no file link either, #1555). An allow-list: a write row added
  * to the matrix later is refused until it is listed.
  *
- * An `orchestrate` step and a developer's `task` (#1567) write what their skills' commands write and no more. Both
- * need comments for the reason of a status change.
+ * An `orchestrate` step, a developer's `task` and a `review` (#1567) write what their skills' commands write and no
+ * more. The first two need comments for the reason of a status change; a review gives its verdict.
  */
 const JOB_KIND_WRITES: ReadonlyMap<string, ReadonlyMap<TrackerRoute, RoutePattern>> = new Map([
   ['chat', routePatternsOf<TrackerRoute>([`POST ${P}/chat/replies`, `POST ${P}/chat/actions`])],
@@ -443,6 +443,7 @@ const JOB_KIND_WRITES: ReadonlyMap<string, ReadonlyMap<TrackerRoute, RoutePatter
       `POST ${P}/items/:key/pr-links`,
     ]),
   ],
+  ['review', routePatternsOf<TrackerRoute>([`POST ${P}/prs/:number/verdicts`])],
 ]);
 
 /** Whether `method path` is a write the job's kind does not have, whatever its role's matrix row says. */

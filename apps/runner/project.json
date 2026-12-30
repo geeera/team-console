@@ -18,7 +18,9 @@
     "test": {
       "inputs": [
         "...",
+        "{workspaceRoot}/.claude/skills/orchestrate/SKILL.md",
         "{workspaceRoot}/.claude/skills/pm-chat/SKILL.md",
+        "{workspaceRoot}/.claude/skills/task/SKILL.md",
         "{workspaceRoot}/.claude/product-team/reference/schedule-and-models.md"
       ]
     }

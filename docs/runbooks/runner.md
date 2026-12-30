@@ -635,9 +635,9 @@ and Read tools (`--tools Bash,Read`): no subagents, no web, no messages to other
 (`--setting-sources ''`), because a permission rule there would add to that list. The job's `--settings` file (effort,
 prompt caching) and the managed settings still apply.
 
-**Which kinds a runner starts (#1567).** Only a kind with a command list starts; today that is `chat`. `orchestrate`,
-`review`, `task` and `design-revision` are refused with `kind-not-run` ("not enabled in this runner release") until a
-release switches them on; `slot-pm`, `slot-dev`, `slot-qa`, `burn`, `kickoff`, `audit`, `import` and `digest` are
+**Which kinds a runner starts (#1567).** Only a kind switched on with its command list starts; today that is `chat`.
+`orchestrate`, `review`, `task` and `design-revision` are refused, a list written for them or not, with `kind-not-run`
+("not enabled in this runner release") until a release switches them on; `slot-pm`, `slot-dev`, `slot-qa`, `burn`, `kickoff`, `audit`, `import` and `digest` are
 refused as not supported. The refusal comes before a mirror, clone or sandbox is made. A kind's list may also name its
 tools, the clone-relative paths its write tools may change (`Edit(./…)`) and the paths closed to them whatever else is
 open; all are compiled into the runner. `env.passthrough` variables reach `chat` jobs only.
