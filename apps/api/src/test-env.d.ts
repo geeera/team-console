@@ -37,6 +37,7 @@ declare global {
       MIGRATION_DB_0050: D1Database;
       MIGRATION_DB_0073: D1Database;
       MIGRATION_DB_0076: D1Database;
+      MIGRATION_DB_0084: D1Database;
       MIGRATION_DB_0079: D1Database;
       MIGRATION_DB_0083: D1Database;
       MIGRATION_DB_0080: D1Database;

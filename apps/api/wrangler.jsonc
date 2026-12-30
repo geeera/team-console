@@ -65,6 +65,8 @@
         "ALLOW_ACTIONS_SETUP_WRITE": "true",
         // #1371: push tokens for `task` jobs; "false" in every environment until a reviewed change turns one on.
         "ALLOW_JOB_PUSH_TOKENS": "false",
+        // #1695: read tokens for a runner's own fetch; "false" in every environment until a reviewed change turns one on.
+        "ALLOW_JOB_READ_TOKENS": "false",
         // #1559: whether owners see the "Stop everything" button and the server takes a new stop (a resume always works);
         // "false" until a reviewed change turns it on.
         "ACCOUNT_STOP_OFFERED": "false",
@@ -113,6 +115,8 @@
         "ALLOW_ACTIONS_SETUP_WRITE": "false",
         // #1371: push tokens for `task` jobs; "false" in every environment until a reviewed change turns one on.
         "ALLOW_JOB_PUSH_TOKENS": "false",
+        // #1695: read tokens for a runner's own fetch; "false" in every environment until a reviewed change turns one on.
+        "ALLOW_JOB_READ_TOKENS": "false",
         // #1559: whether owners see the "Stop everything" button and the server takes a new stop (a resume always works);
         // "false" until a reviewed change turns it on.
         "ACCOUNT_STOP_OFFERED": "false",
@@ -155,6 +159,8 @@
         "ALLOW_ACTIONS_SETUP_WRITE": "false",
         // #1371: push tokens for `task` jobs; "false" in every environment until a reviewed change turns one on.
         "ALLOW_JOB_PUSH_TOKENS": "false",
+        // #1695: read tokens for a runner's own fetch; "false" in every environment until a reviewed change turns one on.
+        "ALLOW_JOB_READ_TOKENS": "false",
         // #1559: whether owners see the "Stop everything" button and the server takes a new stop (a resume always works);
         // "false" until a reviewed change turns it on.
         "ACCOUNT_STOP_OFFERED": "false",

@@ -189,6 +189,11 @@ export const AUDIT_EVENT_KINDS = [
   'job.push-token-minted',
   'job.push-token-withheld',
   'job.push-token-settled',
+  // #1695: a runner was handed a read token for its own fetch, a request ended without one (the failure enum), and the
+  // runner reported what the token did. Details hold ids and enums, never the token.
+  'job.read-token-minted',
+  'job.read-token-withheld',
+  'job.read-token-settled',
 ] as const;
 export type AuditEventKind = (typeof AUDIT_EVENT_KINDS)[number];
 export const isAuditEventKind = (value: unknown): value is AuditEventKind =>

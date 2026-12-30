@@ -61,6 +61,16 @@ describe('every statement that hands out work holds the account stop term (#1559
     expect(issue?.text).toContain(TERM);
   });
 
+  it('a read token is neither asked for nor handed out under a stop (#1695)', () => {
+    const tokens = read(`${DB}/jobs/job-read-tokens.repo.ts`);
+    const admitted = tokens.slice(tokens.indexOf('const ADMITTED_SQL ='));
+    expect(admitted.slice(0, admitted.indexOf(';\n'))).toContain(TERM);
+    const [insert] = writersOf(/INSERT INTO job_read_tokens/u);
+    expect(insert?.text).toContain('${ADMITTED_SQL}');
+    const [issue] = writersOf(/UPDATE job_read_tokens SET status = 'issued'/u);
+    expect(issue?.text).toContain(TERM);
+  });
+
   it.each([
     ['claims a job', /UPDATE jobs SET state = 'claimed'/u, 2],
     ['marks a job dispatched', /UPDATE jobs SET[^`]*dispatched_at = \?/u, 1],

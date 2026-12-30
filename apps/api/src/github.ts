@@ -47,6 +47,30 @@ export function jobPushOf(env: Pick<ApiEnv, 'ALLOW_JOB_PUSH_TOKENS'>): SetupWrit
   return env.ALLOW_JOB_PUSH_TOKENS === 'true' ? 'enabled' : 'disabled';
 }
 
+/**
+ * #1695 switch: the `job-read` mint runs only when `ALLOW_JOB_READ_TOKENS` is exactly `true`; unset or anything else is
+ * off. The route judges it too (`isJobReadAllowed`), with the operator's stop.
+ */
+export function jobReadOf(env: Pick<ApiEnv, 'ALLOW_JOB_READ_TOKENS'>): SetupWrite {
+  return env.ALLOW_JOB_READ_TOKENS === 'true' ? 'enabled' : 'disabled';
+}
+
+/** Every switch the app's auth object is made with; one that changes makes a new object. */
+interface MintSwitches {
+  readonly setupWrite: SetupWrite;
+  readonly jobPush: SetupWrite;
+  readonly jobRead: SetupWrite;
+}
+
+const switchesOf = (env: ApiEnv): MintSwitches => ({
+  setupWrite: setupWriteOf(env),
+  jobPush: jobPushOf(env),
+  jobRead: jobReadOf(env),
+});
+
+const sameSwitches = (a: MintSwitches, b: MintSwitches): boolean =>
+  a.setupWrite === b.setupWrite && a.jobPush === b.jobPush && a.jobRead === b.jobRead;
+
 // The two hosts `GITHUB_FAKE_ORIGIN` stands in for; nothing else is ever rewritten.
 const FAKEABLE_ORIGINS: ReadonlySet<string> = new Set(['https://github.com', 'https://api.github.com']);
 
@@ -240,15 +264,12 @@ export class ApiGitHub {
     | {
         readonly appId: string;
         readonly pem: string;
-        readonly setupWrite: SetupWrite;
-        readonly jobPush: SetupWrite;
+        readonly switches: MintSwitches;
         readonly auth: GitHubAppAuth;
       }
     | undefined;
   private mock: Promise<MockGitHub> | undefined;
-  private mockAuth:
-    | { readonly setupWrite: SetupWrite; readonly jobPush: SetupWrite; readonly auth: GitHubAppAuth }
-    | undefined;
+  private mockAuth: { readonly switches: MintSwitches; readonly auth: GitHubAppAuth } | undefined;
 
   constructor(options: ApiGitHubOptions = {}) {
     // Wrapped: a Workers `fetch` stored on an object and called as its method throws "Illegal invocation".
@@ -315,10 +336,9 @@ export class ApiGitHub {
   }
 
   async connect(env: ApiEnv): Promise<GitHubConnection> {
-    const setupWrite = setupWriteOf(env);
-    const jobPush = jobPushOf(env);
+    const switches = switchesOf(env);
     if (isGitHubMockEnabled(env)) {
-      const mock = await this.mockConnection(setupWrite, jobPush);
+      const mock = await this.mockConnection(switches);
       return { auth: mock.auth, fetch: localIssueThreads(env, mock.fetch, this.fetcher) };
     }
     // Missing or malformed values fail inside GitHubAppAuth as 503 github-auth, before any request is sent.
@@ -329,22 +349,20 @@ export class ApiGitHub {
       real === undefined ||
       real.appId !== appId ||
       real.pem !== pem ||
-      real.setupWrite !== setupWrite ||
-      real.jobPush !== jobPush
+      !sameSwitches(real.switches, switches)
     ) {
       real = {
         appId,
         pem,
-        setupWrite,
-        jobPush,
-        auth: new GitHubAppAuth({ appId, privateKeyPem: pem }, { fetch: this.fetcher, setupWrite, jobPush }),
+        switches,
+        auth: new GitHubAppAuth({ appId, privateKeyPem: pem }, { fetch: this.fetcher, ...switches }),
       };
       this.real = real;
     }
     return { auth: real.auth, fetch: this.fetcher };
   }
 
-  private async mockConnection(setupWrite: SetupWrite, jobPush: SetupWrite): Promise<GitHubConnection> {
+  private async mockConnection(switches: MintSwitches): Promise<GitHubConnection> {
     this.mock ??= createMockGitHub();
     let mock: MockGitHub;
     try {
@@ -354,11 +372,10 @@ export class ApiGitHub {
       throw error;
     }
     let mockAuth = this.mockAuth;
-    if (mockAuth === undefined || mockAuth.setupWrite !== setupWrite || mockAuth.jobPush !== jobPush) {
+    if (mockAuth === undefined || !sameSwitches(mockAuth.switches, switches)) {
       mockAuth = {
-        setupWrite,
-        jobPush,
-        auth: new GitHubAppAuth(mock.credentials, { fetch: mock.fetch, setupWrite, jobPush }),
+        switches,
+        auth: new GitHubAppAuth(mock.credentials, { fetch: mock.fetch, ...switches }),
       };
       this.mockAuth = mockAuth;
     }
