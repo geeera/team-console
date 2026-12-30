@@ -6,6 +6,7 @@ const base: ControlsInput = {
   status: 'ready',
   run: idleOrchestrationFixture(),
   availability: 'ready',
+  isRefused: false,
   offReason: null,
   isPending: false,
 };
@@ -32,6 +33,7 @@ describe('controlsViewOf', () => {
         ['step-lost', 'orchestration.wait.stepLost'],
         ['step-cancelled', 'orchestration.wait.stepCancelled'],
         ['item-not-workable', 'orchestration.wait.itemNotWorkable'],
+        ['kind-not-run', 'orchestration.wait.kindNotRun'],
       ] as const
     ).map(
       ([waitReason, key]) =>
@@ -60,6 +62,14 @@ describe('controlsViewOf', () => {
     const view = controlsViewOf({ ...base, availability: 'none' });
     expect(view.isOff).toBe(true);
     expect(view.reasonKey).toBe('orchestration.reason.noRunner');
+  });
+
+  it('holds Start, and never Stop, while the connected runner runs no team steps (#1734)', () => {
+    const start = controlsViewOf({ ...base, isRefused: true });
+    expect(start.isOff).toBe(true);
+    expect(start.reasonKey).toBe('orchestration.reason.kindNotRun');
+    const stop = controlsViewOf({ ...base, isRefused: true, run: runningOrchestrationFixture() });
+    expect(stop).toMatchObject({ action: 'stop', isOff: false, reasonKey: null });
   });
 
   it('never holds Stop for no runner: Stop is server-side', () => {

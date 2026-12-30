@@ -356,6 +356,21 @@ until it is listed). Reads stay the role's.
   `transition-role`, reason `not-merged`). An item without a linked pull request is the owner's to finish. The owner
   and jobs of other kinds finish items as before.
 
+## Amendment (#1734) — a runner that runs no steps
+
+A runner names the kinds its release runs nowhere but in a `kind-not-run` refusal. The console keeps each refusal
+(`runner_refused_kinds`) until that runner starts again (`GET /runner/self`) or is revoked.
+
+- The refusal is a setup refusal: with no sign that the job ran, it neither adds to the failure streak nor resets it.
+- A kind is held back while a runner that may take the project's jobs refused it and no connected one is left that did
+  not. Start, Continue and Run now answer 409 `kind-not-run`, a scheduled slot is skipped with that outcome, and a
+  design revision is saved without its job. A project with no refusal starts as before, so the first start on such a
+  runner is still tried, once.
+- The claim leaves a kind to the runners that did not refuse it.
+- A run whose newest step was refused waits with `kind-not-run`. The wait ends by itself: once a connected runner may
+  run steps the refused one reads as `failed`, and the next wake (the recovery sweep at the latest) takes the next step.
+- `kind-not-run` after a job that ran, and every other failure, counts as before.
+
 ## References
 
 - Architect note on #633 (implementation note; §1 decisions 1–7, §3, §4, §5, §7, §9 questions 3 and 4).

@@ -5,7 +5,7 @@ import {
   type OrchestrationFailureKind,
   type OrchestrationResult,
 } from '@console/entities/orchestration';
-import type { OrchestrationDto, RunnerAvailability } from '@shared/contracts';
+import type { JobKind, OrchestrationDto, RunnerAvailability } from '@shared/contracts';
 import { applicationConfig, moduleMetadata, type Meta, type StoryObj } from '@storybook/angular';
 import { OrchestrationControls } from './orchestration-controls';
 
@@ -20,6 +20,7 @@ interface Answers {
 
 interface Args {
   readonly availability: RunnerAvailability | null;
+  readonly refusedKinds: readonly JobKind[];
 }
 
 const ok = (value: OrchestrationDto): Answer => ({ ok: true, value });
@@ -54,11 +55,11 @@ const meta: Meta<Args> = {
     props: args,
     template: `
       <div style="max-width: calc(var(--card-min-w) * 2)">
-        <tc-orchestration-controls slug="team-console" [availability]="availability" />
+        <tc-orchestration-controls slug="team-console" [availability]="availability" [refusedKinds]="refusedKinds" />
       </div>
     `,
   }),
-  args: { availability: 'ready' },
+  args: { availability: 'ready', refusedKinds: [] },
   argTypes: {
     availability: { control: 'select', options: ['ready', 'offline', 'paused', 'team-paused', 'none', null] },
   },
@@ -115,6 +116,12 @@ export const Stopping: Story = {
 /** No runner serves the project: Start stays readable and focusable, held back with the reason under it. */
 export const NoRunner: Story = {
   args: { availability: 'none' },
+  decorators: [withAnswers({ read: ok(idleOrchestrationFixture()) })],
+};
+
+/** #1734: the connected runner's release runs no team steps: Start is held back, with what to do. */
+export const RunnerRefusesTeam: Story = {
+  args: { refusedKinds: ['orchestrate'] },
   decorators: [withAnswers({ read: ok(idleOrchestrationFixture()) })],
 };
 

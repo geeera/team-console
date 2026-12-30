@@ -85,6 +85,7 @@ describe('migrations on a fresh D1', () => {
       'runner_enrolments',
       'runner_limit_readings',
       'runner_nonces',
+      'runner_refused_kinds',
       'runners',
       'schedules',
       'sessions',
@@ -185,6 +186,7 @@ describe('migrations on a fresh D1', () => {
       '0082_chat_decisions.sql',
       '0083_repository_refused_notices.sql',
       '0084_job_read_tokens.sql',
+      '0085_runner_refused_kinds.sql',
     ]);
   });
 

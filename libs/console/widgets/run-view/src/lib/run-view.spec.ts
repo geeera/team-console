@@ -84,6 +84,7 @@ async function render(options: Setup) {
     watch: () => () => undefined,
     refresh: vi.fn(async () => undefined),
     status: signal('ready'),
+    refusedKinds: signal([]),
     canRunNow: signal(options.canRunNow ?? true),
     availability: signal(options.availability ?? 'ready'),
     eventsOf: (id: string) => options.events?.get(id) ?? [],

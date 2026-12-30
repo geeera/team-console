@@ -151,6 +151,7 @@ export function createNeedsYouRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<ApiE
     const orchestrationWaits = await orchestrationWaitsOf(
       c.env.DB,
       read.map((row) => row.slug),
+      new Date(),
     );
     // #1320 S2: Run-now orchestrator jobs the runner's stall watcher escalated; one D1 read for every project.
     const stalledJobs = await stalledJobsOf(

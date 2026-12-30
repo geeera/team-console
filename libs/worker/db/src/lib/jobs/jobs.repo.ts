@@ -47,6 +47,7 @@ import {
   runnerScopeCoversSql,
   runnerServesSql,
 } from '../team-config/access-source';
+import { runnerRefusesKindSql } from '../runners/runner-refused-kinds.repo';
 import { isConstraintError } from '../tracker/constraint-error';
 
 /**
@@ -847,6 +848,8 @@ export class JobsRepo {
    * Actions jobs no run has exchanged yet, must stay below `entitlementsOf(account).maxConcurrency`, counted in this same
    * statement, so of two runners racing for the account's last slot one claims and the other gets nothing. The limit is
    * computed from the account row read just before, and the statement requires that row unchanged; `0` claims nothing.
+   *
+   * A kind this runner refused since it started (#1734) is left for a runner that runs it.
    */
   async claim(request: ClaimRequest): Promise<JobRecord | null> {
     // #1326 §4.2: a runner the policy holds at zero claims nothing, and no write is spent on finding that out.
@@ -876,6 +879,7 @@ export class JobsRepo {
                SELECT 1 FROM runners r
                WHERE r.id = ?1 AND r.account_id = ?5 AND r.revoked_at IS NULL AND ${runnerServesSql('r', 'j.project_slug')})
              AND (j.needs_local = 0 OR ?6 = 1)
+             AND NOT ${runnerRefusesKindSql('?1', 'j.kind')}
              AND t.paused_at IS NULL
              AND EXISTS (
                SELECT 1 FROM runners me

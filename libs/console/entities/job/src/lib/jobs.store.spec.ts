@@ -62,6 +62,24 @@ describe('JobsStore', () => {
     vi.useRealTimers();
   });
 
+  it('keeps the kinds no connected runner runs, and forgets them with the next answer (#1734)', async () => {
+    const store = setup();
+    api.lists.push(
+      ok({
+        jobs: [],
+        nextCursor: null,
+        runnerAvailability: 'ready',
+        canRunNow: true,
+        refusedKinds: ['orchestrate'],
+      }),
+    );
+    store.watch('team-console');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.refusedKinds()).toEqual(['orchestrate']);
+    await vi.advanceTimersByTimeAsync(JOBS_IDLE_POLL_MS);
+    expect(store.refusedKinds()).toEqual([]);
+  });
+
   it('reads the jobs, then the events of the held ones only', async () => {
     const store = setup();
     api.lists.push(jobsOf(jobFixture(), queuedJobFixture({ id: JOB_FIXTURE_IDS.second })));

@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import {
   JOB_LEASE_SECONDS,
+  KIND_NOT_RUN,
   RUNNER_CHECK_DEADLINE_SECONDS,
   RUNNER_FRESH_POLL_SECONDS,
   RUNNER_FRESH_WINDOW_SECONDS,
@@ -35,6 +36,7 @@ import {
   ProjectsRepo,
   RunnerChecksRepo,
   RunnerLimitsRepo,
+  RunnerRefusedKindsRepo,
   RunnersRepo,
   TeamStateRepo,
   claimTeamConfigOf,
@@ -596,6 +598,10 @@ export function createRunnerJobRoutes(
       if (!finished) {
         await noteStoppedEnd(c, runner, new Date());
         return lostWriteRefusal(c, runner, job.id, now);
+      }
+      // #1734: before the wake below, so the refused step is not followed by another that would be refused alike.
+      if (setupRefusal === KIND_NOT_RUN && !hasRun) {
+        await new RunnerRefusedKindsRepo(c.env.DB).record(runner.runnerId, job.kind, now);
       }
       // A usage or rate limit (#571) is the runner's quota, not the project's fault: the streak leaves it out, but only
       // while this runner holds a pause (#596) — `metrics.reason` alone is the runner's say-so. A setup refusal (#1612)

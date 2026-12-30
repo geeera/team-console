@@ -127,6 +127,19 @@ export function runnerFitsAccessSourceSql(runner: string, project: string): stri
 }
 
 /**
+ * The runner row aliased `runner` is one the claim would consider for the project aliased `p` of the account aliased
+ * `a`: of its account, not revoked, no Actions run's own identity, serving the project by scope (D3 included), access
+ * source and placement. Shared by `runnerAvailability` and the refused kinds (#1734).
+ */
+export function runnerEligibleSql(runner: string, now: string, offlineDefault: string): string {
+  return `(${runner}.account_id = p.account_id AND ${runner}.revoked_at IS NULL
+           AND ${runner}.isolation <> 'actions-ephemeral'
+           AND ${runnerServesSql(runner, 'p.slug')}
+           AND ${runnerFitsAccessSourceSql(runner, 'p')}
+           AND ${claimPlacementAdmitsSql('COALESCE(p.runner_policy, a.default_runner_policy)', `${runner}.id`, now, offlineDefault)})`;
+}
+
+/**
  * A hosted runner `runnerId` about to be enrolled in `accountId` (both SQL expressions) would be admitted by the
  * effective placement of one of the account's `subscription` projects (#707): the enrolment write refuses then, as
  * the placement and team-config writes refuse the same state from their side.

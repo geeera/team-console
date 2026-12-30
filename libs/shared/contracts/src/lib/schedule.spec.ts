@@ -152,6 +152,8 @@ describe('isScheduleDto', () => {
   it('guards the DTO', () => {
     expect(isScheduleDto(dto)).toBe(true);
     expect(isScheduleDto({ ...dto, last: null, nextFireAt: null, acceptedRiskAt: null })).toBe(true);
+    expect(isScheduleDto({ ...dto, startRefused: true })).toBe(true);
+    expect(isScheduleDto({ ...dto, startRefused: false })).toBe(false);
     expect(isScheduleDto({ ...dto, last: { ...dto.last, outcome: 'maybe' } })).toBe(false);
     expect(isScheduleDto({ ...dto, accessSource: 'free' })).toBe(false);
     expect(isScheduleDto({ ...dto, canManage: undefined })).toBe(false);

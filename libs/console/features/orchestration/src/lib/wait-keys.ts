@@ -7,4 +7,5 @@ export const WAIT_KEYS: Readonly<Record<OrchestrationWaitReason, string>> = {
   'step-lost': 'orchestration.wait.stepLost',
   'step-cancelled': 'orchestration.wait.stepCancelled',
   'item-not-workable': 'orchestration.wait.itemNotWorkable',
+  'kind-not-run': 'orchestration.wait.kindNotRun',
 };
