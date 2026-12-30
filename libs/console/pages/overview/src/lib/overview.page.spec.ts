@@ -13,10 +13,7 @@ import {
   ProjectsStore,
 } from '@console/entities/project';
 import { provideConsoleI18n, TranslocoService } from '@console/shared/i18n';
-import {
-  memoryPersistedStateStorage,
-  PERSISTED_STATE_STORAGE,
-} from '@console/shared/persisted-state';
+import { memoryPersistedStateStorage, PERSISTED_STATE_STORAGE } from '@console/shared/persisted-state';
 import { Sheet } from '@console/shared/ui';
 import { deviceTimezoneOf } from '@console/shared/utils';
 import { CommandsSheet } from '@console/widgets/commands-panel';
