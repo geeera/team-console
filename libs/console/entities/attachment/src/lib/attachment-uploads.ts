@@ -208,6 +208,7 @@ export class AttachmentUploads {
       return;
     }
     if (row.state.kind === 'ready' && row.state.missingFrames?.canRetry === true) {
+      // Outside the queue: frames are small, go one after another, and the owner has just asked for these.
       void this.runFrames(row.key, upload, row.state.attachment);
       return;
     }

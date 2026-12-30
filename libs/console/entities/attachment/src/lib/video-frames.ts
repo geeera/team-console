@@ -1,4 +1,4 @@
-import { ATTACHMENT_FRAMES_MAX } from '@shared/contracts';
+import { ATTACHMENT_FRAMES_MAX, ATTACHMENT_FRAME_MS_MAX } from '@shared/contracts';
 
 /** One still picture of a video, and its place in it. */
 export interface VideoFrame {
@@ -13,14 +13,18 @@ const FRAMES_PER_SECOND_MAX = 2;
 const FRAME_QUALITY = 0.8;
 /** One step (opening the video, one jump) that takes longer than this will not end. */
 const STEP_TIMEOUT_MS = 10_000;
+/** A jump that shows no new picture (the video stands there already) says nothing, so the wait for one ends by itself. */
+const PAINT_TIMEOUT_MS = 250;
 /** The message waits for the frames, so a slow device sends the ones it has made by then. */
 export const FRAMES_TIMEOUT_MS = 45_000;
 
 /** Evenly spread, each in the middle of its share: the very first and last pictures of a recording are often empty. */
-export function frameTimesOf(seconds: number): readonly number[] {
-  if (!Number.isFinite(seconds) || seconds <= 0) {
+export function frameTimesOf(length: number): readonly number[] {
+  if (!Number.isFinite(length) || length <= 0) {
     return [];
   }
+  // The console stores no frame past the first day of a video.
+  const seconds = Math.min(length, ATTACHMENT_FRAME_MS_MAX / 1000);
   const count = Math.min(ATTACHMENT_FRAMES_MAX, Math.max(1, Math.ceil(seconds * FRAMES_PER_SECOND_MAX)));
   return Array.from({ length: count }, (_, index) => ((index + 0.5) * seconds) / count);
 }
@@ -101,8 +105,21 @@ async function lengthOf(video: HTMLVideoElement, stop: AbortSignal): Promise<num
 
 async function jump(video: HTMLVideoElement, seconds: number, stop: AbortSignal): Promise<void> {
   const arrived = happened(video, 'seeked', stop);
+  const painted = nextPicture(video);
   video.currentTime = seconds;
   await arrived;
+  await painted;
+}
+
+/** WebKit may end a jump before it has the picture of that place, and the canvas would then draw a black one. */
+function nextPicture(video: HTMLVideoElement): Promise<void> {
+  if (!('requestVideoFrameCallback' in video)) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    video.requestVideoFrameCallback(() => resolve());
+    video.addEventListener('seeked', () => setTimeout(resolve, PAINT_TIMEOUT_MS), { once: true });
+  });
 }
 
 function happened(video: HTMLVideoElement, name: string, stop: AbortSignal): Promise<void> {

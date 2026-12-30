@@ -69,7 +69,7 @@ export const Member: Story = { args: { canRemove: false } };
 export const Dark: Story = { globals: { theme: 'dark' } };
 /** A video under its first frame, and one without any. */
 export const Videos: Story = { args: { files: [CLIP_WITH_FRAMES, CLIP] } };
-export const VideosDark: Story = { args: Videos.args, globals: { theme: 'dark' } };
+export const VideosDark: Story = { ...Videos, globals: { theme: 'dark' } };
 /** Two rows and «Ещё N». */
 export const Many: Story = { args: { files: Array.from({ length: 10 }, (_, n) => picture(n + 1)) } };
 export const ManyPhone: Story = {
