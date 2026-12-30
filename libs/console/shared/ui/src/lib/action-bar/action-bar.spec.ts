@@ -175,14 +175,14 @@ describe('ActionBar', () => {
       const { root, bar, more } = await render(450, { hasLate: true });
       expect(inRow(root)).toEqual(['late', 'export', 'share', 'create']);
       expect(shown(more)).toBe(false);
-      expect(bar.style.minWidth).toBe('');
+      expect(bar.classList).not.toContain('tc-action-bar--insists');
     });
 
     it('asks the neighbour for the room rather than fold the others, which fitted without it', async () => {
       const { root, bar, more } = await render(330, { hasLate: true });
       expect(inRow(root)).toEqual(['late', 'export', 'share', 'create']);
       expect(shown(more)).toBe(false);
-      expect(bar.style.minWidth).toBe('max-content');
+      expect(bar.classList).toContain('tc-action-bar--insists');
     });
 
     it('joins the others in «Ещё» and changes nothing else in the row', async () => {
@@ -193,7 +193,7 @@ describe('ActionBar', () => {
       expect(inRow(root)).toEqual(before);
       expect(shown(more)).toBe(true);
       expect(bar.dataset['collapsed']).toBe('2');
-      expect(bar.style.minWidth).toBe('');
+      expect(bar.classList).not.toContain('tc-action-bar--insists');
     });
   });
 

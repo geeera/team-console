@@ -291,7 +291,7 @@ export class ActionBar {
     const more = this.more().nativeElement;
     items.forEach((item) => item.element.style.removeProperty('display'));
     more.style.removeProperty('display');
-    this.host.style.removeProperty('min-width');
+    this.host.classList.remove('tc-action-bar--insists');
     let collapsed: readonly ActionBarItem[] = [];
     if (this.collapse()) {
       const row = getComputedStyle(this.host);
@@ -312,7 +312,7 @@ export class ActionBar {
         if (collapsed.length > 0) {
           collapsed = [...late, ...collapsed];
         } else {
-          this.host.style.setProperty('min-width', 'max-content');
+          this.host.classList.add('tc-action-bar--insists');
         }
       }
     }
