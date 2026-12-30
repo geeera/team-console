@@ -284,6 +284,9 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   never refuses a tool that asks for no permission, such as `SendMessage`), and names the skill's file
   in the prompt, since the session loads no project skill. `KindLaunch.commands` is required, so a new kind decides it;
   a kind without a command list is refused at launch (`kind-not-run`, #1567).
+  Attached files (#1555): `chat files` and the read rule for the job's own `tmp/tc-files` come together, only with a
+  plugin 0.19.0+ judged as for `chat act` (`withoutChatFiles` otherwise, one `chatFiles` notice), and `keepsTextPrivate`
+  keeps the session's words out of the job's events and summary, since they may tell what a file shows.
   Chat actions (#1553 slice 2a, ADR 0011 d.8–11 and "As built", migration `chat_actions`, `ChatActionsRepo` the only
   reader and writer of `chat_actions`): the `chat` job's one write beside replies is `POST …/chat/actions {kind, target,
   binding, text?, change?, authorisedBy, clientKey, reply}` (`routes/chat-actions.ts`; kinds `item.create|item.edit|
