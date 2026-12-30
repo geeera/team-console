@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { readdir, realpath } from 'node:fs/promises';
+import { realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ensurePrivateDir, pathExists } from '../config/private-files';
 import { removeTree } from '../git/workspace';
@@ -16,7 +16,7 @@ import {
   type RunningProcess,
   type Sandbox,
 } from './backend';
-import { createPrivateSandbox, jobsRootOf, openPrivateSandbox } from './sandbox';
+import { createPrivateSandbox, jobsRootOf, leftoverRootsOf, openPrivateSandbox } from './sandbox';
 
 /**
  * The `none` backend (ADR 0008 decision 3): the job runs as the runner's own user — fixtures and local development
@@ -114,17 +114,23 @@ export class NoneBackend implements IsolationBackend {
     return [...new Set(pids)];
   }
 
-  async preflight(): Promise<void> {
+  async preflight(keep: ReadonlySet<string> = new Set()): Promise<void> {
     await ensurePrivateDir(this.jobsRoot);
-    const left = await this.processesUnder(this.jobsRoot);
+    const kept = new Set<number>();
+    for (const jobId of keep) {
+      for (const pid of await this.processesUnder(join(this.jobsRoot, jobId))) {
+        kept.add(pid);
+      }
+    }
+    const left = (await this.processesUnder(this.jobsRoot)).filter((pid) => !kept.has(pid));
     if (left.length > 0) {
       throw new BackendError(
         `a previous job's process is still running (pid ${left.join(', ')}); stop it first`,
       );
     }
-    for (const entry of await readdir(this.jobsRoot)) {
+    for (const root of await leftoverRootsOf(this.home, keep)) {
       // A sandbox left by a crash: its job is gone, so it is wiped before any new job starts.
-      await removeTree(join(this.jobsRoot, entry));
+      await removeTree(root);
     }
   }
 

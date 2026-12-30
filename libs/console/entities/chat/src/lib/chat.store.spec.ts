@@ -223,6 +223,36 @@ describe('ChatStore', () => {
     stop();
   });
 
+  it('reads the status at the live pace at once after a new start, not a minute later (#1612)', async () => {
+    const store = setup();
+    const refused = chatStatusFixture({ wake: 'failed', failure: 'repository-changed', pending: 1 });
+    api.statuses.push(ok(refused));
+    const stop = store.watch('team-console');
+    await vi.advanceTimersByTimeAsync(0);
+
+    api.wakes.push(ok(chatStatusFixture({ wake: 'queued', pending: 1 })));
+    await store.wakePm();
+    expect(store.isLive()).toBe(true);
+    api.statuses.push(ok(refused));
+    await vi.advanceTimersByTimeAsync(CHAT_LIVE_POLL_MS);
+    expect(store.wake()?.failure).toBe('repository-changed');
+    stop();
+  });
+
+  it('reads the status at the live pace at once after a message was sent (#1612)', async () => {
+    const store = setup();
+    const stop = store.watch('team-console');
+    await vi.advanceTimersByTimeAsync(0);
+    api.sends.push(
+      ok({ message: ownerMessageFixture(), status: chatStatusFixture({ wake: 'queued', pending: 1 }) }),
+    );
+    await store.send('What is new?', KEY);
+    const before = api.statusCalls;
+    await vi.advanceTimersByTimeAsync(CHAT_LIVE_POLL_MS);
+    expect(api.statusCalls).toBe(before + 1);
+    stop();
+  });
+
   it('asks for one wake per stale status, never in a loop, and again only for a new thread state', async () => {
     const store = setup();
     const stale = chatStatusFixture({ wake: 'stale', pending: 1, latestMessageId: CHAT_FIXTURE_IDS.third });

@@ -3,7 +3,7 @@
 # `_tcrunner ALL=(_tcjob) NOPASSWD: <prefix>/bin/job-exec`) and the job entrypoint of the runner image (decision 12).
 # Root-owned and read-only next to the bundle, so neither the runner nor a job can change what it runs.
 #   run    the launch spec arrives as JSON on stdin and runs with exactly its env (the bundle's `job-exec`)
-#   reap   SIGKILL every process of this user (C3 cross-job row (c)); exec'd, so it never kills this script
+#   reap   SIGKILL every process of this user (C3 cross-job row (c)), those that run a set-user-id program included
 #   scheduled  print each of crontab and at that this user may still use, and at-jobs when some of its wait: work
 #          left there outlives a reap
 #   wipe   delete this user's entries of the one directory named, a job's root (ADR 0014 section 1)
@@ -144,7 +144,14 @@ case "${1:-}" in
     fi
     exec node "$prefix/team-console-runner.mjs" job-exec ;;
   reap)
-    exec /usr/bin/pkill -9 -u "$uid" ;;
+    # By the real user id, which a set-user-id program keeps, then by the effective one. macOS's pkill leaves out its
+    # own ancestors, so the first does not end this script. Exit 0 when either killed something, 1 when neither did.
+    real=0 effective=0
+    /usr/bin/pkill -9 -U "$uid" || real=$?
+    [ "$real" -le 1 ] || exit "$real"
+    /usr/bin/pkill -9 -u "$uid" || effective=$?
+    [ "$effective" -le 1 ] || exit "$effective"
+    exit $((real * effective)) ;;
   scheduled)
     # Only the tool's own refusal counts: a listing exits 0 whatever it prints, and "no crontab" is not a refusal.
     for tool in crontab at; do

@@ -49,18 +49,20 @@ describe('state.json', () => {
   });
 
   it('pauses and counts on a limit, resets after a success, keeps the streak on another failure', () => {
+    // As the loop does: a pause that ran out is taken off before the job's report counts.
+    const ranOut = { ...paused, pause: activePause(paused, new Date('2026-11-13T13:00:00.000Z')) };
     const limit = {
       result: 'failed' as const,
       reason: 'rate-limit',
       limit: { reason: 'rate-limit' as const, retryAt: '2026-11-13T14:00:00.000Z' },
     };
-    expect(stateAfter(paused, limit)).toEqual({
+    expect(stateAfter(ranOut, limit)).toEqual({
       schema: 1,
       pause: { reason: 'rate-limit', until: '2026-11-13T14:00:00.000Z' },
       limitStreak: 3,
     });
-    expect(stateAfter(paused, { result: 'finished', reason: null, limit: null })).toEqual(EMPTY_STATE);
-    expect(stateAfter(paused, { result: 'failed', reason: 'exit', limit: null })).toEqual({
+    expect(stateAfter(ranOut, { result: 'finished', reason: null, limit: null })).toEqual(EMPTY_STATE);
+    expect(stateAfter(ranOut, { result: 'failed', reason: 'exit', limit: null })).toEqual({
       ...paused,
       pause: null,
     });

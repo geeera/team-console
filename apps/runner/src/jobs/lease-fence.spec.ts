@@ -30,6 +30,22 @@ describe('LeaseFence', () => {
     expect(lapses).toBe(1);
   });
 
+  it('counts from the claim when that was before the job started (#1554)', () => {
+    fence.disarm();
+    fence = new LeaseFence({
+      leaseMs: 300_000,
+      now: () => new Date(),
+      heldFrom: new Date(Date.now() - 200_000),
+      onLapse: () => {
+        lapses += 1;
+      },
+    });
+    vi.advanceTimersByTime(65_000);
+    expect(lapses).toBe(0);
+    vi.advanceTimersByTime(5_000);
+    expect(lapses).toBe(1);
+  });
+
   it('counts from when the accepted heartbeat was sent, not from its answer', () => {
     const sentAt = new Date();
     vi.advanceTimersByTime(25_000);

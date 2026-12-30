@@ -101,7 +101,7 @@
     "noAnswer": "El PM no ha respondido. El mensaje está guardado: inténtelo de nuevo.",
     "consoleBlocked": "El PM no ha podido responder: sus peticiones llegaron a una página de inicio de sesión en lugar de a la consola. Permita /api/v1/runner/* sin inicio de sesión en la protección de la consola (por ejemplo, Cloudflare Access) e inténtelo de nuevo. El mensaje está guardado.",
     "refusal": {
-      "address": "El runner no inició el trabajo: no sabe dónde está el código del proyecto. Actualice el runner; la nueva versión recibe la dirección por sí sola.",
+      "address": "El runner no inició el trabajo: no sabe dónde está el código del proyecto. Abra la configuración del proyecto y pulse «Comprobar de nuevo». Si no ayuda, actualice el runner.",
       "repository": "El runner no inició el trabajo: su ordenador no ha aceptado este repositorio para el proyecto. Si no lo esperaba, compruebe quién cambió el proyecto. Si es correcto, ejecute el comando en el ordenador del runner y responda yes.",
       "access": "El runner no inició el trabajo: su ordenador no puede leer el repositorio del proyecto. El repositorio es privado, cambió de nombre o se eliminó. Compruebe su dirección en el proyecto y dé acceso de lectura al usuario del runner.",
       "project": "El runner no inició el trabajo: este proyecto no está permitido en su ordenador. Permita el proyecto en la configuración del runner en ese ordenador.",
@@ -110,6 +110,7 @@
       "pluginMissing": "El runner no inició el trabajo: la rama principal del proyecto no tiene el plugin del equipo. Conecte el equipo en este repositorio y acepte su PR.",
       "pluginOld": "El runner no inició el trabajo: el plugin del equipo del proyecto está anticuado. Ejecute el comando en la carpeta del proyecto e incorpore el cambio a la rama principal.",
       "other": "El runner no inició el trabajo por su configuración, código «{{code}}». Reintentar sin corregirlo no servirá: compruebe el runner en la página «Runners».",
+      "member": "El runner no inició el trabajo por su configuración. El propietario del proyecto puede solucionarlo.",
       "pluginCopyAria": "Copiar el comando que actualiza el plugin",
       "after": "Su mensaje está guardado.",
       "retry": "Corregido, reintentar"

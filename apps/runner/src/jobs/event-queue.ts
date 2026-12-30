@@ -13,6 +13,7 @@ export class EventQueue {
   private buffer: JobEventInput[] = [];
   private sending: Promise<void> = Promise.resolve();
   private readonly timer: NodeJS.Timeout;
+  private isDiscarded = false;
 
   constructor(
     private readonly sink: EventSink,
@@ -24,7 +25,16 @@ export class EventQueue {
     this.timer.unref();
   }
 
+  /** Drops what was not sent and everything pushed from now on. */
+  discard(): void {
+    this.isDiscarded = true;
+    this.buffer = [];
+  }
+
   push(...events: readonly JobEventInput[]): void {
+    if (this.isDiscarded) {
+      return;
+    }
     this.buffer.push(...events);
     if (this.buffer.length >= JOB_EVENTS_MAX_PER_BATCH) {
       void this.flush();

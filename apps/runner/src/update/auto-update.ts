@@ -27,10 +27,13 @@ export interface AutoUpdateDeps {
   readonly log: (line: string) => void;
 }
 
-/** Returns a function the loop calls when idle; it resolves `true` once a new version is installed. */
-export function autoUpdater(deps: AutoUpdateDeps): () => Promise<boolean> {
+/**
+ * Returns a function the loop calls before a claim. While idle it resolves `true` once a new version is installed. Beside
+ * a running job (`isIdle` false) it installs nothing: `true` says one is waiting, and the next idle call installs it.
+ */
+export function autoUpdater(deps: AutoUpdateDeps): (isIdle?: boolean) => Promise<boolean> {
   let lastCheck: number | null = null;
-  return async () => {
+  return async (isIdle = true) => {
     if (deps.policy !== 'auto') {
       return false;
     }
@@ -49,6 +52,10 @@ export function autoUpdater(deps: AutoUpdateDeps): () => Promise<boolean> {
           'channel-mismatch',
           `the console names the pre-release ${check.target} and this runner is on the stable channel (${check.current}); run \`update\` to install it by hand`,
         );
+      }
+      if (!isIdle) {
+        lastCheck = null;
+        return true;
       }
       await applyUpdate(check.target, deps.apply);
       deps.log(`updated ${check.current} → ${check.target}; exiting so the service starts the new version`);

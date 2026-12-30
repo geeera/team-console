@@ -679,7 +679,8 @@ No release starts `task` jobs yet.
 
 **What a job reads is in its own folder (#1554).** `<runner home>/jobs/<job id>/` holds, besides the four folders below,
 `plugin/<tree>/` (the plugin of the default branch, read-only), `managed-settings.json` (0444) and, on `user`,
-`mirror/`: a copy of the project's mirror that takes no disk space on APFS, deleted once the job's clone is made. The runner writes them while the folder is
+`mirror/`: a copy of the project's mirror that takes no disk space on APFS (elsewhere it is a full copy for every job: keep `TC_RUNNER_HOME` on an APFS
+volume), deleted once the job's clone is made. The runner writes them while the folder is
 closed to `_tcjob` and opens it afterwards; all of it goes with the folder when the job ends. `work/` with the projects'
 mirrors is closed to `_tcjob`. Claude Code's temporary files are in the job's `tmp/`, no longer in `/tmp/claude-<uid>`. Earlier
 releases kept `plugin/` and `managed-settings.json` in the runner's home; on `user` the runner deletes them at its start.
@@ -1069,7 +1070,8 @@ step is expected to pass.
 5. While a job runs, `ls -ld /Users/_tcrunner/jobs/*/sock` shows `drwxr-x--- _tcrunner _tcjob` and the socket is
    `srw-rw----`. A third local user cannot `curl --unix-socket` it.
 6. Plant-then-verify: queue the fixture plant job (scenario 3 with the fake CLI as `toolchain.claude`) and then the
-   verify job (scenario 4). The second job finishes `clean`. `pgrep -u _tcjob` prints nothing between jobs. A file
+   verify job (scenario 4). The second job finishes `clean`. `pgrep -u _tcjob` and
+   `pgrep -U _tcjob` print nothing between jobs. A file
    that the first job left in `/tmp`, `/private/var/tmp`, `/Users/Shared`, `/Library/Caches` or `_tcjob`'s own folder under `/var/folders`
    (`dirname "$(sudo -u _tcjob getconf DARWIN_USER_TEMP_DIR)"`, #600, #1554) is gone, and a
    `notice` with `sweep: removed` is on that job's events. A hard link the first job made in its sandbox to a file
@@ -1094,12 +1096,12 @@ step is expected to pass.
 
    **When the runner refuses because of a leftover.** `logs/runner.log` says "files of _tcjob are left in …" or "could
    not remove the job's files in …" with the job's folder, or "sweep exited 1", and then the first ten names (anything
-   but plain characters in a name is written as `\uXXXX`). The runner then exits, launchd
+   but plain characters in a name, and `\` and `|`, is written as `\uXXXX`). The runner then exits, launchd
    starts it again, and each start tries the cleanup again, opening a folder it had closed (#1694). So act only when
    the message keeps coming back. What is left was written by a job, so end the job user's processes before anything
    else, and never paste a name you find there into a command unquoted.
 
-   1. Stop the runner, then `sudo -u _tcjob <prefix>/bin/job-exec reap`. `pgrep -u _tcjob` must print nothing. If it
+   1. Stop the runner, then `sudo -u _tcjob <prefix>/bin/job-exec reap`. `pgrep -u _tcjob` and `pgrep -U _tcjob` must print nothing. If one
       prints a pid, stop here: a live process can swap a path for a link while root deletes it.
    2. `mount | grep -e _tcrunner -e _tcjob` must show no mount. If it shows one, restart the Mac, which ends it; the
       runner then starts by itself and tries again.
