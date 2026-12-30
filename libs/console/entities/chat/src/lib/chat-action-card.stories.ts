@@ -172,6 +172,9 @@ export const DecisionAnswers: Story = {
   },
 };
 
+/** The owner's yes waits ten seconds before it is sent. */
+export const DecisionHeld: Story = { args: { action: chatDecisionFixture(), held: true } };
+
 /** A reject with the owner's own reason. */
 export const DecisionReject: Story = {
   args: {

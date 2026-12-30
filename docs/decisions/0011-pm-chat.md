@@ -383,6 +383,11 @@ before that release.
 - **The word in the console.** The composer's chip takes a `word` card and names its own word with the key
   («одобряю TC-12»); `confirms` goes only with that kind's word, alone or with this item's key (`confirmsChatAction`).
   «да», another kind's word and another key are ordinary messages. A `tap` card never gets the chip.
+- **Ten seconds to take it back.** A tapped yes on a decision card waits in the browser (`ChatStore.answer`, the kit's
+  `UNDO_DURATION_MS`) with «Отменить» in place of the answers; nothing is sent until then. It leaves sooner when the
+  page is hidden or closed, when the thread is left (`keepalive`), or shortly before the card expires. A send that does
+  not arrive leaves the card open. The Worker knows nothing of the wait and judges the binding when the call comes. The
+  owner's own word, a «Пока не решать» and a repeat after a failure go at once.
 - **After the batch** the waiting run is woken (`answer`), and a failing wake never fails the decision. Audit rows and
   logs carry ids, enums and the matched word, never the reason or the question; no push is sent.
 

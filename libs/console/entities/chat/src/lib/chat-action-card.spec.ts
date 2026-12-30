@@ -23,7 +23,9 @@ import { chatActionFixture, chatDecisionCardFixture, chatDecisionFixture } from 
       [offersField]="offersField()"
       [rearm]="rearm()"
       [livePause]="livePause()"
+      [held]="held()"
       (answer)="answers.push($event)"
+      (undo)="undos = undos + 1"
       (useField)="fieldAsks = fieldAsks + 1"
     />
   `,
@@ -38,6 +40,8 @@ class Host {
   readonly offersField = signal(false);
   readonly rearm = signal(0);
   readonly livePause = signal<ChatTeamPauser | null>(null);
+  readonly held = signal(false);
+  undos = 0;
   readonly answers: ChatActionTap[] = [];
   fieldAsks = 0;
 }
@@ -198,6 +202,35 @@ describe('ChatActionCard', () => {
       expect(card?.getAttribute('data-armed')).toBe('true');
       pointerTap(q('chat-action-no'));
       expect(host.answers).toEqual(['dismiss']);
+    });
+
+    it('puts one «Отменить» in place of the answers while a decision is held, out of a double tap’s reach', async () => {
+      const { q, host, fixture, root } = await render((h) => {
+        h.action.set(chatDecisionFixture());
+      });
+      document.body.append(root);
+      vi.advanceTimersByTime(CHAT_CARD_TAP_GUARD_MS);
+      q('chat-action-yes')?.focus();
+      host.held.set(true);
+      fixture.detectChanges();
+      expect(q('chat-action-yes')).toBeNull();
+      expect(q('chat-action-no')).toBeNull();
+      const undo = q('chat-action-undo');
+      expect(document.activeElement).toBe(undo);
+      expect(q('chat-action-status')?.textContent).toContain('через 10 секунд');
+      expect(announced.at(-1)).toContain('через 10 секунд');
+
+      pointerTap(undo);
+      expect(host.undos).toBe(0);
+      vi.advanceTimersByTime(CHAT_CARD_TAP_GUARD_MS);
+      pointerTap(undo);
+      expect(host.undos).toBe(1);
+
+      host.held.set(false);
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(q('chat-action-yes'));
+      expect(announced.at(-1)).toContain('ничего не отправлено');
+      root.remove();
     });
 
     it('takes a keyboard or screen-reader activation inside the guard time', async () => {

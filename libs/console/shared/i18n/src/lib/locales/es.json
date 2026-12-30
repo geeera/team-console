@@ -305,8 +305,11 @@
           "dismissed": "Aún no ha decidido. No se registró nada.",
           "moved": "La tarea cambió después de la propuesta, así que ya no se puede decidir aquí. Abra la tarea o pídaselo al PM de nuevo.",
           "consoleOnly": "Esta decisión solo se toma en la consola, no en el chat. Abra la tarea.",
-          "proposedChip": "Nada cambia hasta que usted confirme. Responder «{{word}}» en el campo del mensaje confirma esta tarjeta."
-        }
+          "proposedChip": "Nada cambia hasta que usted confirme. Responder «{{word}}» en el campo del mensaje confirma esta tarjeta.",
+          "held": "La decisión se enviará en 10 segundos o cuando salga del chat. Hasta entonces puede deshacerla."
+        },
+        "undo": "Deshacer",
+        "undone": "Decisión retirada, no se envió nada."
       }
     },
     "command": {

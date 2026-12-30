@@ -803,6 +803,12 @@ async function proposeDecision(
   });
 }
 
+/** A tapped decision waits ten seconds; leaving the page sends it at once. */
+async function sendHeldNow(page: Page): Promise<void> {
+  await expect(page.getByTestId('chat-action-undo')).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+}
+
 async function itemOf(
   api: APIRequestContext,
   number: number,
@@ -842,9 +848,20 @@ test('a decision card shows the whole task, survives a lost connection, and one 
     const yes = card.getByRole('button', { name: ru('chat.action.yes.approve', { key }) });
     await expectUncovered(yes);
     await expectArmed(card);
+    // Taken back: nothing is sent, and the card asks again.
+    await yes.click();
+    const undo = card.getByTestId('chat-action-undo');
+    await expect(undo).toBeFocused();
+    await expect(card.getByTestId('chat-action-status')).toHaveText(ru('chat.action.decision.status.held'));
+    await expectAccessible(page, 'Chat, a decision waiting to be sent');
+    await undo.press('Enter');
+    await expect(yes).toBeFocused();
+    expect((await itemOf(api, number)).status).toBe('proposed');
+
     await context.setOffline(true);
     // «Нет сети» grows the composer and moves the thread, which holds pointer taps back; a key press never waits.
     await yes.press('Enter');
+    await sendHeldNow(page);
     await expect(card.getByTestId('chat-action-error')).toContainText(ru('commands.error.offline'));
     expect((await itemOf(api, number)).status).toBe('proposed');
 
@@ -934,6 +951,7 @@ test('a task decided elsewhere meanwhile gets no second decision from its card (
     await patchItem(api, SLUG, number, { status: 'approved' });
     const { version } = await itemOf(api, number);
     await card.getByRole('button', { name: ru('chat.action.yes.approve', { key }) }).click();
+    await sendHeldNow(page);
     await expect(card.getByTestId('chat-action-state')).toHaveText(ru('chat.action.state.stale'));
     await expect(card.getByTestId('chat-action-status')).toHaveText(ru('chat.action.decision.status.stale'));
     await expect(card.getByTestId('chat-action-error')).toHaveCount(0);

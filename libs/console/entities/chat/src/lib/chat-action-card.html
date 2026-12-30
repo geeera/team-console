@@ -12,7 +12,7 @@
     />
     }
     <span data-testid="chat-action-state">{{ stateKey() | transloco }}</span>
-    @if (hasChip() && isOpen()) {
+    @if (hasChip() && isOpen() && !isHeld()) {
     <span class="action__chipMark" data-testid="chat-action-chip-mark"
       >@if (word(); as own) { {{ 'chat.action.decision.chipMark' | transloco: { word: (own.key | transloco:
       own.params) } }} } @else { {{ 'chat.action.chipMark' | transloco }} }</span
@@ -117,8 +117,21 @@
     @if (word(); as own) { {{ 'chat.action.decision.useField' | transloco: { word: (own.key | transloco:
     own.params) } }} } @else { {{ 'chat.action.useField' | transloco }} }
   </button>
+  } @if (isHeld()) {
+  <button
+    #undoButton
+    tc-button
+    tc-card-action
+    type="button"
+    data-testid="chat-action-undo"
+    (pointerdown)="notePointer($event)"
+    (click)="takeBack($event)"
+  >
+    {{ 'chat.action.decision.undo' | transloco }}
+  </button>
   } @if (offersYes()) {
   <button
+    #yesButton
     tc-button
     tc-card-action
     variant="primary"

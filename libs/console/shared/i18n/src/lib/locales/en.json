@@ -305,8 +305,11 @@
           "dismissed": "You have not decided yet. Nothing was recorded.",
           "moved": "The task changed after the proposal, so it can no longer be decided here. Open the task or ask the PM again.",
           "consoleOnly": "This decision is made only in the console, not in the chat. Open the task.",
-          "proposedChip": "Nothing changes until you confirm. Answering “{{word}}” in the message field confirms this card."
-        }
+          "proposedChip": "Nothing changes until you confirm. Answering “{{word}}” in the message field confirms this card.",
+          "held": "The decision is sent in 10 seconds, or when you leave the chat. Until then you can undo it."
+        },
+        "undo": "Undo",
+        "undone": "Decision taken back, nothing was sent."
       }
     },
     "command": {

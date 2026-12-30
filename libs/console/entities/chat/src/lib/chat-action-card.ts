@@ -108,6 +108,10 @@ export class ChatActionCard {
   private readonly announcer = inject(LiveAnnouncer);
   private readonly transloco = inject(TranslocoService);
   private readonly statusLine = viewChild.required<ElementRef<HTMLElement>>('statusLine');
+  private readonly yesButton = viewChild<string, ElementRef<HTMLElement>>('yesButton', { read: ElementRef });
+  private readonly undoButton = viewChild<string, ElementRef<HTMLElement>>('undoButton', {
+    read: ElementRef,
+  });
 
   readonly action = input.required<ChatActionDto>();
   /** The state shown now: the store's, with a proposal past `expiresAt` already `expired`. */
@@ -126,7 +130,10 @@ export class ChatActionCard {
   readonly rearm = input(0);
   /** Who paused the team now, from the chat status: an open resume card names the cause before the owner answers. */
   readonly livePause = input<ChatTeamPauser | null>(null);
+  /** The owner's yes to a decision waits to be sent and can still be taken back. */
+  readonly held = input(false);
   readonly answer = output<ChatActionTap>();
+  readonly undo = output<void>();
   /** The owner asked to answer this card with a word in the message field. */
   readonly useField = output<void>();
 
@@ -163,17 +170,20 @@ export class ChatActionCard {
   });
   /** An open decision card whose task moved: the Worker can no longer say what it would decide. */
   private readonly hasTaskMoved = computed(() => this.isDecision() && this.action().decision === null);
+  /** Only an open card waits: one that closed meanwhile says how it closed. */
+  protected readonly isHeld = computed(() => this.held() && this.isOpen());
   protected readonly offersYes = computed(() => {
     const { confirmWith } = this.action();
     return (
       this.isOpen() &&
+      !this.isHeld() &&
       this.canAct() &&
       (confirmWith === 'word' || confirmWith === 'tap') &&
       !this.isConsoleOnly() &&
       this.isUnderstood()
     );
   });
-  protected readonly offersNo = computed(() => this.isOpen() && this.canAct());
+  protected readonly offersNo = computed(() => this.isOpen() && !this.isHeld() && this.canAct());
   protected readonly isBusy = computed(() => this.tap() !== null);
   /** The word that answers a decision card from the message field; `null` for a card «да» confirms. */
   protected readonly word = computed(() => chatDecisionWordCopyOf(this.action()));
@@ -213,6 +223,9 @@ export class ChatActionCard {
       return this.isDecision() && state !== 'confirmed' && state !== 'expired'
         ? `chat.action.decision.status.${state}`
         : `chat.action.status.${state}`;
+    }
+    if (this.isHeld()) {
+      return 'chat.action.decision.status.held';
     }
     if (this.hasTaskMoved()) {
       return 'chat.action.decision.status.moved';
@@ -267,10 +280,34 @@ export class ChatActionCard {
   constructor() {
     effect((onCleanup) => {
       this.rearm();
+      // «Отменить» takes the place of «Да» and back: a double tap must not answer and undo at once.
+      this.isHeld();
       this.isArmed.set(false);
       this.focusedAtRearm = untracked(() => document.activeElement);
       const timer = setTimeout(() => this.isArmed.set(true), CHAT_CARD_TAP_GUARD_MS);
       onCleanup(() => clearTimeout(timer));
+    });
+    let wasHeld = false;
+    effect(() => {
+      const isHeld = this.isHeld();
+      const button = isHeld ? this.undoButton() : this.yesButton();
+      untracked(() => {
+        if (!this.isOpen()) {
+          wasHeld = false;
+          return;
+        }
+        // The new button is drawn after this runs; its query brings the effect back.
+        if (wasHeld === isHeld || button === undefined) {
+          return;
+        }
+        wasHeld = isHeld;
+        const line = isHeld ? this.statusKey() : 'chat.action.decision.undone';
+        void this.announcer.announce(this.transloco.translate(line), 'polite');
+        // The pressed button is gone: focus goes to the one in its place, unless the owner is elsewhere already.
+        if (isHeld || this.hasFocusFallenOut()) {
+          button.nativeElement.focus({ preventScroll: true });
+        }
+      });
     });
     let shown: ChatActionViewState | null = null;
     effect(() => {
@@ -326,6 +363,20 @@ export class ChatActionCard {
     }
     this.lastAnswer = answer;
     this.answer.emit(answer);
+  }
+
+  protected takeBack(event: MouseEvent): void {
+    if (this.isGuardedTap(event)) {
+      return;
+    }
+    this.lastAnswer = null;
+    this.undo.emit();
+  }
+
+  /** The focused button was removed, so the browser put focus back on the page. */
+  private hasFocusFallenOut(): boolean {
+    const active = document.activeElement;
+    return active === null || active === document.body;
   }
 
   protected retry(): void {

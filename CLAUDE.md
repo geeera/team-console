@@ -335,7 +335,9 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   new member of `ChatDecisionCardDto` needs its field and its line there); `confirmsChatAction` is the one check of a
   confirming text, a decision's own word (`chat.action.decision.word.*`, each a `CHAT_DECISION_WORDS` word in every
   locale, `chat-decision-words.spec.ts`), never «да». Decision states and refusals have their own copy
-  (`chat.action.decision.*`): declining a card must never read as rejecting the task.
+  (`chat.action.decision.*`): declining a card must never read as rejecting the task. A tapped decision goes through
+  `ChatStore.answer`, never `tap`: it is held `UNDO_DURATION_MS` with «Отменить», and sent at once (`keepalive`) when the
+  page is hidden or closed or the thread is left.
   Run control (#1553 slice 3, ADR 0011 "As built (slice 3)", migration 0077): kinds `run.start|run.stop|team.pause|
   team.resume` (tier `owner`) run only in the owner's request — a whole-message command word (`chatCommandOf`), a tap,
   or `confirms` — through `startOrchestrationRun`, `stopRunGracefully` and `writeTeamState`, with the receipt row in the

@@ -305,8 +305,11 @@
           "dismissed": "Você ainda não decidiu. Nada foi registrado.",
           "moved": "A tarefa mudou depois da proposta, então não dá mais para decidir aqui. Abra a tarefa ou peça ao PM de novo.",
           "consoleOnly": "Esta decisão é tomada só no console, não no chat. Abra a tarefa.",
-          "proposedChip": "Nada muda até você confirmar. Responder “{{word}}” no campo de mensagem confirma este cartão."
-        }
+          "proposedChip": "Nada muda até você confirmar. Responder “{{word}}” no campo de mensagem confirma este cartão.",
+          "held": "A decisão será enviada em 10 segundos ou quando você sair do chat. Até lá, você pode desfazê-la."
+        },
+        "undo": "Desfazer",
+        "undone": "Decisão desfeita, nada foi enviado."
       }
     },
     "command": {

@@ -305,8 +305,11 @@
           "dismissed": "Sie haben noch nicht entschieden. Nichts wurde festgehalten.",
           "moved": "Die Aufgabe hat sich nach dem Vorschlag geändert und lässt sich hier nicht mehr entscheiden. Öffnen Sie die Aufgabe oder fragen Sie den PM erneut.",
           "consoleOnly": "Diese Entscheidung fällt nur in der Konsole, nicht im Chat. Öffnen Sie die Aufgabe.",
-          "proposedChip": "Nichts ändert sich, bis Sie bestätigen. Ein „{{word}}“ im Nachrichtenfeld bestätigt diese Karte."
-        }
+          "proposedChip": "Nichts ändert sich, bis Sie bestätigen. Ein „{{word}}“ im Nachrichtenfeld bestätigt diese Karte.",
+          "held": "Die Entscheidung wird in 10 Sekunden gesendet oder wenn Sie den Chat verlassen. Bis dahin können Sie sie zurücknehmen."
+        },
+        "undo": "Rückgängig",
+        "undone": "Entscheidung zurückgenommen, nichts wurde gesendet."
       }
     },
     "command": {

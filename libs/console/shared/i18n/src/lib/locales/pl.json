@@ -305,8 +305,11 @@
           "dismissed": "Nie ma jeszcze decyzji. Nic nie zapisano.",
           "moved": "Zadanie zmieniło się po propozycji, więc nie można już tu zdecydować. Otwórz zadanie albo poproś PM jeszcze raz.",
           "consoleOnly": "Tę decyzję podejmuje się tylko w konsoli, nie w czacie. Otwórz zadanie.",
-          "proposedChip": "Nic się nie zmieni, dopóki nie potwierdzisz. Odpowiedź „{{word}}” w polu wiadomości potwierdzi tę kartę."
-        }
+          "proposedChip": "Nic się nie zmieni, dopóki nie potwierdzisz. Odpowiedź „{{word}}” w polu wiadomości potwierdzi tę kartę.",
+          "held": "Decyzja zostanie wysłana za 10 sekund albo gdy opuścisz czat. Do tego czasu możesz ją cofnąć."
+        },
+        "undo": "Cofnij",
+        "undone": "Decyzja cofnięta, nic nie wysłano."
       }
     },
     "command": {

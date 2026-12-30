@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { UNDO_DURATION_MS } from '@console/shared/ui';
 import type {
   ChatActionDto,
   ChatActionListDto,
@@ -12,11 +13,12 @@ import { ChatApi, type ChatCursor } from './chat.api';
 import {
   CHAT_FIXTURE_IDS,
   chatActionFixture,
+  chatDecisionFixture,
   chatStatusFixture,
   ownerMessageFixture,
   pmMessageFixture,
 } from './chat.fixture';
-import { CHAT_IDLE_POLL_MS, CHAT_LIVE_POLL_MS, ChatStore } from './chat.store';
+import { CHAT_HOLD_EXPIRY_MARGIN_MS, CHAT_IDLE_POLL_MS, CHAT_LIVE_POLL_MS, ChatStore } from './chat.store';
 
 const ok = <T>(value: T): ChatResult<T> => ({ ok: true, value });
 const failed = (kind: ChatFailure['kind'], retryAfterSeconds: number | null = null): ChatResult<never> => ({
@@ -73,8 +75,12 @@ class FakeChatApi {
     return Promise.resolve(this.actionReads.shift() ?? ok({ actions: [], latestChangeAt: null }));
   }
 
-  confirm(slug: string, id: string): Promise<ChatResult<ChatActionDto>> {
-    this.tapCalls.push(`confirm:${id}`);
+  confirm(
+    slug: string,
+    id: string,
+    { keepalive = false }: { keepalive?: boolean } = {},
+  ): Promise<ChatResult<ChatActionDto>> {
+    this.tapCalls.push(`confirm:${id}${keepalive ? ':keepalive' : ''}`);
     return Promise.resolve(this.taps.shift() ?? failed('error'));
   }
 
@@ -580,6 +586,113 @@ describe('ChatStore', () => {
       expect(store.tapOf(CARD.id)).toBeNull();
       expect(store.messages()[1]?.action?.link?.itemKey).toBe('TC-14');
       stop();
+    });
+
+    describe('a decision held before it is sent (#1553 slice 4)', () => {
+      const DECISION = chatDecisionFixture();
+      const DONE = chatDecisionFixture({
+        state: 'executed',
+        decision: null,
+        changedAt: '2026-11-30T10:45:00.000Z',
+      });
+
+      async function decision() {
+        const store = setup();
+        api.pages.push(pageOf([pmMessageFixture({ action: DECISION })]));
+        api.statuses.push(ok(chatStatusFixture()));
+        const stop = store.watch('team-console');
+        await vi.advanceTimersByTimeAsync(0);
+        api.taps.push(ok(DONE));
+        return { store, stop };
+      }
+
+      it('waits out the undo time, then sends once', async () => {
+        const { store, stop } = await decision();
+        store.answer(DECISION, 'confirm');
+        store.answer(DECISION, 'confirm');
+        await vi.advanceTimersByTimeAsync(UNDO_DURATION_MS - 1);
+        expect(store.isHeld(DECISION.id)).toBe(true);
+        expect(api.tapCalls).toEqual([]);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(store.isHeld(DECISION.id)).toBe(false);
+        expect(api.tapCalls).toEqual([`confirm:${DECISION.id}`]);
+        stop();
+        expect(api.tapCalls).toHaveLength(1);
+      });
+
+      it('sends nothing once taken back', async () => {
+        const { store, stop } = await decision();
+        store.answer(DECISION, 'confirm');
+        store.undoHeld(DECISION.id);
+        expect(store.isHeld(DECISION.id)).toBe(false);
+        await vi.advanceTimersByTimeAsync(UNDO_DURATION_MS * 2);
+        stop();
+        expect(api.tapCalls).toEqual([]);
+      });
+
+      it.each([
+        ['the page is closed', () => window.dispatchEvent(new Event('pagehide'))],
+        [
+          'the page is hidden',
+          () => {
+            visibility.mockReturnValue('hidden');
+            document.dispatchEvent(new Event('visibilitychange'));
+          },
+        ],
+        ['the thread is left', (stop: () => void) => stop()],
+      ])('sends at once, able to outlive the page, when %s', async (_, leave) => {
+        const { store, stop } = await decision();
+        store.answer(DECISION, 'confirm');
+        leave(stop);
+        expect(api.tapCalls).toEqual([`confirm:${DECISION.id}:keepalive`]);
+        stop();
+        await vi.advanceTimersByTimeAsync(UNDO_DURATION_MS);
+        expect(api.tapCalls).toHaveLength(1);
+      });
+
+      it('leaves before the card expires', async () => {
+        const { store, stop } = await decision();
+        const expiresAt = new Date(Date.now() + CHAT_HOLD_EXPIRY_MARGIN_MS + 2_000).toISOString();
+        store.answer({ ...DECISION, expiresAt }, 'confirm');
+        await vi.advanceTimersByTimeAsync(2_000);
+        expect(api.tapCalls).toHaveLength(1);
+        stop();
+      });
+
+      it('sends nothing for a card that closed meanwhile', async () => {
+        const { store, stop } = await decision();
+        store.answer(DECISION, 'confirm');
+        store.messages.set([pmMessageFixture({ action: { ...DECISION, state: 'stale' } })]);
+        await vi.advanceTimersByTimeAsync(UNDO_DURATION_MS);
+        expect(api.tapCalls).toEqual([]);
+        stop();
+      });
+
+      it('lets the owner’s own word send the decision instead', async () => {
+        const { store, stop } = await decision();
+        store.answer(DECISION, 'confirm');
+        await store.send('одобряю TC-12', 'key', DECISION.id);
+        await vi.advanceTimersByTimeAsync(UNDO_DURATION_MS);
+        expect(api.sendCalls).toHaveLength(1);
+        expect(api.tapCalls).toEqual([]);
+        stop();
+      });
+
+      it('holds neither a no, nor another kind of card, nor a repeat after a failure', async () => {
+        const { store, stop } = await decision();
+        api.taps.splice(0, api.taps.length, failed('offline'), failed('offline'), failed('offline'));
+        store.answer(DECISION, 'dismiss');
+        expect(api.tapCalls).toEqual([`dismiss:${DECISION.id}`]);
+        await vi.advanceTimersByTimeAsync(0);
+        store.answer(DECISION, 'confirm');
+        await vi.advanceTimersByTimeAsync(0);
+        store.answer(chatActionFixture({ id: '01M6YSNJ00000000000000R009' }), 'confirm');
+        expect(api.tapCalls.slice(1)).toEqual([
+          `confirm:${DECISION.id}`,
+          'confirm:01M6YSNJ00000000000000R009',
+        ]);
+        stop();
+      });
     });
 
     it('keeps a refused tap’s reason, marks an expired card at once and re-reads a stale one', async () => {
