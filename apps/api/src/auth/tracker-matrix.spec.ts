@@ -1319,13 +1319,18 @@ describe.each(KIND_WRITES)('the writes of a job of kind %s', (kind, writes) => {
     const { path } = await seedItem(project, { status: 'approved' });
     const { runner, jobToken } = await seedClaimedJob(project.slug, kind);
     const before = await countRows('item_events', project.slug);
-    for (const [url, body] of [
-      [`${P}/${project.slug}/items`, { title: 'New', body: '', kind: 'feature', status: 'proposed' }],
-      [`${path}/asks`, { category: 'scope', ask: 'More?' }],
+    for (const [url, body, slug] of [
+      [
+        `${P}/${project.slug}/items`,
+        { title: 'New', body: '', kind: 'feature', status: 'proposed' },
+        'job-kind',
+      ],
+      // A developer asks the owner nothing, whatever its kind.
+      [`${path}/asks`, { category: 'scope', ask: 'More?' }, kind === 'task' ? 'ask-role' : 'job-kind'],
     ] as const) {
       const response = await sendAsJob(runner, jobToken, 'POST', url, body);
       expect(response.status, url).toBe(403);
-      expect(await response.json()).toMatchObject({ type: 'https://team-console/problems/job-kind' });
+      expect(await response.json()).toMatchObject({ type: `https://team-console/problems/${slug}` });
     }
     const decision = await sendAsJob(runner, jobToken, 'POST', `${path}/comments`, {
       kind: 'decision',
