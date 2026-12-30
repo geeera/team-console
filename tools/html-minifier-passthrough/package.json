@@ -1,0 +1,7 @@
+{
+  "name": "@team-console/html-minifier-passthrough",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Stands in for html-minifier-terser under html-webpack-plugin and returns the HTML unchanged.",
+  "main": "index.cjs"
+}
