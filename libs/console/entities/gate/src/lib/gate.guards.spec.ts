@@ -14,6 +14,13 @@ describe('the gate-source status (#1106)', () => {
     gateSource: 'github',
     readiness: { ready: true, runners: [{ kind: 'actions', id: null, name: null, missingRoles: [] }] },
     shadow: { since: '2026-11-20T10:00:00.000Z', mergedPrs: 12, days: 9, lastMismatch: null, met: true },
+    evidence: {
+      rehearsal: { projectSlug: 'sandbox', at: '2026-12-01T10:00:00.000Z' },
+      confirmedMerges: 3,
+      hasSecurityMerge: true,
+      hasSentBackMerge: false,
+      met: false,
+    },
     ...over,
   });
 
@@ -35,6 +42,18 @@ describe('the gate-source status (#1106)', () => {
         },
       }),
     ).toBe(false);
+  });
+
+  it('refuses evidence with a count or a rehearsal it cannot show (#1567)', () => {
+    const { evidence } = status();
+    for (const over of [
+      { confirmedMerges: -1 },
+      { rehearsal: { projectSlug: 'sandbox', at: 'x' } },
+      { met: 1 },
+    ]) {
+      expect(isGateSourceStatusDto({ ...status(), evidence: { ...evidence, ...over } })).toBe(false);
+    }
+    expect(isGateSourceStatusDto({ ...status(), evidence: { ...evidence, rehearsal: null } })).toBe(true);
   });
 
   it('refuses a mismatch whose keys are not short key names', () => {

@@ -123,6 +123,9 @@ export const AUDIT_EVENT_KINDS = [
   'project.dispatch-changed',
   // #1103: the owner switched which gate decides the project's merges (`github` or `console`).
   'project.gate-source-changed',
+  // #1567: the owner's evidence for that switch.
+  'project.gate-rehearsal-recorded',
+  'project.gate-merge-confirmed',
   // #1037: the owner's schedule save (`schedule.enabled` when it switches on), the Team settings save switching it off (no consent on `subscription`), each
   // fire of a slot with its outcome.
   'schedule.changed',

@@ -87,7 +87,8 @@
     },
     "miniflare": {
       "sharp": "0.35.5",
-      "undici": "7.30.2"
+      "undici": "7.30.2",
+      "ws": "8.23.2"
     },
     "webpack-dev-middleware": "7.4.6",
     "html-webpack-plugin": {
