@@ -11,7 +11,13 @@ import {
 } from '@shared/contracts';
 import type { ExitStatus, RunningJob } from '../backends/backend';
 import { detectOutcome } from '../budget/detect';
-import { EVENT_TEXT_MAX, parseStreamLine, type StreamLine, type StreamResult } from '../claude/stream-json';
+import {
+  EVENT_TEXT_MAX,
+  parseStreamLine,
+  withoutText,
+  type StreamLine,
+  type StreamResult,
+} from '../claude/stream-json';
 import type { StreamRateLimit } from '../limits/rate-limit-event';
 import { contextStateOf, initialContextState, type ContextState } from './context-watch';
 import {
@@ -688,7 +694,7 @@ export async function runSessions(
         running,
         deps.push,
         (parsed) => {
-          deps.push(...parsed.events.filter((event) => !('line' in event.payload)));
+          deps.push(...withoutText(parsed.events));
         },
         deps.observeRateLimit,
       );

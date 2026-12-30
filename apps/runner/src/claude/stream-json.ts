@@ -203,6 +203,11 @@ function unparsedLineOf(line: string): StreamLine {
   return { ...EMPTY, events: [log(line)], text: line };
 }
 
+/** The events without the session's own words (`payload.line`): tool names and notices stay. */
+export function withoutText(events: readonly JobEventInput[]): readonly JobEventInput[] {
+  return events.filter((event) => !('line' in event.payload));
+}
+
 export function parseStreamLine(raw: string): StreamLine {
   const line = raw.trim();
   if (line === '') {

@@ -30,8 +30,8 @@ import { claudeLaunchArgv } from '../claude/launch-argv';
 import { writeManagedSettings } from '../claude/managed-settings';
 import { refuseProjectSettingsCommands } from '../claude/project-settings';
 import { assertHostManagedSettings } from '../claude/host-managed-settings';
-import { allowsChatAct, promptOf, toolControlsOf, withoutChatAct } from '../claude/prompts';
-import type { StreamResult } from '../claude/stream-json';
+import { allowsChatAct, promptOf, toolControlsOf, withoutChatAct, withoutChatFiles } from '../claude/prompts';
+import { withoutText, type StreamResult } from '../claude/stream-json';
 import { stepNextMetricOf } from '../claude/step-next';
 import { ConsoleRedirectedError, RunnerApiError, type ClaimedJob } from '../client/runner-client';
 import { watchSettingsOf, type RunnerConfig } from '../config/config';
@@ -41,7 +41,12 @@ import { DEFAULT_TOOLCHAIN_PATH, buildJobEnv } from '../env/env-builder';
 import { jobGitEnvOf, runnerGitEnv, withReadToken } from '../git/git';
 import { bundleArgsOf } from '../git/job-pack';
 import { assertPatchedGit } from '../git/patched-git';
-import { assertPluginAtLeast, chatActDecisionOf, type PluginCheckInput } from '../git/plugin-version';
+import {
+  assertPluginAtLeast,
+  chatActDecisionOf,
+  chatFilesDecisionOf,
+  type PluginCheckInput,
+} from '../git/plugin-version';
 import { gitHubRepositoryLookup, type GitHubRepositoryLookup } from '../client/github-repository';
 import { projectRepositoryOf } from '../git/project-repository';
 import { prepareJobCode } from '../git/workspace';
@@ -468,6 +473,18 @@ export async function runJob(
         kind: 'notice',
         payload: chatAct.allowed ? { chatAct: 'allowed' } : { chatAct: 'withheld', reason: chatAct.reason },
       });
+      // A later release than `chat act` needs, so a plugin refused above is not judged twice.
+      const chatFiles = chatAct.allowed ? await chatFilesDecisionOf(pluginCheck) : chatAct;
+      if (!chatFiles.allowed) {
+        launchKind = withoutChatFiles(launchKind);
+      }
+      events.push({
+        level: chatFiles.allowed ? 'info' : 'warn',
+        kind: 'notice',
+        payload: chatFiles.allowed
+          ? { chatFiles: 'allowed' }
+          : { chatFiles: 'withheld', reason: chatFiles.reason },
+      });
     }
     // `files get` prints the path with its links resolved. The job's root is the runner's own and the temp folder in it
     // the job user's, so only the root is resolved. In a container the folder is mounted under the path as it is.
@@ -575,7 +592,8 @@ export async function runJob(
             return launched;
           },
           kill: (target) => backend.kill(target),
-          push: (...pushed) => events.push(...pushed),
+          push: (...pushed) =>
+            events.push(...(kind.keepsTextPrivate === true ? withoutText(pushed) : pushed)),
           report: (watch) => beat(watch),
           observeRateLimit,
           stopped: () => stopReason !== null,
@@ -589,7 +607,7 @@ export async function runJob(
       );
       ({ finish, limit } = finishOf(
         outcome,
-        job.kind,
+        { kind: job.kind, keepsTextPrivate: kind.keepsTextPrivate === true },
         events,
         deps,
         stopReason,
@@ -795,7 +813,7 @@ async function readySigning(
 /** How the job ended, from its last process and the usage summed over its sessions. */
 function finishOf(
   outcome: SessionsOutcome,
-  kind: ClaimedJob['kind'],
+  { kind, keepsTextPrivate }: { readonly kind: ClaimedJob['kind']; readonly keepsTextPrivate: boolean },
   events: EventQueue,
   deps: JobRunDeps,
   stopped: StopReason | null,
@@ -804,6 +822,7 @@ function finishOf(
   const { status, metrics } = outcome;
   const exit: Pick<ExitStatus, 'exitCode' | 'signal'> = { exitCode: status.exitCode, signal: status.signal };
   const final: StreamResult | null = outcome.result;
+  const words = keepsTextPrivate ? '' : (final?.text ?? '');
   if (stopped !== null) {
     return {
       finish: failed(`Stopped: ${stopped}`, { reason: stopped, ...exit, ...metrics }),
@@ -823,7 +842,7 @@ function finishOf(
       return {
         finish: {
           result: 'finished',
-          summary: clip(final?.text ?? '', JOB_SUMMARY_MAX_LENGTH),
+          summary: clip(words, JOB_SUMMARY_MAX_LENGTH),
           metrics: { exitCode: 0, ...metrics, ...stepNextMetricOf(kind, final?.text ?? '') },
           acted: false,
         },
@@ -856,16 +875,11 @@ function finishOf(
         };
       }
       return {
-        finish: failed(
-          final?.text !== undefined && final.text !== ''
-            ? final.text
-            : `The CLI exited with ${String(status.exitCode)}.`,
-          {
-            reason: 'exit',
-            ...exit,
-            ...metrics,
-          },
-        ),
+        finish: failed(words === '' ? `The CLI exited with ${String(status.exitCode)}.` : words, {
+          reason: 'exit',
+          ...exit,
+          ...metrics,
+        }),
         limit: null,
       };
   }

@@ -290,10 +290,47 @@ describe('job lifecycle', () => {
       );
     });
 
-    it('judges no other kind', async () => {
+    const CHAT_FILES = 'Bash(.claude/product-team/scripts/chat files:*)';
+    const readRulesOf = (argv: readonly string[]) => argv.filter((part) => part.startsWith('Read('));
+    const filesNotices = (client: ReturnType<typeof recordingConsole>) =>
+      client.sent.filter((event) => 'chatFiles' in event.payload).map((event) => event.payload);
+
+    it('opens the attached files of its own job with plugin 0.19.0 (#1555)', async () => {
+      const { argv, client } = await runChat(JSON.stringify({ version: '0.19.0' }));
+      expect(argv).toContain(CHAT_FILES);
+      expect(readRulesOf(argv)).toEqual([
+        expect.stringMatching(/^Read\(\/\/.+\/jobs\/[^/]+\/tmp\/tc-files\/\*\*\)$/),
+      ]);
+      expect(filesNotices(client)).toEqual([{ chatFiles: 'allowed' }]);
+    });
+
+    it.each([
+      ['0.18.0', JSON.stringify({ version: '0.18.0' }), 'version-below', true],
+      ['0.15.0', JSON.stringify({ version: '0.15.0' }), 'version-below', false],
+      ['no manifest', null, 'manifest-missing', false],
+    ])('answers as before with %s: no files, no read rule (#1555)', async (_what, manifest, reason, acts) => {
+      const { argv, client } = await runChat(manifest);
+      expect(argv).not.toContain(CHAT_FILES);
+      expect(readRulesOf(argv)).toEqual([]);
+      expect(argv).toContain(CHAT_REPLY);
+      expect(argv.includes(CHAT_ACT)).toBe(acts);
+      expect(filesNotices(client)).toEqual([{ chatFiles: 'withheld', reason }]);
+    });
+
+    it('keeps what the session writes out of its events and its summary (#1555)', async () => {
+      const { client } = await runChat(JSON.stringify({ version: '0.19.0' }));
+      expect(client.sent.some((event) => 'line' in event.payload)).toBe(false);
+      expect(client.sent.some((event) => 'cli' in event.payload)).toBe(true);
+      expect(client.finished.at(-1)).toMatchObject({ result: 'finished', summary: '' });
+    });
+
+    it('judges no other kind, and logs its text', async () => {
       const client = recordingConsole();
       await runJob(job(SCENARIO.ok), sentinels.jobToken, depsFor(client));
-      expect(client.sent.some((event) => 'chatAct' in event.payload)).toBe(false);
+      expect(client.sent.some((event) => 'chatAct' in event.payload || 'chatFiles' in event.payload)).toBe(
+        false,
+      );
+      expect(client.sent.some((event) => 'line' in event.payload)).toBe(true);
     });
   });
 
