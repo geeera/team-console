@@ -366,6 +366,19 @@ describe('SendMessage', () => {
         return parts;
       }
 
+      it('shows the title exactly as written', () => {
+        const title = 'Copy {{title}} and {{action}} to $&';
+        const parts = setup();
+        parts.store.messages.set([
+          ownerMessageFixture(),
+          pmMessageFixture({ action: chatActionFixture({ text: { title } }) }),
+        ]);
+        parts.fixture.detectChanges();
+
+        const subject = parts.root.querySelector('[data-testid="chat-confirm-chip-subject"]');
+        expect(subject?.textContent?.trim()).toBe(`«${title}»`);
+      });
+
       it('names its card by the PM’s title, isolated for either direction', () => {
         const { root } = withCard();
         const subject = root.querySelector('[data-testid="chat-confirm-chip-subject"]');
