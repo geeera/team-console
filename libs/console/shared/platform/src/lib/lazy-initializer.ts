@@ -15,8 +15,8 @@ export type LazyStart = () => void;
  * An app initializer whose code is its own chunk (#1213): `load` starts once the first screen has settled
  * (`RouteChunkRecovery.firstScreenSettled`, #1316) and its `start` runs once the chunk is in, so the initial bundle
  * carries only this call. For work that can wait until then, never for the first render; where `isUrgent` says this start
- * cannot wait, the chunk is asked for at once. A chunk that fails to load
- * (one gone after a deploy) is reported, and the app runs without it.
+ * cannot wait, the chunk is asked for at once. A chunk that fails to load (one gone after a deploy) is reported, and
+ * the app runs without it.
  */
 export function provideLazyInitializer(
   load: () => Promise<LazyStart>,

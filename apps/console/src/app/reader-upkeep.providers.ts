@@ -1,4 +1,5 @@
 import { inject, type EnvironmentProviders } from '@angular/core';
+// Eager on purpose: a small class that only reads one stored mark; the rest of push stays in its own chunks.
 import { PushHold } from '@console/entities/push';
 import { provideLazyInitializer } from '@console/shared/platform';
 
