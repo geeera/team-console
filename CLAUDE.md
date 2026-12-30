@@ -262,8 +262,8 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   A `chat` job is narrower than its `pm` role (#1553, ADR 0011 d.12): the job identity carries `jobKind` from the job
   row, and `jobScopeMiddleware` refuses it every write but `POST …/chat/replies` (403 `chat-kind`;
   `isRefusedToJobKind` in `auth/tracker-matrix.ts`, an allow-list, so a new write row stays closed to it). `orchestrate`
-  and `task` have such lists too (#1567, 403 `job-kind`): what their skills' commands write; neither writes a team
-  `decision`; a step changes the status and labels of an open item, and finishes or closes one only when its newest linked
+  and `task` have such lists too (#1567, 403 `job-kind`, or the row's own slug where the role is refused too): what
+  their skills' commands write; neither writes a team `decision`; a step changes the status and labels of an open item, and finishes or closes one only when its newest linked
   pull request is merged in `pull_requests` (403 `transition-role`, reason `not-merged`). The runner
   launches it with `--permission-mode dontAsk` and Bash allowed for exactly the skill's own commands
   (`CHAT_COMMANDS` in `apps/runner/src/claude/prompts.ts`; a skill change that needs another command changes that list;

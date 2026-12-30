@@ -421,7 +421,7 @@ describe('POST …/jobs/:id/children', () => {
     expect(await rowsOf(slug, 'task')).toEqual([]);
   });
 
-  it('refuses a developer job with 403 job-kind, writing nothing', async () => {
+  it('refuses a developer job with 403 child-role, writing nothing', async () => {
     const { slug } = await seedTrackerProject();
     await seedWorkItems(slug, [1, 2]);
     const { children } = await runningStep(slug);
@@ -441,7 +441,7 @@ describe('POST …/jobs/:id/children', () => {
       },
     );
     expect(response.status).toBe(403);
-    expect(await slugOf(response)).toBe('job-kind');
+    expect(await slugOf(response)).toBe('child-role');
     expect(await countRows('jobs', slug)).toBe(before);
   });
 

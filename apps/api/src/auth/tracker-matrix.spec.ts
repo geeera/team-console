@@ -1302,6 +1302,18 @@ describe.each(KIND_WRITES)('the writes of a job of kind %s', (kind, writes) => {
     expect(refused).toBe(method !== 'GET' && !writes.includes(route));
   });
 
+  it('answers a write its role is refused too with the row’s own refusal', async () => {
+    const project = await seedTrackerProject();
+    const { runner, jobToken } = await seedClaimedJob(project.slug, kind);
+    const response = await sendAsJob(runner, jobToken, 'POST', `${P}/${project.slug}/sprints`, {});
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({
+      type: 'https://team-console/problems/sprint-role',
+      detail: 'Sprints are planned by the owner and the PM',
+      reason: kind === 'task' ? 'dev' : 'orchestrator',
+    });
+  });
+
   it('is judged by the job row’s kind with a real job token, and a refusal writes nothing', async () => {
     const project = await seedTrackerProject();
     const { path } = await seedItem(project, { status: 'approved' });

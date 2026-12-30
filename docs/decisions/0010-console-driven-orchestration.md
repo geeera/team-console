@@ -342,7 +342,8 @@ Supersedes #1035's rule that a team's resume releases every wait (its acceptance
 ## Amendment (#1567) — what a step and a task write
 
 Each of the two kinds writes what its skill's commands write, below its role's rows (`JOB_KIND_WRITES`, 403 `job-kind`
-for any other write; a write row added to the matrix later is refused until it is listed). Reads stay the role's.
+for any other write its role would have, else the row's own refusal; a write row added to the matrix later is refused
+until it is listed). Reads stay the role's.
 
 | Kind | Writes |
 | --- | --- |

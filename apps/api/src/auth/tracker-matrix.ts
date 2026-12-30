@@ -451,6 +451,13 @@ export function isRefusedToJobKind(jobKind: string | undefined, method: string, 
   return writes !== undefined && matchRoute(writes, method, path) === null;
 }
 
+/** The matrix row of `method path` when it refuses `role` itself: that row's answer then says more than the kind's. */
+export function rowRefusingRole(role: JobRole, method: string, path: string): TrackerRouteRule | null {
+  const route = matchRoute(MATRIX_PATTERNS, method, path);
+  const rule: TrackerRouteRule | null = route === null ? null : TRACKER_MATRIX[route];
+  return rule === null || rule.job[role] ? null : rule;
+}
+
 /**
  * Whether a job identity may reach `method path` at all: a matrix route (with its required query parameter, when
  * the row has one; `hasQuery` answers for the request) or one of the job's read models.
