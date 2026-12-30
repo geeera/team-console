@@ -74,7 +74,7 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   secret or a dashboard edit) and no `job-push-token` row of `operator_stops` stops it; `accountNotStoppedSql` holds the request and the hand-over
   (#1559). The runner's side: a job asks `/ops/push` with no member and never sees a token; `JobPusher`
   (`apps/runner/src/jobs/job-pusher.ts`) takes the commits in as data (`git/job-pack.ts`), pushes with config from
-  `git/push-remote.ts` alone, revokes and settles on every path. `run-job.ts` gives a pusher to a `task` job on the `user`
+  `git/token-git-env.ts` alone, and `OneUseToken` (`jobs/one-use-token.ts`) revokes and settles on every path. `run-job.ts` gives a pusher to a `task` job on the `user`
   backend only, and closes it at every stop and end of the job.
 - Console-driven orchestration (#1039, ADR 0010, migration 0045): a run is a chain of short `orchestrate` step jobs,
   never one long one; the run lock is `team_state.orchestrate_run_id`, cleared by a hard-cancel Stop. A step mints
@@ -766,8 +766,8 @@ pull request has another head or base (`review-target-moved`) and wakes the run:
 its changes requested holds on the head (`verdictGiven`, judged again inside the insert: `reviewsUnanswered`) or `REVIEW_TRIES_MAX` (3) of its reviews ended without one (`triesUsed`; a cancelled one is no try). The owner's request skips that rule: no parent, `requested_by` `owner`, no page sends it yet.
 Review input (#1567): `GET prs/:number/review-input` (`routes/pr-review-input.ts`, matrix: the review roles) answers a
 running `review` job, on its own pull request only (`runningReviewOf`, `gate/review-job.ts`, shared with `POST verdicts`),
-`ReviewInputDto`: title, body, checks, why SECURITY is needed (`securityReadsOf`, shared with the gate), linked keys and
-its own role's earlier verdicts. Read live, not cached; 20 reads per job and hour. It never answers another role's
+`ReviewInputDto`: title, body, `merge_base` (GitHub's compare, not the clone's), checks, why SECURITY is needed
+(`securityReadsOf`, shared with the gate), linked keys and its own role's earlier verdicts. Read live, not cached; 20 reads per job and hour. It never answers another role's
 verdict, GitHub's comments or the *For the owner* section, and answers no text once the head or the base moved. Every
 other caller gets one and the same 403 `review-input-refused`.
 

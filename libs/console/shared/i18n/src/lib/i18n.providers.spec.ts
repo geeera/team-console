@@ -44,6 +44,27 @@ describe('provideConsoleI18n', () => {
   });
 });
 
+describe('inserted values', () => {
+  it.each([
+    ['the app', provideConsoleAppI18n],
+    ['specs and Storybook', provideConsoleI18n],
+    ['the design renderer', provideConsoleRendererI18n],
+  ])('are shown exactly as written in %s', async (_name, provide) => {
+    TestBed.configureTestingModule({
+      providers: [provide(), { provide: LANGUAGE_STORAGE, useValue: memoryLanguageStorage() }],
+    });
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+    const transloco = TestBed.inject(TranslocoService);
+    const date = '{{date}} {{ui.close}} $&';
+
+    const [before = '', after = ''] = transloco.translate('ui.datePicker.min', { date: '#' }).split('#');
+
+    expect(before).not.toBe('');
+    expect(after).not.toBe('');
+    expect(transloco.translate('ui.datePicker.min', { date })).toBe(`${before}${date}${after}`);
+  });
+});
+
 describe('StaticTranslationLoader', () => {
   it('hands out the inline Russian reference copy synchronously, so the first paint needs no fetch (#123)', () => {
     let received: unknown = null;

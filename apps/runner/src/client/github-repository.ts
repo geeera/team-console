@@ -1,5 +1,5 @@
 import { isRepoFullName } from '@shared/contracts';
-import { GITHUB_API_ORIGIN } from './github-push-api';
+import { GITHUB_API_ORIGIN } from './github-token-api';
 import type { FetchLike } from './runner-client';
 
 const TIMEOUT_MS = 10_000;
