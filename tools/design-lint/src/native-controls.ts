@@ -1,7 +1,7 @@
 /**
  * Finds native form controls the browser draws (#1423 S7): a checkbox or radio outside a kit row that draws it, a
  * native number input with its spinner arrows, and a text input made numeric by hand (`inputmode`). Each looks like
- * the OS rather than Paper Desk — another height, edge and font, different on iOS — and the kit has the control:
+ * the OS rather than the kit — another height, edge and font, different on iOS — and there is a control for it:
  * `Switch`, `Choice`/`CheckRow`, `SegmentedRadio`, `ToggleChip`, `NumberInput`. Native `<select>` and date/time
  * inputs are `native-pickers.ts`.
  *

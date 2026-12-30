@@ -30,7 +30,7 @@ export type GateAnswer = Omit<
 
 export const GATE_ROLE_ORDER: readonly GateVerdictRole[] = ['QA', 'REVIEW', 'SECURITY'];
 
-/** Each gate role's stage glyph in the team graph (#1183): what a role row shows under «Пульт». */
+/** Each gate role's stage glyph in the team graph (#1183): what a role row shows. */
 export const GATE_ROLE_GLYPH: Readonly<Record<GateVerdictRole, TeamGlyphName>> = {
   QA: 'qa',
   REVIEW: 'review',

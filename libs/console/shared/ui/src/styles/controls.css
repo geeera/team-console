@@ -4,7 +4,7 @@
  *
  * `.tc-check-glyph` is the kit's own checkbox and radio. The native `<input>` stays for semantics, forms and the
  * keyboard; `appearance: none` drops the browser's drawing and the box, dot and bar are drawn here from tokens, so
- * both skins and both schemes follow with no own colours. Choice and CheckRow put the class on their input. The tap
+ * both schemes follow with no own colours. Choice and CheckRow put the class on their input. The tap
  * target is the row around the glyph (`--control-h`, 44 px on touch), never the glyph itself.
  */
 .tc-check-glyph {
@@ -182,6 +182,14 @@
 :is(.tc-input, .tc-field-edge):is([aria-invalid='true'], :has([aria-invalid='true'])) {
   --field-focus-edge: var(--danger-text);
   --field-focus-w: var(--focus-w);
+}
+
+/* Forced colours paint the edge and the resting border alike, and 1.5 px snaps to the border's one device pixel, so
+   there too focus shows by the ring's width. */
+@media (forced-colors: active) {
+  :is(.tc-input, .tc-field-edge) {
+    --field-focus-w: var(--focus-w);
+  }
 }
 
 /* The input inside a box that carries the edge draws none of its own. */

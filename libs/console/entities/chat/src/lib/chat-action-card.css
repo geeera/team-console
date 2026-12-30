@@ -31,7 +31,7 @@
   line-height: var(--lh-snug);
 }
 
-/* A task link reads as one, in either theme and skin: the accent's text colour, not the browser's blue. */
+/* A task link reads as one, in either theme: the accent's text colour, not the browser's blue. */
 .action__link {
   color: var(--accent-text);
   text-underline-offset: var(--space-1);

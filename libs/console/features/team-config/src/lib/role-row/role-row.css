@@ -30,7 +30,7 @@
   overflow-wrap: break-word;
 }
 
-/* «Пульт» (#1183): a dot in the role's family hue on its model, the hue the graph gives the role. */
+/* #1183: a dot in the role's family hue on its model, the hue the graph gives the role. */
 .role-row__hue {
   display: inline-block;
   flex: none;

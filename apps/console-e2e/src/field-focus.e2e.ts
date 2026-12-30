@@ -88,14 +88,23 @@ for (const colorScheme of ['light', 'dark'] as const) {
   });
 }
 
-test('forced colours keep a visible outline on a focused input', async ({ page }) => {
+// The system paints the edge and the resting border in one colour there, so focus has only its thickness to show.
+test('forced colours show focus by an edge thicker than the resting border', async ({ page }) => {
   await page.emulateMedia({ forcedColors: 'active' });
+
+  const expectThickerEdge = async (field: Locator): Promise<void> => {
+    const box = boxOf(field);
+    await expect(box).toHaveCSS('outline-style', 'none');
+    const border = await box.evaluate((element) => parseFloat(getComputedStyle(element).borderTopWidth));
+    await field.focus();
+    const focused = await lookOf(box);
+    expect(focused.outlineStyle).toBe('solid');
+    expect(parseFloat(focused.outlineWidth)).toBeGreaterThan(border);
+  };
+
   await page.goto(`/p/${SLUG}/chat`);
-  const composer = page.getByTestId('chat-field');
-  await composer.focus();
-  await expect(boxOf(composer)).toHaveCSS('outline-style', 'solid');
-  await expect(boxOf(composer)).toHaveCSS(
-    'outline-width',
-    (await outlineOf(page, 'var(--field-focus-w)')).width,
-  );
+  await expectThickerEdge(page.getByTestId('chat-field'));
+  // A select has no caret to give its focus away.
+  await page.goto('/settings');
+  await expectThickerEdge(page.locator('.tc-select__trigger.tc-field-edge').first());
 });

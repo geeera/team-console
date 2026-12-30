@@ -53,7 +53,7 @@ export class RoleRow {
   protected readonly isLocked = computed(() => isNeverOff(this.teamRole()));
   protected readonly hasSwitch = computed(() => !hasNoSwitch(this.teamRole()));
   protected readonly modelKey = computed(() => modelKeyOf(this.settings().model));
-  /** #1183, #1259: the role's glyph and family hue, drawn under «Пульт»; a helper role has its own. */
+  /** #1183, #1259: the role's glyph and family hue, leading the row; a helper role has its own. */
   protected readonly glyph = computed(() => glyphOfRole(this.teamRole()));
   protected readonly hue = computed(() => glyphHueOf(this.glyph()));
   /** The line under the name: why the switch is locked, why there is none, or what "off" means. */
