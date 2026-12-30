@@ -72,6 +72,29 @@
   object-fit: cover;
 }
 
+.files__poster {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  width: 100%;
+}
+
+.files__poster > * {
+  grid-area: 1 / 1;
+}
+
+/* On its own disc: the frame under it can be of any colour. */
+.files__play {
+  display: grid;
+  place-items: center;
+  width: var(--space-10);
+  height: var(--space-10);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-round);
+  background: var(--surface);
+  color: var(--text);
+}
+
 .files__caption {
   max-width: 100%;
   font-size: var(--fs-xs);

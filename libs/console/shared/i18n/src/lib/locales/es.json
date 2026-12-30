@@ -6125,6 +6125,9 @@
     "row": {
       "queued": "En cola",
       "checking": "Comprobando",
+      "frames": "Preparando fotogramas",
+      "noFrames": "No se pudieron crear fotogramas",
+      "someFrames": "No se cargaron todos los fotogramas",
       "percent": "{{n}} %",
       "progress": "Cargando: {{name}}",
       "remove": "Quitar",
@@ -6133,6 +6136,10 @@
       "removeAria": "Quitar {{name}}",
       "cancelAria": "Cancelar la carga: {{name}}",
       "retryAria": "Reintentar la carga: {{name}}"
+    },
+    "video": {
+      "hint": "El equipo verá fotogramas del vídeo, pero no oirá el sonido. Escriba qué es lo importante",
+      "unseen": "No se pudieron crear fotogramas de un vídeo, así que el equipo no lo verá. Escriba qué es lo importante o adjunte capturas de pantalla"
     },
     "said": {
       "ready": "{{name}}: cargado",

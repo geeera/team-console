@@ -6125,6 +6125,9 @@
     "row": {
       "queued": "W kolejce",
       "checking": "Sprawdzamy",
+      "frames": "Przygotowujemy kadry",
+      "noFrames": "Nie udało się utworzyć kadrów",
+      "someFrames": "Nie wszystkie kadry zostały przesłane",
       "percent": "{{n}}%",
       "progress": "Przesyłanie: {{name}}",
       "remove": "Usuń",
@@ -6133,6 +6136,10 @@
       "removeAria": "Usuń {{name}}",
       "cancelAria": "Anuluj przesyłanie: {{name}}",
       "retryAria": "Ponów przesyłanie: {{name}}"
+    },
+    "video": {
+      "hint": "Zespół zobaczy kadry z filmu, ale nie usłyszy dźwięku. Warto napisać, co jest w nim ważne",
+      "unseen": "Nie udało się utworzyć kadrów z filmu, więc zespół go nie zobaczy. Warto napisać, co jest w nim ważne, albo dołączyć zrzuty ekranu"
     },
     "said": {
       "ready": "{{name}}: przesłano",

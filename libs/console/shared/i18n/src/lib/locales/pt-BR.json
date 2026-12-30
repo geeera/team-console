@@ -6125,6 +6125,9 @@
     "row": {
       "queued": "Na fila",
       "checking": "Verificando",
+      "frames": "Preparando quadros",
+      "noFrames": "Não foi possível criar quadros",
+      "someFrames": "Nem todos os quadros foram carregados",
       "percent": "{{n}}%",
       "progress": "Carregando: {{name}}",
       "remove": "Remover",
@@ -6133,6 +6136,10 @@
       "removeAria": "Remover {{name}}",
       "cancelAria": "Cancelar o carregamento: {{name}}",
       "retryAria": "Repetir o carregamento: {{name}}"
+    },
+    "video": {
+      "hint": "A equipe verá quadros do vídeo, mas não ouvirá o som. Escreva o que é importante nele",
+      "unseen": "Não foi possível criar quadros de um vídeo, então a equipe não o verá. Escreva o que é importante nele ou anexe capturas de tela"
     },
     "said": {
       "ready": "{{name}}: carregado",

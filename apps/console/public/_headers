@@ -7,6 +7,8 @@
 # - style-src 'unsafe-inline': Angular injects component styles as <style> elements at runtime; a nonce would need a
 #   per-request shell rendered by the Worker on every navigation. No script can be injected through it.
 # - connect-src 'self': the app and the service worker only call this origin (/api/v1, ngsw.json, assets).
+# - media-src blob: a video the owner has just chosen plays, muted and unseen, from the device to make its key frames
+#   (#1555, ADR 0016 decision 8). `blob:` is for media alone: pictures come from this origin (img-src 'self').
 # - The OAuth connect leaves for github.com by a top-level navigation (location.assign), which CSP does not limit;
 #   form-action 'self' only covers form submissions, and the app's forms never navigate.
 # - frame-src: the outer bound for the Designs and Demo frames (#20), the free-tier homes of Storybook and
@@ -18,7 +20,7 @@
 #   `nx serve api`, the Docker image and the e2e stack frame it without admitting the rest of their origin.
 # - frame-ancestors 'none' + X-Frame-Options: DENY: nobody may frame the console (clickjacking on one-tap answers).
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src https://*.pages.dev https://*.workers.dev https://*.github.io http://localhost:*/design-renderer/ http://127.0.0.1:*/design-renderer/; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; media-src 'self' blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src https://*.pages.dev https://*.workers.dev https://*.github.io http://localhost:*/design-renderer/ http://127.0.0.1:*/design-renderer/; frame-ancestors 'none'
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: same-origin

@@ -55,9 +55,15 @@
       </span>
       } @case ('checking') {
       <span class="attach__state">{{ 'attachments.row.checking' | transloco }}</span>
-      } @case ('ready') {
+      } @case ('frames') {
+      <span class="attach__state">{{ 'attachments.row.frames' | transloco }}</span>
+      } @case ('ready') { @if (missingFramesKey(row); as key) {
+      <span class="attach__state attach__state--missing" data-testid="attach-frames-missing"
+        >{{ key | transloco }}</span
+      >
+      } @else {
       <span class="attach__state">{{ row.state.attachment.sizeBytes | localSize }}</span>
-      } @case ('failed') {
+      } } @case ('failed') {
       <span class="attach__state attach__state--failed" data-testid="attach-reason"
         >{{ failureText(row) }}</span
       >
@@ -89,6 +95,8 @@
   </li>
   }
 </ul>
+} @if (videoHintKey(); as key) {
+<p class="attach__hint" data-testid="attach-video-hint">{{ key | transloco }}</p>
 } @if (noticeText(); as text) {
 <p class="attach__notice" data-testid="attach-notice">{{ text }}</p>
 } }

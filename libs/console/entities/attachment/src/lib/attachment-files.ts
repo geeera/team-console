@@ -18,7 +18,7 @@ import { LocalSizePipe, TranslocoPipe, TranslocoService } from '@console/shared/
 import { Icon, IconButton, Menu } from '@console/shared/ui';
 import type { AttachmentDto } from '@shared/contracts';
 import { deletedTextKeyOf } from './attachment-copy';
-import { isViewable, KIND_LABEL_KEYS, lookOf } from './attachment-file';
+import { isViewable, KIND_LABEL_KEYS, lookOf, posterOf, type ShownAttachment } from './attachment-file';
 import { AttachmentName } from './attachment-name';
 import { AttachmentRemoval } from './attachment-removal';
 import { attachmentContentUrl, AttachmentsApi } from './attachments.api';
@@ -41,7 +41,8 @@ const DEFAULT_COLUMNS = 4;
  * which owns the viewer; a delete asks first and then reports the file (`removed`).
  *
  * A picture is requested only when its tile comes near the screen, and from the same address the viewer uses, since every
- * read spends a small daily allowance (threat model F20). A video is never requested here: its tile is a play button.
+ * read spends a small daily allowance (threat model F20). A video is never requested here: its tile is a play button over
+ * its first frame, or a plain one when it has none or the frame did not load.
  */
 @Component({
   selector: 'tc-attachment-files',
@@ -61,7 +62,7 @@ export class AttachmentFiles {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly slug = input.required<string>();
-  readonly files = input.required<readonly AttachmentDto[]>();
+  readonly files = input.required<readonly ShownAttachment[]>();
   /** The account's owner; a member sees and downloads. */
   readonly canRemove = input(false);
   /** `end`: a short row of pictures keeps to the end edge, as in the owner's own chat message (not `align`: HTML has it). */
@@ -134,6 +135,15 @@ export class AttachmentFiles {
 
   protected kindKey(file: AttachmentDto): string {
     return KIND_LABEL_KEYS[file.kind ?? 'file'];
+  }
+
+  protected posterUrlOf(file: ShownAttachment): string | null {
+    const poster = this.failed().has(file.id) ? null : posterOf(file);
+    return poster === null ? null : this.contentUrl(poster);
+  }
+
+  protected onPosterFailed(file: AttachmentDto): void {
+    this.failed.update((ids) => new Set(ids).add(file.id));
   }
 
   /** A second failure in a row asks why, once: the first may be a dropped request, and asking can cost a read. */

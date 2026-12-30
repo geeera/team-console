@@ -65,14 +65,28 @@ export class AttachmentsApi {
     return this.call(url, this.http.get<unknown>(url), isAttachmentLimitsDto);
   }
 
-  /** Reserves the file. The same `clientKey` with the same name and size answers the first row, so a retry is safe. */
+  /**
+   * Reserves the file, or with `frame` a still picture of a ready video. The same `clientKey` with the same name and size
+   * answers the first row, so a retry is safe.
+   */
   create(
     slug: string,
-    file: { readonly name: string; readonly sizeBytes: number; readonly clientKey: string },
+    file: {
+      readonly name: string;
+      readonly sizeBytes: number;
+      readonly clientKey: string;
+      readonly frame?: { readonly videoId: string; readonly ms: number };
+    },
     signal?: AbortSignal,
   ): Promise<AttachmentResult<AttachmentUploadDto>> {
     const url = attachmentsUrl(slug);
-    const body = { name: file.name, sizeBytes: file.sizeBytes, clientKey: file.clientKey };
+    const { name, sizeBytes, clientKey, frame } = file;
+    const body = {
+      name,
+      sizeBytes,
+      clientKey,
+      ...(frame === undefined ? {} : { parentId: frame.videoId, frameMs: frame.ms }),
+    };
     return this.call(url, this.http.post<unknown>(url, body), isAttachmentUploadDto, { signal });
   }
 

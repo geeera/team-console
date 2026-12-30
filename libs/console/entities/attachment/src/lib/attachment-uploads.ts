@@ -9,12 +9,26 @@ import { attachmentFailureOfKind, type AttachmentFailure, type AttachmentResult 
 import type { AttachmentLimitsOn } from './attachment-limits.store';
 import type { AttachmentsApi } from './attachments.api';
 import { JPEG_CLEAN_MAX_BYTES, withoutJpegMetadata } from './jpeg-metadata';
+import type { VideoFrame } from './video-frames';
+
+/** A stored video the team sees less of: no frame of it, or not all. `null` when nothing is missing. */
+export interface MissingFrames {
+  readonly kind: 'all' | 'some';
+  /** A dropped connection can be tried again; a video this browser cannot play cannot. */
+  readonly canRetry: boolean;
+}
 
 export type UploadState =
   | { readonly kind: 'queued' }
   | { readonly kind: 'uploading'; readonly percent: number }
   | { readonly kind: 'checking' }
-  | { readonly kind: 'ready'; readonly attachment: AttachmentDto }
+  /** The video is stored; its still pictures, which are all an agent sees of it, are being made and sent. */
+  | { readonly kind: 'frames'; readonly attachment: AttachmentDto }
+  | {
+      readonly kind: 'ready';
+      readonly attachment: AttachmentDto;
+      readonly missingFrames: MissingFrames | null;
+    }
   | {
       readonly kind: 'failed';
       readonly failure: AttachmentFailure;
@@ -45,6 +59,12 @@ const DEFAULT_RATE_WAIT_SECONDS = 60;
 
 const CANCELLED: AttachmentResult<never> = { ok: false, failure: attachmentFailureOfKind('cancelled') };
 
+/** A frame on its way; `clientKey` stays the same over a retry, so the server never holds a frame twice. */
+interface FrameUpload extends VideoFrame {
+  clientKey: string;
+  isStored: boolean;
+}
+
 /** What a row's upload has reached, kept across a retry; never shown. */
 interface Upload {
   readonly source: File;
@@ -53,6 +73,8 @@ interface Upload {
   clientKey: string;
   id: string | null;
   parts: AttachmentPartDto[];
+  /** A video's frames, once made; kept across a retry and a move to another project. */
+  frames: FrameUpload[] | null;
   abort: AbortController;
   rateTimer: ReturnType<typeof setTimeout> | null;
 }
@@ -61,6 +83,8 @@ export interface AttachmentUploadsOptions {
   readonly api: AttachmentsApi;
   /** A signal: rows that lost the network count as waiting for as long as it is false. */
   readonly online: () => boolean;
+  /** Makes a video's frames; an empty answer when this browser cannot. */
+  readonly framesOf: (video: Blob, signal: AbortSignal) => Promise<readonly VideoFrame[]>;
   readonly onNews: (news: UploadNews) => void;
 }
 
@@ -69,6 +93,9 @@ export interface AttachmentUploadsOptions {
  * connection keeps the row with what it finished, and a retry goes on from the last finished part under the same client
  * key, so the server never holds the file twice. While the browser is offline rows wait, and go on by themselves when it
  * is back; nothing else is ever retried without a press, a 429 or a spent daily allowance least of all.
+ *
+ * A stored video then gets its frames (ADR 0016 decision 8), and the message waits for them, since an agent may read it
+ * at once. Frames that could not be made or sent never hold the message back: the row says so.
  */
 export class AttachmentUploads {
   private readonly uploads = new Map<string, Upload>();
@@ -147,6 +174,7 @@ export class AttachmentUploads {
         clientKey: crypto.randomUUID(),
         id: null,
         parts: [],
+        frames: null,
         abort: new AbortController(),
         rateTimer: null,
       });
@@ -176,7 +204,14 @@ export class AttachmentUploads {
   retry(key: string): void {
     const row = this.list().find((entry) => entry.key === key);
     const upload = this.uploads.get(key);
-    if (row === undefined || upload === undefined || row.state.kind !== 'failed' || !row.state.canRetry) {
+    if (row === undefined || upload === undefined) {
+      return;
+    }
+    if (row.state.kind === 'ready' && row.state.missingFrames?.canRetry === true) {
+      void this.runFrames(row.key, upload, row.state.attachment);
+      return;
+    }
+    if (row.state.kind !== 'failed' || !row.state.canRetry) {
       return;
     }
     const slug = this.projectSlug();
@@ -226,11 +261,13 @@ export class AttachmentUploads {
       }
       this.firstSentNow = [];
     }
-    const refused = this.list().filter(
-      ({ state }) =>
-        state.kind === 'ready' && (carried === undefined || carried.includes(state.attachment.id)),
-    );
+    const refused = this.list().filter(({ state }) => {
+      const id = storedIdOf(state);
+      return id !== null && (carried === undefined || carried.includes(id));
+    });
     for (const row of refused) {
+      // Frames still on their way belong to the refused video.
+      this.uploads.get(row.key)?.abort.abort();
       this.set(row.key, { kind: 'failed', failure: attachmentFailureOfKind('refused'), canRetry: true });
     }
     return refused.length > 0;
@@ -238,9 +275,7 @@ export class AttachmentUploads {
 
   /** An earlier send with `ids` was stored after all: those files are its own now, the rest stay for the next message. */
   releaseSent(ids: readonly string[]): void {
-    const sent = this.list().filter(
-      ({ state }) => state.kind === 'ready' && ids.includes(state.attachment.id),
-    );
+    const sent = this.list().filter(({ state }) => ids.includes(storedIdOf(state) ?? ''));
     for (const row of sent) {
       this.uploads.delete(row.key);
     }
@@ -299,6 +334,8 @@ export class AttachmentUploads {
     upload.clientKey = crypto.randomUUID();
     upload.id = null;
     upload.parts = [];
+    upload.frames =
+      upload.frames?.map((frame) => ({ ...frame, clientKey: crypto.randomUUID(), isStored: false })) ?? null;
   }
 
   private pump(): void {
@@ -307,7 +344,7 @@ export class AttachmentUploads {
       return;
     }
     let running = this.list().filter(
-      ({ state }) => state.kind === 'uploading' || state.kind === 'checking',
+      ({ state }) => state.kind === 'uploading' || state.kind === 'checking' || state.kind === 'frames',
     ).length;
     for (const row of this.list()) {
       if (running >= PARALLEL_UPLOADS) {
@@ -329,22 +366,101 @@ export class AttachmentUploads {
     if (abort.signal.aborted) {
       return;
     }
+    // The server judged the content: its word, not the browser's guess, makes it a video.
+    if (result.ok && result.value.kind === 'video') {
+      return this.runFrames(row.key, upload, result.value);
+    }
     this.set(
       row.key,
       result.ok
-        ? { kind: 'ready', attachment: result.value }
+        ? { kind: 'ready', attachment: result.value, missingFrames: null }
         : { kind: 'failed', failure: result.failure, canRetry: canRetryNow(result.failure) },
     );
     if (!result.ok && result.failure.kind === 'rate') {
       this.allowRetryLater(row.key, upload, result.failure.retryAfterSeconds ?? DEFAULT_RATE_WAIT_SECONDS);
     }
-    const now = this.list().find((entry) => entry.key === row.key);
     // Offline the row waits, which is no news; it goes on by itself.
-    if (now !== undefined && (result.ok || this.options.online())) {
+    this.finishRun(row.key, result.ok || this.options.online());
+  }
+
+  private finishRun(key: string, isNews: boolean): void {
+    const now = this.list().find((entry) => entry.key === key);
+    if (now !== undefined && isNews) {
       this.tell(now);
     }
     this.pump();
     this.settle();
+  }
+
+  private async runFrames(key: string, upload: Upload, attachment: AttachmentDto): Promise<void> {
+    const slug = this.projectSlug();
+    if (slug === null) {
+      return;
+    }
+    const { signal } = upload.abort;
+    this.set(key, { kind: 'frames', attachment });
+    if (upload.frames === null) {
+      const made = await this.options.framesOf(upload.source, signal);
+      if (signal.aborted) {
+        return;
+      }
+      upload.frames = made.map((frame) => ({ ...frame, clientKey: crypto.randomUUID(), isStored: false }));
+    }
+    const { frames } = upload;
+    const failure = await this.sendFrames(slug, attachment.id, frames, signal);
+    if (signal.aborted) {
+      return;
+    }
+    this.set(key, { kind: 'ready', attachment, missingFrames: missingFramesOf(frames, failure) });
+    this.finishRun(key, true);
+  }
+
+  /** One after another, and none after a refusal: a spent allowance would refuse the rest as well. */
+  private async sendFrames(
+    slug: string,
+    videoId: string,
+    frames: readonly FrameUpload[],
+    signal: AbortSignal,
+  ): Promise<AttachmentFailure | null> {
+    for (const [index, frame] of frames.entries()) {
+      if (!frame.isStored) {
+        const sent = await this.sendFrame(slug, videoId, frame, index + 1, signal);
+        if (!sent.ok) {
+          return sent.failure;
+        }
+        frame.isStored = true;
+      }
+    }
+    return null;
+  }
+
+  /** A frame is far below one part's size. What a cancelled upload leaves goes with its video on the server. */
+  private async sendFrame(
+    slug: string,
+    videoId: string,
+    frame: FrameUpload,
+    n: number,
+    signal: AbortSignal,
+  ): Promise<AttachmentResult<AttachmentDto>> {
+    const { api } = this.options;
+    const { picture, clientKey, ms } = frame;
+    const file = { name: `frame-${String(n).padStart(2, '0')}.jpg`, sizeBytes: picture.size, clientKey };
+    const created = await api.create(slug, { ...file, frame: { videoId, ms } }, signal);
+    if (!created.ok) {
+      return created;
+    }
+    const { id, state } = created.value.attachment;
+    if (state === 'ready') {
+      return { ok: true, value: created.value.attachment };
+    }
+    const part = await api.part(slug, id, 1, picture, signal);
+    const stored = part.ok ? await api.complete(slug, id, [part.value], signal) : part;
+    if (!stored.ok && needsFreshUpload(stored.failure)) {
+      // It holds one of the video's twelve places until it is deleted.
+      this.forgetOnServer(slug, id);
+      frame.clientKey = crypto.randomUUID();
+    }
+    return stored;
   }
 
   private async send(
@@ -451,6 +567,25 @@ export class AttachmentUploads {
       resolve(outcome);
     }
   }
+}
+
+/** The server's id of a row whose own file is stored, frames or not. */
+function storedIdOf(state: UploadState): string | null {
+  return state.kind === 'ready' || state.kind === 'frames' ? state.attachment.id : null;
+}
+
+function missingFramesOf(
+  frames: readonly FrameUpload[],
+  failure: AttachmentFailure | null,
+): MissingFrames | null {
+  const storedCount = frames.filter((frame) => frame.isStored).length;
+  if (storedCount > 0 && failure === null) {
+    return null;
+  }
+  return {
+    kind: storedCount === 0 ? 'all' : 'some',
+    canRetry: failure !== null && canRetryNow(failure),
+  };
 }
 
 /** The part size comes from the contract, not from the answer: the answer's guard already holds it to the same number. */

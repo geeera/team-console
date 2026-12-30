@@ -6125,6 +6125,9 @@
     "row": {
       "queued": "Waiting",
       "checking": "Checking",
+      "frames": "Making stills",
+      "noFrames": "No stills could be made",
+      "someFrames": "Not all stills were uploaded",
       "percent": "{{n}}%",
       "progress": "Uploading: {{name}}",
       "remove": "Remove",
@@ -6133,6 +6136,10 @@
       "removeAria": "Remove {{name}}",
       "cancelAria": "Cancel the upload: {{name}}",
       "retryAria": "Try the upload again: {{name}}"
+    },
+    "video": {
+      "hint": "The team will see stills from the video but won’t hear the sound. Write what matters in it",
+      "unseen": "No stills could be made from a video, so the team won’t see it. Write what matters in it, or attach screenshots"
     },
     "said": {
       "ready": "{{name}}: uploaded",
