@@ -517,6 +517,7 @@ async function propose(
   runner: E2eRunner,
   ownerBody: string,
   action: Record<string, unknown>,
+  reply = 'Сделать так? Ответьте на карточке.',
 ): Promise<Proposal> {
   const sent = await api.post(CHAT, { data: { body: ownerBody, clientKey: `owner-${crypto.randomUUID()}` } });
   expect(sent.status(), await sent.text()).toBe(201);
@@ -528,7 +529,7 @@ async function propose(
       ...action,
       authorisedBy: message.id,
       clientKey: `${claim.job.id}:a1`,
-      reply: 'Сделать так? Ответьте на карточке.',
+      reply,
     },
     headers: { Authorization: `Bearer ${claim.jobToken}`, 'X-Runner-Jwt': runnerJwt(runner) },
   });
@@ -727,6 +728,72 @@ test('a card that replaces the chip’s card gets no chip by itself, and «да�
   } finally {
     await api.dispose();
   }
+});
+
+test.describe('a waiting card below a tall reply (#1618)', () => {
+  // The phone's height where the card falls under the composer once the reply opens at its first line.
+  test.use({ viewport: { width: 390, height: 780 } });
+
+  test('«Нужен ваш ответ» shows, takes the owner to the card with «Да» uncovered, and goes; at the end nothing covers the card', async ({
+    page,
+    stack,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'iphone', 'the phone’s layout, with its top and tab bars');
+    test.setTimeout(90_000);
+    const { api, runner } = await trackerChat(stack, testInfo.workerIndex);
+    try {
+      const paragraph =
+        'Экспорт нужен для отчёта инвестору; ниже — что войдёт в файл и что останется на доске.';
+      await propose(
+        api,
+        runner,
+        'Нужен экспорт доски?',
+        createTask('Экспорт доски в CSV'),
+        Array.from({ length: 8 }, () => paragraph).join('\n\n'),
+      );
+      await page.goto(`/p/${SLUG}/chat`);
+      const card = cards(page);
+      const yes = card.getByRole('button', { name: ru('chat.action.yes.create') });
+      const cue = page.getByRole('button', { name: ru('chat.answerCue') });
+      await expect(card).toHaveCount(1);
+      // The tall reply opens at its first line (#1643), its card under the composer: the cue says so.
+      await expect(cue).toBeVisible();
+      await expect(page.getByTestId('chat-new-reply')).toHaveCount(0);
+      await expectUncovered(cue);
+      expect(await cue.evaluate((button) => button.closest('.thread__composer') !== null)).toBe(true);
+      await expectAccessible(page, 'Chat, a waiting card below');
+
+      // At the thread's end the composer covers no part of the card's answer, and no cue is left.
+      const scrolledBy = await page.evaluate(() => {
+        const before = scrollY;
+        scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+        return scrollY - before;
+      });
+      expect(scrolledBy, 'the end is below where the thread opened').toBeGreaterThan(0);
+      await expect(cue).toHaveCount(0);
+      await expectUncovered(yes);
+      await expectUncovered(card.getByRole('button', { name: ru('chat.action.no') }));
+
+      // Back up past the card, as a reader would: the cue comes back.
+      await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+      await expect(cue).toBeVisible();
+
+      await cue.click();
+      await expect(cue).toHaveCount(0);
+      // Focus is on the card as a whole, never on «Да»; the answer shows above the composer as the reader left it.
+      await expect(card).toBeFocused();
+      await expect(yes).not.toBeFocused();
+      await expectUncovered(yes);
+      await expectAccessible(page, 'Chat, at the waiting card');
+      await expectArmed(card);
+      await yes.click();
+      await expect(card.getByTestId('chat-action-state')).toHaveText(ru('chat.action.state.executed'));
+      expect(await itemTitles(api)).toContain('Экспорт доски в CSV');
+      await expect(cue).toHaveCount(0);
+    } finally {
+      await api.dispose();
+    }
+  });
 });
 
 test('«Нет» dismisses the card and writes nothing', async ({ page, stack }, testInfo) => {

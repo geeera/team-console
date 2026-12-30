@@ -16,6 +16,7 @@ import {
   signal,
   untracked,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import { deletedByOwner } from '@console/entities/attachment';
 import {
@@ -46,6 +47,7 @@ import {
   CHAT_SUGGESTION_KEYS,
   type ChatSuggestionAction,
 } from './chat-suggestions';
+import { CARD_WATCH_REACH_PX, cardScrollTopOf, firstCardBelowOf, isBelowFreeArea } from './answer-cue';
 import { ChatFiles } from './chat-files';
 import {
   CHAT_ANNOUNCEMENT_KEYS,
@@ -74,7 +76,7 @@ const AT_END_TOLERANCE_PX = 2;
 const OPENING_SETTLE_MS = 5_000;
 
 /** The element whose `scrollTop` moves `element`: the nearest scrolling ancestor, else the document's. */
-function scrollParentOf(element: HTMLElement): Element {
+function scrollParentOf(element: Element): Element {
   let node = element.parentElement;
   while (node !== null) {
     const { overflowY } = getComputedStyle(node);
@@ -98,6 +100,11 @@ interface MeasuredRow {
   readonly opening: ThreadOpening;
 }
 
+/** What the button above the composer leads to: a reply that came while the owner read above, or a waiting card. */
+type FreshCue = { readonly kind: 'reply' | 'answer'; readonly id: string };
+
+const NOTHING_BELOW: ReadonlySet<string> = new Set();
+
 /** The text of the thread's polite region; `n` makes a repeated message a new node, so it is read again. */
 interface Announcement {
   readonly key: string;
@@ -116,7 +123,8 @@ interface Announcement {
  * Motion and states (#1644, design 1618 §Motion): a sent message and a reply arriving under a reader at the end rise
  * into place; a reply arriving while the reader is scrolled up moves nothing and offers «Новый ответ» above the composer
  * instead, until they reach it. One polite region says each change of the turn once; the log itself stays quiet, so
- * nothing is read twice and the seconds are never read.
+ * nothing is read twice and the seconds are never read. The same button says «Нужен ваш ответ» (#1618) while a card
+ * waiting for the owner's answer has its buttons below the view or under the composer, «Новый ответ» first.
  */
 @Component({
   selector: 'tc-chat-thread',
@@ -147,6 +155,7 @@ export class ChatThread {
   private readonly end = viewChild<ElementRef<HTMLElement>>('end');
   private readonly list = viewChild<ElementRef<HTMLElement>>('list');
   protected readonly composer = viewChild(SendMessage);
+  private readonly cards = viewChildren(ChatActionCard);
   /** Counts the thread's own scrolls; the cards re-arm their tap guard on each. */
   protected readonly scrollEpoch = signal(0);
   private readonly composerBox = viewChild<ElementRef<HTMLElement>>('composerBox');
@@ -157,6 +166,7 @@ export class ChatThread {
   private readonly transloco = inject(TranslocoService);
   private readonly commands = inject(TeamCommands);
   private readonly injector = inject(Injector);
+  private readonly page = inject(DOCUMENT);
 
   readonly slug = input.required<string>();
   /** The project's display name, for the composer's placeholder and the paused lines. */
@@ -246,6 +256,27 @@ export class ChatThread {
   protected readonly newReplyId = signal<string | null>(null);
   protected readonly announcement = signal<Announcement | null>(null);
   protected readonly showsComposerBox = computed(() => this.showsComposer() || this.newReplyId() !== null);
+  /** Open cards this reader can answer here, oldest first; a member answers none. */
+  private readonly waitingCardIds = computed<readonly string[]>(() =>
+    this.showsComposer()
+      ? this.store
+          .messages()
+          .flatMap(({ action }) =>
+            action !== undefined && this.store.stateOf(action) === 'proposed' ? [action.id] : [],
+          )
+      : [],
+  );
+  /** The waiting cards whose buttons the card watch last saw below the composer's top edge. */
+  private readonly cardsBelow = signal<ReadonlySet<string>>(NOTHING_BELOW, { equal: haveSameIds });
+  /** The one button above the composer: «Новый ответ» wins, «Нужен ваш ответ» shows once it is gone. */
+  protected readonly fresh = computed<FreshCue | null>(() => {
+    const reply = this.newReplyId();
+    if (reply !== null) {
+      return { kind: 'reply', id: reply };
+    }
+    const card = firstCardBelowOf(this.waitingCardIds(), this.cardsBelow());
+    return card === null ? null : { kind: 'answer', id: card };
+  });
   /**
    * The turn as the polite region knows it; `null` while the last status read did not answer, which says nothing of
    * the PM (only a refused wake or a failed turn is a failure of the turn).
@@ -280,6 +311,11 @@ export class ChatThread {
   private toldRefusal: object | null = null;
   private announced = 0;
   private newReplyWatch: IntersectionObserver | null = null;
+  /** The button above the composer holds focus, by its own focus and blur. */
+  protected cueHasFocus = false;
+  private cardWatch: IntersectionObserver | null = null;
+  /** The waiting cards `cardWatch` was set up for, so a render with the same cards keeps it. */
+  private cardWatchKey: string | null = null;
 
   /** «Возобновить» on the line of a team that stopped itself (#1612): the same confirmation as in «Действия». */
   protected async resumeTeam(): Promise<void> {
@@ -304,6 +340,7 @@ export class ChatThread {
         this.turnClock.set(null);
         this.risingIds.set(new Set());
         this.forgetNewReply();
+        this.forgetWaitingCards();
       });
       onCleanup(this.store.watch(slug));
     });
@@ -347,12 +384,20 @@ export class ChatThread {
     });
 
     const view = inject(DOCUMENT).defaultView;
-    const onResize = (): void => this.rewatchNewReply();
+    const onResize = (): void => this.rewatch();
     view?.addEventListener('resize', onResize, { passive: true });
     inject(DestroyRef).onDestroy(() => {
       view?.removeEventListener('resize', onResize);
       this.newReplyWatch?.disconnect();
+      this.cardWatch?.disconnect();
     });
+
+    afterRenderEffect(() => {
+      this.waitingCardIds();
+      untracked(() => this.watchWaitingCards());
+    });
+
+    this.keepFocusWhenTheCueGoes();
 
     afterRenderEffect(() => {
       const status = this.store.status();
@@ -441,7 +486,7 @@ export class ChatThread {
       ) {
         this.scrollToEnd();
       }
-      this.rewatchNewReply();
+      this.rewatch();
     });
     observer.observe(box);
     onCleanup(() => observer.disconnect());
@@ -601,11 +646,7 @@ export class ChatThread {
   private measure(row: HTMLElement, isReply: boolean): MeasuredRow {
     const scroller = scrollParentOf(row);
     // The document's own rect already moves with its scroll; an element scroller's does not.
-    const scrollerTop =
-      scroller === scroller.ownerDocument.scrollingElement ||
-      scroller === scroller.ownerDocument.documentElement
-        ? 0
-        : scroller.getBoundingClientRect().top;
+    const scrollerTop = isPageScroller(scroller) ? 0 : scroller.getBoundingClientRect().top;
     return {
       scroller,
       opening: {
@@ -641,10 +682,7 @@ export class ChatThread {
    */
   private isAtEnd(end: HTMLElement, uncovered = 0): boolean {
     const scroller = scrollParentOf(end);
-    const isPage =
-      scroller === scroller.ownerDocument.scrollingElement ||
-      scroller === scroller.ownerDocument.documentElement;
-    const view = isPage
+    const view = isPageScroller(scroller)
       ? { top: 0, bottom: scroller.ownerDocument.defaultView?.innerHeight ?? 0 }
       : scroller.getBoundingClientRect();
     if (view.bottom - view.top <= 0) {
@@ -653,6 +691,97 @@ export class ChatThread {
     const rect = end.getBoundingClientRect();
     const visibleBottom = view.bottom - Math.max(0, this.coveredBottom() - uncovered);
     return rect.bottom >= view.top && rect.top <= visibleBottom + AT_END_TOLERANCE_PX;
+  }
+
+  protected toFresh(cue: FreshCue): void {
+    if (cue.kind === 'reply') {
+      this.toNewReply();
+    } else {
+      this.toWaitingCard(cue.id);
+    }
+  }
+
+  /**
+   * «Нужен ваш ответ»: to the card, its buttons a breath above the composer. At once and with the tap guard re-armed,
+   * as «Новый ответ» does. Focus goes to the card, not to «Да», so no key press lands on an answer unread.
+   */
+  private toWaitingCard(id: string): void {
+    const buttons = this.answerButtonsOf(id);
+    const lowest = buttons.reduce<HTMLElement | null>(
+      (low, button) =>
+        low === null || button.getBoundingClientRect().bottom > low.getBoundingClientRect().bottom
+          ? button
+          : low,
+      null,
+    );
+    if (lowest === null) {
+      return;
+    }
+    const scroller = scrollParentOf(lowest);
+    const scrollerTop = isPageScroller(scroller) ? 0 : scroller.getBoundingClientRect().top;
+    const top = cardScrollTopOf({
+      buttonsBottom: lowest.getBoundingClientRect().bottom - scrollerTop + scroller.scrollTop,
+      viewportHeight: scroller.clientHeight,
+      coveredBottom: this.coveredBottom(),
+      breath: pixelsOf(getComputedStyle(this.cardHostOf(id) ?? lowest).scrollMarginBottom),
+    });
+    // Gone at once, not a frame later when the watch reports: another card below may take the button over.
+    this.cardsBelow.update((below) => new Set([...below].filter((other) => other !== id)));
+    this.scrollEpoch.update((epoch) => epoch + 1);
+    if (typeof scroller.scrollTo === 'function') {
+      scroller.scrollTo({ top });
+    }
+    this.cards()
+      .find((card) => card.action().id === id)
+      ?.focus();
+  }
+
+  private cardHostOf(id: string): HTMLElement | null {
+    const hosts = this.list()?.nativeElement.querySelectorAll<HTMLElement>('[data-action-id]') ?? [];
+    return Array.from(hosts).find((host) => host.dataset['actionId'] === id) ?? null;
+  }
+
+  /** The card's answer buttons, by the kit's own card-action slot: what must show above the composer. */
+  private answerButtonsOf(id: string): HTMLElement[] {
+    return Array.from(this.cardHostOf(id)?.querySelectorAll<HTMLElement>('[tc-card-action]') ?? []);
+  }
+
+  /**
+   * The button may go while it has focus (the reader scrolled to what it leads to, the card was answered or expired):
+   * focus then moves to what it led to instead of falling back to the page. A removed element fires no blur, so a focus
+   * the button still holds by its own events, with nothing focused after the render, is the one it took along.
+   */
+  private keepFocusWhenTheCueGoes(): void {
+    let shown: FreshCue | null = null;
+    afterRenderEffect(() => {
+      const cue = this.fresh();
+      untracked(() => {
+        const gone = cue === null ? shown : null;
+        shown = cue;
+        if (gone === null || !this.cueHasFocus) {
+          return;
+        }
+        this.cueHasFocus = false;
+        const { activeElement, body } = this.page;
+        if (activeElement === null || activeElement === body) {
+          this.focusCueTarget(gone);
+        }
+      });
+    });
+  }
+
+  private focusCueTarget(cue: FreshCue): void {
+    if (cue.kind === 'answer') {
+      this.cards()
+        .find((card) => card.action().id === cue.id)
+        ?.focus();
+      return;
+    }
+    const row = this.rowOf(cue.id);
+    if (row !== null) {
+      row.tabIndex = -1;
+      row.focus({ preventScroll: true });
+    }
   }
 
   /**
@@ -738,14 +867,86 @@ export class ChatThread {
     watch.observe(row);
   }
 
-  /** The composer or the window changed size: what the composer covers changed, and the watch's margin with it. */
-  private rewatchNewReply(): void {
-    if (this.newReplyWatch === null) {
+  /** The composer or the window changed size: what the composer covers changed, and the watches' margins with it. */
+  private rewatch(): void {
+    if (this.newReplyWatch !== null) {
+      this.newReplyWatch.disconnect();
+      this.newReplyWatch = null;
+      this.watchNewReply();
+    }
+    if (this.cardWatch !== null) {
+      this.cardWatchKey = null;
+      this.watchWaitingCards();
+    }
+  }
+
+  /**
+   * Notes which waiting cards have their buttons below the composer's top edge, however the reader moves; set up again
+   * when the cards or the composer's height change. The area reaches far above the view (`CARD_WATCH_REACH_PX`), so a
+   * card above the view counts as seen and gives no cue. The known state is kept while a new watch starts, so the
+   * button's own arrival, which grows the band and sets the watch up again, never blinks it: a taller band covers more,
+   * so a card below stays below, and one in view needs no button, so the band cannot shrink it back out of view.
+   */
+  private watchWaitingCards(): void {
+    const ids = this.waitingCardIds();
+    const key = ids.join(' ');
+    if (key === this.cardWatchKey && this.cardWatch !== null) {
       return;
     }
-    this.newReplyWatch.disconnect();
-    this.newReplyWatch = null;
-    this.watchNewReply();
+    this.cardWatch?.disconnect();
+    this.cardWatch = null;
+    this.cardWatchKey = key;
+    const targets = new Map<Element, string>();
+    for (const id of ids) {
+      for (const button of this.answerButtonsOf(id)) {
+        targets.set(button, id);
+      }
+    }
+    const first = targets.keys().next().value;
+    if (first === undefined || typeof IntersectionObserver === 'undefined') {
+      this.cardsBelow.set(NOTHING_BELOW);
+      return;
+    }
+    const scroller = scrollParentOf(first);
+    const covered = Math.max(0, Math.round(this.coveredBottom()));
+    const below = new Map<Element, boolean>();
+    const watch = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const freeBottom = entry.rootBounds?.bottom;
+          below.set(
+            entry.target,
+            freeBottom !== undefined && isBelowFreeArea(entry.boundingClientRect.bottom, freeBottom),
+          );
+        }
+        const wasShown = this.fresh() !== null;
+        const belowIds = [...below].flatMap(([button, isBelow]) => {
+          const id = isBelow ? targets.get(button) : undefined;
+          return id === undefined ? [] : [id];
+        });
+        this.cardsBelow.set(new Set(belowIds));
+        if (wasShown && this.fresh() === null) {
+          // The band shrinks without the button, so what lay under the finger may move: cards wait again.
+          this.scrollEpoch.update((epoch) => epoch + 1);
+        }
+      },
+      {
+        root: isPageScroller(scroller) ? null : scroller,
+        rootMargin: `${String(CARD_WATCH_REACH_PX)}px 0px -${String(covered)}px 0px`,
+        threshold: [0, 1],
+      },
+    );
+    this.cardWatch = watch;
+    for (const button of targets.keys()) {
+      watch.observe(button);
+    }
+  }
+
+  private forgetWaitingCards(): void {
+    this.cardWatch?.disconnect();
+    this.cardWatch = null;
+    this.cardWatchKey = null;
+    this.cardsBelow.set(NOTHING_BELOW);
   }
 
   private forgetNewReply(): void {
@@ -813,6 +1014,18 @@ function translateYOf(element: HTMLElement): number {
   const numbers = (values[2] ?? '').split(',').map((value) => Number.parseFloat(value));
   const shift = values[1] === '3d' ? numbers[13] : numbers[5];
   return shift !== undefined && Number.isFinite(shift) ? shift : 0;
+}
+
+/** Whether `scroller` is the page's own scrolling, not an element's (a pinned column). */
+function isPageScroller(scroller: Element): boolean {
+  return (
+    scroller === scroller.ownerDocument.scrollingElement ||
+    scroller === scroller.ownerDocument.documentElement
+  );
+}
+
+function haveSameIds(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  return a.size === b.size && [...a].every((id) => b.has(id));
 }
 
 /** A computed length in pixels; 0 for `auto` or a layout that computes none (a spec). */

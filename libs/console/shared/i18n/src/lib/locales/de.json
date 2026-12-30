@@ -86,6 +86,7 @@
       "newReply": "Der PM hat geantwortet. Die Schaltfläche „Neue Antwort“ unten führt zu ihr."
     },
     "newReply": "Neue Antwort",
+    "answerCue": "Ihre Antwort wird benötigt",
     "paused": "{{name}} ist pausiert. Das Team arbeitet nicht, Ihre Nachrichten warten.",
     "pausedLead": "{{name}} ist pausiert.",
     "pausedStreak": "Das Team hat nach {{n}} fehlgeschlagenen Läufen in Folge von selbst angehalten.",

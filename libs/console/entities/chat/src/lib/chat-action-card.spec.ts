@@ -300,6 +300,20 @@ describe('ChatActionCard', () => {
     expect(consoleOnly.q('chat-action-title')?.textContent?.trim()).toBe('Действие «item.close»');
   });
 
+  it('takes focus as a whole card named by its title, not on a button, when the thread leads to it (#1618)', async () => {
+    const { q, root, fixture } = await render();
+    document.body.append(root);
+    onTestFinished(() => root.remove());
+    const card = fixture.debugElement.children[0]?.componentInstance as ChatActionCard;
+    card.focus();
+    const group = q('chat-action');
+    expect(document.activeElement).toBe(group);
+    expect(group?.getAttribute('role')).toBe('group');
+    expect(group?.getAttribute('aria-labelledby')).toBe(q('chat-action-title')?.id);
+    // Out of the Tab order: only the jump lands there.
+    expect(group?.tabIndex).toBe(-1);
+  });
+
   it('becomes a receipt with the task’s link once done, announces it once and moves focus to its state line', async () => {
     const { q, host, fixture } = await render();
     await armed(fixture);

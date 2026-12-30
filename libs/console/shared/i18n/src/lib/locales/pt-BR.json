@@ -86,6 +86,7 @@
       "newReply": "O PM respondeu. O botão “Nova resposta”, embaixo, leva você até ela."
     },
     "newReply": "Nova resposta",
+    "answerCue": "Sua resposta é necessária",
     "paused": "{{name}} está em pausa. A equipe não está trabalhando; suas mensagens ficam na espera.",
     "pausedLead": "{{name}} está em pausa.",
     "pausedStreak": "A equipe parou sozinha depois de {{n}} execuções com falha seguidas.",
