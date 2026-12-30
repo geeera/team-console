@@ -3,6 +3,8 @@ import { OWNER_ACCOUNT_ID, OWNER_USER_ID } from '@shared/contracts';
 import type { NewAuditEvent } from '../accounts/audit.repo';
 import { RoleKeysRepo } from '../runners/role-keys.repo';
 import { AT, seedGitHubProject } from '../../testing/tracker-kit';
+import { verdict as verdictRow } from '../../testing/verdict-rows';
+import { verdictsInForceSql } from './verdict-in-force';
 import { VerdictsRepo, isVerdictCurrent, type NewVerdict } from './verdicts.repo';
 
 // #1102 (2-C S1): migration 0055's guards on `verdicts`, `role_keys.thumbprint`, `projects.gate_source` and
@@ -314,6 +316,41 @@ describe('VerdictsRepo.inForcePerRole', () => {
   it('answers nothing for a pull request without verdicts', async () => {
     const w = await world();
     expect(await repo.inForcePerRole(w.pullRequestId)).toEqual([]);
+  });
+
+  // #1567: "changes requested" holds on its commit in every pull request of the project.
+  it('answers changes requested of another pull request with the same head, until its head moves', async () => {
+    const w = await world();
+    const other = await pullRequest(w.slug, 6);
+    const by = { runnerId: w.runnerId, keyId: w.roleKeyId };
+    const approval = await verdictRow(w.slug, w.pullRequestId, by, '2026-11-04T10:05:00.000Z', 'approved', {
+      askedBy: 'run',
+    });
+    const refusal = await verdictRow(w.slug, other, by, AT, 'changes-requested', { askedBy: 'run' });
+    const last = await pullRequest(w.slug, 7);
+    const inForce = async (id: number) => (await repo.inForcePerRole(id)).map((v) => v.id);
+    for (const id of [w.pullRequestId, other, last]) {
+      expect(await inForce(id)).toEqual([refusal]);
+    }
+    const graph = await repo.inForcePerRoleOfProject(w.slug, AT);
+    expect(graph.map((pull) => pull.verdicts.map((v) => [v.verdict, v.current]))).toEqual(
+      Array.from({ length: 3 }, () => [['changes-requested', true]]),
+    );
+    await env.DB.prepare(`UPDATE pull_requests SET head_sha = ?1 WHERE id IN (?2, ?3)`)
+      .bind('d'.repeat(40), w.pullRequestId, last)
+      .run();
+    expect(await inForce(w.pullRequestId)).toEqual([approval]);
+    expect(await inForce(last)).toEqual([]);
+  });
+
+  it('reads them by commit and by pull request, never the whole table', async () => {
+    const { results } = await env.DB.prepare(
+      `EXPLAIN QUERY PLAN SELECT v.id FROM pull_requests p CROSS JOIN verdicts v ON v.id IN ${verdictsInForceSql('p')}
+       WHERE p.id = 1`,
+    ).all<{ detail: string }>();
+    const plan = results.map((row) => row.detail).join('\n');
+    expect(plan).toContain('verdicts_commit');
+    expect(plan).not.toMatch(/SCAN (v|r|w|o)\b/);
   });
 });
 

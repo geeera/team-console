@@ -42,23 +42,24 @@ interface PullRequestAt {
 
 /**
  * A verdict that answers a run's request for a review of `head` onto `base` (#1636, #1567): one given for both, or
- * "changes requested" that still holds on the head. `role` and the rest are SQL expressions.
+ * "changes requested" that still holds on the head, on whichever pull request it was given. `role` and the rest are SQL expressions.
  */
 const answeredSql = (
   role: string,
   at: PullRequestAt & { readonly head: string; readonly base: string },
 ): string => `EXISTS (SELECT 1 FROM verdicts g
-  WHERE g.pull_request_id = (SELECT id FROM pull_requests WHERE project_slug = ${at.slug} AND number = ${at.number})
-    AND g.role = ${role} AND g.head_sha = ${at.head}
-    AND (g.base_ref = ${at.base} OR ${changesRequestedHoldsSql('g')}))`;
+  WHERE g.project_slug = ${at.slug} AND g.head_sha = ${at.head} AND g.role = ${role}
+    AND ((g.pr_number = ${at.number} AND g.base_ref = ${at.base}) OR ${changesRequestedHoldsSql('g')}))`;
 
 /**
  * The pull request and every unmerged one from the same head branch: opening another one for the same work does not
- * start its counts over (#1567). A merged one is finished work, so a long-lived branch is not held by its past.
+ * start its counts over (#1567). A merged one is finished work, so a long-lived branch is not held by its past; a fork's
+ * branch only shares the name.
  */
 const sameWorkSql = (column: 'id' | 'number', at: PullRequestAt): string => `(
   SELECT q.${column} FROM pull_requests p CROSS JOIN pull_requests q INDEXED BY pull_requests_state
     ON q.project_slug = p.project_slug AND q.state IN ('open', 'closed') AND q.head_ref = p.head_ref
+      AND q.head_fork IS NOT 1
   WHERE p.project_slug = ${at.slug} AND p.number = ${at.number})`;
 
 /** A verdict of a review the owner asked for after `since` starts a role's counts over. */
@@ -66,9 +67,9 @@ const startedOverSql = (role: string, since: string, at: PullRequestAt): string 
   SELECT 1 FROM verdicts o JOIN jobs oj ON oj.id = o.job_id
   WHERE o.pull_request_id IN ${sameWorkSql('id', at)} AND o.role = ${role} AND ${askedByOwnerSinceSql('oj', since)})`;
 
-/** On how many commits the role asked for changes. */
+/** On how many commits the role asked for changes; one refused on two pull requests was two reviews. */
 const refusedCommitsSql = (role: string, at: PullRequestAt): string => `(
-  SELECT COUNT(DISTINCT r.head_sha) FROM verdicts r
+  SELECT COUNT(DISTINCT r.pull_request_id || ':' || r.head_sha) FROM verdicts r
   WHERE r.pull_request_id IN ${sameWorkSql('id', at)} AND r.role = ${role} AND r.verdict = 'changes-requested'
     AND NOT ${startedOverSql(role, 'r.created_at', at)})`;
 

@@ -112,11 +112,37 @@ describe('commits a role asked for changes on', () => {
       await pullRequest(w.slug, 2, { state: 'merged' }),
       await pullRequest(w.slug, 3, { state: 'closed', headRef: 'feature/y' }),
       await pullRequest(w.slug, 4, { state: 'open' }),
+      await pullRequest(w.slug, 6, { state: 'open' }),
     ];
+    await env.DB.prepare(`UPDATE pull_requests SET head_fork = 1 WHERE id = ?1`).bind(others[4]).run();
     for (const [index, id] of others.entries()) {
       await w.refuse(index + 1, 10 * (index + 1), id);
     }
     expect((await w.history()).refusedCommits).toBe(1 + 4);
+  });
+});
+
+describe('changes requested on a commit that another pull request carries', () => {
+  it('refuses a run there too, whatever the branch, until the owner’s review answers', async () => {
+    const w = await world();
+    const other = await pullRequest(w.slug, 6, { headRef: 'feature/z' });
+    await verdict(w.slug, other, w.by, at(1), 'changes-requested', { askedBy: 'run' });
+    expect(await w.history()).toMatchObject({ hasVerdict: true, refusedCommits: 0 });
+    expect(await isAskable(w.target, ['reviewer'])).toBe(false);
+    expect(await isAskable({ ...w.target, headSha: head(7) }, ['reviewer'])).toBe(true);
+    await verdict(w.slug, w.id, w.by, at(5), 'approved', { headSha: head(9) });
+    expect((await w.history()).hasVerdict).toBe(true);
+    await verdict(w.slug, other, w.by, at(6), 'approved');
+    expect((await w.history()).hasVerdict).toBe(false);
+    expect(await isAskable(w.target, ['reviewer'])).toBe(true);
+  });
+
+  it('is of its project only, and an approval there answers nothing here', async () => {
+    const [w, elsewhere] = [await world(), await world()];
+    await verdict(elsewhere.slug, elsewhere.id, w.by, at(1), 'changes-requested', { askedBy: 'run' });
+    const other = await pullRequest(w.slug, 6);
+    await verdict(w.slug, other, w.by, at(1), 'approved', { askedBy: 'run' });
+    expect((await w.history()).hasVerdict).toBe(false);
   });
 });
 
@@ -157,6 +183,7 @@ describe('reviews that ended without a verdict', () => {
       .all<{ detail: string }>();
     const plan = results.map((row) => row.detail).join('\n');
     expect(plan).toContain('jobs_review_target');
+    expect(plan).toContain('verdicts_commit');
     expect(plan).not.toMatch(/SCAN (t|r|o|q)\b|jobs_queue/);
   });
 });

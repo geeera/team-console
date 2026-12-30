@@ -442,6 +442,22 @@ describe('POST …/prs/:number/reviews refuses a run a review it had (#1636)', (
     }
   });
 
+  it('refuses the last try used up between the read and the write, enqueuing nothing', async () => {
+    const { project, request } = await seeded();
+    await endTries(project.slug, REVIEW_TRIES_PER_PULL_REQUEST_MAX, { headSha: 'd'.repeat(40) });
+    const read = vi
+      .spyOn(ReviewJobsRepo.prototype, 'historyOf')
+      .mockResolvedValueOnce({ hasVerdict: false, ended: 0, refusedCommits: 0, endedWithoutVerdict: 0 });
+    try {
+      const refused = await request({ roles: ['qa'] });
+      expect(refused.status).toBe(409);
+      expect(await refused.json()).toMatchObject({ triesUsed: ['qa'], roundsUsed: [] });
+      expect(await reviewRows(project.slug)).toHaveLength(REVIEW_TRIES_PER_PULL_REQUEST_MAX);
+    } finally {
+      read.mockRestore();
+    }
+  });
+
   it('refuses a run on a new commit once every try of the pull request ended without a verdict', async () => {
     const { project, request } = await seeded();
     await endTries(project.slug, REVIEW_TRIES_MAX, { headSha: 'd'.repeat(40) });
