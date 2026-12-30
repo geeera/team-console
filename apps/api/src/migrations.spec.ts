@@ -188,7 +188,7 @@ describe('migrations on a fresh D1', () => {
       '0083_repository_refused_notices.sql',
       '0084_job_read_tokens.sql',
       '0085_gate_merge_evidence.sql',
-      '0086_verdicts_by_commit.sql',
+      '0087_verdicts_by_commit.sql',
     ]);
   });
 

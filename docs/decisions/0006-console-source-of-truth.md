@@ -389,7 +389,7 @@ Amendment (#1567, migration `0080_verdict_base_once_per_job`):
 - **Changes requested stays in force on its commit** (#1567, owner decision 2026-12-27). Only a new commit or the verdict
   of a review the owner asked for after it lifts it. Until then the gate answers it for the role, whatever newer verdict a
   run's review gave, whatever the base branch is and on every pull request of the project with that commit (migration
-  0086, an index), and a run's request for that role is `review-repeated`. An approval still counts for its head and
+  0087, an index), and a run's request for that role is `review-repeated`. An approval still counts for its head and
   base only.
 
 ## Runner and job queue
