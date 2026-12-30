@@ -231,6 +231,10 @@
         "down": "Niżej w kolejce"
       },
       "pmWords": "Tytuł i tekst napisał PM — sprawdź je przed potwierdzeniem.",
+      "files": {
+        "text": "Ten tekst napisał PM i może on pochodzić z załączonego pliku. Przed potwierdzeniem przeczytaj go w całości.",
+        "plain": "PM zaproponował to, mając przed sobą załączone pliki. Sprawdź, czy właśnie tego chcesz."
+      },
       "more": {
         "one": "Pokaż cały tekst · {{n}} znak",
         "few": "Pokaż cały tekst · {{n}} znaki",

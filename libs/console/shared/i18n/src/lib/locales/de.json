@@ -231,6 +231,10 @@
         "down": "Weiter unten in der Warteschlange"
       },
       "pmWords": "Titel und Text hat der PM geschrieben – prüfen Sie sie vor dem Bestätigen.",
+      "files": {
+        "text": "Diesen Text hat der PM geschrieben, er kann aus einer angehängten Datei stammen. Lesen Sie ihn vor dem Bestätigen ganz.",
+        "plain": "Der PM hat dies vorgeschlagen, als ihm angehängte Dateien vorlagen. Prüfen Sie, ob Sie genau das möchten."
+      },
       "more": {
         "one": "Ganzen Text zeigen · {{n}} Zeichen",
         "few": "Ganzen Text zeigen · {{n}} Zeichen",

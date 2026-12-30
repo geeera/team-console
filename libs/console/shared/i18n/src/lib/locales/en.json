@@ -231,6 +231,10 @@
         "down": "Lower in the queue"
       },
       "pmWords": "The PM wrote the title and text — check them before you confirm.",
+      "files": {
+        "text": "The PM wrote this text, and it may come from an attached file. Read all of it before you confirm.",
+        "plain": "The PM proposed this with attached files in view. Check that it is what you want."
+      },
       "more": {
         "one": "Show the whole text · {{n}} character",
         "few": "Show the whole text · {{n}} characters",

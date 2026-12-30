@@ -306,6 +306,7 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   `ChatStatusDto.actionsChangedAt` moves, through `GET …/chat/actions?changedSince=`. Audit rows and logs carry ids only.
   Files (#1555 slice 6, migration 0086): when the cited message has files or the job has read any (`hasJobRead`), every kind is
   a card, stored `from_files` for good, `confirmWith: 'tap'` alone (a word is 422 `confirm: tap`; a trigger refuses it too).
+  The card says it in one line and folds none of the PM's text.
   Console (slice 2b): `ChatStore` reads the changed cards once `actionsChangedAt` passes the last change it read (paged,
   inclusive bound; the cursor moves only with what that read returned) and patches them onto their messages, turns an open proposal `expired` at `expiresAt` by one timer, and
   taps through `tap(id, confirm|dismiss)`; `ChatActionCard` (projected under the PM reply) words every field from kind,
