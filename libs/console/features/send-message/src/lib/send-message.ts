@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { AttachButton, AttachField } from '@console/entities/attachment';
 import {
+  canRetypeChatConfirmation,
   chatActionChipOf,
   chatActionChipSubjectOf,
   chatDecisionWordCopyOf,
@@ -235,11 +236,10 @@ export class SendMessage {
           this.unanswered.delete(mine.key);
           const refusal = this.store.takeRefusal(mine.key);
           if (refusal !== null) {
-            // The Retry was refused, not stored: the text stays with the reason, and the chip of that card goes.
+            // The Retry was refused, not stored: the text stays with the reason.
             this.showRefusal(refusal, mine.files);
             if (mine.confirms !== undefined) {
-              this.spendChip(mine.confirms);
-              this.isAutoChipHeld.set(true);
+              this.dropRefusedChip(mine.confirms, refusal);
             }
             return;
           }
@@ -360,11 +360,10 @@ export class SendMessage {
         this.unanswered.set(pending.key, pending);
       }
       if (pending.confirms !== undefined && endsChatConfirmation(result.failure)) {
-        // Nothing was stored and the same send would be refused again: the text stays, the chip goes.
+        // Nothing was stored and the same send would be refused again: the text stays.
         this.pending = null;
         this.store.takeRefusal(pending.key);
-        this.spendChip(pending.confirms);
-        this.isAutoChipHeld.set(true);
+        this.dropRefusedChip(pending.confirms, result.failure);
       }
       return;
     }
@@ -459,6 +458,15 @@ export class SendMessage {
   private loseChip(id: string): void {
     this.spendChip(id);
     this.isChipGone.set(!this.store.wasAnsweredHere(id));
+    this.isAutoChipHeld.set(true);
+  }
+
+  /** The chip of a refused confirmation goes, unless the owner only has to type the word the refusal asks for. */
+  private dropRefusedChip(id: string, refusal: ChatFailure): void {
+    if (canRetypeChatConfirmation(refusal)) {
+      return;
+    }
+    this.spendChip(id);
     this.isAutoChipHeld.set(true);
   }
 

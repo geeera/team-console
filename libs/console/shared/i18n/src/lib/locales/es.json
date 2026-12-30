@@ -163,7 +163,8 @@
       "decisionConsoleOnly": "Esta decisión solo se toma en la consola, no en el chat. No se registró nada.",
       "decisionReason": "No se registró nada: su mensaje no da un motivo válido para el rechazo. Escriba el motivo al PM de nuevo.",
       "decisionWord": "No se registró nada: escriba la palabra con la clave de la tarea, como en la indicación, o use el botón de la tarjeta.",
-      "confirmWord": "Con una tarjeta solo se envía «ok» o «yes». Quite la confirmación para escribir al PM."
+      "confirmWord": "Con una tarjeta solo se envía «ok» o «yes». Quite la confirmación para escribir al PM.",
+      "decisionTap": "No se registró nada: esta tarjeta solo se confirma con su botón."
     },
     "action": {
       "state": {

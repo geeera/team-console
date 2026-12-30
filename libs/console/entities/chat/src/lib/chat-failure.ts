@@ -40,6 +40,7 @@ export type ChatFailureKind =
   | 'action-not-found'
   | 'decision-console-only'
   | 'decision-reason'
+  | 'decision-tap'
   | 'decision-word'
   | 'confirm-word'
   | 'files-refused'
@@ -105,9 +106,9 @@ export function chatFailureOf(error: unknown): ChatFailure {
   }
   const field = problem.extensions['field'];
   // Only a decision card's refusal says what it takes instead (`word`, `key` or `tap`).
-  const isDecisionWord = kind === 'confirm-word' && problem.extensions['confirm'] !== undefined;
+  const takes = kind === 'confirm-word' ? problem.extensions['confirm'] : undefined;
   return {
-    kind: isDecisionWord ? 'decision-word' : kind,
+    kind: takes === undefined ? kind : takes === 'tap' ? 'decision-tap' : 'decision-word',
     slug: problem.slug,
     field: typeof field === 'string' ? field : null,
     retryAfterSeconds: problem.retryAfterSeconds,
@@ -135,6 +136,7 @@ const FAILURE_KEYS: Readonly<Record<ChatFailureKind, string>> = {
   'action-not-found': 'chat.actionErr.notFound',
   'decision-console-only': 'chat.actionErr.decisionConsoleOnly',
   'decision-reason': 'chat.actionErr.decisionReason',
+  'decision-tap': 'chat.actionErr.decisionTap',
   'decision-word': 'chat.actionErr.decisionWord',
   'confirm-word': 'chat.actionErr.confirmWord',
   'files-refused': 'chat.filesRefused',
@@ -169,6 +171,7 @@ export function closesChatCard(failure: ChatFailure): boolean {
 /** The refusals of a confirming send's text: the card stays open, the same text can only be refused again. */
 const TEXT_REFUSED_KINDS: ReadonlySet<ChatFailureKind> = new Set([
   'decision-reason',
+  'decision-tap',
   'decision-word',
   'confirm-word',
 ]);
@@ -179,4 +182,12 @@ const TEXT_REFUSED_KINDS: ReadonlySet<ChatFailureKind> = new Set([
  */
 export function endsChatConfirmation(failure: ChatFailure): boolean {
   return closesChatCard(failure) || TEXT_REFUSED_KINDS.has(failure.kind);
+}
+
+/**
+ * A refused confirmation the owner can put right by typing the word the line asks for, such as adding the task's key
+ * when several decisions are open: the chip stays, or the right word would name no card.
+ */
+export function canRetypeChatConfirmation(failure: ChatFailure): boolean {
+  return failure.kind === 'decision-word';
 }

@@ -163,7 +163,8 @@
       "decisionConsoleOnly": "Diese Entscheidung fällt nur in der Konsole, nicht im Chat. Nichts wurde festgehalten.",
       "decisionReason": "Nichts wurde festgehalten: Ihre Nachricht nennt keinen brauchbaren Grund für die Ablehnung. Schreiben Sie dem PM den Grund erneut.",
       "decisionWord": "Nichts wurde festgehalten: Schreiben Sie das Wort mit dem Schlüssel der Aufgabe, wie im Hinweis, oder nutzen Sie die Schaltfläche auf der Karte.",
-      "confirmWord": "Mit einer Karte wird nur „ok“ oder „yes“ gesendet. Entfernen Sie die Bestätigung, um dem PM zu schreiben."
+      "confirmWord": "Mit einer Karte wird nur „ok“ oder „yes“ gesendet. Entfernen Sie die Bestätigung, um dem PM zu schreiben.",
+      "decisionTap": "Nichts wurde festgehalten: Diese Karte lässt sich nur mit der Schaltfläche darauf bestätigen."
     },
     "action": {
       "state": {

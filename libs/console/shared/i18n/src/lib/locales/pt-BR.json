@@ -163,7 +163,8 @@
       "decisionConsoleOnly": "Esta decisão é tomada só no console, não no chat. Nada foi registrado.",
       "decisionReason": "Nada foi registrado: sua mensagem não traz um motivo válido para a rejeição. Escreva o motivo ao PM de novo.",
       "decisionWord": "Nada foi registrado: escreva a palavra com a chave da tarefa, como na dica, ou use o botão do cartão.",
-      "confirmWord": "Com um cartão, só “ok” ou “yes” é enviado. Remova a confirmação para escrever ao PM."
+      "confirmWord": "Com um cartão, só “ok” ou “yes” é enviado. Remova a confirmação para escrever ao PM.",
+      "decisionTap": "Nada foi registrado: este cartão só pode ser confirmado pelo botão nele."
     },
     "action": {
       "state": {

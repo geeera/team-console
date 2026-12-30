@@ -1,3 +1,4 @@
+import { effect } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { UNDO_DURATION_MS } from '@console/shared/ui';
 import type {
@@ -113,6 +114,22 @@ describe('ChatStore', () => {
   afterEach(() => {
     visibility.mockRestore();
     vi.useRealTimers();
+  });
+
+  it('starts once when an effect starts it, as the thread does', () => {
+    const store = setup();
+    const watch = vi.spyOn(store, 'watch');
+    const runner = TestBed.runInInjectionContext(() =>
+      effect((onCleanup) => {
+        // A loop is a failed test here, not a hung one.
+        if (watch.mock.calls.length < 3) {
+          onCleanup(store.watch('team-console'));
+        }
+      }),
+    );
+    TestBed.tick();
+    expect(watch).toHaveBeenCalledOnce();
+    runner.destroy();
   });
 
   it('reads the newest page and shows it ascending by id, with the status beside it', async () => {
@@ -659,10 +676,13 @@ describe('ChatStore', () => {
         stop();
       });
 
-      it('sends nothing for a card that closed meanwhile', async () => {
+      it.each([
+        ['closed', { state: 'stale' as const }],
+        ['stopped saying what it decides', { decision: null }],
+      ])('sends nothing for a card that %s meanwhile', async (_, change) => {
         const { store, stop } = await decision();
         store.answer(DECISION, 'confirm');
-        store.messages.set([pmMessageFixture({ action: { ...DECISION, state: 'stale' } })]);
+        store.messages.set([pmMessageFixture({ action: { ...DECISION, ...change } })]);
         await vi.advanceTimersByTimeAsync(UNDO_DURATION_MS);
         expect(api.tapCalls).toEqual([]);
         stop();

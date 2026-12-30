@@ -1,11 +1,12 @@
 import { DOCUMENT } from '@angular/common';
-import { computed, effect, inject, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { UNDO_DURATION_MS } from '@console/shared/ui';
 import { IDLE_POLL_MS, LIVE_POLL_MS, startVisiblePoll, type VisiblePoll } from '@console/shared/utils';
 import {
   CHAT_ACTIONS_PAGE_MAX,
   CHAT_PAGE_DEFAULT,
   type AttachmentDto,
+  isChatActionUnderstood,
   isChatDecisionKind,
   isChatRunKind,
   type ChatActionDto,
@@ -470,13 +471,13 @@ export class ChatStore {
     return true;
   }
 
-  /** Sends a held decision, unless its card has closed meanwhile (another tab, a newer proposal). */
+  /** Sends a held decision, unless its card has closed meanwhile or no longer shows what it decides. */
   private sendHeld(id: string, keepalive: boolean): void {
     if (!this.release(id)) {
       return;
     }
     const action = this.messages().find((message) => message.action?.id === id)?.action;
-    if (action !== undefined && this.stateOf(action) === 'proposed') {
+    if (action && this.stateOf(action) === 'proposed' && isChatActionUnderstood(action)) {
       void this.tap(id, 'confirm', { keepalive });
     }
   }
@@ -571,6 +572,11 @@ export class ChatStore {
     this.actionCursor = null;
     this.tapsById.set(new Map());
     this.answeredIds.clear();
+    // Untracked: the thread calls `watch` inside an effect, which would otherwise run again on this very write.
+    for (const timer of untracked(this.heldById).values()) {
+      clearTimeout(timer);
+    }
+    this.heldById.set(new Map());
     this.commandRefusals.set(new Map());
     this.tapFailuresById.set(new Map());
     this.ranRunActions = new Set();
