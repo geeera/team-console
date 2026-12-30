@@ -562,6 +562,25 @@ const ROWS: readonly Row[] = [
     }),
     expect: (who) => (who === 'owner' ? ok(200) : refused('owner-only')),
   },
+  // #1567: admitted, the owner meets the routes' own refusals (routes/gate-evidence.spec.ts has the 201s).
+  {
+    route: `POST ${P}/:slug/gate-rehearsals`,
+    setup: async (project) => ({
+      method: 'POST',
+      path: `${P}/${project.slug}/gate-rehearsals`,
+      body: { projectSlug: 'no-such-project' },
+    }),
+    expect: (who) => (who === 'owner' ? refused('gate-rehearsal-incomplete', 409) : refused('owner-only')),
+  },
+  {
+    route: `POST ${P}/:slug/prs/:number/gate-confirmations`,
+    setup: async (project) => ({
+      method: 'POST',
+      path: `${P}/${project.slug}/prs/404/gate-confirmations`,
+      body: { headSha: 'a'.repeat(40), verdictIds: ['01M6YSNJ000000000000000001'] },
+    }),
+    expect: (who) => (who === 'owner' ? refused('pull-request-not-found', 404) : refused('owner-only')),
+  },
   // #1037: the account reads the schedule, the owner sets it (switched off here: no consent needed).
   accountReads(`GET ${P}/:slug/schedule`, async (project) => `${P}/${project.slug}/schedule`),
   {
@@ -925,7 +944,7 @@ describe('the route matrix covers the tracker', () => {
           (route) =>
             route.method !== 'ALL' &&
             !route.path.startsWith('/api/v1/projects/:slug/decisions/import') &&
-            /^\/api\/v1\/projects\/:slug\/(items|sprints|labels|prs|requests|decisions|jobs|runner-policy|team-config|dispatch|gate-source|schedule|actions-setup|orchestration|chat|team\/graph|goal|attachments|designs\/:issue\/revisions)\b/.test(
+            /^\/api\/v1\/projects\/:slug\/(items|sprints|labels|prs|requests|decisions|jobs|runner-policy|team-config|dispatch|gate-source|gate-rehearsals|schedule|actions-setup|orchestration|chat|team\/graph|goal|attachments|designs\/:issue\/revisions)\b/.test(
               route.path,
             ),
         )
@@ -991,6 +1010,9 @@ const OWNER_ROWS: readonly TrackerRoute[] = [
   // #1103: the gate source is the owner's to switch; #1106: and to read with its readiness.
   `GET ${P}/:slug/gate-source`,
   `PUT ${P}/:slug/gate-source`,
+  // #1567: the evidence that opens the switch.
+  `POST ${P}/:slug/gate-rehearsals`,
+  `POST ${P}/:slug/prs/:number/gate-confirmations`,
   // #1037: the schedule is the account's to read and the owner's to set.
   `GET ${P}/:slug/schedule`,
   `PUT ${P}/:slug/schedule`,

@@ -62,6 +62,13 @@ export function gateSourceStatusFixture(over: Partial<GateSourceStatusDto> = {})
       runners: [{ kind: 'runner', id: 'r1', name: 'mac-mini', missingRoles: [] }],
     },
     shadow: { since: '2026-11-20T10:00:00.000Z', mergedPrs: 12, days: 12, lastMismatch: null, met: true },
+    evidence: {
+      rehearsal: null,
+      confirmedMerges: 0,
+      hasSecurityMerge: false,
+      hasSentBackMerge: false,
+      met: false,
+    },
     ...over,
   };
 }
