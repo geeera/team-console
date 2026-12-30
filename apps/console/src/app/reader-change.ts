@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { effect, inject, Injectable, InjectionToken, Injector, signal } from '@angular/core';
+import { DestroyRef, effect, inject, Injectable, InjectionToken, Injector, signal } from '@angular/core';
 import { DeviceReader } from '@console/shared/platform';
 import type { ReaderHandover } from './reader-handover';
 
@@ -36,6 +36,15 @@ export class ReaderChanges {
 
   constructor() {
     effect(() => void this.handOver());
+    const view = inject(DOCUMENT).defaultView;
+    const onShown = (event: PageTransitionEvent): void => {
+      // Back or forward to a page from before the change.
+      if (event.persisted && this.reader.isOutdated()) {
+        this.platform.reload();
+      }
+    };
+    view?.addEventListener('pageshow', onShown);
+    inject(DestroyRef).onDestroy(() => view?.removeEventListener('pageshow', onShown));
   }
 
   private async handOver(): Promise<void> {

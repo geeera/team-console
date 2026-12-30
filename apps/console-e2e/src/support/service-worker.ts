@@ -14,7 +14,7 @@ import { extname, join, normalize, sep } from 'node:path';
 import { STACKS_DIR, WORKSPACE_ROOT } from '../stack/local-stack';
 
 /** What the local stack serves: build A, the version a device has installed. */
-const BUILT_CONSOLE = join(WORKSPACE_ROOT, 'dist/apps/console/browser');
+export const BUILT_CONSOLE = join(WORKSPACE_ROOT, 'dist/apps/console/browser');
 /** `<meta name=…>` that build B's shell carries, so a spec can tell which build a page runs. */
 export const BUILD_MARKER = 'tc-e2e-build';
 
