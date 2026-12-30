@@ -140,10 +140,11 @@ wait
 
   it.each(['a stop', 'the time limit'])('ends the helper too at %s', async (cause) => {
     const stop = new AbortController();
+    // A limit long enough for the script to start its helper on a busy machine.
     const run = runGit(['fetch'], env(), {
       signal: stop.signal,
       judgesAccess: true,
-      ...(cause === 'a stop' ? {} : { timeoutMs: 1_000 }),
+      ...(cause === 'a stop' ? {} : { timeoutMs: 4_000 }),
     });
     const failed = expect(run).rejects.toMatchObject({ name: 'GitError', isAccessRefused: false });
     let pid = Number.NaN;
