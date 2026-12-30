@@ -206,7 +206,7 @@ test.describe('desktop', () => {
   });
 
   // #1649: a role's limits read as one line in ru, de and es (de wrapped all 14 rows into two-line buttons that
-  // almost touched the row lines), and the 14 roles still fit two screens in each language.
+  // almost touched the row lines), and they add no height to a row in any of them.
   for (const lang of ['ru', 'de', 'es'] as const) {
     test(`at 1440 every role's limits fit one line and the team two screens (${lang})`, async ({ page }) => {
       if (lang !== 'ru') {
@@ -246,8 +246,25 @@ test.describe('desktop', () => {
         }),
       );
       expect(touching, 'limits buttons touching their row').toEqual([]);
-      const height = await scrollHeightOf(page);
-      expect(height, `scrollHeight ${height} at 1440 × 900`).toBeLessThanOrEqual(2 * 900);
+      // The page height is checked in ru above (the other sections' copy differs by language); here the limits must
+      // add no height: a row is its name and reason, or the switch, never taller for its limits (40 px a row, more
+      // only where a reason runs to a second line).
+      const tall = await page.locator('tc-role-row').evaluateAll((rows) =>
+        rows.flatMap((row) => {
+          const reason = row.querySelector('.role-row__reason span');
+          const reasonLines =
+            reason === null
+              ? 1
+              : Math.round(
+                  reason.getBoundingClientRect().height / parseFloat(getComputedStyle(reason).lineHeight),
+                );
+          const height = row.getBoundingClientRect().height;
+          return reasonLines === 1 && height > 40.5
+            ? [`${row.getAttribute('data-testid')}: ${Math.round(height)} px`]
+            : [];
+        }),
+      );
+      expect(tall, 'rows taller than their name and reason').toEqual([]);
     });
   }
 

@@ -179,9 +179,11 @@
     line-height: var(--lh-tight);
   }
 
-  /* Actions inside a row are the small size (#1423 V2); a coarse pointer still gets its 44 px target. */
+  /* Actions inside a row are the small size (#1423 V2); a coarse pointer still gets its 44 px target. The switch
+     too (#1649): its 36 px box, not its pill, set every row's height. */
   .role-row__picker,
-  .role-row__limits-button {
+  .role-row__limits-button,
+  .role-row__switch > [tc-switch] {
     min-height: var(--control-h-sm);
   }
 
