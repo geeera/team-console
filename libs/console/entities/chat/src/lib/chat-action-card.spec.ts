@@ -233,6 +233,32 @@ describe('ChatActionCard', () => {
       root.remove();
     });
 
+    it('does not say a held decision was taken back when it was sent', async () => {
+      const { host, fixture } = await render((h) => {
+        h.action.set(chatDecisionFixture());
+        h.held.set(true);
+      });
+      host.held.set(false);
+      host.tap.set('confirm');
+      fixture.detectChanges();
+      expect(announced.join(' ')).not.toContain('ничего не отправлено');
+    });
+
+    it('brings the reason of a failed answer into view, and only of an answer given here', async () => {
+      const scrolled = vi.fn();
+      Element.prototype.scrollIntoView = scrolled;
+      const { q, host, fixture } = await render((h) => h.failure.set(failure('offline')));
+      expect(scrolled).not.toHaveBeenCalled();
+      host.failure.set(null);
+      fixture.detectChanges();
+      keyActivate(q('chat-action-yes'));
+      host.failure.set(failure('offline'));
+      fixture.detectChanges();
+      expect(scrolled).toHaveBeenCalledOnce();
+      expect(scrolled.mock.contexts[0]).toBe(q('chat-action-error'));
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    });
+
     it('takes a keyboard or screen-reader activation inside the guard time', async () => {
       const { q, host, root } = await render();
       expect(root.querySelector('tc-chat-action-card')?.getAttribute('data-armed')).toBe('false');

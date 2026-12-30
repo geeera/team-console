@@ -853,9 +853,11 @@ test('a decision card shows the whole task, survives a lost connection, and one 
     const undo = card.getByTestId('chat-action-undo');
     await expect(undo).toBeFocused();
     await expect(card.getByTestId('chat-action-status')).toHaveText(ru('chat.action.decision.status.held'));
+    await expect(page.getByTestId('chat-confirm-chip')).toHaveCount(0);
     await expectAccessible(page, 'Chat, a decision waiting to be sent');
     await undo.press('Enter');
     await expect(yes).toBeFocused();
+    await expect(page.getByTestId('chat-confirm-chip')).toHaveCount(1);
     expect((await itemOf(api, number)).status).toBe('proposed');
 
     await context.setOffline(true);
@@ -863,6 +865,7 @@ test('a decision card shows the whole task, survives a lost connection, and one 
     await yes.press('Enter');
     await sendHeldNow(page);
     await expect(card.getByTestId('chat-action-error')).toContainText(ru('commands.error.offline'));
+    await expectUncovered(card.getByTestId('chat-action-retry'));
     expect((await itemOf(api, number)).status).toBe('proposed');
 
     await context.setOffline(false);
@@ -871,6 +874,8 @@ test('a decision card shows the whole task, survives a lost connection, and one 
     await expect(card.getByTestId('chat-action-status')).toBeFocused();
     await expect(card.getByTestId('chat-action-yes')).toHaveCount(0);
     expect((await itemOf(api, number)).status).toBe('approved');
+    await expect(card.getByTestId('chat-action-status')).toHaveCSS('outline-style', 'none');
+    await expect(page.getByTestId('chat-confirm-chip-gone')).toHaveCount(0);
     await expectAccessible(page, 'Chat, an approved card');
   } finally {
     await api.dispose();

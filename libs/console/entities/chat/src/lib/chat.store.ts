@@ -153,6 +153,8 @@ export class ChatStore {
   private actionCursor: string | null = null;
   /** Decisions the owner tapped that have not been sent yet, by card id, with the timer that sends each. */
   private readonly heldById = signal<ReadonlyMap<string, ReturnType<typeof setTimeout>>>(new Map());
+  /** Cards the owner answered with a button here, unless the answer failed and the card stayed open. */
+  private readonly answeredIds = new Set<string>();
   private readonly tapsById = signal<ReadonlyMap<string, ChatActionTap>>(new Map());
   /**
    * The owner's command words the Worker stored but ran nothing for (#1553 slice 3), by message id, with why. The
@@ -199,6 +201,16 @@ export class ChatStore {
   /** Whether the owner's yes on decision card `id` still waits here and can be taken back. */
   isHeld(id: string): boolean {
     return this.heldById().has(id);
+  }
+
+  /** The owner's button answer to card `id` waits to be sent or is on its way, so nothing else should ask for one. */
+  isAnswering(id: string): boolean {
+    return this.isHeld(id) || this.tapOf(id) !== null;
+  }
+
+  /** Card `id` closed on the owner's own button here, not by itself. */
+  wasAnsweredHere(id: string): boolean {
+    return this.answeredIds.has(id);
   }
 
   /** Why the last tap on card `id` did not go through, until the next tap. */
@@ -489,6 +501,7 @@ export class ChatStore {
       return { ok: false, failure: { kind: 'error', slug: null, field: null, retryAfterSeconds: null } };
     }
     const ticket = this.ticket;
+    this.answeredIds.add(id);
     this.tapsById.update((held) => new Map(held).set(id, tap));
     this.tapFailuresById.update((held) => without(held, id));
     const result =
@@ -501,6 +514,9 @@ export class ChatStore {
       this.noteRanActions([result.value], true);
       this.messages.update((held) => withChatActions(held, [result.value]));
       return result;
+    }
+    if (!closesChatCard(result.failure)) {
+      this.answeredIds.delete(id);
     }
     this.tapFailuresById.update((held) => new Map(held).set(id, result.failure));
     await this.afterCardRefusal(slug, ticket, id, result.failure);
@@ -554,6 +570,7 @@ export class ChatStore {
     this.expiredIds.set(new Set());
     this.actionCursor = null;
     this.tapsById.set(new Map());
+    this.answeredIds.clear();
     this.commandRefusals.set(new Map());
     this.tapFailuresById.set(new Map());
     this.ranRunActions = new Set();

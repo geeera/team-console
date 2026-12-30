@@ -108,6 +108,7 @@ export class ChatActionCard {
   private readonly announcer = inject(LiveAnnouncer);
   private readonly transloco = inject(TranslocoService);
   private readonly statusLine = viewChild.required<ElementRef<HTMLElement>>('statusLine');
+  private readonly errorLine = viewChild<ElementRef<HTMLElement>>('errorLine');
   private readonly yesButton = viewChild<string, ElementRef<HTMLElement>>('yesButton', { read: ElementRef });
   private readonly undoButton = viewChild<string, ElementRef<HTMLElement>>('undoButton', {
     read: ElementRef,
@@ -270,6 +271,8 @@ export class ChatActionCard {
   protected readonly unfolded = signal<ReadonlySet<string>>(new Set());
   /** The answer last given here, so a retry repeats it and focus lands on the state line once it is through. */
   private lastAnswer: ChatActionTap | null = null;
+  /** The owner pressed «Отменить» on the decision held now. */
+  private isTakenBack = false;
   /** «Да» and «Нет» take a pointer tap only once the card has held still for `CHAT_CARD_TAP_GUARD_MS`. */
   protected readonly isArmed = signal(false);
   /** The button a pointer last went down on while the card was unsettled; its click is held back. */
@@ -282,10 +285,22 @@ export class ChatActionCard {
       this.rearm();
       // «Отменить» takes the place of «Да» and back: a double tap must not answer and undo at once.
       this.isHeld();
+      // A failed answer scrolls its reason into view, so the card moves then too.
+      this.errorLine();
       this.isArmed.set(false);
       this.focusedAtRearm = untracked(() => document.activeElement);
       const timer = setTimeout(() => this.isArmed.set(true), CHAT_CARD_TAP_GUARD_MS);
       onCleanup(() => clearTimeout(timer));
+    });
+    effect(() => {
+      const line = this.errorLine()?.nativeElement;
+      untracked(() => {
+        if (line !== undefined && this.lastAnswer !== null) {
+          // The chip comes back with the failure and makes the message field taller, over the end of this card.
+          // jsdom has no scrollIntoView.
+          line.scrollIntoView?.({ block: 'center' });
+        }
+      });
     });
     let wasHeld = false;
     effect(() => {
@@ -301,8 +316,12 @@ export class ChatActionCard {
           return;
         }
         wasHeld = isHeld;
-        const line = isHeld ? this.statusKey() : 'chat.action.decision.undone';
-        void this.announcer.announce(this.transloco.translate(line), 'polite');
+        // A wait that ends by itself was sent: only the owner's «Отменить» may say that nothing was.
+        const line = isHeld ? this.statusKey() : this.isTakenBack ? 'chat.action.decision.undone' : null;
+        this.isTakenBack = false;
+        if (line !== null) {
+          void this.announcer.announce(this.transloco.translate(line), 'polite');
+        }
         // The pressed button is gone: focus goes to the one in its place, unless the owner is elsewhere already.
         if (isHeld || this.hasFocusFallenOut()) {
           button.nativeElement.focus({ preventScroll: true });
@@ -370,6 +389,7 @@ export class ChatActionCard {
       return;
     }
     this.lastAnswer = null;
+    this.isTakenBack = true;
     this.undo.emit();
   }
 

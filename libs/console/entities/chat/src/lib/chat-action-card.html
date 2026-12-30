@@ -67,6 +67,7 @@
           size="sm"
           variant="quiet"
           type="button"
+          class="action__unfold"
           data-testid="chat-action-unfold"
           [attr.aria-expanded]="isUnfolded(view.id)"
           [attr.aria-controls]="view.id"
@@ -97,7 +98,7 @@
     { {{ statusKey() | transloco }} }
   </p>
   @if (failureKey(); as key) {
-  <p class="action__error" role="alert" data-testid="chat-action-error">
+  <p #errorLine class="action__error" role="alert" data-testid="chat-action-error">
     {{ key | transloco }} @if (canRetry()) {
     <button tc-button size="sm" type="button" data-testid="chat-action-retry" (click)="retry()">
       {{ 'ui.error.retry' | transloco }}

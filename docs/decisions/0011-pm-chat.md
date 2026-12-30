@@ -388,6 +388,8 @@ before that release.
   page is hidden or closed, when the thread is left (`keepalive`), or shortly before the card expires. A send that does
   not arrive leaves the card open. The Worker knows nothing of the wait and judges the binding when the call comes. The
   owner's own word, a «Пока не решать» and a repeat after a failure go at once.
+  While an answer waits or is on its way the composer's chip and hint are away, and a card the owner's own button closed
+  leaves no «Подтверждение снято» line.
 - **After the batch** the waiting run is woken (`answer`), and a failing wake never fails the decision. Audit rows and
   logs carry ids, enums and the matched word, never the reason or the question; no push is sent.
 
