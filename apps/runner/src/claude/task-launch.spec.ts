@@ -10,6 +10,7 @@ import {
   type BashOutcome,
   type ToolCall,
 } from '../testing/cli-standin';
+import { commandsOfSkill, unlistedCommands } from '../testing/skill-commands';
 import { claudeLaunchArgv } from './launch-argv';
 import { jobFilesRuleOf } from './launch-rules';
 import { listedLaunchOf } from './listed-launch';
@@ -113,24 +114,12 @@ describe('the task launch', () => {
 });
 
 describe('the vendored task skill and the list', () => {
-  const skill = readFileSync(new URL('../../../../.claude/skills/task/SKILL.md', import.meta.url), 'utf8');
-  const aliases = new Map(
-    [...skill.matchAll(/`(B|PR|F)` = `([^`]+)`/g)].map(([, name = '', path = '']) => [name, path]),
-  );
-  const named = (/\n {2}```\n([\s\S]*?)\n {2}```/.exec(skill)?.[1] ?? '')
-    .split('\n')
-    .map((line) => line.trim());
-  const isListed = (line: string): boolean => {
-    const command = line.replace(/^(B|PR|F) /, (_all, name: string) => `${aliases.get(name) ?? name} `);
-    return TASK_LAUNCH.commands.some((allowed) =>
-      allowed.anyArguments === true ? command.startsWith(`${allowed.command} `) : command === allowed.command,
-    );
-  };
+  const named = commandsOfSkill('task');
 
   // A plugin update that changes this list changes what a job can do with its skill: judge it before enabling the kind.
   it('differ only in what the kind still waits for', () => {
     expect(named.length).toBeGreaterThan(15);
-    expect(named.filter((line) => !isListed(line))).toEqual([
+    expect(unlistedCommands(named, TASK_LAUNCH)).toEqual([
       // Come with their own routes.
       'PR view <pr>',
       'PR checks <pr>',
