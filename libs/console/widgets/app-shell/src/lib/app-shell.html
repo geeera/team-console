@@ -64,7 +64,8 @@
   </tc-list>
 
   <div class="shell__projects">
-    @defer (on immediate) { @switch (projects.status()) { @case ('ready') { @if (projects.hasProjects()) {
+    @defer (when isFirstScreenSettled()) { @switch (projects.status()) { @case ('ready') { @if
+    (projects.hasProjects()) {
     <tc-project-switcher />
     } @else {
     <tc-state-block kind="empty" compact [title]="'shell.noProjects' | transloco" />
@@ -120,7 +121,7 @@
   </tc-list>
   <!-- #1559: apart from the rest and in the same quiet tone; the danger tone is the confirmation's.
        #1689: where it was last shown its place is kept, or it would lift the rows above from under a press. -->
-  @if (stop(); as stop) {
+  @if (stopRow(); as stop) {
   <div class="shell__stop">
     <tc-list plain>
       @if (stop.entry === 'stopped') {
@@ -254,7 +255,7 @@
   }
 </main>
 
-<!-- Every toast follows a user action, which comes after the first idle moment. -->
-@defer (on idle) {
+<!-- Every toast follows a user action, which comes after the first screen. -->
+@defer (when isFirstScreenSettled()) {
 <tc-toast-outlet />
 }

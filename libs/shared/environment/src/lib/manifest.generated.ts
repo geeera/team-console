@@ -584,6 +584,32 @@ export const ENVIRONMENT_MANIFEST: EnvironmentManifest = {
       }
     },
     {
+      "name": "ALLOW_JOB_READ_TOKENS",
+      "kind": "variable",
+      "origin": "generated",
+      "environments": [
+        "dev",
+        "stage",
+        "production"
+      ],
+      "locations": [
+        {
+          "place": "wrangler-var",
+          "app": "api"
+        }
+      ],
+      "neededBy": [
+        "apps/api (выключатель токенов на чтение для git раннера, #1695)"
+      ],
+      "purpose": "Выключатель: только точное значение `true` разрешает консоли выдать раннеру, который держит живую задачу, короткий токен с правом Contents на чтение одного репозитория проекта. `false` во всех окружениях — фиксировано в wrangler.jsonc. Включается только ревью-PR; выключается без деплоя остановкой оператора `job-read-token` в D1 (docs/runbooks/deploy-and-rollback.md).",
+      "guide": {
+        "obtain": null,
+        "scopes": null,
+        "rotation": null,
+        "gotchas": "Остаётся `false`, пока не готова сторона раннера и владелец не решил включить (#1695). Выданный токен живёт до часа; остановка оператора не даёт выдать новый."
+      }
+    },
+    {
       "name": "ACCOUNT_STOP_OFFERED",
       "kind": "variable",
       "origin": "generated",

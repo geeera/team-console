@@ -354,6 +354,9 @@ function isGranted(fixture: MockRepository, kind: ScopedMintKind): boolean {
     // #1371: Contents write, which an installation that accepted the setup write holds too.
     case 'job-push':
       return fixture.setupWrite === true;
+    // #1695: Contents read, which every connected installation grants.
+    case 'job-read':
+      return true;
   }
 }
 

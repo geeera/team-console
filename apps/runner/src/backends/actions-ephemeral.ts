@@ -26,8 +26,8 @@ export class ActionsEphemeralBackend implements IsolationBackend {
     this.none = new NoneBackend(home, exec);
   }
 
-  async preflight(): Promise<void> {
-    await this.none.preflight();
+  async preflight(keep?: ReadonlySet<string>): Promise<void> {
+    await this.none.preflight(keep);
   }
 
   async prepare(job: JobContext): Promise<Sandbox> {

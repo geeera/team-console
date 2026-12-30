@@ -198,7 +198,10 @@ describe('App', () => {
     expect(router.url).toBe('/p/a/questions');
     expect(text('h1')).toBe('A');
     expect(root().querySelector('nav[aria-label="Разделы"]')).not.toBeNull();
-    expect(root().querySelectorAll('nav[aria-label="Навигация"] tc-project-switcher')).toHaveLength(1);
+    // The switcher's own chunk loads once the screen has opened (#1316).
+    await vi.waitFor(() =>
+      expect(root().querySelectorAll('nav[aria-label="Навигация"] tc-project-switcher')).toHaveLength(1),
+    );
   });
 
   it('shows the shared error block with a way back for an unknown or archived slug, keeping the URL', async () => {

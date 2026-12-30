@@ -239,6 +239,26 @@ rows show the tokens: `job.push-token-minted` (handed out), `job.push-token-with
 revoked instead of handed out) and `job.push-token-settled` (the runner's report). A request refused before GitHub is
 asked, the switch and the stops included, leaves only the api Worker's log line `job push token refused` with its reason.
 
+## Job read tokens: stop (#1695)
+
+`POST /api/v1/runner/jobs/:id/read-token` gives a runner a short-lived token that reads the one repository of its live
+job's project. It has a switch (`ALLOW_JOB_READ_TOKENS`, `false` in every environment today) and a stop of its own;
+neither touches push tokens. **Stop it now, without a deploy:**
+
+```sh
+npx wrangler d1 execute team-console-<env> --env <env> --remote --config apps/api/wrangler.jsonc --command \
+  "INSERT INTO operator_stops (name, stopped_at, reason) VALUES ('job-read-token', strftime('%Y-%m-%dT%H:%M:%SZ','now'), '<issue or incident reference>')"
+```
+
+Check: the route answers 503 `read-token-stopped`. A token already handed out ends when its runner revokes it, at the
+latest at its expiry within the hour. The stop is lifted, and the switch is set, as for push tokens above. The audit rows
+are `job.read-token-minted`, `job.read-token-withheld` and `job.read-token-settled`; a minted row with no settled one is a
+token whose runner never reported, so count it as live until its `expiresAt`.
+
+The console keeps no token, so it cannot revoke one it handed out. To end them all at once, suspend the app's installation
+on GitHub: that also stops everything else the console does with those repositories. If the app key itself may have leaked,
+follow the incident steps for the key instead.
+
 ## A secret in tracker text: rotate, then scrub (#462, #477)
 
 A credential ended up in stored tracker text: an item's title or body, a comment, an ask, the PM's reason on a

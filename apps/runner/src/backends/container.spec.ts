@@ -19,6 +19,7 @@ import { CONTAINER_JOB_EXEC, ContainerBackend, JOB_LABEL, containerNameOf } from
  */
 
 const IMAGE = `ghcr.io/geeera/team-console-runner:0.0.0@sha256:${'a'.repeat(64)}`;
+const LIST_ALL = `docker ps -a --filter label=${JOB_LABEL} --format {{.ID}} {{.Names}}`;
 const RUNTIME_ENV = { PATH: '/usr/local/bin:/usr/bin:/bin', HOME: '/home/runner' };
 
 describe('container backend', () => {
@@ -199,18 +200,30 @@ describe('container backend', () => {
     await expect(stat(sandbox.root)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
+  it('leaves the container and folder of another slot’s job alone in preflight (#1554)', async () => {
+    await mkdir(join(home, 'jobs', JOB_ID), { recursive: true });
+    answers.set(LIST_ALL, [
+      { code: 0, stdout: `abcdef123456 ${containerNameOf(JOB_ID)}\nfedcba654321 tc-job-gone\n` },
+      { code: 0, stdout: `abcdef123456 ${containerNameOf(JOB_ID)}\n` },
+    ]);
+    await backend().preflight(new Set([JOB_ID]));
+    expect(calls.map((call) => call.line)).toContain('docker rm -f fedcba654321');
+    expect(calls.some((call) => call.line.includes('rm -f abcdef123456'))).toBe(false);
+    expect((await stat(join(home, 'jobs', JOB_ID))).isDirectory()).toBe(true);
+  });
+
   it('removes a crashed job’s leftover container and sandbox in preflight', async () => {
     await mkdir(join(home, 'jobs', JOB_ID), { recursive: true });
-    answers.set(`docker ps -aq --filter label=${JOB_LABEL}`, [
+    answers.set(LIST_ALL, [
       { code: 0, stdout: 'abcdef123456\n' },
       { code: 0, stdout: '' },
     ]);
     await backend().preflight();
     expect(calls.map((call) => call.line)).toEqual([
       'docker version',
-      `docker ps -aq --filter label=${JOB_LABEL}`,
+      LIST_ALL,
       'docker rm -f abcdef123456',
-      `docker ps -aq --filter label=${JOB_LABEL}`,
+      LIST_ALL,
     ]);
     await expect(stat(join(home, 'jobs', JOB_ID))).rejects.toMatchObject({ code: 'ENOENT' });
   });
@@ -337,7 +350,7 @@ describe('container backend', () => {
     });
 
     it('while a previous job’s container cannot be removed', async () => {
-      answers.set(`docker ps -aq --filter label=${JOB_LABEL}`, [{ code: 0, stdout: 'abcdef123456\n' }]);
+      answers.set(LIST_ALL, [{ code: 0, stdout: 'abcdef123456\n' }]);
       answers.set('docker rm -f abcdef123456', [{ code: 1, stdout: '' }]);
       await expect(backend().preflight()).rejects.toThrow(/could not be removed/);
     });

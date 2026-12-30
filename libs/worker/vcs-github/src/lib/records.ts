@@ -234,7 +234,6 @@ function isRepoPath(value: string | null): value is string {
   return value !== null && value.length >= 1 && value.length <= PATH_MAX_LENGTH && !value.includes('\u0000');
 }
 
-/** `GET …/pulls/{n}/files` item. */
 /** The merge base's sha in GitHub's compare answer. */
 export function mergeBaseOf(raw: unknown): string | null {
   const commit = isRecord(raw) ? objectAt(raw, 'merge_base_commit') : null;
@@ -242,6 +241,7 @@ export function mergeBaseOf(raw: unknown): string | null {
   return isCommitSha(sha) ? sha : null;
 }
 
+/** `GET …/pulls/{n}/files` item. */
 export function changedFileOf(raw: unknown): ChangedFile | null {
   if (!isRecord(raw)) {
     return null;
