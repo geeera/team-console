@@ -270,7 +270,10 @@ test.describe('#1423 S8: the phone pass', () => {
     await page.goto(`/p/${SLUG}/board`);
     const bar = page.locator('header.shell__bar');
     const more = bar.getByTestId('action-bar-more');
-    const attention = ru('ui.moreActionsAttention', { attention: ru('shell.noticesAttention') });
+    // The runner warning folds beside them (#1693), so the name says both.
+    const attention = ru('ui.moreActionsAttention', {
+      attention: `${ru('runners.help.entry.offline')}, ${ru('shell.noticesAttention')}`,
+    });
     await expect(more).toHaveAccessibleName(attention);
     await expect(more).toHaveClass(/tc-icon-button--dot/);
     await expect(more.locator('.tc-draft-dot')).toBeVisible();
