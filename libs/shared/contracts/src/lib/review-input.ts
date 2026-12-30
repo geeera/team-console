@@ -39,6 +39,8 @@ export interface ReviewInputDto {
   readonly base: string;
   readonly branch: string;
   readonly head_sha: string;
+  /** The commit the changes start from, by the provider's own history: the reader's clone may hold another base. */
+  readonly merge_base: string;
   readonly draft: boolean;
   readonly checks: ReviewInputChecksDto;
   /** Why the project's rules ask for a SECURITY review; empty when they do not. */

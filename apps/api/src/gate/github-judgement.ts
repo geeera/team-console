@@ -31,6 +31,7 @@ import { TEAM_CONFIG_IMPORT_MAX_BYTES, TEAM_CONFIG_IMPORT_PATH } from '../team-c
 import { changedPathsOf } from './changed-files';
 import { gateDtoOf, mergeableOf } from './gate-dto';
 import { linkRecorderOf, linkRecordersOf } from './link-recorders';
+import { lineOf } from './untrusted-text';
 
 /**
  * Pages of 100 read of the reviews, of their edit history and of each CI list; more refuses (reviews), counts no
@@ -78,8 +79,15 @@ class UncachedJudgement extends Error {
   }
 }
 
-function ciStateOf(state: string): GateCiDto['state'] {
-  return state === 'pass' || state === 'fail' || state === 'pending' ? state : 'unknown';
+function ciDtoOf({ state, failing, pending }: GateCi): GateCiDto {
+  if (state === 'pass') {
+    return { state };
+  }
+  return {
+    state: state === 'fail' || state === 'pending' ? state : 'unknown',
+    ...(failing === undefined ? {} : { failing: failing.map(lineOf) }),
+    ...(pending === undefined ? {} : { pending: pending.map(lineOf) }),
+  };
 }
 
 /** Why a read failed, in the adapter's error kinds; anything that is not a read failure is a bug and rethrown. */
@@ -185,7 +193,7 @@ class LiveJudgement {
     return why;
   }
 
-  private dto(judged: JudgedGate, ci: GateCiDto['state'], baseSha: string | null): GateDto {
+  private dto(judged: JudgedGate, ci: GateCiDto, baseSha: string | null): GateDto {
     return gateDtoOf(judged, {
       ci,
       base: this.pull.baseRef,
@@ -201,7 +209,7 @@ class LiveJudgement {
   }
 
   private refused(code: GateMissingCode, reason: string, baseSha: string | null = null): GateDto {
-    return this.dto(refusedJudgement(code, reason), 'unknown', baseSha);
+    return this.dto(refusedJudgement(code, reason), { state: 'unknown' }, baseSha);
   }
 
   async judge(): Promise<GateDto> {
@@ -254,7 +262,7 @@ class LiveJudgement {
       recorder: recorder.kind === 'known' ? recorder.login : null,
     });
     if (!policy.ok) {
-      return this.dto(policy.judgement, 'unknown', baseSha);
+      return this.dto(policy.judgement, { state: 'unknown' }, baseSha);
     }
     const [files, reviews, ci, linked] = await Promise.all([
       changedPathsOf(vcs, ref, pull.number),
@@ -290,7 +298,7 @@ class LiveJudgement {
       ci,
       blockers: this.blockers(),
     });
-    return this.dto(judged, ciStateOf(ci.state), baseSha);
+    return this.dto(judged, ciDtoOf(ci), baseSha);
   }
 
   /** What blocks besides CI and verdicts: not open, a draft, a conflict, a head outside the repository. */

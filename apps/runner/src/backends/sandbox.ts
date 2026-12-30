@@ -47,8 +47,11 @@ export async function createSandboxRoot(
 
 /** The runner-side sandbox of `none` and `container`: everything 0700 and the runner's own. */
 export async function createPrivateSandbox(home: string, job: JobContext): Promise<Sandbox> {
-  const sandbox = await createSandboxRoot(home, job, 0o700);
+  return await createSandboxRoot(home, job, 0o700);
+}
+
+/** There the job is the runner's own user, so opening is only its HOME and TMPDIR. */
+export async function openPrivateSandbox(sandbox: Sandbox): Promise<void> {
   await mkdir(sandbox.home, { mode: 0o700 });
   await mkdir(sandbox.tmp, { mode: 0o700 });
-  return sandbox;
 }

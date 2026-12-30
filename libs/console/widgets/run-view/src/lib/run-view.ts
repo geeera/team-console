@@ -162,7 +162,10 @@ export class RunView {
   });
   protected readonly startingOfflineKey = computed(() => {
     const phase = this.phase();
-    return phase === null ? null : startingOfflineKeyOf(phase, this.jobs.availability());
+    // While work is stopped the first step waits for the resume, whatever the computer does.
+    return phase === null || this.offReason() !== null
+      ? null
+      : startingOfflineKeyOf(phase, this.jobs.availability());
   });
   /** «Схема · Шаги» (#1155): the graph is projected by the page that hosts this view; «Шаги» is the #1036 story. */
   readonly view = this.persisted.teamView;
@@ -222,8 +225,10 @@ export class RunView {
   });
 
   readonly startedAt = computed(() => (this.isActive() ? (this.run()?.startedAt ?? null) : null));
+  /** The start of a run that goes on now: "running for 5 min" is untrue of one that waits for the resume. */
+  readonly runningSince = computed(() => (this.offReason() === null ? this.startedAt() : null));
   protected readonly elapsedMs = computed(() => {
-    const started = this.startedAt();
+    const started = this.runningSince();
     const since = started === null ? Number.NaN : Date.parse(started);
     return Number.isFinite(since) ? Math.max(0, this.nowMs() - since) : null;
   });
@@ -283,6 +288,16 @@ export class RunView {
           stopJobs();
         });
       });
+    });
+    // A stop cancels the step under way and a resume starts the next one: read the run then, not at the next poll.
+    let readFor: { readonly slug: string; readonly isStopped: boolean } | null = null;
+    effect(() => {
+      const now = { slug: this.slug(), isStopped: this.offReason() !== null };
+      const isNews = readFor?.slug === now.slug && readFor.isStopped !== now.isStopped;
+      readFor = now;
+      if (isNews) {
+        untracked(() => void this.refresh());
+      }
     });
     effect(() => {
       const newest = this.run()?.steps[0]?.job.id;
@@ -357,11 +372,17 @@ export class RunView {
     if (this.staleKey() !== null) {
       return 'stale';
     }
-    return this.pauseReasonKey() !== null || phase === 'stalled' ? 'paused' : 'running';
+    return this.offReason() !== null || this.pauseReasonKey() !== null || phase === 'stalled'
+      ? 'paused'
+      : 'running';
   }
 
   private announcementOf(phase: RunPhase): string {
     const run = this.run();
+    if (this.offReason() !== null) {
+      // The run's own steps are no news then; the shell's banner tells of the stop.
+      return phase === 'ended' ? this.transloco.translate('run.last.title') : '';
+    }
     if (phase === 'waiting' || phase === 'stalled') {
       // Their block is an alert of its own: said once there, never twice.
       return '';

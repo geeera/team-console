@@ -70,14 +70,14 @@
   <p class="composer__note" data-testid="chat-offline" [id]="id + '-offline'">
     {{ 'commands.why.offline' | transloco }}
   </p>
-  } @if (failureKey(); as key) {
+  } @if (failureLine(); as line) {
   <p
     class="composer__note composer__note--error"
     role="alert"
     data-testid="chat-send-error"
     [id]="id + '-error'"
   >
-    {{ key | transloco }} @if (isTextKept()) { {{ 'chat.chip.textKept' | transloco }} }
+    {{ line.key | transloco: line.params }} @if (isTextKept()) { {{ 'chat.chip.textKept' | transloco }} }
   </p>
   }
 </form>

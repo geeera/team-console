@@ -7,7 +7,8 @@ import { isItemKind, SPRINT_TARGETS } from '@shared/contracts';
  */
 
 export const PERSISTED_STATE_VERSION = 1;
-export const PERSISTED_STATE_KEY = `tc.state.v${PERSISTED_STATE_VERSION}`;
+/** Kept for one person (`DeviceReader.storageOf`), so the stored key carries that prefix. */
+export const PERSISTED_STATE_NAME = `state.v${PERSISTED_STATE_VERSION}`;
 
 /** The run page's view (#781 S3): the team graph («Схема») or the run's steps («Шаги»), chosen per device. */
 export const TEAM_VIEWS = ['graph', 'steps'] as const;

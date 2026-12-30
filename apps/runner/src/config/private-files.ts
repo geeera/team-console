@@ -60,12 +60,19 @@ function describeMode(stats: Stats): string {
 /**
  * A directory the runner may keep secrets in: a real directory (not a symlink), owned by the runner's user, and
  * writable by no one else. Created 0700 when missing; an existing one is judged as it is. `groupReadable` (0750) is
- * for what the `user` backend's job user must read (the mirror, the plugin, `jobs/`): set on a new and an existing
+ * for what the `user` backend's job user must pass through (`jobs/`, the plugin's folder in a job's): set on a new and an existing
  * directory alike, after the ownership check.
  */
 export async function ensurePrivateDir(path: string, mode: 0o700 | 0o750 | undefined = 0o700): Promise<void> {
   if ((await lstatOrNull(path)) === null) {
-    await mkdir(path, { mode });
+    try {
+      await mkdir(path, { mode });
+    } catch (error: unknown) {
+      // Another job of this runner made it in between (#1554); whatever is there is judged below.
+      if (!isErrnoException(error, 'EEXIST')) {
+        throw error;
+      }
+    }
   }
   await assertPrivateDir(path);
   if (mode === 0o750) {

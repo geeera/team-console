@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { httpFailureOf, type HttpFailureTable } from '@console/shared/api';
 import { Platform, type WebPushSupport } from '@console/shared/platform';
 import {
@@ -9,6 +9,7 @@ import {
 } from '@shared/contracts';
 import { deviceIdOf, PushApi, subscriptionRequestOf, UnexpectedPushResponse } from './push.api';
 import { PushDevice } from './push-device';
+import { PushHold } from './push-hold';
 
 /** Where this device stands; `asking` waits for the browser's permission prompt, `saving` for the Worker. */
 export type PushPhase = 'checking' | 'off' | 'asking' | 'saving' | 'on' | 'denied';
@@ -16,8 +17,8 @@ export type PushPhase = 'checking' | 'off' | 'asking' | 'saving' | 'on' | 'denie
 /** Why the last Turn on did not finish: the Worker refused, the network was gone, or the browser failed. */
 export type PushFailure = 'server' | 'offline' | 'device';
 
-/** What Settings shows: the phase where push works here, else why it cannot. */
-export type PushView = PushPhase | Exclude<WebPushSupport, 'ok'>;
+/** What Settings shows: the phase where push works here, else why it cannot (`held`: see `PushHold`). */
+export type PushView = PushPhase | 'held' | Exclude<WebPushSupport, 'ok'>;
 
 export type PushTestOutcome =
   | { readonly kind: 'sent'; readonly devices: number }
@@ -68,6 +69,7 @@ function testOutcomeOf(error: unknown): PushTestOutcome {
 export class PushStore {
   private readonly api = inject(PushApi);
   private readonly device = inject(PushDevice);
+  private readonly hold = inject(PushHold);
 
   /** The browser and platform; a build without the service worker counts as a browser without push. */
   readonly support: WebPushSupport = (() => {
@@ -87,7 +89,12 @@ export class PushStore {
   /** A subscription the browser gave but the Worker has not stored: Try again saves this one. */
   readonly hasPendingSave = signal(false);
 
-  readonly view = computed<PushView>(() => (this.support === 'ok' ? this.phase() : this.support));
+  readonly view = computed<PushView>(() => {
+    if (this.support !== 'ok') {
+      return this.support;
+    }
+    return this.hold.isHeld() ? 'held' : this.phase();
+  });
   readonly isBusy = computed(() => this.phase() === 'asking' || this.phase() === 'saving');
   readonly isOn = computed(() => this.view() === 'on');
 
@@ -96,12 +103,23 @@ export class PushStore {
   private key: Promise<string> | null = null;
   private reading: Promise<void> | null = null;
 
+  constructor() {
+    if (this.hold.isHeld()) {
+      // What was asked for while held is read once push is free again.
+      effect(() => {
+        if (!this.hold.isHeld()) {
+          untracked(() => void this.refresh());
+        }
+      });
+    }
+  }
+
   /**
    * Re-reads the permission and this browser's subscription. Never subscribes, never prompts: "Check again" and
    * every screen that shows push call this.
    */
   refresh(): Promise<void> {
-    if (this.support !== 'ok' || this.isBusy()) {
+    if (!this.isUsable() || this.isBusy()) {
       return Promise.resolve();
     }
     this.reading ??= this.read().finally(() => (this.reading = null));
@@ -113,7 +131,7 @@ export class PushStore {
    * `language` is the console language this device is read in, stored with it (#793) so pushes to it use it.
    */
   async enable(language: PushLanguage): Promise<void> {
-    if (this.support !== 'ok' || this.isBusy()) {
+    if (!this.isUsable() || this.isBusy()) {
       return;
     }
     this.failure.set(null);
@@ -198,6 +216,10 @@ export class PushStore {
     } finally {
       this.isTesting.set(false);
     }
+  }
+
+  private isUsable(): boolean {
+    return this.support === 'ok' && !this.hold.isHeld();
   }
 
   private readPermission(): NotificationPermission {

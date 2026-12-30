@@ -30,7 +30,6 @@ import {
 import { TeamStatusStore } from '@console/entities/team-run';
 import { httpFailureOf, type HttpFailureTable } from '@console/shared/api';
 import { LocalNumberPipe, TranslocoPipe, TranslocoPluralPipe, TranslocoService } from '@console/shared/i18n';
-import { PersistedStateStore } from '@console/shared/persisted-state';
 import {
   Banner,
   Button,
@@ -124,7 +123,6 @@ interface TileRow {
 export class OverviewPage {
   private readonly api = inject(OverviewApi);
   private readonly announcer = inject(LiveAnnouncer);
-  private readonly persisted = inject(PersistedStateStore);
   private readonly answered = inject(AnsweredItems);
   private readonly errors = inject(ErrorHandler);
   protected readonly projects = inject(ProjectsStore);

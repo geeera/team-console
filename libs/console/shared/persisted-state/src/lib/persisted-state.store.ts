@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { DeviceReader } from '@console/shared/platform';
 import {
   DEFAULT_TEAM_VIEW,
   emptyProjectUiState,
@@ -25,6 +26,7 @@ type Updater = (state: PersistedStateV1) => PersistedStateV1;
  * The chat draft is written immediately because iOS may evict a backgrounded PWA at any time.
  * Another tab writes the same key, so a write makes this tab's changes on what is stored then: writing this tab's whole
  * state would undo what the other one chose since (#1689).
+ * The state is one person's: until `DeviceReader` knows whose it is, changes stay in memory and nothing is written.
  */
 @Injectable({ providedIn: 'root' })
 export class PersistedStateStore {
@@ -59,6 +61,7 @@ export class PersistedStateStore {
     const flush = (): void => this.flush();
     this.document.addEventListener('visibilitychange', flushWhenHidden);
     this.document.defaultView?.addEventListener('pagehide', flush);
+    inject(DeviceReader).onOpen(() => this.takeStored());
     inject(DestroyRef).onDestroy(() => {
       this.document.removeEventListener('visibilitychange', flushWhenHidden);
       this.document.defaultView?.removeEventListener('pagehide', flush);
@@ -208,16 +211,6 @@ export class PersistedStateStore {
     this.update((state) => (state.showsStop === showsStop ? state : { ...state, showsStop }));
   }
 
-  /** Whoever signs in next may be another person (#1689): what the shell remembers of the last one goes. */
-  forgetReader(): void {
-    this.update((state) => {
-      const next: { -readonly [K in keyof PersistedStateV1]: PersistedStateV1[K] } = { ...state };
-      delete next.ownsAccount;
-      delete next.showsStop;
-      return next;
-    });
-  }
-
   togglePin(slug: string): void {
     // Decided once, by what the reader saw: made again on the stored state, a toggle could turn the other way.
     const pins = !this.isPinned(slug);
@@ -257,7 +250,7 @@ export class PersistedStateStore {
       clearTimeout(this.pendingWrite);
       this.pendingWrite = null;
     }
-    if (this.unwritten.length === 0) {
+    if (this.unwritten.length === 0 || !this.storage.isOpen()) {
       return;
     }
     const changes = this.unwritten;
@@ -275,6 +268,15 @@ export class PersistedStateStore {
         console.warn('persisted-state: could not write UI state; continuing in memory', error);
       }
     }
+  }
+
+  /** The stored state is this reader's after all: it comes back under what was changed meanwhile. */
+  private takeStored(): void {
+    const stored = storedStateOf(this.storage.read());
+    if (stored !== null) {
+      this.state.set(this.unwritten.reduce((state, change) => change(state), stored));
+    }
+    this.flush();
   }
 
   private updateProject(

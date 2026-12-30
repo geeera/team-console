@@ -12,7 +12,7 @@ import type { JudgedGate } from '@worker/gate';
 export const MERGE_BLOCKERS_UNTIL_MERGE_SHIPS: readonly GateMergeBlocker[] = Object.freeze(['off']);
 
 export interface GateDtoContext {
-  readonly ci: GateCiDto['state'];
+  readonly ci: GateCiDto;
   readonly base: string;
   readonly headSha: string;
   readonly source: GateJudge;
@@ -33,7 +33,7 @@ export function gateDtoOf(judged: JudgedGate, context: GateDtoContext): GateDto 
     missing: report.missing,
     why: report.why ?? null,
     policy: report.policy ?? null,
-    ci: { state: context.ci },
+    ci: context.ci,
     base: context.base,
     head_sha: context.headSha,
     security_reasons: report.security_reasons,

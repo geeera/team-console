@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { deviceIdOf } from '@console/entities/push';
+import { deviceIdOf, PUSH_HOLD_KEY } from '@console/entities/push';
 import { Toaster } from '@console/shared/ui';
 import { PushSettingsCard } from './push-settings-card';
 import {
@@ -85,6 +85,17 @@ describe('PushSettingsCard', () => {
   ] as const)('explains why push cannot work here: %s', async (webPush, text) => {
     await render({ ...DESKTOP, webPush });
     expect(byTestId('push-unsupported')?.textContent).toContain(text);
+  });
+
+  it('says in one line why push is off while an earlier subscription may remain', async () => {
+    localStorage.setItem(PUSH_HOLD_KEY, '1');
+    try {
+      await render(DESKTOP);
+      expect(byTestId('push-unsupported')?.textContent).toContain('Браузер ещё держит прежнюю подписку');
+      expect(byTestId('push-enable')).toBeNull();
+    } finally {
+      localStorage.clear();
+    }
   });
 
   it.each([

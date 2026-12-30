@@ -29,6 +29,11 @@ env:
   NX_DAEMON: 'false'
   NX_NO_CLOUD: 'true'
   NX_TUI: 'false'
+  # #1716: git gives up a fetch that stood still for a minute, and actions/checkout, which hands its environment to
+  # git, tries it again (three tries). The limit is 1 byte/s: while GitHub prepares a full-history pack it sends only
+  # a few keep-alive bytes, and a higher limit would cut that off.
+  GIT_HTTP_LOW_SPEED_LIMIT: '1'
+  GIT_HTTP_LOW_SPEED_TIME: '60'
 
 jobs:
   # #992: `lint-test-build` was one job running lint, test, typecheck-spec and build one after another. With every

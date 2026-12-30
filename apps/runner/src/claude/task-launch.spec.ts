@@ -131,15 +131,6 @@ describe('the vendored task skill and the list', () => {
   it('differ only in what the kind still waits for', () => {
     expect(named.length).toBeGreaterThan(15);
     expect(named.filter((line) => !isListed(line))).toEqual([
-      // Runs target by target: the list names each nx target.
-      'npx --no-install nx <target or run-many> …',
-      // Spelled as the list has them from plugin 0.18.0 on.
-      'git checkout -b <branch> origin/<base>',
-      'git checkout <branch>',
-      'git merge --no-edit origin/<base>',
-      'git add <path>',
-      'git rm <path>',
-      'git mv <from> <to>',
       // Come with their own routes.
       'PR view <pr>',
       'PR checks <pr>',

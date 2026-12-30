@@ -1,7 +1,7 @@
 import { provideRouter } from '@angular/router';
 import { moduleMetadata, type Meta, type StoryObj } from '@storybook/angular';
+import { isolatedText } from '@console/shared/utils';
 import { BoardJobsNone, type JobsNoneKind } from './board-jobs-none';
-import { isolatedName } from './board-jobs';
 
 interface Args {
   readonly kind: JobsNoneKind;
@@ -17,9 +17,9 @@ const meta: Meta<Args> = {
   render: (args) => ({
     props: {
       ...args,
-      projectName: isolatedName(args.projectName),
-      runnerName: isolatedName(args.runnerName),
-      people: args.people === '' ? '' : args.people.split(', ').map(isolatedName).join(', '),
+      projectName: isolatedText(args.projectName),
+      runnerName: isolatedText(args.runnerName),
+      people: args.people === '' ? '' : args.people.split(', ').map(isolatedText).join(', '),
     },
     applicationConfig: { providers: [provideRouter([])] },
     template: `<tc-board-jobs-none [kind]="kind" [projectName]="projectName" [runnerName]="runnerName" [people]="people" />`,

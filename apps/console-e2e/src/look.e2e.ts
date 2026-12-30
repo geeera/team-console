@@ -6,7 +6,7 @@ import { switchToConsoleTracker } from './support/tracker-seed';
 
 /**
  * One look (#1649, ADR 0017): no choice between «Классический» and «Пульт» is left, the page follows the device's
- * theme, a look a device stored before is ignored without an error and left behind on the next write, and the browser
+ * theme, a look a device stored before is ignored without an error and its key removed, and the browser
  * chrome takes the page colour of each theme.
  */
 
@@ -18,16 +18,6 @@ test.beforeAll(async ({ stack }, testInfo) => {
   await seed(stack, ['geeera/team-console']);
   await switchToConsoleTracker(testInfo.workerIndex, SLUG, 'TC');
 });
-
-/** The device's stored UI state, or null when it has none. */
-const storedState = (page: Page) =>
-  page.evaluate(
-    () =>
-      JSON.parse(localStorage.getItem('tc.state.v1') ?? 'null') as {
-        skin?: string;
-        activeSlug?: string | null;
-      } | null,
-  );
 
 /** `--bg` as a page in `scheme` computes it, read from a scoped probe so the expected colour is never copied here. */
 const pageColourOf = (page: Page, scheme: 'light' | 'dark') =>
@@ -56,10 +46,28 @@ test('Settings offers no look to choose, and the page follows the device theme',
   }
 });
 
-for (const stored of ['classic', 'pult'] as const) {
-  test(`a stored «${stored}» look is ignored without an error and left behind on the next write`, async ({
-    page,
-  }) => {
+// #1649: what a device stored for the retired look does no harm: under its own key (#1720's `tc.skin.v1`, either old
+// look or a broken value) or inside the state of a console from before #1720. The page starts in the one look, says
+// no error, keeps the device's other choices, and the old key is gone.
+const OLD_LOOKS: readonly (readonly [string, string, string])[] = [
+  ['«classic» in its own key', 'tc.skin.v1', 'classic'],
+  ['«pult» in its own key', 'tc.skin.v1', 'pult'],
+  ['a broken value in its own key', 'tc.skin.v1', '{not a look'],
+  [
+    'a look inside an older console’s state',
+    'tc.state.v1',
+    JSON.stringify({
+      version: 1,
+      activeSlug: null,
+      pinned: [],
+      collapsed: false,
+      projects: {},
+      skin: 'classic',
+    }),
+  ],
+];
+for (const [name, key, value] of OLD_LOOKS) {
+  test(`${name} does no harm: the one look, no error, other choices kept, the key gone`, async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('console', (message) => {
@@ -67,21 +75,28 @@ for (const stored of ['classic', 'pult'] as const) {
         errors.push(message.text());
       }
     });
-    await page.addInitScript((skin) => {
-      if (window.location.protocol.startsWith('http') && localStorage.getItem('tc.state.v1') === null) {
-        localStorage.setItem(
-          'tc.state.v1',
-          JSON.stringify({ version: 1, activeSlug: null, pinned: [], collapsed: false, projects: {}, skin }),
-        );
-      }
-    }, stored);
+    await page.addInitScript(
+      ([oldKey, oldValue]) => {
+        if (window.location.protocol.startsWith('http') && sessionStorage.getItem('seeded') === null) {
+          sessionStorage.setItem('seeded', '1');
+          localStorage.setItem(oldKey, oldValue);
+          localStorage.setItem('tc.lang.v1', 'en');
+        }
+      },
+      [key, value] as const,
+    );
+    await page.emulateMedia({ colorScheme: 'light' });
 
     await page.goto(`/p/${SLUG}/board`);
     await expect(page.locator('#tc-main').getByRole('heading').first()).toBeVisible();
     await expect(html(page)).not.toHaveAttribute('data-skin', /.*/);
-    // Entering a project writes the device state (its active project), which no longer carries the look.
-    await expect.poll(async () => (await storedState(page))?.activeSlug).toBe(SLUG);
-    expect((await storedState(page))?.skin).toBeUndefined();
+    await expect(html(page)).toHaveAttribute('lang', 'en');
+    await expect(page.locator('body')).toHaveCSS(
+      'background-color',
+      await tokenColorOf(page, await pageColourOf(page, 'light')),
+    );
+    await expect.poll(() => page.evaluate((oldKey) => localStorage.getItem(oldKey), key)).toBeNull();
+    expect(await page.evaluate(() => localStorage.getItem('tc.lang.v1'))).toBe('en');
     expect(errors).toEqual([]);
   });
 }

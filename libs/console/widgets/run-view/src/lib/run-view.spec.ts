@@ -673,4 +673,85 @@ describe('RunView «Схема · Шаги» (#1155)', () => {
     expect(view.text('run-stopped')).toContain('прогон продолжится после возобновления');
     expect(view.has('run-now')).toBe(false);
   });
+
+  describe('while the account’s work is stopped (#1700)', () => {
+    const setStopped = (stoppedAt: string | null): void =>
+      TestBed.inject(AccountStopsStore).memberships.set([
+        { id: 'north', slug: 'north', name: 'Север', role: 'owner', stoppedAt },
+      ]);
+    const stop = (): void => {
+      vi.spyOn(TestBed.inject(ProjectsStore), 'bySlug').mockReturnValue({ accountId: 'north' } as ProjectDto);
+      setStopped('2026-12-25T11:05:00.000Z');
+    };
+    const firstStepQueued = (): OrchestrationRunDto => {
+      const run = orchestrationRunFixture();
+      const [step] = run.steps;
+      if (step === undefined) throw new Error('the fixture has a step');
+      const first = { ...step, n: 1, job: { ...step.job, state: 'queued' as const }, children: [] };
+      return {
+        ...run,
+        orchestration: { ...run.orchestration, steps: 1, liveStepId: first.job.id },
+        steps: [first],
+      };
+    };
+
+    it('the header names no step as running and nothing moves; after the resume it says so again', async () => {
+      const view = await render({ reads: [ok(orchestrationRunFixture())], view: 'graph' });
+      expect(view.text('run-chip')).toContain('Идёт · шаг');
+      expect(view.text('run-started')).toContain('идёт');
+      stop();
+      await view.settle();
+      expect(view.text('run-chip')).toContain('Ждёт возобновления · шаг');
+      expect(view.root.querySelector('[data-testid="run-chip"] tc-live-dot')).toBeNull();
+      expect(view.root.textContent).not.toMatch(/идёт/i);
+      const runView = view.fixture.debugElement.children[0]?.componentInstance as RunView;
+      expect(runView.graphRun()?.phase).toBe('paused');
+      expect(runView.runningSince()).toBeNull();
+      setStopped(null);
+      await view.settle();
+      expect(view.text('run-chip')).toContain('Идёт · шаг');
+      expect(runView.graphRun()?.phase).toBe('running');
+    });
+
+    it('reads the run at the stop and at the resume, not at the next poll', async () => {
+      const view = await render({ reads: [ok(orchestrationRunFixture())] });
+      const before = view.api.getRun.mock.calls.length;
+      stop();
+      await view.settle();
+      expect(view.api.getRun).toHaveBeenCalledTimes(before + 1);
+      setStopped(null);
+      await view.settle();
+      expect(view.api.getRun).toHaveBeenCalledTimes(before + 2);
+    });
+
+    it('a refused «Продолжить» has the stop read at once, so the banner follows', async () => {
+      const run = orchestrationRunFixture();
+      const waiting = {
+        ...run,
+        orchestration: {
+          ...run.orchestration,
+          state: 'waiting-owner' as const,
+          waitReason: 'step-cancelled' as const,
+          liveStepId: null,
+        },
+      };
+      const view = await render({ reads: [ok(waiting)] });
+      Object.assign(view.api, {
+        continue: vi.fn(async () => ({ ok: false, failure: { kind: 'account-stopped', slug: null } })),
+      });
+      const refresh = vi.spyOn(TestBed.inject(AccountStopsStore), 'refresh').mockResolvedValue();
+      const button = view.root.querySelector<HTMLButtonElement>('[data-testid="orchestration-continue"]');
+      button?.click();
+      await view.settle();
+      expect(refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('promises no first step when the runner is back', async () => {
+      const view = await render({ reads: [ok(firstStepQueued())], availability: 'offline' });
+      expect(view.has('run-starting-offline')).toBe(true);
+      stop();
+      await view.settle();
+      expect(view.has('run-starting-offline')).toBe(false);
+    });
+  });
 });

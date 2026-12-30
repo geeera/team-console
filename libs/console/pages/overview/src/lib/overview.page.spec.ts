@@ -16,7 +16,6 @@ import { provideConsoleI18n, TranslocoService } from '@console/shared/i18n';
 import {
   memoryPersistedStateStorage,
   PERSISTED_STATE_STORAGE,
-  PersistedStateStore,
 } from '@console/shared/persisted-state';
 import { Sheet } from '@console/shared/ui';
 import { deviceTimezoneOf } from '@console/shared/utils';

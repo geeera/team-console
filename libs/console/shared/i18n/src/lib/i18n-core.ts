@@ -8,8 +8,14 @@ import {
   provideEnvironmentInitializer,
   Type,
 } from '@angular/core';
-import { provideTransloco, TranslocoLoader, TranslocoService } from '@jsverse/transloco';
+import {
+  provideTransloco,
+  provideTranslocoTranspiler,
+  TranslocoLoader,
+  TranslocoService,
+} from '@jsverse/transloco';
 import { catchError, of, tap, type Observable } from 'rxjs';
+import { ConsoleTranspiler } from './console-transpiler';
 import { CONSOLE_LANGS, ConsoleLang, DEFAULT_LANG } from './languages';
 
 // The Transloco setup every entry shares. It imports no loader, so an entry pulls in only the catalogue loader it
@@ -40,6 +46,8 @@ export function consoleI18n(
       },
       loader,
     }),
+    // After Transloco's own, which it replaces.
+    provideTranslocoTranspiler(ConsoleTranspiler),
     provideEnvironmentInitializer(syncDocumentLang),
     provideAppInitializer(() => startIn(startLang())),
   ];

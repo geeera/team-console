@@ -8,6 +8,16 @@ describe('hostExec', () => {
     });
   });
 
+  it('answers what the command wrote to stderr only when asked', async () => {
+    const script = ['-c', 'echo out; echo why >&2; exit 1'];
+    await expect(hostExec('/bin/sh', script)).resolves.toEqual({ code: 1, stdout: 'out\n' });
+    await expect(hostExec('/bin/sh', script, { captureStderr: true })).resolves.toEqual({
+      code: 1,
+      stdout: 'out\n',
+      stderr: 'why\n',
+    });
+  });
+
   it('gives up on a command that does not end in time, even when a child holds its output open', async () => {
     const started = Date.now();
     // The sleep keeps stdout open after the shell is killed, as a job user's process does behind sudo.
