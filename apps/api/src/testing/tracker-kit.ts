@@ -268,12 +268,13 @@ export async function seedPullRequest(
     readonly state?: 'open' | 'closed' | 'merged';
     readonly headRef?: string;
     readonly headFork?: boolean;
+    readonly baseRef?: string;
   } = {},
 ): Promise<void> {
   await env.DB.prepare(
     `INSERT INTO pull_requests (project_slug, external_id, number, title, head_ref, head_sha, base_ref, state, url,
        updated_at, synced_at, head_fork)
-     VALUES (?1, ?2, ?3, 'PR', ?8, ?4, 'dev', ?5, ?6, ?7, ?7, ?9)`,
+     VALUES (?1, ?2, ?3, 'PR', ?8, ?4, ?10, ?5, ?6, ?7, ?7, ?9)`,
   )
     .bind(
       slug,
@@ -285,6 +286,7 @@ export async function seedPullRequest(
       '2026-11-09T00:00:00.000Z',
       options.headRef ?? 'feature/x',
       options.headFork === undefined ? null : options.headFork ? 1 : 0,
+      options.baseRef ?? 'dev',
     )
     .run();
 }

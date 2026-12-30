@@ -79,6 +79,7 @@ describe('runJob under the launch controls (#1567)', () => {
       'orchestrate',
       'the runner does not run orchestrate jobs: the kind is not enabled in this runner release',
     ],
+    ['review', 'the runner does not run review jobs: the kind is not enabled in this runner release'],
     ['slot-dev', 'the runner does not run slot-dev jobs: the kind is not supported'],
   ])('refuses a %s job before anything is cloned', async (kind, detail) => {
     const outcome = await run(
