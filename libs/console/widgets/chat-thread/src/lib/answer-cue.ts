@@ -3,6 +3,8 @@
  * owner's answer can sit below the window or under the sticky composer. The pure half of the cue that says so.
  */
 
+import type { ChatActionViewState } from '@shared/contracts';
+
 /** Sub-pixel rounding the buttons' bottom may be off by and still count as above the composer. */
 const ROUNDING_PX = 1;
 
@@ -12,6 +14,14 @@ const ROUNDING_PX = 1;
  * reports, where a window-sized area would see the card leave nothing and report nothing.
  */
 export const CARD_WATCH_REACH_PX = 1_000_000;
+
+/**
+ * Whether a card in `state` waits for the owner's answer: the one place that says so, from the state alone and never
+ * from the buttons a card happens to show. A finished, stale or expired card waits for nothing.
+ */
+export function waitsForAnswer(state: ChatActionViewState): boolean {
+  return state === 'proposed';
+}
 
 /** Whether a card's buttons, `bottom` in the viewport, end below the free area's bottom (the composer's top edge). */
 export function isBelowFreeArea(bottom: number, freeBottom: number): boolean {

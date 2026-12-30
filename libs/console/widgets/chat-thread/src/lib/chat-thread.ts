@@ -47,7 +47,13 @@ import {
   CHAT_SUGGESTION_KEYS,
   type ChatSuggestionAction,
 } from './chat-suggestions';
-import { CARD_WATCH_REACH_PX, cardScrollTopOf, firstCardBelowOf, isBelowFreeArea } from './answer-cue';
+import {
+  CARD_WATCH_REACH_PX,
+  cardScrollTopOf,
+  firstCardBelowOf,
+  isBelowFreeArea,
+  waitsForAnswer,
+} from './answer-cue';
 import { ChatFiles } from './chat-files';
 import {
   CHAT_ANNOUNCEMENT_KEYS,
@@ -262,7 +268,7 @@ export class ChatThread {
       ? this.store
           .messages()
           .flatMap(({ action }) =>
-            action !== undefined && this.store.stateOf(action) === 'proposed' ? [action.id] : [],
+            action !== undefined && waitsForAnswer(this.store.stateOf(action)) ? [action.id] : [],
           )
       : [],
   );

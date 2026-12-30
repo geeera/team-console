@@ -1,6 +1,13 @@
-import { cardScrollTopOf, firstCardBelowOf, isBelowFreeArea } from './answer-cue';
+import { cardScrollTopOf, firstCardBelowOf, isBelowFreeArea, waitsForAnswer } from './answer-cue';
 
 describe('answer cue', () => {
+  it('counts only an open proposal as waiting for the owner’s answer', () => {
+    expect(waitsForAnswer('proposed')).toBe(true);
+    for (const state of ['confirmed', 'executed', 'stale', 'dismissed', 'expired'] as const) {
+      expect(waitsForAnswer(state)).toBe(false);
+    }
+  });
+
   it('counts buttons as below only when they end under the composer’s top edge, past a pixel of rounding', () => {
     expect(isBelowFreeArea(601, 600)).toBe(false);
     expect(isBelowFreeArea(600.5, 600)).toBe(false);
