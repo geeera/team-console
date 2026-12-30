@@ -843,7 +843,8 @@ test('a decision card shows the whole task, survives a lost connection, and one 
     await expectUncovered(yes);
     await expectArmed(card);
     await context.setOffline(true);
-    await yes.click();
+    // «Нет сети» grows the composer and moves the thread, which holds pointer taps back; a key press never waits.
+    await yes.press('Enter');
     await expect(card.getByTestId('chat-action-error')).toContainText(ru('commands.error.offline'));
     expect((await itemOf(api, number)).status).toBe('proposed');
 
