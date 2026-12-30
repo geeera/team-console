@@ -92,6 +92,7 @@
  */
 .overview__card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-row: span 3;
   grid-template-rows: subgrid;
   row-gap: 0;
