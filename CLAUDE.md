@@ -76,6 +76,10 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   (`apps/runner/src/jobs/job-pusher.ts`) takes the commits in as data (`git/job-pack.ts`), pushes with config from
   `git/token-git-env.ts` alone, and `OneUseToken` (`jobs/one-use-token.ts`) revokes and settles on every path. `run-job.ts` gives a pusher to a `task` job on the `user`
   backend only, and closes it at every stop and end of the job.
+- Read tokens for a runner's own fetch (#1695, ADR 0008 "Amendment (#1695)", migration 0084): `POST
+  /runner/jobs/:id/read-token` gives the runner holding a live job a token that reads the project's one repository.
+  `apps/api/src/jobs/read-token.ts` is the only caller of the `job-read` mint, `JobReadTokensRepo` the only writer of
+  `job_read_tokens`. Its switch `ALLOW_JOB_READ_TOKENS` and stop `job-read-token` are apart from the push's; off everywhere.
 - Console-driven orchestration (#1039, ADR 0010, migration 0045): a run is a chain of short `orchestrate` step jobs,
   never one long one; the run lock is `team_state.orchestrate_run_id`, cleared by a hard-cancel Stop. A step mints
   `task` children only through `POST …/jobs/:id/children`, for `TASK_ROLES` (`dev`/`dev-light`/`dev-heavy`) only —

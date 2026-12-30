@@ -31,6 +31,7 @@ export * from './lib/account-limits';
 export * from './lib/project-cost';
 export * from './lib/orchestration';
 export * from './lib/job-push-token';
+export * from './lib/job-read-token';
 export * from './lib/actions-runner';
 export * from './lib/installation-repositories';
 export * from './lib/project-slug';
