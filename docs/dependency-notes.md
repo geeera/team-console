@@ -87,7 +87,8 @@ copy its folder before `npm ci`; without it npm leaves a dangling link and the r
 is then **not minified**. The build still works; the page is only larger.
 
 **Condition to remove it:** delete the folder, its `COPY` lines and `ci.yml` path, its spec, the dev dependency and the
-override once `html-webpack-plugin` no longer asks for `html-minifier-terser` or asks for a fixed version, or once nothing in the lockfile pulls the plugin in.
+override once `html-webpack-plugin` no longer asks for `html-minifier-terser` or asks for a fixed version, or once
+nothing in the lockfile pulls the plugin in.
 
 ## Minimum release age (7 days)
 
