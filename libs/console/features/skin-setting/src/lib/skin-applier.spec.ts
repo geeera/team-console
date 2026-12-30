@@ -1,9 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import {
-  memoryPersistedStateStorage,
-  PERSISTED_STATE_STORAGE,
-  PersistedStateStore,
-} from '@console/shared/persisted-state';
+import { type Skin, SKIN_KEY, SkinStore } from '@console/shared/persisted-state';
 import { applySkin, SKIN_ATTRIBUTE, SkinApplier } from './skin-applier';
 
 describe('applySkin', () => {
@@ -19,14 +15,17 @@ describe('applySkin', () => {
 describe('SkinApplier', () => {
   const root = document.documentElement;
 
-  afterEach(() => root.removeAttribute(SKIN_ATTRIBUTE));
+  afterEach(() => {
+    root.removeAttribute(SKIN_ATTRIBUTE);
+    localStorage.clear();
+  });
 
-  function setup(initial: string | null = null): PersistedStateStore {
-    TestBed.configureTestingModule({
-      providers: [{ provide: PERSISTED_STATE_STORAGE, useValue: memoryPersistedStateStorage(initial) }],
-    });
+  function setup(stored?: Skin): SkinStore {
+    if (stored !== undefined) {
+      localStorage.setItem(SKIN_KEY, stored);
+    }
     TestBed.inject(SkinApplier);
-    return TestBed.inject(PersistedStateStore);
+    return TestBed.inject(SkinStore);
   }
 
   it('puts «Пульт» on <html> when nothing is stored (#1253)', () => {
@@ -37,16 +36,7 @@ describe('SkinApplier', () => {
 
   it('keeps a stored classic look on start', () => {
     root.setAttribute(SKIN_ATTRIBUTE, 'pult');
-    setup(
-      JSON.stringify({
-        version: 1,
-        activeSlug: null,
-        pinned: [],
-        collapsed: false,
-        projects: {},
-        skin: 'classic',
-      }),
-    );
+    setup('classic');
     TestBed.tick();
     expect(root.hasAttribute(SKIN_ATTRIBUTE)).toBe(false);
   });

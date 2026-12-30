@@ -470,7 +470,8 @@
       "title": "Notifications don’t work here",
       "old-ios": "Web notifications need iOS 16.4 or later. Update in Settings → General → Software Update.",
       "in-app": "Team Console is open inside another app. Open the link in Safari, then add it to your Home Screen.",
-      "no-push": "This browser has no web notifications. Open Team Console in Safari, Chrome or Firefox."
+      "no-push": "This browser has no web notifications. Open Team Console in Safari, Chrome or Firefox.",
+      "held": "The browser still holds an earlier notification subscription, so notifications are off on this device. Close Team Console and open it again."
     },
     "error": {
       "title": "Couldn’t turn notifications on",

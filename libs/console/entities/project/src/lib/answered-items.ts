@@ -1,5 +1,5 @@
-import { DOCUMENT } from '@angular/common';
 import { computed, inject, Injectable, InjectionToken, signal } from '@angular/core';
+import { DeviceReader } from '@console/shared/platform';
 import type { AnswerCommand } from '@shared/contracts';
 import { isAnswerCommand } from '@shared/owner-grammar';
 
@@ -43,7 +43,7 @@ function isDecided(value: unknown): value is AnsweredItem['decided'] {
   return isRecord(value) && Array.isArray(value['changes']) && value['changes'].every(isAnsweredChange);
 }
 
-export const ANSWERED_ITEMS_KEY = 'tc.answered.v1';
+export const ANSWERED_ITEMS_NAME = 'answered.v1';
 /**
  * How long an answer hides its card while GitHub still lists the issue. The team's routine reads answers within the
  * hour; after this the card comes back, so a question the team asks again on the same issue is never hidden for good.
@@ -60,20 +60,7 @@ export interface AnsweredItemsStorage {
 
 export const ANSWERED_ITEMS_STORAGE = new InjectionToken<AnsweredItemsStorage>('ANSWERED_ITEMS_STORAGE', {
   providedIn: 'root',
-  factory: () => {
-    const view = inject(DOCUMENT).defaultView;
-    return {
-      read: () => {
-        try {
-          return view?.localStorage.getItem(ANSWERED_ITEMS_KEY) ?? null;
-        } catch {
-          // Storage disabled: start empty, like a first launch.
-          return null;
-        }
-      },
-      write: (value) => view?.localStorage.setItem(ANSWERED_ITEMS_KEY, value),
-    };
-  },
+  factory: () => inject(DeviceReader).storageOf(ANSWERED_ITEMS_NAME),
 });
 
 /** Clock seam for the TTL. */
@@ -134,14 +121,12 @@ export class AnsweredItems {
   private readonly storage = inject(ANSWERED_ITEMS_STORAGE);
   private readonly now = inject(ANSWERED_ITEMS_NOW);
 
-  private readonly map = signal<ReadonlyMap<string, AnsweredItem>>(
-    new Map(
-      parseAnsweredItems(this.storage.read(), this.now()).map((item) => [
-        answeredKeyOf(item.slug, item.number),
-        item,
-      ]),
-    ),
-  );
+  private readonly map = signal<ReadonlyMap<string, AnsweredItem>>(this.stored());
+
+  constructor() {
+    // Whose the stored answers are is known only now; the ones given meanwhile join them.
+    inject(DeviceReader).onOpen(() => this.commit(new Map([...this.stored(), ...this.map()])));
+  }
 
   readonly items = computed(() => [...this.map().values()]);
 
@@ -179,6 +164,15 @@ export class AnsweredItems {
     if (next.size !== this.map().size) {
       this.commit(next);
     }
+  }
+
+  private stored(): Map<string, AnsweredItem> {
+    return new Map(
+      parseAnsweredItems(this.storage.read(), this.now()).map((item) => [
+        answeredKeyOf(item.slug, item.number),
+        item,
+      ]),
+    );
   }
 
   private commit(next: Map<string, AnsweredItem>): void {

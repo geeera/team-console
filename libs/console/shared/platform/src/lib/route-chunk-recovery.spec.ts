@@ -33,6 +33,9 @@ class MemoryStorage implements DeviceStorage {
   remove(key: string): void {
     this.values.delete(key);
   }
+  keys(): string[] {
+    return [...this.values.keys()];
+  }
 }
 
 /** The browser's address bar and history, counting the entries an app adds. */
