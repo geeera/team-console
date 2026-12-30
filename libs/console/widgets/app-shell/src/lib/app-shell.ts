@@ -11,6 +11,7 @@ import {
   inject,
   Injector,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -180,6 +181,11 @@ export class AppShell {
     const at = stops.store.stoppedAt();
     return { entry, when: at === null ? '' : stops.words.when(at) };
   });
+  /**
+   * `stop` as the sidebar shows it: on a device that has no place kept for the row, it comes in only while the pointer
+   * is on no row, so it lifts none from under a press (#1689).
+   */
+  protected readonly stopRow = signal<ShellStop | null>(null);
   /** #1559: what the banner reads while an account the reader sees is stopped; its chunk loads only then. */
   protected readonly stoppedWork = computed(() => {
     const stops = this.stops();
@@ -258,6 +264,13 @@ export class AppShell {
       const store = this.stops()?.store;
       if (store?.status() === 'ready') {
         this.state.setShowsStop(store.entry() !== null);
+      }
+    });
+    effect(() => {
+      const stop = this.stop();
+      const wouldMoveRows = stop !== null && !this.keepsStopPlace() && untracked(this.stopRow) === null;
+      if (!wouldMoveRows || !this.isPointerOnRow()) {
+        this.stopRow.set(stop);
       }
     });
     // Only ever closes a place: one that opened by itself would move the rows it is there to hold.

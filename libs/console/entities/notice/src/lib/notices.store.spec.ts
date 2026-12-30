@@ -174,6 +174,44 @@ describe('NoticesStore', () => {
     expect(api.listCalls).toBe(2);
   });
 
+  it('a list read before a mark never puts the notice back to unread: the inbox is read again', async () => {
+    const store = setup();
+    api.lists.push({ notices: [notice('a'), notice('b')], unreadCount: 2 });
+    await store.ready();
+    const old = deferred<AccountNoticeListDto>();
+    api.lists.push(old.promise, {
+      notices: [notice('a', '2026-11-20T11:00:00.000Z'), notice('b')],
+      unreadCount: 1,
+    });
+
+    const refreshed = store.refresh();
+    expect(await store.markRead('a')).toBe(true);
+    old.resolve({ notices: [notice('a'), notice('b')], unreadCount: 2 });
+    await refreshed;
+
+    expect(store.notices().map((row) => row.readAt !== null)).toEqual([true, false]);
+    expect(store.unreadCount()).toBe(1);
+    expect(api.listCalls).toBe(3);
+  });
+
+  it('a list that answers while the mark is on its way counts the notice once', async () => {
+    const store = setup();
+    api.lists.push({ notices: [notice('a'), notice('b')], unreadCount: 2 });
+    await store.ready();
+    const sent = deferred<void>();
+    vi.spyOn(api, 'markRead').mockReturnValueOnce(sent.promise);
+    const after = { notices: [notice('a', '2026-11-20T11:00:00.000Z'), notice('b')], unreadCount: 1 };
+    api.lists.push(after, after);
+
+    const marked = store.markRead('a');
+    const refreshed = store.refresh();
+    await Promise.resolve();
+    sent.resolve();
+    await Promise.all([marked, refreshed]);
+
+    expect(store.unreadCount()).toBe(1);
+  });
+
   it('keeps the row unread when the mark fails for another reason, and reports why', async () => {
     const store = setup();
     api.lists.push({ notices: [notice('a')], unreadCount: 1 });

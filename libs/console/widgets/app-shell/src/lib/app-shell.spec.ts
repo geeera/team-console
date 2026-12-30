@@ -69,6 +69,8 @@ describe('AppShell', () => {
     readonly chunkPlatform?: ChunkRecoveryPlatform;
     /** Leave the first notices read pending; `setup` returns its request for the spec to answer. */
     readonly holdNotices?: boolean;
+    /** Runs before `GET /api/v1/accounts` answers, e.g. to rest the pointer on a row. */
+    readonly beforeAccounts?: () => void;
     /** What `GET /api/v1/accounts` answers the «Остановить всё» row (#1559); by default the caller owns nothing. */
     readonly accounts?: AccountMembershipListDto;
     /** A window that changes its width under the shell, in place of `wide`'s fixed answer. */
@@ -147,6 +149,7 @@ describe('AppShell', () => {
     await router.navigateByUrl('/');
     const noticesRead = await vi.waitFor(() => http.expectOne(NOTICES_URL));
     const accountsRead = await vi.waitFor(() => http.expectOne('/api/v1/accounts'));
+    options.beforeAccounts?.();
     accountsRead.flush(options.accounts ?? { accounts: [] });
     if (options.holdNotices === true) {
       return noticesRead;
@@ -313,6 +316,23 @@ describe('AppShell', () => {
       expect(row()).not.toBeNull();
       expect(root().querySelector('.shell__stop--place')).toBeNull();
       expect(state.showsStop()).toBe(true);
+    });
+
+    it('never comes in under a press where no place is kept: it waits until the pointer has left (#1689)', async () => {
+      const nav = () => root().querySelector('nav');
+      await setup(true, undefined, 403, {
+        accounts: accounts(null),
+        beforeAccounts: () => {
+          nav()?.dispatchEvent(new Event('pointerenter'));
+          root()
+            .querySelector('nav a[href="/decisions"]')
+            ?.dispatchEvent(new Event('pointerover', { bubbles: true }));
+        },
+      });
+      expect(state.showsStop()).toBe(true);
+      expect(row()).toBeNull();
+      nav()?.dispatchEvent(new Event('pointerleave'));
+      await vi.waitFor(() => expect(row()).not.toBeNull());
     });
 
     it('wide: the last row opens the confirmation', async () => {
