@@ -2,6 +2,7 @@ import { env } from 'cloudflare:test';
 import { OWNER_ACCOUNT_ID } from '@shared/contracts';
 import type { NewAuditEvent } from '../accounts/audit.repo';
 import { seedGitHubProject } from '../../testing/tracker-kit';
+import { RunnersRepo } from '../runners/runners.repo';
 import { GateEvidenceRepo, mergeEvidenceOf, type ConfirmedMergeRecord } from './gate-evidence.repo';
 
 // #1567 (migration 0085): which confirmed merges count for the switch to the console gate, against a real D1.
@@ -182,6 +183,12 @@ describe('GateEvidenceRepo.confirm', () => {
     expect(await auditCount(id)).toBe(1);
   });
 
+  it('writes nothing when a verdict recorded since carries an earlier time', async () => {
+    const w = await world({ confirmed: false });
+    await verdict(w.slug, w.pullRequestId, w.by, at(2, 5), 'changes-requested');
+    expect(await confirm(w)).toBe(false);
+  });
+
   it('writes nothing once the head moved, the pull request closed or another verdict came', async () => {
     const w = await world({ confirmed: false });
     const id = ulid();
@@ -208,8 +215,8 @@ describe('GateEvidenceRepo.confirmedMergesOf', () => {
 
   it('says that the pull request was sent back before', async () => {
     const w = await world({ confirmed: false });
-    await verdict(w.slug, w.pullRequestId, w.by, at(2, 5), 'changes-requested');
-    expect(await confirm(w)).toBe(true);
+    const newestVerdictId = await verdict(w.slug, w.pullRequestId, w.by, at(2, 5), 'changes-requested');
+    expect(await confirm(w, { newestVerdictId })).toBe(true);
     await merge(w.pullRequestId, at(5));
     expect((await repo.confirmedMergesOf(w.slug, RULE, SINCE))[0]?.wasSentBack).toBe(true);
   });
@@ -282,6 +289,30 @@ describe('GateEvidenceRepo.confirmedMergesOf', () => {
     await merge(w.pullRequestId, at(5));
     await env.DB.prepare(`UPDATE role_keys SET revoked_at = ?2 WHERE id = ?1`).bind(w.by.keyId, at(6)).run();
     expect(await counted(w.slug)).toEqual([5]);
+  });
+
+  it('stops counting when the owner revoked the runner of an Actions job', async () => {
+    const w = await world({ isolation: 'actions-ephemeral' });
+    await merge(w.pullRequestId, at(5));
+    await new RunnersRepo(env.DB).revoke(
+      OWNER_ACCOUNT_ID,
+      w.by.runnerId,
+      at(6),
+      auditOf('runner.revoked', w.by.runnerId),
+    );
+    expect(await counted(w.slug)).toEqual([]);
+  });
+
+  it.each([
+    ['2026-12-04 05:00:00', []],
+    ['2026-12-03 05:00:00', [5]],
+  ])('reads a revocation written as %s as the instant it is', async (revokedAt, expected) => {
+    const w = await world();
+    await merge(w.pullRequestId, at(5));
+    await env.DB.prepare(`UPDATE role_keys SET revoked_at = ?2 WHERE id = ?1`)
+      .bind(w.by.keyId, revokedAt)
+      .run();
+    expect(await counted(w.slug)).toEqual(expected);
   });
 
   it('counts nothing of another project', async () => {

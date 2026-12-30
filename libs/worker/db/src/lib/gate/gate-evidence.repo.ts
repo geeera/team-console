@@ -25,6 +25,13 @@ export interface NewGateConfirmation {
   readonly by: string;
 }
 
+/**
+ * Neither `revoked_at` column holds its writers to one format, so instants are compared, not texts; one that cannot be
+ * read counts as revoked since.
+ */
+const revokedSince = (table: 'k' | 'r'): string =>
+  `(${table}.revoked_at IS NOT NULL AND ifnull(julianday(${table}.revoked_at) >= julianday(c.created_at), 1))`;
+
 /** A merge that counts, as it is read now. */
 export interface ConfirmedMergeRecord {
   readonly pr: number;
@@ -113,7 +120,7 @@ export class GateEvidenceRepo {
                  SELECT 1 FROM pull_requests
                  WHERE id = ?3 AND project_slug = ?2 AND head_sha = ?4 AND base_ref = ?5 AND state = 'open')
                AND (SELECT id FROM verdicts WHERE pull_request_id = ?3
-                    ORDER BY created_at DESC, id DESC LIMIT 1) IS ?11`,
+                    ORDER BY rowid DESC LIMIT 1) IS ?11`,
           )
           .bind(
             confirmation.id,
@@ -139,7 +146,7 @@ export class GateEvidenceRepo {
    * `since` and after the project's first rehearsal, under the same `requiredRule`; when the pull request was merged
    * after it at the confirmed head and base, with no other verdict in between; and when no role key that ever signed a
    * verdict of the project, nor its runner, was revoked after it. A key of an Actions job lives for that job only, so
-   * its end says nothing. A merge instant the console does not know counts for nothing.
+   * its end says nothing unless the owner revoked its runner, which alone writes an audit row. A merge instant the console does not know counts for nothing.
    */
   async confirmedMergesOf(
     slug: string,
@@ -162,8 +169,11 @@ export class GateEvidenceRepo {
                AND v.id NOT IN (SELECT value FROM json_each(c.verdict_ids)))
            AND NOT EXISTS (
              SELECT 1 FROM verdicts v JOIN role_keys k ON k.id = v.role_key_id JOIN runners r ON r.id = k.runner_id
-             WHERE v.project_slug = ?1 AND r.isolation <> 'actions-ephemeral'
-               AND (k.revoked_at >= c.created_at OR r.revoked_at >= c.created_at))
+             WHERE v.project_slug = ?1
+               AND (r.isolation <> 'actions-ephemeral' OR r.id IN (
+                 SELECT target FROM audit_events WHERE kind = 'runner.revoked'
+                   AND account_id = (SELECT account_id FROM projects WHERE slug = ?1)))
+               AND (${revokedSince('k')} OR ${revokedSince('r')}))
          GROUP BY pr.id ORDER BY at DESC, pr.number DESC`,
       )
       .bind(slug, requiredRule, since)
