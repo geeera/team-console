@@ -120,6 +120,24 @@ describe('RunnerCheckDialog (#1062)', () => {
     ]);
   });
 
+  it('shows the command of both systems for a runner whose system is not known (#1612)', async () => {
+    const runner = runnerFixture({
+      isolation: 'none',
+      servedProjects: [{ slug: 'storify', accessSource: 'subscription', fit: true }],
+    });
+    const { find } = await render({
+      runner: { ...runner, host: { ...runner.host, os: 'freebsd' } },
+      projects: [{ slug: 'storify', repo: 'acme/storify', displayName: 'Storify' }],
+    });
+    const codes = [
+      ...(find('runner-check-repositories')?.querySelectorAll('[data-testid="copy-code-text"]') ?? []),
+    ];
+    expect(codes.map((code) => code.textContent)).toEqual([
+      acceptRepositoryCommandOf('mac', 'storify', 'acme/storify'),
+      acceptRepositoryCommandOf('linux', 'storify', 'acme/storify'),
+    ]);
+  });
+
   it('starts the check as it opens, announces the start, and shows the pass for a Mac', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {

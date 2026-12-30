@@ -64,6 +64,7 @@ describe('migrations on a fresh D1', () => {
       'job_kinds',
       'job_push_branches',
       'job_push_tokens',
+      'job_read_tokens',
       'jobs',
       'labels',
       'operator_stops',
@@ -183,6 +184,7 @@ describe('migrations on a fresh D1', () => {
       '0081_review_jobs_by_target.sql',
       '0082_chat_decisions.sql',
       '0083_repository_refused_notices.sql',
+      '0084_job_read_tokens.sql',
     ]);
   });
 
@@ -1355,6 +1357,30 @@ describe('migrations on a fresh D1', () => {
         stopped_at: '2026-12-01T00:00:00Z',
         reason: 'drill',
       })),
+    );
+  });
+
+  it('keep the operator stops through the 0084 rebuild, and admit the read tokens’ one (#1695)', async () => {
+    const db = env.MIGRATION_DB_0084;
+    await applyD1Migrations(
+      db,
+      env.TEST_MIGRATIONS.filter((migration) => migration.name < '0084'),
+    );
+    const stop = (name: string) =>
+      db
+        .prepare(
+          `INSERT INTO operator_stops (name, stopped_at, reason) VALUES (?1, '2026-12-01T00:00:00Z', 'drill')`,
+        )
+        .bind(name)
+        .run();
+    await stop('actions-setup-write');
+    await stop('job-push-token');
+    await applyD1Migrations(db, env.TEST_MIGRATIONS);
+    await stop('job-read-token');
+    await expect(stop('something-else')).rejects.toThrow(/CHECK/);
+    const { results } = await db.prepare(`SELECT name, reason FROM operator_stops ORDER BY name`).all();
+    expect(results).toEqual(
+      ['actions-setup-write', 'job-push-token', 'job-read-token'].map((name) => ({ name, reason: 'drill' })),
     );
   });
 
