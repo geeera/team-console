@@ -57,7 +57,9 @@ function setup() {
     ),
     remove: vi.fn(async (_slug: string, _id: string) => ({ ok: true as const, value: null })),
   };
-  const framesOf = vi.fn(async (_video: Blob, _signal: AbortSignal) => frames(3));
+  const framesOf = vi.fn<(video: Blob, signal: AbortSignal) => Promise<ReturnType<typeof frames>>>(async () =>
+    frames(3),
+  );
   const news: string[] = [];
   const uploads = new AttachmentUploads({
     api: api as unknown as AttachmentsApi,
@@ -384,7 +386,7 @@ describe('AttachmentUploads with a video', () => {
 
   it('is busy, and gives no id, while the frames are made', async () => {
     const { add, uploads, framesOf, settle, states } = setupVideo();
-    let finish = (_: ReturnType<typeof frames>): void => undefined;
+    let finish: (made: ReturnType<typeof frames>) => void = () => undefined;
     framesOf.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
     add(fileOf('clip.mp4'));
     await settle();
@@ -455,7 +457,7 @@ describe('AttachmentUploads with a video', () => {
 
   it('stops the frames of a removed video and deletes it', async () => {
     const { add, api, uploads, framesOf, settle, key } = setupVideo();
-    let finish = (_: ReturnType<typeof frames>): void => undefined;
+    let finish: (made: ReturnType<typeof frames>) => void = () => undefined;
     framesOf.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
     add(fileOf('clip.mp4'));
     await settle();
@@ -486,7 +488,7 @@ describe('AttachmentUploads with a video', () => {
 
   it('lets a refused message upload its video anew, though its frames were on their way', async () => {
     const { add, uploads, framesOf, settle, states } = setupVideo();
-    let finish = (_: ReturnType<typeof frames>): void => undefined;
+    let finish: (made: ReturnType<typeof frames>) => void = () => undefined;
     framesOf.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
     add(fileOf('clip.mp4'));
     await settle();

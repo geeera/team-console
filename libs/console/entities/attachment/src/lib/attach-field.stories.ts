@@ -45,12 +45,17 @@ const API: Partial<AttachmentsApi> = {
         ? never
         : Promise.resolve({ ok: true, value: { n, etag: 'e' } }),
   complete: (_slug, id) =>
-    id.endsWith('03')
-      ? never
-      : Promise.resolve({
+    id.endsWith('10')
+      ? Promise.resolve({
           ok: true,
-          value: attachmentFixture({ id, mediaType: 'text/plain', kind: 'text', sizeBytes: 148_000 }),
-        }),
+          value: attachmentFixture({ id, mediaType: 'video/mp4', kind: 'video', sizeBytes: 38_400_000 }),
+        })
+      : id.endsWith('03')
+        ? never
+        : Promise.resolve({
+            ok: true,
+            value: attachmentFixture({ id, mediaType: 'text/plain', kind: 'text', sizeBytes: 148_000 }),
+          }),
   remove: () => Promise.resolve({ ok: true, value: null }),
 };
 
@@ -160,5 +165,7 @@ export const StatesDark: Story = { args: { names: STATES }, globals: { theme: 'd
 export const Refused: Story = {
   args: { names: ['06 storage.zip', '07 often.zip', '08 today.zip', '09 empty.txt'] },
 };
+/** A file this browser cannot play: it goes, and the owner reads that the team will not see it. */
+export const VideoUnseen: Story = { args: { names: ['10 Запись экрана.mp4'] } };
 /** A drag over the form. */
 export const Drop: Story = { args: { names: ['01 report.txt'], over: true } };

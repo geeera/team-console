@@ -84,6 +84,23 @@ describe('AttachmentFiles', () => {
     expect(all('attachment-tile')[1]?.getAttribute('aria-label')).toBe('Открыть видео clip.mp4');
   });
 
+  it('shows the first frame that still exists as the face of a video, and a plain tile if it does not load', () => {
+    const { fixture, all } = setup([
+      {
+        ...attachmentFixture({ id: id(2), name: 'clip.mp4', mediaType: 'video/mp4', kind: 'video' }),
+        frames: [{ ...picture(3), state: 'deleted' as const }, picture(4)],
+      } as AttachmentDto,
+    ]);
+    const poster = all('attachment-poster')[0];
+    expect(poster?.getAttribute('src')).toContain(id(4));
+    expect(poster?.getAttribute('loading')).toBe('lazy');
+    expect(all('attachment-tile')[0]?.getAttribute('aria-label')).toBe('Открыть видео clip.mp4');
+    poster?.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(all('attachment-poster')).toHaveLength(0);
+    expect(all('attachment-tile')[0]?.textContent).toContain('clip.mp4');
+  });
+
   it('names the opened file', () => {
     const { fixture, all } = setup([picture(1), picture(2)]);
     const opened: string[] = [];

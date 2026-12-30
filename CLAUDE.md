@@ -229,7 +229,10 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   and hands a refusal to `tookRefusal()`), `AttachmentFiles` (grid, rows, deleted lines) — and
   `@console/features/attachment-viewer` (its dialog is a lazy chunk). `attachmentContentUrl` is the only address of a
   file's bytes, never a `blob:` or `data:` URL; thumbnails load lazily, a video only on play, nothing is prefetched
-  (F20). `withoutJpegMetadata` cuts a JPEG's metadata before the upload and refuses one it cannot follow to its end
+  (F20). A video's key frames (slice 5): after the upload the server called a video, `videoFramesOf` (`video-frames.ts`, a
+  lazy chunk) draws up to 12 from the file on the device (`media-src blob:`, for this alone), `AttachmentUploads` sends them
+  under it while the row is `frames` (busy: Send waits), and missing frames (`missingFrames`) never hold a message; the first
+  is the tile and the player's poster (`posterOf`). `withoutJpegMetadata` cuts a JPEG's metadata before the upload and refuses one it cannot follow to its end
   marker or over `JPEG_CLEAN_MAX_BYTES` (F16 says what stays). A file any send without a clear answer carried is never
   deleted by the client (`AttachmentUploads.maybeSent`, per id). Announcements go through `PoliteQueue`; the viewer and
   the delete confirm return the focus by name (`returnFocus`, `opener`), since Safari focuses no pressed button. `limits`

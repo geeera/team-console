@@ -70,13 +70,15 @@ export default defineConfig({
       // Safari's engine on the demo path, the flow the owner runs on the phone, and on the design renderer's
       // isolation (#780 S3: the sandbox, the hashed script and frame-ancestors are judged by each engine), on the
       // empty chat's composer fill (#1532: focus and caret after a script-set value), and on the chunk error
-      // state's address bar (#1525, #1529: QA had run it there only locally).
+      // state's address bar (#1525, #1529: QA had run it there only locally), and on a video's key frames (#1555: each
+      // engine decodes and seeks its own way).
       name: 'iphone-webkit',
       testMatch: [
         '**/demo-path.e2e.ts',
         '**/design-renderer.e2e.ts',
         '**/chat-empty-state.e2e.ts',
         '**/chunk-error-url.e2e.ts',
+        '**/attachment-video.e2e.ts',
       ],
       use: { ...iphone, viewport: iphoneViewport },
     },

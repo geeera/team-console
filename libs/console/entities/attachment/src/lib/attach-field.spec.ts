@@ -350,4 +350,36 @@ describe('AttachField', () => {
     fixture.destroy();
     expect(api.remove).toHaveBeenCalledTimes(1);
   });
+
+  it('says what the team gets of a video, and offers another try for frames the connection lost', async () => {
+    const { api, one, pick, settle, said } = await setup();
+    const id = '01KD0000000000000000000001';
+    api.complete.mockResolvedValue({
+      ok: true,
+      value: attachmentFixture({ id, name: 'clip.mp4', mediaType: 'video/mp4', kind: 'video' }),
+    });
+    const makeFrames = vi
+      .spyOn(await import('./video-frames'), 'videoFramesOf')
+      .mockResolvedValueOnce([{ ms: 500, picture: new Blob(['frame']) }]);
+    api.create.mockImplementation(async (_slug: string, file: { name: string }) =>
+      file.name === 'clip.mp4'
+        ? { ok: true as const, value: uploadFixture({ id, name: file.name }) }
+        : { ok: false as const, failure: attachmentFailureOfKind('connection') },
+    );
+    await pick(new File(['x'], 'clip.mp4', { type: 'video/mp4' }));
+    await settle();
+    expect(makeFrames).toHaveBeenCalledTimes(1);
+    expect(one('attach-frames-missing')?.textContent).toBe('Кадры не получились');
+    expect(one('attach-video-hint')?.textContent).toContain('команда его не увидит');
+    await vi.waitFor(() => expect(said().join(' ')).toContain('clip.mp4: Кадры не получились'), 3000);
+    api.create.mockImplementation(async (_slug: string, file: { name: string }) => ({
+      ok: true as const,
+      value: uploadFixture({ id: '01KD0000000000000000000002', name: file.name }),
+    }));
+    one('attach-retry')?.click();
+    await settle();
+    expect(one('attach-frames-missing')).toBeNull();
+    expect(one('attach-retry')).toBeNull();
+    expect(one('attach-video-hint')?.textContent).toContain('не услышит звук');
+  });
 });

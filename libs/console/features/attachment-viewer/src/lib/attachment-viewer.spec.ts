@@ -95,6 +95,14 @@ describe('AttachmentViewer', () => {
     expect(one('attachment-zoom')).toBeNull();
   });
 
+  it('shows a video’s first frame before it is played', async () => {
+    const frame = { ...PHOTO, id: id(9) };
+    const { one } = await open(CLIP.id, false, [{ ...CLIP, frames: [frame] } as typeof CLIP]);
+    expect(one('attachment-video')?.getAttribute('poster')).toBe(
+      `/api/v1/projects/team-console/attachments/${frame.id}/content?ngsw-bypass=1`,
+    );
+  });
+
   it('turns by the arrow keys, but leaves a video’s own timeline alone', async () => {
     const { one, key, title } = await open();
     await key('ArrowRight');
