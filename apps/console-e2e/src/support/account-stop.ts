@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { OWNER_ACCOUNT_ID, type AccountMembershipListDto } from '@shared/contracts';
 import { seedConsoleProjects } from './console-project';
+import { expect } from './fixtures';
 import { rewriteJson } from './route-body';
 import { enrolRunner } from './runner';
 import { apiClient, useApiKey, type Stack } from './stack';
@@ -69,6 +70,24 @@ export async function seedRunningWork(stack: Stack, workerIndex: number): Promis
       queued(4, 4),
       queued(5, 5),
     ].join('\n'),
+  );
+}
+
+/** The team run of the stopped project, its first step at work on the computer in touch. */
+export async function seedRunUnderWay(stack: Stack, workerIndex: number): Promise<void> {
+  const api = await apiClient(stack);
+  try {
+    const started = await api.post(`/api/v1/projects/${STOP_PROJECT}/orchestration/start`, { data: {} });
+    expect(started.status(), await started.text()).toBe(201);
+  } finally {
+    await api.dispose();
+  }
+  await localD1(
+    workerIndex,
+    `UPDATE jobs SET state = 'running', runner_id = (SELECT runner_id FROM jobs WHERE id = ${sqlText(ONLINE_JOB_ID)}),
+       token_hash = ${sqlText('9'.repeat(64))}, claimed_at = ${sqlText(iso(-1))}, started_at = ${sqlText(iso(-1))},
+       lease_until = ${sqlText(iso(20))}
+     WHERE project_slug = ${sqlText(STOP_PROJECT)} AND kind = 'orchestrate';`,
   );
 }
 

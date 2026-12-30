@@ -129,6 +129,7 @@ const PUSH_OFF: ReadonlySet<PushView> = new Set<PushView>([
   'off',
   'denied',
   'no-push',
+  'held',
   'old-ios',
   'install',
   'in-app',

@@ -8,7 +8,7 @@ export interface DemoLeafSeen {
   readonly line: string;
 }
 
-export const DEMO_LEAF_KEY = 'tc.demo-leaf.v1';
+export const DEMO_LEAF_NAME = 'demo-leaf.v1';
 
 /**
  * The old leaf to tear away, or `null`: only when the same demo was last seen on another day, and only once a session,

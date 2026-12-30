@@ -1,9 +1,6 @@
+import { inject, provideEnvironmentInitializer } from '@angular/core';
 import { provideConsoleI18n } from '@console/shared/i18n';
-import {
-  memoryPersistedStateStorage,
-  PERSISTED_STATE_STORAGE,
-  type Skin,
-} from '@console/shared/persisted-state';
+import { type Skin, SkinStore } from '@console/shared/persisted-state';
 import { applicationConfig, type Meta, type StoryObj } from '@storybook/angular';
 import { SkinSetting } from './skin-setting';
 
@@ -26,22 +23,7 @@ const story = (skin: Skin): Story => ({
   args: { skin },
   decorators: [
     applicationConfig({
-      providers: [
-        provideConsoleI18n(),
-        {
-          provide: PERSISTED_STATE_STORAGE,
-          useValue: memoryPersistedStateStorage(
-            JSON.stringify({
-              version: 1,
-              activeSlug: null,
-              pinned: [],
-              collapsed: false,
-              projects: {},
-              skin,
-            }),
-          ),
-        },
-      ],
+      providers: [provideConsoleI18n(), provideEnvironmentInitializer(() => inject(SkinStore).setSkin(skin))],
     }),
   ],
 });

@@ -116,6 +116,8 @@
     },
     "sent": "Enviada",
     "notSent": "Não enviada. Tentar de novo",
+    "filesRefused": "Mensagem não enviada: os arquivos dela foram excluídos ou já foram enviados",
+    "filesRefusedNamed": "Mensagem “{{text}}” não enviada: os arquivos dela foram excluídos ou já foram enviados",
     "emptyTitle": "Nada aqui ainda",
     "emptyHint": "Diga ao PM o que você precisa: uma tarefa, uma pergunta ou uma ideia. A resposta aparece aqui.",
     "emptyHintReadOnly": "A conversa da equipe com o PM aparece aqui.",
@@ -470,7 +472,8 @@
       "title": "As notificações não funcionam aqui",
       "old-ios": "As notificações web exigem o iOS 16.4 ou posterior. Atualize em Ajustes → Geral → Atualização de Software.",
       "in-app": "O Team Console está aberto dentro de outro app. Abra o link no Safari e adicione-o à Tela de Início.",
-      "no-push": "Este navegador não tem notificações web. Abra o Team Console no Safari, no Chrome ou no Firefox."
+      "no-push": "Este navegador não tem notificações web. Abra o Team Console no Safari, no Chrome ou no Firefox.",
+      "held": "O navegador ainda mantém uma assinatura anterior de notificações, por isso elas estão desativadas neste dispositivo. Feche o Team Console e abra de novo."
     },
     "error": {
       "title": "Não foi possível ativar as notificações",
@@ -2260,6 +2263,11 @@
       "open": "Abrir tarefas"
     }
   },
+  "when": {
+    "today": "hoje às {{time}}",
+    "yesterday": "ontem às {{time}}",
+    "day": "{{day}} às {{time}}"
+  },
   "ui": {
     "close": "Fechar",
     "back": "Voltar",
@@ -3567,7 +3575,7 @@
       "noEvents": "O runner ainda não enviou eventos.",
       "eventsFailed": "Não foi possível atualizar os eventos — mostrando os últimos recebidos.",
       "checkActionsSetup": "Verificar a configuração do GitHub Actions",
-      "stopped": "Cancelado: trabalho parado, {{day}}, {{time}}",
+      "stopped": "Cancelado: trabalho parado, {{when}}",
       "costUnknown": "desconhecido"
     },
     "view": {
@@ -3748,6 +3756,7 @@
     "title": "Execução da equipe",
     "openRun": "Abrir a execução",
     "boardLine": "Em execução · etapa {{n}} de {{max}}",
+    "boardLineStopped": "Aguardando a retomada · etapa {{n}} de {{max}}",
     "state": {
       "starting": "A execução está começando: a primeira etapa está na fila.",
       "startingOffline": "A primeira etapa começa quando o runner voltar.",
@@ -6110,6 +6119,7 @@
     "inStrip": "Arquivos: {{n}}",
     "sendWaiting": "Enviaremos após o carregamento",
     "blocked": "Um dos arquivos não foi carregado. Tente novamente ou remova-o",
+    "refused": "Um dos arquivos foi excluído ou já foi enviado. Carregue os arquivos novamente ou remova-os",
     "onlyFiles": "Arquivos anexados",
     "row": {
       "queued": "Na fila",
@@ -6136,6 +6146,7 @@
       "rate": "Muitos carregamentos seguidos. Tente novamente em {{n}} min",
       "budget": "O limite de carregamentos de hoje se esgotou. Tente novamente amanhã",
       "check": "Não foi possível verificar o arquivo. Carregue-o novamente",
+      "refused": "Carregue o arquivo novamente",
       "connection": "A conexão caiu",
       "offline": "Sem rede. O carregamento continuará quando a conexão voltar",
       "metadata": "Não foi possível remover da foto os dados de localização, por isso ela não foi enviada. Salve a foto novamente, por exemplo em PNG",
@@ -6195,9 +6206,6 @@
       "stoppedAria": "Trabalho parado {{when}}. Abrir detalhes"
     },
     "when": {
-      "today": "hoje às {{time}}",
-      "yesterday": "ontem às {{time}}",
-      "day": "{{day}} às {{time}}",
       "other": "{{day}}, {{time}}"
     },
     "confirm": {

@@ -1,6 +1,6 @@
 import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { sentinels } from '../testing/fake-console';
-import { pushGitEnv, scratchGitEnv } from './push-remote';
+import { scratchGitEnv, tokenGitEnv } from './token-git-env';
 
 /**
  * Another system user of the host cannot see the push token (#1371): a `git` started with the env a push gets, looked
@@ -43,7 +43,7 @@ describe('the push token in a git process of the runner (#1371)', () => {
   let git: ChildProcess;
 
   beforeAll(async () => {
-    const env = pushGitEnv(scratchGitEnv({ PATH: process.env['PATH'] }, '/nonexistent'), {
+    const env = tokenGitEnv(scratchGitEnv({ PATH: process.env['PATH'] }, '/nonexistent'), {
       url: 'https://github.com/acme/product.git',
       token: sentinels.githubToken,
     });

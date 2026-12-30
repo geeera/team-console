@@ -62,6 +62,25 @@ describe('TranslocoPluralPipe', () => {
     expect(text()).toBe('5 steps missing');
   });
 
+  it('shows another inserted value exactly as written', async () => {
+    @Component({
+      template: `{{ 'jobs.hold.runnerCap' | translocoPlural: 3 : { runner } }}`,
+      imports: [TranslocoPluralPipe],
+      changeDetection: ChangeDetectionStrategy.OnPush,
+    })
+    class NamedHost {
+      protected readonly runner = 'mac {{n}} {{runner}}';
+    }
+    TestBed.configureTestingModule({ imports: [NamedHost], providers: [provideConsoleI18n()] });
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+    const fixture = TestBed.createComponent(NamedHost);
+    await fixture.whenStable();
+
+    expect((fixture.nativeElement as HTMLElement).textContent?.trim()).toBe(
+      'Ждёт места на раннере mac {{n}} {{runner}}: до 3 сразу',
+    );
+  });
+
   it('formats the count through Intl in the active language', async () => {
     TestBed.configureTestingModule({ imports: [Host], providers: [provideConsoleI18n()] });
     await TestBed.inject(ApplicationInitStatus).donePromise;

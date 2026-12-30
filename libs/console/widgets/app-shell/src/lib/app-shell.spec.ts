@@ -393,6 +393,7 @@ describe('AppShell', () => {
     await setup(true, undefined, 403, {
       chunkPlatform: {
         storage: {
+          keys: () => [],
           read: (key) => spent.get(key) ?? null,
           write: () => true,
           remove: (key) => void spent.delete(key),
