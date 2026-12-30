@@ -575,6 +575,25 @@ async function expectUncovered(button: ReturnType<Page['locator']>): Promise<voi
   expect(cover, 'the element at the button’s centre is the button').toBe('');
 }
 
+/**
+ * Scrolls to the thread's end as the owner would, with the wheel, and waits for the end to come to rest. A wheel is a
+ * gesture: it ends the thread's opening, so a late «settle» can no longer move the page under the finger.
+ */
+async function wheelToThreadEnd(page: Page): Promise<void> {
+  const viewport = page.viewportSize();
+  await page.mouse.move((viewport?.width ?? 0) / 2, (viewport?.height ?? 0) / 3);
+  await page.mouse.wheel(0, 4000);
+  const end = page.locator('.thread__end');
+  let was = Number.NaN;
+  await expect
+    .poll(async () => {
+      const previous = was;
+      was = (await end.boundingBox())?.y ?? Number.NaN;
+      return was === previous;
+    })
+    .toBe(true);
+}
+
 async function itemTitles(api: APIRequestContext): Promise<string[]> {
   const response = await api.get(`/api/v1/projects/${SLUG}/items`);
   expect(response.status(), await response.text()).toBe(200);
@@ -645,6 +664,9 @@ test('«да» with the chip confirms the card it names; a «да» without the 
       ru('chat.chip.subject', { title: 'Экспорт доски в CSV' }),
     );
     await expect(card.getByTestId('chat-action-chip-mark')).toBeVisible();
+    // A reply taller than the window opens at its first line (#1643): the owner scrolls down to the card first.
+    await wheelToThreadEnd(page);
+    await expectArmed(card);
     await expectUncovered(card.getByRole('button', { name: ru('chat.action.yes.create') }));
     await expectAccessible(page, 'Chat, the confirmation chip');
 
