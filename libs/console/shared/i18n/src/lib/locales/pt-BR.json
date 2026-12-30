@@ -4078,7 +4078,8 @@
         "ux-designer": "Designer de UX",
         "ui-designer": "Designer de UI"
       },
-      "locked": "Sempre ativa: a equipe não funciona sem ela.",
+      "locked": "Sempre ativa",
+      "lockedLead": "Funções com cadeado ficam sempre ativas: a equipe não funciona sem elas.",
       "security": "Definida pela verificação de segurança, não é configurável.",
       "off": "Desativada: nenhum job é criado para ela.",
       "override": "Exceção",

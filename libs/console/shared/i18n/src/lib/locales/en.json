@@ -4078,7 +4078,8 @@
         "ux-designer": "UX designer",
         "ui-designer": "UI designer"
       },
-      "locked": "Always on: the team cannot work without it.",
+      "locked": "Always on",
+      "lockedLead": "Roles with a lock are always on: the team cannot work without them.",
       "security": "Decided by the security check, not configurable.",
       "off": "Off: no jobs are created for it.",
       "override": "Override",

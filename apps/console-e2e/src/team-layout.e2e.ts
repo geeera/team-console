@@ -11,7 +11,7 @@ import { switchToConsoleTracker } from './support/tracker-seed';
 
 /**
  * Settings › Команда, compact (#1423 S4a; UX audit B1/D6, decisions O3/O4, acceptance §6). With the default team
- * the page is at most two screens tall at 1440, its sections and the sticky section index share the wide frame's
+ * the page stays near two screens tall at 1440 (#1649: a little over, for room in each role), its sections and the sticky section index share the wide frame's
  * content edge, the caps are one matrix, and on a 375 px phone nothing scrolls sideways. `TC_SHOTS_DIR` keeps a
  * full-page capture of each width for the owner's before/after.
  */
@@ -74,13 +74,16 @@ test.describe('desktop', () => {
     test.skip((page.viewportSize()?.width ?? 0) < 900, 'the wide frame: the desktop project');
   });
 
-  test('at 1440 the default team fits in two screens; sections, index and frame share one content edge', async ({
+  test('at 1440 the default team keeps its height; sections, index and frame share one content edge', async ({
     page,
   }) => {
     await openTeam(page, 1440, 900);
     const height = await scrollHeightOf(page);
     await shoot(page, 'team-1440');
-    expect(height, `scrollHeight ${height} at 1440 × 900`).toBeLessThanOrEqual(2 * 900);
+    // #1649 gave every role 8 px above and below, so the default team no longer fits two screens (1800 px). The
+    // limit guards the layout: the tallest of ru, de and es measured on a Mac after that change (1975 px, de and es)
+    // plus 5 %; Linux in CI renders about 4.5 % taller than the Mac (1822 against 1743 before).
+    expect(height, `scrollHeight ${height} at 1440 × 900`).toBeLessThanOrEqual(2074);
 
     const frame = await boxOf(page.locator('.tc-page').first());
     const main = await boxOf(page.locator('main'));
@@ -247,24 +250,83 @@ test.describe('desktop', () => {
       );
       expect(touching, 'limits buttons touching their row').toEqual([]);
       // The page height is checked in ru above (the other sections' copy differs by language); here the limits must
-      // add no height: a row is its name and reason, or the switch, never taller for its limits (40 px a row, more
-      // only where a reason runs to a second line).
+      // add no height: a row is its name and reason, the switch or the model, plus its padding, never taller for its
+      // limits.
+      // (It was 40 px a row before #1649 gave every row 8 px above and below; the limits rule is the same.)
       const tall = await page.locator('tc-role-row').evaluateAll((rows) =>
         rows.flatMap((row) => {
-          const reason = row.querySelector('.role-row__reason span');
-          const reasonLines =
-            reason === null
-              ? 1
-              : Math.round(
-                  reason.getBoundingClientRect().height / parseFloat(getComputedStyle(reason).lineHeight),
-                );
+          const parts = [
+            '.role-row__name',
+            '.role-row__reason',
+            '[role="switch"]',
+            '[data-testid="role-model"]',
+          ].flatMap((selector) => {
+            const element = row.querySelector(selector);
+            return element === null ? [] : [element.getBoundingClientRect()];
+          });
+          const content = Math.max(...parts.map((b) => b.bottom)) - Math.min(...parts.map((b) => b.top));
+          const style = getComputedStyle(row);
+          const frame =
+            parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + parseFloat(style.borderTopWidth);
           const height = row.getBoundingClientRect().height;
-          return reasonLines === 1 && height > 40.5
-            ? [`${row.getAttribute('data-testid')}: ${Math.round(height)} px`]
+          return height > content + frame + 0.5
+            ? [`${row.getAttribute('data-testid')}: ${Math.round(height)} px for ${Math.round(content)} px`]
             : [];
         }),
       );
       expect(tall, 'rows taller than their name and reason').toEqual([]);
+    });
+  }
+
+  // #1649: rows had been tightened until their text touched the lines between them, and the switch sat 4 px above
+  // the model and limits beside it.
+  for (const lang of ['ru', 'de'] as const) {
+    test(`at 1440 every role has room above and below, and its cells share one centre line (${lang})`, async ({
+      page,
+    }) => {
+      if (lang !== 'ru') {
+        await page.goto('/settings');
+        await switchLanguage(page, lang);
+      }
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(URL);
+      await expect(page.getByTestId('role-dev')).toBeVisible();
+      await settled(page);
+      const rows = await page.locator('tc-role-row').evaluateAll((items) =>
+        items.map((row) => {
+          const box = row.getBoundingClientRect();
+          const boxOfAll = (selectors: string[]) => {
+            const boxes = selectors.flatMap((selector) => {
+              const element = row.querySelector(selector);
+              return element === null ? [] : [element.getBoundingClientRect()];
+            });
+            return boxes.length === 0
+              ? null
+              : {
+                  top: Math.min(...boxes.map((b) => b.top)),
+                  bottom: Math.max(...boxes.map((b) => b.bottom)),
+                };
+          };
+          const cells = [
+            boxOfAll(['.role-row__name', '.role-row__reason']),
+            boxOfAll(['[role="switch"]', '[data-testid="role-state"]']),
+            boxOfAll(['[data-testid="role-model"]']),
+            boxOfAll(['[data-testid="role-limits"]']),
+          ].filter((cell) => cell !== null);
+          const centres = cells.map((cell) => (cell.top + cell.bottom) / 2);
+          return {
+            role: row.getAttribute('data-testid') ?? '',
+            above: Math.min(...cells.map((cell) => cell.top)) - box.top,
+            below: box.bottom - Math.max(...cells.map((cell) => cell.bottom)),
+            spread: Math.max(...centres) - Math.min(...centres),
+          };
+        }),
+      );
+      expect(rows.length).toBeGreaterThan(0);
+      const cramped = rows.filter((row) => row.above < 8 - 0.5 || row.below < 8 - 0.5);
+      expect(cramped, 'rows with less than 8 px above or below their content').toEqual([]);
+      const uneven = rows.filter((row) => row.spread > 1);
+      expect(uneven, 'rows whose cells are not centred on one line').toEqual([]);
     });
   }
 
@@ -274,7 +336,8 @@ test.describe('desktop', () => {
     const frame = await boxOf(page.locator('.tc-page').first());
     const roles = await boxOf(page.getByTestId('section-roles'));
     expect(Math.abs(roles.right - (frame.right - PAD_X))).toBeLessThanOrEqual(1);
-    expect(await scrollHeightOf(page)).toBeLessThanOrEqual(2 * 1080);
+    // Same reason as at 1440: 2182 px measured on a Mac after #1649 (ru, the tallest of ru, de and es) plus 5 %.
+    expect(await scrollHeightOf(page)).toBeLessThanOrEqual(2291);
   });
 });
 

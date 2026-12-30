@@ -53,6 +53,9 @@
 
 .role-row__switch {
   grid-area: switch;
+  /* A flex box, not a line: an inline switch left a descender's space under it and sat 4 px high (#1649). */
+  display: flex;
+  align-items: center;
   justify-self: end;
 }
 
@@ -157,17 +160,13 @@
       'error error error error';
     column-gap: var(--space-2);
     row-gap: 0;
-    /* #1649: the row is as tall as its two lines or the switch's target, no more; 14 roles fit two screens. */
-    padding-block: 0;
+    /* #1649: one step of room above and below the row's content, so no text meets the lines between roles. */
+    padding-block: var(--space-2);
   }
 
   /* #1649: the limits are data, set as meta text, so ru and es are one line with the arrow inside. A longer
-     language (de) wraps between its parts, with space inside the button and around it, so it never meets the
-     row's lines or its neighbours. */
-  .role-row__limits {
-    margin-block: var(--space-1);
-  }
-
+     language (de) wraps between its parts, with space inside the button, and the row's padding keeps it off the
+     lines. */
   /* The arrow's own box carries its side space, so the button's end and gap are one step tighter. */
   .role-row__limits-button {
     gap: var(--space-1);

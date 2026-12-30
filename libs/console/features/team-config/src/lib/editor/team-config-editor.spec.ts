@@ -86,8 +86,11 @@ describe('TeamConfigEditor', () => {
       const toggle = row.querySelector('[role="switch"]') as HTMLElement;
       expect(toggle.getAttribute('aria-disabled')).toBe('true');
       expect(toggle.getAttribute('aria-checked')).toBe('true');
-      const reason = document.getElementById(toggle.getAttribute('aria-describedby') ?? '');
-      expect(reason?.textContent).toContain(t('teamConfig.role.locked'));
+      // #1649: «Always on» under the name, then the list's one line on why, read as the switch's description.
+      const description = (toggle.getAttribute('aria-describedby') ?? '')
+        .split(' ')
+        .map((id) => document.getElementById(id)?.textContent?.trim());
+      expect(description).toEqual([t('teamConfig.role.locked'), t('teamConfig.role.lockedLead')]);
     }
     const security = testId(el, 'role-security') as HTMLElement;
     expect(security.querySelector('[role="switch"]')).toBeNull();

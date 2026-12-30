@@ -4078,7 +4078,8 @@
         "ux-designer": "UX-Designer",
         "ui-designer": "UI-Designer"
       },
-      "locked": "Immer aktiv: Ohne sie funktioniert das Team nicht.",
+      "locked": "Immer aktiv",
+      "lockedLead": "Rollen mit Schloss sind immer aktiv: Ohne sie funktioniert das Team nicht.",
       "security": "Wird von der Sicherheitsprüfung bestimmt; nicht einstellbar.",
       "off": "Aus: Für sie werden keine Jobs erstellt.",
       "override": "Angepasst",

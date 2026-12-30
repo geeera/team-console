@@ -90,7 +90,10 @@ test('the owner opens Team, edits roles, a model and the budget by keyboard alon
     // The five never-off roles are locked with their reason; security has no switch.
     const orchestrator = page.getByTestId('role-orchestrator').getByRole('switch');
     await expect(orchestrator).toHaveAttribute('aria-disabled', 'true');
-    await expect(orchestrator).toHaveAccessibleDescription(ru('teamConfig.role.locked'));
+    // #1649: the row says «Всегда включена»; the why is the list's one line above, which describes the switch too.
+    await expect(orchestrator).toHaveAccessibleDescription(
+      `${ru('teamConfig.role.locked')} ${ru('teamConfig.role.lockedLead')}`,
+    );
     await expect(page.getByTestId('role-security').getByRole('switch')).toHaveCount(0);
     // The suggested budget is a hint, never a value.
     await expect(page.getByTestId('input-budget.monthly_usd')).toHaveValue('');

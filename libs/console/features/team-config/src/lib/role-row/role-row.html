@@ -20,7 +20,7 @@
     [attr.data-control]="'roles.' + teamRole() + '.enabled'"
     [locked]="isLocked()"
     [attr.aria-label]="'teamConfig.role.name.' + teamRole() | transloco"
-    [attr.aria-describedby]="reasonKey() === null ? null : reasonId()"
+    [attr.aria-describedby]="switchDescribedBy()"
     [ngModel]="settings().enabled"
     (ngModelChange)="toggled.emit($event)"
   ></button>
