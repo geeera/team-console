@@ -4,7 +4,7 @@ import { contrast } from '@console/shared/ui/testing';
 import { OWNER_ACCOUNT_ID, type AnalyticsDto, type AnalyticsItemsDto } from '@shared/contracts';
 import { seedConsoleProjects } from './support/console-project';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
-import { ru } from './support/i18n';
+import { copyIn, ru } from './support/i18n';
 import { seedSessionMember, signIn } from './support/session-owners';
 import { apiClient, seed, useApiKey, type Stack } from './support/stack';
 import { createSprint, localD1, sqlText } from './support/tracker-seed';
@@ -659,6 +659,27 @@ for (const lang of ['ru', 'de'] as const) {
         .map((button) => button.textContent?.replace(/\s+/g, ' ').trim() ?? ''),
     );
     expect(outside, 'outcomes past their cell').toEqual([]);
+    // #1649: the queue's end labels («медиана 0,0», «p90 0») overlapped each other and the axis date when the two
+    // lines ended close together: they keep apart and inside the plot.
+    const queue = page.getByRole('group', { name: copyIn(lang)('analytics.capacity.queueTitle') });
+    const clash = await queue.evaluate((svg) => {
+      const boxOf = (element: Element) => element.getBoundingClientRect();
+      const meet = (a: DOMRect, b: DOMRect) =>
+        a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      const ends = Array.from(svg.querySelectorAll('.chart-value'), boxOf);
+      const axis = Array.from(svg.querySelectorAll('.chart-axis'), boxOf);
+      const floor = Math.max(
+        ...Array.from(svg.querySelectorAll('.chart-grid'), (line) => boxOf(line).bottom),
+      );
+      return [
+        ...(ends.length === 2 && meet(ends[0] as DOMRect, ends[1] as DOMRect) ? ['the two end labels'] : []),
+        ...ends.flatMap((end, i) =>
+          axis.some((label) => meet(end, label)) ? [`end label ${i} and the axis`] : [],
+        ),
+        ...ends.flatMap((end, i) => (end.bottom > floor + 1 ? [`end label ${i} under the plot`] : [])),
+      ];
+    });
+    expect(clash, 'queue end labels').toEqual([]);
   });
 }
 
