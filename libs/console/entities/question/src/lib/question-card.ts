@@ -112,7 +112,7 @@ function isActionSection(section: Section): boolean {
       }
       @if (!item().authorTrusted) {
         <p class="question__untrusted" data-testid="untrusted">
-          <tc-chip tone="warning" dot>{{ 'questions.untrusted' | transloco }}</tc-chip>
+          <tc-chip tone="warning" icon="alert">{{ 'questions.untrusted' | transloco }}</tc-chip>
           <span>{{ 'questions.untrustedHint' | transloco }}</span>
         </p>
       }

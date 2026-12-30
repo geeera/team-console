@@ -45,7 +45,7 @@ function isIssue(item: SprintListItem): item is SprintIssue {
             <span tc-row-subtitle class="sprint-item__marks">
               <tc-sprint-ci-chip [state]="ci" [memoryKey]="ciKeyOf(item)" data-testid="ci" />
               @if (!item.authorTrusted) {
-                <tc-chip tone="warning" dot data-testid="untrusted">{{
+                <tc-chip tone="warning" icon="alert" data-testid="untrusted">{{
                   'board.untrusted' | transloco
                 }}</tc-chip>
               }
@@ -64,7 +64,7 @@ function isIssue(item: SprintListItem): item is SprintIssue {
                 }}</tc-chip>
               }
               @if (!item.authorTrusted) {
-                <tc-chip tone="warning" dot data-testid="untrusted">{{
+                <tc-chip tone="warning" icon="alert" data-testid="untrusted">{{
                   'board.untrusted' | transloco
                 }}</tc-chip>
               }

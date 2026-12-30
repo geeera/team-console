@@ -1,4 +1,5 @@
 import { booleanAttribute, ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { Icon, type IconName } from '../icon/icon';
 
 export type ChipTone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger' | 'demo';
 
@@ -8,13 +9,19 @@ export type ChipTone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger' |
  * custom properties on an ancestor instead of a size input — see `chip.css` — since they cross the component
  * boundary a tag or class selector cannot, with no `::ng-deep`.
  *
+ * `icon` puts a decorative glyph before the word instead of the dot: a warning chip says it is one by its shape too,
+ * since the warning tone is ink on the sunken fill (ADR 0017) and would otherwise read as a neutral chip (#1649).
+ *
  * `demo` (#1145 S8) is a slip of paper with a hairline: the board's demo date, the one chip that names a day rather
  * than a state, so it reads as a calendar leaf beside the state chips.
  */
 @Component({
   selector: 'tc-chip',
+  imports: [Icon],
   template: `
-    @if (dot()) {
+    @if (icon(); as icon) {
+      <tc-icon size="sm" [name]="icon" />
+    } @else if (dot()) {
       <i class="tc-chip__dot" aria-hidden="true"></i>
     }
     <ng-content />
@@ -33,4 +40,5 @@ export type ChipTone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger' |
 export class Chip {
   readonly tone = input<ChipTone>('neutral');
   readonly dot = input(false, { transform: booleanAttribute });
+  readonly icon = input<IconName | null>(null);
 }

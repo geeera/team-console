@@ -170,6 +170,22 @@ test('offline: since when, the restart steps, and it turns «готов» once t
   await expect(dialog.getByTestId('runner-help-fixed')).toBeVisible({ timeout: 20_000 });
 });
 
+// #1649: on a wide screen the entry is a sidebar row like «Добавить проект»; more than a «!» tells it apart: its
+// weight and the warning chip's glyph.
+test('offline: the sidebar entry stands apart from the rows around it', async ({ page, stack, isMobile }) => {
+  test.skip(isMobile, 'the sidebar: the phone has the top bar');
+  await runner(stack, { seen: false });
+  await page.goto('/needs-you');
+  await page.keyboard.press('Escape');
+  await expect(help(page)).toBeHidden();
+  const row = entry(page, false);
+  await expect(row).toContainText(ru('runners.help.entry.offline'));
+  await expect(row.locator('tc-chip tc-icon svg')).toBeVisible();
+  const weightOf = (locator: Locator) =>
+    locator.locator('[tc-row-title]').evaluate((title) => Number(getComputedStyle(title).fontWeight));
+  expect(await weightOf(row)).toBeGreaterThan(await weightOf(page.getByTestId('sidebar-add-project')));
+});
+
 test('a healthy runner opens nothing and shows no entry', async ({ page, stack, isMobile }) => {
   await runner(stack);
   // The help reads the runners right after the first screen; give it that read before judging.

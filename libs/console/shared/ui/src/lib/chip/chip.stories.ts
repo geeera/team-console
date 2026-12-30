@@ -63,3 +63,13 @@ const demo = `
 `;
 export const Demo: Story = { render: () => ({ template: demo }) };
 export const DemoDark: Story = { ...darkTheme, render: () => ({ template: demo }) };
+
+/** #1649: a warning chip with its icon: the tone is ink on the sunken fill, the glyph says it is a warning. */
+const warning = `
+  <div style="display: flex; flex-wrap: wrap; gap: var(--space-2)">
+    <tc-chip>{{ 'stories.chip.draft' | transloco }}</tc-chip>
+    <tc-chip tone="warning" icon="alert">{{ 'board.untrusted' | transloco }}</tc-chip>
+  </div>
+`;
+export const WarningIcon: Story = { render: () => ({ template: warning }) };
+export const WarningIconDark: Story = { ...darkTheme, render: () => ({ template: warning }) };

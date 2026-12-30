@@ -47,7 +47,7 @@
         <span aria-hidden="true">·</span>
         <span>{{ names.kind(item.kind) }}</span>
         @if (item.createdBy.kind === 'import') {
-        <tc-chip tone="warning">{{ 'board.untrusted' | transloco }}</tc-chip>
+        <tc-chip tone="warning" icon="alert">{{ 'board.untrusted' | transloco }}</tc-chip>
         }
       </p>
       @if (!isEditing()) {

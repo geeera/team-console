@@ -196,6 +196,10 @@
   color: var(--warning-text);
 }
 
+.shell__runner-title {
+  font-weight: var(--fw-semibold);
+}
+
 .shell__notices-badge {
   position: absolute;
   inset-block-start: 0;
