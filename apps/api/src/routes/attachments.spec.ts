@@ -734,7 +734,7 @@ describe('who reads a file (F1, F2)', () => {
       expect(((await listed.json()) as AttachmentListDto).attachments).toEqual([]);
     });
 
-    it('reads its project’s item files, chat files only as the chat job, never an unsent one', async () => {
+    it('reads its project’s item files, chat files only as the chat job and alone, never an unsent one', async () => {
       const w = await world();
       const dev = await claimJobOf(w.owner, w.slug, 'slot-dev');
       const headers = { [RUNNER_PROXY_HEADER]: RUNNER_PROXY_STREAM };
@@ -780,6 +780,14 @@ describe('who reads a file (F1, F2)', () => {
           })
         ).status,
       ).toBe(200);
+      // And the chat job reads no file of a task: none of its commands opens one.
+      await expectProblem(
+        await sendAsJob(chat.runner, chat.jobToken, 'GET', content(w.slug, w.onItem.id), undefined, {
+          headers,
+        }),
+        404,
+        'attachment-not-found',
+      );
     });
 
     it('gets 8 MiB per file and 64 MiB in all from a runner that does not stream, whatever it claims', async () => {

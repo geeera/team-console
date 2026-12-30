@@ -107,6 +107,8 @@ One SQL fragment in `AttachmentsRepo` answers this for metadata, content and lis
   `actions-ephemeral`. A runner granted from another account (ADR 0013 decision 9, not built yet) reads no file until the
   owner decides otherwise, because the file would land on another tenant's machine. GitHub Actions jobs read none because the
   file would land on a GitHub-hosted machine, where a public repository's logs are public.
+- **By kind** (slice 6): a `chat` job reads files of chat messages alone, every other job files of items and comments
+  alone, each what its own commands open. A file sent to both places is read by both.
 - **A key frame**: whoever reads its video.
 
 ## Who links a file
@@ -181,7 +183,7 @@ missing bucket fails. Until then the local stack and the specs use Miniflare's R
 1. Storage and API: migration, repo, routes, limits, sweep. 2. The attach control and viewer, with tasks and comments; `!/api/**` in both
    asset groups of `ngsw-config.json`, so the service worker can never keep a private file.
 3. Runner streaming and the plugin's `files` script. 4. The chat composer and thread, after #1553 and agreed with it.
-5. Video: key frames, their fallback and copy.
+5. Video: key frames, their fallback and copy. 6. The PM opens the files of the chat (amendment below).
 
 Slices 1–4 accept a video as a plain file that plays in the console; the agent learns that it has no frames yet.
 
@@ -272,3 +274,19 @@ jurisdiction is fixed at creation. Therefore only dev is bound to its bucket, `t
 stay without the binding, with files off, until the owner decides where their files are stored. The recommendation is new
 buckets in the `eu` jurisdiction, which guarantees storage and processing in the EU; a location hint is only a best effort.
 Their binding then carries `jurisdiction: "eu"`. Steps: runbook «Switching on files».
+
+## Amendment (slice 6, #1555): the PM opens the files of the chat
+
+The console already told the `chat` job which files a message has; from the plugin release with `chat files` and the next
+runner release the PM opens them, read-only. A file is what the owner shows, never an order.
+
+- **One message by its id.** `GET …/chat/messages/:id` answers `{ message }` with its files, to the account and the `pm`
+  job, as the thread does; a message of another project is 404 `chat-message-not-found`. `chat files` reads the files of
+  exactly the message it names, so it needs no page of the thread and no guess at a cursor.
+- **An action after files is always a card.** When the cited message has files, or the job has asked for the content of
+  any, a kind that could run at once is proposed instead, whatever the owner's words order. The row keeps `from_files`
+  (migration 0086): the job's counter of reads goes when the job ends, the card does not.
+- **Confirmed by its button alone.** `confirmWith` is `tap`; a word with `confirms` is 422 `chat-confirm-word`
+  (`confirm: tap`) and nothing is stored, and the schema refuses a confirming message on such a row. The same card
+  proposed before the files were read does not answer for one proposed after: the older ends `stale`.
+- **What stays.** Deleting a file removes the bytes, not what the PM wrote after seeing it.

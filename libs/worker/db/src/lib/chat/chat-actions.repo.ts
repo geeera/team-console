@@ -49,6 +49,8 @@ export interface ChatActionRecord {
   /** An executed `team.resume`: whose pause it lifted, and whether the account's work stayed stopped (0077). */
   readonly liftedPause: ChatLiftedPause | null;
   readonly liftedWhileAccountStopped: boolean;
+  /** The turn that proposed it saw attached files (0086): a tap alone confirms it. */
+  readonly fromFiles: boolean;
 }
 
 /** What a resume lifts, judged by the request and stored with its receipt as it runs. */
@@ -74,6 +76,8 @@ export interface NewChatAction {
   readonly state: 'proposed' | 'executed';
   readonly resultItemNumber: number | null;
   readonly clientKey: string;
+  /** The cited message carries files, or the job has read some (#1555): only ever with `proposed`. */
+  readonly fromFiles: boolean;
   readonly at: string;
 }
 
@@ -205,11 +209,12 @@ interface ChatActionRow {
   changed_at: string;
   lifted_pause: ChatLiftedPause | null;
   lifted_while_account_stopped: number | null;
+  from_files: number;
 }
 
 const COLUMNS = `id, account_id, project_slug, job_id, message_id, authorised_by_message_id, kind, target, binding,
   change, text, matched_word, state, confirmed_by_message_id, confirmed_by_user_id, result_item_number, client_key,
-  created_at, confirmed_at, ended_at, changed_at, lifted_pause, lifted_while_account_stopped`;
+  created_at, confirmed_at, ended_at, changed_at, lifted_pause, lifted_while_account_stopped, from_files`;
 
 function objectOf<T>(json: string): T {
   return JSON.parse(json) as T;
@@ -240,6 +245,7 @@ function toRecord(row: ChatActionRow): ChatActionRecord {
     changedAt: row.changed_at,
     liftedPause: row.lifted_pause,
     liftedWhileAccountStopped: row.lifted_while_account_stopped === 1,
+    fromFiles: row.from_files === 1,
   };
 }
 
@@ -312,8 +318,8 @@ export class ChatActionsRepo {
         .prepare(
           `INSERT INTO chat_actions (id, account_id, project_slug, job_id, message_id, authorised_by_message_id, kind,
              target, binding, change, text, matched_word, state, result_item_number, client_key, created_at, ended_at,
-             changed_at)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?16)`,
+             changed_at, from_files)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?16, ?18)`,
         )
         .bind(
           action.id,
@@ -333,6 +339,7 @@ export class ChatActionsRepo {
           action.clientKey,
           action.at,
           action.state === 'executed' ? action.at : null,
+          action.fromFiles ? 1 : 0,
         ),
       // An INSERT that fails aborts the batch, so these rows exist exactly when the action does.
       ...audits.map((audit) => auditEventStatement(this.db, audit)),

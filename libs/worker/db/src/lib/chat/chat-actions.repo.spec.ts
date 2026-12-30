@@ -142,6 +142,7 @@ async function action(t: Turn, overrides: Partial<NewChatAction> = {}): Promise<
     state: 'proposed',
     resultItemNumber: null,
     clientKey: ulid('KY'),
+    fromFiles: false,
     at,
     ...overrides,
   };
@@ -312,6 +313,27 @@ describe('chat_actions (migration 0072)', () => {
         .bind(ulid('CA'), OWNER_ACCOUNT_ID, t.slug, pm, after(1))
         .run();
       await expect(pmAuthorised).rejects.toThrow(/recent owner message/);
+    });
+
+    it('keeps the mark of attached files: only a proposal carries it, it never changes and no message confirms it', async () => {
+      const t = await turn();
+      const create = { kind: 'item.create', target: {}, binding: {}, matchedWord: 'заведи' } as const;
+      await expect(
+        insert(await action(t, { ...create, state: 'executed', resultItemNumber: 1, fromFiles: true })),
+      ).rejects.toThrow(/from files starts as a proposal/);
+      const row = await action(t, { fromFiles: true });
+      await insert(row);
+      expect((await actions.find(t.slug, row.id))?.fromFiles).toBe(true);
+      const update = (set: string) =>
+        env.DB.prepare(`UPDATE chat_actions SET ${set} WHERE id = ?1`).bind(row.id).run();
+      await expect(update('from_files = 0')).rejects.toThrow(/moves forward only/);
+      await expect(
+        update(
+          `state = 'executed', confirmed_by_message_id = authorised_by_message_id, confirmed_at = created_at,
+           ended_at = created_at`,
+        ),
+      ).rejects.toThrow(/moves forward only/);
+      expect((await actions.find(t.slug, row.id))?.state).toBe('proposed');
     });
 
     it('refuses a replace through the id or the client key', async () => {
@@ -512,6 +534,8 @@ describe('chat_actions (migration 0072)', () => {
         'created_at',
         'decision_id',
         'ended_at',
+        // 0086: never (`keeps the mark of attached files` above).
+        'from_files',
         'id',
         'job_id',
         'kind',

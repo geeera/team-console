@@ -16,7 +16,8 @@ import {
 import { ChatActionsRepo, ChatMessagesRepo } from '@worker/db';
 import { newUlid } from '@worker/core';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { cancelJobsInFlight } from '../testing/runner-kit';
+import { pngOf, uploadFile } from '../testing/attachment-kit';
+import { cancelJobsInFlight, seedClaimedJob } from '../testing/runner-kit';
 import {
   actionBody,
   actionOf,
@@ -189,6 +190,7 @@ async function backdatedProposal(
         state: 'proposed',
         resultItemNumber: null,
         clientKey: `${turn.jobId}:${id}`,
+        fromFiles: false,
         at: at(minutesAgo),
       },
       [],
@@ -450,6 +452,127 @@ describe('a Tier-A action runs at once only when the owner asked for exactly tha
     expect(response.status).toBe(422);
     expect(await slugOf(response)).toBe('chat-action-invalid');
     expect(await new ChatActionsRepo(env.DB).changedSince(project.slug, null, 100)).toEqual([]);
+  });
+});
+
+describe('an action from a turn that saw attached files (#1555)', () => {
+  /** The owner's message with a file beside its words, cited by the live `chat` job. */
+  async function turnWithFile(project: SeededProject, body: string): Promise<ChatTurn> {
+    const claimed = await seedClaimedJob(project.slug, 'chat');
+    const file = await uploadFile(project.slug, pngOf(), {});
+    return { ...claimed, messageId: await ownerMessageId(project, body, [file.id]) };
+  }
+
+  /** The job has asked for a file's content: what the content route counts before it sends a byte. */
+  async function hasRead(turn: ChatTurn): Promise<void> {
+    await env.DB.prepare('INSERT INTO attachment_job_usage (job_id, requests, bytes) VALUES (?1, 1, 64)')
+      .bind(turn.jobId)
+      .run();
+  }
+
+  type Order = readonly [string, string, (turn: ChatTurn, item: ItemDto) => Record<string, unknown>];
+  const ORDERS: readonly Order[] = [
+    ['item.create', 'Заведи задачу про экспорт в CSV', (turn) => createBody(turn)],
+    [
+      'item.edit',
+      'Измени заголовок KEY',
+      (turn, item) =>
+        actionBody(turn, {
+          kind: 'item.edit',
+          target: { item: item.number },
+          binding: { version: item.version },
+          text: { title: 'CSV' },
+        }),
+    ],
+    [
+      'item.plan',
+      'Поставь KEY в начало',
+      (turn, item) =>
+        actionBody(turn, {
+          kind: 'item.plan',
+          target: { item: item.number },
+          binding: { version: item.version },
+          change: { move: 'first' },
+        }),
+    ],
+  ];
+
+  it.each(ORDERS)('%s never runs at once, though its words alone would', async (_, words, bodyOf) => {
+    const project = await seedTrackerProject();
+    // The queue has a first place to move to.
+    await seededItem(project, 'Older');
+    const item = await seededItem(project);
+    const message = words.replace('KEY', item.key);
+    const before = await itemCount(project.slug);
+
+    const withFile = await turnWithFile(project, message);
+    const card = await written(project, withFile, bodyOf(withFile, item));
+    expect(card).toMatchObject({
+      state: 'proposed',
+      matchedWord: null,
+      confirmWith: 'tap',
+      fromFiles: true,
+    });
+
+    expect((await send('POST', confirmPath(project, card.id, 'dismiss'), {})).status).toBe(200);
+
+    // A file read for an earlier message stands behind a later one that carries none.
+    const later: ChatTurn = { ...withFile, messageId: await ownerMessageId(project, message) };
+    await hasRead(later);
+    expect(await written(project, later, bodyOf(later, item))).toMatchObject({
+      state: 'proposed',
+      confirmWith: 'tap',
+      fromFiles: true,
+    });
+    expect(await itemCount(project.slug)).toBe(before);
+    expect(await itemOf(project, item.number)).toMatchObject({ title: item.title, version: item.version });
+
+    await cancelJobsInFlight();
+    const plain = await seedChatTurn(project, message);
+    const run = await written(project, plain, bodyOf(plain, item));
+    expect(run.state).toBe('executed');
+    expect(run).not.toHaveProperty('fromFiles');
+  });
+
+  it('is confirmed by the card’s button and never by a word', async () => {
+    const project = await seedTrackerProject();
+    const turn = await turnWithFile(project, 'Что тут не так?');
+    const before = await itemCount(project.slug);
+    const card = await written(project, turn, createBody(turn));
+
+    const byWord = await sendOwnerMessage(project, 'да', card.id);
+    expect(byWord.status).toBe(422);
+    expect(await byWord.json()).toMatchObject({
+      type: expect.stringMatching(/chat-confirm-word$/),
+      confirm: 'tap',
+    });
+    expect(await stateOf(project, card.id)).toBe('proposed');
+    expect(await itemCount(project.slug)).toBe(before);
+
+    const byTap = await send('POST', confirmPath(project, card.id), {});
+    expect(byTap.status).toBe(200);
+    expect(await actionOf(byTap)).toMatchObject({ state: 'executed', fromFiles: true, confirmWith: null });
+    expect(await itemCount(project.slug)).toBe(before + 1);
+  });
+
+  it('takes a tap for a team card too', async () => {
+    const project = await seedTrackerProject();
+    const turn = await turnWithFile(project, 'Поставь команду на паузу, вот почему');
+    const body = actionBody(turn, { kind: 'team.pause', target: {}, binding: { pausedAt: null } });
+    const card = await written(project, turn, body);
+    expect(card).toMatchObject({ confirmWith: 'tap', fromFiles: true });
+    expect((await sendOwnerMessage(project, 'пауза', card.id)).status).toBe(422);
+    expect(await stateOf(project, card.id)).toBe('proposed');
+  });
+
+  it('is not answered by the same card written before the file was read', async () => {
+    const project = await seedTrackerProject();
+    const { turn, item, action } = await proposal(project);
+    await hasRead(turn);
+    const again = await written(project, turn, noteBody(turn, item.number, item.version));
+    expect(again.id).not.toBe(action.id);
+    expect(again).toMatchObject({ state: 'proposed', fromFiles: true });
+    expect(await stateOf(project, action.id)).toBe('stale');
   });
 });
 
