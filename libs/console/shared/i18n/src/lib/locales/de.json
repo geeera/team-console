@@ -66,6 +66,7 @@
     "composer": {
       "label": "Nachricht",
       "placeholder": "Nachricht an den PM von {{name}}",
+      "placeholderShort": "Nachricht an den PM",
       "send": "Senden",
       "filesNote": "Mit Dateien ist das eine gewöhnliche Nachricht an den PM: Sie bestätigt nichts und ist kein Befehl. Um eine Aktion zu bestätigen oder einen Befehl zu geben, senden Sie den Text ohne Dateien."
     },

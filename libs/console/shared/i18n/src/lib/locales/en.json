@@ -66,6 +66,7 @@
     "composer": {
       "label": "Message",
       "placeholder": "Message the {{name}} PM",
+      "placeholderShort": "Message the PM",
       "send": "Send",
       "filesNote": "With files this is an ordinary message to the PM: it confirms nothing and is not a command. To confirm an action or give a command, send the text without files."
     },

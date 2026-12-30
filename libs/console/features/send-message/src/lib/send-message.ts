@@ -24,7 +24,7 @@ import {
 import { NetworkStatus } from '@console/shared/api';
 import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { PersistedStateStore } from '@console/shared/persisted-state';
-import { Button, Chip, Icon, IconButton } from '@console/shared/ui';
+import { Button, Chip, Icon, IconButton, isPhoneSignal } from '@console/shared/ui';
 import { isolatedText, truncateText } from '@console/shared/utils';
 import {
   CHAT_BODY_MAX_CHARS,
@@ -92,8 +92,10 @@ export class SendMessage {
   private readonly files = viewChild.required(AttachField);
 
   readonly slug = input.required<string>();
-  /** The project's display name, for «Написать PM проекта {name}». */
+  /** The project's display name, for «Написать PM проекта {name}»; the phone's hint leaves it out (#1649). */
   readonly name = input.required<string>();
+  /** A name may be any length, and the phone has one line for the hint. */
+  protected readonly isPhone = isPhoneSignal();
 
   protected readonly id = `tc-send-message-${nextId++}`;
   protected readonly maxLength = CHAT_BODY_MAX_CHARS;

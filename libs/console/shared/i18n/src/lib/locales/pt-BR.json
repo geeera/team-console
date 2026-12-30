@@ -66,6 +66,7 @@
     "composer": {
       "label": "Mensagem",
       "placeholder": "Mensagem para o PM de {{name}}",
+      "placeholderShort": "Mensagem para o PM",
       "send": "Enviar",
       "filesNote": "Com arquivos, esta é uma mensagem comum para o PM: não confirma nada nem é um comando. Para confirmar uma ação ou dar um comando, envie o texto sem arquivos."
     },

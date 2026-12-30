@@ -66,6 +66,7 @@
     "composer": {
       "label": "Mensaje",
       "placeholder": "Escribir al PM de {{name}}",
+      "placeholderShort": "Escribir al PM",
       "send": "Enviar",
       "filesNote": "Con archivos es un mensaje normal para el PM: no confirma nada ni es una orden. Para confirmar una acción o dar una orden, envíe el texto sin archivos."
     },

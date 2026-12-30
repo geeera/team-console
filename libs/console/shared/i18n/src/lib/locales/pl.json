@@ -66,6 +66,7 @@
     "composer": {
       "label": "Wiadomość",
       "placeholder": "Wiadomość do PM projektu {{name}}",
+      "placeholderShort": "Wiadomość do PM",
       "send": "Wyślij",
       "filesNote": "Z plikami to zwykła wiadomość do PM: niczego nie potwierdza i nie jest poleceniem. Aby potwierdzić działanie lub wydać polecenie, wyślij tekst bez plików."
     },
