@@ -14,6 +14,7 @@ import {
 } from '../host/exec';
 import { JobRegistry } from '../proxy/job-registry';
 import { startJobSocket } from '../proxy/socket-server';
+import { mayHoldReadToken } from '../jobs/repository-reader';
 import { runCheck } from '../jobs/run-check';
 import { CHECK_ID, JOB_ID, sentinels } from '../testing/fake-console';
 import { recordingConsole } from '../testing/job-fixture';
@@ -103,6 +104,10 @@ describe('user backend', () => {
 
   afterEach(async () => {
     await rm(home, { recursive: true, force: true });
+  });
+
+  it('has a job user of its own, so the runner’s git may hold a read token (#1695)', () => {
+    expect(mayHoldReadToken(backend())).toBe(true);
   });
 
   it('runs the exact sudo/pkill/pgrep/sweep sequence around a job', async () => {

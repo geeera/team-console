@@ -116,7 +116,7 @@ describe('runJob: the push of a task job (#1371)', { timeout: 60_000 }, () => {
     github: {
       repository: async () => {
         await whileTokenLives();
-        return { fullName: 'acme/product', defaultBranch: 'main' };
+        return { fullName: 'acme/product', defaultBranch: 'main', ownerId: 70 };
       },
       revoke: async (token) => {
         order.push(`revoked ${token === TOKEN ? 'the token' : 'something else'}`);

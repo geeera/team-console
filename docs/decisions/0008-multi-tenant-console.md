@@ -335,7 +335,7 @@ does; no runner starts `task` jobs yet.
 
 ### Amendment (#1695, 2026-12-29): read tokens for a runner's git
 
-Slice 1 ships the console's half, **switched off in every environment**. No runner asks for a token yet.
+Slice 1 ships the console's half, slice 2 the runner's. **Switched off in every environment.**
 
 - **Why.** A runner connected through the console fetches a private repository with no git access set up by hand.
 - **Who may get one.** The runner that holds a job's live lease, on its own runner JWT, for any kind of job, on a runner
@@ -352,6 +352,15 @@ Slice 1 ships the console's half, **switched off in every environment**. No runn
   Outcomes: `fetched`, `failed`, `unused`, `unknown` (lost on the way, possibly used).
 - **Switching.** `ALLOW_JOB_READ_TOKENS` and the operator's stop `job-read-token`, both apart from the push's (runbook:
   deploy-and-rollback, "Job read tokens").
+- **In the runner.** One token per attempt serves GitHub's word on the repository and the fetch of the mirror, for every
+  repository the console names, public ones included. An address in `config.json` keeps the computer's own access. Only a
+  backend that declares a job user of its own (`hasOwnJobUser`) asks. The token is in the env of the fetching git alone
+  (`tokenFetchEnv`: empty HOME, no helper, no redirect, no maintenance left running), and it is revoked before anything is
+  copied for the job, at every stop and at every end.
+- **Fallback.** The computer's own access is used only when the console gave no token. After it gave one, a refused fetch,
+  another repository id or a rename ends the job.
+- **Jobs do not fetch.** The mirror brings every branch before the start, and no listed job command reaches a remote
+  (`claude/no-remote-git.spec.ts`). A job never gets a credential.
 - **Accepted.** A token whose revoke failed lives until GitHub's expiry, within the hour: read-only, one repository.
 
 ## Delivery

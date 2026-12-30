@@ -274,7 +274,6 @@ export class JobPusher {
     env: Readonly<Record<string, string>>,
   ): Promise<void> {
     return this.token.use(grant, { outcome: 'unused', sha: null }, async (note) => {
-      this.assertRunning();
       const url = await this.urlOf(grant);
       const pushEnv = tokenGitEnv(env, { url, token: grant.token });
       if (grant.expectedHead !== 'absent') {

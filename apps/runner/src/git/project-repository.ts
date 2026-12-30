@@ -185,8 +185,21 @@ export async function acceptRepository(home: string, slug: string, fullName: str
 /** Per home, not per project: every project shares the file and the owner in it. */
 const pinsLock = new KeyedLock();
 
-/** The address to fetch the project from, or a refusal before anything is fetched. */
-export async function projectRepositoryOf(input: ProjectRepositoryInput): Promise<string> {
+export interface ProjectRepository {
+  /** Where the project is fetched from. */
+  readonly url: string;
+  /** The console's repository, as accepted here; `null` when config.json names the address. */
+  readonly accepted: ClaimRepositoryDto | null;
+}
+
+const configuredAt = (url: string): ProjectRepository => ({ url, accepted: null });
+const acceptedAs = (accepted: ClaimRepositoryDto): ProjectRepository => ({
+  url: repositoryUrlOf(accepted.fullName),
+  accepted,
+});
+
+/** The repository to fetch the project from, or a refusal before anything is fetched. */
+export async function projectRepositoryOf(input: ProjectRepositoryInput): Promise<ProjectRepository> {
   return await pinsLock.run(input.home, () => resolveRepository(input));
 }
 
@@ -194,11 +207,11 @@ export async function projectRepositoryOf(input: ProjectRepositoryInput): Promis
 const ownAddressOf = (configured: Readonly<Record<string, string>>, slug: string): string | undefined =>
   Object.hasOwn(configured, slug) ? configured[slug] : undefined;
 
-async function resolveRepository(input: ProjectRepositoryInput): Promise<string> {
+async function resolveRepository(input: ProjectRepositoryInput): Promise<ProjectRepository> {
   const { home, slug, offered } = input;
   const address = ownAddressOf((await input.readConfigured()) ?? {}, slug);
   if (address !== undefined) {
-    return address;
+    return configuredAt(address);
   }
   if (offered === undefined) {
     throw new LaunchRefusal(
@@ -217,7 +230,7 @@ async function resolveRepository(input: ProjectRepositoryInput): Promise<string>
     }
     if (sameName(pin.fullName, offered.fullName)) {
       // The stored spelling: the mirror's origin is compared letter by letter.
-      return repositoryUrlOf(pin.fullName);
+      return acceptedAs(pin);
     }
   }
 
@@ -226,7 +239,7 @@ async function resolveRepository(input: ProjectRepositoryInput): Promise<string>
   const configured = (await input.readConfigured()) ?? {};
   const acceptedMeanwhile = ownAddressOf(configured, slug);
   if (acceptedMeanwhile !== undefined) {
-    return acceptedMeanwhile;
+    return configuredAt(acceptedMeanwhile);
   }
   if (confirmed !== null && !sameName(confirmed.fullName, offered.fullName)) {
     throw new LaunchRefusal(
@@ -265,5 +278,5 @@ async function resolveRepository(input: ProjectRepositoryInput): Promise<string>
   };
   await replacePrivateFile(join(home, REPOSITORY_PINS_FILE), `${JSON.stringify(next)}\n`, { replace: true });
   input.onAccepted(accepted, pin !== undefined);
-  return repositoryUrlOf(accepted.fullName);
+  return acceptedAs(accepted);
 }

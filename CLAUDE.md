@@ -80,6 +80,8 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   /runner/jobs/:id/read-token` gives the runner holding a live job a token that reads the project's one repository.
   `apps/api/src/jobs/read-token.ts` is the only caller of the `job-read` mint, `JobReadTokensRepo` the only writer of
   `job_read_tokens`. Its switch `ALLOW_JOB_READ_TOKENS` and stop `job-read-token` are apart from the push's; off everywhere.
+  In the runner `jobs/repository-reader.ts` holds the token for the mirror's fetch only (`tokenFetchEnv`) and ends it before
+  anything is copied for the job; a job never gets one, and never fetches.
 - Console-driven orchestration (#1039, ADR 0010, migration 0045): a run is a chain of short `orchestrate` step jobs,
   never one long one; the run lock is `team_state.orchestrate_run_id`, cleared by a hard-cancel Stop. A step mints
   `task` children only through `POST …/jobs/:id/children`, for `TASK_ROLES` (`dev`/`dev-light`/`dev-heavy`) only —

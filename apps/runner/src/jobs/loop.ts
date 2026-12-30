@@ -60,6 +60,8 @@ export interface LoopDeps {
   readonly reviewSigning?: JobRunDeps['reviewSigning'];
   /** The runner's push for `task` jobs (#1371); without it `/ops/push` answers 501. */
   readonly pushing?: JobRunDeps['pushing'];
+  /** Read tokens for the runner's own fetch (#1695); without it the computer's own git access is used. */
+  readonly reading?: JobRunDeps['reading'];
   /** A runner check's clock and time limit; specs only. */
   readonly checkTiming?: Pick<CheckRunDeps, 'clock' | 'armTimeout'>;
   /** What a job's launch is judged against (#1567); the runner's own when absent. */
@@ -335,6 +337,7 @@ async function claimAndRun(
           repository,
           ...(deps.reviewSigning === undefined ? {} : { reviewSigning: deps.reviewSigning }),
           ...(deps.pushing === undefined ? {} : { pushing: deps.pushing }),
+          ...(deps.reading === undefined ? {} : { reading: deps.reading }),
           ...(deps.launchControls === undefined ? {} : { launchControls: deps.launchControls }),
           ...(deps.readRepositories === undefined ? {} : { readRepositories: deps.readRepositories }),
           ...(deps.repositoryLookup === undefined ? {} : { repositoryLookup: deps.repositoryLookup }),
