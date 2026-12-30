@@ -24,6 +24,7 @@ import { createRunnerPauseRoutes } from './routes/runner-pause';
 import { createRunnerSelfRoutes } from './routes/runner-self';
 import { createAccountRoleKeyRoutes, createRunnerKeyRoutes } from './routes/runner-keys';
 import { createVerdictRoutes } from './routes/pr-verdicts';
+import { createGateEvidenceRoutes } from './routes/gate-evidence';
 import { createGateRoutes } from './routes/pr-gate';
 import { createReviewInputRoutes } from './routes/pr-review-input';
 import { createPullRequestSummaryRoutes } from './routes/pr-summary';
@@ -206,6 +207,7 @@ export function createApiApp(options: CreateApiAppOptions = {}): Hono<WorkerHono
   v1.route('/projects', createVerdictRoutes());
   // #1103 (2-C): the console's merge gate over verdict rows, and the owner's switch of which gate decides.
   v1.route('/projects', createGateRoutes(github, owners));
+  v1.route('/projects', createGateEvidenceRoutes(github, owners));
   v1.route('/projects', createPullRequestSummaryRoutes(github, owners));
   // #1567: what a review job reads of its own pull request.
   v1.route('/projects', createReviewInputRoutes(github, owners));

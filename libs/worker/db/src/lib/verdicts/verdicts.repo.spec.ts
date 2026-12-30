@@ -317,6 +317,20 @@ describe('VerdictsRepo.inForcePerRole', () => {
   });
 });
 
+describe('VerdictsRepo.newestIdOf', () => {
+  it('answers the verdict recorded last, whatever its time and role, of that pull request alone', async () => {
+    const w = await world();
+    expect(await repo.newestIdOf(w.slug, 5)).toBeNull();
+    await repo.record(verdictOf(w, { createdAt: '2026-12-02T10:00:00.000Z' }), w.tokenHash, audit);
+    const jobId = await job(w.slug, 'review', w.runnerId);
+    const last = verdictOf(w, { jobId, createdAt: '2026-12-02T09:00:00.000Z' });
+    expect(await repo.record(last, TOKENS.get(jobId) ?? '', audit)).toBe('recorded');
+    expect(await repo.newestIdOf(w.slug, 5)).toBe(last.id);
+    await pullRequest(w.slug, 6);
+    expect(await repo.newestIdOf(w.slug, 6)).toBeNull();
+  });
+});
+
 describe('VerdictsRepo.inForcePerRoleOfProject', () => {
   it('counts a verdict as current on the head and the base it was given for', async () => {
     const w = await world();
