@@ -1260,8 +1260,10 @@ read, for display and advice only, never to authorise or enforce a minimum (the 
 follow-up). The commands are pure strings in
 `runner-help-commands.ts` from contract constants, release and arch checked before they enter one; every block that
 runs `sudo tar` starts with the attestation and checksum (`macVerifyCommandsOf`), and a spec holds it. The shell reads
-only `RunnerHelpEntry` (sidebar row above «Добавить проект», the phone top bar's first action, marked
-`tcActionLate`, so its arrival moves neither the bell nor Settings; in a full bar it is in «Ещё» with a dot, #1693); the controller, dialog
+only `RunnerHelpEntry` (sidebar row above «Добавить проект», the phone top bar's first action. That
+bar has a `row` (`tc-action-bar`, #1733): its actions show together once the screen, the notices and New task's probe have
+answered, 2 s at most, and none moves until the next screen; a late one stands first where it fits, else joins «Ещё»
+with a dot, else waits for the next screen); the controller, dialog
 and `RunnerSetupFlow` (the add-runner composition, shared with Settings › Runners) are `@console/widgets/runner-help`,
 started lazily by `provideRunnerHelp()`. It opens by itself only for an owner, after a successful read, on a quiet page
 (no sheet, no draft, no install card, not `/settings/runners`, `/settings/projects/:slug` or `#add-project`), and

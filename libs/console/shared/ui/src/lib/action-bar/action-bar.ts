@@ -30,8 +30,7 @@ import { LAZY_CHUNK_FAILURE } from '../lazy-chunk/lazy-chunk-failure';
  * shortcut hint inside the button never reaches the menu. A `pinned` action never moves into the menu.
  * `tcActionAttention` is what the action has to say while it is folded (unread items, say), already translated: the
  * compact «Ещё» then shows a dot and adds it to its accessible name, so folding never hides that something waits.
- * `tcActionLate` marks one that arrives while the row may be under a finger (`foldPinned` bars, #1693): put it first, and
- * the others stay where they are. While they all fit, the bar's neighbour makes the room; else it joins them in «Ещё».
+ * `tcActionPending` says it is not known yet whether the action shows: a bar with a `row` waits for that (#1733).
  */
 @Directive({ selector: '[tcAction]' })
 export class ActionBarItem {
@@ -39,7 +38,7 @@ export class ActionBarItem {
   readonly icon = input<IconName | null>(null, { alias: 'tcActionIcon' });
   readonly pinned = input(false, { alias: 'tcActionPinned', transform: booleanAttribute });
   readonly attention = input<string | null>(null, { alias: 'tcActionAttention' });
-  readonly late = input(false, { alias: 'tcActionLate', transform: booleanAttribute });
+  readonly pending = input(false, { alias: 'tcActionPending', transform: booleanAttribute });
   readonly element: HTMLElement = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   constructor() {
@@ -79,6 +78,27 @@ export class ActionBarItem {
       ? this.element
       : this.element.querySelector<HTMLElement>('button, a');
   }
+}
+
+/** On a bar with a `row` while an action that arrived needs more room: a neighbour that can go gives it up. */
+const SHORT_OF_ROOM = 'tc-action-bar--short';
+
+/** How long a row waits for its actions: a read that never answers must not keep the others away. */
+export const ROW_WAITS_MS = 2000;
+
+interface Layout {
+  /** In «Ещё». */
+  readonly collapsed: readonly ActionBarItem[];
+  /** Nowhere, until the next row. */
+  readonly held: readonly ActionBarItem[];
+}
+
+interface ShownRow {
+  readonly row: string;
+  readonly width: number;
+  readonly isOpen: boolean;
+  readonly items: Set<ActionBarItem>;
+  readonly folded: Set<ActionBarItem>;
 }
 
 /** The bar an action joins when it sits in a template rendered into the bar from elsewhere (see `ActionBar.register`). */
@@ -142,6 +162,10 @@ export function actionsToCollapse(
  *
  * An action may also come from a template the bar renders through an outlet (`ngTemplateOutletInjector` set to
  * `bar.outletInjector`): it then joins by DI, and the row is measured in document order across both kinds.
+ *
+ * A bar whose actions come from answers takes a `row` (#1733): it shows them all at once, and from then on nothing in it
+ * moves until the next `row`. What arrives later stands first if it comes first and fits, else joins «Ещё» if there is
+ * one, else waits for the next `row`.
  *
  * ```html
  * <tc-action-bar>
@@ -217,6 +241,11 @@ export class ActionBar {
    */
   readonly foldPinned = input(false, { transform: booleanAttribute });
 
+  /** What the row belongs to (the screen's path): `null` while that is not known yet, `undefined` for an ordinary bar. */
+  readonly row = input<string | null | undefined>(undefined);
+  /** With a `row`: an answer that decides what stands in it is still under way. */
+  readonly waits = input(false, { transform: booleanAttribute });
+
   /**
    * The `ngTemplateOutletInjector` for a template rendered inside the bar from another component's view: it holds
    * `ACTION_BAR` alone and no parent, so every other token the template's nodes ask for still comes from where the
@@ -240,6 +269,10 @@ export class ActionBar {
     return said.length === 0 ? null : said.join(', ');
   });
   protected readonly isOpen = signal(false);
+  private readonly isWaiting = computed(() => this.waits() || this.items().some((item) => item.pending()));
+  private readonly isOverdue = signal(false);
+  private shown: ShownRow | null = null;
+  private closing: ReturnType<typeof setTimeout> | undefined;
   private sizes: ResizeObserver | null = null;
   /** The frame a measure the observer asked for waits on (0: none; cancelling it is a no-op). */
   private measureFrame = 0;
@@ -262,10 +295,21 @@ export class ActionBar {
     });
     // New or removed actions: watch them and measure again. A relabelled one (a loading spinner, another language)
     // changes its own size, which the observer sees.
+    effect((onCleanup) => {
+      const row = this.row();
+      this.isOverdue.set(false);
+      if (typeof row === 'string') {
+        const overdue = setTimeout(() => this.isOverdue.set(true), ROW_WAITS_MS);
+        onCleanup(() => clearTimeout(overdue));
+      }
+    });
     effect(() => {
       this.items();
       this.collapse();
       this.foldPinned();
+      this.row();
+      this.isWaiting();
+      this.isOverdue();
       untracked(() => {
         if (this.isRendered) {
           this.watch();
@@ -276,6 +320,7 @@ export class ActionBar {
     inject(DestroyRef).onDestroy(() => {
       this.sizes?.disconnect();
       cancelAnimationFrame(this.measureFrame);
+      clearTimeout(this.closing);
     });
   }
 
@@ -291,37 +336,127 @@ export class ActionBar {
     const more = this.more().nativeElement;
     items.forEach((item) => item.element.style.removeProperty('display'));
     more.style.removeProperty('display');
-    this.host.classList.remove('tc-action-bar--insists');
-    let collapsed: readonly ActionBarItem[] = [];
-    if (this.collapse()) {
-      const row = getComputedStyle(this.host);
-      const gap = parseFloat(row.columnGap) || 0;
-      const toFold = (row: readonly ActionBarItem[]): readonly ActionBarItem[] =>
-        actionsToCollapse(
-          row.map((item) => item.width()),
-          row.map((item) => item.pinned()),
-          gap,
-          more.getBoundingClientRect().width,
-          this.host.clientWidth,
-          this.foldPinned(),
-        ).flatMap((index) => row[index] ?? []);
-      collapsed = toFold(items);
-      const late = items.filter((item) => item.late());
-      if (collapsed.length > 0 && late.length > 0) {
-        collapsed = toFold(items.filter((item) => !item.late()));
-        if (collapsed.length > 0) {
-          collapsed = [...late, ...collapsed];
-        } else {
-          this.host.classList.add('tc-action-bar--insists');
-        }
-      }
-    }
-    collapsed.forEach((item) => item.element.style.setProperty('display', 'none'));
-    if (collapsed.length === 0) {
+    this.host.classList.remove(SHORT_OF_ROOM);
+    const layout = this.isHeldBack() ? { collapsed: [], held: items } : this.layoutOf(items);
+    [...layout.collapsed, ...layout.held].forEach((item) =>
+      item.element.style.setProperty('display', 'none'),
+    );
+    if (layout.collapsed.length === 0) {
       more.style.setProperty('display', 'none');
     }
-    this.collapsed.set(collapsed);
-    this.collapsedCount.set(collapsed.length);
+    this.collapsed.set(layout.collapsed);
+    this.collapsedCount.set(layout.collapsed.length);
+  }
+
+  /** Nothing shows until the screen is known and what the row waits for has answered; a row once shown stays. */
+  private isHeldBack(): boolean {
+    const row = this.row();
+    if (row === undefined || (this.shown !== null && !this.shown.isOpen && this.shown.row === row)) {
+      return false;
+    }
+    if (row === null || (this.isWaiting() && !this.isOverdue())) {
+      this.shown = null;
+      return true;
+    }
+    return false;
+  }
+
+  private layoutOf(items: readonly ActionBarItem[]): Layout {
+    if (!this.collapse()) {
+      return { collapsed: [], held: [] };
+    }
+    // An action that renders nothing yet has no width: it takes no room and is no row of «Ещё».
+    const present = items.filter((item) => item.width() > 0);
+    const width = this.host.clientWidth;
+    const row = this.row();
+    if (row === undefined || row === null) {
+      return { collapsed: this.toFold(present), held: [] };
+    }
+    const { shown } = this;
+    if (shown === null || shown.row !== row || shown.isOpen) {
+      const collapsed = this.toFold(present);
+      this.show({ row, width, isOpen: true, items: new Set(present), folded: new Set(collapsed) });
+      return { collapsed, held: [] };
+    }
+    const known = present.filter((item) => shown.items.has(item));
+    const hasFolded = known.some((item) => shown.folded.has(item));
+    const standing = known.filter((item) => !shown.folded.has(item));
+    if (shown.width !== width || !this.hasRoomFor(standing, hasFolded)) {
+      // Another width, or longer words: what stands there is laid out again, and a late action is late all the same.
+      this.host.classList.remove(SHORT_OF_ROOM);
+      this.shown = { ...shown, width, items: new Set(known), folded: new Set(this.toFold(known)) };
+    }
+    return this.withLate(present, this.shown ?? shown);
+  }
+
+  private show(shown: ShownRow): void {
+    if (this.shown?.row !== shown.row) {
+      // A screen's own actions join the row in the turn that shows it, some after the first measure; then it stands.
+      clearTimeout(this.closing);
+      this.closing = setTimeout(() => {
+        if (this.shown !== null) {
+          this.shown = { ...this.shown, isOpen: false };
+        }
+      });
+    }
+    this.shown = shown;
+  }
+
+  /** The row that stands, with what has arrived since. */
+  private withLate(present: readonly ActionBarItem[], shown: ShownRow): Layout {
+    const collapsed = present.filter((item) => shown.folded.has(item));
+    let standing = present.filter((item) => shown.items.has(item) && !shown.folded.has(item));
+    const held: ActionBarItem[] = [];
+    // From the right, where the row ends: each may only stand before what is there already.
+    for (const item of present.filter((other) => !shown.items.has(other)).reverse()) {
+      if (collapsed.length > 0) {
+        shown.folded.add(item);
+        collapsed.push(item);
+      } else if (
+        inDocumentOrder([item, ...standing])[0] === item &&
+        this.hasRoomFor([item, ...standing], false)
+      ) {
+        standing = [item, ...standing];
+      } else {
+        held.push(item);
+        continue;
+      }
+      shown.items.add(item);
+    }
+    return { collapsed: inDocumentOrder(collapsed), held };
+  }
+
+  /** Whether the actions fit one row, if need be with the room a neighbour gives up for `SHORT_OF_ROOM`. */
+  private hasRoomFor(items: readonly ActionBarItem[], hasMore: boolean): boolean {
+    const boxes = [
+      ...items.map((item) => item.width()),
+      ...(hasMore ? [this.more().nativeElement.getBoundingClientRect().width] : []),
+    ];
+    const needed = boxes.reduce((sum, width) => sum + width, 0) + this.gap() * Math.max(boxes.length - 1, 0);
+    if (needed <= this.host.clientWidth + 0.5) {
+      return true;
+    }
+    this.host.classList.add(SHORT_OF_ROOM);
+    if (needed <= this.host.clientWidth + 0.5) {
+      return true;
+    }
+    this.host.classList.remove(SHORT_OF_ROOM);
+    return false;
+  }
+
+  private toFold(items: readonly ActionBarItem[]): readonly ActionBarItem[] {
+    return actionsToCollapse(
+      items.map((item) => item.width()),
+      items.map((item) => item.pinned()),
+      this.gap(),
+      this.more().nativeElement.getBoundingClientRect().width,
+      this.host.clientWidth,
+      this.foldPinned(),
+    ).flatMap((index) => items[index] ?? []);
+  }
+
+  private gap(): number {
+    return parseFloat(getComputedStyle(this.host).columnGap) || 0;
   }
 
   /**

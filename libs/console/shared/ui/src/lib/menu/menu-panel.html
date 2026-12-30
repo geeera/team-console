@@ -29,8 +29,8 @@
       [attr.data-key]="itemKey(g, i)"
       [attr.role]="spec.radio ? 'menuitemradio' : 'menuitem'"
       [attr.aria-checked]="spec.radio ? (item.checked ? 'true' : 'false') : null"
-      [attr.aria-disabled]="item.off !== undefined ? 'true' : null"
-      [attr.aria-describedby]="item.hint || item.off ? hintId(g, i) : null"
+      [attr.aria-disabled]="offOf(item) !== undefined ? 'true' : null"
+      [attr.aria-describedby]="item.hint || offOf(item) ? hintId(g, i) : null"
       [attr.data-item]="item.id"
       (click)="pick(item)"
     >
@@ -42,12 +42,12 @@
         }
       </span>
       <span class="tc-menu__label" dir="auto">{{ item.label }}</span>
-      @if (item.off || item.hint) {
+      @if (offOf(item) || item.hint) {
       <span
         class="tc-menu__hint"
-        [class.tc-menu__hint--warning]="item.hintTone === 'warning' && !item.off"
+        [class.tc-menu__hint--warning]="item.hintTone === 'warning' && !offOf(item)"
         [id]="hintId(g, i)"
-        >{{ item.off ?? item.hint }}</span
+        >{{ offOf(item) ?? item.hint }}</span
       >
       }
     </button>

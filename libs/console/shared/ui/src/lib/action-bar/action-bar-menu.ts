@@ -17,8 +17,9 @@ export interface FoldedAction {
 export function blockedOf(
   target: HTMLElement | null,
 ): { readonly kind: 'unavailable' | 'busy'; readonly reason: string | null } | null {
-  if (target === null) {
-    return null;
+  // Gone since the bar was read (#1733): a press would go nowhere.
+  if (target?.isConnected !== true) {
+    return { kind: 'unavailable', reason: null };
   }
   if (target.getAttribute('aria-busy') === 'true') {
     return { kind: 'busy', reason: null };
@@ -52,18 +53,20 @@ export async function openFoldedActions(
   // Read here, in the menu's own chunk, so the bar in the shell's first download carries no translate callback.
   const transloco = injector.get(TranslocoService);
   const translate = (key: string): string => transloco.translate<string>(key);
+  const offOf = (action: FoldedAction): string | undefined => {
+    const blocked = blockedOf(action.pressTarget());
+    return blocked === null
+      ? undefined
+      : (blocked.reason ?? translate(blocked.kind === 'busy' ? 'ui.actionBusy' : 'ui.actionUnavailable'));
+  };
   const items = actions.map((action, index): MenuItem => {
     const icon = action.icon();
-    const blocked = blockedOf(action.pressTarget());
-    const off =
-      blocked === null
-        ? undefined
-        : (blocked.reason ?? translate(blocked.kind === 'busy' ? 'ui.actionBusy' : 'ui.actionUnavailable'));
+    const off = offOf(action);
     return {
       id: String(index),
       label: action.label(),
       ...(icon === null ? {} : { icon }),
-      ...(off === undefined ? {} : { off }),
+      ...(off === undefined ? { offNow: () => offOf(action) } : { off }),
     };
   });
   const picked = await injector

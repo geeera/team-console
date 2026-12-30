@@ -13,7 +13,14 @@ import { provideConsoleI18n } from '@console/shared/i18n';
 import { Button } from '../button/button';
 import { Menu, type MenuSpec } from '../menu/menu';
 import { blockedOf } from './action-bar-menu';
-import { ACTION_BAR, ActionBar, ActionBarItem, actionsToCollapse, inDocumentOrder } from './action-bar';
+import {
+  ACTION_BAR,
+  ActionBar,
+  ActionBarItem,
+  actionsToCollapse,
+  inDocumentOrder,
+  ROW_WAITS_MS,
+} from './action-bar';
 
 describe('actionsToCollapse', () => {
   it('keeps every action when the row fits', () => {
@@ -54,7 +61,10 @@ describe('blockedOf', () => {
     reason.textContent = '  Nothing   to share ';
     document.body.append(reason);
     const button = document.createElement('button');
-    expect(blockedOf(null)).toBeNull();
+    // Not on the page any more: a press would go nowhere (#1733).
+    expect(blockedOf(button)).toEqual({ kind: 'unavailable', reason: null });
+    document.body.append(button);
+    expect(blockedOf(null)).toEqual({ kind: 'unavailable', reason: null });
     expect(blockedOf(button)).toBeNull();
     button.setAttribute('aria-busy', 'true');
     expect(blockedOf(button)).toEqual({ kind: 'busy', reason: null });
@@ -64,15 +74,18 @@ describe('blockedOf', () => {
     button.setAttribute('aria-describedby', 'why-off missing');
     expect(blockedOf(button)).toEqual({ kind: 'unavailable', reason: 'Nothing to share' });
     reason.remove();
+    button.remove();
   });
 });
 
 @Component({
   imports: [ActionBar, ActionBarItem, Button],
   template: `
-    <tc-action-bar [collapse]="collapse()" [foldPinned]="foldPinned()">
+    <tc-action-bar [collapse]="collapse()" [foldPinned]="foldPinned()" [row]="row()" [waits]="waits()">
       @if (hasLate()) {
-        <button tc-button type="button" data-testid="late" tcAction="Late" tcActionLate>Late</button>
+        <button tc-button type="button" data-testid="late" tcAction="Late" (click)="pressed.set('late')">
+          Late
+        </button>
       }
       <button
         tc-button
@@ -106,6 +119,17 @@ describe('blockedOf', () => {
       >
         Create
       </button>
+      @if (hasLast()) {
+        <button
+          tc-button
+          type="button"
+          data-testid="last"
+          tcAction="Last"
+          [tcActionPending]="isLastPending()"
+        >
+          Last
+        </button>
+      }
     </tc-action-bar>
     <p id="share-why">Nothing to share yet</p>
   `,
@@ -113,6 +137,10 @@ describe('blockedOf', () => {
 class Host {
   readonly collapse = signal(true);
   readonly hasLate = signal(false);
+  readonly hasLast = signal(false);
+  readonly isLastPending = signal(false);
+  readonly row = signal<string | null | undefined>(undefined);
+  readonly waits = signal(false);
   readonly foldPinned = signal(false);
   readonly pressed = signal<string | null>(null);
   readonly shareOff = signal(false);
@@ -122,11 +150,15 @@ class Host {
 const WIDTH = 100;
 const MORE_WIDTH = 60;
 
-async function render(available: number, { hasLate = false } = {}) {
+async function render(
+  available: number,
+  { hasLate = false, row }: { readonly hasLate?: boolean; readonly row?: string | null } = {},
+) {
   TestBed.configureTestingModule({ imports: [Host], providers: [provideConsoleI18n()] });
   await TestBed.inject(ApplicationInitStatus).donePromise;
   const fixture = TestBed.createComponent(Host);
   fixture.componentInstance.hasLate.set(hasLate);
+  fixture.componentInstance.row.set(row);
   const root = fixture.nativeElement as HTMLElement;
   fixture.detectChanges();
   const bar = root.querySelector('tc-action-bar') as HTMLElement;
@@ -164,37 +196,160 @@ describe('ActionBar', () => {
     expect(bar.dataset['collapsed']).toBe('2');
   });
 
-  describe('with an action that comes late (#1693)', () => {
+  describe('with a row, whose actions come from answers (#1733)', () => {
+    beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+    afterEach(() => vi.useRealTimers());
+
+    const ids = ['late', 'export', 'share', 'create', 'last'];
     const inRow = (root: HTMLElement) =>
-      ['late', 'export', 'share', 'create'].filter((id) => {
+      ids.filter((id) => {
         const action = root.querySelector(`[data-testid="${id}"]`);
         return action !== null && shown(action);
       });
 
-    it('shows it beside the others when all fit, and asks the neighbour for nothing', async () => {
-      const { root, bar, more } = await render(450, { hasLate: true });
-      expect(inRow(root)).toEqual(['late', 'export', 'share', 'create']);
+    /** The bar after a change: jsdom lays nothing out, so each button gets its width before the row is measured. */
+    const setup = async (available: number, before: (host: Host) => void = () => undefined) => {
+      const view = await render(available, { row: null });
+      const host = view.fixture.componentInstance;
+      const bar = view.fixture.debugElement.query((node) => node.name === 'tc-action-bar').componentInstance;
+      const change = (act: () => void): void => {
+        act();
+        view.fixture.detectChanges();
+        view.bar.querySelectorAll<HTMLElement>('button').forEach((button) => {
+          const width = button.dataset['testid'] === 'action-bar-more' ? MORE_WIDTH : WIDTH;
+          button.getBoundingClientRect = () => ({ width }) as DOMRect;
+        });
+        bar.measure();
+        view.fixture.detectChanges();
+      };
+      change(() => before(host));
+      return { ...view, host, change };
+    };
+    const settle = () => vi.advanceTimersByTime(1);
+
+    it('shows nothing until the screen is known and what it waits for has answered, then all at once', async () => {
+      const { root, more, host, change } = await setup(400, (host) => host.waits.set(true));
+      expect(inRow(root)).toEqual([]);
+      change(() => host.row.set('/a'));
+      expect(inRow(root)).toEqual([]);
       expect(shown(more)).toBe(false);
-      expect(bar.classList).not.toContain('tc-action-bar--insists');
+      change(() => host.waits.set(false));
+      expect(inRow(root)).toEqual(['export', 'share', 'create']);
     });
 
-    it('asks the neighbour for the room rather than fold the others, which fitted without it', async () => {
-      const { root, bar, more } = await render(330, { hasLate: true });
-      expect(inRow(root)).toEqual(['late', 'export', 'share', 'create']);
-      expect(shown(more)).toBe(false);
-      expect(bar.classList).toContain('tc-action-bar--insists');
+    it('waits for an action that does not know yet whether it shows', async () => {
+      const { root, host, change } = await setup(500, (host) => {
+        host.hasLast.set(true);
+        host.isLastPending.set(true);
+        host.row.set('/a');
+      });
+      expect(inRow(root)).toEqual([]);
+      change(() => host.isLastPending.set(false));
+      expect(inRow(root)).toEqual(['export', 'share', 'create', 'last']);
     });
 
-    it('joins the others in «Ещё» and changes nothing else in the row', async () => {
-      const without = await render(280);
-      const before = inRow(without.root);
+    it('waits no longer than its limit for an answer that never comes', async () => {
+      const { root, host, change } = await setup(400, (host) => {
+        host.waits.set(true);
+        host.row.set('/a');
+      });
+      vi.advanceTimersByTime(ROW_WAITS_MS - 1);
+      change(() => undefined);
+      expect(inRow(root)).toEqual([]);
+      vi.advanceTimersByTime(1);
+      change(() => undefined);
+      expect(inRow(root)).toEqual(['export', 'share', 'create']);
+      // Once shown it stays, whatever starts to wait after it.
+      settle();
+      change(() => host.waits.set(false));
+      change(() => host.waits.set(true));
+      expect(inRow(root)).toEqual(['export', 'share', 'create']);
+    });
+
+    it('lets a late first action in while it fits, and holds it back where it would push the others', async () => {
+      const wide = await setup(400, (host) => host.row.set('/a'));
+      settle();
+      wide.change(() => wide.host.hasLate.set(true));
+      expect(inRow(wide.root)).toEqual(['late', 'export', 'share', 'create']);
       TestBed.resetTestingModule();
-      const { root, bar, more } = await render(280, { hasLate: true });
-      expect(inRow(root)).toEqual(before);
-      expect(shown(more)).toBe(true);
-      expect(bar.dataset['collapsed']).toBe('2');
-      expect(bar.classList).not.toContain('tc-action-bar--insists');
+
+      const narrow = await setup(330, (host) => host.row.set('/a'));
+      settle();
+      narrow.change(() => narrow.host.hasLate.set(true));
+      expect(inRow(narrow.root)).toEqual(['export', 'share', 'create']);
+      expect(shown(narrow.more)).toBe(false);
+      // The next screen lays its row out with it.
+      narrow.change(() => narrow.host.row.set('/b'));
+      expect(inRow(narrow.root)).toEqual(['share', 'create']);
+      expect(shown(narrow.more)).toBe(true);
     });
+
+    it('takes the room a neighbour gives up for a late action', async () => {
+      const { root, bar, host, change } = await setup(330, (host) => host.row.set('/a'));
+      settle();
+      Object.defineProperty(bar, 'clientWidth', {
+        configurable: true,
+        get: () => (bar.classList.contains('tc-action-bar--short') ? 400 : 330),
+      });
+      change(() => host.hasLate.set(true));
+      expect(inRow(root)).toEqual(['late', 'export', 'share', 'create']);
+      expect(bar.classList).toContain('tc-action-bar--short');
+      // It stays so when the row is measured again.
+      change(() => undefined);
+      expect(inRow(root)).toEqual(['late', 'export', 'share', 'create']);
+    });
+
+    it('puts a late action into the «Ещё» that is there, and takes it out again, moving nothing', async () => {
+      const { root, bar, more, host, change } = await setup(280, (host) => host.row.set('/a'));
+      expect(inRow(root)).toEqual(['share', 'create']);
+      settle();
+      change(() => host.hasLate.set(true));
+      expect(inRow(root)).toEqual(['share', 'create']);
+      expect(bar.dataset['collapsed']).toBe('2');
+      change(() => host.hasLate.set(false));
+      expect(inRow(root)).toEqual(['share', 'create']);
+      expect(shown(more)).toBe(true);
+    });
+
+    it('holds back a late action that would stand behind the others', async () => {
+      const { root, host, change } = await setup(500, (host) => host.row.set('/a'));
+      settle();
+      change(() => host.hasLast.set(true));
+      expect(inRow(root)).toEqual(['export', 'share', 'create']);
+    });
+
+    it('keeps a late action late when the width changes as it arrives', async () => {
+      const { root, bar, more, host, change } = await setup(400, (host) => host.row.set('/a'));
+      settle();
+      Object.defineProperty(bar, 'clientWidth', { configurable: true, value: 330 });
+      change(() => host.hasLate.set(true));
+      expect(inRow(root)).toEqual(['export', 'share', 'create']);
+      expect(shown(more)).toBe(false);
+    });
+
+    it('lays the row out afresh when its width changes', async () => {
+      const { root, bar, change } = await setup(400, (host) => host.row.set('/a'));
+      settle();
+      Object.defineProperty(bar, 'clientWidth', { configurable: true, value: 250 });
+      change(() => undefined);
+      expect(inRow(root)).toEqual(['create']);
+    });
+  });
+
+  it('turns a folded action that has gone since the menu opened off when it is picked (#1733)', async () => {
+    const { fixture, more } = await render(250, { hasLate: true });
+    let spec: MenuSpec | null = null;
+    vi.spyOn(TestBed.inject(Menu), 'open').mockImplementation(async (_opener, given) => {
+      spec = given;
+      return null;
+    });
+    more.click();
+    await fixture.whenStable();
+    const item = (spec as MenuSpec | null)?.groups[0]?.items[0];
+    expect([item?.label, item?.off, item?.offNow?.()]).toEqual(['Late', undefined, undefined]);
+    fixture.componentInstance.hasLate.set(false);
+    fixture.detectChanges();
+    expect(item?.offNow?.()).toBe('Сейчас недоступно');
   });
 
   it('lists the hidden actions by their names and presses the one picked', async () => {

@@ -19,6 +19,8 @@ export interface MenuItem {
   /** `warning`: the hint is a caution ("Already 9 tasks…"), not a block. */
   readonly hintTone?: 'warning';
   readonly off?: string;
+  /** Asked when the item is picked: a reason that has come up since the menu opened. The item then turns `off`. */
+  readonly offNow?: () => string | undefined;
   /** The current value of a picker (`menuitemradio`), or "it's here now". */
   readonly checked?: boolean;
   readonly icon?: IconName;
@@ -81,6 +83,8 @@ export class MenuPanel {
   protected readonly id = `tc-menu-${nextMenuId++}`;
   /** The reason of the off item just picked, read out politely. */
   protected readonly announced = signal('');
+  /** Items that turned off since the menu opened, by id: their reasons (#1733). */
+  private readonly turnedOff = signal<ReadonlyMap<string, string>>(new Map());
   /** The item that holds the list's one tab stop; `null` until the first focus lands. */
   protected readonly activeKey = signal<string | null>(null);
 
@@ -107,11 +111,17 @@ export class MenuPanel {
     return `${this.id}-h${String(group)}-${String(item)}`;
   }
 
+  protected offOf(item: MenuItem): string | undefined {
+    return item.off ?? this.turnedOff().get(item.id);
+  }
+
   protected pick(item: MenuItem): void {
-    if (item.off !== undefined) {
+    const off = this.offOf(item) ?? item.offNow?.();
+    if (off !== undefined) {
+      this.turnedOff.update((before) => new Map(before).set(item.id, off));
       // Re-announce even when the same item is picked twice.
       this.announced.set('');
-      queueMicrotask(() => this.announced.set(item.off ?? ''));
+      queueMicrotask(() => this.announced.set(off));
       return;
     }
     this.data.close(item.id);

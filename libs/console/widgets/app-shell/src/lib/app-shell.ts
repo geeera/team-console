@@ -197,10 +197,10 @@ export class AppShell {
     const problem = this.runnerHelp.problem();
     return problem === null ? null : `runners.help.entry.${RUNNER_HELP_KEYS[problem]}`;
   });
-  /** The phone's entry waits for the bell's answer: a bell that came after it would move it from under a tap (#1693). */
-  protected readonly barRunnerHelpLabel = computed(() => {
-    const hasFailed = (this.notices()?.store.failure() ?? null) !== null;
-    return this.showsNotices() || hasFailed ? this.runnerHelpLabel() : null;
+  /** The phone's bar shows its actions once it is known whether the bell is among them (#1733). */
+  protected readonly haveNoticesAnswered = computed(() => {
+    const status = this.notices()?.store.status() ?? 'idle';
+    return status !== 'idle' && status !== 'loading';
   });
   /** The current screen's own action in the phone's top bar (#114: Commands in a project space). */
   protected readonly screenAction = inject(TopBarActions).template;
@@ -212,13 +212,17 @@ export class AppShell {
   private openingProjects = false;
   private openingStop = false;
 
-  private readonly url = toSignal(
+  /** `null` until the first navigation has ended: a project's waits for the projects. */
+  private readonly arrivedUrl = toSignal<string | null, string | null>(
     this.router.events.pipe(
       filter((event): event is NavigationEnd => event instanceof NavigationEnd),
       map((event) => event.urlAfterRedirects),
     ),
-    { initialValue: this.router.url },
+    { initialValue: this.router.navigated ? this.router.url : null },
   );
+  private readonly url = computed(() => this.arrivedUrl() ?? this.router.url);
+  /** What the phone's bar belongs to: the screen, whatever its filters and tabs put into the address. */
+  protected readonly barRow = computed(() => this.arrivedUrl()?.split(/[?#]/, 1)[0] ?? null);
 
   private readonly isTablet = isTabletSignal();
   protected readonly hasSidebar = computed(() => !this.isTablet());

@@ -27,6 +27,15 @@ export class QuickTaskAccess {
     return target !== null && this.verdicts().get(target) === 'allowed';
   }
 
+  /** Whether `canCreate` may still turn true: the projects or the probe have not answered. */
+  isChecking(slug: string | null): boolean {
+    if (!['ready', 'error'].includes(this.projects.status())) {
+      return true;
+    }
+    const target = this.targetOf(slug);
+    return target !== null && (this.verdicts().get(target) ?? 'checking') === 'checking';
+  }
+
   /** Starts the probe for the entry's project; cheap to call again. */
   check(slug: string | null): void {
     const target = this.targetOf(slug);

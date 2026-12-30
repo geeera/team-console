@@ -75,6 +75,8 @@ export class NewTaskButton {
   readonly compact = input(false, { transform: booleanAttribute });
 
   protected readonly isShown = computed(() => this.access.canCreate(this.slug()));
+  /** For the bar it stands in (`tcActionPending`): it may still appear. */
+  readonly isPending = computed(() => this.access.isChecking(this.slug()));
   protected readonly hasDraft = computed(() => this.drafts.quickTaskDraft() !== undefined);
   protected readonly label = computed(() => (this.hasDraft() ? 'quickTask.newDraft' : 'quickTask.new'));
 
