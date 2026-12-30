@@ -362,7 +362,8 @@ until it is listed). Reads stay the role's.
 A runner names the kinds its release runs nowhere but in a `kind-not-run` refusal. The console keeps each refusal
 (`runner_refused_kinds`) until that runner starts again (`GET /runner/self`) or is revoked.
 
-- The refusal is a setup refusal: with no sign that the job ran, it neither adds to the failure streak nor resets it.
+- With no sign that the job ran, the refusal is no outcome: it neither adds to the failure streak nor resets it, and it
+  spends nothing of the hourly budget of setup refusals (#1612), so a runner restarted often cannot bring the pause back.
 - A kind is held back while a runner that may take the project's jobs refused it and no connected one is left that did
   not. Start, Continue and Run now answer 409 `kind-not-run`, a scheduled slot is skipped with that outcome, and a
   design revision is saved without its job. A project with no refusal starts as before, so the first start on such a

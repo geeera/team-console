@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test';
 import { isJobListDto, isScheduleDto, type JobKind } from '@shared/contracts';
 import { createLogger } from '@worker/core';
+import { RUNNER_EXCLUSION_BUDGET } from '@worker/db';
 import { wakeAfter } from '@worker/orchestration';
 import { claim, finish, orchestrationOf, runnerOf, startRun, stepsOf } from '../testing/orchestration-kit';
 import { cancelJobsInFlight, revokeRunner, sendAsRunner, type TestRunner } from '../testing/runner-kit';
@@ -129,6 +130,18 @@ describe('a run on a computer that runs the chat only', () => {
     await sweepRun(slug);
     expect(await stepsOf(slug)).toHaveLength(2);
     expect((await claim(runner)).job.kind).toBe('orchestrate');
+  });
+
+  it('never pauses the team, however often the runner restarts within the hour', async () => {
+    const { slug } = await seedTrackerProject();
+    const runner = await runnerOf(slug);
+    for (let turn = 0; turn < RUNNER_EXCLUSION_BUDGET + 3; turn += 1) {
+      expect((await runNow(slug, 'slot-dev')).status).toBe(201);
+      await refuse(runner, (await claim(runner)).job.id);
+      await restart(runner);
+    }
+    // No outcome was ever recorded, so the project has no state row at all.
+    expect(await streakOf(slug)).toBeNull();
   });
 
   it('goes to another connected runner, and is held back again when that one is gone', async () => {

@@ -146,7 +146,7 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   by `goalLinksOf`; an epic is the `epic` flag or any item with children. No read follows links more than one step.
 - Refused kinds (#1734, migration 0085, `RunnerRefusedKindsRepo` the only writer of `runner_refused_kinds`): a runner
   says which kinds it does not run only by a `kind-not-run` finish; the row lasts until its next `GET /runner/self` or
-  its revoke. Such a finish is a setup refusal (no streak, no reset). `blockedOf` names the kinds no connected runner may
+  its revoke. Such a finish never reaches `recordOutcome` (no streak, no reset, no budget). `blockedOf` names the kinds no connected runner may
   run: a new route or sweep that starts a job asks it first (409 `kind-not-run`, `dispatch-problems.ts`), the claim skips
   a kind this runner refused, and `stepTailOf` (never `steps.map(stepOutcomeOf)`) reads a run's newest steps.
 - Scheduled start (#1037, ADR 0010 amendment, migration 0057, `SchedulesRepo` the only reader and writer of
