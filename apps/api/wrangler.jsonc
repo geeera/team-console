@@ -52,19 +52,21 @@
         "OWNER_GITHUB_LOGIN": "",
         "VAPID_PUBLIC_KEY": "",
         "VAPID_SUBJECT": "https://github.com/geeera/team-console",
-        "RUNNER_RELEASE_VERSION": "0.3.1",
+        "RUNNER_RELEASE_VERSION": "0.4.0",
         "RUNNER_MINIMUM_VERSION": "0.2.0",
         // #634 PR 5 (S1): the release's SHA256SUMS text, set with RUNNER_RELEASE_VERSION; deploy.yml checks it against
         // the attested file before deploying. Empty with an empty version: no install one-liner is offered.
-        "RUNNER_RELEASE_SHA256SUMS": "27f7f236a0d8478c379ffc551f7da178aaa7d34e7c5b20590ff18938bd5f7171  team-console-runner-0.3.1-darwin-arm64.tar.gz\n53cd4b9371cf5ed935e132dd7eab1ea35310194e6e2629bf5c72aee460c52976  team-console-runner-0.3.1-darwin-x64.tar.gz\n4582964590d55525991c4a9e23f48fd6ffb53358f14354e108df2180c8c6506b  team-console-runner-0.3.1-linux-arm64.tar.gz\n9ad9d2712297ff24375aacdbf9ed28028704019437158731a56b588a61c77928  team-console-runner-0.3.1-linux-x64.tar.gz\n",
+        "RUNNER_RELEASE_SHA256SUMS": "f509fcd706eadc04d8fe524315064a6fd63e19a1e0d1a03661e9a903ed017993  team-console-runner-0.4.0-darwin-arm64.tar.gz\n66d8e29a86cd9e576e9eb167e9796e6c60ae73cf492941d4268ffc74bc1a6432  team-console-runner-0.4.0-darwin-x64.tar.gz\nf0c2c3cb03ad6c8bce01e3a1e07382b411799056f1e2227a5df531bda581f9ba  team-console-runner-0.4.0-linux-arm64.tar.gz\n57253a34014e632837d9918460931f3586c365afb1ce139442e32c26325d4d27  team-console-runner-0.4.0-linux-x64.tar.gz\n",
         // #634 PR 7 (R-LNX): the runner image digest (sha256:…) of RUNNER_RELEASE_VERSION; deploy.yml verifies its attestation.
         // Empty: the console offers no Linux command.
-        "RUNNER_RELEASE_IMAGE_DIGEST": "sha256:b946c3887b12a849ba1595cc438314798e420aabac3d6dcddf7b1aedde165eb1",
+        "RUNNER_RELEASE_IMAGE_DIGEST": "sha256:4b687ef18caca446edc384d38fe49a3b66855d5df33799f5fac2131f37474de8",
         // #759 kill switch of the Actions setup's write path: on for dev (owner decision 1 on #759), off on stage and
         // production until the write route passes its security review.
         "ALLOW_ACTIONS_SETUP_WRITE": "true",
         // #1371: push tokens for `task` jobs; "false" in every environment until a reviewed change turns one on.
         "ALLOW_JOB_PUSH_TOKENS": "false",
+        // #1695: read tokens for a runner's own fetch; "false" in every environment until a reviewed change turns one on.
+        "ALLOW_JOB_READ_TOKENS": "false",
         // #1559: whether owners see the "Stop everything" button and the server takes a new stop (a resume always works);
         // "false" until a reviewed change turns it on.
         "ACCOUNT_STOP_OFFERED": "false",
@@ -113,6 +115,8 @@
         "ALLOW_ACTIONS_SETUP_WRITE": "false",
         // #1371: push tokens for `task` jobs; "false" in every environment until a reviewed change turns one on.
         "ALLOW_JOB_PUSH_TOKENS": "false",
+        // #1695: read tokens for a runner's own fetch; "false" in every environment until a reviewed change turns one on.
+        "ALLOW_JOB_READ_TOKENS": "false",
         // #1559: whether owners see the "Stop everything" button and the server takes a new stop (a resume always works);
         // "false" until a reviewed change turns it on.
         "ACCOUNT_STOP_OFFERED": "false",
@@ -155,6 +159,8 @@
         "ALLOW_ACTIONS_SETUP_WRITE": "false",
         // #1371: push tokens for `task` jobs; "false" in every environment until a reviewed change turns one on.
         "ALLOW_JOB_PUSH_TOKENS": "false",
+        // #1695: read tokens for a runner's own fetch; "false" in every environment until a reviewed change turns one on.
+        "ALLOW_JOB_READ_TOKENS": "false",
         // #1559: whether owners see the "Stop everything" button and the server takes a new stop (a resume always works);
         // "false" until a reviewed change turns it on.
         "ACCOUNT_STOP_OFFERED": "false",

@@ -1,6 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { computed, effect, inject, Injectable, signal } from '@angular/core';
-import { IDLE_POLL_MS, LIVE_POLL_MS, pollWhileVisible } from '@console/shared/utils';
+import { IDLE_POLL_MS, LIVE_POLL_MS, startVisiblePoll, type VisiblePoll } from '@console/shared/utils';
 import {
   CHAT_ACTIONS_PAGE_MAX,
   CHAT_PAGE_DEFAULT,
@@ -101,6 +101,8 @@ export class ChatStore {
   private staleWoken: string | null = null;
   /** The first page on its way: a status that answers before it waits, so the tail is never read twice. */
   private firstLoad: Promise<void> = Promise.resolve();
+  /** The status poll of the thread on screen; asked again when a turn goes live between two reads. */
+  private poll: VisiblePoll | null = null;
 
   readonly slug = signal<string | null>(null);
   readonly status = signal<ChatThreadStatus>('idle');
@@ -192,13 +194,20 @@ export class ChatStore {
   watch(slug: string): () => void {
     this.reset(slug);
     this.firstLoad = this.loadFirst(this.ticket);
-    const stop = pollWhileVisible(
+    const poll = startVisiblePoll(
       this.document,
       async () => this.refreshStatus(),
-      () => (this.isLive() || this.isSending() ? CHAT_LIVE_POLL_MS : CHAT_IDLE_POLL_MS),
+      (visibility) => {
+        if (visibility === 'hidden') {
+          return null;
+        }
+        return this.isLive() || this.isSending() ? CHAT_LIVE_POLL_MS : CHAT_IDLE_POLL_MS;
+      },
+      { runAtStart: true },
     );
+    this.poll = poll;
     return () => {
-      stop();
+      poll.stop();
       // A read still on its way must not land in the next project's view.
       this.ticket += 1;
     };
@@ -329,6 +338,7 @@ export class ChatStore {
       return result.value.action === undefined ? next : withChatActions(next, [result.value.action]);
     });
     this.wake.set(result.value.status);
+    this.poll?.reschedule();
     if (this.status() !== 'ready') {
       this.status.set('ready');
     }
@@ -425,6 +435,7 @@ export class ChatStore {
         this.wake.set(read.value);
         this.wakeFailure.set(null);
         this.wakeFailureFrom.set(null);
+        this.poll?.reschedule();
       } else {
         this.wakeFailure.set(read.failure);
         this.wakeFailureFrom.set('wake');

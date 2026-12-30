@@ -48,8 +48,8 @@ test('a deep link whose screen did not load keeps its path, query and fragment, 
   const failed = main.getByText(ru('shell.screenFailed'));
 
   await expect(failed).toBeVisible({ timeout: 20_000 });
-  expect(cutOff, 'the first load and exactly one automatic reload').toHaveLength(2);
-  expect(await reloadMarkOf(page), 'the reload mark is spent').toBe(deepLink);
+  expect(cutOff, 'the first load and exactly two automatic reloads').toHaveLength(3);
+  expect(await reloadMarkOf(page), 'the reload mark is spent').toBe('2');
   await expect(page).toHaveURL((url) => `${url.pathname}${url.search}${url.hash}` === deepLink);
   await expectAccessible(page, 'the screen error state at a deep link');
 
@@ -79,7 +79,7 @@ test('a screen opened in the app that did not load shows its address, and Back r
 
   const failed = page.locator('#tc-main').getByText(ru('shell.screenFailed'));
   await expect(failed).toBeVisible({ timeout: 20_000 });
-  expect(cutOff, 'the in-app load and exactly one automatic reload').toHaveLength(2);
+  expect(cutOff, 'the in-app load and exactly two automatic reloads').toHaveLength(3);
   await expect(page).toHaveURL(
     (url) => `${url.pathname}${url.search}${url.hash}` === '/p/team-console/board',
   );

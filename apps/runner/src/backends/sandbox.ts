@@ -1,4 +1,4 @@
-import { chmod, mkdir } from 'node:fs/promises';
+import { chmod, mkdir, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { isUlid } from '@shared/contracts';
 import { ensurePrivateDir, pathExists } from '../config/private-files';
@@ -7,6 +7,16 @@ import { BackendError, type JobContext, type Sandbox } from './backend';
 /** `jobs/<jobId>/{home,tmp,clone,sock}` (ADR 0008 decision 2), one fresh root per job for every backend. */
 
 export const jobsRootOf = (home: string): string => join(home, 'jobs');
+
+/** The folders jobs left behind, without those of the job ids in `keep`. */
+export async function leftoverRootsOf(
+  home: string,
+  keep: ReadonlySet<string> | undefined,
+): Promise<string[]> {
+  const jobsRoot = jobsRootOf(home);
+  const entries = (await pathExists(jobsRoot)) ? await readdir(jobsRoot) : [];
+  return entries.filter((entry) => keep?.has(entry) !== true).map((entry) => join(jobsRoot, entry));
+}
 
 /** The job's console socket, `sock/tc.sock`: the plugin's scripts reach it through `TC_RUNNER_SOCKET`. */
 export const JOB_SOCKET_FILE = 'tc.sock';

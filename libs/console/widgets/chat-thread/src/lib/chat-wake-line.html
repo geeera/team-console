@@ -87,8 +87,9 @@
 } @case ('launch-refused') {
 <div class="wake__line wake__line--paused m-swap" data-testid="chat-launch-refused">
   <ng-container [ngTemplateOutlet]="refused" />
+  @if (canManage()) {
   <span>{{ 'chat.refusal.after' | transloco }}</span>
-  @if (canStartWork()) {
+  } @if (canStartWork()) {
   <button tc-button size="sm" type="button" data-testid="chat-refusal-retry" (click)="retry.emit()">
     {{ 'chat.refusal.retry' | transloco }}
   </button>
@@ -106,7 +107,7 @@
 <ng-template #refused>
   @if (refusal(); as refusal) {
   <span data-testid="chat-refusal"
-    >{{ 'chat.refusal.' + refusal.copy | transloco: { code: refusal.code } }}</span
+    >{{ 'chat.refusal.' + (canManage() ? refusal.copy : 'member') | transloco: { code: refusal.code } }}</span
   >
   @if (canManage()) { @if (refusal.copy === 'repository') { @if (repo(); as repo) {
   <tc-accept-repository class="wake__commands" [slug]="slug()" [repo]="repo" [platform]="refusal.platform" />
@@ -121,6 +122,8 @@
     [copiedLabel]="'runners.enrol.copied' | transloco"
     [failedNote]="'runners.enrol.copyFailed' | transloco"
   />
+  } @else if (refusal.copy === 'address') {
+  <a class="wake__link" [routerLink]="setupRoute()">{{ 'settings.setup.openSetup' | transloco }}</a>
   } @else {
   <a class="wake__link" [routerLink]="runnersUrl">{{ 'jobs.none.open' | transloco }}</a>
   } } }

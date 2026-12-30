@@ -102,7 +102,7 @@
     "noAnswer": "Der PM hat nicht geantwortet. Ihre Nachricht ist gespeichert — versuchen Sie es erneut.",
     "consoleBlocked": "Der PM konnte nicht antworten: Seine Anfragen landeten auf einer Anmeldeseite statt in der Konsole. Geben Sie /api/v1/runner/* im Schutz vor der Konsole (z. B. Cloudflare Access) ohne Anmeldung frei und versuchen Sie es erneut. Ihre Nachricht ist gespeichert.",
     "refusal": {
-      "address": "Der Runner hat den Auftrag nicht gestartet: Er weiß nicht, wo der Code des Projekts liegt. Aktualisieren Sie den Runner; die neue Version erhält die Adresse von selbst.",
+      "address": "Der Runner hat den Auftrag nicht gestartet: Er weiß nicht, wo der Code des Projekts liegt. Öffnen Sie das Projekt-Setup und klicken Sie auf „Erneut prüfen“. Falls das nicht hilft, aktualisieren Sie den Runner.",
       "repository": "Der Runner hat den Auftrag nicht gestartet: Sein Computer hat dieses Repository für das Projekt nicht akzeptiert. Falls Sie das nicht erwartet haben, prüfen Sie, wer das Projekt geändert hat. Falls es stimmt, führen Sie den Befehl auf dem Computer des Runners aus und antworten Sie mit yes.",
       "access": "Der Runner hat den Auftrag nicht gestartet: Sein Computer kann das Repository des Projekts nicht lesen. Das Repository ist privat, umbenannt oder gelöscht. Prüfen Sie die Adresse im Projekt und geben Sie dem Benutzer des Runners Lesezugriff.",
       "project": "Der Runner hat den Auftrag nicht gestartet: Dieses Projekt ist auf seinem Computer nicht erlaubt. Erlauben Sie das Projekt in den Einstellungen des Runners auf diesem Computer.",
@@ -111,6 +111,7 @@
       "pluginMissing": "Der Runner hat den Auftrag nicht gestartet: Im Hauptzweig des Projekts fehlt das Team-Plugin. Verbinden Sie das Team in diesem Repository und nehmen Sie seinen PR an.",
       "pluginOld": "Der Runner hat den Auftrag nicht gestartet: Das Team-Plugin des Projekts ist veraltet. Führen Sie den Befehl im Projektordner aus und übernehmen Sie die Änderung in den Hauptzweig.",
       "other": "Der Runner hat den Auftrag wegen seiner Einstellungen nicht gestartet, Code „{{code}}“. Ein neuer Versuch ohne Korrektur hilft nicht: Prüfen Sie den Runner auf der Seite „Runner“.",
+      "member": "Der Runner hat den Auftrag wegen seiner Einrichtung nicht gestartet. Der Eigentümer des Projekts kann das beheben.",
       "pluginCopyAria": "Befehl zum Aktualisieren des Plugins kopieren",
       "after": "Ihre Nachricht ist gespeichert.",
       "retry": "Behoben, erneut versuchen"

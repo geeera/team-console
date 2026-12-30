@@ -115,10 +115,13 @@ async function world(): Promise<World> {
   await env.DB.prepare(
     `UPDATE jobs SET state = 'running', runner_id = ?2, lease_until = ?3, token_hash = ?4, claimed_at = ?5 WHERE id = ?1`,
   )
-    .bind(job.id, runnerId, LEASE, `ab${counter.toString(16)}`.padEnd(64, '0'), T0)
+    .bind(job.id, runnerId, LEASE, `ab${counter.toString(16).padStart(62, '0')}`, T0)
     .run();
   return { slug, runnerId, jobId: job.id, run, repoId, item: 1 };
 }
+
+const archive = (w: World) =>
+  env.DB.prepare(`UPDATE projects SET archived_at = ?2 WHERE slug = ?1`).bind(w.slug, NOW).run();
 
 function requestOf(w: World, overrides: Partial<JobPushRequest> = {}): JobPushRequest {
   return {
@@ -298,6 +301,14 @@ describe('request', () => {
     expect((await repo.request(requestOf(w))).kind).toBe('pending');
   });
 
+  it('admits nothing for an archived project', async () => {
+    const w = await world();
+    await archive(w);
+    expect(await repo.factsOf({ id: w.jobId, projectSlug: w.slug, itemNumber: 1 })).toBeNull();
+    expect(await repo.request(requestOf(w))).toEqual({ kind: 'not-admitted' });
+    expect(await count(`SELECT COUNT(*) AS n FROM job_push_tokens WHERE job_id = ?1`, w.jobId)).toBe(0);
+  });
+
   it('refuses another runner, even of the same account', async () => {
     const w = await world();
     const other = await world();
@@ -398,6 +409,22 @@ describe('markIssued', () => {
       await repo.withhold(request.tokenId, 'job-ended', NOW, audit('job.push-token-withheld', w.jobId)),
     ).toBe(true);
     expect(await repo.findToken(request.tokenId)).toMatchObject({ status: 'withheld', failure: 'job-ended' });
+  });
+
+  it('refuses when the project was archived while GitHub minted, and writes no audit row', async () => {
+    const w = await world();
+    const request = requestOf(w);
+    await repo.request(request);
+    await archive(w);
+    expect(
+      await repo.markIssued(request.tokenId, plus(NOW, 3600), NOW, audit('job.push-token-minted', w.jobId)),
+    ).toBe(false);
+    expect(
+      await count(
+        `SELECT COUNT(*) AS n FROM audit_events WHERE kind = 'job.push-token-minted' AND target = ?1`,
+        w.jobId,
+      ),
+    ).toBe(0);
   });
 
   it('refuses once the mint deadline passed, so a second request could not have overlapped it unseen', async () => {

@@ -12,7 +12,7 @@ import { DeploymentStore } from '@console/entities/app-info';
 import { AccessSession } from '@console/shared/api';
 import { TranslocoPipe } from '@console/shared/i18n';
 import { PersistedStateStore } from '@console/shared/persisted-state';
-import { DeviceReader } from '@console/shared/platform';
+import { DeviceReader, RouteChunkRecovery } from '@console/shared/platform';
 import { OpenSheets, StateBlock } from '@console/shared/ui';
 import { AppShell, syncDocumentTitle } from '@console/widgets/app-shell';
 import { appNameOf } from '@shared/contracts';
@@ -39,7 +39,7 @@ import { UpdatedNote } from './updated-note';
     } @else {
       <tc-app-shell />
     }
-    @defer (on idle) {
+    @defer (when isFirstScreenSettled()) {
       <tc-update-banner />
       <tc-updated-note />
     }
@@ -64,6 +64,7 @@ export class App {
   protected readonly reader = inject(DeviceReader);
   protected readonly handover = inject(ReaderChanges);
   protected readonly routeAnnouncement: Signal<string>;
+  protected readonly isFirstScreenSettled = inject(RouteChunkRecovery).isFirstScreenSettled;
 
   constructor() {
     const deployment = inject(DeploymentStore);

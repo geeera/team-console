@@ -102,7 +102,7 @@
     "noAnswer": "O PM não respondeu. A mensagem foi salva — tente novamente.",
     "consoleBlocked": "O PM não conseguiu responder: suas solicitações chegaram a uma página de login em vez do console. Libere /api/v1/runner/* sem login na proteção do console (por exemplo, Cloudflare Access) e tente novamente. A mensagem foi salva.",
     "refusal": {
-      "address": "O runner não iniciou a tarefa: ele não sabe onde está o código do projeto. Atualize o runner; a nova versão recebe o endereço sozinha.",
+      "address": "O runner não iniciou a tarefa: ele não sabe onde está o código do projeto. Abra o setup do projeto e clique em “Verificar novamente”. Se não ajudar, atualize o runner.",
       "repository": "O runner não iniciou a tarefa: o computador dele não aceitou este repositório para o projeto. Se você não esperava isso, verifique quem alterou o projeto. Se estiver certo, execute o comando no computador do runner e responda yes.",
       "access": "O runner não iniciou a tarefa: o computador dele não consegue ler o repositório do projeto. O repositório é privado, foi renomeado ou excluído. Verifique o endereço no projeto e dê acesso de leitura ao usuário do runner.",
       "project": "O runner não iniciou a tarefa: este projeto não é permitido no computador dele. Permita o projeto nas configurações do runner nesse computador.",
@@ -111,6 +111,7 @@
       "pluginMissing": "O runner não iniciou a tarefa: a branch principal do projeto não tem o plugin da equipe. Conecte a equipe neste repositório e aceite o PR dela.",
       "pluginOld": "O runner não iniciou a tarefa: o plugin da equipe no projeto está desatualizado. Execute o comando na pasta do projeto e faça o merge da mudança na branch principal.",
       "other": "O runner não iniciou a tarefa por causa das configurações, código “{{code}}”. Tentar de novo sem corrigir não vai ajudar: verifique o runner na página “Runners”.",
+      "member": "O runner não iniciou a tarefa por causa da configuração. O proprietário do projeto pode corrigir isso.",
       "pluginCopyAria": "Copiar o comando que atualiza o plugin",
       "after": "Sua mensagem está salva.",
       "retry": "Corrigido, tentar de novo"

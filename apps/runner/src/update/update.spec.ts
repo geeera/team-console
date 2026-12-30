@@ -613,6 +613,21 @@ describe('update: installing a release (C11 row 1)', () => {
       expect(await installedBundle()).toBe(`bundle ${TARGET}\n`);
     });
 
+    it('installs nothing beside a running job, says one waits, and installs it on the next idle call (#1554)', async () => {
+      const update = autoUpdater({
+        policy: 'auto',
+        check: { currentVersion: INSTALLED, release: release(TARGET) },
+        apply: depsOf({}),
+        now: at(0),
+        log: (line) => log.push(line),
+      });
+      const before = await installedBundle();
+      expect(await update(false)).toBe(true);
+      expect(await installedBundle()).toBe(before);
+      expect(await update(true)).toBe(true);
+      expect(await installedBundle()).toBe(`bundle ${TARGET}\n`);
+    });
+
     it('treats an installed version that is not SemVer as stable and refuses a pre-release (#666)', () => {
       expect(isChannelMismatch('dev-build', '0.3.0-rc.1')).toBe(true);
       expect(isChannelMismatch('dev-build', 'not-semver')).toBe(true);

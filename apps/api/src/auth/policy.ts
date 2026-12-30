@@ -40,6 +40,8 @@ export type PolicyActor =
       readonly projectSlug: string;
       readonly jobId: string;
       readonly items: readonly number[];
+      /** The job row's kind, when the identity carries one: some kinds do less than their role (#1567). */
+      readonly jobKind?: string;
     };
 
 /** The parts of an item the table judges, before and after a change. */
@@ -82,6 +84,7 @@ export type TransitionRefusal = {
     | 'role-cannot-edit'
     | 'item-not-held'
     | 'verdict-flag'
+    | 'not-merged'
     | 'member-proposes-only';
 };
 
@@ -217,9 +220,26 @@ export function transitionRefusal(
   if (ownerOnly !== null) {
     return ownerOnly;
   }
-  return actor.kind === 'member'
-    ? memberRefusal(transition)
-    : roleRefusal(actor.role, holdsItem(actor, itemNumber), transition);
+  if (actor.kind === 'member') {
+    return memberRefusal(transition);
+  }
+  return (
+    (actor.jobKind === 'orchestrate' ? stepRefusal(transition) : null) ??
+    roleRefusal(actor.role, holdsItem(actor, itemNumber), transition)
+  );
+}
+
+/** A run's step changes the status and the labels of an open item (#1567), less than its `orchestrator` role may. */
+function stepRefusal({
+  before,
+  after,
+  changesText,
+  changesPlanning,
+}: ItemTransition): TransitionRefusal | null {
+  const reopens = (before?.closed ?? false) && !after.closed;
+  return changesText || changesPlanning || reopens
+    ? { type: 'transition-role', reason: 'role-cannot-edit' }
+    : null;
 }
 
 export type CommentKindRefusal = { readonly type: 'comment-kind'; readonly reason: CommentKind };
@@ -230,8 +250,31 @@ export type CommentKindRefusal = { readonly type: 'comment-kind'; readonly reaso
  */
 export function commentKindRefusal(actor: PolicyActor, kind: CommentKind): CommentKindRefusal | null {
   const isAllowed =
-    actor.kind === 'job' ? kind !== 'decision' || actor.role !== 'dev-light' : kind === 'comment';
+    actor.kind === 'job'
+      ? kind !== 'decision' || !(actor.role === 'dev-light' || isKindWithoutDecisions(actor.jobKind))
+      : kind === 'comment';
   return isAllowed ? null : { type: 'comment-kind', reason: kind };
+}
+
+/** A console run's step and its developer's task record no team decision, whatever their role may write (#1567). */
+const KINDS_WITHOUT_DECISIONS: ReadonlySet<string> = new Set(['orchestrate', 'task']);
+
+function isKindWithoutDecisions(jobKind: string | undefined): boolean {
+  return jobKind !== undefined && KINDS_WITHOUT_DECISIONS.has(jobKind);
+}
+
+/**
+ * Whether the change finishes or closes an item in an `orchestrate` job (#1567): such a step may do that only for work
+ * that is merged, which the caller reads from the console's own records.
+ */
+export function needsMergedPullRequest(actor: PolicyActor, transition: ItemTransition): boolean {
+  if (actor.kind !== 'job' || actor.jobKind !== 'orchestrate') {
+    return false;
+  }
+  const { before, after } = transition;
+  return (
+    (after.status === 'done' && before?.status !== 'done') || (after.closed && !(before?.closed ?? false))
+  );
 }
 
 /**
@@ -251,8 +294,15 @@ export function policyActorOf(
     if (identity.source !== 'token' && !isLocalBypass(env)) {
       return null;
     }
-    const { role, projectSlug, jobId, items } = identity;
-    return { kind: 'job', role, projectSlug, jobId, items };
+    const { role, projectSlug, jobId, items, jobKind } = identity;
+    return {
+      kind: 'job',
+      role,
+      projectSlug,
+      jobId,
+      items,
+      ...(jobKind === undefined ? {} : { jobKind }),
+    };
   }
   switch (roleIn(identity, env, accountId)) {
     case 'owner':

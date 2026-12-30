@@ -371,6 +371,20 @@ describe('GET …/prs/:number/gate for a project on GitHub Issues (#1556)', () =
     expect(long).toMatchObject({ passed: false, missing_codes: ['refused-reviews-unread'] });
   });
 
+  it('names failing and pending checks as one clean line each (#1567)', async () => {
+    const project = await githubProject();
+    const body = await gateOf(
+      project,
+      passingWorld(project.repoId, {
+        checkRuns: [
+          { name: 'lint\n  and\u200b more', status: 'completed', conclusion: 'failure' },
+          { name: 'e2e\n desktop', status: 'queued', conclusion: null },
+        ],
+      }),
+    );
+    expect(body.ci).toEqual({ state: 'fail', failing: ['lint and more'], pending: ['e2e desktop'] });
+  });
+
   it('never passes on CI it could not read whole, and blocks drafts and conflicts (S1.5)', async () => {
     const project = await githubProject();
     const noChecks = await gateOf(project, passingWorld(project.repoId, { checkRuns: [] }));

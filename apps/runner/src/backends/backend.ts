@@ -66,8 +66,11 @@ export interface RunningJob extends RunningProcess {
 
 export interface IsolationBackend {
   readonly kind: RunnerIsolation;
-  /** Refuses when the host is not ready: a leftover job process, wrong permissions, no runtime. */
-  preflight(): Promise<void>;
+  /**
+   * Refuses when the host is not ready: a leftover job process, wrong permissions, no runtime. Wipes the folders earlier
+   * jobs left, except those of `keep` (job ids): they belong to another slot (ADR 0014).
+   */
+  preflight(keep?: ReadonlySet<string>): Promise<void>;
   /** The job's folder, still closed to the job: the runner puts there what the job may read but not change. */
   prepare(job: JobContext): Promise<Sandbox>;
   /** Hands the folder over to the job and makes its HOME and TMPDIR; nothing runs as the job before. */

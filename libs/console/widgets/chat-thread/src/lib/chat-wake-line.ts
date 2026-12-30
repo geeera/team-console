@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { chatFailureKeyOf, type ChatFailure } from '@console/entities/chat';
+import { projectSetupRouteOf } from '@console/entities/project';
 import { AcceptRepository } from '@console/entities/runner';
 import { TranslocoPipe } from '@console/shared/i18n';
 import { Button, CopyCode, Icon, LiveDot } from '@console/shared/ui';
@@ -197,6 +198,7 @@ export class ChatWakeLine {
   private readonly now = signal(Date.now());
 
   protected readonly runnersUrl = CHAT_RUNNERS_URL;
+  protected readonly setupRoute = computed(() => projectSetupRouteOf(this.slug()));
   protected readonly pluginUpdateCommand = PLUGIN_UPDATE_COMMAND;
   protected readonly failureStreak = TEAM_FAILURE_STREAK_PAUSE;
   protected readonly view = computed(() =>

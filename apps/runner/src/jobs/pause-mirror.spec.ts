@@ -30,7 +30,7 @@ describe('the pause mirrored to the console', () => {
       home: fixture.home,
       config: runnerConfigFor(fixture.repo),
       client,
-      backend: preflightOnly,
+      slots: [preflightOnly],
       sourceEnv: {},
       log: (line) => logs.push(line),
       now: () => new Date(),

@@ -53,6 +53,7 @@ function gitHubOf(
   repo: string,
   world: GitHubWorld,
 ): { readonly github: ApiGitHub; readonly stub: StubGitHub } {
+  const base = world.base ?? 'dev';
   const stub = stubGitHub(async (call: GitHubCall) => {
     const path = call.url.pathname;
     if (path === `/repos/${repo}`) {
@@ -74,7 +75,7 @@ function gitHubOf(
           sha: world.headSha ?? VERDICT_HEAD,
           repo: { id: 1, full_name: world.headRepository ?? repo },
         },
-        base: { ref: world.base ?? 'dev' },
+        base: { ref: base },
         user: { login: 'team-console-team' },
         labels: [],
         mergeable: true,
@@ -83,7 +84,7 @@ function gitHubOf(
         html_url: `https://github.com/${repo}/pull/${String(VERDICT_PR)}`,
       });
     }
-    if (path === `/repos/${repo}/compare/dev...${VERDICT_HEAD}` && world.mergeBase !== null) {
+    if (path === `/repos/${repo}/compare/${base}...${VERDICT_HEAD}` && world.mergeBase !== null) {
       return json(200, { merge_base_commit: { sha: world.mergeBase ?? MERGE_BASE }, commits: [] });
     }
     if (path.endsWith('/files')) {
@@ -101,7 +102,7 @@ function gitHubOf(
     if (
       path.includes('/contents/') &&
       world.projectYml !== undefined &&
-      call.url.searchParams.get('ref') === 'dev'
+      call.url.searchParams.get('ref') === base
     ) {
       return json(200, {
         type: 'file',
@@ -221,6 +222,19 @@ describe('GET …/prs/:number/review-input', () => {
       'sensitive path: apps/api/src/auth/session.ts',
       expect.stringContaining('linked to no item'),
     ]);
+  });
+
+  it('reads the merge base and the security paths of the base branch the review is for', async () => {
+    const world = await seedReviewWorld({ role: 'security', baseRef: 'stage' });
+    const { response } = await read(world, {
+      base: 'stage',
+      projectYml: 'security_paths:\n  - docs/**\n',
+      files: ['docs/plan.md'],
+    });
+    expect(response.status).toBe(200);
+    const input = (await response.json()) as ReviewInputDto;
+    expect(input).toMatchObject({ base: 'stage', merge_base: MERGE_BASE });
+    expect(input.security_reasons).toContainEqual(expect.stringContaining('docs/plan.md'));
   });
 
   it('names the linked items, and the base branch’s own security paths', async () => {
@@ -350,6 +364,18 @@ describe('GET …/prs/:number/review-input', () => {
     const { response } = await read(world, { ...gitHub, title: 'Unseen', body: 'Unseen' });
     const text = await response.clone().text();
     expect({ status: response.status, slug: await slugOf(response) }).toEqual({ status, slug });
+    expect(text).not.toContain('Unseen');
+  });
+
+  it('answers 404 when the console holds no such pull request, though GitHub does', async () => {
+    const world = await seedReviewWorld();
+    await env.DB.prepare(`DELETE FROM pull_requests WHERE project_slug = ?1`).bind(world.project.slug).run();
+    const { response } = await read(world, { title: 'Unseen', body: 'Unseen' });
+    const text = await response.clone().text();
+    expect({ status: response.status, slug: await slugOf(response) }).toEqual({
+      status: 404,
+      slug: 'pull-request-not-found',
+    });
     expect(text).not.toContain('Unseen');
   });
 

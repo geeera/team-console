@@ -93,6 +93,13 @@ export interface ApiEnv extends WorkerBaseEnv {
    */
   readonly ALLOW_JOB_PUSH_TOKENS?: string;
   /**
+   * Non-secret var, the switch of read tokens for a runner's git (#1695, ADR 0008 "Amendment (#1695)"): only the exact
+   * value `true` lets `POST /runner/jobs/:id/read-token` mint a `job-read` token (Contents read on one repository).
+   * `false` in every environment until a reviewed change turns one on. Set by `wrangler.jsonc` alone, never by `--var`
+   * or a secret. The operator's stop `job-read-token` in D1 switches it off without a deploy.
+   */
+  readonly ALLOW_JOB_READ_TOKENS?: string;
+  /**
    * Non-secret var (#1559): only the exact value `true` makes the console show its owners the "Stop everything" button
    * and take a new stop (409 `account-stop-off` otherwise). The resume does not look at it, so a stopped account can
    * always be resumed. `false` in every environment until a reviewed change turns one on.

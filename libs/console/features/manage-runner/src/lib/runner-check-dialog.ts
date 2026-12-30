@@ -13,7 +13,7 @@ import {
 import { NetworkStatus } from '@console/shared/api';
 import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { Banner, Button, DIALOG_DATA, DialogRef, Icon, SheetFooter } from '@console/shared/ui';
-import type { RunnerDto, RunnerLastCheckDto } from '@shared/contracts';
+import { knownRunnerPlatformOf, type RunnerDto, type RunnerLastCheckDto } from '@shared/contracts';
 
 export interface RunnerCheckData {
   readonly accountId: string;
@@ -81,7 +81,7 @@ export interface RunnerCheckData {
           <p>{{ 'runners.acceptRepository.body' | transloco }}</p>
           @for (project of projects(); track project.slug) {
             <h3 class="runner-check-dialog__project">{{ project.displayName }} · {{ project.repo }}</h3>
-            <tc-accept-repository [slug]="project.slug" [repo]="project.repo" [platform]="platform" />
+            <tc-accept-repository [slug]="project.slug" [repo]="project.repo" [platform]="knownPlatform" />
           }
         </details>
       }
@@ -120,6 +120,11 @@ export class RunnerCheckDialog {
   protected readonly network = inject(NetworkStatus);
 
   protected readonly platform = runnerPlatformOf(this.data.runner);
+  /** `null` shows the command of both systems: a guess could give one that does not exist on that computer. */
+  protected readonly knownPlatform = knownRunnerPlatformOf(
+    this.data.runner.isolation,
+    this.data.runner.host.os,
+  );
   private readonly registry = inject(ProjectsStore);
   /** The projects this runner serves: the smoke check reads no repository, so a refused one is accepted from here. */
   protected readonly projects = computed(() =>

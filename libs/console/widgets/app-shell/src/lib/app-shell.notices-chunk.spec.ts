@@ -38,6 +38,8 @@ describe('AppShell when the notice chunk cannot load (#793 slice 5)', () => {
     await TestBed.inject(ApplicationInitStatus).donePromise;
     const fixture = TestBed.createComponent(AppShell);
     await fixture.whenStable();
+    expect(handleError).not.toHaveBeenCalled();
+    await TestBed.inject(Router).navigateByUrl('/needs-you');
 
     await vi.waitFor(() => expect(handleError).toHaveBeenCalledTimes(1));
     const root = fixture.nativeElement as HTMLElement;

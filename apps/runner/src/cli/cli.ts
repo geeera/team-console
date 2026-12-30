@@ -589,7 +589,7 @@ async function runJobs(mode: 'once' | 'loop', deps: CliDeps): Promise<number> {
       home,
       config,
       client,
-      backend: backendOf(config, home, deps),
+      slots: [backendOf(config, home, deps)],
       reviewSigning: {
         keyring: new RoleKeyring(await openRoleKeyStore(home), client),
         audience: config.audience,

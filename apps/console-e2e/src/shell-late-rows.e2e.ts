@@ -28,6 +28,11 @@ async function settled(page: Page): Promise<void> {
   ).toBeVisible();
 }
 
+/** The stop row has come in: on a first visit nothing keeps its place, and it may do so before the pointer is on a row. */
+async function stopRowShown(page: Page): Promise<void> {
+  await expect(page.getByTestId('sidebar-stop')).toBeVisible();
+}
+
 async function topsOf(page: Page): Promise<readonly number[]> {
   const tops: number[] = [];
   for (const href of ['/needs-you', '/decisions', '/overview', '/analytics', '/settings']) {
@@ -47,11 +52,14 @@ for (const late of ['needs-you', 'notices', 'accounts'] as const) {
     if (late === 'accounts') {
       // The stop row keeps its place only where the device has seen it: the first visit teaches it.
       await page.goto('/overview');
-      await expect(page.getByTestId('sidebar-stop')).toBeVisible();
+      await stopRowShown(page);
     }
     const release = await holdRead(page, late);
     await page.goto('/overview');
     await settled(page);
+    if (late !== 'accounts') {
+      await stopRowShown(page);
+    }
     const before = await topsOf(page);
 
     await link(page, '/decisions').hover();
@@ -68,12 +76,38 @@ for (const late of ['needs-you', 'notices', 'accounts'] as const) {
   });
 }
 
+test('on a first visit the stop row waits for the press to end: no place was kept for it', async ({
+  page,
+}) => {
+  const release = await holdRead(page, 'accounts');
+  await page.goto('/overview');
+  await settled(page);
+  await expect(page.getByTestId('sidebar-limits')).toBeVisible();
+  const before = await topsOf(page);
+
+  await link(page, '/decisions').hover();
+  await page.mouse.down();
+  const remembered = page.waitForFunction(() =>
+    Object.values(localStorage).some((stored) => String(stored).includes('"showsStop":true')),
+  );
+  release();
+  // The device remembers the row after the shell was offered it, so the row had its chance to come in.
+  await remembered;
+  expect(await topsOf(page)).toEqual(before);
+  await page.mouse.up();
+  await expect(page).toHaveURL(/\/decisions$/);
+
+  await page.mouse.move(700, 400);
+  await stopRowShown(page);
+});
+
 test('someone who owns no account loses no press either, and sees no gap once the pointer is gone', async ({
   page,
 }) => {
   const release = await holdRead(page, 'notices', 403);
   await page.goto('/overview');
   await settled(page);
+  await stopRowShown(page);
   const before = await topsOf(page);
   await link(page, '/decisions').hover();
   await page.mouse.down();
