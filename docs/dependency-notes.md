@@ -34,6 +34,16 @@ points it at the root `vite`.
 **Condition to remove it:** drop the entry once the repo is on an `@angular/build` release whose own
 `vite` pin is `>= 8.3.7`.
 
+## `ws` under `miniflare` (`overrides.miniflare.ws`)
+
+`miniflare` pins `ws` to exactly `8.23.1`, which can be driven out of memory by fragmented messages
+(GHSA-rx28-c24h-x234, high, first fixed in `8.23.2`). Every `miniflare` release up to `5.20261217.1` still
+carries that pin, so the override names the fixed version; the other consumers (`storybook`,
+`webpack-dev-server`) share the one copy.
+
+**Condition to remove it:** drop the entry once the repo is on a `miniflare` whose own `ws` pin is
+`>= 8.23.2`.
+
 ## `minimatch` under `eslint`, `typescript-eslint`, `nx` and `@nx/devkit`
 
 `package.json`'s `overrides` pins `"minimatch": "11.0.18"` inside the `eslint`, `typescript-eslint`,
