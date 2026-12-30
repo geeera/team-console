@@ -288,6 +288,27 @@ export interface GateShadowWindowDto {
   readonly met: boolean;
 }
 
+/** Owner decision 2026-12-27 (#1567): how many merges whose verdicts the owner read in full open the switch. */
+export const MERGE_EVIDENCE_MIN_MERGES = 10;
+/** A confirmation older than this no longer counts. */
+export const MERGE_EVIDENCE_MAX_AGE_DAYS = 30;
+
+/**
+ * The other way to open the switch (#1567), for a project whose reviews are console jobs and leave nothing on GitHub
+ * to compare with: a rehearsal on another project of the account, then merges whose verdicts the owner confirmed
+ * reading. The two ways never add up.
+ */
+export interface GateMergeEvidenceDto {
+  /** Where the owner recorded the rehearsal; no merge counts before it. */
+  readonly rehearsal: { readonly projectSlug: string; readonly at: string } | null;
+  readonly confirmedMerges: number;
+  /** Among them, one that needed SECURITY. */
+  readonly hasSecurityMerge: boolean;
+  /** Among them, one that was sent back and passed later. */
+  readonly hasSentBackMerge: boolean;
+  readonly met: boolean;
+}
+
 /** `GET /api/v1/projects/:slug/gate-source` (#1106, owner only): the switch's value and what it waits for. */
 export interface GateSourceStatusDto {
   readonly gateSource: GateSource;
