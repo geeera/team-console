@@ -51,6 +51,8 @@ CREATE TABLE gate_confirmations (
   verdict_ids     TEXT NOT NULL CHECK (
     json_valid(verdict_ids) AND json_type(verdict_ids) = 'array' AND json_array_length(verdict_ids) BETWEEN 1 AND 3
   ),
+  -- The last verdict recorded for the pull request then, on whatever head: one recorded after it makes the row not count.
+  newest_verdict_id TEXT NOT NULL REFERENCES verdicts (id),
   needed_security INTEGER NOT NULL CHECK (needed_security IN (0, 1)),
   -- What the console's settings required of a pull request then, as canonical JSON; other settings make it not count.
   required_rule   TEXT NOT NULL CHECK (json_valid(required_rule) AND length(required_rule) <= 16384),

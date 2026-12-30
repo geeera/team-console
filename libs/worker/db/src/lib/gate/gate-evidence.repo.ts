@@ -114,8 +114,8 @@ export class GateEvidenceRepo {
         this.db
           .prepare(
             `INSERT INTO gate_confirmations (id, project_slug, pull_request_id, head_sha, base_ref, verdict_ids,
-               needed_security, required_rule, created_at, created_by)
-             SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10
+               needed_security, required_rule, created_at, created_by, newest_verdict_id)
+             SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11
              WHERE EXISTS (
                  SELECT 1 FROM pull_requests
                  WHERE id = ?3 AND project_slug = ?2 AND head_sha = ?4 AND base_ref = ?5 AND state = 'open')
@@ -146,7 +146,7 @@ export class GateEvidenceRepo {
    * `since` and after the project's first rehearsal, under the same `requiredRule`; when the pull request was merged
    * after it at the confirmed head and base, with no other verdict in between; and when no role key that ever signed a
    * verdict of the project, nor its runner, was revoked after it. A key of an Actions job lives for that job only, so
-   * its end says nothing unless the owner revoked its runner, which alone writes an audit row. A merge instant the console does not know counts for nothing.
+   * its end says nothing unless the owner revoked it or its runner, which alone writes an audit row. A merge instant the console does not know counts for nothing.
    */
   async confirmedMergesOf(
     slug: string,
@@ -165,13 +165,13 @@ export class GateEvidenceRepo {
            AND pr.merged_at > c.created_at
            AND NOT EXISTS (
              SELECT 1 FROM verdicts v
-             WHERE v.pull_request_id = pr.id AND v.created_at >= c.created_at
-               AND v.id NOT IN (SELECT value FROM json_each(c.verdict_ids)))
+             WHERE v.pull_request_id = pr.id
+               AND v.rowid > (SELECT n.rowid FROM verdicts n WHERE n.id = c.newest_verdict_id))
            AND NOT EXISTS (
              SELECT 1 FROM verdicts v JOIN role_keys k ON k.id = v.role_key_id JOIN runners r ON r.id = k.runner_id
              WHERE v.project_slug = ?1
                AND (r.isolation <> 'actions-ephemeral' OR r.id IN (
-                 SELECT target FROM audit_events WHERE kind = 'runner.revoked'
+                 SELECT target FROM audit_events WHERE kind IN ('runner.revoked', 'runner.role-key-revoked')
                    AND account_id = (SELECT account_id FROM projects WHERE slug = ?1)))
                AND (${revokedSince('k')} OR ${revokedSince('r')}))
          GROUP BY pr.id ORDER BY at DESC, pr.number DESC`,

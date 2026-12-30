@@ -250,6 +250,13 @@ describe('GateEvidenceRepo.confirmedMergesOf', () => {
       },
     ],
     [
+      'given a verdict after the confirmation that carries an earlier time',
+      async (w) => {
+        await verdict(w.slug, w.pullRequestId, w.by, at(3, 5));
+        await merge(w.pullRequestId, at(5));
+      },
+    ],
+    [
       'signed with a key revoked since',
       async (w) => {
         await merge(w.pullRequestId, at(5));
@@ -300,6 +307,19 @@ describe('GateEvidenceRepo.confirmedMergesOf', () => {
       at(6),
       auditOf('runner.revoked', w.by.runnerId),
     );
+    expect(await counted(w.slug)).toEqual([]);
+  });
+
+  it('stops counting when the owner revoked the key of an Actions job', async () => {
+    const w = await world({ isolation: 'actions-ephemeral' });
+    await merge(w.pullRequestId, at(5));
+    await env.DB.prepare(`UPDATE role_keys SET revoked_at = ?2 WHERE id = ?1`).bind(w.by.keyId, at(6)).run();
+    await env.DB.prepare(
+      `INSERT INTO audit_events (account_id, at, actor_kind, actor, kind, target, details)
+       VALUES (?1, ?2, 'user', 'owner', 'runner.role-key-revoked', ?3, '{}')`,
+    )
+      .bind(OWNER_ACCOUNT_ID, at(6), w.by.runnerId)
+      .run();
     expect(await counted(w.slug)).toEqual([]);
   });
 
@@ -370,7 +390,7 @@ describe('migration 0085 guards', () => {
     const other = await seedGitHubProject();
     await expect(
       env.DB.prepare(
-        `INSERT INTO gate_confirmations SELECT ?2, ?3, pull_request_id, head_sha, base_ref, verdict_ids, needed_security,
+        `INSERT INTO gate_confirmations SELECT ?2, ?3, pull_request_id, head_sha, base_ref, verdict_ids, newest_verdict_id, needed_security,
            required_rule, created_at, created_by FROM gate_confirmations WHERE project_slug = ?1`,
       )
         .bind(w.slug, ulid(), other)
