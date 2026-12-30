@@ -3,7 +3,7 @@ import { access, chmod, cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { JobPushTokenDto, SettleJobPushTokenInput } from '@shared/contracts';
-import type { GitHubPushApi, PushRepository } from '../client/github-push-api';
+import type { GitHubTokenApi, TokenRepository } from '../client/github-token-api';
 import { RunnerApiError, type PushTokenAnswer } from '../client/runner-client';
 import { bundleArgsOf, type BundleSource } from '../git/job-pack';
 import { JOB_ID, sentinels } from '../testing/fake-console';
@@ -28,7 +28,7 @@ describe('the runner pushes a job’s branch (#1371)', { timeout: 60_000 }, () =
   let settled: { tokenId: string; input: SettleJobPushTokenInput }[];
   let settleFails: number;
   let revoked: string[];
-  let repository: PushRepository | null;
+  let repository: TokenRepository | null;
   let errors: unknown[];
 
   // Made once and copied: the repositories are the slow part of every test.
@@ -100,7 +100,7 @@ describe('the runner pushes a job’s branch (#1371)', { timeout: 60_000 }, () =
     },
   });
 
-  const github: GitHubPushApi = {
+  const github: GitHubTokenApi = {
     repository: async () => repository,
     revoke: async (token) => {
       revoked.push(token);

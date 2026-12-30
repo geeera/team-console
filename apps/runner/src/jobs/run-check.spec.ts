@@ -14,7 +14,7 @@ import {
   type Sandbox,
 } from '../backends/backend';
 import { NoneBackend } from '../backends/none';
-import { createPrivateSandbox } from '../backends/sandbox';
+import { createPrivateSandbox, openPrivateSandbox } from '../backends/sandbox';
 import { RunnerApiError, type ProjectPathProbe } from '../client/runner-client';
 import type { RunnerToolchain } from '../config/config';
 import type { CredentialConfig } from '../env/credential';
@@ -103,6 +103,7 @@ function fakeBackend(kind: RunnerIsolation, home: string, plan: Plan = {}): Fake
       }
       return await createPrivateSandbox(home, job);
     },
+    open: openPrivateSandbox,
     launch: async () => {
       throw new Error('a check never launches a job');
     },

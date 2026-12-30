@@ -305,11 +305,12 @@ async function attempt(
   try {
     await backend.preflight();
     sandbox = await backend.prepare({ jobId: check.id, projectSlug: null });
+    held.sandbox = sandbox;
+    await backend.open(sandbox);
   } catch (error: unknown) {
     log(`the host is not ready: ${error instanceof Error ? error.message : 'unknown error'}`);
     return failedWith('host-not-ready');
   }
-  held.sandbox = sandbox;
   const gitProblem = await hostGitProblem(sandbox, deps.sourceEnv ?? process.env);
   if (gitProblem !== null) {
     log(gitProblem);

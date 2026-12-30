@@ -25,6 +25,7 @@ import { NetworkStatus } from '@console/shared/api';
 import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { PersistedStateStore } from '@console/shared/persisted-state';
 import { Button, Chip, Icon, IconButton } from '@console/shared/ui';
+import { isolatedText, truncateText } from '@console/shared/utils';
 import {
   CHAT_BODY_MAX_CHARS,
   chatCommandOf,
@@ -36,15 +37,21 @@ import {
 
 let nextId = 0;
 
+/** Enough of a refused message to know which one it was. */
+const FAILED_WORDS_MAX = 80;
+
 /** A send as it went out: a retry repeats exactly this text, card and files under the same key, so one row is stored. */
 interface PendingMessage {
+  readonly slug: string;
   readonly body: string;
   readonly key: string;
   readonly confirms: string | undefined;
   readonly files: readonly AttachmentDto[];
 }
 
-const idsOf = (files: readonly AttachmentDto[]): string => files.map((file) => file.id).join();
+const idsOf = (files: readonly AttachmentDto[]): readonly string[] => files.map((file) => file.id);
+const areSameFiles = (a: readonly AttachmentDto[], b: readonly AttachmentDto[]): boolean =>
+  idsOf(a).join() === idsOf(b).join();
 
 /**
  * The composer under the thread (#17, Paper Desk `.composer`): the textarea is the project's persisted `chatDraft`
@@ -116,9 +123,17 @@ export class SendMessage {
   );
   /** The last failure of this composer's send, worded by its key; a 422 also marks the field. */
   protected readonly failure = signal<ChatFailure | null>(null);
-  protected readonly failureKey = computed(() => {
+  /** The first words of an earlier message the failure is about, when it is not the one in the field. */
+  private readonly failedWords = signal<string | null>(null);
+  protected readonly failureLine = computed(() => {
     const failure = this.failure();
-    return failure === null ? null : chatFailureKeyOf(failure);
+    if (failure === null) {
+      return null;
+    }
+    const text = this.failedWords();
+    return failure.kind === 'files-refused' && text !== null
+      ? { key: 'chat.filesRefusedNamed', params: { text } }
+      : { key: chatFailureKeyOf(failure), params: {} };
   });
   protected readonly isInvalid = computed(
     () => this.failure()?.kind === 'invalid' || this.failure()?.kind === 'key-reused',
@@ -139,6 +154,8 @@ export class SendMessage {
     return failure !== null && endsChatConfirmation(failure);
   });
   private pending: PendingMessage | null = null;
+  /** Sends with files that got no clear answer, by client key: a Retry on their row in the thread may still land. */
+  private readonly unanswered = new Map<string, PendingMessage>();
   /** This composer's own send is out: its answer, not the effects, decides the pending row and the chip. */
   private readonly isSendingOwn = signal(false);
   /** The card the chip names; it is never retargeted, only removed. */
@@ -195,14 +212,20 @@ export class SendMessage {
       untracked(() => {
         const mine = this.pending;
         // While this composer's own send is out, its answer decides (a refused confirmation also leaves the list).
-        if (mine !== null && !this.isSendingOwn() && !pending.some((send) => send.clientKey === mine.key)) {
+        if (mine !== null && mine.slug !== this.slug()) {
+          // The switch took the row away, which says nothing about the message.
           this.pending = null;
+        } else if (
+          mine !== null &&
+          !this.isSendingOwn() &&
+          !pending.some((send) => send.clientKey === mine.key)
+        ) {
+          this.pending = null;
+          this.unanswered.delete(mine.key);
           const refusal = this.store.takeRefusal(mine.key);
           if (refusal !== null) {
             // The Retry was refused, not stored: the text stays with the reason, and the chip of that card goes.
-            if (!this.files().tookRefusal(refusal.slug)) {
-              this.failure.set(refusal);
-            }
+            this.showRefusal(refusal, mine.files);
             if (mine.confirms !== undefined) {
               this.spendChip(mine.confirms);
               this.isAutoChipHeld.set(true);
@@ -212,6 +235,7 @@ export class SendMessage {
           this.failure.set(null);
           this.clearSent(mine);
         }
+        this.settleUnanswered(new Set(pending.map((send) => send.clientKey)));
       });
     });
   }
@@ -280,6 +304,7 @@ export class SendMessage {
       this.field().nativeElement.focus();
       return;
     }
+    const slug = this.slug();
     const body = this.draft();
     const chip = this.chip();
     // The chip as rendered must still name the newest open card now; if that moved since, nothing is sent.
@@ -290,14 +315,16 @@ export class SendMessage {
     const confirms = chip !== null && attached.length === 0 && isChatConfirmBody(body) ? chip.id : undefined;
     const pending =
       this.pending !== null &&
+      this.pending.slug === slug &&
       this.pending.body === body &&
       this.pending.confirms === confirms &&
-      idsOf(this.pending.files) === idsOf(attached)
+      areSameFiles(this.pending.files, attached)
         ? this.pending
-        : { body, key: newChatClientKey(), confirms, files: attached };
+        : { slug, body, key: newChatClientKey(), confirms, files: attached };
     this.pending = pending;
     this.failure.set(null);
     this.isSendingOwn.set(true);
+    this.unanswered.delete(pending.key);
     if (attached.length > 0) {
       files.markSending();
     }
@@ -308,13 +335,18 @@ export class SendMessage {
       this.isSendingOwn.set(false);
     }
     if (!result.ok) {
-      if (files.tookRefusal(result.failure.slug)) {
-        // Nothing was stored: the text stays and each file asks to be uploaded again.
+      if (result.failure.kind === 'files-refused') {
+        // Nothing was stored: the text stays, and each file still here asks to be uploaded again.
+        this.showRefusal(result.failure);
         this.pending = null;
         this.store.takeRefusal(pending.key);
         return;
       }
+      this.failedWords.set(null);
       this.failure.set(result.failure);
+      if (attached.length > 0) {
+        this.unanswered.set(pending.key, pending);
+      }
       if (pending.confirms !== undefined && endsChatConfirmation(result.failure)) {
         // Nothing was stored and the same send would be refused again: the text stays, the chip goes.
         this.pending = null;
@@ -350,10 +382,44 @@ export class SendMessage {
     return outcome === 'ready' && !this.isOff();
   }
 
-  /** Empties the field of a stored message, unless the owner has changed it since. */
+  /**
+   * Sends the owner has moved on from (another text or other files) that left the thread's unsent rows: a stored one
+   * takes its files out of the field, a refused one says so. Another project's rows left with the switch, unanswered.
+   */
+  private settleUnanswered(pendingKeys: ReadonlySet<string>): void {
+    for (const [key, { slug, body, files }] of this.unanswered) {
+      if (pendingKeys.has(key)) {
+        continue;
+      }
+      this.unanswered.delete(key);
+      if (slug !== this.slug()) {
+        continue;
+      }
+      const refusal = this.store.takeRefusal(key);
+      if (refusal === null) {
+        this.files().releaseSent(idsOf(files));
+      } else {
+        this.showRefusal(refusal, files, body);
+      }
+    }
+  }
+
+  /**
+   * A refused send: the files still here say so themselves, else the line under the field does. `carried` are the files
+   * of a send the thread repeated; `body` is its text when the field no longer holds it, since its row is gone too.
+   */
+  private showRefusal(refusal: ChatFailure, carried?: readonly AttachmentDto[], body = ''): void {
+    const isOnFiles = this.files().tookRefusal(refusal.slug, carried && idsOf(carried));
+    const words = body.trim().replace(/\s+/g, ' ');
+    this.failedWords.set(words === '' ? null : isolatedText(truncateText(words, FAILED_WORDS_MAX)));
+    this.failure.set(isOnFiles ? null : refusal);
+  }
+
+  /** Empties the field of a stored message. Changed since, it keeps the owner's text and the files not sent yet. */
   private clearSent(sent: PendingMessage): void {
     const files = this.files();
-    if (this.draft() !== sent.body || idsOf(files.ready()) !== idsOf(sent.files)) {
+    if (sent.slug !== this.slug() || this.draft() !== sent.body || !areSameFiles(files.ready(), sent.files)) {
+      files.releaseSent(idsOf(sent.files));
       return;
     }
     files.clear();

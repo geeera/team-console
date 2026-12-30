@@ -10,6 +10,8 @@ import type { Readable } from 'node:stream';
 export interface ExecResult {
   readonly code: number | null;
   readonly stdout: string;
+  /** Only with `captureStderr`. */
+  readonly stderr?: string | undefined;
 }
 
 export interface ExecOptions {
@@ -18,6 +20,8 @@ export interface ExecOptions {
   readonly env?: Readonly<Record<string, string>> | undefined;
   /** Past it the call fails with `ExecTimeoutError`; absent waits for the command to end. */
   readonly timeoutMs?: number | undefined;
+  /** Without it stderr is discarded at spawn, so whatever the command leaves running cannot hold the call open. */
+  readonly captureStderr?: boolean | undefined;
 }
 
 /** The command may still run: a child of another user (sudo) cannot be signalled, so the caller ends it its own way. */
@@ -30,7 +34,7 @@ export class ExecTimeoutError extends Error {
 
 export type Exec = (command: string, args: readonly string[], options?: ExecOptions) => Promise<ExecResult>;
 
-export interface SpawnOptions extends Omit<ExecOptions, 'timeoutMs'> {
+export interface SpawnOptions extends Omit<ExecOptions, 'timeoutMs' | 'captureStderr'> {
   /** `ignore` discards stderr at spawn (a runner check, S6): never piped, so an unread pipe cannot block the child. */
   readonly stderr?: 'pipe' | 'ignore' | undefined;
 }
@@ -53,18 +57,26 @@ export type Spawn = (
 export const SYSTEM_PATH = '/usr/sbin:/usr/bin:/sbin:/bin';
 const OUTPUT_MAX_BYTES = 4 * 1024 * 1024;
 
+/** Reads a stream as text up to the limit; the answer is what has arrived so far. */
+function textOf(stream: Readable): () => string {
+  let text = '';
+  stream.setEncoding('utf8').on('data', (chunk: string) => {
+    if (text.length < OUTPUT_MAX_BYTES) {
+      text += chunk;
+    }
+  });
+  return () => text;
+}
+
 export const hostExec: Exec = (command, args, options = {}) =>
   new Promise((resolve, reject) => {
-    const child = spawnChild(command, [...args], {
-      stdio: ['pipe', 'pipe', 'ignore'],
-      env: { PATH: SYSTEM_PATH, ...options.env },
-    });
-    let stdout = '';
-    child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
-      if (stdout.length < OUTPUT_MAX_BYTES) {
-        stdout += chunk;
-      }
-    });
+    const env = { PATH: SYSTEM_PATH, ...options.env };
+    const child =
+      options.captureStderr === true
+        ? spawnChild(command, [...args], { stdio: ['pipe', 'pipe', 'pipe'], env })
+        : spawnChild(command, [...args], { stdio: ['pipe', 'pipe', 'ignore'], env });
+    const stdout = textOf(child.stdout);
+    const stderr = child.stderr === null ? null : textOf(child.stderr);
     const timer =
       options.timeoutMs === undefined
         ? undefined
@@ -73,6 +85,7 @@ export const hostExec: Exec = (command, args, options = {}) =>
             child.kill('SIGKILL');
             // Whatever the command started may hold the pipe open; nobody reads it any more.
             child.stdout.destroy();
+            child.stderr?.destroy();
           }, options.timeoutMs);
     // `on`: a refused kill (EPERM) is an `error` event too, after the call has already failed.
     child.on('error', (error) => {
@@ -81,7 +94,7 @@ export const hostExec: Exec = (command, args, options = {}) =>
     });
     child.once('close', (code) => {
       clearTimeout(timer);
-      resolve({ code, stdout });
+      resolve({ code, stdout: stdout(), ...(stderr === null ? {} : { stderr: stderr() }) });
     });
     child.stdin.on('error', () => undefined);
     child.stdin.end(options.stdin ?? '');

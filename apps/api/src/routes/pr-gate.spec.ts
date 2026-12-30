@@ -64,6 +64,13 @@ interface Repository {
   /** More pages of changed files follow. */
   readonly moreFiles?: boolean;
   readonly checkRuns?: readonly Record<string, unknown>[];
+  /** The pull request as GitHub has it now; absent: open on `HEAD`, its mergeability not computed yet. */
+  readonly pull?: {
+    readonly mergeable?: boolean | null;
+    readonly sha?: string;
+    readonly base?: string;
+    readonly status?: number;
+  };
 }
 
 const file = (filename: string, extra: Record<string, unknown> = {}): Record<string, unknown> => ({
@@ -98,6 +105,34 @@ function repository(world: Repository = {}): ScriptedRead {
     if (path.endsWith(`/commits/${HEAD}/check-runs`)) {
       const runs = world.checkRuns ?? [];
       return json(200, { total_count: runs.length, check_runs: runs });
+    }
+    if (path.endsWith(`/commits/${HEAD}/statuses`)) {
+      return json(200, []);
+    }
+    if (path.endsWith(`/commits/${HEAD}/check-suites`)) {
+      return json(200, { total_count: 0, check_suites: [] });
+    }
+    if (path.endsWith(`/pulls/${String(NUMBER)}`)) {
+      const { mergeable = null, sha = HEAD, base = 'dev', status = 200 } = world.pull ?? {};
+      const fullName = path.split('/').slice(2, 4).join('/');
+      return status === 200
+        ? json(200, {
+            id: 50_007,
+            number: NUMBER,
+            title: 'PR 7',
+            state: 'open',
+            draft: false,
+            head: { ref: 'feature/x', sha, repo: { id: 1, full_name: fullName } },
+            base: { ref: base },
+            user: { login: 'team-console-team' },
+            merged_at: null,
+            updated_at: '2026-11-12T10:00:00Z',
+            created_at: '2026-11-12T09:00:00Z',
+            body: '',
+            labels: [],
+            mergeable,
+          })
+        : json(status, { message: 'x' });
     }
     return null;
   };
@@ -285,7 +320,7 @@ describe('GET …/prs/:number/gate', () => {
       source: 'console',
       gate_source: 'github',
       policy: { configured: true, revision: 0, qa: 'always', reviewer: 'code' },
-      // The mirror keeps no mergeability, and a draft does not block here: the console tracker's answer is unchanged.
+      // Not computed by GitHub yet; a draft does not block here.
       mergeable: 'unknown',
       draft: false,
       base_sha: null,
@@ -518,20 +553,84 @@ describe('GET …/prs/:number/gate', () => {
       checkRuns: [{ name: 'e2e', status: 'in_progress', conclusion: null }],
     });
     const body = (await stale.response.json()) as GateDto;
-    expect(body.ci).toEqual({ state: 'pending' });
+    expect(body.ci).toEqual({ state: 'pending', failing: [], pending: ['e2e'] });
     expect(body.missing).toEqual(['CI: pending']);
-    expect(stale.stub.reads().filter((call) => call.url.pathname.includes('/check-runs'))).toHaveLength(1);
+    // The state, then the names.
+    expect(stale.stub.reads().filter((call) => call.url.pathname.includes('/check-runs'))).toHaveLength(2);
   });
 
-  it('stays within its budget: 3 provider reads with fresh CI, 4 with stale, and 4 D1 queries', async () => {
+  it('names the failing and pending checks when CI has not passed, never deciding by them', async () => {
+    const gate = await gateWorld();
+    await recordVerdict(gate, 'qa', 'approved');
+    await env.DB.prepare(`UPDATE pull_requests SET ci_state = 'failure' WHERE project_slug = ?1`)
+      .bind(gate.project.slug)
+      .run();
+    const red = await gateOf(gate, {
+      checkRuns: [
+        { name: 'lint\n  and more', status: 'completed', conclusion: 'failure' },
+        { name: 'e2e', status: 'queued', conclusion: null },
+        { name: 'unit', status: 'completed', conclusion: 'success' },
+      ],
+    });
+    expect(red.ci).toEqual({ state: 'fail', failing: ['lint and more'], pending: ['e2e'] });
+
+    const rerun = await gateOf(gate, {
+      checkRuns: [{ name: 'lint', status: 'completed', conclusion: 'success' }],
+    });
+    expect(rerun.ci).toEqual({ state: 'fail', failing: [], pending: [] });
+    expect(rerun.passed).toBe(false);
+  });
+
+  it('answers the state without names when the checks cannot be read', async () => {
+    const gate = await gateWorld();
+    await env.DB.prepare(`UPDATE pull_requests SET ci_state = 'failure' WHERE project_slug = ?1`)
+      .bind(gate.project.slug)
+      .run();
+    const { github } = pullRequestsGitHub(
+      () => gate.headRef,
+      (call) =>
+        call.url.pathname.endsWith('/check-runs') ? json(404, { message: 'x' }) : repository()(call),
+    );
+    const response = await send('GET', gate.path, undefined, { github });
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as GateDto).ci).toEqual({ state: 'fail' });
+  });
+
+  it('says whether the judged head conflicts with its base, and leaves the judgement as it is', async () => {
+    const gate = await gateWorld();
+    await recordVerdict(gate, 'qa', 'approved');
+    const mergeableWith = async (pull: NonNullable<Repository['pull']>) =>
+      (await gateOf(gate, { pull })).mergeable;
+    const conflicting = await gateOf(gate, { pull: { mergeable: false } });
+    expect(conflicting).toMatchObject({ mergeable: 'conflict', passed: true, missing: [] });
+    expect(await mergeableWith({ mergeable: true })).toBe('clean');
+    expect(await mergeableWith({ mergeable: null })).toBe('unknown');
+    // Another head or base than the judged one, or a failed read, says nothing about this answer.
+    expect(await mergeableWith({ mergeable: false, sha: OLD_HEAD })).toBe('unknown');
+    expect(await mergeableWith({ mergeable: true, base: 'main' })).toBe('unknown');
+    expect(await mergeableWith({ status: 404 })).toBe('unknown');
+    expect(await mergeableWith({ status: 422 })).toBe('unknown');
+  });
+
+  it('reads no mergeability of a pull request that is not open', async () => {
+    const gate = await gateWorld();
+    await env.DB.prepare(`UPDATE pull_requests SET state = 'closed' WHERE project_slug = ?1`)
+      .bind(gate.project.slug)
+      .run();
+    const { response, stub } = await readGate(gate, { pull: { mergeable: true } });
+    expect(((await response.json()) as GateDto).mergeable).toBe('unknown');
+    expect(stub.reads().some((call) => call.url.pathname.endsWith(`/pulls/${String(NUMBER)}`))).toBe(false);
+  });
+
+  it('stays within its budget: 4 provider reads with fresh passed CI, 8 with stale, and 4 D1 queries', async () => {
     const gate = await gateWorld();
     await recordVerdict(gate, 'qa', 'approved');
     const prepare = vi.spyOn(env.DB, 'prepare');
     try {
       const fresh = await readGate(gate);
       expect(fresh.response.status).toBe(200);
-      // The repository by id, project.yml at the base, one page of changed files.
-      expect(fresh.stub.reads()).toHaveLength(3);
+      // The repository by id, project.yml at the base, one page of changed files, the pull request.
+      expect(fresh.stub.reads()).toHaveLength(4);
       const gateQueries = prepare.mock.calls.filter(([sql]) =>
         /FROM pull_requests WHERE project_slug|FROM team_configs|item_events|FROM verdicts v/.test(sql),
       );
@@ -542,7 +641,8 @@ describe('GET …/prs/:number/gate', () => {
     await env.DB.prepare(`UPDATE pull_requests SET ci_stale = 1 WHERE project_slug = ?1`)
       .bind(gate.project.slug)
       .run();
-    expect((await readGate(gate)).stub.reads()).toHaveLength(4);
+    // And CI once, then the names: check runs, statuses, suites.
+    expect((await readGate(gate)).stub.reads()).toHaveLength(8);
   });
 
   it('answers 404 for a pull request the console does not hold and 409 before the cut-over', async () => {

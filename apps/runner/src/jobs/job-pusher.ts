@@ -10,7 +10,7 @@ import {
   type RunnerIsolation,
   type SettleJobPushTokenInput,
 } from '@shared/contracts';
-import type { GitHubPushApi } from '../client/github-push-api';
+import type { GitHubTokenApi } from '../client/github-token-api';
 import { RunnerApiError, type RunnerClient } from '../client/runner-client';
 import { ensurePrivateDir } from '../config/private-files';
 import { GitError, runGit } from '../git/git';
@@ -23,7 +23,9 @@ import {
   type BundleSource,
   type HandOverLimits,
 } from '../git/job-pack';
-import { isAncestor, pushArgsOf, pushGitEnv, remoteHeadOf, scratchGitEnv } from '../git/push-remote';
+import { isAncestor, pushArgsOf, remoteHeadOf } from '../git/push-remote';
+import { scratchGitEnv, tokenGitEnv } from '../git/token-git-env';
+import { OneUseToken } from './one-use-token';
 
 /**
  * The runner pushes a `task` job's branch for it (#1371; ADR 0008 "Amendment (#1371)"). The job asks and says nothing
@@ -79,7 +81,7 @@ export interface JobPusherDeps {
   /** `owner/name` of the repository the mirror is of; `null` when it is not on GitHub. */
   readonly upstreamRepo: string | null;
   readonly console: Pick<RunnerClient, 'pushToken' | 'settlePushToken'>;
-  readonly github: GitHubPushApi;
+  readonly github: GitHubTokenApi;
   /** Starts `git` with `bundleArgsOf` as the job's user. */
   readonly bundle: () => Promise<BundleSource>;
   readonly sourceEnv: Readonly<Record<string, string | undefined>>;
@@ -102,17 +104,8 @@ const GITHUB_GIT_ORIGIN = 'https://github.com';
 const PUSH_TIMEOUT_MS = 5 * 60_000;
 const REMOTE_READ_TIMEOUT_MS = 30_000;
 const REMOTE_READ_ATTEMPTS = 3;
-const SETTLE_ATTEMPTS = 2;
 
-interface LiveToken {
-  readonly grant: JobPushTokenDto;
-  revoked: Promise<boolean> | null;
-}
-
-interface Report {
-  readonly tokenId: string;
-  readonly input: SettleJobPushTokenInput;
-}
+type PushUse = Omit<SettleJobPushTokenInput, 'revoked'>;
 
 const isTokenProblem = (slug: string | null): slug is JobPushTokenProblemType =>
   (JOB_PUSH_TOKEN_PROBLEM_TYPES as readonly (string | null)[]).includes(slug);
@@ -141,11 +134,23 @@ function pushErrorOf(error: unknown): PushError | null {
 export class JobPusher {
   private readonly ended = new AbortController();
   private current: Promise<PushOutcome> | null = null;
-  private live: LiveToken | null = null;
-  private unreported: Report | null = null;
   private closing: Promise<void> | null = null;
+  private readonly token: OneUseToken<JobPushTokenDto, PushUse>;
 
-  constructor(private readonly deps: JobPusherDeps) {}
+  constructor(private readonly deps: JobPusherDeps) {
+    const { console: api, github, job, onError } = deps;
+    this.token = new OneUseToken<JobPushTokenDto, PushUse>({
+      name: 'push token',
+      ask: () => api.pushToken(job.id),
+      settle: async (tokenId, input) => {
+        await api.settlePushToken(job.id, tokenId, input);
+      },
+      revoke: (token) => github.revoke(token),
+      lost: { outcome: 'unknown', sha: null },
+      assertRunning: () => this.assertRunning(),
+      onError,
+    });
+  }
 
   /** Pushes the commit the job's clone has checked out. One push at a time; never throws for a refusal. */
   async push(): Promise<PushOutcome> {
@@ -177,14 +182,14 @@ export class JobPusher {
 
   private async end(): Promise<void> {
     this.ended.abort();
-    await this.revokeLive();
+    await this.token.revokeLive();
     try {
       await this.current;
     } catch (error: unknown) {
       // Its own caller has the error; here it must not keep the job from ending.
       this.deps.onError(error);
     }
-    await this.reportAgain();
+    await this.token.reportAgain();
   }
 
   private async run(): Promise<PushOutcome> {
@@ -254,37 +259,24 @@ export class JobPusher {
     }
   }
 
-  /** A token given to this runner that it does not hold was lost on the way: settled `unknown`, then asked for once more. */
   private async askForToken(): Promise<JobPushTokenDto> {
-    const { console: api, job } = this.deps;
-    await this.reportAgain();
-    this.assertRunning();
-    const first = await api.pushToken(job.id);
-    if (first.kind === 'token') {
-      return first.grant;
+    const grant = await this.token.ask();
+    if (grant === null) {
+      throw new PushError(409, 'vcs-token-live', 'an earlier push token of this job is still live');
     }
-    await this.report({ tokenId: first.tokenId, input: { outcome: 'unknown', sha: null, revoked: false } });
-    this.assertRunning();
-    const second = await api.pushToken(job.id);
-    if (second.kind === 'token') {
-      return second.grant;
-    }
-    throw new PushError(409, 'vcs-token-live', 'an earlier push token of this job is still live');
+    return grant;
   }
 
-  /** Everything the token is for. Whatever happens, it is revoked and its use reported before this returns. */
-  private async pushOnce(
+  private pushOnce(
     grant: JobPushTokenDto,
     repository: string,
     tip: string,
     env: Readonly<Record<string, string>>,
   ): Promise<void> {
-    this.live = { grant, revoked: null };
-    let input: Pick<SettleJobPushTokenInput, 'outcome' | 'sha'> = { outcome: 'unused', sha: null };
-    try {
+    return this.token.use(grant, { outcome: 'unused', sha: null }, async (note) => {
       this.assertRunning();
       const url = await this.urlOf(grant);
-      const pushEnv = pushGitEnv(env, { url, token: grant.token });
+      const pushEnv = tokenGitEnv(env, { url, token: grant.token });
       if (grant.expectedHead !== 'absent') {
         if (grant.expectedHead === tip) {
           return;
@@ -299,14 +291,10 @@ export class JobPusher {
       }
       this.assertRunning();
       // From here the token may have been used, so an error below is a refused push, not an unused token.
-      input = { outcome: 'refused', sha: null };
+      note({ outcome: 'refused', sha: null });
       await this.send(repository, url, grant, tip, pushEnv);
-      input = { outcome: 'pushed', sha: tip };
-    } finally {
-      const revoked = await this.revokeLive();
-      this.live = null;
-      await this.report({ tokenId: grant.tokenId, input: { ...input, revoked } });
-    }
+      note({ outcome: 'pushed', sha: tip });
+    });
   }
 
   /** The repository is the token's own, by id; its name now must be the one the mirror is of. */
@@ -393,48 +381,5 @@ export class JobPusher {
       }
     }
     return undefined;
-  }
-
-  /** Once per token, however many ask: the job's end and the push's own end can meet here. */
-  private async revokeLive(): Promise<boolean> {
-    const { live } = this;
-    if (live === null) {
-      return false;
-    }
-    live.revoked ??= this.deps.github.revoke(live.grant.token).then((revoked) => {
-      if (!revoked) {
-        this.deps.onError(
-          new Error(`push token ${live.grant.tokenId} was not revoked; it ends at its expiry`),
-        );
-      }
-      return revoked;
-    });
-    return live.revoked;
-  }
-
-  /** A report the console did not take is kept and sent again before the next token, and at the job's end. */
-  private async report(report: Report): Promise<void> {
-    const { console: api, job, onError } = this.deps;
-    this.unreported = report;
-    for (let attempt = 1; attempt <= SETTLE_ATTEMPTS; attempt += 1) {
-      try {
-        await api.settlePushToken(job.id, report.tokenId, report.input);
-        this.unreported = null;
-        return;
-      } catch (error: unknown) {
-        onError(error);
-        if (error instanceof RunnerApiError && error.status < 500 && error.status !== 429) {
-          // Refused for good: another report stands, or its time is over.
-          this.unreported = null;
-          return;
-        }
-      }
-    }
-  }
-
-  private async reportAgain(): Promise<void> {
-    if (this.unreported !== null) {
-      await this.report(this.unreported);
-    }
   }
 }

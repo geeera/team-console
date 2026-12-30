@@ -1,12 +1,12 @@
-import { DOCUMENT } from '@angular/common';
 import { inject, Injectable, InjectionToken, signal } from '@angular/core';
+import { DeviceReader } from '@console/shared/platform';
 
 /**
  * The analytics page's memory on this device (#783 S3): the last scope and range, the «Таблицей» sections and the
  * merged count each scope and range last showed (for the «Влито» stamp). Its own key rather than a field of the
  * shell's persisted state, so nothing of it rides on the app's eager path. Never sent to the Worker.
  */
-export const ANALYTICS_MEMORY_KEY = 'tc.analytics.v1';
+export const ANALYTICS_MEMORY_NAME = 'analytics.v1';
 /** How many «scope|range» keys keep their merged count; the oldest go first. */
 export const ANALYTICS_SEEN_MAX = 24;
 
@@ -29,20 +29,7 @@ export const ANALYTICS_MEMORY_STORAGE = new InjectionToken<AnalyticsMemoryStorag
   'ANALYTICS_MEMORY_STORAGE',
   {
     providedIn: 'root',
-    factory: () => {
-      const view = inject(DOCUMENT).defaultView;
-      return {
-        read: () => {
-          try {
-            return view?.localStorage.getItem(ANALYTICS_MEMORY_KEY) ?? null;
-          } catch {
-            // Storage disabled: the page opens with its defaults.
-            return null;
-          }
-        },
-        write: (value) => view?.localStorage.setItem(ANALYTICS_MEMORY_KEY, value),
-      };
-    },
+    factory: () => inject(DeviceReader).storageOf(ANALYTICS_MEMORY_NAME),
   },
 );
 
@@ -86,6 +73,17 @@ export class AnalyticsMemory {
   private readonly storage = inject(ANALYTICS_MEMORY_STORAGE);
   readonly state = signal<AnalyticsMemoryState>(parseAnalyticsMemory(this.storage.read()));
 
+  constructor() {
+    inject(DeviceReader).onOpen(() => {
+      const raw = this.storage.read();
+      if (raw !== null) {
+        this.state.set(parseAnalyticsMemory(raw));
+      } else {
+        this.store();
+      }
+    });
+  }
+
   setChoice(project: string | null, range: string): void {
     this.update((state) =>
       state.project === project && state.range === range ? state : { ...state, project, range },
@@ -118,8 +116,12 @@ export class AnalyticsMemory {
       return;
     }
     this.state.set(next);
+    this.store();
+  }
+
+  private store(): void {
     try {
-      this.storage.write(JSON.stringify(next));
+      this.storage.write(JSON.stringify(this.state()));
     } catch {
       // Full or blocked storage: the choice holds for this visit and is simply not remembered.
     }

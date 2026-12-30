@@ -2,22 +2,22 @@ import { isRepoFullName } from '@shared/contracts';
 import type { FetchLike } from './runner-client';
 
 /**
- * The two GitHub calls a push token makes besides the push (#1371): where its one repository is now, and its own
- * revoke. Both carry the token, so neither follows a redirect and no error repeats anything of a request or answer.
+ * The two GitHub calls the runner makes with a one-repository token besides git's own (#1371): where that repository
+ * is now, and the token's revoke. Both carry the token, so neither follows a redirect and no error repeats anything of a request or answer.
  */
 
 export const GITHUB_API_ORIGIN = 'https://api.github.com';
 const TIMEOUT_MS = 10_000;
 const REVOKE_ATTEMPTS = 3;
 
-export interface PushRepository {
+export interface TokenRepository {
   readonly fullName: string;
   readonly defaultBranch: string;
 }
 
-export interface GitHubPushApi {
+export interface GitHubTokenApi {
   /** The repository with this id, or `null` when GitHub did not answer with it. */
-  repository(id: number, token: string): Promise<PushRepository | null>;
+  repository(id: number, token: string): Promise<TokenRepository | null>;
   /** Whether the token is dead: GitHub took the revoke, or no longer knows the token. */
   revoke(token: string): Promise<boolean>;
 }
@@ -25,11 +25,11 @@ export interface GitHubPushApi {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-export function gitHubPushApi(
+export function gitHubTokenApi(
   fetchImpl: FetchLike = (url, init) => fetch(url, init),
   origin: string = GITHUB_API_ORIGIN,
   retryDelayMs = 500,
-): GitHubPushApi {
+): GitHubTokenApi {
   const call = (method: 'GET' | 'DELETE', path: string, token: string): Promise<Response> =>
     fetchImpl(`${origin}${path}`, {
       method,
@@ -53,7 +53,7 @@ export function gitHubPushApi(
         }
         body = await response.json();
       } catch {
-        // GitHub unreachable or its answer unreadable: the caller refuses the push, and the reason holds nothing more.
+        // GitHub unreachable or its answer unreadable: the caller refuses to use the token, and the reason holds nothing more.
         return null;
       }
       return isRecord(body) &&

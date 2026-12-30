@@ -1,6 +1,6 @@
 /**
  * Whether the PM chat may start a run (#1553 slice 3, ADR 0011 "As built (slice 3)"). Off: the owner starts the team
- * from the board. Plugin 0.17.0, whose `pm-chat` skill stops on the console's answer, is vendored; the switch changes in
+ * from the board. The vendored `pm-chat` skill stops on the console's answer (since plugin 0.17.0); the switch changes in
  * a reviewed PR of its own. The Worker judges it on every path — a command word, a PM card, a tap and a confirming send —
  * so hiding it in the console is never the control. Pause, resume and stop do not depend on it.
  */

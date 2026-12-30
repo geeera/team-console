@@ -329,9 +329,19 @@ describe('AttachField', () => {
     expect(host.field().tookRefusal('item-closed')).toBe(false);
     expect(host.field().tookRefusal('attachment-not-linkable')).toBe(true);
     await settle();
-    expect(one('attach-reason')?.textContent?.trim()).toBe(
-      'Не удалось проверить файл. Загрузите его ещё раз',
+    expect(one('attach-reason')?.textContent?.trim()).toBe('Загрузите файл ещё раз');
+    expect(one('attach-notice')?.textContent?.trim()).toBe(
+      'Один из файлов удалён или уже отправлен. Загрузите файлы ещё раз или уберите их',
     );
+  });
+
+  it('leaves the refusal of an earlier send to the host when none of its files is here', async () => {
+    const { pick, one, host, settle } = await setup();
+    await pick(textFile('a.txt'));
+    expect(host.field().tookRefusal('attachment-not-found', ['01KD0000000000000000000009'])).toBe(false);
+    await settle();
+    expect(one('attach-row')?.getAttribute('data-state')).toBe('ready');
+    expect(one('attach-notice')).toBeNull();
   });
 
   it('deletes unsent files when the form goes away', async () => {

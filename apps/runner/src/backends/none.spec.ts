@@ -64,6 +64,7 @@ describe('none backend', () => {
 
   it('prepares a fresh, private sandbox per job and refuses to reuse one', async () => {
     const sandbox = await backend.prepare({ jobId: JOB_ID, projectSlug: 'team-console' });
+    await backend.open(sandbox);
     expect(sandbox.root).toBe(join(home, 'jobs', JOB_ID));
     for (const dir of [sandbox.root, sandbox.home, sandbox.tmp]) {
       expect((await stat(dir)).mode & 0o777).toBe(0o700);
@@ -79,6 +80,7 @@ describe('none backend', () => {
 
   it('launches with exactly the given env', async () => {
     const sandbox = await backend.prepare({ jobId: JOB_ID, projectSlug: 'team-console' });
+    await backend.open(sandbox);
     const running = await backend.launch(sandbox, spec(sandbox, 'console.log(JSON.stringify(process.env))'));
     const env = JSON.parse(await output(running)) as Record<string, string>;
     // macOS adds __CF_USER_TEXT_ENCODING to every process; nothing of the runner's own env is there.
@@ -88,6 +90,7 @@ describe('none backend', () => {
 
   it('kills the whole process group, a child that ignores SIGTERM included', async () => {
     const sandbox = await backend.prepare({ jobId: JOB_ID, projectSlug: 'team-console' });
+    await backend.open(sandbox);
     const running = await backend.launch(
       sandbox,
       spec(
@@ -176,6 +179,7 @@ describe('none backend', () => {
 
   it('sweeps a detached process left in the sandbox, wipes the sandbox, and preflight then passes', async () => {
     const sandbox = await backend.prepare({ jobId: JOB_ID, projectSlug: 'team-console' });
+    await backend.open(sandbox);
     const detached = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
       cwd: sandbox.home,
       detached: true,

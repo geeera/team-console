@@ -13,7 +13,7 @@ export interface JobContext {
   readonly projectSlug: string | null;
 }
 
-/** The per-job directories, fresh for every job: nothing is inherited from a previous one. */
+/** The per-job directories, fresh for every job: nothing is inherited from a previous one or shared with another. */
 export interface Sandbox {
   readonly jobId: string;
   readonly root: string;
@@ -68,7 +68,10 @@ export interface IsolationBackend {
   readonly kind: RunnerIsolation;
   /** Refuses when the host is not ready: a leftover job process, wrong permissions, no runtime. */
   preflight(): Promise<void>;
+  /** The job's folder, still closed to the job: the runner puts there what the job may read but not change. */
   prepare(job: JobContext): Promise<Sandbox>;
+  /** Hands the folder over to the job and makes its HOME and TMPDIR; nothing runs as the job before. */
+  open(sandbox: Sandbox): Promise<void>;
   launch(sandbox: Sandbox, spec: LaunchSpec): Promise<RunningJob>;
   /**
    * A runner check's fixed command (#1059) in the same isolation as a job, the CLI-floor probe before a listed kind's
@@ -86,7 +89,7 @@ export interface IsolationBackend {
   settle?(sandbox: Sandbox): Promise<readonly Record<string, unknown>[]>;
   /** Runs the clone's git as the job's user (`user`), so the job owns its clone; absent → the runner's git. */
   readonly jobGit?: GitRunner;
-  /** Mode of the runner's directories a job must read (`work/`, `plugin/`, `jobs/`): 0750 on `user`, else 0700. */
+  /** Mode of the runner's directories a job must read (`jobs/`, the plugin's in it): 0750 on `user`, else 0700. */
   readonly sharedDirMode?: 0o700 | 0o750;
 }
 

@@ -63,7 +63,7 @@ const SETTLED: ReadonlySet<OrchestrationFailure['kind']> = new Set(['active', 'i
         <p class="orchestration__state" data-testid="orchestration-state">
           {{ view().stateKey | transloco: view().stateParams }}
         </p>
-        <tc-run-board-line [slug]="slug()" [run]="store.run()" />
+        <tc-run-board-line [slug]="slug()" [run]="store.run()" [isStopped]="offReason() !== null" />
       }
       <button
         tc-button

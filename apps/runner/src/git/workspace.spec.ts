@@ -1,10 +1,19 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fixtureGit, makeRunnerHome } from '../testing/job-fixture';
-import { runnerGitEnv } from './git';
-import { cloneForJob, mirrorPathOf, syncMirror, vendorPlugin, type GitEnvs } from './workspace';
+import { runGit, runnerGitEnv, type GitRunner } from './git';
+import {
+  cloneForJob,
+  mirrorPathOf,
+  prepareJobCode,
+  removeMirror,
+  syncMirror,
+  vendorPlugin,
+  type GitEnvs,
+  type JobCode,
+} from './workspace';
 
 /**
  * #721, threat model C4 "vendored plugin swapped by a job": whoever can write the mirror must not be able to choose
@@ -35,7 +44,10 @@ describe('mirror refs and HEAD stay the upstream’s (#721)', { timeout: 30_000 
 
   const mirror = (): string => mirrorPathOf(fixture.home, 'team-console');
   const vendoredReadme = async (): Promise<string> =>
-    await readFile(join(await vendorPlugin(fixture.home, mirror(), envs.job), 'README.md'), 'utf8');
+    await readFile(
+      join(await vendorPlugin(await mkdtemp(join(fixture.root, 'job-')), mirror(), envs.job), 'README.md'),
+      'utf8',
+    );
 
   // A server that answers as GitHub does for a private repository without a credential, then one that is broken.
   it.each([
@@ -107,5 +119,113 @@ describe('mirror refs and HEAD stay the upstream’s (#721)', { timeout: 30_000 
 
     await syncMirror(fixture.home, 'team-console', fixture.repo, envs);
     expect(fixtureGit(['--git-dir', mirror(), 'symbolic-ref', 'HEAD']).trim()).toBe('refs/heads/trunk');
+  });
+});
+
+describe('what a job reads is in its own folder (#1554)', { timeout: 30_000 }, () => {
+  let fixture: Awaited<ReturnType<typeof makeRunnerHome>>;
+  let envs: GitEnvs;
+
+  beforeEach(async () => {
+    fixture = await makeRunnerHome();
+    const runner = runnerGitEnv({ PATH: process.env['PATH'], HOME: join(fixture.root, 'runner-home') });
+    envs = {
+      runner,
+      job: { PATH: runner['PATH'] ?? '/usr/bin:/bin', HOME: join(fixture.root, 'no-home'), LC_ALL: 'C' },
+    };
+  });
+
+  afterEach(async () => {
+    await fixture.done();
+  });
+
+  interface Prepared {
+    readonly root: string;
+    readonly code: JobCode;
+    /** The job's folder at the moment it was opened to the job. */
+    readonly atOpening: readonly string[];
+  }
+
+  const prepared = async (name: string, jobGit?: GitRunner, slug = 'team-console'): Promise<Prepared> => {
+    const root = join(fixture.root, name);
+    await mkdir(root);
+    let atOpening: string[] = [];
+    const code = await prepareJobCode({
+      home: fixture.home,
+      slug,
+      upstream: fixture.repo,
+      sandbox: { root, clone: join(root, 'clone') },
+      envs: { ...envs, jobGit },
+      open: async () => {
+        atOpening = (await readdir(root)).sort();
+      },
+    });
+    return { root, code, atOpening };
+  };
+
+  it('gives a job of another user a copy of the mirror and the plugin before the folder is opened', async () => {
+    const asked: string[] = [];
+    let copied: number | undefined;
+    const jobGit: GitRunner = async (args, env) => {
+      asked.push(args.join(' '));
+      copied ??= (await stat(join(fixture.root, 'job-a', 'mirror', 'HEAD'))).ino;
+      return await runGit(args, env);
+    };
+    const { root, code, atOpening } = await prepared('job-a', jobGit);
+
+    expect(atOpening).toEqual(['mirror', 'plugin']);
+    expect(code.mirror).toBe(mirrorPathOf(fixture.home, 'team-console'));
+    expect(code.plugin.root).toBe(join(root, 'plugin', code.plugin.tree));
+    expect(await readFile(join(root, 'clone', 'README.md'), 'utf8')).toBe('product\n');
+    // The job's user never reads the project's mirror itself.
+    expect(asked.some((line) => line.includes(join(root, 'mirror')))).toBe(true);
+    expect(asked.filter((line) => line.includes(code.mirror))).toEqual([]);
+    expect(copied).toBeGreaterThan(0);
+    expect(copied).not.toBe((await stat(join(code.mirror, 'HEAD'))).ino);
+    // Gone before the job starts, so it can keep no link to the project's history.
+    expect((await readdir(root)).sort()).toEqual(['clone', 'plugin']);
+  });
+
+  it('closes the folder of all mirrors to the job’s user, one an earlier release left open included', async () => {
+    const work = join(fixture.home, 'work');
+    await mkdir(work, { mode: 0o750 });
+    await chmod(work, 0o750);
+    envs = { ...envs, dirMode: 0o750 };
+    const { root } = await prepared('job-a', (args, env) => runGit(args, env));
+    expect((await stat(work)).mode & 0o777).toBe(0o700);
+    expect((await stat(join(root, 'plugin'))).mode & 0o777).toBe(0o750);
+  });
+
+  it('makes no copy of the mirror where the runner itself makes the clone', async () => {
+    const { root, atOpening } = await prepared('job-a');
+    expect(atOpening).toEqual(['clone', 'plugin']);
+    expect((await readdir(root)).sort()).toEqual(['clone', 'plugin']);
+  });
+
+  it('lets the first jobs of two projects start together: no lock is shared, so both may make `work/`', async () => {
+    const jobs = await Promise.all([
+      prepared('job-a', undefined, 'team-console'),
+      prepared('job-b', undefined, 'another'),
+    ]);
+    expect(jobs.map(({ code }) => code.mirror)).toEqual([
+      mirrorPathOf(fixture.home, 'team-console'),
+      mirrorPathOf(fixture.home, 'another'),
+    ]);
+  });
+
+  it('lets jobs of one project start together, and a removal of the mirror wait its turn', async () => {
+    const jobGit: GitRunner = (args, env) => runGit(args, env);
+    const [first, second] = await Promise.all([
+      prepared('job-a', jobGit),
+      prepared('job-b'),
+      removeMirror(fixture.home, 'team-console'),
+    ]);
+    for (const { root, code } of [first, second]) {
+      expect(await readFile(join(root, 'clone', 'README.md'), 'utf8')).toBe('product\n');
+      expect(code.plugin.root.startsWith(root)).toBe(true);
+    }
+    // A failed job leaves the project's turn to the next one.
+    await expect(prepared('job-a')).rejects.toMatchObject({ code: 'EEXIST' });
+    await expect(prepared('job-c')).resolves.toBeDefined();
   });
 });

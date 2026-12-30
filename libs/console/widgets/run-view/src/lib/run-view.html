@@ -12,9 +12,13 @@
       </span>
       } @else if (isHeadline()) {
       <span class="run-view__chip" data-testid="run-chip">
-        <tc-live-dot
-          [paused]="phase() === 'stalled' || pauseReasonKey() !== null || offReason() !== null"
-        />{{ 'run.boardLine' | transloco: { n: story.orchestration.steps, max: max } }}
+        @if (offReason() === null) {
+        <tc-live-dot [paused]="phase() === 'stalled' || pauseReasonKey() !== null" />
+        } @else {
+        <!-- A held dot is still the green of live work. -->
+        <tc-icon name="stop" size="sm" />
+        } {{ (offReason() === null ? 'run.boardLine' : 'run.boardLineStopped') | transloco: { n:
+        story.orchestration.steps, max: max } }}
       </span>
       } } @if (startedAt(); as started) {
       <p class="run-view__since" data-testid="run-started">
@@ -155,8 +159,14 @@
   </section>
   } @else if (waitInput(); as wait) {
   <!-- A run that waits for another reason is the Needs-you row itself, with Continue (#1035). -->
-  <tc-orchestration-wait role="alert" [wait]="wait" [offReason]="offReason()" (resolved)="onChanged()" />
-  } } @if (phase() === 'stalled') {
+  <tc-orchestration-wait
+    role="alert"
+    [wait]="wait"
+    [offReason]="offReason()"
+    (refusedByStop)="stops.refresh()"
+    (resolved)="onChanged()"
+  />
+  } } @if (phase() === 'stalled' && offReason() === null) {
   <div tc-callout tone="warning" role="alert" data-testid="run-stalled">
     <p><tc-icon name="alert" size="sm" />{{ 'run.stalled' | transloco }}</p>
   </div>

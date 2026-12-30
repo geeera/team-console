@@ -16,7 +16,7 @@ import { provideConsoleI18n, TranslocoService } from '@console/shared/i18n';
 import {
   memoryPersistedStateStorage,
   PERSISTED_STATE_STORAGE,
-  PersistedStateStore,
+  SkinStore,
   type Skin,
 } from '@console/shared/persisted-state';
 import { Sheet } from '@console/shared/ui';
@@ -123,7 +123,7 @@ describe('OverviewPage', () => {
     const ready = TestBed.inject(ProjectsStore).ready();
     http.expectOne(PROJECTS_URL).flush(list);
     await ready;
-    TestBed.inject(PersistedStateStore).setSkin(skin);
+    TestBed.inject(SkinStore).setSkin(skin);
     const fixture = TestBed.createComponent(OverviewPage);
     await fixture.whenStable();
     return { root: fixture.nativeElement as HTMLElement, fixture };

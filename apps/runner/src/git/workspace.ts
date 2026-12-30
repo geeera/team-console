@@ -1,7 +1,10 @@
 import { spawn } from 'node:child_process';
-import { chmod, lstat, mkdir, readdir, rm } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { chmod, cp, lstat, mkdir, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { Sandbox } from '../backends/backend';
 import { ensurePrivateDir, pathExists } from '../config/private-files';
+import { KeyedLock } from '../host/keyed-lock';
 import { LaunchRefusal } from '../jobs/refusal';
 import { assertCleanGitConfig, MIRROR_REFSPEC } from './git-config';
 import { GitError, runGit, type GitRunner } from './git';
@@ -9,8 +12,8 @@ import { GitError, runGit, type GitRunner } from './git';
 /**
  * The job's code (ADR 0008 decisions 2 and 7, threat model C3 row (b), C4 "vendored plugin swapped"): a bare mirror
  * per project under `work/<slug>/mirror`, fetched by the runner before each job; a fresh clone per job copied from it
- * (no hardlinks, no templates, so no hook comes along); and the product-team plugin taken from the default branch
- * into `plugin/<tree>/`, read-only and outside the clone, so a job cannot swap what the next job runs.
+ * (no hardlinks, no templates, so no hook comes along); and the product-team plugin taken from the default branch,
+ * read-only and outside the clone. Whatever a job reads is in its own `jobs/<id>/`, never shared with another job.
  */
 
 export const PLUGIN_PATH_IN_REPO = '.claude/product-team';
@@ -23,11 +26,20 @@ export interface GitEnvs {
   readonly job: Readonly<Record<string, string>>;
   /** Runs the clone's git as the job's user (the `user` backend); absent → the runner's own git. */
   readonly jobGit?: GitRunner | undefined;
-  /** 0750 when a job user must read the mirror (the `user` backend); else 0700. */
+  /** 0750 when a job user must read the runner's folders (the `user` backend); else 0700. */
   readonly dirMode?: 0o700 | 0o750 | undefined;
 }
 
 export const mirrorPathOf = (home: string, slug: string): string => join(home, 'work', slug, 'mirror');
+
+/** Jobs of one project take turns with its mirror: a fetch or a removal would change it under another's copy. */
+const mirrorLock = new KeyedLock();
+
+/** Removes the project's mirror, so that the next job clones it again. */
+export async function removeMirror(home: string, slug: string): Promise<void> {
+  const mirror = mirrorPathOf(home, slug);
+  await mirrorLock.run(mirror, () => removeTree(mirror));
+}
 
 /** Hooks a git command would run; the mirror and the clone are made without templates, so any file here is planted. */
 async function assertNoHooks(hooksDir: string): Promise<void> {
@@ -120,8 +132,11 @@ async function runUpstreamGit(
 export async function syncMirror(home: string, slug: string, url: string, envs: GitEnvs): Promise<string> {
   const mirror = mirrorPathOf(home, slug);
   const expected = { kind: 'mirror', originUrl: url, allowedHelper: null } as const;
-  await ensurePrivateDir(join(home, 'work'), envs.dirMode);
-  await ensurePrivateDir(join(home, 'work', slug), envs.dirMode);
+  const work = join(home, 'work');
+  await ensurePrivateDir(work);
+  // Earlier releases left it open to the job user, who could read every project's source there (#1554).
+  await chmod(work, 0o700);
+  await ensurePrivateDir(join(work, slug));
   if (await pathExists(mirror)) {
     // Judged before the fetch too: a planted hook or fsmonitor would run inside it.
     await assertNoHooks(join(mirror, 'hooks'));
@@ -241,12 +256,11 @@ export interface PluginSource {
 const COMMIT_ID = /^[0-9a-f]{40,64}$/;
 
 /**
- * Extracts `.claude/product-team` of the default branch into `plugin/<tree>/`, re-extracted on every job so a
- * tampered copy never survives, and makes it read-only. The commit is resolved once, so the tree and anything read
+ * Extracts `.claude/product-team` of the default branch into the job's own `plugin/<tree>/` and makes it read-only. The commit is resolved once, so the tree and anything read
  * later for the same job (`chatActDecisionOf`) come from one commit even if the mirror moves in between.
  */
 export async function vendorPluginSource(
-  home: string,
+  jobRoot: string,
   mirror: string,
   env: Readonly<Record<string, string>>,
   dirMode: 0o700 | 0o750 | undefined = 0o700,
@@ -264,12 +278,10 @@ export async function vendorPluginSource(
   if (!TREE_ID.test(tree)) {
     throw new LaunchRefusal('plugin-missing', `the default branch has no ${PLUGIN_PATH_IN_REPO}`);
   }
-  const pluginRoot = join(home, 'plugin');
+  const pluginRoot = join(jobRoot, 'plugin');
   await ensurePrivateDir(pluginRoot, dirMode);
   const target = join(pluginRoot, tree);
   const archive = join(pluginRoot, `${tree}.tar`);
-  await removeTree(target);
-  await rm(archive, { force: true });
   await mkdir(target, { mode: 0o755 });
   try {
     await runGit(['--git-dir', mirror, 'archive', '--format=tar', `--output=${archive}`, tree], env);
@@ -283,10 +295,65 @@ export async function vendorPluginSource(
 
 /** `vendorPluginSource`'s read-only copy alone. */
 export async function vendorPlugin(
-  home: string,
+  jobRoot: string,
   mirror: string,
   env: Readonly<Record<string, string>>,
   dirMode: 0o700 | 0o750 | undefined = 0o700,
 ): Promise<string> {
-  return (await vendorPluginSource(home, mirror, env, dirMode)).root;
+  return (await vendorPluginSource(jobRoot, mirror, env, dirMode)).root;
+}
+
+/** The mirror as the job's user reads it: its own copy, so the project's mirror is free for the next job at once. */
+async function copyMirror(mirror: string, copy: string): Promise<void> {
+  await cp(mirror, copy, {
+    recursive: true,
+    // A file clone where the file system has them (APFS): no time and no space, whatever the size.
+    mode: constants.COPYFILE_FICLONE,
+    force: false,
+    errorOnExist: true,
+  });
+}
+
+export interface JobCodeInput {
+  readonly home: string;
+  readonly slug: string;
+  readonly upstream: string;
+  readonly sandbox: Pick<Sandbox, 'root' | 'clone'>;
+  readonly envs: GitEnvs;
+  /** Hands the job's folder over to the job: from here on the job's user can write in it. */
+  readonly open: () => Promise<void>;
+}
+
+export interface JobCode {
+  /** The project's mirror, the runner's own: the object store of a push. */
+  readonly mirror: string;
+  readonly plugin: PluginSource;
+}
+
+/**
+ * Everything of the project a job reads, in its folder: the plugin, written while the folder is still closed, and the
+ * clone. Both come from one state of the mirror. Where the job is another user, that user makes the clone, from a copy
+ * of the mirror, after the folder is open; the copy is gone before the job starts.
+ */
+export async function prepareJobCode(input: JobCodeInput): Promise<JobCode> {
+  const { home, slug, upstream, sandbox, envs } = input;
+  const jobMirror = envs.jobGit === undefined ? null : join(sandbox.root, 'mirror');
+  const code = await mirrorLock.run(mirrorPathOf(home, slug), async (): Promise<JobCode> => {
+    const mirror = await syncMirror(home, slug, upstream, envs);
+    const plugin = await vendorPluginSource(sandbox.root, mirror, envs.job, envs.dirMode);
+    if (jobMirror === null) {
+      await cloneForJob(mirror, sandbox.clone, upstream, envs);
+    } else {
+      await copyMirror(mirror, jobMirror);
+    }
+    return { mirror, plugin };
+  });
+  await input.open();
+  if (jobMirror !== null) {
+    await cloneForJob(jobMirror, sandbox.clone, upstream, envs);
+    // Before anything of the job runs: macOS lets it hard-link a file it can read, and a sweep never finds that link,
+    // since its owner is the runner.
+    await removeTree(jobMirror);
+  }
+  return code;
 }

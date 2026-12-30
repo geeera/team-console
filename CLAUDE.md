@@ -74,7 +74,7 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   secret or a dashboard edit) and no `job-push-token` row of `operator_stops` stops it; `accountNotStoppedSql` holds the request and the hand-over
   (#1559). The runner's side: a job asks `/ops/push` with no member and never sees a token; `JobPusher`
   (`apps/runner/src/jobs/job-pusher.ts`) takes the commits in as data (`git/job-pack.ts`), pushes with config from
-  `git/push-remote.ts` alone, revokes and settles on every path. `run-job.ts` gives a pusher to a `task` job on the `user`
+  `git/token-git-env.ts` alone, and `OneUseToken` (`jobs/one-use-token.ts`) revokes and settles on every path. `run-job.ts` gives a pusher to a `task` job on the `user`
   backend only, and closes it at every stop and end of the job.
 - Console-driven orchestration (#1039, ADR 0010, migration 0045): a run is a chain of short `orchestrate` step jobs,
   never one long one; the run lock is `team_state.orchestrate_run_id`, cleared by a hard-cancel Stop. A step mints
@@ -555,7 +555,17 @@ navigation to the same URL with `?ngsw-bypass=1` (stripped again in `main.ts`), 
 owner out. Build time reaches the app through the build `define`
 `__TC_BUILT_AT__` (defaults to `local`); the version comes from `package.json`.
 
-Spaces shell (#23): `@console/shared/persisted-state` (`PersistedStateStore` over `localStorage` key `tc.state.v1`,
+On-device state is kept per person: `DeviceReader` (`@console/shared/platform`) keeps the state of the last reader only,
+under `tc.person.<reader>.` (`storageOf(name)`: use it for anything that belongs to a person; a key outside the
+prefix is the device's own). `readerInterceptor` hands it `X-Console-Reader` of each fresh 2xx `/api` answer. Only a
+different, present id is another person: `ReaderHandover` (`apps/console/src/app/`) then ends the browser's
+push subscription (`EarlierPush`; while one may remain, `PushHold` keeps push off with one line in Settings and later
+starts retry), names the new reader, deletes every other reader's keys and reloads once. A tab that learns of the change
+from another tab only reloads; each start also removes other readers' leftovers (`ReaderUpkeep`). After an expired session nothing stored is read until an answer names
+its reader. The id is a storage label: never branch on it for access, never log it. The look has its own device key
+(`SkinStore`, `tc.skin.v1`).
+
+Spaces shell (#23): `@console/shared/persisted-state` (`PersistedStateStore` over the person's `state.v1`,
 guarded by `isPersistedStateV1`, debounced writes, immediate for the chat draft, flushed on `visibilitychange`/`pagehide`;
 never sent to the Worker), `@console/entities/project` (`ProjectsStore` — `ready()` gates the `p/:slug` `canMatch`
 guard; `NeedsYouCounts` polls `GET /api/v1/needs-you` per minute while visible; `spaceUrlOf`/`spaceLocationOf`),
@@ -756,8 +766,8 @@ pull request has another head or base (`review-target-moved`) and wakes the run:
 its changes requested holds on the head (`verdictGiven`, judged again inside the insert: `reviewsUnanswered`) or `REVIEW_TRIES_MAX` (3) of its reviews ended without one (`triesUsed`; a cancelled one is no try). The owner's request skips that rule: no parent, `requested_by` `owner`, no page sends it yet.
 Review input (#1567): `GET prs/:number/review-input` (`routes/pr-review-input.ts`, matrix: the review roles) answers a
 running `review` job, on its own pull request only (`runningReviewOf`, `gate/review-job.ts`, shared with `POST verdicts`),
-`ReviewInputDto`: title, body, checks, why SECURITY is needed (`securityReadsOf`, shared with the gate), linked keys and
-its own role's earlier verdicts. Read live, not cached; 20 reads per job and hour. It never answers another role's
+`ReviewInputDto`: title, body, `merge_base` (GitHub's compare, not the clone's), checks, why SECURITY is needed
+(`securityReadsOf`, shared with the gate), linked keys and its own role's earlier verdicts. Read live, not cached; 20 reads per job and hour. It never answers another role's
 verdict, GitHub's comments or the *For the owner* section, and answers no text once the head or the base moved. Every
 other caller gets one and the same 403 `review-input-refused`.
 
@@ -779,14 +789,18 @@ recorded in the fixtures. Regenerate from a fresh plugin clone, never from `.cla
 - one page of changed files: an old path counts, and a longer list is taken for code with SECURITY required;
 - linked items: no item, or a `security` one, requires SECURITY;
 - CI: `pull_requests.ci_state`, re-read with `ci.status` only when stale or `unknown`;
+- names of failing and pending checks (`headChecksOf`, #1567): read live only when CI has not passed; they explain the
+  state and never decide it;
+- `mergeable`: read live for an open PR, `unknown` when GitHub has another head or base than the one judged; a conflict
+  does not make `passed` false;
 - verdicts: `VerdictsRepo.inForcePerRole` (`verdictInForceSql`), `current` by `isVerdictCurrent`. Changes requested stays
   in force on its commit, whatever the base, until a later verdict of a review the owner asked for (#1567); never read a
   role's newest verdict instead.
 A fork head (`head_fork`, set by `isForkHead` of `@worker/vcs` in the hooks delivery and the sync; a deleted fork
 counts), a head never judged and a head branch naming no linked item are in `missing` and never pass. Budget: 4 D1
-queries, and 3 provider reads (4 with stale CI) plus the token mint. `PUT gate-source {gateSource}` is owner-only,
-audits `project.gate-source-changed {from, to}` on a change only (`GateSourceRepo`), and is 422
-`gate-source-invalid` otherwise. Fixtures: `gate.not-found|not-cut-over.json`.
+queries, and 4 provider reads of an open PR (3 more when CI has not passed, 1 more with stale CI) plus the token mint.
+`PUT gate-source {gateSource}` is owner-only, audits `project.gate-source-changed {from, to}` on a change only
+(`GateSourceRepo`), and is 422 `gate-source-invalid` otherwise. Fixtures: `gate.not-found|not-cut-over.json`.
 GitHub-tracker judgement (#1556 slice 1): on a project still on GitHub Issues the same route answers account people
 with `source: 'github'` (`gate/github-judgement.ts`), the plugin's `pr gate` outside a job ported in `@worker/gate`
 (`githubGatePolicy`, `judgeGitHubGate`, `githubLinkedItems`, `summariseChecks`), golden-tested against
@@ -1121,7 +1135,8 @@ empty or malformed Access vars fail closed. `csrfMiddleware` then requires `Sec-
 `Origin`) and JSON bodies on writes (403 `csrf`, 415). Only `ENVIRONMENT=local` + `AUTH_MODE=local` together skip
 the JWT check (the api vitest config binds both so route specs run; `auth.middleware.spec.ts` uses
 `src/testing/access-kit.ts` to sign tokens and stub the JWKS). Log `identity.kind` only, never the email or token
-(nor a job stand-in's token or payload).
+(nor a job stand-in's token or payload). `readerIdMiddleware` runs after them and puts `X-Console-Reader` on `no-store` answers
+to a signed-in person; it grants nothing and is never read from a request.
 Account scope (#466, ADR 0008 decision 2, T-2): before the Access check, a live `__Host-tc_session` cookie
 (`auth/session.ts`: 43 base64url characters, SHA-256 looked up in `sessions`, unrevoked and unexpired; T-3 creates
 them) mints `{kind: 'user', door: 'session', userId, memberships}` with the memberships read from `account_members`

@@ -21,6 +21,7 @@ import { provideAppUpdates } from './app-updates';
 import { appRoutes } from './app.routes';
 import { buildInfo } from './build-info';
 import { serviceWorkerOptions } from './pwa';
+import { provideReaderUpkeep } from './reader-upkeep.providers';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -35,6 +36,8 @@ export const appConfig: ApplicationConfig = {
     provideAppUpdates(),
     // A screen whose chunk did not load (often right after an update) reloads once instead of staying blank (#1316).
     provideRouteChunkRecovery(),
+    // Finishes what a change of person could not: push still held, and pages kept in memory from before it.
+    provideReaderUpkeep(),
     // A tapped notification opens its item inside the running app too (#36); only Worker-built targets.
     providePushTaps(),
     // The install card's one offer per launch counts screens from the first navigation (#761).
