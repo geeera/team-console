@@ -61,7 +61,7 @@
   /* #1649: the heading takes the room the controls leave and its line wraps there, so at 768 the head stays one row. */
   .page__heading {
     flex: 1 1 0;
-    min-width: 12rem;
+    min-width: var(--field-w-short);
   }
 
   .page__heading:has(> .page__title.tc-sr-only) {

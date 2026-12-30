@@ -206,6 +206,32 @@ test.describe('the goal of a project', () => {
     await expect(error).toContainText(/Попробуем снова в \d{2}:\d{2}\./);
   });
 
+  // #1649: a «Next» row whose chip left the title a sliver cut it to «project Nee…» (es); short of room the chip
+  // goes under the title, so no title of the fixture is clamped.
+  for (const lang of ['es', 'de', 'ru'] as const) {
+    test(`no title in «Next» is cut on the phone (${lang})`, async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name !== 'iphone', 'the narrow row is the phone layout');
+      if (lang !== 'ru') {
+        await page.goto('/settings');
+        await switchLanguage(page, lang);
+      }
+      await page.goto('/p/team-console/goal');
+      const rows = page.getByTestId('goal-next-item');
+      await expect(rows.first()).toBeVisible();
+      const cut = await rows
+        .locator('.gi__title')
+        .evaluateAll((titles) =>
+          titles
+            .filter((title) => title.scrollHeight > title.clientHeight + 1)
+            .map(
+              (title) =>
+                `«${title.textContent?.trim()}» in ${Math.round(title.getBoundingClientRect().width)} px`,
+            ),
+        );
+      expect(cut, 'titles cut in «Next»').toEqual([]);
+    });
+  }
+
   test('on the phone the heading takes focus on arrival and the bottom bar keeps one line in every language', async ({
     page,
   }, testInfo) => {
