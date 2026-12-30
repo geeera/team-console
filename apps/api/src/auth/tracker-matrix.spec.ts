@@ -27,6 +27,7 @@ import {
 import type { TestJob } from '../testing/local-job-kit';
 import { createBody, noteBody, seedChatTurn, sendAction } from '../testing/chat-action-kit';
 import { cancelJobsInFlight, seedClaimedJob, seedClaimedRunStep, sendAsJob } from '../testing/runner-kit';
+import { seedReviewWorld } from '../testing/verdict-kit';
 import { seedMembership, seedSessionUser, sendAsSession, type SessionUser } from '../testing/session-kit';
 import { JOB_ROLES, type JobRole } from './job-roles';
 import {
@@ -1273,7 +1274,8 @@ describe('a chat job reads what the pm reads and writes only its replies', () =>
   });
 });
 
-// #1567: a run's step and its developer's task write what their skills' commands write, below their role's rows.
+// #1567: a run's step, its developer's task and its review write what their skills' commands write, below their
+// role's rows.
 const KIND_WRITES: readonly (readonly [string, readonly TrackerRoute[]])[] = [
   [
     'orchestrate',
@@ -1293,6 +1295,7 @@ const KIND_WRITES: readonly (readonly [string, readonly TrackerRoute[]])[] = [
       `POST ${P}/:slug/items/:key/pr-links`,
     ],
   ],
+  ['review', [`POST ${P}/:slug/prs/:number/verdicts`]],
 ];
 
 describe.each(KIND_WRITES)('the writes of a job of kind %s', (kind, writes) => {
@@ -1301,7 +1304,9 @@ describe.each(KIND_WRITES)('the writes of a job of kind %s', (kind, writes) => {
     const refused = isRefusedToJobKind(kind, method, path.replace(/:[a-z]+/g, 'x'));
     expect(refused).toBe(method !== 'GET' && !writes.includes(route));
   });
+});
 
+describe.each(['orchestrate', 'task'])('a job of kind %s', (kind) => {
   it('answers a write its role is refused too with the row’s own refusal', async () => {
     const project = await seedTrackerProject();
     const { runner, jobToken } = await seedClaimedJob(project.slug, kind);
@@ -1341,6 +1346,21 @@ describe.each(KIND_WRITES)('the writes of a job of kind %s', (kind, writes) => {
     expect(await countRows('item_events', project.slug)).toBe(before);
     const note = await sendAsJob(runner, jobToken, 'POST', `${path}/comments`, { kind: 'note', body: 'Why' });
     expect(note.status).toBe(201);
+  });
+});
+
+describe('a job of kind review', () => {
+  it('writes nothing on the items its role may comment on, and reads them', async () => {
+    const world = await seedReviewWorld();
+    const { path } = await seedItem(world.project, { status: 'approved' });
+    const before = await countRows('item_events', world.project.slug);
+    const asReview = (method: string, url: string, body?: unknown): Promise<Response> =>
+      sendAsJob(world.reviewer, world.reviewToken, method, url, body);
+    const comment = await asReview('POST', `${path}/comments`, { kind: 'note', body: 'Looks fine' });
+    expect(comment.status).toBe(403);
+    expect(await slugOf(comment)).toBe('job-kind');
+    expect((await asReview('GET', path)).status).toBe(200);
+    expect(await countRows('item_events', world.project.slug)).toBe(before);
   });
 });
 

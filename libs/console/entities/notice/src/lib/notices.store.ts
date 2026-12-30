@@ -1,7 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { IDLE_POLL_MS, pollWhileVisible } from '@console/shared/utils';
-import type { AccountNoticeDto } from '@shared/contracts';
+import type { AccountNoticeDto, AccountNoticeListDto } from '@shared/contracts';
 import { noticeFailureOf, withAllNoticesRead, withNoticeRead, type NoticeFailure } from './notice.model';
 import { NoticesApi } from './notices.api';
 
@@ -23,6 +23,9 @@ export class NoticesStore {
   private readonly api = inject(NoticesApi);
   private readonly document = inject(DOCUMENT);
   private reading: Promise<void> | null = null;
+  /** The mark on its way, and how many were sent: a list read across one may still say «unread». */
+  private marking: Promise<unknown> | null = null;
+  private marksSent = 0;
 
   readonly status = signal<NoticesStatus>('idle');
   readonly notices = signal<readonly AccountNoticeDto[]>([]);
@@ -116,8 +119,9 @@ export class NoticesStore {
     this.isMarking.set(true);
     this.actionFailure.set(null);
     try {
-      await call();
-      applied();
+      this.marksSent += 1;
+      this.marking = call().then(applied);
+      await this.marking;
       return true;
     } catch (error: unknown) {
       const failure = noticeFailureOf(error);
@@ -125,7 +129,21 @@ export class NoticesStore {
       failed?.(failure);
       return false;
     } finally {
+      this.marking = null;
       this.isMarking.set(false);
+    }
+  }
+
+  /** The Worker's list as of after every mark sent so far: an older one would put a read notice back to unread. */
+  private async listAfterMarks(): Promise<AccountNoticeListDto> {
+    for (;;) {
+      const sent = this.marksSent;
+      const list = await this.api.list();
+      if (sent === this.marksSent && this.marking === null) {
+        return list;
+      }
+      // How the mark ended is `mark`'s to say.
+      await Promise.allSettled([this.marking]);
     }
   }
 
@@ -136,7 +154,7 @@ export class NoticesStore {
       this.status.set('loading');
     }
     try {
-      const list = await this.api.list();
+      const list = await this.listAfterMarks();
       this.notices.set(list.notices);
       this.unreadCount.set(list.unreadCount);
       this.failure.set(null);

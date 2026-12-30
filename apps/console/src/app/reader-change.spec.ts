@@ -11,12 +11,11 @@ const DRAFT = personKeyOf(ANN, 'draft');
 const BENS_DRAFT = personKeyOf(BEN, 'draft');
 
 describe('ReaderChanges, with ReaderUpkeep', () => {
-  let stop: () => void = () => undefined;
   const platform = { reload: vi.fn(), loadHandover: vi.fn(async () => ReaderHandover) };
   const push = { end: vi.fn() };
 
   /** One page load over the same storage. */
-  async function start(answers: string | null): Promise<ReaderChanges> {
+  async function start(answers: string | null, isUpkeepStarted = true): Promise<ReaderChanges> {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
@@ -25,8 +24,9 @@ describe('ReaderChanges, with ReaderUpkeep', () => {
       ],
     });
     const handover = TestBed.inject(ReaderChanges);
-    stop();
-    stop = TestBed.inject(ReaderUpkeep).start();
+    if (isUpkeepStarted) {
+      TestBed.inject(ReaderUpkeep).start();
+    }
     const reader = TestBed.inject(DeviceReader);
     reader.seen(answers, reader.askedAt());
     await settle();
@@ -47,7 +47,6 @@ describe('ReaderChanges, with ReaderUpkeep', () => {
   });
 
   afterEach(() => {
-    stop();
     vi.restoreAllMocks();
     localStorage.clear();
     sessionStorage.clear();
@@ -198,8 +197,8 @@ describe('ReaderChanges, with ReaderUpkeep', () => {
     expect(localStorage.getItem(READER_KEY)).toBe(BEN);
   });
 
-  it('loads a page kept in memory again when the browser moved on, and leaves any other alone', async () => {
-    await start(ANN);
+  it('loads a page kept in memory again when the browser moved on, and leaves any other alone, before the upkeep has started too', async () => {
+    await start(ANN, false);
     const shown = (persisted: boolean) =>
       window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted }));
     shown(true);

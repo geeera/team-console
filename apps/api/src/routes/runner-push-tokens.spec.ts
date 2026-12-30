@@ -421,6 +421,7 @@ describe('POST /runner/jobs/:id/vcs-token: refusals', () => {
 
   it.each([
     ['no installation', `UPDATE projects SET installation_id = NULL WHERE slug = ?1`],
+    ['an archive date', `UPDATE projects SET archived_at = '2026-12-30T10:00:00.000Z' WHERE slug = ?1`],
     [
       'an installation not linked to its account',
       `UPDATE projects SET installation_id = 999 WHERE slug = ?1`,
@@ -597,6 +598,22 @@ describe('POST /runner/jobs/:id/vcs-token: refusals', () => {
     expect(await withheldAudits(world.jobId)).toEqual([
       expect.objectContaining({ failure: 'job-ended', revoke: 'revoked' }),
     ]);
+  });
+
+  it('revokes and withholds a token minted while the project was archived', async () => {
+    const world = await seedTask();
+    const github = scriptedGitHub({
+      beforeMint: async () => {
+        await env.DB.prepare(`UPDATE projects SET archived_at = ?2 WHERE slug = ?1`)
+          .bind(world.slug, new Date().toISOString())
+          .run();
+      },
+    });
+    const response = await askToken(world.runner, world.jobId, github);
+    expect(response.status).toBe(409);
+    expect(await slugOfProblem(response)).toBe('vcs-token-repository');
+    expect(github.revoked).toEqual([`Bearer ${TOKEN_SENTINEL}1`]);
+    expect(await tokenRows(world.jobId)).toEqual([{ status: 'withheld', failure: 'job-ended' }]);
   });
 
   it('revokes and withholds a token minted while the operator stop was set, answering 503 vcs-token-stopped', async () => {

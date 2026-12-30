@@ -1,5 +1,5 @@
-import { EnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { provideLazyInitializer } from '@console/shared/platform';
 import { PushTaps } from './push-taps';
 import { providePushTaps } from './push-taps.providers';
@@ -24,9 +24,10 @@ describe('providePushTaps', () => {
     TestBed.configureTestingModule({
       providers: [providePushTaps(), { provide: PushTaps, useValue: { start } }],
     });
-    TestBed.inject(EnvironmentInjector);
+    const router = TestBed.inject(Router);
 
     expect(start).not.toHaveBeenCalled();
+    await router.navigateByUrl('/');
     await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1));
     expect(stop).not.toHaveBeenCalled();
 
