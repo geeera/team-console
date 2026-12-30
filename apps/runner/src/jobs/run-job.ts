@@ -104,6 +104,8 @@ export interface JobRunDeps {
   readonly now: () => Date;
   /** Aborted on Ctrl-C / SIGTERM. */
   readonly shutdown: AbortSignal;
+  /** Aborted when the console handed this job to this runner again: this attempt ends without another word about it. */
+  readonly superseded?: AbortSignal;
   readonly limitStreak: number;
   /**
    * The scope the console answered last (#775): `GET /runner/self` at the loop's start, then each claim. The job's
@@ -136,6 +138,8 @@ export interface JobRunDeps {
   readonly heartbeatMs?: number;
   /** The job's lease as the claim gave it; the contract's when absent. */
   readonly leaseMs?: number;
+  /** When the claim was sent, which is where the lease starts; the job's start when absent. */
+  readonly claimedAt?: Date;
   readonly flushMs?: number;
   /** One minute of `maxMinutes`; shorter in specs. */
   readonly minuteMs?: number;
@@ -157,7 +161,8 @@ const armRealTimer = (fire: () => void, ms: number): (() => void) => {
   return () => clearTimeout(id);
 };
 
-export type StopReason = 'max-minutes' | 'runner-shutdown' | 'lease-lost' | 'console-unreachable';
+export type StopReason =
+  'max-minutes' | 'runner-shutdown' | 'lease-lost' | 'console-unreachable' | 'superseded';
 
 export interface JobReport {
   readonly result: FinishJobInput['result'];
@@ -241,6 +246,15 @@ export async function runJob(
   };
   const onShutdown = (): void => stop('runner-shutdown');
   deps.shutdown.addEventListener('abort', onShutdown);
+  const onSuperseded = (): void => {
+    // The console tells the attempts apart by nothing the runner sends, so whatever this one still said would count for
+    // the new one: its socket, beats, events and finish end here.
+    registry.drop(job.id);
+    clearInterval(heartbeat);
+    events.discard();
+    stop('superseded');
+  };
+  deps.superseded?.addEventListener('abort', onSuperseded);
   // Set once the CLI is about to start; every beat from then on carries the watch state (#1320).
   let jobWatch: JobWatch | null = null;
   // #1326: the usage-window report rides on the beat whenever it says something the console does not have yet.
@@ -248,9 +262,14 @@ export async function runJob(
   const lease = new LeaseFence({
     leaseMs: deps.leaseMs ?? JOB_LEASE_SECONDS * 1000,
     now: deps.now,
+    heldFrom: deps.claimedAt,
     onLapse: () => stop('console-unreachable'),
   });
   const sendBeat = async (input: HeartbeatInput): Promise<void> => {
+    // The CLI's last output is still read after the kill, and a limit in it asks for a beat.
+    if (deps.superseded?.aborted) {
+      return;
+    }
     const sentAt = deps.now();
     try {
       await client.heartbeat(job.id, input);
@@ -354,7 +373,7 @@ export async function runJob(
     const upstream = await projectRepositoryOf({
       home: deps.home,
       slug: job.projectSlug,
-      configured: deps.readRepositories === undefined ? config.repositories : await deps.readRepositories(),
+      readConfigured: deps.readRepositories ?? (async () => config.repositories),
       offered: deps.repository,
       lookup: deps.repositoryLookup ?? gitHubRepositoryLookup(),
       onAccepted: ({ id, fullName }, renamed) => {
@@ -608,13 +627,21 @@ export async function runJob(
   }
   // #1326: a reading the console does not have yet goes on one last beat, while the job still holds its lease.
   const unflushed = limits.pending();
-  if (unflushed !== undefined && stopReason !== 'lease-lost' && stopReason !== 'console-unreachable') {
+  const isSuperseded = deps.superseded?.aborted === true;
+  if (
+    unflushed !== undefined &&
+    !isSuperseded &&
+    stopReason !== 'lease-lost' &&
+    stopReason !== 'console-unreachable'
+  ) {
     const watch = jobWatch?.dto();
     await sendBeat({ ...(watch === undefined ? {} : { watch }), limits: unflushed });
   }
   try {
     await events.close();
-    await client.finish(job.id, finish);
+    if (deps.superseded?.aborted !== true) {
+      await client.finish(job.id, finish);
+    }
   } catch (error: unknown) {
     reportError(error);
   } finally {

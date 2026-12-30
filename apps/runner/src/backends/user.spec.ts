@@ -98,6 +98,7 @@ describe('user backend', () => {
     onCall = async () => undefined;
     answer('/usr/bin/id -g _tcjob', { code: 0, stdout: `${String(gid)}\n` });
     answer('/usr/bin/pgrep -u _tcjob', { code: 1, stdout: '' });
+    answer('/usr/bin/pgrep -U _tcjob', { code: 1, stdout: '' });
   });
 
   afterEach(async () => {
@@ -128,6 +129,7 @@ describe('user backend', () => {
       '/usr/bin/id -g _tcjob',
       SUDO('reap'),
       '/usr/bin/pgrep -u _tcjob',
+      '/usr/bin/pgrep -U _tcjob',
       SUDO('scheduled'),
       SUDO('sweep'),
       SUDO('run'), // mkdir HOME and TMPDIR as _tcjob
@@ -139,19 +141,20 @@ describe('user backend', () => {
       LEFT(sandbox.root),
       SUDO('sweep'),
       '/usr/bin/pgrep -u _tcjob',
+      '/usr/bin/pgrep -U _tcjob',
     ]);
     // sudo finds node for job-exec on this PATH; nothing of the runner's env goes along.
     expect(calls.filter((call) => call.line.startsWith('/usr/bin/sudo')).map((call) => call.env)).toEqual(
       Array.from({ length: 10 }, () => ({ PATH: `${NODE_DIR}:${SYSTEM_PATH}` })),
     );
-    expect(JSON.parse(calls[5]?.stdin ?? '')).toEqual({
+    expect(JSON.parse(calls[6]?.stdin ?? '')).toEqual({
       command: '/bin/mkdir',
       argv: ['-m', '700', sandbox.home, sandbox.tmp],
       env: { PATH: SYSTEM_PATH },
       cwd: sandbox.root,
     });
     // The job's env and token travel on stdin only, never in argv.
-    expect(JSON.parse(calls[6]?.stdin ?? '')).toEqual({
+    expect(JSON.parse(calls[7]?.stdin ?? '')).toEqual({
       command: 'claude',
       argv: ['-p', 'prompt'],
       env: { HOME: sandbox.home, TMPDIR: sandbox.tmp, TC_JOB_TOKEN: 'tcj_secret' },
@@ -186,8 +189,46 @@ describe('user backend', () => {
       '/usr/bin/id -g _tcjob',
       SUDO('reap'),
       '/usr/bin/pgrep -u _tcjob',
+      '/usr/bin/pgrep -U _tcjob',
     ]);
   });
+
+  it('refuses while a set-user-id program the job started still runs, which only its real user id shows', async () => {
+    answer('/usr/bin/pgrep -U _tcjob', { code: 0, stdout: '888\n' });
+    await expect(backend().preflight()).rejects.toThrow(/still running \(pid 888\)/);
+  });
+
+  it('leaves another slot’s folder alone (#1554)', async () => {
+    const other = join(home, 'jobs', JOB_ID);
+    await mkdir(other, { recursive: true, mode: 0o700 });
+    await chmod(join(home, 'jobs'), 0o750);
+    await backend().preflight(new Set([JOB_ID]));
+    expect(calls.some((call) => call.line.includes('wipe'))).toBe(false);
+    expect((await stat(other)).isDirectory()).toBe(true);
+  });
+
+  it.each(['sweep', 'wipe'] as const)(
+    'ends a %s that hangs by killing the job user’s processes',
+    async (mode) => {
+      const limits: [string, number | undefined][] = [];
+      const hanging: Exec = async (command, args, options) => {
+        const line = [command, ...args].join(' ');
+        limits.push([line, options?.timeoutMs]);
+        if (line.startsWith(SUDO(mode))) {
+          throw new ExecTimeoutError(command);
+        }
+        return await exec(command, args, options);
+      };
+      const user = backend({ exec: hanging });
+      const sandbox = await user.prepare({ jobId: JOB_ID, projectSlug: 'team-console' });
+      await user.open(sandbox);
+      limits.length = 0;
+      await expect(user.cleanup(sandbox)).rejects.toThrow(`job-exec ${mode} did not end in 10 minutes`);
+      const at = limits.findIndex(([line]) => line.startsWith(SUDO(mode)));
+      expect(limits[at]?.[1]).toBe(600_000);
+      expect(limits[at + 1]?.[0]).toBe(SUDO('reap'));
+    },
+  );
 
   it('fails cleanup when a _tcjob process survives it, so the next preflight refuses', async () => {
     const user = backend();
@@ -358,6 +399,7 @@ describe('user backend', () => {
       '/usr/bin/id -g _tcjob',
       SUDO('reap'),
       '/usr/bin/pgrep -u _tcjob',
+      '/usr/bin/pgrep -U _tcjob',
       SUDO('scheduled'),
       SUDO('sweep'),
       SUDO('run'), // mkdir HOME and TMPDIR as _tcjob
@@ -367,10 +409,11 @@ describe('user backend', () => {
       LEFT(join(home, 'jobs', CHECK_ID)),
       SUDO('sweep'),
       '/usr/bin/pgrep -u _tcjob',
+      '/usr/bin/pgrep -U _tcjob',
     ]);
     expect(stderrOption).toBe('ignore');
     const sandbox = join(home, 'jobs', CHECK_ID);
-    expect(JSON.parse(calls[6]?.stdin ?? '')).toEqual({
+    expect(JSON.parse(calls[7]?.stdin ?? '')).toEqual({
       command: '/opt/homebrew/bin/claude',
       argv: ['--version'],
       env: {
@@ -577,6 +620,7 @@ describe('user backend', () => {
     const planted = [
       '/x/\u001b[31mred',
       '/x/\u202egnp',
+      '/x/a\\u000a | b',
       ...Array.from({ length: 10 }, (_, at) => `/x/${String(at)}`),
     ];
     answer(SUDO(`wipe ${sandbox.root}`), {
@@ -588,8 +632,10 @@ describe('user backend', () => {
       () => '',
       (error: unknown) => (error instanceof BackendError ? error.message : 'another error'),
     );
-    expect(message).toContain('job-exec: could not remove: | /x/\\u001b[31mred | /x/\\u202egnp | /x/0 |');
-    expect(message).toMatch(/ \| and 4 more$/);
+    expect(message).toContain(
+      'job-exec: could not remove: | /x/\\u001b[31mred | /x/\\u202egnp | /x/a\\u005cu000a \\u007c b |',
+    );
+    expect(message).toMatch(/ \| and 5 more$/);
     expect(message).toMatch(/^[\x20-\x7e]+$/);
 
     answer(SUDO('sweep'), { code: 1, stdout: '', stderr: `/tmp/${'l'.repeat(500)}\n` });

@@ -44,7 +44,21 @@ export const JOB_PUSH_PERMISSIONS: Readonly<Record<string, 'write'>> = Object.fr
   contents: 'write',
 });
 
-export const SCOPED_MINT_KINDS = ['actions-dispatch', 'environment-read', 'workflow-pr', 'job-push'] as const;
+/**
+ * #1695: the fetch of one repository by the git of the runner that holds a job. Contents read alone (GitHub adds
+ * `metadata: read` by itself). The token is handed to that runner and to nothing else.
+ */
+export const JOB_READ_PERMISSIONS: Readonly<Record<string, 'read'>> = Object.freeze({
+  contents: 'read',
+});
+
+export const SCOPED_MINT_KINDS = [
+  'actions-dispatch',
+  'environment-read',
+  'workflow-pr',
+  'job-push',
+  'job-read',
+] as const;
 export type ScopedMintKind = (typeof SCOPED_MINT_KINDS)[number];
 
 export const SCOPED_MINT_PERMISSIONS: {
@@ -54,6 +68,7 @@ export const SCOPED_MINT_PERMISSIONS: {
   'environment-read': ENVIRONMENT_READ_PERMISSIONS,
   'workflow-pr': WORKFLOW_PR_PERMISSIONS,
   'job-push': JOB_PUSH_PERMISSIONS,
+  'job-read': JOB_READ_PERMISSIONS,
 });
 
 /**
@@ -64,6 +79,9 @@ export const SWITCHED_SCOPED_KINDS: ReadonlySet<ScopedMintKind> = new Set<Scoped
 
 /** #1371: the kinds behind the job-push switch (`ALLOW_JOB_PUSH_TOKENS`), a switch of their own. */
 export const JOB_PUSH_SCOPED_KINDS: ReadonlySet<ScopedMintKind> = new Set<ScopedMintKind>(['job-push']);
+
+/** #1695: the kinds behind the job-read switch (`ALLOW_JOB_READ_TOKENS`), a switch of their own. */
+export const JOB_READ_SCOPED_KINDS: ReadonlySet<ScopedMintKind> = new Set<ScopedMintKind>(['job-read']);
 
 /** The installation and the one repository, by id, a scoped token is minted for: always the project row's own. */
 export interface ScopedMintTarget {
@@ -77,6 +95,7 @@ export interface ScopedMintFacts extends ScopedMintTarget {
 
 /** Why a scoped mint handed out no token: a fixed enum, never GitHub's text. */
 export type ScopedMintFailure =
+  /** The kind's own switch is off on this Worker, whatever the kind may do. */
   | 'write-disabled'
   | 'permission-missing'
   | 'installation-missing'
@@ -179,6 +198,22 @@ export function jobPushDisabledError(): GitHubError {
   );
 }
 
+/**
+ * 503 `github-read-token-disabled` (#1695): the job-read switch (`ALLOW_JOB_READ_TOKENS`) is off on this Worker, so the
+ * mint was refused before anything was asked of GitHub.
+ */
+export function jobReadDisabledError(): GitHubError {
+  return new GitHubError(
+    {
+      type: 'github-read-token-disabled',
+      title: 'Read tokens for jobs are switched off on this console',
+      status: 503,
+      detail: 'The operator has switched off read tokens for jobs',
+    },
+    null,
+  );
+}
+
 /** The fixed failure a scoped mint's error is put down to. */
 export function scopedMintFailureOf(error: unknown): ScopedMintFailure {
   if (!(error instanceof GitHubError)) {
@@ -187,6 +222,7 @@ export function scopedMintFailureOf(error: unknown): ScopedMintFailure {
   switch (error.problem.type) {
     case 'github-write-disabled':
     case 'github-push-token-disabled':
+    case 'github-read-token-disabled':
       return 'write-disabled';
     case 'github-auth':
       return 'github-auth';
@@ -222,4 +258,5 @@ export const SCOPED_REVOKE_FAILURE: { readonly [K in ScopedMintKind]: string } =
   'environment-read': 'environment-read installation token not revoked',
   'workflow-pr': 'workflow-pr installation token not revoked',
   'job-push': 'job-push installation token not revoked',
+  'job-read': 'job-read installation token not revoked',
 });

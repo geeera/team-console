@@ -9,6 +9,7 @@ import {
 import type { GitHubRepositoryLookup } from '../client/github-repository';
 import { loadRunnerConfig, updateRunnerConfig } from '../config/config';
 import { pathExists, readPrivateFile, replacePrivateFile } from '../config/private-files';
+import { KeyedLock } from '../host/keyed-lock';
 import { LaunchRefusal } from '../jobs/refusal';
 import { removeMirror } from './workspace';
 
@@ -16,8 +17,8 @@ import { removeMirror } from './workspace';
  * Which repository a project's job runs on (#1612). Its code runs with the owner's Claude credential, so the console
  * does not simply choose it: `config.json` wins, and a repository the console names is held to what this computer
  * accepted first. The accepted GitHub owners are those config.json names, else the first one the console names. The
- * pins live in the runner's home, 0600, where no job can read or write. One job at a time writes them: the loop
- * resolves a job before it claims the next.
+ * pins live in the runner's home, 0600, where no job can read or write. Jobs may start
+ * beside each other, so one lock holds the read, the decision and the write together.
  */
 
 export const REPOSITORY_PINS_FILE = 'repositories.json';
@@ -32,8 +33,8 @@ interface RepositoryPins {
 export interface ProjectRepositoryInput {
   readonly home: string;
   readonly slug: string;
-  /** `repositories` of config.json. */
-  readonly configured: Readonly<Record<string, string>> | undefined;
+  /** `repositories` of config.json, read under the lock: `repository accept` changes it from another process. */
+  readonly readConfigured: () => Promise<Readonly<Record<string, string>> | undefined>;
   /** The claim's `repository` as sent, unjudged; undefined from an older console. */
   readonly offered: unknown;
   readonly lookup: GitHubRepositoryLookup;
@@ -181,13 +182,23 @@ export async function acceptRepository(home: string, slug: string, fullName: str
   await removeMirror(home, slug);
 }
 
+/** Per home, not per project: every project shares the file and the owner in it. */
+const pinsLock = new KeyedLock();
+
 /** The address to fetch the project from, or a refusal before anything is fetched. */
 export async function projectRepositoryOf(input: ProjectRepositoryInput): Promise<string> {
+  return await pinsLock.run(input.home, () => resolveRepository(input));
+}
+
+// Own properties only, here and below: a slug such as `constructor` must not resolve through the prototype.
+const ownAddressOf = (configured: Readonly<Record<string, string>>, slug: string): string | undefined =>
+  Object.hasOwn(configured, slug) ? configured[slug] : undefined;
+
+async function resolveRepository(input: ProjectRepositoryInput): Promise<string> {
   const { home, slug, offered } = input;
-  const configured = input.configured ?? {};
-  // Own properties only, here and below: a slug such as `constructor` must not resolve through the prototype.
-  if (Object.hasOwn(configured, slug)) {
-    return configured[slug] as string;
+  const address = ownAddressOf((await input.readConfigured()) ?? {}, slug);
+  if (address !== undefined) {
+    return address;
   }
   if (offered === undefined) {
     throw new LaunchRefusal(
@@ -211,6 +222,12 @@ export async function projectRepositoryOf(input: ProjectRepositoryInput): Promis
   }
 
   const confirmed = await input.lookup(offered.id);
+  // Read again: the lookup takes seconds, and what `repository accept` wrote meanwhile decides.
+  const configured = (await input.readConfigured()) ?? {};
+  const acceptedMeanwhile = ownAddressOf(configured, slug);
+  if (acceptedMeanwhile !== undefined) {
+    return acceptedMeanwhile;
+  }
   if (confirmed !== null && !sameName(confirmed.fullName, offered.fullName)) {
     throw new LaunchRefusal(
       'repository-changed',

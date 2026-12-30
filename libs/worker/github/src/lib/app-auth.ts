@@ -15,11 +15,13 @@ import {
   SCOPED_MINT_PERMISSIONS,
   SCOPED_REVOKE_FAILURE,
   JOB_PUSH_SCOPED_KINDS,
+  JOB_READ_SCOPED_KINDS,
   SWITCHED_SCOPED_KINDS,
   ScopedInstallationToken,
   assertScopedTarget,
   scopedMintFailureOf,
   jobPushDisabledError,
+  jobReadDisabledError,
   setupWriteDisabledError,
   type ScopedMintAudit,
   type ScopedMintFacts,
@@ -100,6 +102,11 @@ export interface GitHubAppAuthOptions {
    * `ALLOW_JOB_PUSH_TOKENS`); off, that mint is refused with 503 `github-push-token-disabled` before any request.
    */
   readonly jobPush?: 'enabled' | 'disabled';
+  /**
+   * #1695 switch: whether the `job-read` mint may run at all. Off unless set to `enabled` (the api Worker sets it from
+   * `ALLOW_JOB_READ_TOKENS`); off, that mint is refused with 503 `github-read-token-disabled` before any request.
+   */
+  readonly jobRead?: 'enabled' | 'disabled';
 }
 
 interface CachedToken {
@@ -398,6 +405,7 @@ export class GitHubAppAuth {
   private readonly logger: Logger;
   private readonly setupWrite: 'enabled' | 'disabled';
   private readonly jobPush: 'enabled' | 'disabled';
+  private readonly jobRead: 'enabled' | 'disabled';
   private signingKey: CryptoKey | undefined;
   private readonly tokens = new Map<string, CachedToken>();
   /** Concurrent requests for one token share a mint instead of each spending two subrequests. */
@@ -416,6 +424,7 @@ export class GitHubAppAuth {
     this.logger = options.logger ?? createLogger({ component: 'github-app-auth' });
     this.setupWrite = options.setupWrite ?? 'disabled';
     this.jobPush = options.jobPush ?? 'disabled';
+    this.jobRead = options.jobRead ?? 'disabled';
   }
 
   /** Every GitHub call this instance makes, with its (possibly test-shortened) deadline signal. */
@@ -708,7 +717,8 @@ export class GitHubAppAuth {
    * - GitHub's answer is judged like `mintForRepo`'s; a wider or other scope is revoked and refused (502, GitHub's
    *   2xx status).
    * - Errors: 503 `github-write-disabled` for `workflow-pr` while the kill switch is off, 503
-   *   `github-push-token-disabled` for `job-push` while its switch is off (#1371); a `GitHubError` with
+   *   `github-push-token-disabled` for `job-push` while its switch is off (#1371), 503 `github-read-token-disabled`
+   *   for `job-read` while its own is (#1695); a `GitHubError` with
    *   `githubStatus` 422 when the installer has not accepted the permission (the readiness check reads that as
    *   `unknown`, never ok); GitHub's other failures as `mapGitHubResponse` maps them.
    * - `audit` hears `attempted` before the request, then `minted` or `failed`.
@@ -736,6 +746,9 @@ export class GitHubAppAuth {
       }
       if (JOB_PUSH_SCOPED_KINDS.has(kind) && this.jobPush !== 'enabled') {
         throw jobPushDisabledError();
+      }
+      if (JOB_READ_SCOPED_KINDS.has(kind) && this.jobRead !== 'enabled') {
+        throw jobReadDisabledError();
       }
       const permissions = SCOPED_MINT_PERMISSIONS[kind];
       minted = await this.mint(

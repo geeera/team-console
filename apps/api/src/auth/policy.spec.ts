@@ -556,6 +556,16 @@ describe('commentKindRefusal', () => {
     });
     expect(commentKindRefusal(job('dev-light'), 'note')).toBeNull();
   });
+
+  it.each([
+    ['orchestrate', 'orchestrator'],
+    ['task', 'dev'],
+  ] as const)('keeps a team decision from a job of kind %s, whatever its role writes', (jobKind, role) => {
+    const actor = { ...job(role), jobKind };
+    expect(commentKindRefusal(actor, 'decision')).toEqual({ type: 'comment-kind', reason: 'decision' });
+    expect(commentKindRefusal(actor, 'note')).toBeNull();
+    expect(commentKindRefusal(actor, 'comment')).toBeNull();
+  });
 });
 
 // #434 §5: every (section, command) cell of the decision table. A cell not named is `null` (the row and its event).

@@ -84,7 +84,7 @@ describe('the loop refreshes the scope from the console', () => {
           home: fixture.home,
           config,
           client,
-          backend: preflightOnly,
+          slots: [preflightOnly],
           sourceEnv: {},
           log: (line) => logs.push(line),
           now: () => new Date(),

@@ -7,53 +7,21 @@ import {
   type JobPushSettleProblemType,
   type JobPushTokenProblemType,
 } from '@shared/contracts';
-import { problem, type ProblemExtensionValue, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
+import { problem, type WorkerHonoEnv } from '@worker/core';
 import { JobPushTokensRepo, type JobPushTokenRecord } from '@worker/db';
 import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
 import { isJobPushAllowed, issueJobPushToken, type JobPushOutcome } from '../jobs/push-token';
 import { jsonBody } from '../json-body';
 import { SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
-import { auditOf, heldJobOf, lostWriteRefusal, runnerOf, type RunnerIdentity } from './runner-jobs';
+import { auditOf, heldJobOf, runnerOf, type RunnerIdentity } from './runner-jobs';
+import { emptyBodyOf, lostOrChanged, noStore, refused, type TokenRouteContext } from './runner-token-http';
 
-type Context = WorkerContext<ApiEnv>;
-
-/** Every answer of these routes: a token, or the record of what one did, is never kept by a cache. */
-function noStore(c: Context): void {
-  c.header('Cache-Control', 'no-store');
-}
-
-const TITLES: { readonly [S in 403 | 404 | 409 | 429 | 502 | 503]: string } = {
-  403: 'Forbidden',
-  404: 'Not Found',
-  409: 'Conflict',
-  429: 'Too Many Requests',
-  502: 'Bad Gateway',
-  503: 'Service Unavailable',
-};
-
-function refused(
-  c: Context,
-  type: JobPushTokenProblemType | JobPushSettleProblemType,
-  status: 403 | 404 | 409 | 429 | 502 | 503,
-  detail: string,
-  extensions?: Record<string, ProblemExtensionValue>,
-  retryAfter?: number,
-): Response {
-  const title = TITLES[status];
-  return problem(c, {
-    type,
-    title,
-    status,
-    detail,
-    ...(extensions === undefined ? {} : { extensions }),
-    ...(retryAfter === undefined ? {} : { retryAfter }),
-  });
-}
+const refuse = refused<JobPushTokenProblemType | JobPushSettleProblemType>;
 
 /** The problem of a token request that handed out no token; `issued` never reaches here. */
 async function refusalOf(
-  c: Context,
+  c: TokenRouteContext,
   runner: RunnerIdentity,
   jobId: string,
   outcome: Exclude<JobPushOutcome, { kind: 'issued' }>,
@@ -61,54 +29,48 @@ async function refusalOf(
 ): Promise<Response> {
   switch (outcome.kind) {
     case 'kind':
-      return refused(c, 'vcs-token-kind', 403, 'Push tokens are given for task jobs only');
+      return refuse(c, 'vcs-token-kind', 403, 'Push tokens are given for task jobs only');
     case 'isolation':
-      return refused(
+      return refuse(
         c,
         'vcs-token-isolation',
         403,
         'Push tokens are given only to a runner that runs jobs as a separate system user',
       );
     case 'run-stopped':
-      return refused(
-        c,
-        'vcs-token-run-stopped',
-        409,
-        'The console run of this job has ended or is stopping',
-        {
-          reason: outcome.reason,
-        },
-      );
+      return refuse(c, 'vcs-token-run-stopped', 409, 'The console run of this job has ended or is stopping', {
+        reason: outcome.reason,
+      });
     case 'repository':
-      return refused(
+      return refuse(
         c,
         'vcs-token-repository',
         409,
         'The project has no connected repository with the console app linked to its account',
       );
     case 'item':
-      return refused(c, 'vcs-token-item', 409, 'The job’s item does not admit a push', {
+      return refuse(c, 'vcs-token-item', 409, 'The job’s item does not admit a push', {
         reason: outcome.reason,
       });
     case 'rework':
-      return refused(
+      return refuse(
         c,
         'vcs-token-rework',
         409,
         'A job that reworks a pull request gets no push token until the console records the pull requests it opens',
       );
     case 'branch':
-      return refused(c, 'vcs-token-branch', 409, 'The console decides no allowed branch for this job', {
+      return refuse(c, 'vcs-token-branch', 409, 'The console decides no allowed branch for this job', {
         reason: outcome.reason,
       });
     case 'live':
       // The id only for the runner's own issued token: it settles a hand-over it never received as `unused`.
-      return refused(c, 'vcs-token-live', 409, 'A push token of this job is still live', {
+      return refuse(c, 'vcs-token-live', 409, 'A push token of this job is still live', {
         until: outcome.until,
         ...(outcome.tokenId === null ? {} : { tokenId: outcome.tokenId }),
       });
     case 'rate':
-      return refused(
+      return refuse(
         c,
         'vcs-token-rate',
         429,
@@ -119,9 +81,9 @@ async function refusalOf(
     case 'not-admitted':
       return lostOrChanged(c, runner, jobId, now);
     case 'stopped':
-      return refused(c, 'vcs-token-stopped', 503, 'The operator has stopped push tokens for jobs');
+      return refuse(c, 'vcs-token-stopped', 503, 'The operator has stopped push tokens for jobs');
     case 'account-stopped':
-      return refused(
+      return refuse(
         c,
         'vcs-token-account-stopped',
         409,
@@ -129,7 +91,7 @@ async function refusalOf(
       );
     case 'github':
       if (outcome.failure === 'permission-missing') {
-        return refused(
+        return refuse(
           c,
           'vcs-token-permission-missing',
           409,
@@ -137,7 +99,7 @@ async function refusalOf(
         );
       }
       if (outcome.failure === 'installation-missing') {
-        return refused(
+        return refuse(
           c,
           'vcs-token-installation-missing',
           409,
@@ -145,24 +107,13 @@ async function refusalOf(
         );
       }
       if (outcome.failure === 'write-disabled') {
-        return refused(c, 'vcs-token-disabled', 503, 'Push tokens for jobs are switched off on this console');
+        return refuse(c, 'vcs-token-disabled', 503, 'Push tokens for jobs are switched off on this console');
       }
-      return refused(c, 'vcs-token-github', 502, 'GitHub handed out no token', {
+      return refuse(c, 'vcs-token-github', 502, 'GitHub handed out no token', {
         failure: outcome.failure,
         ...(outcome.githubStatus === null ? {} : { githubStatus: outcome.githubStatus }),
       });
   }
-}
-
-/** The job ended under the request (a cancel, a lapse, a narrowing, a revoke): answered as the job's own routes do. */
-async function lostOrChanged(
-  c: Context,
-  runner: RunnerIdentity,
-  jobId: string,
-  now: string,
-): Promise<Response> {
-  const held = await heldJobOf(c, runner, now);
-  return held instanceof Response ? held : lostWriteRefusal(c, runner, jobId, now);
 }
 
 function settlementOf(record: JobPushTokenRecord): JobPushSettlementDto {
@@ -197,8 +148,8 @@ export function createRunnerPushTokenRoutes(github: ApiGitHub): Hono<WorkerHonoE
       if (allowed !== 'allowed') {
         logger.info('job push token refused', { reason: allowed, runnerId: runner.runnerId });
         return allowed === 'disabled'
-          ? refused(c, 'vcs-token-disabled', 503, 'Push tokens for jobs are switched off on this console')
-          : refused(c, 'vcs-token-stopped', 503, 'The operator has stopped push tokens for jobs');
+          ? refuse(c, 'vcs-token-disabled', 503, 'Push tokens for jobs are switched off on this console')
+          : refuse(c, 'vcs-token-stopped', 503, 'The operator has stopped push tokens for jobs');
       }
       const now = new Date();
       const nowIso = now.toISOString();
@@ -211,8 +162,7 @@ export function createRunnerPushTokenRoutes(github: ApiGitHub): Hono<WorkerHonoE
         });
         return job;
       }
-      const raw = await c.req.text();
-      const input = checkJobPushTokenInput(raw.trim() === '' ? undefined : parsedOrInvalid(raw));
+      const input = checkJobPushTokenInput(await emptyBodyOf(c));
       if (!input.ok) {
         logger.info('job push token refused', { reason: 'invalid', jobId: job.id });
         return problem(c, {
@@ -247,8 +197,10 @@ export function createRunnerPushTokenRoutes(github: ApiGitHub): Hono<WorkerHonoE
       const runner = runnerOf(c);
       const jobId = c.req.param('id');
       const tokenId = c.req.param('token');
+      const notFound = (): Response =>
+        refuse(c, 'vcs-token-not-found', 404, 'No push token of this runner has that id');
       if (!isUlid(jobId) || !isUlid(tokenId)) {
-        return refused(c, 'vcs-token-not-found', 404, 'No push token of this runner has that id');
+        return notFound();
       }
       const input = checkSettleJobPushTokenInput(await jsonBody(c));
       if (!input.ok) {
@@ -269,7 +221,7 @@ export function createRunnerPushTokenRoutes(github: ApiGitHub): Hono<WorkerHonoE
         stored.runnerId !== runner.runnerId ||
         stored.accountId !== runner.accountId
       ) {
-        return refused(c, 'vcs-token-not-found', 404, 'No push token of this runner has that id');
+        return notFound();
       }
       const now = new Date().toISOString();
       const country = c.req.header('CF-IPCountry') ?? null;
@@ -311,25 +263,15 @@ export function createRunnerPushTokenRoutes(github: ApiGitHub): Hono<WorkerHonoE
         case 'replayed':
           return c.json(settlementOf(settled.record), 200);
         case 'not-found':
-          return refused(c, 'vcs-token-not-found', 404, 'No push token of this runner has that id');
+          return notFound();
         case 'not-issued':
-          return refused(c, 'vcs-token-not-issued', 409, 'This push token was never handed out');
+          return refuse(c, 'vcs-token-not-issued', 409, 'This push token was never handed out');
         case 'late':
-          return refused(c, 'vcs-token-settle-late', 409, 'The report came after the token had long expired');
+          return refuse(c, 'vcs-token-settle-late', 409, 'The report came after the token had long expired');
         case 'conflict':
-          return refused(c, 'vcs-token-settled', 409, 'This push token already has another report', {
+          return refuse(c, 'vcs-token-settled', 409, 'This push token already has another report', {
             outcome: settled.record.outcome ?? 'unknown',
           });
       }
     });
-}
-
-/** The parsed body, or a value the input check refuses as not an object (the parser's message is dropped). */
-function parsedOrInvalid(raw: string): unknown {
-  try {
-    return JSON.parse(raw) as unknown;
-  } catch {
-    // Malformed JSON is the client's input, answered as a validation problem.
-    return null;
-  }
 }

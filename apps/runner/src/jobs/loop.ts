@@ -17,11 +17,13 @@ import { DECLARED_CHECKS, runCheck, type CheckConsole, type CheckRunDeps } from 
 import { sweepPushLeftovers } from './job-pusher';
 import { runJob, type JobConsole, type JobReport, type JobRunDeps } from './run-job';
 import { scopeOfClaim, scopeOfConfig, scopeOfSelf, type RunnerScope } from './runner-scope';
+import { Slots } from './slots';
 
 /**
  * `run-once` and `run --loop` (architect note on #468, PR 2): claim, run, repeat. The local pause of decision 9 is
- * honoured before every claim, including across restarts (`state.json`); one job at a time (`maxConcurrency` 1).
- * The backend's preflight runs before each claim, so a job never starts while a previous one's process remains.
+ * honoured before every claim, including across restarts (`state.json`). A claimed job runs in a slot (`slots.ts`) and the
+ * loop claims again while a slot is free; today every backend has one slot, so one job runs at a time. The slot's
+ * preflight runs before each claim, so a job never starts while the previous one's process remains.
  * The pause is mirrored to the console (#571) so its claim skips this runner too and Settings › Runners shows it.
  * The scope the runner holds itself to comes from the console (#775): `GET /runner/self` at the start and the scope
  * in every claim, never the enrol-time copy, so a change on Settings › Runners applies without a restart.
@@ -41,15 +43,19 @@ export interface LoopDeps {
   readonly home: string;
   readonly config: RunnerConfig;
   readonly client: LoopConsole;
-  readonly backend: IsolationBackend;
+  /** One backend per job slot. */
+  readonly slots: readonly IsolationBackend[];
   readonly sourceEnv: Readonly<Record<string, string | undefined>>;
   readonly log: (line: string) => void;
   readonly now: () => Date;
   readonly shutdown: AbortSignal;
   readonly sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
   readonly timing?: Pick<JobRunDeps, 'heartbeatMs' | 'flushMs' | 'minuteMs'>;
-  /** Called before each claim, while no job runs; `true` ends the loop (`update.policy = auto` installed a release). */
-  readonly beforeClaim?: () => Promise<boolean>;
+  /**
+   * Called before each claim. `true` while no job runs ends the loop (`update.policy = auto` installed a release);
+   * `true` beside a running job (`isIdle` false) holds claims back until the runner is idle, so the update can go in.
+   */
+  readonly beforeClaim?: (isIdle: boolean) => Promise<boolean>;
   /** The role keys of `review` jobs (#1104); the CLI opens them on the home's key store. */
   readonly reviewSigning?: JobRunDeps['reviewSigning'];
   /** The runner's push for `task` jobs (#1371); without it `/ops/push` answers 501. */
@@ -87,8 +93,16 @@ const redactedLogOf =
   (line: string): void =>
     deps.log(redactSecrets(line, 'loose'));
 
-/** The state after a job: a limit pauses and counts, a success resets the back-off, another failure keeps it. */
+/**
+ * The state after a job: a limit pauses and counts, a success resets the back-off, another failure keeps it. A pause in
+ * force when the job ends came from a job beside it: only a limit that lasts longer changes it, and it counts once.
+ */
 export function stateAfter(state: RunnerState, report: JobReport): RunnerState {
+  if (state.pause !== null) {
+    return report.limit !== null && Date.parse(report.limit.retryAt) > Date.parse(state.pause.until)
+      ? { ...state, pause: { reason: report.limit.reason, until: report.limit.retryAt } }
+      : state;
+  }
   if (report.limit !== null) {
     return {
       schema: 1,
@@ -160,59 +174,127 @@ async function startingScope(deps: LoopDeps, log: (line: string) => void): Promi
   }
 }
 
+/**
+ * Every way out of the loop ends the jobs that still run: a stop asks them to, an error does too, and both wait. With one
+ * slot nothing runs beside the loop but the job it waits for.
+ */
 export async function runLoop(mode: 'once' | 'loop', deps: LoopDeps): Promise<LoopEnd> {
+  const slots = new Slots(deps.slots, redactedLogOf(deps));
+  const leaving = new AbortController();
+  try {
+    return await claimAndRun(mode, deps, slots, AbortSignal.any([deps.shutdown, leaving.signal]));
+  } finally {
+    leaving.abort();
+    await slots.allEnd();
+  }
+}
+
+async function claimAndRun(
+  mode: 'once' | 'loop',
+  deps: LoopDeps,
+  slots: Slots,
+  jobShutdown: AbortSignal,
+): Promise<LoopEnd> {
   const sleep = deps.sleep ?? abortableSleep;
+  // A job's end is news: its slot is free, and it may have queued the next job.
+  const rest = async (ms: number): Promise<void> => {
+    if (slots.hasReports) {
+      return;
+    }
+    await sleep(ms, AbortSignal.any([deps.shutdown, slots.nextEnd]));
+  };
   const log = redactedLogOf(deps);
   const registry = new JobRegistry();
   let state = await loadRunnerState(deps.home);
   await sweepPushLeftovers(deps.home);
   let scope = await startingScope(deps, log);
-  const claimInput: ClaimRunnerInput = {
-    accessSources: accessSourcesOf(deps.config.credential),
-    checks: DECLARED_CHECKS,
-  };
   // Nothing mirrored yet in this process: a pause still in force from `state.json` is posted again on start.
   let mirrored: RunnerPause | null = null;
-  while (!deps.shutdown.aborted) {
+  let mirroring = Promise.resolve();
+  // One after the other: a job announces its limit while the loop may be posting too.
+  const mirror = (pause: RunnerPause | null): Promise<void> => {
+    mirroring = mirroring.then(async () => {
+      mirrored = await mirrorPause(deps, pause, mirrored);
+    });
+    return mirroring;
+  };
+  // The one place that changes the state: two jobs that end together are counted one after the other.
+  const takeReports = async (): Promise<void> => {
+    for (const report of slots.takeReports()) {
+      state = stateAfter({ ...state, pause: activePause(state, deps.now()) }, report);
+      await saveRunnerState(deps.home, state);
+    }
     const pause = activePause(state, deps.now());
-    mirrored = await mirrorPause(deps, pause, mirrored);
+    // A running job may have announced a limit its report has not brought yet; a pause that ran out ends by itself.
+    if (pause !== null || slots.liveCount === 0) {
+      await mirror(pause);
+    }
+  };
+
+  while (!deps.shutdown.aborted) {
+    await takeReports();
+    const pause = activePause(state, deps.now());
     if (pause !== null) {
       log(`paused (${pause.reason}) until ${pause.until}; not claiming`);
       if (mode === 'once') {
         return 'paused';
       }
-      await sleep(Date.parse(pause.until) - deps.now().getTime(), deps.shutdown);
+      await rest(Date.parse(pause.until) - deps.now().getTime());
       continue;
     }
-    if (deps.beforeClaim !== undefined && (await deps.beforeClaim())) {
-      return 'updated';
+    const slot = slots.free();
+    if (slot === null) {
+      await slots.oneEnds();
+      continue;
     }
-    await deps.backend.preflight();
+    const isIdle = slots.liveCount === 0;
+    if (deps.beforeClaim !== undefined && (await deps.beforeClaim(isIdle))) {
+      if (isIdle) {
+        return 'updated';
+      }
+      log('an update is waiting: no new job until the running ones end');
+      await slots.allEnd();
+      continue;
+    }
+    // A job that ended meanwhile may have met the usage limit, so its report comes before another claim.
+    if (!(await slots.isReady(slot)) || slots.hasReports) {
+      continue;
+    }
+    const claimedAt = deps.now();
     let claim: ClaimOutcome;
     try {
-      claim = await deps.client.claim(claimInput);
+      claim = await deps.client.claim({
+        accessSources: accessSourcesOf(deps.config.credential),
+        // A check runs with no job beside it (T14), so none is asked for while one runs.
+        ...(isIdle ? { checks: DECLARED_CHECKS } : {}),
+      });
     } catch (error: unknown) {
       if (mode === 'once') {
         throw error;
       }
       log(`claim failed: ${error instanceof Error ? error.message : 'unknown error'}`);
-      await sleep(deps.config.pollSeconds * 1000, deps.shutdown);
+      await rest(deps.config.pollSeconds * 1000);
       continue;
     }
     if (claim.kind === 'idle') {
       if (mode === 'once') {
         return 'idle';
       }
-      await sleep(claim.retryAfterSeconds * 1000, deps.shutdown);
+      await rest(claim.retryAfterSeconds * 1000);
       continue;
     }
     if (claim.kind === 'check') {
+      if (!isIdle) {
+        log(`check ${claim.check.id} was not asked for beside a running job; not run`);
+        await rest(deps.config.pollSeconds * 1000);
+        continue;
+      }
       log(`claimed check ${claim.check.id} (${claim.check.kind})`);
       await runCheck(claim.check, {
         home: deps.home,
         config: deps.config,
         client: deps.client,
-        backend: deps.backend,
+        backend: slot.backend,
         log: deps.log,
         shutdown: deps.shutdown,
         sourceEnv: deps.sourceEnv,
@@ -223,45 +305,54 @@ export async function runLoop(mode: 'once' | 'loop', deps: LoopDeps): Promise<Lo
       }
       continue;
     }
-    log(`claimed job ${claim.job.id} (${claim.job.kind})`);
+    const { job, jobToken, leaseSeconds, repository, teamConfig } = claim;
+    log(`claimed job ${job.id} (${job.kind})`);
     if (claim.scope !== undefined) {
       scope = scopeOfClaim(claim.scope);
     }
-    const report = await runJob(
-      claim.job,
-      claim.jobToken,
-      {
-        home: deps.home,
-        config: deps.config,
-        client: deps.client,
-        backend: deps.backend,
-        registry,
-        sourceEnv: deps.sourceEnv,
-        log: deps.log,
-        now: deps.now,
-        shutdown: deps.shutdown,
-        limitStreak: state.limitStreak,
-        leaseMs: claim.leaseSeconds * 1000,
-        scope,
-        repository: claim.repository,
-        ...(deps.reviewSigning === undefined ? {} : { reviewSigning: deps.reviewSigning }),
-        ...(deps.pushing === undefined ? {} : { pushing: deps.pushing }),
-        ...(deps.launchControls === undefined ? {} : { launchControls: deps.launchControls }),
-        ...(deps.readRepositories === undefined ? {} : { readRepositories: deps.readRepositories }),
-        ...(deps.repositoryLookup === undefined ? {} : { repositoryLookup: deps.repositoryLookup }),
-        announcePause: async (limitPause) => {
-          mirrored = await mirrorPause(deps, limitPause, mirrored);
+    await slots.supersede(job.id);
+    const { limitStreak } = state;
+    const jobScope = scope;
+    slots.start(slot, job.id, (superseded) =>
+      runJob(
+        job,
+        jobToken,
+        {
+          home: deps.home,
+          config: deps.config,
+          client: deps.client,
+          backend: slot.backend,
+          registry,
+          sourceEnv: deps.sourceEnv,
+          log: deps.log,
+          now: deps.now,
+          shutdown: jobShutdown,
+          superseded,
+          limitStreak,
+          claimedAt,
+          leaseMs: leaseSeconds * 1000,
+          scope: jobScope,
+          repository,
+          ...(deps.reviewSigning === undefined ? {} : { reviewSigning: deps.reviewSigning }),
+          ...(deps.pushing === undefined ? {} : { pushing: deps.pushing }),
+          ...(deps.launchControls === undefined ? {} : { launchControls: deps.launchControls }),
+          ...(deps.readRepositories === undefined ? {} : { readRepositories: deps.readRepositories }),
+          ...(deps.repositoryLookup === undefined ? {} : { repositoryLookup: deps.repositoryLookup }),
+          announcePause: mirror,
+          ...deps.timing,
         },
-        ...deps.timing,
-      },
-      claim.teamConfig,
+        teamConfig,
+      ),
     );
-    state = stateAfter(state, report);
-    await saveRunnerState(deps.home, state);
-    mirrored = await mirrorPause(deps, activePause(state, deps.now()), mirrored);
     if (mode === 'once') {
+      await slots.allEnd();
+      await takeReports();
+      // Throws what kept the slot from running its job.
+      slots.free();
       return 'ran';
     }
   }
+  await slots.allEnd();
+  await takeReports();
   return 'shutdown';
 }

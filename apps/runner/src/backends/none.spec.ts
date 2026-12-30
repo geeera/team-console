@@ -196,6 +196,23 @@ describe('none backend', () => {
     await expect(backend.preflight()).resolves.toBeUndefined();
   });
 
+  it('leaves another slot’s job alone, its process and its folder (#1554)', async () => {
+    const sandbox = await backend.prepare({ jobId: JOB_ID, projectSlug: 'team-console' });
+    await backend.open(sandbox);
+    await mkdir(join(home, 'jobs', OTHER_JOB_ID));
+    const other = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
+      cwd: sandbox.home,
+      detached: true,
+      stdio: 'ignore',
+    });
+    const pid = other.pid ?? 0;
+    await waitFor(() => alive(pid));
+    await backend.preflight(new Set([JOB_ID]));
+    expect(alive(pid)).toBe(true);
+    expect(await readdir(join(home, 'jobs'))).toEqual([JOB_ID]);
+    await backend.cleanup(sandbox);
+  });
+
   it('wipes a sandbox a crash left behind before the next job', async () => {
     await mkdir(join(home, 'jobs', OTHER_JOB_ID, 'home'), { recursive: true });
     await backend.preflight();

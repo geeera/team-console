@@ -102,7 +102,7 @@
     "noAnswer": "PM nie odpowiedział. Wiadomość zapisano — można wysłać ją ponownie.",
     "consoleBlocked": "PM nie mógł odpowiedzieć: jego żądania trafiły na stronę logowania zamiast do konsoli. Należy przepuścić /api/v1/runner/* bez logowania w ochronie konsoli (np. Cloudflare Access) i spróbować ponownie. Wiadomość zapisano.",
     "refusal": {
-      "address": "Runner nie uruchomił zadania: nie wie, gdzie jest kod projektu. Proszę zaktualizować runnera; nowa wersja sama otrzymuje adres.",
+      "address": "Runner nie uruchomił zadania: nie wie, gdzie jest kod projektu. Proszę otworzyć konfigurację projektu i nacisnąć „Sprawdź ponownie”. Jeśli to nie pomoże, proszę zaktualizować runnera.",
       "repository": "Runner nie uruchomił zadania: jego komputer nie zaakceptował tego repozytorium projektu. Jeśli to nieoczekiwane, proszę sprawdzić, kto zmienił projekt. Jeśli wszystko się zgadza, proszę uruchomić polecenie na komputerze runnera i odpowiedzieć yes.",
       "access": "Runner nie uruchomił zadania: jego komputer nie może odczytać repozytorium projektu. Repozytorium jest prywatne, ma nową nazwę lub zostało usunięte. Proszę sprawdzić jego adres w projekcie i dać użytkownikowi runnera dostęp do odczytu.",
       "project": "Runner nie uruchomił zadania: ten projekt nie jest dozwolony na jego komputerze. Proszę zezwolić na projekt w ustawieniach runnera na tym komputerze.",
@@ -111,6 +111,7 @@
       "pluginMissing": "Runner nie uruchomił zadania: w głównej gałęzi projektu nie ma wtyczki zespołu. Proszę podłączyć zespół w tym repozytorium i przyjąć jego PR.",
       "pluginOld": "Runner nie uruchomił zadania: wtyczka zespołu w projekcie jest przestarzała. Proszę wykonać polecenie w folderze projektu i scalić zmianę z główną gałęzią.",
       "other": "Runner nie uruchomił zadania z powodu ustawień, kod „{{code}}”. Ponowienie bez poprawki nie pomoże: proszę sprawdzić runnera na stronie „Runnery”.",
+      "member": "Runner nie uruchomił zadania z powodu ustawień. Może to naprawić właściciel projektu.",
       "pluginCopyAria": "Kopiuj polecenie aktualizacji wtyczki",
       "after": "Wiadomość jest zapisana.",
       "retry": "Naprawione, ponów"
