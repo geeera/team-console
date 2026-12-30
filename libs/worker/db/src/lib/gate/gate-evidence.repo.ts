@@ -1,5 +1,14 @@
 import { MERGE_EVIDENCE_MIN_MERGES, type GateMergeEvidenceDto } from '@shared/contracts';
 import { auditedWrite, type NewAuditEvent } from '../accounts/audit.repo';
+import { changesRequestedHoldsSql } from '../verdicts/verdict-in-force';
+
+/**
+ * "Changes requested" recorded after the verdict `newest` holds on the commit, on whichever pull request of the project
+ * (#1567). The arguments are SQL expressions.
+ */
+const refusedSinceSql = (slug: string, headSha: string, newest: string): string => `EXISTS (
+  SELECT 1 FROM verdicts h WHERE h.project_slug = ${slug} AND h.head_sha = ${headSha}
+    AND h.rowid > (SELECT n.rowid FROM verdicts n WHERE n.id = ${newest}) AND ${changesRequestedHoldsSql('h')})`;
 
 export interface NewGateRehearsal {
   readonly id: string;
@@ -120,7 +129,8 @@ export class GateEvidenceRepo {
                  SELECT 1 FROM pull_requests
                  WHERE id = ?3 AND project_slug = ?2 AND head_sha = ?4 AND base_ref = ?5 AND state = 'open')
                AND (SELECT id FROM verdicts WHERE pull_request_id = ?3
-                    ORDER BY rowid DESC LIMIT 1) IS ?11`,
+                    ORDER BY rowid DESC LIMIT 1) IS ?11
+               AND NOT ${refusedSinceSql('?2', '?4', '?11')}`,
           )
           .bind(
             confirmation.id,
@@ -168,6 +178,7 @@ export class GateEvidenceRepo {
              SELECT 1 FROM verdicts v
              WHERE v.pull_request_id = pr.id
                AND v.rowid > (SELECT n.rowid FROM verdicts n WHERE n.id = c.newest_verdict_id))
+           AND NOT ${refusedSinceSql('c.project_slug', 'c.head_sha', 'c.newest_verdict_id')}
            AND NOT EXISTS (
              SELECT 1 FROM verdicts v JOIN role_keys k ON k.id = v.role_key_id JOIN runners r ON r.id = k.runner_id
              WHERE v.project_slug = ?1

@@ -854,7 +854,8 @@ asked for changes and an approved merge). `POST prs/:number/gate-confirmations {
 afresh and is 409 `gate-not-passed` or `gate-verdicts-changed` unless it passes and the ids are exactly the counted
 verdicts of that head. Both are owner only, audited, 30 an hour per project (429), append-only (migration 0085), and merge
 or switch nothing. What still counts is judged when read: merged after the confirmation at that head and base with no
-later verdict, the same `gates`, and no signing key or runner of the project's verdicts revoked since.
+later verdict and no later changes requested on its commit elsewhere, the same `gates`, and no signing key or
+runner of the project's verdicts revoked since.
 The console shows the hold copy in the confirm (`GateFailure.held`). Console: `@console/entities/gate` (`GateApi`,
 `gateFailureOf`, `GateCard`, `VerdictList` — a verdict body bound with `[textContent]`, never markup),
 `@console/features/gate-source` (`GateSourceSwitch` under Settings › Team, drawn only after the owner-only read

@@ -119,6 +119,16 @@ describe('GateEvidenceRepo.confirm', () => {
     expect(await confirm(w)).toBe(false);
   });
 
+  it('writes nothing while the commit was refused since on another pull request, not on another commit', async () => {
+    const w = await world({ confirmed: false });
+    const other = await pullRequest(w.slug, 6);
+    await verdict(w.slug, other, w.by, at(3, 1), 'changes-requested', { headSha: 'b'.repeat(40) });
+    await verdict(w.slug, other, w.by, at(3, 2), 'changes-requested');
+    expect(await confirm(w)).toBe(false);
+    await verdict(w.slug, other, w.by, at(3, 3));
+    expect(await confirm(w)).toBe(true);
+  });
+
   it('writes nothing once the head moved, the pull request closed or another verdict came', async () => {
     const w = await world({ confirmed: false });
     const id = ulid();
@@ -133,6 +143,16 @@ describe('GateEvidenceRepo.confirm', () => {
 });
 
 describe('GateEvidenceRepo.confirmedMergesOf', () => {
+  it('drops a merge whose commit was refused later on another pull request', async () => {
+    const w = await world();
+    await merge(w.pullRequestId, at(5));
+    const other = await pullRequest(w.slug, 6);
+    await verdict(w.slug, other, w.by, at(6), 'changes-requested', { headSha: 'b'.repeat(40) });
+    expect(await counted(w.slug)).toEqual([5]);
+    await verdict(w.slug, other, w.by, at(7), 'changes-requested');
+    expect(await counted(w.slug)).toEqual([]);
+  });
+
   it('counts a merge at the confirmed head after the confirmation, once however often it was confirmed', async () => {
     const w = await world();
     expect(await counted(w.slug)).toEqual([]);
