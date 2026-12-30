@@ -146,7 +146,8 @@ export class GateEvidenceRepo {
    * `since` and after the project's first rehearsal, under the same `requiredRule`; when the pull request was merged
    * after it at the confirmed head and base, with no other verdict in between; and when no role key that ever signed a
    * verdict of the project, nor its runner, was revoked after it. A key of an Actions job lives for that job only, so
-   * its end says nothing unless the owner revoked it or its runner, which alone writes an audit row. A merge instant the console does not know counts for nothing.
+   * its end says nothing unless the owner revoked it or its runner, which alone writes an audit row.
+   * A merge instant the console does not know counts for nothing.
    */
   async confirmedMergesOf(
     slug: string,
