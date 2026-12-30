@@ -208,7 +208,7 @@ test.describe('desktop', () => {
   // #1649: a role's limits read as one line in ru, de and es (de wrapped all 14 rows into two-line buttons that
   // almost touched the row lines), and they add no height to a row in any of them.
   for (const lang of ['ru', 'de', 'es'] as const) {
-    test(`at 1440 every role's limits fit one line and the team two screens (${lang})`, async ({ page }) => {
+    test(`at 1440 every role's limits fit one line and add no row height (${lang})`, async ({ page }) => {
       if (lang !== 'ru') {
         await page.goto('/settings');
         await switchLanguage(page, lang);
