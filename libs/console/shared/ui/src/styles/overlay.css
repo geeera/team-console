@@ -22,6 +22,15 @@
   width: min(var(--task-dialog-w), calc(100% - var(--space-8)));
 }
 
+/* `size: 'tall'` (#1693): the most a sheet or dialog may take, from the first frame. */
+.tc-sheet-panel--tall {
+  height: var(--sheet-max-h);
+}
+
+.tc-dialog-panel--tall {
+  height: var(--dialog-max-h);
+}
+
 /* `size: 'full'` (#277): the phone sheet takes the whole visual viewport; the dialog is as large as the screen allows. */
 .tc-sheet-panel--full {
   height: 100dvh;

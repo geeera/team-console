@@ -19,6 +19,11 @@
   animation: tc-dialog-settle var(--dur-base) var(--ease-enter) both;
 }
 
+/* `size: 'tall'` (#1693): the pane has the height, so rows that arrive fill the frame instead of raising it. */
+:host(.tc-sheet--tall) {
+  height: 100%;
+}
+
 /*
  * `size: 'full'` (#277): the frame fills its pane exactly, so the content lays out against a known height — a viewer
  * fits a screen to it, a framed page fills it. The body no longer scrolls or pads: the content fills it as a column

@@ -355,6 +355,7 @@ export class AppShell {
       openProjectsSheet(this.injector, {
         showsLimits: this.showsLimits,
         keepsOwnerPlaces: this.keepsOwnerPlaces(),
+        keepsStopPlace: this.keepsStopPlace(),
         notices: this.sheetNotices,
         area: this.area,
         stop: this.stop,

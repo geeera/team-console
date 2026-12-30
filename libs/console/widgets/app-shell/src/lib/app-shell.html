@@ -171,6 +171,24 @@
          join this bar through the outlet's injector, so they fold with the shell's. #1423 S9a: at 320 px even the
          pinned New task and Commands fold, Commands first, before the name would be cut. -->
     <tc-action-bar #bar compact foldPinned class="shell__bar-actions">
+      @if (runnerHelpLabel(); as label) {
+      <!-- #1552, #1693: it comes late, so it stands first in the row, which ends at the right edge, and is marked so:
+           nothing moves from under a press. In «Ещё» the dot speaks for it. -->
+      <button
+        tc-icon-button
+        class="shell__runner-help"
+        type="button"
+        data-testid="bar-runner-help"
+        tcActionLate
+        tcActionIcon="server"
+        [tcAction]="label | transloco"
+        [tcActionAttention]="label | transloco"
+        [attr.aria-label]="'runners.help.entry.aria' | transloco: { label: label | transloco }"
+        (click)="openRunnerHelp($event)"
+      >
+        <tc-icon name="server" size="lg" />
+      </button>
+      }
       <ng-container [ngTemplateOutlet]="screenAction()" [ngTemplateOutletInjector]="bar.outletInjector" />
       @if (showsNotices()) {
       <a
@@ -212,22 +230,6 @@
       >
         <tc-icon name="settings" size="lg" />
       </a>
-      @if (runnerHelpLabel(); as label) {
-      <!-- #1552: last, so it stays in the bar longest (unpinned actions fold from the left: Notices, then Settings).
-           It sets no tcActionAttention: the «Ещё» dot stays the notices' mark. -->
-      <button
-        tc-icon-button
-        class="shell__runner-help"
-        type="button"
-        data-testid="bar-runner-help"
-        tcActionIcon="server"
-        [tcAction]="label | transloco"
-        [attr.aria-label]="'runners.help.entry.aria' | transloco: { label: label | transloco }"
-        (click)="openRunnerHelp($event)"
-      >
-        <tc-icon name="server" size="lg" />
-      </button>
-      }
     </tc-action-bar>
   </span>
 </header>

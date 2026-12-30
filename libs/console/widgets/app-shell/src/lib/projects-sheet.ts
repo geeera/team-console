@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, inject, Injector, type Signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  Injector,
+  linkedSignal,
+  type Signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { ADD_PROJECT_URL, NeedsYouCounts, ProjectsStore } from '@console/entities/project';
 import { ProjectSwitcher } from '@console/features/project-switcher';
@@ -26,11 +35,18 @@ export interface ProjectsSheetData {
   readonly notices: Signal<SheetNotices | null>;
   /** Whether the owner's rows may still arrive (#1689), decided at opening: nothing in an open menu closes up. */
   readonly keepsOwnerPlaces: boolean;
+  /** The same for the stop row (#1693): whether this device saw it last. */
+  readonly keepsStopPlace: boolean;
   /** The shell's own area signal, so the sheet's rows mark the one already open (#1548), like the sidebar's. */
   readonly area: Signal<ShellArea>;
   /** The sidebar's «Остановить всё» row, the same signal (#1559). */
   readonly stop: Signal<ShellStop | null>;
   readonly openStop: () => void;
+}
+
+interface StopArrival {
+  readonly isShown: boolean;
+  readonly isListDone: boolean;
 }
 
 /** The notices row's badge: the unread count and its text as the shell formats it. */
@@ -53,6 +69,7 @@ export interface SheetNotices {
     List,
     ListRow,
     LocalNumberPipe,
+    NgTemplateOutlet,
     ProjectSwitcher,
     SheetFooter,
     StateBlock,
@@ -71,6 +88,25 @@ export class ProjectsSheet {
   protected readonly projects = inject(ProjectsStore);
   protected readonly needsYou = inject(NeedsYouCounts);
   protected readonly addProjectUrl = ADD_PROJECT_URL;
+
+  /**
+   * #1693: no answer moves a row of the open menu. The owner's rows stand between others, so they show only in places
+   * kept since the menu opened; without them they wait for its next opening.
+   */
+  protected readonly hasOwnerPlaces = this.data.keepsOwnerPlaces || this.data.notices() !== null;
+  protected readonly notices = computed(() => (this.hasOwnerPlaces ? this.data.notices() : null));
+  protected readonly showsLimits = computed(() => this.hasOwnerPlaces && this.data.showsLimits());
+  /** The stop row is always reachable: above the projects, or under them when they were on screen before it. */
+  protected readonly stopPlace = linkedSignal<StopArrival, 'above' | 'below' | null>({
+    source: () => ({ isShown: this.data.stop() !== null, isListDone: this.isListDone() }),
+    computation: ({ isShown, isListDone }, previous) => {
+      if (previous === undefined) {
+        return isShown || this.data.keepsStopPlace ? 'above' : null;
+      }
+      return previous.value ?? (isShown ? (isListDone ? 'below' : 'above') : null);
+    },
+  });
+  private readonly isListDone = computed(() => ['ready', 'error'].includes(this.projects.status()));
 
   protected close(): void {
     this.ref.close();
@@ -108,5 +144,5 @@ export class ProjectsSheet {
 export function openProjectsSheet(injector: Injector, data: ProjectsSheetData): void {
   // The title is read here, in the sheet's own chunk, rather than by the shell (#1423 S9b: the first download).
   const title = injector.get(TranslocoService).translate('shell.menu');
-  injector.get(Sheet).open<unknown, ProjectsSheetData>(ProjectsSheet, { title, data });
+  injector.get(Sheet).open<unknown, ProjectsSheetData>(ProjectsSheet, { title, data, size: 'tall' });
 }
