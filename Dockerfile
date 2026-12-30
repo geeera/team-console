@@ -16,6 +16,8 @@ ARG NODE_IMAGE=mirror.gcr.io/library/node:22-bookworm-slim@sha256:43ac6c60b8f897
 FROM ${NODE_IMAGE} AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
+# The one dependency package.json takes from a folder (docs/dependency-notes.md): without it npm ci links to nothing.
+COPY tools/html-minifier-passthrough ./tools/html-minifier-passthrough
 RUN wanted="$(node -p "require('./package.json').packageManager.replace(/^npm@/, '')")" \
   && npm install --global --no-audit --no-fund "npm@${wanted}" \
   && npm ci --no-audit --no-fund
