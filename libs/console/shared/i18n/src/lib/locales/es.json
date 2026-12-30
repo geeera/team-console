@@ -3627,7 +3627,8 @@
       "timeout": "La consola no respondió a tiempo. Actualice la lista: el job pudo quedar en cola.",
       "sessionExpired": "Su sesión ha caducado. Inicie sesión de nuevo.",
       "error": "Algo salió mal. Inténtelo de nuevo.",
-      "kindNotAllowed": "No se puede iniciar aquí un job de este tipo mientras el proyecto gestione sus tareas en GitHub Issues. No se inició nada."
+      "kindNotAllowed": "No se puede iniciar aquí un job de este tipo mientras el proyecto gestione sus tareas en GitHub Issues. No se inició nada.",
+      "kindNotRun": "El runner instalado todavía no ejecuta jobs de este tipo. Actualícelo cuando salga una versión que pueda hacerlo o conecte otro runner."
     },
     "availability": {
       "runners": "Runners",
@@ -3716,10 +3717,12 @@
       "stepLost": "El paso {{step}} se perdió dos veces: revise el runner y continúe",
       "stepCancelled": "Usted canceló el paso {{step}}. ¿Continuar?",
       "itemNotWorkable": "Paso {{step}}: no se puede empezar a trabajar en una tarea; revísela y continúe",
-      "continue": "Continuar"
+      "continue": "Continuar",
+      "kindNotRun": "El paso {{step}} no empezó: el runner instalado todavía no puede ejecutar el equipo. Cuando lo actualice o conecte otro, la ejecución seguirá sola"
     },
     "reason": {
-      "noRunner": "Aún no se puede iniciar el equipo: ningún runner atiende este proyecto."
+      "noRunner": "Aún no se puede iniciar el equipo: ningún runner atiende este proyecto.",
+      "kindNotRun": "El runner instalado todavía no puede ejecutar el equipo. Actualícelo cuando salga una versión que pueda hacerlo o conecte otro runner. El chat no se ve afectado."
     },
     "outcome": {
       "started": "Equipo iniciado: el primer paso está en cola.",
@@ -4886,7 +4889,8 @@
       "late": "ya habían pasado más de 30 minutos desde la hora de inicio",
       "access-source-hosted": "la suscripción no se puede usar en este runner",
       "account-stopped": "todo el trabajo estaba detenido",
-      "error": "el inicio falló"
+      "error": "el inicio falló",
+      "kind-not-run": "el runner instalado todavía no puede ejecutar el equipo"
     },
     "day": {
       "mon": "lun",
@@ -4915,7 +4919,8 @@
       "sat": "sábado",
       "sun": "domingo"
     },
-    "stopped": "Mientras el trabajo está detenido, se omiten las ejecuciones programadas."
+    "stopped": "Mientras el trabajo está detenido, se omiten las ejecuciones programadas.",
+    "startRefused": "El runner instalado todavía no puede ejecutar el equipo, por lo que se omiten las ejecuciones programadas. Actualícelo cuando salga una versión que pueda hacerlo o conecte otro runner."
   },
   "teamGraph": {
     "title": "Equipo",

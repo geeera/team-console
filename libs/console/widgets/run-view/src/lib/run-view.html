@@ -63,6 +63,7 @@
           headless
           [slug]="slug()"
           [availability]="jobs.availability()"
+          [refusedKinds]="jobs.refusedKinds()"
           [offReason]="offReason()"
           (refusedByStop)="stops.refresh()"
           [startKey]="phase() === 'ended' ? 'run.last.again' : 'orchestration.start'"

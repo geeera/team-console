@@ -144,6 +144,11 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   `PUT|DELETE …/items/:key/links/{parent|blocked-by}/:target` (the item-write row, `Idempotency-Key`, one `edited`
   event, each change touches only its own row so concurrent changes both survive, 422 `item-link-cycle` for a loop of the same kind, a no-op writes nothing), read for «До цели» in one batch
   by `goalLinksOf`; an epic is the `epic` flag or any item with children. No read follows links more than one step.
+- Refused kinds (#1734, migration 0085, `RunnerRefusedKindsRepo` the only writer of `runner_refused_kinds`): a runner
+  says which kinds it does not run only by a `kind-not-run` finish; the row lasts until its next `GET /runner/self` or
+  its revoke. Such a finish never reaches `recordOutcome` (no streak, no reset, no budget). `blockedOf` names the kinds no connected runner may
+  run: a new route or sweep that starts a job asks it first (409 `kind-not-run`, `dispatch-problems.ts`), the claim skips
+  a kind this runner refused, and `stepTailOf` (never `steps.map(stepOutcomeOf)`) reads a run's newest steps.
 - Scheduled start (#1037, ADR 0010 amendment, migration 0057, `SchedulesRepo` the only reader and writer of
   `schedules`): one row per project, and it only ever starts a console run. A fire goes through
   `startOrchestrationRun`, shared with the owner's Start; never a second start path. `sweepSchedules` (the Cron) claims

@@ -3627,7 +3627,8 @@
       "timeout": "O console não respondeu a tempo. Atualize a lista: o job pode ter entrado na fila.",
       "sessionExpired": "Sua sessão expirou. Entre novamente.",
       "error": "Algo deu errado. Tente novamente.",
-      "kindNotAllowed": "Este tipo de job não pode ser iniciado aqui enquanto o projeto mantém suas tarefas no GitHub Issues. Nada foi iniciado."
+      "kindNotAllowed": "Este tipo de job não pode ser iniciado aqui enquanto o projeto mantém suas tarefas no GitHub Issues. Nada foi iniciado.",
+      "kindNotRun": "O runner instalado ainda não executa jobs deste tipo. Atualize-o quando sair uma versão que faça isso ou conecte outro runner."
     },
     "availability": {
       "runners": "Runners",
@@ -3716,10 +3717,12 @@
       "stepLost": "A etapa {{step}} foi perdida duas vezes — verifique o runner e continue",
       "stepCancelled": "Você cancelou a etapa {{step}} — continuar?",
       "itemNotWorkable": "Etapa {{step}}: não é possível trabalhar em um item — verifique-o e continue",
-      "continue": "Continuar"
+      "continue": "Continuar",
+      "kindNotRun": "A etapa {{step}} não começou: o runner instalado ainda não consegue executar a equipe. Quando você o atualizar ou conectar outro, a execução continuará sozinha"
     },
     "reason": {
-      "noRunner": "Ainda não é possível iniciar a equipe: nenhum runner atende este projeto."
+      "noRunner": "Ainda não é possível iniciar a equipe: nenhum runner atende este projeto.",
+      "kindNotRun": "O runner instalado ainda não consegue executar a equipe. Atualize-o quando sair uma versão que faça isso ou conecte outro runner. O chat não é afetado."
     },
     "outcome": {
       "started": "A equipe começou: a primeira etapa está na fila.",
@@ -4886,7 +4889,8 @@
       "late": "o horário de início tinha passado há mais de 30 minutos",
       "access-source-hosted": "a assinatura não pode ser usada neste runner",
       "account-stopped": "todo o trabalho estava parado",
-      "error": "o início falhou"
+      "error": "o início falhou",
+      "kind-not-run": "o runner instalado ainda não consegue executar a equipe"
     },
     "day": {
       "mon": "Seg",
@@ -4915,7 +4919,8 @@
       "sat": "sábado",
       "sun": "domingo"
     },
-    "stopped": "Enquanto o trabalho está parado, as execuções agendadas são puladas."
+    "stopped": "Enquanto o trabalho está parado, as execuções agendadas são puladas.",
+    "startRefused": "O runner instalado ainda não consegue executar a equipe, por isso as execuções agendadas são puladas. Atualize-o quando sair uma versão que faça isso ou conecte outro runner."
   },
   "teamGraph": {
     "title": "Equipe",

@@ -63,6 +63,16 @@ describe('stepOutcomeOf', () => {
     ],
     ['a finish with no result', { state: 'finished', result: null }, 'next-missing'],
     ['a failed step', { state: 'failed', result: { reason: 'exit' } }, 'failed'],
+    [
+      'a step refused by a release that runs none (#1734)',
+      { state: 'failed', result: { metrics: { reason: 'kind-not-run' } } },
+      'kind-not-run',
+    ],
+    [
+      'a step refused for another reason',
+      { state: 'failed', result: { metrics: { reason: 'x' } } },
+      'failed',
+    ],
     ['a lost step', { state: 'lost', result: { reason: 'lost' } }, 'lost'],
     [
       'a step the owner cancelled',
@@ -126,6 +136,8 @@ describe('waitReasonOf (newest step first)', () => {
     [['blocked', 'lost'], 'item-not-workable'],
     [['children', 'blocked'], null],
     [['failed'], null],
+    [['kind-not-run'], 'kind-not-run'],
+    [['children', 'kind-not-run'], null],
     [['failed', 'failed'], null],
     // A lost step is retried once: one loss is due, two in a row wait.
     [['lost'], null],
@@ -149,6 +161,7 @@ describe('releases', () => {
     'step-lost',
     'step-cancelled',
     'item-not-workable',
+    'kind-not-run',
   ];
   const expected = (cause: WakeCause, reason: OrchestrationWaitReason): boolean =>
     cause === 'continue' || (cause === 'answer' && (reason === 'owner' || reason === 'item-not-workable'));
@@ -192,6 +205,8 @@ describe('wakeDecisionOf', () => {
     ['next: done at the cap', { tail: ['done'], steps: ORCHESTRATE_MAX_STEPS }, 'end-run'],
     ['a finish without next (was a re-step before #1035)', { tail: ['next-missing'] }, 'wait-owner'],
     ['a failed step goes on', { tail: ['failed'] }, 'enqueue-step'],
+    ['a step the runner does not run (#1734)', { tail: ['kind-not-run'], cause: 'sweep' }, 'wait-owner'],
+    ['the same woken by Continue', { tail: ['kind-not-run'], cause: 'continue' }, 'enqueue-step'],
     ['a first lost step is retried', { tail: ['lost', 'children'], cause: 'sweep' }, 'enqueue-step'],
     ['a second lost step in a row waits', { tail: ['lost', 'lost'], cause: 'sweep' }, 'wait-owner'],
     ['a step the owner cancelled waits', { tail: ['cancelled'], cause: 'cancel' }, 'wait-owner'],

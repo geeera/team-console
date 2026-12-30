@@ -196,6 +196,7 @@ export type {
 export { EnrolmentIntentsRepo } from './lib/runners/enrolment-intents.repo';
 export { RunnerChecksRepo } from './lib/runners/runner-checks.repo';
 export { RunnerLimitsRepo } from './lib/runners/runner-limits.repo';
+export { RunnerRefusedKindsRepo } from './lib/runners/runner-refused-kinds.repo';
 export type { LimitTrendRow, RunnerLiveJobs } from './lib/runners/runner-limits.repo';
 export type {
   CreateCheckOutcome,
