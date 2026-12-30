@@ -85,6 +85,22 @@
   }
 }
 
+/*
+ * #1649: the cards of one grid row share three rows, the card's body, its footer bar and its actions, so a card whose
+ * setup and goal halves stack makes the footer bar taller in every card of that row, and the bodies' footers still
+ * meet. A card that is its own row (the phone) is unchanged.
+ */
+.overview__card {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+}
+
+.overview__card > tc-overview-tile {
+  grid-row: 1 / -1;
+}
+
 .overview__acts {
   display: flex;
   flex-wrap: wrap;

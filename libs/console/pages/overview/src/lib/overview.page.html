@@ -115,7 +115,7 @@
 
 <!-- One card: the tile, and its own Commands (#222) opening the same panel as the space's. -->
 <ng-template #tileTemplate let-row let-isQuiet="isQuiet" let-place="place">
-  <li>
+  <li class="overview__card">
     <tc-overview-tile
       [class.ov--quiet]="isQuiet"
       [attr.data-card-slug]="row.project.slug"

@@ -183,17 +183,24 @@
   overflow-wrap: break-word;
 }
 
-/* #1324 §2.2, #1547 P1-4 (amended #1591/#1592/#1596 QA): the setup row and the goal line, in one row under the
-   card's link — always exactly one trailing row, holding one half or two, so a card whose siblings show a
-   different mix of the two still keeps its footer at the same line (#1591/#1596 visual-consistency: each card is
-   its own grid, so a second stacked row would shrink that card's `1fr` area by one more row's height than a
-   sibling with only one, moving its footer — QA on #1596). Both halves live inside one fixed-height row instead. */
+/* #1324 §2.2, #1547 P1-4 (amended #1591/#1592/#1596 QA): the setup row and the goal line, in one footer bar under
+   the card's link. #1649: the bar takes the rows the overview gives each card (its body, the bar, the actions), shared
+   with the other cards of its grid row, so halves that stack make that row's bars taller alike and every card's
+   footer still meets its siblings' (visual-consistency). Outside such a grid it is the card's own three rows. */
 :host(:has(.ov-goal)) {
-  grid-template-rows: 1fr auto;
+  grid-template-rows: subgrid;
 }
 
-:host(:has(.ov-goal):has([tc-tile-actions])) {
-  grid-template-rows: 1fr auto auto;
+:host(:has(.ov-goal)) > .ov {
+  grid-row: 1;
+}
+
+:host(:has(.ov-goal)) > .ov-goal {
+  grid-row: 2;
+}
+
+:host(:has(.ov-goal)) ::ng-deep > [tc-tile-actions] {
+  grid-row: 3;
 }
 
 .ov-goal {
