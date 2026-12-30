@@ -110,8 +110,11 @@ test.describe('with two active projects', () => {
   });
 
   // #1649: a card's two-part footer (setup, goal) never cuts either half; short of room they stack, as on the phone.
+  // The actions under it keep 8 px from it.
   for (const lang of ['ru', 'de'] as const) {
-    test(`the setup and goal halves of a card's footer are whole (${lang})`, async ({ page }) => {
+    test(`the setup and goal halves of a card's footer are whole, with room above «Действия» (${lang})`, async ({
+      page,
+    }) => {
       if (lang !== 'ru') {
         await page.goto('/settings');
         await switchLanguage(page, lang);
@@ -128,6 +131,18 @@ test.describe('with two active projects', () => {
             .map((text) => `«${text.textContent?.trim()}» ${text.clientWidth} of ${text.scrollWidth} px`),
         );
       expect(cut, 'footer halves cut').toEqual([]);
+      // «Действия» on a row of its own keeps a step of room under the row above it (it touched the goal row).
+      const cramped = await page.getByTestId('commands-for').evaluateAll((buttons) =>
+        buttons.flatMap((button) => {
+          const above = button.closest('[tc-tile-actions]')?.previousElementSibling;
+          if (above === null || above === undefined || above.matches('.ov')) {
+            return [];
+          }
+          const gap = button.getBoundingClientRect().top - above.getBoundingClientRect().bottom;
+          return gap < 8 - 0.5 ? [`${Math.round(gap)} px under .${above.classList[0] ?? ''}`] : [];
+        }),
+      );
+      expect(cramped, '«Действия» too close to the row above').toEqual([]);
     });
   }
 

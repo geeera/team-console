@@ -88,6 +88,8 @@
 :host(:has(.ov > .ov__foot:last-child):not(:has(.ov-goal))) ::ng-deep > [tc-tile-actions] {
   align-self: end;
   justify-self: end;
+  /* On the footer's line there is no row above to keep clear of; the box would only cover more of the link. */
+  padding-block-start: 0;
 }
 
 :host(:has([tc-tile-actions]):not(:has(.ov-goal))) .ov__foot:last-child {
