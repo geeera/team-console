@@ -1,12 +1,6 @@
 import type { CommentDto, DecisionDto, ItemEventDto } from '@shared/contracts';
 import { historyOf, looksLikeCommand } from './item-history';
-import {
-  githubNumberOf,
-  githubSourceUrlOf,
-  isItemDto,
-  itemNumberOfSegment,
-  shownStatusOf,
-} from './item.model';
+import { githubNumberOf, githubSourceUrlOf, isItemDto, shownStatusOf } from './item.model';
 import { itemFixture } from './item.fixture';
 
 describe('item model', () => {
@@ -15,14 +9,6 @@ describe('item model', () => {
     expect(isItemDto({ ...itemFixture(), version: 0 })).toBe(false);
     expect(isItemDto({ ...itemFixture(), status: 'shipped' })).toBe(false);
     expect(isItemDto({ ...itemFixture(), body: undefined })).toBe(false);
-  });
-
-  it('reads a route number only as a positive integer', () => {
-    expect(itemNumberOfSegment('142')).toBe(142);
-    expect(itemNumberOfSegment('0')).toBeNull();
-    expect(itemNumberOfSegment('TC-142')).toBeNull();
-    expect(itemNumberOfSegment('1e3')).toBeNull();
-    expect(itemNumberOfSegment(null)).toBeNull();
   });
 
   it('shows an item closed as not needed as closed, a done one as done', () => {

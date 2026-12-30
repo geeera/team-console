@@ -35,6 +35,8 @@ const STAR_ONLY_BARRELS = [
   // #1552: the shell reads the runner help's entry and the app starts the help; the rest is lazy.
   'libs/console/entities/runner/src/index.ts',
   'libs/console/widgets/runner-help/src/index.ts',
+  // #1316: the shell reads an item's number from the address; the item model is lazy.
+  'libs/console/entities/item/src/index.ts',
 ];
 
 /** Shipped sources: every `src/` under apps/ and libs/, without specs, stories, e2e specs and test setup. */
