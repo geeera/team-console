@@ -47,9 +47,10 @@ class FramesStopped extends Error {}
 export async function videoFramesOf(source: Blob, signal: AbortSignal): Promise<readonly VideoFrame[]> {
   const video = document.createElement('video');
   const address = URL.createObjectURL(source);
-  const stop = AbortSignal.any([signal, AbortSignal.timeout(FRAMES_TIMEOUT_MS)]);
   const frames: VideoFrame[] = [];
   try {
+    // Inside the `try`: Safari before 17.4 has no `any`, and the video then goes without frames.
+    const stop = AbortSignal.any([signal, AbortSignal.timeout(FRAMES_TIMEOUT_MS)]);
     video.muted = true;
     // Without it an iPhone opens the video over the whole screen.
     video.playsInline = true;

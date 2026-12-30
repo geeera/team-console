@@ -286,3 +286,6 @@ Their binding then carries `jurisdiction: "eu"`. Steps: runbook «Switching on f
 - **Shown.** The first frame is the video's tile and the player's poster, one read from the day's allowance; a video itself
   is still read only on play. The tile shows no length: the file's row holds none.
 - **CSP.** `media-src 'self' blob:`, because the frames are made from the file on the device, not from its stored copy.
+- **iPhone.** Safari draws nothing of a video that has not started once, so the hidden, muted video is started and paused
+  first; Playwright's WebKit does not show this, so a change here is checked in the iOS Simulator (HEVC and H.264, iOS 26.5).
+  In low power mode iOS may refuse the start: the row then says that no frame could be made.

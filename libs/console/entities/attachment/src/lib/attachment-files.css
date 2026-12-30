@@ -86,6 +86,7 @@
 /* On its own disc: the frame under it can be of any colour. */
 .files__play {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   width: var(--space-10);
   height: var(--space-10);
