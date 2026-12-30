@@ -169,6 +169,8 @@ export async function recordVerdict(
     readonly createdAt?: string;
     /** Who asked for the review; a run unless a case is about the owner's second look. */
     readonly askedBy?: 'run' | 'owner';
+    /** When the review was asked for; with its verdict unless told. */
+    readonly askedAt?: string;
   } = {},
 ): Promise<string> {
   counter += 1;
@@ -209,7 +211,7 @@ export async function recordVerdict(
       role,
       runnerId,
       tokenHash,
-      AT,
+      options.askedAt ?? options.createdAt ?? AT,
       options.askedBy === 'owner' ? 'owner' : 'job:step',
     )
     .run();

@@ -241,6 +241,17 @@ describe('GET …/prs/:number/gate', () => {
     expect((await gateOf(gate)).missing).toEqual(['QA: changes requested']);
   });
 
+  it('keeps changes requested when the owner asked for the later verdict before it', async () => {
+    const gate = await gateWorld();
+    await recordVerdict(gate, 'qa', 'changes-requested', { createdAt: '2026-12-02T10:05:00.000Z' });
+    await recordVerdict(gate, 'qa', 'approved', {
+      askedBy: 'owner',
+      askedAt: '2026-12-02T10:01:00.000Z',
+      createdAt: '2026-12-02T10:10:00.000Z',
+    });
+    expect((await gateOf(gate)).missing).toEqual(['QA: changes requested']);
+  });
+
   it('counts no verdict given for another base, or recorded before verdicts named one', async () => {
     const gate = await gateWorld();
     await recordVerdict(gate, 'qa', 'approved');

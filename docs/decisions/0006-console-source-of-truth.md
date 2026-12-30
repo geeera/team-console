@@ -377,11 +377,16 @@ Amendment (#1567, migration `0080_verdict_base_once_per_job`):
 - **A run gets a review once per head and base** (#1636, migration `0081_review_jobs_by_target`, an index). Once the role's
   verdict is recorded the console refuses the run's request, whichever run asked first; a review that failed or ended
   without a verdict may be asked for twice more. The refusal is 409 `review-repeated` and enqueues no role of the
-  request; the run ends its step and names the pull request for the owner. A new head or base starts afresh, a cancelled
-  review counts as no try, and the owner's own request (`POST …/prs/:number/reviews`) is never refused as a repeat.
-  Only verdicts the console recorded count as given: one posted on GitHub leaves the limit of tries as the bound.
-- **Changes requested stays in force on its commit** (#1567, owner decision 2026-12-27). Only a new commit or a later
-  verdict of a review the owner asked for lifts it. Until then the gate answers it for the role, whatever newer verdict a
+  request; the run ends its step and names the pull request for the owner. A new head or base gets a review
+  again, a cancelled review counts as no try, and the owner's own request (`POST …/prs/:number/reviews`) is never
+  refused as a repeat. Only verdicts the console recorded count as given: one posted on GitHub leaves the limit of
+  tries as the bound.
+- **A run's reviews of one pull request are limited across commits** (#1567). Once a role asked for changes on 3 commits,
+  or 6 of its reviews ended without a verdict, only the owner can ask that role again (`review-repeated`). Unmerged pull
+  requests of the same head branch count together, approvals never count, and the verdict of a review the owner asked for
+  afterwards starts the counts over. The limits are fixed: `max_rework_rounds` stays guidance for the orchestrator.
+- **Changes requested stays in force on its commit** (#1567, owner decision 2026-12-27). Only a new commit or the verdict
+  of a review the owner asked for after it lifts it. Until then the gate answers it for the role, whatever newer verdict a
   run's review gave and whatever the base branch is, and a run's request for that role is `review-repeated`. An approval
   still counts for its head and base only.
 

@@ -388,6 +388,13 @@ export function isReviewTargetDto(value: unknown): value is ReviewTargetDto {
 
 /** The reviews one role gets on one head and base at a run's request while none gives a verdict (#1636): one and two more. */
 export const REVIEW_TRIES_MAX = 3;
+/** #1567: the same across every commit of the pull request, so a new commit does not start the tries over for good. */
+export const REVIEW_TRIES_PER_PULL_REQUEST_MAX = 2 * REVIEW_TRIES_MAX;
+/**
+ * On how many commits of a pull request a role asks for changes before only the owner may ask it again (#1567). As high
+ * as the `gates.max_rework_rounds` setting goes, so no setting meets this limit first.
+ */
+export const REVIEW_REFUSED_COMMITS_MAX = 3;
 
 /** The answer of `POST …/prs/:number/reviews`: the pull request's head the jobs are bound to, and the jobs. */
 export interface ReviewRequestDto {

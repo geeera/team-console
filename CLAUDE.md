@@ -771,7 +771,13 @@ audit row carries ids and enums only. `cancelMovedReviews` (`@worker/orchestrati
 pull request has another head or base (`review-target-moved`) and wakes the run: call it after every
 `PullRequestsRepo.upsert`; the hooks delivery, both provider syncs and the review request do. A run is refused a repeat (#1636):
 409 `review-repeated` naming the roles, nothing enqueued, once the role's verdict on this head and base is recorded or
-its changes requested holds on the head (`verdictGiven`, judged again inside the insert: `reviewsUnanswered`) or `REVIEW_TRIES_MAX` (3) of its reviews ended without one (`triesUsed`; a cancelled one is no try). The owner's request skips that rule: no parent, `requested_by` `owner`, no page sends it yet.
+its changes requested holds on the head (`verdictGiven`) or `REVIEW_TRIES_MAX` (3) of its reviews ended without one
+(`triesUsed`; a cancelled one is no try). Across commits (#1567) the run stops once the role asked for changes on
+`REVIEW_REFUSED_COMMITS_MAX` (3) of them (`roundsUsed`) or `REVIEW_TRIES_PER_PULL_REQUEST_MAX` (6) reviews ended without
+a verdict (`triesUsed`); every unmerged pull request of the same head branch counts along. A verdict of a review the
+owner asked for after that starts both counts over (`askedByOwnerSinceSql`, which also decides what lifts changes
+requested). All but the tries per commit are judged again inside the insert (`reviewsAskable`). The owner's request skips
+the rule: no parent, `requested_by` `owner`, no page sends it yet.
 Review input (#1567): `GET prs/:number/review-input` (`routes/pr-review-input.ts`, matrix: the review roles) answers a
 running `review` job, on its own pull request only (`runningReviewOf`, `gate/review-job.ts`, shared with `POST verdicts`),
 `ReviewInputDto`: title, body, `merge_base` (GitHub's compare, not the clone's), checks, why SECURITY is needed
@@ -849,12 +855,12 @@ afresh and is 409 `gate-not-passed` or `gate-verdicts-changed` unless it passes 
 verdicts of that head. Both are owner only, audited, 30 an hour per project (429), append-only (migration 0085), and merge
 or switch nothing. What still counts is judged when read: merged after the confirmation at that head and base with no
 later verdict, the same `gates`, and no signing key or runner of the project's verdicts revoked since.
-The console shows the hold copy in the confirm (`GateFailure.held`). Console: `@console/entities/gate` (`GateApi`, `gateFailureOf`, `GateCard`,
-`VerdictList` — a verdict body bound with `[textContent]`, never markup), `@console/features/gate-source`
-(`GateSourceSwitch` under Settings › Team, drawn only after the owner-only read answered, Back to GitHub always
-open, refusals in the confirm), page `/p/:slug/prs/:number` (`PrSectionPage`; the GitHub link built by
-`githubPullRequestUrlOf` from the registry's repo). A console-tracker board's PR rows and a task's `pr-linked` line
-lead there.
+The console shows the hold copy in the confirm (`GateFailure.held`). Console: `@console/entities/gate` (`GateApi`,
+`gateFailureOf`, `GateCard`, `VerdictList` — a verdict body bound with `[textContent]`, never markup),
+`@console/features/gate-source` (`GateSourceSwitch` under Settings › Team, drawn only after the owner-only read
+answered, Back to GitHub always open, refusals in the confirm), page `/p/:slug/prs/:number` (`PrSectionPage`; the GitHub
+link built by `githubPullRequestUrlOf` from the registry's repo). A console-tracker board's PR rows and a task's
+`pr-linked` line lead there.
 
 VCS adapter, reads (#463, ADR 0006 decision 7 / "VCS adapter", ADR 0008 row 3a): `@worker/vcs` (provider-neutral types,
 `VcsAdapter`, `VcsWebhooks`, `VcsError` with `kind` and the provider's problem, `mapVcsError` in `createApiApp`'s

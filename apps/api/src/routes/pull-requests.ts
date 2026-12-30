@@ -1,6 +1,8 @@
 import { Hono } from 'hono';
 import {
+  REVIEW_REFUSED_COMMITS_MAX,
   REVIEW_TRIES_MAX,
+  REVIEW_TRIES_PER_PULL_REQUEST_MAX,
   checkRequestReviewsInput,
   type PullRequestDto,
   type PullRequestItemsDto,
@@ -17,7 +19,8 @@ import {
   PullRequestsRepo,
   ReviewJobsRepo,
   currentResolvedViewOf,
-  reviewsUnanswered,
+  reviewDedupeKeyOf,
+  reviewsAskable,
   roleEnqueueLimitsOf,
   type EnqueueOutcome,
   type JobRecord,
@@ -26,6 +29,7 @@ import {
   type PullRequestRecord,
   type PullRequestRowState,
   type ProjectRow,
+  type ReviewHistoryRecord,
 } from '@worker/db';
 import { cancelMovedReviews } from '@worker/orchestration';
 import { isPullRequestState } from '@worker/vcs';
@@ -276,11 +280,6 @@ async function linkedItems(c: Context): Promise<Response> {
   return c.json(body);
 }
 
-/** One live review job per pull request, head and role (the 0022 overlap guard); a repeat answers the live one. */
-function reviewDedupeKeyOf(slug: string, number: number, headSha: string, role: ReviewJobRole): string {
-  return `${slug}:review:${String(number)}:${headSha}:${role}`;
-}
-
 /** #612's refusal of a parent that is not a live orchestrator job (`liveOrchestratorParentOf`). */
 async function parentJobOf(c: Context, actor: JobActor, slug: string): Promise<JobRecord | Response> {
   const parent = await liveOrchestratorParentOf(c.env.DB, actor, slug);
@@ -297,8 +296,8 @@ async function parentJobOf(c: Context, actor: JobActor, slug: string): Promise<J
   });
 }
 
-/** Why a run gets no further review of a role: its verdict is recorded, or `REVIEW_TRIES_MAX` ended without one. */
-type ReviewRepeatReason = 'verdict-given' | 'tries-used';
+/** Why a run gets no further review of a role (#1636, #1567); the owner may still ask. */
+type ReviewRepeatReason = 'verdict-given' | 'tries-used' | 'tries-used-in-all' | 'rounds-used';
 
 interface ReviewRepeat {
   readonly role: ReviewJobRole;
@@ -306,25 +305,36 @@ interface ReviewRepeat {
 }
 
 const REPEAT_TEXT: Readonly<Record<ReviewRepeatReason, string>> = {
-  'verdict-given': 'gave its verdict',
-  'tries-used': `ended ${String(REVIEW_TRIES_MAX)} times without a verdict`,
+  'verdict-given': 'gave its verdict on this commit',
+  'tries-used': `ended ${String(REVIEW_TRIES_MAX)} times without a verdict on this commit`,
+  'tries-used-in-all': `ended ${String(REVIEW_TRIES_PER_PULL_REQUEST_MAX)} times without a verdict on this pull request`,
+  'rounds-used': `asked for changes on ${String(REVIEW_REFUSED_COMMITS_MAX)} commits of this pull request`,
 };
 
-/** #1636: the roles a run may not ask again on this head and base, live reviews aside. */
+function repeatReasonOf(history: ReviewHistoryRecord): ReviewRepeatReason | null {
+  if (history.hasVerdict) {
+    return 'verdict-given';
+  }
+  if (history.refusedCommits >= REVIEW_REFUSED_COMMITS_MAX) {
+    return 'rounds-used';
+  }
+  if (history.ended >= REVIEW_TRIES_MAX) {
+    return 'tries-used';
+  }
+  return history.endedWithoutVerdict >= REVIEW_TRIES_PER_PULL_REQUEST_MAX ? 'tries-used-in-all' : null;
+}
+
+/** The roles a run may not ask again, live reviews aside. */
 async function repeatsOf(
   c: Context,
   pull: PullRequestRecord,
   roles: readonly ReviewJobRole[],
-  keyOf: (role: ReviewJobRole) => string,
 ): Promise<ReviewRepeat[]> {
   const reviews = new ReviewJobsRepo(c.env.DB);
   const refusals = await Promise.all(
     roles.map(async (role): Promise<ReviewRepeat[]> => {
-      const history = await reviews.historyOf(pull, role, keyOf(role));
-      if (history.hasVerdict) {
-        return [{ role, reason: 'verdict-given' }];
-      }
-      return history.ended >= REVIEW_TRIES_MAX ? [{ role, reason: 'tries-used' }] : [];
+      const reason = repeatReasonOf(await reviews.historyOf(pull, role));
+      return reason === null ? [] : [{ role, reason }];
     }),
   );
   return refusals.flat();
@@ -336,15 +346,19 @@ function reviewRepeated(c: Context, number: number, refused: readonly ReviewRepe
     pr: number,
     refused: refused.map(({ role, reason }) => `${role}:${reason}`).join(','),
   });
-  const rolesOf = (reason: ReviewRepeatReason): string[] =>
-    refused.filter((repeat) => repeat.reason === reason).map((repeat) => repeat.role);
+  const rolesOf = (...reasons: readonly ReviewRepeatReason[]): string[] =>
+    refused.filter(({ reason }) => reasons.includes(reason)).map(({ role }) => role);
   const reviews = refused.map(({ role, reason }) => `the ${role} review ${REPEAT_TEXT[reason]}`).join('; ');
   return problem(c, {
     type: 'review-repeated',
     title: 'Conflict',
     status: 409,
-    detail: `On this commit ${reviews}. Nothing was requested. Do not ask for it again: name the pull request for the owner, who can ask for a repeat`,
-    extensions: { verdictGiven: rolesOf('verdict-given'), triesUsed: rolesOf('tries-used') },
+    detail: `No review again: ${reviews}. Nothing was requested. Do not ask for it again: name the pull request for the owner, who can ask for a repeat`,
+    extensions: {
+      verdictGiven: rolesOf('verdict-given'),
+      triesUsed: rolesOf('tries-used', 'tries-used-in-all'),
+      roundsUsed: rolesOf('rounds-used'),
+    },
   });
 }
 
@@ -357,7 +371,9 @@ function reviewRepeated(c: Context, number: number, refused: readonly ReviewRepe
  *
  * A run does not get a review again on the same head and base once the role's verdict is recorded, or after
  * `REVIEW_TRIES_MAX` that ended without one: 409 `review-repeated`, nothing enqueued for any role (#1636). "Changes
- * requested" refuses it on the head whatever the base, until a review the owner asked for answers (#1567).
+ * requested" refuses it on the head whatever the base, until a review the owner asked for answers (#1567). Across commits
+ * a run stops at `REVIEW_REFUSED_COMMITS_MAX` with changes requested and `REVIEW_TRIES_PER_PULL_REQUEST_MAX` without a
+ * verdict, both counted anew once a review the owner asked for afterwards gives its verdict.
  */
 async function requestReviews(c: Context, github: ApiGitHub): Promise<Response> {
   const actor = policyActorOfContext(c);
@@ -407,7 +423,7 @@ async function requestReviews(c: Context, github: ApiGitHub): Promise<Response> 
   );
   const wanted = roles.filter((role) => !live.has(keyOf(role)));
   // The owner may ask for a repeat by hand, so their request is never refused as one.
-  const repeats = parent === null ? [] : await repeatsOf(c, pull, wanted, keyOf);
+  const repeats = parent === null ? [] : await repeatsOf(c, pull, wanted);
   if (repeats.length > 0) {
     return reviewRepeated(c, number, repeats);
   }
@@ -445,13 +461,13 @@ async function requestReviews(c: Context, github: ApiGitHub): Promise<Response> 
     };
   });
   // The parent job is judged again inside the batch (#580): a narrowing, revoke or cancel since authentication wins.
-  const unanswered = parent === null ? [] : [reviewsUnanswered(pull, wanted)];
+  const unanswered = parent === null ? [] : [reviewsAskable(pull, wanted)];
   let enqueued: EnqueueOutcome | Response;
   try {
     enqueued = await withJobTokenHold(c, now, (hold) => jobs.enqueueAll(entries, hold, unanswered));
   } catch (error: unknown) {
     // A verdict recorded since `repeats` was read fails the batch: the same refusal then, any other failure as it is.
-    const answered = parent === null ? [] : await repeatsOf(c, pull, wanted, keyOf);
+    const answered = parent === null ? [] : await repeatsOf(c, pull, wanted);
     if (answered.length > 0) {
       return reviewRepeated(c, number, answered);
     }

@@ -1,12 +1,19 @@
 /**
- * Whether a "changes requested" verdict was lifted on its commit (#1567, owner decision 2026-12-27): only a later
- * verdict of a review the owner asked for does it. A run's review never does, whatever the base branch. `verdict` is
+ * `job` is a review the owner asked for after `since`. One asked before cannot answer what came later (#1567), whenever
+ * its verdict lands. `job` is the alias of a `jobs` row.
+ */
+export const askedByOwnerSinceSql = (job: string, since: string): string =>
+  `(${job}.requested_by = 'owner' AND ${job}.parent_job_id IS NULL AND ${job}.created_at > ${since})`;
+
+/**
+ * Whether a "changes requested" verdict was lifted on its commit (#1567, owner decision 2026-12-27): only the verdict
+ * of a review the owner asked for after it does it. A run's review never does, whatever the base branch. `verdict` is
  * the alias of a `verdicts` row.
  */
 const liftedByOwnerSql = (verdict: string): string => `EXISTS (
   SELECT 1 FROM verdicts o JOIN jobs oj ON oj.id = o.job_id
   WHERE o.pull_request_id = ${verdict}.pull_request_id AND o.role = ${verdict}.role AND o.head_sha = ${verdict}.head_sha
-    AND oj.requested_by = 'owner' AND (o.created_at, o.id) > (${verdict}.created_at, ${verdict}.id))`;
+    AND ${askedByOwnerSinceSql('oj', `${verdict}.created_at`)})`;
 
 /** `verdict` asks for changes and still holds on its commit. */
 export const changesRequestedHoldsSql = (verdict: string): string =>

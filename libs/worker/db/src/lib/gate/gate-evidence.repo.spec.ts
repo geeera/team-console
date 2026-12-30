@@ -2,25 +2,24 @@ import { env } from 'cloudflare:test';
 import { OWNER_ACCOUNT_ID } from '@shared/contracts';
 import type { NewAuditEvent } from '../accounts/audit.repo';
 import { seedGitHubProject } from '../../testing/tracker-kit';
+import {
+  VERDICT_ROW_HEAD as HEAD,
+  pullRequest,
+  signer,
+  ulid,
+  verdict,
+  type Signer,
+} from '../../testing/verdict-rows';
 import { RunnersRepo } from '../runners/runners.repo';
 import { GateEvidenceRepo, mergeEvidenceOf, type ConfirmedMergeRecord } from './gate-evidence.repo';
 
 // #1567 (migration 0085): which confirmed merges count for the switch to the console gate, against a real D1.
 
 const repo = new GateEvidenceRepo(env.DB);
-const HEAD = 'a'.repeat(40);
 const RULE = '{"qa":"always"}';
 const SINCE = '2026-12-01T00:00:00.000Z';
 const at = (day: number, hour = 0): string =>
   `2026-12-${String(day).padStart(2, '0')}T${String(hour).padStart(2, '0')}:00:00.000Z`;
-
-let counter = 0;
-const ulid = (): string => {
-  counter += 1;
-  return `01M6YSNJ0000000000GE${String(counter).padStart(6, '0')}`;
-};
-const hex = (length: number): string =>
-  Array.from(crypto.getRandomValues(new Uint8Array(length)), (byte) => (byte % 16).toString(16)).join('');
 
 function auditOf(kind: NewAuditEvent['kind'], target: string): NewAuditEvent {
   return {
@@ -39,75 +38,6 @@ async function auditCount(target: string): Promise<number> {
     .bind(target)
     .first<{ n: number }>();
   return row?.n ?? 0;
-}
-
-interface Signer {
-  readonly runnerId: string;
-  readonly keyId: number;
-}
-
-async function signer(isolation = 'user'): Promise<Signer> {
-  const runnerId = ulid();
-  const jwk = JSON.stringify({ kty: 'OKP', crv: 'Ed25519', x: 'x'.repeat(43) });
-  await env.DB.prepare(
-    `INSERT INTO runners (id, account_id, name, public_key_jwk, isolation, version, enrolled_at)
-     VALUES (?1, ?2, 'r', ?3, ?4, '0.1.0', ?5)`,
-  )
-    .bind(runnerId, OWNER_ACCOUNT_ID, jwk, isolation, at(1))
-    .run();
-  const key = await env.DB.prepare(
-    `INSERT INTO role_keys (runner_id, role, public_key_jwk, thumbprint, created_at)
-     VALUES (?1, 'reviewer', ?2, ?3, ?4) RETURNING id`,
-  )
-    .bind(runnerId, jwk, hex(43), at(1))
-    .first<{ id: number }>();
-  return { runnerId, keyId: key?.id ?? 0 };
-}
-
-async function pullRequest(slug: string, number: number): Promise<number> {
-  const row = await env.DB.prepare(
-    `INSERT INTO pull_requests (project_slug, external_id, number, title, head_ref, head_sha, base_ref, state, url,
-       updated_at, synced_at)
-     VALUES (?1, ?2, ?3, 't', 'feature/x', ?4, 'dev', 'open', 'https://github.com/o/r/pull/5', ?5, ?5) RETURNING id`,
-  )
-    .bind(slug, String(number), number, HEAD, at(1))
-    .first<{ id: number }>();
-  return row?.id ?? 0;
-}
-
-async function verdict(
-  slug: string,
-  pullRequestId: number,
-  by: Signer,
-  createdAt: string,
-  given: 'approved' | 'changes-requested' = 'approved',
-): Promise<string> {
-  const id = ulid();
-  await env.DB.batch([
-    env.DB.prepare(
-      `INSERT INTO jobs (id, account_id, project_slug, kind, role, requested_by, state, created_at, finished_at)
-       VALUES (?1, ?2, ?3, 'review', 'reviewer', 'owner', 'finished', ?4, ?4)`,
-    ).bind(id, OWNER_ACCOUNT_ID, slug, createdAt),
-    env.DB.prepare(
-      `INSERT INTO verdicts (id, account_id, project_slug, pull_request_id, pr_number, head_sha, role, verdict, body,
-         body_sha256, job_id, runner_id, role_key_id, payload, signature, nonce, env, issued_at, created_at, base_ref)
-       SELECT ?1, ?2, ?3, p.id, p.number, p.head_sha, 'reviewer', ?5, 'x', ?6, ?1, ?7, ?8, '{}', ?9, ?10, 'x', ?11, ?11,
-         p.base_ref FROM pull_requests p WHERE p.id = ?4`,
-    ).bind(
-      id,
-      OWNER_ACCOUNT_ID,
-      slug,
-      pullRequestId,
-      given,
-      'c'.repeat(64),
-      by.runnerId,
-      by.keyId,
-      's'.repeat(86),
-      hex(22),
-      createdAt,
-    ),
-  ]);
-  return id;
 }
 
 async function merge(pullRequestId: number, mergedAt: string | null): Promise<void> {
