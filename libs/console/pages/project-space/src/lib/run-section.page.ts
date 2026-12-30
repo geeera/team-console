@@ -58,7 +58,7 @@ import { closePane, closesPaneOn } from './pane-focus';
               <tc-team-graph
                 [slug]="project.slug"
                 [run]="runView.graphRun()"
-                [startedAt]="runView.startedAt()"
+                [startedAt]="runView.runningSince()"
                 [canManage]="runView.canManage()"
                 [isRunStale]="runView.staleKey() !== null"
               />

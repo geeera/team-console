@@ -116,6 +116,8 @@
     },
     "sent": "Gesendet",
     "notSent": "Nicht gesendet. Wiederholen",
+    "filesRefused": "Nachricht nicht gesendet: Die Dateien wurden gelöscht oder bereits gesendet",
+    "filesRefusedNamed": "Nachricht „{{text}}“ nicht gesendet: Die Dateien wurden gelöscht oder bereits gesendet",
     "emptyTitle": "Hier ist noch nichts",
     "emptyHint": "Sagen Sie dem PM, was Sie brauchen: eine Aufgabe, eine Frage oder eine Idee. Die Antwort erscheint hier.",
     "emptyHintReadOnly": "Der Austausch des Teams mit dem PM erscheint hier.",
@@ -470,7 +472,8 @@
       "title": "Mitteilungen funktionieren hier nicht",
       "old-ios": "Web-Mitteilungen benötigen iOS 16.4 oder neuer. Aktualisieren Sie unter Einstellungen → Allgemein → Softwareupdate.",
       "in-app": "Team Console ist in einer anderen App geöffnet. Öffnen Sie den Link in Safari und fügen Sie ihn dann zum Home-Bildschirm hinzu.",
-      "no-push": "Dieser Browser unterstützt keine Web-Mitteilungen. Öffnen Sie Team Console in Safari, Chrome oder Firefox."
+      "no-push": "Dieser Browser unterstützt keine Web-Mitteilungen. Öffnen Sie Team Console in Safari, Chrome oder Firefox.",
+      "held": "Der Browser hält noch ein früheres Mitteilungs-Abo, daher sind Mitteilungen auf diesem Gerät aus. Schließen Sie Team Console und öffnen Sie es erneut."
     },
     "error": {
       "title": "Mitteilungen konnten nicht eingeschaltet werden",
@@ -2260,6 +2263,11 @@
       "open": "Aufträge öffnen"
     }
   },
+  "when": {
+    "today": "heute um {{time}}",
+    "yesterday": "gestern um {{time}}",
+    "day": "am {{day}} um {{time}}"
+  },
   "ui": {
     "close": "Schließen",
     "back": "Zurück",
@@ -3567,7 +3575,7 @@
       "noEvents": "Der Runner hat noch keine Ereignisse gesendet.",
       "eventsFailed": "Ereignisse konnten nicht aktualisiert werden – die zuletzt empfangenen werden angezeigt.",
       "checkActionsSetup": "GitHub-Actions-Setup prüfen",
-      "stopped": "Abgebrochen: Arbeit angehalten, {{day}}, {{time}}",
+      "stopped": "Abgebrochen: Arbeit angehalten, {{when}}",
       "costUnknown": "unbekannt"
     },
     "view": {
@@ -3748,6 +3756,7 @@
     "title": "Teamlauf",
     "openRun": "Lauf öffnen",
     "boardLine": "Läuft · Schritt {{n}} von {{max}}",
+    "boardLineStopped": "Wartet auf Fortsetzung · Schritt {{n}} von {{max}}",
     "state": {
       "starting": "Der Lauf beginnt: Der erste Schritt ist in der Warteschlange.",
       "startingOffline": "Der erste Schritt beginnt, sobald der Runner wieder verbunden ist.",
@@ -6110,6 +6119,7 @@
     "inStrip": "Dateien: {{n}}",
     "sendWaiting": "Wird nach dem Hochladen gesendet",
     "blocked": "Eine der Dateien wurde nicht hochgeladen. Versuchen Sie es erneut oder entfernen Sie sie",
+    "refused": "Eine der Dateien wurde gelöscht oder bereits gesendet. Laden Sie die Dateien erneut hoch oder entfernen Sie sie",
     "onlyFiles": "Dateien angehängt",
     "row": {
       "queued": "Wartet",
@@ -6136,6 +6146,7 @@
       "rate": "Zu viele Uploads hintereinander. Versuchen Sie es in {{n}} Min. erneut",
       "budget": "Das Upload-Limit für heute ist aufgebraucht. Versuchen Sie es morgen erneut",
       "check": "Die Datei konnte nicht geprüft werden. Laden Sie sie erneut hoch",
+      "refused": "Laden Sie die Datei erneut hoch",
       "connection": "Die Verbindung wurde unterbrochen",
       "offline": "Kein Netz. Das Hochladen wird fortgesetzt, sobald die Verbindung wieder da ist",
       "metadata": "Die Ortsdaten konnten nicht aus dem Foto entfernt werden, deshalb wurde es nicht gesendet. Speichern Sie das Foto neu, zum Beispiel als PNG",
@@ -6195,9 +6206,6 @@
       "stoppedAria": "Arbeit angehalten: {{when}}. Details öffnen"
     },
     "when": {
-      "today": "heute um {{time}}",
-      "yesterday": "gestern um {{time}}",
-      "day": "am {{day}} um {{time}}",
       "other": "{{day}}, {{time}}"
     },
     "confirm": {

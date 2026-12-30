@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import {
   LocalDayPipe,
   LocalTimePipe,
+  LocalWhenPipe,
   localUsdOf,
   TranslocoPipe,
   TranslocoService,
@@ -56,6 +57,7 @@ let nextCardId = 0;
     LedgerRow,
     LocalDayPipe,
     LocalTimePipe,
+    LocalWhenPipe,
     RouterLink,
     StatusCard,
     TranslocoPipe,
@@ -125,7 +127,7 @@ let nextCardId = 0;
         @if (stoppedAt(); as at) {
           <div tc-ledger-row [label]="'jobs.card.summary' | transloco">
             <span data-testid="job-stopped">{{
-              'jobs.card.stopped' | transloco: { day: (at | localDay), time: (at | localTime) }
+              'jobs.card.stopped' | transloco: { when: (at | localWhen) }
             }}</span>
           </div>
         }

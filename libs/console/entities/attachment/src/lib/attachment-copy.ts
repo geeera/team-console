@@ -9,6 +9,7 @@ const FAILURE_KEYS: Readonly<Record<AttachmentFailureKind, string>> = {
   rate: 'attachments.err.rate',
   budget: 'attachments.err.budget',
   restart: 'attachments.err.check',
+  refused: 'attachments.err.refused',
   invalid: 'attachments.err.name',
   off: 'attachments.err.off',
   forbidden: 'attachments.err.forbidden',

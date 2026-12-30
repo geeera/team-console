@@ -1,6 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { effect, inject, Injectable } from '@angular/core';
-import { PersistedStateStore, Skin } from '@console/shared/persisted-state';
+import { SkinStore, type Skin } from '@console/shared/persisted-state';
 
 export const SKIN_ATTRIBUTE = 'data-skin';
 
@@ -20,7 +20,7 @@ export function applySkin(root: HTMLElement, skin: Skin): void {
 @Injectable({ providedIn: 'root' })
 export class SkinApplier {
   private readonly root = inject(DOCUMENT).documentElement;
-  private readonly store = inject(PersistedStateStore);
+  private readonly store = inject(SkinStore);
 
   constructor() {
     effect(() => applySkin(this.root, this.store.skin()));

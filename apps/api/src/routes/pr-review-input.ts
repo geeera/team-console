@@ -33,10 +33,10 @@ type Context = WorkerContext<ApiEnv>;
 
 /**
  * Subrequests of one read, cold isolate: token 2 + the repository by id 1 + the pull request 1 + `project.yml` on the
- * base branch 1 + one page of changed files 1 + one page each of check runs, statuses and suites 3. A repository id
- * backfill spends its own budget before this one.
+ * base branch 1 + the merge base 1 + one page of changed files 1 + one page each of check runs, statuses and suites 3.
+ * A repository id backfill spends its own budget before this one.
  */
-export const REVIEW_INPUT_BUDGET = 9;
+export const REVIEW_INPUT_BUDGET = 10;
 /** Reads of one job per hour: a review needs one, and a few more after a refusal. */
 export const REVIEW_INPUT_READS_PER_WINDOW = 20;
 export const REVIEW_INPUT_WINDOW_SECONDS = 3600;
@@ -56,7 +56,8 @@ const NO_CHECKS: ReviewInputChecksDto = { state: 'unknown', failing: [], pending
  * 1. 403 `review-input-refused` for any other actor, job, role or pull request, the same whether it exists or not.
  * 2. 409 `tracker-not-cut-over`; 429 `rate-limited`.
  * 3. 404 `pull-request-not-found`; 409 `pull-request-not-open`, `pull-request-fork`, `verdict-stale-head` (the head or
- *    the base is not the job's any more) — all before any of the pull request's text is answered.
+ *    the base is not the job's any more), `pull-request-no-merge-base` — all before any of the pull request's text is
+ *    answered.
  *
  * The answer holds this role's own earlier verdicts, never another role's, and no comment or review from GitHub.
  */
@@ -151,6 +152,11 @@ async function readReviewInput(
     );
   }
 
+  const mergeBase = await vcs.pullRequests.mergeBase(ref, review.baseRef, review.target.head_sha);
+  if (mergeBase === null) {
+    return conflict('pull-request-no-merge-base', 'The head shares no commit with its base branch');
+  }
+
   const linked = await linkedItemsOf(c.env.DB, project, number);
   const reads = await securityReadsOf(vcs, ref, { number, baseRef: review.baseRef });
   const reasons = securityReasonsOf({
@@ -173,6 +179,7 @@ async function readReviewInput(
     base: pull.baseRef,
     branch: lineOf(pull.headRef),
     head_sha: pull.headSha,
+    merge_base: mergeBase,
     draft: pull.draft,
     checks: (await headChecksOf(vcs, ref, pull.headSha)) ?? NO_CHECKS,
     security_reasons: reasons.map((reason) => lineOf(reason.text)),

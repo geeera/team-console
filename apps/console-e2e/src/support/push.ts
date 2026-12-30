@@ -1,5 +1,6 @@
 import { expect, type BrowserContext, type Page } from '@playwright/test';
 import type { PushSubscriptionRequest } from '@shared/contracts';
+import { ownerApiClient, type SessionOwner } from './session-owners';
 import { apiClient, type Stack } from './stack';
 
 /**
@@ -14,6 +15,8 @@ import { apiClient, type Stack } from './stack';
 export interface PushStart {
   readonly permission: NotificationPermission;
   readonly isSubscribed: boolean;
+  /** A browser that never lets the subscription go, whatever it is asked. */
+  readonly isStuck?: boolean;
 }
 
 /** What the page did with the emulated APIs, read back from the page. */
@@ -85,6 +88,19 @@ export async function fakePushDevice(stack: Stack): Promise<PushSubscriptionRequ
     throw new Error(`fake push returned no subscription: ${JSON.stringify(subscription)}`);
   }
   return subscription;
+}
+
+/** A device of the fake push service stored for `owner` (its session), in Russian. */
+export async function deviceOf(stack: Stack, owner: SessionOwner): Promise<PushSubscriptionRequest> {
+  const device = await fakePushDevice(stack);
+  const api = await ownerApiClient(stack, owner);
+  try {
+    const stored = await api.put(PUSH_SUBSCRIPTIONS, { data: { ...device, language: 'ru' } });
+    expect(stored.ok(), `PUT ${PUSH_SUBSCRIPTIONS}: ${stored.status()} ${await stored.text()}`).toBe(true);
+  } finally {
+    await api.dispose();
+  }
+  return device;
 }
 
 /** Queues how the next deliveries to `endpoint` end (one each, in order). */
@@ -174,8 +190,8 @@ export async function emulatePush(
             keys: { ...subscription.keys },
           }),
           unsubscribe: async () => {
-            write({ isSubscribed: false });
-            return true;
+            write({ isSubscribed: start.isStuck === true });
+            return start.isStuck !== true;
           },
         }) as unknown as PushSubscription;
       const pushManager = {
@@ -199,6 +215,11 @@ export async function emulatePush(
       const registration = {
         scope: `${location.origin}/`,
         pushManager,
+        getNotifications: async () => [],
+        unregister: async () => {
+          write({ isSubscribed: read().isSubscribed && start.isStuck === true });
+          return true;
+        },
       } as unknown as ServiceWorkerRegistration;
       const container = navigator.serviceWorker;
       const worker = {
@@ -312,9 +333,9 @@ export async function tapRecommendedAction(page: Page, slug: string, number: num
   );
 }
 
-/** The devices the api stores for the owner (`GET /api/v1/push/subscriptions`). */
-export async function storedPushDevices(stack: Stack): Promise<number> {
-  const api = await apiClient(stack);
+/** The devices the api stores for `owner`, else for the stack's bypass owner (`GET /api/v1/push/subscriptions`). */
+export async function storedPushDevices(stack: Stack, owner?: SessionOwner): Promise<number> {
+  const api = await (owner === undefined ? apiClient(stack) : ownerApiClient(stack, owner));
   let body: unknown;
   try {
     const response = await api.get(PUSH_SUBSCRIPTIONS);

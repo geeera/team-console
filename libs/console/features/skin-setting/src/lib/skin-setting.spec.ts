@@ -1,23 +1,20 @@
 import { TestBed } from '@angular/core/testing';
 import { provideConsoleI18n } from '@console/shared/i18n';
-import {
-  memoryPersistedStateStorage,
-  parsePersistedState,
-  PERSISTED_STATE_STORAGE,
-  PersistedStateStore,
-} from '@console/shared/persisted-state';
+import { type Skin, SKIN_KEY, SkinStore } from '@console/shared/persisted-state';
 import { SkinSetting } from './skin-setting';
 
 describe('SkinSetting', () => {
-  function setup(initial: string | null = null) {
-    const storage = memoryPersistedStateStorage(initial);
-    TestBed.configureTestingModule({
-      providers: [provideConsoleI18n(), { provide: PERSISTED_STATE_STORAGE, useValue: storage }],
-    });
+  afterEach(() => localStorage.clear());
+
+  function setup(stored?: Skin) {
+    if (stored !== undefined) {
+      localStorage.setItem(SKIN_KEY, stored);
+    }
+    TestBed.configureTestingModule({ providers: [provideConsoleI18n()] });
     const fixture = TestBed.createComponent(SkinSetting);
     fixture.componentRef.setInput('describedBy', 'device-lead');
     fixture.detectChanges();
-    return { fixture, storage, store: TestBed.inject(PersistedStateStore) };
+    return { fixture, store: TestBed.inject(SkinStore) };
   }
 
   const radio = (root: HTMLElement, skin: string): HTMLInputElement =>
@@ -43,47 +40,29 @@ describe('SkinSetting', () => {
   });
 
   it('stores the classic look on the device when chosen, and «Пульт» again when switched back', () => {
-    const { fixture, storage, store } = setup();
+    const { fixture, store } = setup();
     const root = fixture.nativeElement as HTMLElement;
 
     radio(root, 'classic').click();
     fixture.detectChanges();
     expect(store.skin()).toBe('classic');
-    expect(parsePersistedState(storage.read()).skin).toBe('classic');
+    expect(localStorage.getItem(SKIN_KEY)).toBe('classic');
     expect(radio(root, 'classic').checked).toBe(true);
 
     radio(root, 'pult').click();
     fixture.detectChanges();
     expect(store.skin()).toBe('pult');
-    expect(parsePersistedState(storage.read()).skin).toBe('pult');
+    expect(localStorage.getItem(SKIN_KEY)).toBe('pult');
     expect(radio(root, 'pult').checked).toBe(true);
   });
 
   it('shows a stored classic look', () => {
-    const { fixture } = setup(
-      JSON.stringify({
-        version: 1,
-        activeSlug: null,
-        pinned: [],
-        collapsed: false,
-        projects: {},
-        skin: 'classic',
-      }),
-    );
+    const { fixture } = setup('classic');
     expect(radio(fixture.nativeElement as HTMLElement, 'classic').checked).toBe(true);
   });
 
   it('shows a stored «Пульт»', () => {
-    const { fixture } = setup(
-      JSON.stringify({
-        version: 1,
-        activeSlug: null,
-        pinned: [],
-        collapsed: false,
-        projects: {},
-        skin: 'pult',
-      }),
-    );
+    const { fixture } = setup('pult');
     expect(radio(fixture.nativeElement as HTMLElement, 'pult').checked).toBe(true);
   });
 });
