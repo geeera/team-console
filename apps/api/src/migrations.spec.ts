@@ -2795,6 +2795,8 @@ describe('the 0078 notices and schedules rebuild', () => {
     const outcome = (value: string) =>
       db.prepare(`UPDATE schedules SET last_outcome = ?1 WHERE project_slug = 'm78'`).bind(value).run();
     await outcome('account-stopped');
+    // #1734: 0085 rebuilds the schedules once more, so the comparison above covers it too.
+    await outcome('kind-not-run');
     await expect(outcome('stopped')).rejects.toThrow(/CHECK/);
   });
 });

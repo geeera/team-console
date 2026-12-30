@@ -16,6 +16,7 @@ const read = (path: string): string => readFileSync(join(workspaceRoot, path), '
 
 const JOBS = 'libs/worker/db/src/lib/jobs/jobs.repo.ts';
 const RUNNERS = 'libs/worker/db/src/lib/runners/runners.repo.ts';
+const ELIGIBLE = 'libs/worker/db/src/lib/team-config/access-source.ts';
 const POLL_ROUTE = 'apps/api/src/routes/runner-jobs.ts';
 
 function between(source: string, start: string, end: string, file: string): string {
@@ -30,7 +31,18 @@ function between(source: string, start: string, end: string, file: string): stri
 }
 
 const claim = between(read(JOBS), 'async claim(request: ClaimRequest)', 'async concurrencyStopsOf(', JOBS);
-const availability = between(read(RUNNERS), 'async availabilityOf(', 'async unavailableReasonOf(', RUNNERS);
+/** `runnerEligibleSql` (#1734) as `availabilityOf` calls it: its terms count as written there, for the runner `r`. */
+const eligible = between(read(ELIGIBLE), 'export function runnerEligibleSql(', '\n}\n', ELIGIBLE)
+  .replaceAll('`${runner}.id`', "'r.id'")
+  .replaceAll('${runner}.', 'r.')
+  .replaceAll('(runner, ', "('r', ")
+  .replaceAll('now, offlineDefault)', "'?2', '?4')");
+const availability = between(
+  read(RUNNERS),
+  'async availabilityOf(',
+  'async unavailableReasonOf(',
+  RUNNERS,
+).replaceAll("${runnerEligibleSql('r', '?2', '?4')}", () => eligible);
 
 interface MirroredTerm {
   readonly name: string;
@@ -111,6 +123,8 @@ const CLAIM_ONLY_INTERPOLATIONS: Readonly<Record<string, string>> = {
   entitledConcurrencyAdmittedSql: "transient: the account's concurrency makes a job wait",
   runnerCapAdmittedSql:
     "transient: the runner's free slots under the limits policy (#1326); availabilityOf reports a cap of 0 on every runner as `limited`",
+  runnerRefusesKindSql:
+    'the kind this runner refused (#1734): availability is asked without a kind; the jobs list names it in `refusedKinds`',
   COLUMNS: 'not a term: the RETURNING list',
 };
 
@@ -136,6 +150,7 @@ const JOB_AND_TEAM_COLUMNS: Readonly<Record<string, string>> = {
   'j.account_id': 'the account equality (the job takes its project’s account)',
   'j.project_slug': 'the project availability is asked for',
   'j.needs_local': 'needs_local only for a local runner',
+  'j.kind': 'the kind the runner refused (#1734), which `refusedKinds` tells beside the availability',
   'j.priority': 'not a term: the order among queued jobs',
   'j.created_at': 'not a term: the order among queued jobs',
   't.project_slug': "the team's pause (the join)",

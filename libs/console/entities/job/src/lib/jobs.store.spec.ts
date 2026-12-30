@@ -73,11 +73,12 @@ describe('JobsStore', () => {
         refusedKinds: ['orchestrate'],
       }),
     );
-    store.watch('team-console');
+    const stop = store.watch('team-console');
     await vi.advanceTimersByTimeAsync(0);
     expect(store.refusedKinds()).toEqual(['orchestrate']);
     await vi.advanceTimersByTimeAsync(JOBS_IDLE_POLL_MS);
     expect(store.refusedKinds()).toEqual([]);
+    stop();
   });
 
   it('reads the jobs, then the events of the held ones only', async () => {
