@@ -391,8 +391,8 @@ C14 holds.
 | S6 | **Runbook and rendered fixtures.** | S | no | docs | the runbook states RR24–RR28 in plain words (C14) |
 
 S1a as built differs from its row in one part: `attempt` on heartbeat, events and finish is **not** in it. It does
-nothing until the server compares it, so it comes as a change of its own with S2, and S1c does not open without it: a
-finish already on its way when the job is handed out again would end the new attempt. The runner's half that needs no server
+nothing until the server compares it, so it comes as a change of its own with S2, and S1c does not open without it: it
+tells an earlier attempt's calls apart from the new one's. The runner's half that needs no server
 is built: a job handed out again ends its older attempt completely, without a finish, before the new one starts
 (`superseded`), and the new one's lease counts from its claim. Also built ahead of S4, because two slots would lose a
 pause without it: a pause outlives the end of the jobs beside the one that met the limit, and counts once.
