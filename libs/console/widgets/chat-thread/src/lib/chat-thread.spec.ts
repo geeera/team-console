@@ -1361,11 +1361,12 @@ describe('ChatThread', () => {
         ...cards.map((card) => pmMessageFixture({ id: card.messageId, action: card })),
       ];
       http.expectOne((r) => r.url === CHAT).flush({ messages, nextCursor: null });
-      http
-        .expectOne(STATUS)
-        .flush(
-          chatStatusFixture({ latestMessageId: messages.at(-1)?.id, actionsChangedAt: cards[0]?.changedAt }),
-        );
+      http.expectOne(STATUS).flush(
+        chatStatusFixture({
+          latestMessageId: messages.at(-1)?.id ?? null,
+          ...(cards[0] === undefined ? {} : { actionsChangedAt: cards[0].changedAt }),
+        }),
+      );
       await view.settle();
       const thread = view.fixture.debugElement.query(By.directive(ChatThread));
       const store = thread.injector.get(ChatStore);
@@ -1532,7 +1533,9 @@ describe('ChatThread', () => {
       const box = root.querySelector<HTMLElement>('.thread__composer') as HTMLElement;
       Object.defineProperty(box, 'offsetHeight', { value: 180, configurable: true });
       Object.defineProperty(document.documentElement, 'clientHeight', { value: 780, configurable: true });
-      onTestFinished(() => Reflect.deleteProperty(document.documentElement, 'clientHeight'));
+      onTestFinished(() => {
+        Reflect.deleteProperty(document.documentElement, 'clientHeight');
+      });
       const [yes, no] = buttonsOf(CHAT_FIXTURE_IDS.action);
       vi.spyOn(yes as HTMLElement, 'getBoundingClientRect').mockReturnValue(
         DOMRect.fromRect({ x: 0, y: 1900, width: 300, height: 44 }),
