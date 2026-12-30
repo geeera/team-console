@@ -67,6 +67,25 @@ the two parents move together, to the versions `beasties` already resolves at th
 **Condition to remove them:** drop both entries once `renderkid` asks for a `css-select` and `htmlparser2` that
 use `domutils` `>= 4.1.0`, or once nothing in the lockfile pulls `renderkid` in.
 
+## `html-minifier-terser` under `html-webpack-plugin` (`tools/html-minifier-passthrough`)
+
+`package.json` points the dev dependency `html-minifier-terser` at `file:tools/html-minifier-passthrough`, and
+`overrides["html-webpack-plugin"]` points the plugin's own dependency at it (`$html-minifier-terser`: npm resolves a
+nested `file:` path against the parent package, so it has to go through a direct dependency).
+
+**Why it exists:** every `html-minifier-terser` up to `8.0.0` (the latest) has eight advisories, two of them high
+(GHSA-fqqw-8w82-9whr, GHSA-8hjf-fpv2-qp3w, #1729), with no fixed version. `html-webpack-plugin` `5.6.8` (the latest)
+still asks for it, and so does Storybook's webpack builder in `10.x`, `11.1.2` and `11.2.0-alpha.1`, through
+`@storybook/angular`. This workspace never runs that builder: `@analogjs/storybook-angular` builds with Vite.
+
+**Why not another package:** `html-minifier-next` has the same advisories and is deprecated. `html-minifier` `5.6.4`
+is fixed, but exports ES modules only, so the plugin's `require()` of it fails, and it brings `svgo` with a vulnerable
+`domutils` (#1550). The local module returns the HTML unchanged: minifying only makes the page smaller, so a webpack
+build would still work, and nothing third-party comes in.
+
+**Condition to remove it:** delete the folder, the dev dependency and the override once `html-webpack-plugin` no longer
+asks for `html-minifier-terser` or asks for a fixed version, or once nothing in the lockfile pulls the plugin in.
+
 ## Minimum release age (7 days)
 
 Owner decision (geeera/team-console#1511, 2026-12-18), prompted by #1509 (#1503): minimatch `11.0.18` was
