@@ -179,17 +179,21 @@ const plusSeconds = (iso: string, seconds: number): string =>
 
 const WORKABLE_LIST = PUSH_WORKABLE_STATUSES.map((status) => `'${status}'`).join(', ');
 
+/** Over `jobs`: its project is not archived. Push tokens follow the archived state, as read tokens do. */
+const PROJECT_ACTIVE_SQL = `EXISTS (
+    SELECT 1 FROM projects p WHERE p.slug = jobs.project_slug AND p.archived_at IS NULL)`;
+
 /**
  * The terms a token request needs at its insert, over the request's placeholders: ?1 job, ?2 runner, ?3 now,
  * ?4 project, ?5 run, ?6 item number. The job is this runner's live `task` job inside its lease under its stored scope,
- * of an account with no open stop, its run is the project's live run and not stopping, its item is open, approved and
- * workable.
+ * of an account with no open stop and a project not archived, its run is the project's live run and not stopping, its
+ * item is open, approved and workable.
  */
 const ADMITTED_SQL = `EXISTS (
     SELECT 1 FROM jobs
     WHERE jobs.id = ?1 AND jobs.runner_id = ?2 AND jobs.kind = 'task' AND jobs.state IN ('claimed', 'running')
       AND jobs.lease_until >= ?3 AND jobs.project_slug = ?4 AND ${RUNNER_STILL_ALLOWS_SQL}
-      AND ${accountNotStoppedSql('jobs.account_id')})
+      AND ${accountNotStoppedSql('jobs.account_id')} AND ${PROJECT_ACTIVE_SQL})
   AND EXISTS (
     SELECT 1 FROM team_state ts
     WHERE ts.project_slug = ?4 AND ts.orchestrate_run_id = ?5 AND ts.orchestrate_stopping_at IS NULL)
@@ -215,7 +219,7 @@ const NOT_STOPPED_SQL = `NOT EXISTS (${operatorStopSelectSql('job-push-token')})
 export class JobPushTokensRepo {
   constructor(private readonly db: D1Database) {}
 
-  /** The project, run, item and stored branch of a job, in one read; `null` when the project row is gone. */
+  /** The project, run, item and stored branch of a job, in one read; `null` when the project is gone or archived. */
   async factsOf(job: {
     readonly id: string;
     readonly projectSlug: string;
@@ -236,7 +240,7 @@ export class JobPushTokensRepo {
          LEFT JOIN team_state ts ON ts.project_slug = p.slug
          LEFT JOIN items i ON i.project_slug = p.slug AND i.number = ?3
          LEFT JOIN job_push_branches b ON b.job_id = ?2
-         WHERE p.slug = ?1`,
+         WHERE p.slug = ?1 AND p.archived_at IS NULL`,
       )
       .bind(job.projectSlug, job.id, job.itemNumber)
       .first<{
@@ -419,7 +423,7 @@ export class JobPushTokensRepo {
                  SELECT 1 FROM jobs
                  WHERE jobs.id = job_push_tokens.job_id AND jobs.runner_id = job_push_tokens.runner_id
                    AND jobs.state IN ('claimed', 'running') AND jobs.lease_until >= ?3 AND ${RUNNER_STILL_ALLOWS_SQL}
-                   AND ${accountNotStoppedSql('jobs.account_id')})
+                   AND ${accountNotStoppedSql('jobs.account_id')} AND ${PROJECT_ACTIVE_SQL})
                AND ${NOT_STOPPED_SQL}`,
           )
           .bind(tokenId, expiresAt, now),
