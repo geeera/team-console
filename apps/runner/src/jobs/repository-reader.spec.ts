@@ -143,6 +143,15 @@ describe('RepositoryReader (#1695)', () => {
     expect(events).toEqual([]);
   });
 
+  it('goes no further when the job is stopped while the token is being ended', async () => {
+    const { reader, events, stop } = setup([token]);
+    await reader.accessTo(PRODUCT, '/empty');
+    const fetched = reader.fetched();
+    stop.abort();
+    await expect(fetched).rejects.toBe(stop.signal.reason);
+    expect(events.slice(-2)).toEqual(['revoke', 'settle 1 fetched true']);
+  });
+
   it('revokes at once when the job is stopped during the fetch, and only once', async () => {
     const { reader, events, stop } = setup([token]);
     const access = await reader.accessTo(PRODUCT, '/empty');

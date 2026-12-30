@@ -1,4 +1,9 @@
-import { RUNNER_GIT_ENV_ALLOWED, runnerGitEnv, withReadToken } from './git';
+import { existsSync, readFileSync } from 'node:fs';
+import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { until } from '../testing/fake-clock';
+import { RUNNER_GIT_ENV_ALLOWED, runGit, runnerGitEnv, withReadToken } from './git';
 
 /** #591: the mirror fetch sees an allow-list of the runner's env, never the rest of it. */
 
@@ -83,5 +88,49 @@ describe('withReadToken', () => {
     const given = { ...base };
     withReadToken(given, 'https://github.com/acme-org/acme-app.git', token);
     expect(given).toEqual(base);
+  });
+});
+
+/** A `git` whose helper holds its output open, as `git-remote-https` does while a server does not answer (#1695). */
+describe('runGit with a signal', () => {
+  let folder: string;
+
+  beforeEach(async () => {
+    folder = await mkdtemp(join(tmpdir(), 'g-'));
+    await writeFile(join(folder, 'git'), '#!/bin/sh\nsleep 60 &\necho $! > "$PID_FILE"\nwait\n');
+    await chmod(join(folder, 'git'), 0o755);
+  });
+  afterEach(() => rm(folder, { recursive: true, force: true }));
+
+  const env = () => ({ PATH: `${folder}:/usr/bin:/bin`, PID_FILE: join(folder, 'pid') });
+  /** The helper's pid, once the script has written it. */
+  const helper = (): number => {
+    const path = join(folder, 'pid');
+    return existsSync(path) ? Number.parseInt(readFileSync(path, 'utf8'), 10) : Number.NaN;
+  };
+  const isGone = (pid: number): boolean => {
+    try {
+      process.kill(pid, 0);
+      return false;
+    } catch {
+      return true;
+    }
+  };
+
+  it.each(['a stop', 'the time limit'])('ends the helper too at %s', async (cause) => {
+    const stop = new AbortController();
+    const run = runGit(['fetch'], env(), {
+      signal: stop.signal,
+      judgesAccess: true,
+      ...(cause === 'a stop' ? {} : { timeoutMs: 1_000 }),
+    });
+    const failed = expect(run).rejects.toMatchObject({ name: 'GitError', isAccessRefused: false });
+    let pid = Number.NaN;
+    await until(() => !Number.isNaN((pid = helper())), 5_000, 'the helper');
+    if (cause === 'a stop') {
+      stop.abort();
+    }
+    await failed;
+    await until(() => isGone(pid), 5_000, 'the helper’s end');
   });
 });

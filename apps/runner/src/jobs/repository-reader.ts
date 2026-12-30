@@ -118,12 +118,13 @@ export class RepositoryReader {
       : undefined;
   }
 
-  /** The mirror is up to date: the token is revoked and reported. */
+  /** The mirror is up to date: the token is revoked and reported. A job stopped meanwhile gets nothing copied. */
   async fetched(): Promise<void> {
     if (this.wasGivenToGit) {
       this.token.note({ outcome: 'fetched' });
     }
     await this.token.release();
+    this.deps.stopped.throwIfAborted();
   }
 
   /** A stop revokes at once, without waiting for git to end. */
