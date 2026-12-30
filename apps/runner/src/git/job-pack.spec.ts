@@ -13,7 +13,7 @@ import {
   type BundleSource,
   type HandOverLimits,
 } from './job-pack';
-import { scratchGitEnv } from './push-remote';
+import { scratchGitEnv } from './token-git-env';
 
 const SHA = 'a'.repeat(40);
 const exitedWith = (exitCode: number): BundleSource['exited'] => Promise.resolve({ exitCode, signal: null });
