@@ -71,6 +71,9 @@ describe('blockedOf', () => {
   imports: [ActionBar, ActionBarItem, Button],
   template: `
     <tc-action-bar [collapse]="collapse()">
+      @if (hasLate()) {
+        <button tc-button type="button" data-testid="late" tcAction="Late" tcActionLate>Late</button>
+      }
       <button
         tc-button
         type="button"
@@ -109,6 +112,7 @@ describe('blockedOf', () => {
 })
 class Host {
   readonly collapse = signal(true);
+  readonly hasLate = signal(false);
   readonly pressed = signal<string | null>(null);
   readonly shareOff = signal(false);
   readonly exportBusy = signal(false);
@@ -117,10 +121,11 @@ class Host {
 const WIDTH = 100;
 const MORE_WIDTH = 60;
 
-async function render(available: number) {
+async function render(available: number, { hasLate = false } = {}) {
   TestBed.configureTestingModule({ imports: [Host], providers: [provideConsoleI18n()] });
   await TestBed.inject(ApplicationInitStatus).donePromise;
   const fixture = TestBed.createComponent(Host);
+  fixture.componentInstance.hasLate.set(hasLate);
   const root = fixture.nativeElement as HTMLElement;
   fixture.detectChanges();
   const bar = root.querySelector('tc-action-bar') as HTMLElement;
@@ -156,6 +161,39 @@ describe('ActionBar', () => {
     expect(more.getAttribute('aria-haspopup')).toBe('menu');
     expect(more.getAttribute('aria-expanded')).toBe('false');
     expect(bar.dataset['collapsed']).toBe('2');
+  });
+
+  describe('with an action that comes late (#1693)', () => {
+    const inRow = (root: HTMLElement) =>
+      ['late', 'export', 'share', 'create'].filter((id) => {
+        const action = root.querySelector(`[data-testid="${id}"]`);
+        return action !== null && shown(action);
+      });
+
+    it('shows it beside the others when all fit, and asks the neighbour for nothing', async () => {
+      const { root, bar, more } = await render(450, { hasLate: true });
+      expect(inRow(root)).toEqual(['late', 'export', 'share', 'create']);
+      expect(shown(more)).toBe(false);
+      expect(bar.style.minWidth).toBe('');
+    });
+
+    it('asks the neighbour for the room rather than fold the others, which fitted without it', async () => {
+      const { root, bar, more } = await render(330, { hasLate: true });
+      expect(inRow(root)).toEqual(['late', 'export', 'share', 'create']);
+      expect(shown(more)).toBe(false);
+      expect(bar.style.minWidth).toBe('400px');
+    });
+
+    it('joins the others in «Ещё» and changes nothing else in the row', async () => {
+      const without = await render(280);
+      const before = inRow(without.root);
+      TestBed.resetTestingModule();
+      const { root, bar, more } = await render(280, { hasLate: true });
+      expect(inRow(root)).toEqual(before);
+      expect(shown(more)).toBe(true);
+      expect(bar.dataset['collapsed']).toBe('2');
+      expect(bar.style.minWidth).toBe('');
+    });
   });
 
   it('lists the hidden actions by their names and presses the one picked', async () => {
