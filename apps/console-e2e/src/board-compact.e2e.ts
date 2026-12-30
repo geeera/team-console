@@ -1,8 +1,9 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
-import { LANGUAGES, type SprintDto } from '@shared/contracts';
+import { LANGUAGES, OWNER_ACCOUNT_ID, type SprintDto } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { copyIn, ru } from './support/i18n';
 import { settled } from './support/motion';
+import { holdRead } from './support/route-body';
 import { controlPxFor } from './support/tap-target';
 import {
   clearFakeMilestones,
@@ -297,6 +298,8 @@ for (const lang of LANGUAGES) {
       await page.goto('/settings');
       await switchLanguage(page, lang);
     }
+    // #1693: the runner warning comes late and takes room too; then the mark gives way, not the title.
+    const releaseRunners = await holdRead(page, `accounts/${OWNER_ACCOUNT_ID}/runners`);
     await page.goto('/needs-you');
     await expect(page.getByTestId('new-task-open')).toBeVisible();
     await expect(page.getByTestId('environment-mark')).toBeVisible();
@@ -305,6 +308,9 @@ for (const lang of LANGUAGES) {
     // #1219: headroom, not an exact fit — wider type (CI's Linux fonts, a future copy change) must not cut it.
     await page.addStyleTag({ content: WIDE_TYPE });
     expect(await page.evaluate(wrappedLabelsOf, bar), 'the top bar with wider type').toEqual([]);
+    releaseRunners();
+    await expect(page.getByTestId('bar-runner-help')).toBeVisible();
+    expect(await page.evaluate(wrappedLabelsOf, bar), 'the top bar with the runner warning').toEqual([]);
   });
 }
 

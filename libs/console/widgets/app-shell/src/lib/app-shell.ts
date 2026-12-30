@@ -197,6 +197,11 @@ export class AppShell {
     const problem = this.runnerHelp.problem();
     return problem === null ? null : `runners.help.entry.${RUNNER_HELP_KEYS[problem]}`;
   });
+  /** The phone's entry waits for the bell's answer: a bell that came after it would move it from under a tap (#1693). */
+  protected readonly barRunnerHelpLabel = computed(() => {
+    const hasFailed = (this.notices()?.store.failure() ?? null) !== null;
+    return this.showsNotices() || hasFailed ? this.runnerHelpLabel() : null;
+  });
   /** The current screen's own action in the phone's top bar (#114: Commands in a project space). */
   protected readonly screenAction = inject(TopBarActions).template;
 
@@ -373,6 +378,7 @@ export class AppShell {
       openProjectsSheet(this.injector, {
         showsLimits: this.showsLimits,
         keepsOwnerPlaces: this.keepsOwnerPlaces(),
+        keepsStopPlace: this.keepsStopPlace(),
         notices: this.sheetNotices,
         area: this.area,
         stop: this.stop,

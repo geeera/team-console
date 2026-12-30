@@ -29,8 +29,8 @@ export interface SheetFrame {
   readonly titleId: string;
   /** Bottom sheet on the phone, centred dialog elsewhere. */
   readonly presentation: 'sheet' | 'dialog';
-  /** `full`: the frame fills its pane and the content owns the scrolling (`SheetOptions.size`). */
-  readonly size: 'default' | 'full';
+  /** `tall`: at its max height; `full`: fills its pane, the content owns the scrolling (`SheetOptions.size`). */
+  readonly size: 'default' | 'tall' | 'full';
   /** A quieter line under the title (`SheetOptions.subtitle`), `null` without one. */
   readonly subtitle: Signal<string> | null;
   readonly subtitleId: string;
@@ -56,6 +56,7 @@ export const SHEET_FRAME = new InjectionToken<SheetFrame>('SHEET_FRAME');
     class: 'tc-sheet',
     tabindex: '-1',
     '[class.tc-sheet--dialog]': 'frame.presentation === "dialog"',
+    '[class.tc-sheet--tall]': 'frame.size === "tall"',
     '[class.tc-sheet--full]': 'frame.size === "full"',
     '[class.tc-sheet--with-foot]': 'footerTemplates().length > 0',
     '[class.tc-sheet--head-action]': 'frame.headAction',
