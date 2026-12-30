@@ -67,8 +67,8 @@ const areSameFiles = (a: readonly AttachmentDto[], b: readonly AttachmentDto[]):
  * (never moved to the newer card), a line says so whatever the field holds, and from then on a chip comes only from
  * the owner's own «Ответить «да» в поле» on a card (`attachChip`), until a chip's confirmation lands (PR #1590). A send
  * carries `confirms` only when the chip is there, still names the newest open card at that moment, and the whole text
- * is that card's word («да», or a decision's own: «одобряю TC-12»); anything else is an ordinary message. A refused confirmation keeps the text and says why.
- * The owner removes the chip with its ×.
+ * is that card's word («да», or a decision's own: «одобряю TC-12»); anything else is an ordinary message. A refused
+ * confirmation keeps the text and says why. The owner removes the chip with its ×.
  *
  * With files on (#1555) files alone are enough to send. Send waits for uploads on their way and goes by itself after the
  * last; a failed one holds it. A message with files is never a confirmation or a command (ADR 0016), and a line says so
