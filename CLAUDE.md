@@ -332,6 +332,14 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   on the phone; `ChatWakeLine`/`chatWakeViewOf`: the one line under the last message, a spinner for `running` only;
   a member reads and never writes — `ChatSectionPage` hides the composer by `projectAccountRoleOf`, the store on the
   Worker's 403). `pushTargetOf` accepts exactly `/p/<slug>/chat`. The e2e `chat.e2e.ts` replies as a real runner.
+  Decision cards (#1553 slice 4, ADR 0011 "As built (slice 4)"): `ChatActionCard` draws `ChatActionDto.decision` alone,
+  text by `textContent`, and offers a yes only where `isChatActionUnderstood` finds everything it decides on the card (a
+  new member of `ChatDecisionCardDto` needs its field and its line there); `confirmsChatAction` is the one check of a
+  confirming text, a decision's own word (`chat.action.decision.word.*`, each a `CHAT_DECISION_WORDS` word in every
+  locale, `chat-decision-words.spec.ts`), never «да». Decision states and refusals have their own copy
+  (`chat.action.decision.*`): declining a card must never read as rejecting the task. A tapped decision goes through
+  `ChatStore.answer`, never `tap`: it is held `UNDO_DURATION_MS` with «Отменить», and sent at once (`keepalive`) when the
+  page is hidden or closed or the thread is left.
   Run control (#1553 slice 3, ADR 0011 "As built (slice 3)", migration 0077): kinds `run.start|run.stop|team.pause|
   team.resume` (tier `owner`) run only in the owner's request — a whole-message command word (`chatCommandOf`), a tap,
   or `confirms` — through `startOrchestrationRun`, `stopRunGracefully` and `writeTeamState`, with the receipt row in the

@@ -1,9 +1,11 @@
 import { withoutInvisibles } from '@shared/plain-text';
 import {
+  isChatDecisionKind,
   isChatRunKind,
   TEAM_FAILURE_STREAK_PAUSE,
   type ChatActionDto,
   type ChatActionViewState,
+  type ChatDecisionCardDto,
   type ChatMessageDto,
   type ChatTeamPauser,
 } from '@shared/contracts';
@@ -112,7 +114,18 @@ export function chatActionItemNumberOf(action: ChatActionDto): number | null {
 
 /** The kinds this console words; a kind it does not know is shown by name, confirmed only in the console. */
 export type ChatActionCopyKind =
-  'create' | 'edit' | 'plan' | 'note' | 'start' | 'stop' | 'pause' | 'resume' | 'unknown';
+  | 'create'
+  | 'edit'
+  | 'plan'
+  | 'note'
+  | 'start'
+  | 'stop'
+  | 'pause'
+  | 'resume'
+  | 'approve'
+  | 'reject'
+  | 'done'
+  | 'unknown';
 
 export function chatActionCopyKindOf(kind: string): ChatActionCopyKind {
   switch (kind) {
@@ -132,6 +145,12 @@ export function chatActionCopyKindOf(kind: string): ChatActionCopyKind {
       return 'pause';
     case 'team.resume':
       return 'resume';
+    case 'decision.approve':
+      return 'approve';
+    case 'decision.reject':
+      return 'reject';
+    case 'decision.done':
+      return 'done';
     default:
       return 'unknown';
   }
@@ -144,14 +163,53 @@ export interface ChatCopy {
 }
 
 /**
- * One field of a card: `copy` is a value the console words (a kind, a sprint, a queue move), `text` the PM's own words,
- * shown as plain text only.
+ * One field of a card: `copy` is a value the console words (a kind, a sprint, a queue move), `text` the words of the PM,
+ * the task or the owner, shown as plain text only.
  */
-export type ChatActionField =
-  { readonly label: string; readonly copy: ChatCopy } | { readonly label: string; readonly text: string };
+export type ChatActionField = { readonly label: string; readonly labelParams?: ChatCopy['params'] } & (
+  { readonly copy: ChatCopy } | { readonly text: string }
+);
+
+/**
+ * What an open decision card decides, as the Worker read it: the task, what it asks, the option chosen for each
+ * question, a reject's reason in the owner's words, and the whole task text an approve is about.
+ */
+function decisionFieldsOf(decision: ChatDecisionCardDto): readonly ChatActionField[] {
+  const fields: ChatActionField[] = [{ label: 'chat.action.decision.field.task', text: decision.title }];
+  if (decision.ask !== null && decision.ask !== '') {
+    fields.push({ label: 'chat.action.decision.field.ask', text: decision.ask });
+  }
+  for (const question of decision.questions) {
+    const labelParams = { n: question.number };
+    fields.push({ label: 'chat.action.decision.field.question', labelParams, text: question.text });
+    if (question.chosen !== null) {
+      fields.push({
+        label: 'chat.action.decision.field.answer',
+        labelParams,
+        text: `${question.chosen.letter}) ${question.chosen.text}`,
+      });
+    }
+  }
+  if (decision.reason !== null) {
+    fields.push({ label: 'chat.action.decision.field.reason', text: decision.reason });
+  }
+  if (decision.itemBody !== null) {
+    const label = 'chat.action.decision.field.body';
+    fields.push(
+      decision.itemBody.trim() === ''
+        ? { label, copy: { key: 'chat.action.decision.noBody' } }
+        : { label, text: decision.itemBody },
+    );
+  }
+  return fields;
+}
 
 /** Every member the action would write, in the order the owner reads them. */
 export function chatActionFieldsOf(action: ChatActionDto): readonly ChatActionField[] {
+  if (isChatDecisionKind(action.kind)) {
+    // A closed card carries no `decision`: the record is the task's history, one link away.
+    return action.decision ? decisionFieldsOf(action.decision) : [];
+  }
   const copyKind = chatActionCopyKindOf(action.kind);
   const fields: ChatActionField[] = [];
   const isEdit = copyKind === 'edit';
@@ -230,6 +288,23 @@ function copyOf(prefix: string, action: ChatActionDto): ChatCopy {
     : { key: `${prefix}.${copyKind}`, params: { key } };
 }
 
+/**
+ * The word that confirms a decision card, in the reader's language and with the task's key, so it also holds while other
+ * decisions are open; `null` for a card a plain «да» confirms.
+ */
+export function chatDecisionWordCopyOf(action: ChatActionDto): ChatCopy | null {
+  return isChatDecisionKind(action.kind) ? copyOf('chat.action.decision.word', action) : null;
+}
+
+/** What follows from confirming a decision, said on the open card before the owner answers. */
+export function chatDecisionEffectOf(action: ChatActionDto): ChatCopy | null {
+  if (!isChatDecisionKind(action.kind) || !action.decision) {
+    return null;
+  }
+  const effect = action.decision.isPlainApprove ? 'release' : chatActionCopyKindOf(action.kind);
+  return { key: `chat.action.decision.effect.${effect}` };
+}
+
 /** How many characters of the PM's title the chip quotes before it cuts the rest to «…». */
 export const CHAT_CHIP_SUBJECT_CHARS = 48;
 
@@ -238,7 +313,7 @@ export const CHAT_CHIP_SUBJECT_CHARS = 48;
  * characters out, whitespace folded to single spaces, cut at `CHAT_CHIP_SUBJECT_CHARS`. `null` without a title.
  */
 export function chatActionChipSubjectOf(action: ChatActionDto): string | null {
-  const title = withoutInvisibles(action.text?.title ?? '')
+  const title = withoutInvisibles(action.text?.title ?? action.decision?.title ?? '')
     .replace(/\s+/gu, ' ')
     .trim();
   if (title === '') {

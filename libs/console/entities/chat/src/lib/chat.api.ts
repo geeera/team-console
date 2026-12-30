@@ -102,10 +102,17 @@ export class ChatApi {
     return this.call(url, this.http.get<unknown>(url, { params }), isChatActionListDto);
   }
 
-  /** A tap on a proposal card: runs it, or answers why not; a repeated tap answers the first run. */
-  confirm(slug: string, id: string): Promise<ChatResult<ChatActionDto>> {
+  /**
+   * A tap on a proposal card: runs it, or answers why not; a repeated tap answers the first run. `keepalive` lets the
+   * call outlive the page, for a held decision that leaves as the console closes.
+   */
+  confirm(
+    slug: string,
+    id: string,
+    { keepalive = false }: { readonly keepalive?: boolean } = {},
+  ): Promise<ChatResult<ChatActionDto>> {
     const url = chatActionUrl(slug, id, 'confirm');
-    return this.call(url, this.http.post<unknown>(url, {}), isChatActionDto);
+    return this.call(url, this.http.post<unknown>(url, {}, keepalive ? { keepalive } : {}), isChatActionDto);
   }
 
   dismiss(slug: string, id: string): Promise<ChatResult<ChatActionDto>> {

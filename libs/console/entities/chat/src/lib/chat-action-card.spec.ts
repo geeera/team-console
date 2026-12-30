@@ -7,7 +7,7 @@ import type { ChatActionDto, ChatActionViewState, ChatTeamPauser } from '@shared
 import { CHAT_CARD_TAP_GUARD_MS, ChatActionCard } from './chat-action-card';
 import type { ChatFailure } from './chat-failure';
 import type { ChatActionTap } from './chat.store';
-import { chatActionFixture } from './chat.fixture';
+import { chatActionFixture, chatDecisionCardFixture, chatDecisionFixture } from './chat.fixture';
 
 @Component({
   imports: [ChatActionCard],
@@ -23,7 +23,9 @@ import { chatActionFixture } from './chat.fixture';
       [offersField]="offersField()"
       [rearm]="rearm()"
       [livePause]="livePause()"
+      [held]="held()"
       (answer)="answers.push($event)"
+      (undo)="undos = undos + 1"
       (useField)="fieldAsks = fieldAsks + 1"
     />
   `,
@@ -38,6 +40,8 @@ class Host {
   readonly offersField = signal(false);
   readonly rearm = signal(0);
   readonly livePause = signal<ChatTeamPauser | null>(null);
+  readonly held = signal(false);
+  undos = 0;
   readonly answers: ChatActionTap[] = [];
   fieldAsks = 0;
 }
@@ -198,6 +202,61 @@ describe('ChatActionCard', () => {
       expect(card?.getAttribute('data-armed')).toBe('true');
       pointerTap(q('chat-action-no'));
       expect(host.answers).toEqual(['dismiss']);
+    });
+
+    it('puts one «Отменить» in place of the answers while a decision is held, out of a double tap’s reach', async () => {
+      const { q, host, fixture, root } = await render((h) => {
+        h.action.set(chatDecisionFixture());
+      });
+      document.body.append(root);
+      vi.advanceTimersByTime(CHAT_CARD_TAP_GUARD_MS);
+      q('chat-action-yes')?.focus();
+      host.held.set(true);
+      fixture.detectChanges();
+      expect(q('chat-action-yes')).toBeNull();
+      expect(q('chat-action-no')).toBeNull();
+      const undo = q('chat-action-undo');
+      expect(document.activeElement).toBe(undo);
+      expect(q('chat-action-status')?.textContent).toContain('через 10 секунд');
+      expect(announced.at(-1)).toContain('через 10 секунд');
+
+      pointerTap(undo);
+      expect(host.undos).toBe(0);
+      vi.advanceTimersByTime(CHAT_CARD_TAP_GUARD_MS);
+      pointerTap(undo);
+      expect(host.undos).toBe(1);
+
+      host.held.set(false);
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(q('chat-action-yes'));
+      expect(announced.at(-1)).toContain('ничего не отправлено');
+      root.remove();
+    });
+
+    it('does not say a held decision was taken back when it was sent', async () => {
+      const { host, fixture } = await render((h) => {
+        h.action.set(chatDecisionFixture());
+        h.held.set(true);
+      });
+      host.held.set(false);
+      host.tap.set('confirm');
+      fixture.detectChanges();
+      expect(announced.join(' ')).not.toContain('ничего не отправлено');
+    });
+
+    it('brings the reason of a failed answer into view, and only of an answer given here', async () => {
+      const scrolled = vi.fn();
+      Element.prototype.scrollIntoView = scrolled;
+      const { q, host, fixture } = await render((h) => h.failure.set(failure('offline')));
+      expect(scrolled).not.toHaveBeenCalled();
+      host.failure.set(null);
+      fixture.detectChanges();
+      keyActivate(q('chat-action-yes'));
+      host.failure.set(failure('offline'));
+      fixture.detectChanges();
+      expect(scrolled).toHaveBeenCalledOnce();
+      expect(scrolled.mock.contexts[0]).toBe(q('chat-action-error'));
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
     });
 
     it('takes a keyboard or screen-reader activation inside the guard time', async () => {
@@ -457,5 +516,127 @@ describe('ChatActionCard', () => {
   it('gives an item card no run link', async () => {
     const { q } = await render();
     expect(q('chat-action-run-link')).toBeNull();
+  });
+
+  describe('a decision card (#1553 slice 4)', () => {
+    const textOf = (element: HTMLElement | null) => element?.textContent?.replace(/\s+/g, ' ').trim();
+    const rowsOf = (root: HTMLElement) =>
+      [...root.querySelectorAll('.action__field')].map((row) => [
+        textOf(row.querySelector('dt')),
+        textOf(row.querySelector('p, dd')),
+      ]);
+
+    it('shows the whole task a plain approve releases, says what follows, and names the task on the button', async () => {
+      const { root, q } = await render((h) => h.action.set(chatDecisionFixture()));
+      expect(textOf(q('chat-action-title'))).toBe('Одобрить TC-12');
+      expect(rowsOf(root)).toEqual([
+        ['Задача', 'Export the board to CSV'],
+        ['Полный текст задачи', 'As the owner I download the board as CSV.'],
+      ]);
+      expect(textOf(q('chat-action-effect'))).toContain('команда сможет взять задачу в работу');
+      expect(textOf(q('chat-action-yes'))).toBe('Да, одобрить TC-12');
+      expect(textOf(q('chat-action-no'))).toBe('Пока не решать');
+      expect(q('chat-action-link')?.getAttribute('href')).toBe('/p/team-console/t/12');
+    });
+
+    it('says that a task has no text instead of leaving the row out', async () => {
+      const { root } = await render((h) =>
+        h.action.set(chatDecisionFixture({ decision: chatDecisionCardFixture({ itemBody: '' }) })),
+      );
+      expect(rowsOf(root).at(-1)).toEqual(['Полный текст задачи', 'Описания нет.']);
+    });
+
+    it('draws each question with the chosen answer, as plain text, and takes a tap-only card’s tap', async () => {
+      const planted = '<img src=x onerror="window.__pwned=1"> **R2**';
+      const { root, q, host, fixture } = await render((h) =>
+        h.action.set(
+          chatDecisionFixture({
+            confirmWith: 'tap',
+            change: { choices: [{ number: 1, letter: 'b' }] },
+            decision: chatDecisionCardFixture({
+              section: 'question',
+              isPlainApprove: false,
+              ask: 'Pick a storage',
+              questions: [{ number: 1, text: 'Which storage?', chosen: { letter: 'b', text: planted } }],
+            }),
+          }),
+        ),
+      );
+      expect(rowsOf(root).slice(1, 4)).toEqual([
+        ['Вопрос к вам', 'Pick a storage'],
+        ['Вопрос 1', 'Which storage?'],
+        ['Ваш ответ на вопрос 1', `b) ${planted}`],
+      ]);
+      expect(root.querySelector('img, strong')).toBeNull();
+      await armed(fixture);
+      q('chat-action-yes')?.click();
+      expect(host.answers).toEqual(['confirm']);
+    });
+
+    it('shows a reject’s reason and gives its receipt words that differ from a declined card', async () => {
+      const reject = chatDecisionFixture({
+        kind: 'decision.reject',
+        decision: chatDecisionCardFixture({ isPlainApprove: false, reason: 'дорого', itemBody: null }),
+      });
+      const { fixture, host, root, q } = await render((h) => h.action.set(reject));
+      expect(rowsOf(root).at(-1)).toEqual(['Причина — ваши слова', 'дорого']);
+      host.action.set({ ...reject, state: 'executed', decision: null });
+      host.state.set('executed');
+      fixture.detectChanges();
+      expect(textOf(q('chat-action-state'))).toBe('Задача отклонена');
+      expect(textOf(q('chat-action-status'))).toBe('Решение записано в задаче.');
+      expect(announced.at(-1)).toBe('Отклонить TC-12. Решение записано в задаче.');
+      host.action.set({ ...reject, state: 'dismissed', decision: null });
+      host.state.set('dismissed');
+      fixture.detectChanges();
+      expect(textOf(q('chat-action-state'))).toBe('Пока не решено');
+      expect(textOf(q('chat-action-status'))).toBe('Вы пока не решили. Ничего не записано.');
+    });
+
+    it('names its own word for the message field, never «да»', async () => {
+      const { fixture, host, q } = await render((h) => {
+        h.action.set(chatDecisionFixture());
+        h.offersField.set(true);
+      });
+      expect(textOf(q('chat-action-use-field'))).toBe('Ответить «одобряю TC-12» в поле сообщения');
+      host.offersField.set(false);
+      host.hasChip.set(true);
+      fixture.detectChanges();
+      expect(textOf(q('chat-action-chip-mark'))).toBe('· «одобряю TC-12» в поле');
+      expect(textOf(q('chat-action-status'))).toContain('Ответ «одобряю TC-12» в поле сообщения');
+    });
+
+    it.each([
+      ['its task moved', { decision: null, confirmWith: null }, null, 'задача изменилась'],
+      ['the console alone decides', { confirmWith: 'console' }, null, 'только в консоли'],
+      ['the Worker just said so', {}, 'decision-console-only', 'только в консоли'],
+      [
+        'it says more than this console knows',
+        { decision: { ...chatDecisionCardFixture(), cost: '$5' } },
+        null,
+        'не может показать полностью',
+      ],
+    ] as const)('offers no yes when %s, and says why once', async (_, change, refused, words) => {
+      const { q } = await render((h) => {
+        h.action.set(chatDecisionFixture(change));
+        h.failure.set(refused === null ? null : failure(refused));
+        h.offersField.set(true);
+      });
+      expect(q('chat-action-yes')).toBeNull();
+      expect(q('chat-action-use-field')).toBeNull();
+      expect(q('chat-action-no')).not.toBeNull();
+      expect(q('chat-action-error')).toBeNull();
+      expect(textOf(q('chat-action-status'))).toContain(words);
+    });
+
+    it('says that a task decided elsewhere got no second decision', async () => {
+      const { q } = await render((h) => {
+        h.action.set(chatDecisionFixture({ state: 'stale', decision: null, confirmWith: null }));
+        h.state.set('stale');
+        h.failure.set(failure('action-stale'));
+      });
+      expect(textOf(q('chat-action-status'))).toContain('решение уже принято');
+      expect(q('chat-action-error')).toBeNull();
+    });
   });
 });

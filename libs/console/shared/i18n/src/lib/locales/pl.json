@@ -134,7 +134,8 @@
       "label": "Potwierdzam: {{action}}",
       "remove": "Usuń potwierdzenie",
       "hint": "Odpowiedź „ok” albo „yes” potwierdzi tę kartę. Każdy inny tekst pójdzie jako zwykła wiadomość.",
-      "gone": "Potwierdzenie usunięte: pojawiła się inna karta albo ta została zamknięta. Odpowiedz na samej karcie – przyciskiem albo „Odpowiedz „ok” w polu wiadomości”.",
+      "decisionHint": "Odpowiedź „{{word}}” potwierdzi tę kartę. Inny tekst pójdzie jako zwykła wiadomość.",
+      "gone": "Potwierdzenie usunięte: pojawiła się inna karta albo ta została zamknięta. Odpowiedz na samej karcie – przyciskiem albo przez pole wiadomości.",
       "textKept": "Nie wysłano, tekst został w polu.",
       "do": {
         "create": "utworzyć zadanie",
@@ -145,6 +146,9 @@
         "stop": "zatrzymać zespół",
         "pause": "wstrzymać zespół",
         "resume": "wznowić zespół",
+        "approve": "zatwierdzić {{key}}",
+        "reject": "odrzucić {{key}}",
+        "done": "oznaczyć {{key}} jako zrobione",
         "unknown": "akcję „{{kind}}”"
       },
       "subject": "„{{title}}”"
@@ -156,6 +160,9 @@
       "consoleOnly": "Tę akcję potwierdza się tylko na ekranie konsoli, nie w czacie.",
       "conflict": "Zadanie zmieniono w tej samej chwili. Nic nie zrobiono — spróbuj ponownie.",
       "notFound": "Nie znaleziono karty. Nic nie zrobiono.",
+      "decisionConsoleOnly": "Tę decyzję podejmuje się tylko w konsoli, nie w czacie. Nic nie zapisano.",
+      "decisionReason": "Nic nie zapisano: w Twojej wiadomości nie ma odpowiedniego powodu odrzucenia. Napisz powód do PM jeszcze raz.",
+      "decisionWord": "Nic nie zapisano: napisz słowo z kluczem zadania, jak w podpowiedzi, albo użyj przycisku na karcie.",
       "confirmWord": "Z kartą wysyła się tylko „ok” albo „yes”. Usuń potwierdzenie, aby napisać do PM."
     },
     "action": {
@@ -176,6 +183,9 @@
         "stop": "Zatrzymaj zespół po bieżącym kroku",
         "pause": "Wstrzymaj zespół",
         "resume": "Wznów zespół",
+        "approve": "Zatwierdź {{key}}",
+        "reject": "Odrzuć {{key}}",
+        "done": "Oznacz {{key}} jako zrobione",
         "unknown": "Akcja „{{kind}}”"
       },
       "yes": {
@@ -187,6 +197,9 @@
         "stop": "Tak, zatrzymaj zespół",
         "pause": "Tak, wstrzymaj",
         "resume": "Tak, wznów",
+        "approve": "Tak, zatwierdź {{key}}",
+        "reject": "Tak, odrzuć {{key}}",
+        "done": "Tak, to zrobione",
         "unknown": "Tak, wykonaj „{{kind}}”"
       },
       "no": "Nie, nie trzeba",
@@ -255,6 +268,48 @@
         "accountStopped": "Pauza zdjęta, ale cała praca konta nadal jest zatrzymana.",
         "streak": "Wcześniej zatrzymał się sam po {{n}} nieudanych uruchomieniach z rzędu.",
         "streakTeam": "Wcześniej zespół zatrzymał się sam po {{n}} nieudanych uruchomieniach z rzędu."
+      },
+      "decision": {
+        "state": {
+          "approve": "Zatwierdzono",
+          "reject": "Zadanie odrzucone",
+          "done": "Oznaczono jako zrobione",
+          "dismissed": "Jeszcze bez decyzji"
+        },
+        "no": "Jeszcze nie decyduj",
+        "field": {
+          "task": "Zadanie",
+          "ask": "Pytanie do Ciebie",
+          "question": "Pytanie {{n}}",
+          "answer": "Twoja odpowiedź na pytanie {{n}}",
+          "reason": "Powód, Twoimi słowami",
+          "body": "Pełna treść zadania"
+        },
+        "noBody": "Brak opisu.",
+        "word": {
+          "approve": "approve {{key}}",
+          "reject": "reject {{key}}",
+          "done": "done {{key}}"
+        },
+        "chipMark": "· „{{word}}” w polu",
+        "useField": "Odpowiedz „{{word}}” w polu wiadomości",
+        "effect": {
+          "release": "Potem zespół będzie mógł wziąć zadanie do pracy przy następnym uruchomieniu.",
+          "approve": "Twoja odpowiedź zapisze się w zadaniu i zespół będzie pracować dalej zgodnie z nią.",
+          "reject": "Odrzucenie z tym powodem zapisze się w zadaniu.",
+          "done": "Potwierdzasz, że to jest już zrobione."
+        },
+        "status": {
+          "executed": "Decyzja jest zapisana w zadaniu.",
+          "stale": "Nic nie zapisano: zadanie się zmieniło, decyzja już zapadła albo PM zaproponował coś innego. Otwórz zadanie.",
+          "dismissed": "Nie ma jeszcze decyzji. Nic nie zapisano.",
+          "moved": "Zadanie zmieniło się po propozycji, więc nie można już tu zdecydować. Otwórz zadanie albo poproś PM jeszcze raz.",
+          "consoleOnly": "Tę decyzję podejmuje się tylko w konsoli, nie w czacie. Otwórz zadanie.",
+          "proposedChip": "Nic się nie zmieni, dopóki nie potwierdzisz. Odpowiedź „{{word}}” w polu wiadomości potwierdzi tę kartę.",
+          "held": "Decyzja zostanie wysłana za 10 sekund albo gdy opuścisz czat. Do tego czasu możesz ją cofnąć."
+        },
+        "undo": "Cofnij",
+        "undone": "Decyzja cofnięta, nic nie wysłano."
       }
     },
     "command": {
@@ -273,7 +328,8 @@
         "job-exists": "Zespół został już uruchomiony przyciskiem „Uruchom teraz”. Poczekaj, aż skończy.",
         "budget-stop": "Miesięczny budżet zatrzymał zespół. Taką pauzę może zdjąć tylko konsola — na Tablicy lub w ekranie Do odpowiedzi.",
         "pause-changed": "Pauza nie jest już tą, którą widziano przy pisaniu, więc nic nie zdjęto. Sprawdź, dlaczego zespół jest wstrzymany, i napisz „продолжай” jeszcze raz.",
-        "account-stopped": "Cała praca konta jest zatrzymana. Wznowić ją może tylko konsola; potem uruchom zespół."
+        "account-stopped": "Cała praca konta jest zatrzymana. Wznowić ją może tylko konsola; potem uruchom zespół.",
+        "decision-needs-card": "Samo to słowo o niczym nie decyduje. Zdecyduj na karcie pod odpowiedzią PM albo na stronie zadania."
       },
       "withFiles": {
         "run": {
@@ -5971,7 +6027,8 @@
       "push": "z telefonu",
       "github": "na GitHubie",
       "import": "import z GitHuba",
-      "hub": "na czacie huba"
+      "hub": "na czacie huba",
+      "chat": "na czacie z PM"
     },
     "importBanner": "Wcześniejsze decyzje z GitHuba nie zostały jeszcze przeniesione.",
     "importBannerLink": "Przenieś",
