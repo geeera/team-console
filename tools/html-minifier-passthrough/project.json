@@ -1,0 +1,7 @@
+{
+  "name": "html-minifier-passthrough",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "tools/html-minifier-passthrough",
+  "tags": ["type:tool", "scope:tooling"]
+}
