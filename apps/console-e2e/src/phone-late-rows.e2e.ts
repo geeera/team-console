@@ -56,6 +56,20 @@ for (const width of [390, 320]) {
       });
     }
 
+    test('the warning waits for the bell, which would push it aside', async ({ page }) => {
+      const releaseBell = await holdRead(page, 'notices');
+      const answered = page.waitForResponse(
+        (answer) => new URL(answer.url()).pathname === `/api/v1/${RUNNERS}`,
+      );
+      await page.goto('/overview');
+      await answered;
+      await expect(bar(page).getByTestId('bar-settings')).toBeVisible();
+      await expect(bar(page).getByTestId('bar-runner-help')).toHaveCount(0);
+      releaseBell();
+      await expect(bar(page).getByTestId('bar-notices')).toBeVisible();
+      await expect(bar(page).getByTestId('bar-runner-help')).toBeVisible();
+    });
+
     test('in a project’s full bar the warning goes into «Ещё», which says so, and no action gives way', async ({
       page,
     }) => {
