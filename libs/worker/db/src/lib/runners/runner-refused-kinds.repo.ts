@@ -11,7 +11,7 @@ export const runnerRefusesKindSql = (runnerId: string, kind: string): string =>
   `EXISTS (SELECT 1 FROM runner_refused_kinds rk WHERE rk.runner_id = ${runnerId} AND rk.kind = ${kind})`;
 
 /**
- * `runner_refused_kinds` (#1734, migration 0085): the kinds a runner's release does not run, as its own `kind-not-run`
+ * `runner_refused_kinds` (#1734, migration 0086): the kinds a runner's release does not run, as its own `kind-not-run`
  * refusals say, the only place a runner says so. The only writer; the claim reads it through `runnerRefusesKindSql`.
  * It holds work back from that runner and starts nothing; a runner that starts again is asked again.
  */

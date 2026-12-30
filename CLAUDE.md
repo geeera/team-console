@@ -144,7 +144,7 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   `PUT|DELETE …/items/:key/links/{parent|blocked-by}/:target` (the item-write row, `Idempotency-Key`, one `edited`
   event, each change touches only its own row so concurrent changes both survive, 422 `item-link-cycle` for a loop of the same kind, a no-op writes nothing), read for «До цели» in one batch
   by `goalLinksOf`; an epic is the `epic` flag or any item with children. No read follows links more than one step.
-- Refused kinds (#1734, migration 0085, `RunnerRefusedKindsRepo` the only writer of `runner_refused_kinds`): a runner
+- Refused kinds (#1734, migration 0086, `RunnerRefusedKindsRepo` the only writer of `runner_refused_kinds`): a runner
   says which kinds it does not run only by a `kind-not-run` finish; the row lasts until its next `GET /runner/self` or
   its revoke. Such a finish never reaches `recordOutcome` (no streak, no reset, no budget). `blockedOf` names the kinds no connected runner may
   run: a new route or sweep that starts a job asks it first (409 `kind-not-run`, `dispatch-problems.ts`), the claim skips
@@ -845,7 +845,16 @@ jobs' notices, so a dev or review job cannot fill the window; it is the plugin's
 hold is `gateSwitchBlockersOf` of `@shared/contracts`, shared by the console and the Worker: since #1137 `PUT
 gate-source {console}` on a `github` project answers 409 `gate-source-held` with `blockers` (`no-runner` |
 `role-keys` | `shadow-window`), `mergedPrs` and `days`, writing and auditing nothing; back to `github`, and a repeat
-of `console`, are never held. The console shows the hold copy in the confirm (`GateFailure.held`). Console: `@console/entities/gate` (`GateApi`, `gateFailureOf`, `GateCard`,
+of `console`, are never held. The owner's evidence (#1567, `routes/gate-evidence.ts`, `GateEvidenceRepo`) lifts
+`shadow-window` on its own, never added to the window: `evidence` in the status counts merges whose verdicts the owner
+confirmed reading, 10 of them, one that needed SECURITY and one sent back before, each confirmed in the last 30 days and
+after the first `POST gate-rehearsals {projectSlug}` (another project of the account whose rows show both a review that
+asked for changes and an approved merge). `POST prs/:number/gate-confirmations {headSha, verdictIds}` judges the gate
+afresh and is 409 `gate-not-passed` or `gate-verdicts-changed` unless it passes and the ids are exactly the counted
+verdicts of that head. Both are owner only, audited, 30 an hour per project (429), append-only (migration 0085), and merge
+or switch nothing. What still counts is judged when read: merged after the confirmation at that head and base with no
+later verdict, the same `gates`, and no signing key or runner of the project's verdicts revoked since.
+The console shows the hold copy in the confirm (`GateFailure.held`). Console: `@console/entities/gate` (`GateApi`, `gateFailureOf`, `GateCard`,
 `VerdictList` — a verdict body bound with `[textContent]`, never markup), `@console/features/gate-source`
 (`GateSourceSwitch` under Settings › Team, drawn only after the owner-only read answered, Back to GitHub always
 open, refusals in the confirm), page `/p/:slug/prs/:number` (`PrSectionPage`; the GitHub link built by

@@ -11,6 +11,7 @@ import {
   isListedVerdictDto,
   type GateCiDto,
   type GateDto,
+  type GateMergeEvidenceDto,
   type GateReadinessRunnerDto,
   type GateShadowMismatchDto,
   type GateShadowWindowDto,
@@ -75,17 +76,35 @@ function isGateShadowWindowDto(value: unknown): value is GateShadowWindowDto {
   );
 }
 
+function isGateMergeEvidenceDto(value: unknown): value is GateMergeEvidenceDto {
+  if (!isRecord(value)) {
+    return false;
+  }
+  const { rehearsal } = value;
+  return (
+    (rehearsal === null ||
+      (isRecord(rehearsal) &&
+        typeof rehearsal['projectSlug'] === 'string' &&
+        isTimestamp(rehearsal['at']))) &&
+    isCount(value['confirmedMerges']) &&
+    typeof value['hasSecurityMerge'] === 'boolean' &&
+    typeof value['hasSentBackMerge'] === 'boolean' &&
+    typeof value['met'] === 'boolean'
+  );
+}
+
 export function isGateSourceStatusDto(value: unknown): value is GateSourceStatusDto {
   if (!isRecord(value) || !isGateSource(value['gateSource'])) {
     return false;
   }
-  const { readiness, shadow } = value;
+  const { readiness, shadow, evidence } = value;
   return (
     isRecord(readiness) &&
     typeof readiness['ready'] === 'boolean' &&
     Array.isArray(readiness['runners']) &&
     readiness['runners'].every(isGateReadinessRunnerDto) &&
-    isGateShadowWindowDto(shadow)
+    isGateShadowWindowDto(shadow) &&
+    isGateMergeEvidenceDto(evidence)
   );
 }
 
