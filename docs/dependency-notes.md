@@ -80,8 +80,11 @@ still asks for it, and so does Storybook's webpack builder in `10.x`, `11.1.2` a
 
 **Why not another package:** `html-minifier-next` has the same advisories and is deprecated. `html-minifier` `5.6.4`
 is fixed, but exports ES modules only, so the plugin's `require()` of it fails, and it brings `svgo` with a vulnerable
-`domutils` (#1550). The local module returns the HTML unchanged: minifying only makes the page smaller, so a webpack
-build would still work, and nothing third-party comes in.
+`domutils` (#1550). The local module returns the HTML unchanged, and
+nothing third-party comes in.
+
+**If the webpack builder ever builds Storybook:** it asks the plugin to minify, and this module does not, so the page
+is then **not minified**. The build still works; the page is only larger.
 
 **Condition to remove it:** delete the folder, the dev dependency and the override once `html-webpack-plugin` no longer
 asks for `html-minifier-terser` or asks for a fixed version, or once nothing in the lockfile pulls the plugin in.
