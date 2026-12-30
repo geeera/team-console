@@ -81,9 +81,9 @@ test.describe('desktop', () => {
     const height = await scrollHeightOf(page);
     await shoot(page, 'team-1440');
     // #1649 gave every role 8 px above and below, so the default team no longer fits two screens (1800 px). The
-    // limit guards the layout: the tallest of ru, de and es measured on a Mac after that change (1975 px, de and es)
-    // plus 5 %; Linux in CI renders about 4.5 % taller than the Mac (1822 against 1743 before).
-    expect(height, `scrollHeight ${height} at 1440 × 900`).toBeLessThanOrEqual(2074);
+    // limit guards the layout and holds on Linux, where CI runs: the tallest of ru, de and es on a Mac after that
+    // change (1975 px, de and es), plus the 4.5 % Linux adds (1822 against 1743 before), plus 5 % of room.
+    expect(height, `scrollHeight ${height} at 1440 × 900`).toBeLessThanOrEqual(2167);
 
     const frame = await boxOf(page.locator('.tc-page').first());
     const main = await boxOf(page.locator('main'));
@@ -336,8 +336,8 @@ test.describe('desktop', () => {
     const frame = await boxOf(page.locator('.tc-page').first());
     const roles = await boxOf(page.getByTestId('section-roles'));
     expect(Math.abs(roles.right - (frame.right - PAD_X))).toBeLessThanOrEqual(1);
-    // Same reason as at 1440: 2182 px measured on a Mac after #1649 (ru, the tallest of ru, de and es) plus 5 %.
-    expect(await scrollHeightOf(page)).toBeLessThanOrEqual(2291);
+    // As at 1440: 2182 px on a Mac after #1649 (ru, the tallest of ru, de and es), plus 4.5 % for Linux, plus 5 %.
+    expect(await scrollHeightOf(page)).toBeLessThanOrEqual(2394);
   });
 });
 

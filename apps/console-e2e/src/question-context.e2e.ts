@@ -113,9 +113,13 @@ test('«Не от команды» is a warning with its glyph, readable in both
   const chip = card(page, 90001).getByTestId('untrusted').locator('tc-chip');
   await expect(chip).toHaveText(ru('questions.untrusted'));
   await expect(chip.locator('tc-icon svg')).toBeVisible();
+  const notice = card(page, 90001).getByTestId('untrusted');
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
     await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme);
+    const ink = await notice.evaluate((element) => getComputedStyle(element).color);
+    await expect(notice, `an ink border, ${colorScheme}`).toHaveCSS('border-top-color', ink);
+    await expect(notice).toHaveCSS('border-top-style', 'solid');
     const look = await chip.evaluate((element) => {
       const probe = document.createElement('span');
       probe.style.color = 'var(--warning-text)';

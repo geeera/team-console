@@ -15,6 +15,8 @@
   white-space: nowrap;
 }
 
+/* #1649: it guards the owner's decision, and the warning tone has no hue (ADR 0017): an ink border sets it apart from
+   the card's quiet boxes. */
 .question__untrusted {
   display: flex;
   flex-wrap: wrap;
@@ -22,6 +24,7 @@
   gap: var(--space-1) var(--space-2);
   margin: 0;
   padding: var(--space-2) var(--space-3);
+  border: var(--border-w) solid var(--warning-text);
   border-radius: var(--r-md);
   background: var(--warning-soft);
   color: var(--warning-text);
