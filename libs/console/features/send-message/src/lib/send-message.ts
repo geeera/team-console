@@ -15,6 +15,7 @@ import { AttachButton, AttachField } from '@console/entities/attachment';
 import {
   chatActionChipOf,
   chatActionChipSubjectOf,
+  chatDecisionWordCopyOf,
   ChatStore,
   chatFailureKeyOf,
   endsChatConfirmation,
@@ -29,8 +30,8 @@ import { isolatedText, truncateText } from '@console/shared/utils';
 import {
   CHAT_BODY_MAX_CHARS,
   chatCommandOf,
+  confirmsChatAction,
   isChatActionUnderstood,
-  isChatConfirmBody,
   type AttachmentDto,
   type ChatActionDto,
 } from '@shared/contracts';
@@ -66,7 +67,7 @@ const areSameFiles = (a: readonly AttachmentDto[], b: readonly AttachmentDto[]):
  * (never moved to the newer card), a line says so whatever the field holds, and from then on a chip comes only from
  * the owner's own «Ответить «да» в поле» on a card (`attachChip`), until a chip's confirmation lands (PR #1590). A send
  * carries `confirms` only when the chip is there, still names the newest open card at that moment, and the whole text
- * is a confirmation word; anything else is an ordinary message. A refused confirmation keeps the text and says why.
+ * is that card's word («да», or a decision's own: «одобряю TC-12»); anything else is an ordinary message. A refused confirmation keeps the text and says why.
  * The owner removes the chip with its ×.
  *
  * With files on (#1555) files alone are enough to send. Send waits for uploads on their way and goes by itself after the
@@ -163,6 +164,11 @@ export class SendMessage {
   protected readonly chipCopy = computed(() => {
     const chip = this.chip();
     return chip === null ? null : { ...chatActionChipOf(chip), subject: chatActionChipSubjectOf(chip) };
+  });
+  /** The word a decision card takes, for the chip's hint; `null` where «да» confirms. */
+  protected readonly chipWord = computed(() => {
+    const chip = this.chip();
+    return chip === null ? null : chatDecisionWordCopyOf(chip);
   });
   /** The card the chip names, for the thread to mark that card; `null` without a chip. */
   readonly chipActionId = computed(() => this.chip()?.id ?? null);
@@ -312,7 +318,8 @@ export class SendMessage {
       this.loseChip(chip.id);
       return;
     }
-    const confirms = chip !== null && attached.length === 0 && isChatConfirmBody(body) ? chip.id : undefined;
+    const confirms =
+      chip !== null && attached.length === 0 && confirmsChatAction(chip, body) ? chip.id : undefined;
     const pending =
       this.pending !== null &&
       this.pending.slug === slug &&

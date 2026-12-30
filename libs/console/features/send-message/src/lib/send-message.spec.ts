@@ -6,6 +6,7 @@ import { attachmentFixture, LIMITS_FIXTURE, uploadFixture } from '@console/entit
 import {
   CHAT_FIXTURE_IDS,
   chatActionFixture,
+  chatDecisionFixture,
   ChatStore,
   chatStatusFixture,
   ownerMessageFixture,
@@ -317,6 +318,43 @@ describe('SendMessage', () => {
       ]);
       parts.fixture.detectChanges();
       expect(chip(parts.root)).toBeNull();
+    });
+
+    it('takes a decision card’s own word, with or without its key, and never «да» (#1553 slice 4)', async () => {
+      const { fixture, root, type, http, store } = setup();
+      const decision = chatDecisionFixture();
+      store.messages.set([ownerMessageFixture(), pmMessageFixture({ action: decision })]);
+      fixture.detectChanges();
+      expect(chip(root)?.textContent).toContain('Подтверждаю: одобрить TC-12');
+      expect(root.querySelector('[data-testid="chat-confirm-chip-hint"]')?.textContent).toContain(
+        'Ответ «одобряю TC-12» подтвердит эту карточку.',
+      );
+      const bodyOf = async (text: string): Promise<unknown> => {
+        type(text);
+        const sent = fixture.componentInstance.send();
+        const request = http.expectOne(URL);
+        request.flush(
+          { message: ownerMessageFixture({ id: CHAT_FIXTURE_IDS.third }), status: chatStatusFixture() },
+          { status: 201, statusText: 'Created' },
+        );
+        await sent;
+        fixture.detectChanges();
+        return request.request.body;
+      };
+      expect(await bodyOf('да')).not.toHaveProperty('confirms');
+      expect(await bodyOf('отклоняю TC-12')).not.toHaveProperty('confirms');
+      expect(await bodyOf('одобряю TC-13')).not.toHaveProperty('confirms');
+      expect(await bodyOf('Одобряю TC-12.')).toMatchObject({ confirms: decision.id });
+    });
+
+    it('puts no chip on a decision only the card’s button confirms', () => {
+      const { fixture, root, store } = setup();
+      store.messages.set([
+        ownerMessageFixture(),
+        pmMessageFixture({ action: chatDecisionFixture({ confirmWith: 'tap' }) }),
+      ]);
+      fixture.detectChanges();
+      expect(chip(root)).toBeNull();
     });
 
     it('sends any other text as an ordinary message, keeping the chip', async () => {

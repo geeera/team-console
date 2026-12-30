@@ -787,6 +787,162 @@ test('a card the item outran: the tap runs nothing, and the card says it is out 
   }
 });
 
+/** An open proposal card for `kind` on item `number`, citing the owner's `ownerBody`, bound to the item as it is now. */
+async function proposeDecision(
+  api: APIRequestContext,
+  runner: E2eRunner,
+  ownerBody: string,
+  kind: 'decision.approve' | 'decision.reject',
+  number: number,
+): Promise<Proposal> {
+  const { version } = await itemOf(api, number);
+  return propose(api, runner, ownerBody, {
+    kind,
+    target: { item: number },
+    binding: { version, askId: null, revision: null },
+  });
+}
+
+async function itemOf(
+  api: APIRequestContext,
+  number: number,
+): Promise<{ version: number; status: string | null }> {
+  const read = await api.get(`/api/v1/projects/${SLUG}/items/${String(number)}`);
+  expect(read.status(), await read.text()).toBe(200);
+  return (await read.json()) as { version: number; status: string | null };
+}
+
+const TASK_TEXT = 'Владелец выгружает доску в CSV.\n\n<img src=x onerror="window.__pwned=1"> **не разметка**';
+
+test('a decision card shows the whole task, survives a lost connection, and one tap approves it (#1553 slice 4)', async ({
+  page,
+  context,
+  stack,
+}, testInfo) => {
+  test.setTimeout(90_000);
+  const { api, runner } = await trackerChat(stack, testInfo.workerIndex);
+  try {
+    const number = await createItem(api, SLUG, {
+      title: 'Экспорт доски',
+      body: TASK_TEXT,
+      status: 'proposed',
+    });
+    const key = `TC-${String(number)}`;
+    await proposeDecision(api, runner, `Что с ${key}? Кажется, пора.`, 'decision.approve', number);
+    await page.goto(`/p/${SLUG}/chat`);
+    const card = cards(page);
+    await expect(card).toHaveAccessibleName(ru('chat.action.title.approve', { key }));
+    await expect(card.getByTestId('chat-action-text')).toHaveText(['Экспорт доски', TASK_TEXT]);
+    await expect(card.locator('img, strong')).toHaveCount(0);
+    await expect(card.getByTestId('chat-action-effect')).toHaveText(
+      ru('chat.action.decision.effect.release'),
+    );
+    await expectAccessible(page, 'Chat, a decision card');
+
+    const yes = card.getByRole('button', { name: ru('chat.action.yes.approve', { key }) });
+    await expectUncovered(yes);
+    await expectArmed(card);
+    await context.setOffline(true);
+    await yes.click();
+    await expect(card.getByTestId('chat-action-error')).toContainText(ru('commands.error.offline'));
+    expect((await itemOf(api, number)).status).toBe('proposed');
+
+    await context.setOffline(false);
+    await card.getByTestId('chat-action-retry').click();
+    await expect(card.getByTestId('chat-action-state')).toHaveText(ru('chat.action.decision.state.approve'));
+    await expect(card.getByTestId('chat-action-status')).toBeFocused();
+    await expect(card.getByTestId('chat-action-yes')).toHaveCount(0);
+    expect((await itemOf(api, number)).status).toBe('approved');
+    await expectAccessible(page, 'Chat, an approved card');
+  } finally {
+    await api.dispose();
+  }
+});
+
+test('a reject shows the owner’s reason; «да» decides nothing, its own word does (#1553 slice 4)', async ({
+  page,
+  stack,
+}, testInfo) => {
+  test.setTimeout(90_000);
+  const { api, runner } = await trackerChat(stack, testInfo.workerIndex);
+  try {
+    const number = await createItem(api, SLUG, { title: 'Какое хранилище берём?', kind: 'question' });
+    const key = `TC-${String(number)}`;
+    const reason = 'не в этом квартале, пока не окупится';
+    const { action } = await proposeDecision(
+      api,
+      runner,
+      `Отклоняю ${key}: ${reason}`,
+      'decision.reject',
+      number,
+    );
+    await page.goto(`/p/${SLUG}/chat`);
+    const card = cards(page);
+    await expect(card.getByTestId('chat-action-text').last()).toHaveText(reason);
+    const word = ru('chat.action.decision.word.reject', { key });
+    await expect(page.getByTestId('chat-confirm-chip-hint')).toHaveText(
+      ru('chat.chip.decisionHint', { word }),
+    );
+    await expectUncovered(card.getByRole('button', { name: ru('chat.action.yes.reject', { key }) }));
+
+    const sendOf = async (body: string): Promise<unknown> => {
+      const sends = page.waitForRequest(
+        (request) => request.method() === 'POST' && request.url().endsWith(CHAT),
+      );
+      await page.getByTestId('chat-field').fill(body);
+      await page.getByTestId('chat-send').click();
+      const sent = (await sends).postDataJSON() as unknown;
+      await expect(page.getByTestId('chat-field')).toHaveValue('');
+      return sent;
+    };
+    expect(await sendOf('да')).not.toHaveProperty('confirms');
+    await expect(card.getByTestId('chat-action-state')).toHaveText(ru('chat.action.state.proposed'));
+
+    expect(await sendOf(word)).toMatchObject({ body: word, confirms: action.id });
+    await expect(card.getByTestId('chat-action-state')).toHaveText(ru('chat.action.decision.state.reject'));
+    await expect(card.getByTestId('chat-action-status')).toHaveText(
+      ru('chat.action.decision.status.executed'),
+    );
+    const decisions = await api.get(`/api/v1/projects/${SLUG}/items/${String(number)}/decisions`);
+    expect(JSON.stringify(await decisions.json())).toContain(reason);
+
+    // The word with no card to name is told so, under the owner's message.
+    await sendOf('одобряю');
+    await expect(page.getByTestId('chat-command-refused')).toHaveText(
+      ru('chat.command.refused.decision-needs-card'),
+    );
+    await expectAccessible(page, 'Chat, a rejected card and a word without a card');
+  } finally {
+    await api.dispose();
+  }
+});
+
+test('a task decided elsewhere meanwhile gets no second decision from its card (#1553 slice 4)', async ({
+  page,
+  stack,
+}, testInfo) => {
+  test.setTimeout(90_000);
+  const { api, runner } = await trackerChat(stack, testInfo.workerIndex);
+  try {
+    const number = await createItem(api, SLUG, { title: 'Экспорт доски', status: 'proposed' });
+    const key = `TC-${String(number)}`;
+    await proposeDecision(api, runner, `Что с ${key}?`, 'decision.approve', number);
+    await page.goto(`/p/${SLUG}/chat`);
+    const card = cards(page);
+    await expectArmed(card);
+    await patchItem(api, SLUG, number, { status: 'approved' });
+    const { version } = await itemOf(api, number);
+    await card.getByRole('button', { name: ru('chat.action.yes.approve', { key }) }).click();
+    await expect(card.getByTestId('chat-action-state')).toHaveText(ru('chat.action.state.stale'));
+    await expect(card.getByTestId('chat-action-status')).toHaveText(ru('chat.action.decision.status.stale'));
+    await expect(card.getByTestId('chat-action-error')).toHaveCount(0);
+    expect((await itemOf(api, number)).version).toBe(version);
+    await expectAccessible(page, 'Chat, a task decided elsewhere');
+  } finally {
+    await api.dispose();
+  }
+});
+
 test('the owner’s command words: «пауза» and «возобнови» run with a receipt and move the space’s banner; «стоп» while idle and «запускай» say why not (#1553 slice 3)', async ({
   page,
   stack,

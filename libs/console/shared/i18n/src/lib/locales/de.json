@@ -134,7 +134,8 @@
       "label": "Ich bestätige: {{action}}",
       "remove": "Bestätigung entfernen",
       "hint": "Die Antwort „ok“ oder „yes“ bestätigt diese Karte. Jeder andere Text geht als normale Nachricht.",
-      "gone": "Bestätigung entfernt: Eine andere Karte kam oder diese wurde geschlossen. Antworten Sie auf der Karte selbst – mit ihrer Schaltfläche oder „Mit „ok“ im Nachrichtenfeld antworten“.",
+      "decisionHint": "Die Antwort „{{word}}“ bestätigt diese Karte. Anderer Text geht als normale Nachricht.",
+      "gone": "Bestätigung entfernt: Eine andere Karte kam oder diese wurde geschlossen. Antworten Sie auf der Karte selbst – mit ihrer Schaltfläche oder über das Nachrichtenfeld.",
       "textKept": "Nicht gesendet, Ihr Text steht noch im Feld.",
       "do": {
         "create": "Aufgabe anlegen",
@@ -145,6 +146,9 @@
         "stop": "das Team stoppen",
         "pause": "das Team pausieren",
         "resume": "das Team fortsetzen",
+        "approve": "{{key}} freigeben",
+        "reject": "{{key}} ablehnen",
+        "done": "{{key}} als erledigt markieren",
         "unknown": "Aktion „{{kind}}“"
       },
       "subject": "„{{title}}“"
@@ -156,6 +160,9 @@
       "consoleOnly": "Diese Aktion wird nur auf einer Konsolenseite bestätigt, nicht im Chat.",
       "conflict": "Die Aufgabe wurde im selben Moment geändert. Nichts wurde getan – versuchen Sie es erneut.",
       "notFound": "Die Karte wurde nicht gefunden. Nichts wurde getan.",
+      "decisionConsoleOnly": "Diese Entscheidung fällt nur in der Konsole, nicht im Chat. Nichts wurde festgehalten.",
+      "decisionReason": "Nichts wurde festgehalten: Ihre Nachricht nennt keinen brauchbaren Grund für die Ablehnung. Schreiben Sie dem PM den Grund erneut.",
+      "decisionWord": "Nichts wurde festgehalten: Schreiben Sie das Wort mit dem Schlüssel der Aufgabe, wie im Hinweis, oder nutzen Sie die Schaltfläche auf der Karte.",
       "confirmWord": "Mit einer Karte wird nur „ok“ oder „yes“ gesendet. Entfernen Sie die Bestätigung, um dem PM zu schreiben."
     },
     "action": {
@@ -176,6 +183,9 @@
         "stop": "Team nach dem aktuellen Schritt stoppen",
         "pause": "Team pausieren",
         "resume": "Team fortsetzen",
+        "approve": "{{key}} freigeben",
+        "reject": "{{key}} ablehnen",
+        "done": "{{key}} als erledigt markieren",
         "unknown": "Aktion „{{kind}}“"
       },
       "yes": {
@@ -187,6 +197,9 @@
         "stop": "Ja, Team stoppen",
         "pause": "Ja, pausieren",
         "resume": "Ja, fortsetzen",
+        "approve": "Ja, {{key}} freigeben",
+        "reject": "Ja, {{key}} ablehnen",
+        "done": "Ja, das ist erledigt",
         "unknown": "Ja, „{{kind}}“ ausführen"
       },
       "no": "Nein, lieber nicht",
@@ -255,6 +268,45 @@
         "accountStopped": "Die Pause ist aufgehoben, aber die gesamte Arbeit des Kontos bleibt angehalten.",
         "streak": "Zuvor hatte es nach {{n}} fehlgeschlagenen Läufen in Folge von selbst angehalten.",
         "streakTeam": "Zuvor hatte das Team nach {{n}} fehlgeschlagenen Läufen in Folge von selbst angehalten."
+      },
+      "decision": {
+        "state": {
+          "approve": "Freigegeben",
+          "reject": "Aufgabe abgelehnt",
+          "done": "Als erledigt markiert",
+          "dismissed": "Noch nicht entschieden"
+        },
+        "no": "Noch nicht entscheiden",
+        "field": {
+          "task": "Aufgabe",
+          "ask": "Frage an Sie",
+          "question": "Frage {{n}}",
+          "answer": "Ihre Antwort auf Frage {{n}}",
+          "reason": "Grund, in Ihren Worten",
+          "body": "Vollständiger Aufgabentext"
+        },
+        "noBody": "Keine Beschreibung.",
+        "word": {
+          "approve": "approve {{key}}",
+          "reject": "reject {{key}}",
+          "done": "done {{key}}"
+        },
+        "chipMark": "· „{{word}}“ im Feld",
+        "useField": "Mit „{{word}}“ im Nachrichtenfeld antworten",
+        "effect": {
+          "release": "Danach darf das Team die Aufgabe beim nächsten Lauf in Arbeit nehmen.",
+          "approve": "Ihre Antwort wird in der Aufgabe festgehalten, und das Team arbeitet damit weiter.",
+          "reject": "Die Ablehnung wird mit diesem Grund in der Aufgabe festgehalten.",
+          "done": "Sie bestätigen, dass dies bereits erledigt ist."
+        },
+        "status": {
+          "executed": "Die Entscheidung ist in der Aufgabe festgehalten.",
+          "stale": "Nichts wurde festgehalten: Die Aufgabe hat sich geändert, die Entscheidung ist schon gefallen, oder der PM hat etwas anderes vorgeschlagen. Öffnen Sie die Aufgabe.",
+          "dismissed": "Sie haben noch nicht entschieden. Nichts wurde festgehalten.",
+          "moved": "Die Aufgabe hat sich nach dem Vorschlag geändert und lässt sich hier nicht mehr entscheiden. Öffnen Sie die Aufgabe oder fragen Sie den PM erneut.",
+          "consoleOnly": "Diese Entscheidung fällt nur in der Konsole, nicht im Chat. Öffnen Sie die Aufgabe.",
+          "proposedChip": "Nichts ändert sich, bis Sie bestätigen. Ein „{{word}}“ im Nachrichtenfeld bestätigt diese Karte."
+        }
       }
     },
     "command": {
@@ -273,7 +325,8 @@
         "job-exists": "Das Team wurde bereits mit „Jetzt ausführen“ gestartet. Warten Sie, bis es fertig ist.",
         "budget-stop": "Das Monatsbudget hat das Team gestoppt. Nur die Konsole kann diese Pause aufheben – auf dem Board oder unter „Wartet auf Sie“.",
         "pause-changed": "Die Pause ist nicht mehr die, die Sie beim Schreiben gesehen haben; nichts wurde aufgehoben. Prüfen Sie, warum das Team pausiert ist, und schreiben Sie „продолжай“ erneut.",
-        "account-stopped": "Die gesamte Arbeit des Kontos ist gestoppt. Nur die Konsole kann sie fortsetzen; starten Sie das Team danach."
+        "account-stopped": "Die gesamte Arbeit des Kontos ist gestoppt. Nur die Konsole kann sie fortsetzen; starten Sie das Team danach.",
+        "decision-needs-card": "Dieses Wort allein entscheidet nichts. Entscheiden Sie auf der Karte unter der Antwort des PM oder auf der Seite der Aufgabe."
       },
       "withFiles": {
         "run": {
@@ -5971,7 +6024,8 @@
       "push": "vom Telefon",
       "github": "auf GitHub",
       "import": "aus GitHub importiert",
-      "hub": "im Hub-Chat"
+      "hub": "im Hub-Chat",
+      "chat": "im Chat mit dem PM"
     },
     "importBanner": "Frühere Entscheidungen auf GitHub sind noch nicht übernommen.",
     "importBannerLink": "Übernehmen",

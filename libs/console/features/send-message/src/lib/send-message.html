@@ -19,7 +19,10 @@
       <tc-icon name="x" size="sm" />
     </button>
     @if (!needsFilesNote()) {
-    <p class="composer__note" [id]="id + '-chip'">{{ 'chat.chip.hint' | transloco }}</p>
+    <p class="composer__note" data-testid="chat-confirm-chip-hint" [id]="id + '-chip'">
+      @if (chipWord(); as own) { {{ 'chat.chip.decisionHint' | transloco: { word: (own.key | transloco:
+      own.params) } }} } @else { {{ 'chat.chip.hint' | transloco }} }
+    </p>
     }
   </div>
   } @else if (isChipGone()) {

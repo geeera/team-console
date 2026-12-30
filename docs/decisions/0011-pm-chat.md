@@ -327,10 +327,10 @@ design more strictly, or a condition of the approval adds to it:
   registered installation, never failing the send, under its own cache key so it never answers a full sync), so the PM's `GET …/prs` shows a new head's CI; the job gains no
   right.
 
-### As built (slice 4, #1553): approve, reject and done from the chat (the server)
+### As built (slice 4, #1553): approve, reject and done from the chat
 
-The server only: the PM cannot propose these kinds until the plugin learns them, and the console draws no decision card
-until its screens land (`isChatActionUnderstood` is false for them), so nothing changes for the owner yet.
+The server, then the console's cards. The PM cannot propose these kinds until the plugin learns them, so no card appears
+before that release.
 
 - **Kinds** `decision.approve`, `decision.reject`, `decision.done`, tier `owner` (migration `0082_chat_decisions`), on
   console-tracker projects. The PM only proposes; the owner's tap or word decides, through the decisions route's own
@@ -374,6 +374,15 @@ until its screens land (`isChatActionUnderstood` is false for them), so nothing 
   «отклоняю» is followed by another item's key are 422 `decision-reason-invalid` with `reason` `missing`, `too-long` or
   `other-item`, judged again at the confirmation. `reversesCommentId` is always null: reversing a decision stays the console's.
 - **Who.** `projectOwnerRefusal`, as on the decisions route: the service identity, a member and any job are refused.
+- **The card in the console** draws only what the Worker sends in `decision`, as plain text: the task's title, its open
+  question, each question with the chosen option, a reject's reason, and the whole text an approve is about; a plain
+  approve says that the team may take the task at its next run. It offers a yes only when it shows all it decides
+  (`isChatActionUnderstood`: no member this console does not know, one drawn option per choice, a reason on a reject, the
+  text on an approve). `decision: null` on an open card means the task moved: the card says so and only closes. States
+  have words of their own, so declining an approve card («Пока не решено») never reads as rejecting the task.
+- **The word in the console.** The composer's chip takes a `word` card and names its own word with the key
+  («одобряю TC-12»); `confirms` goes only with that kind's word, alone or with this item's key (`confirmsChatAction`).
+  «да», another kind's word and another key are ordinary messages. A `tap` card never gets the chip.
 - **After the batch** the waiting run is woken (`answer`), and a failing wake never fails the decision. Audit rows and
   logs carry ids, enums and the matched word, never the reason or the question; no push is sent.
 

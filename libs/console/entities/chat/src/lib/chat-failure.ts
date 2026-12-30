@@ -13,8 +13,11 @@ import { httpFailureOf, kindBySlug, type HttpFailureTable } from '@console/share
  *   `action-expired` — 409 `chat-action-expired`: past `expiresAt`; `action-ended` — 409 `chat-action-ended`: no
  *   longer open; `action-console-only` — 409 `chat-action-console-only`: only the console's own dialog confirms it;
  *   `action-conflict` — 409 `chat-action-conflict`: another write changed the item at once, a retry may pass;
- *   `action-not-found` — 404 `chat-action-not-found`; `confirm-word` — 422 `chat-confirm-word`: the text with the
- *   card is not a confirmation word alone;
+ *   `action-not-found` — 404 `chat-action-not-found`; `decision-console-only` — 409 `decision-console-only`: the
+ *   owner decides this in the console; `decision-reason` — 422 `decision-reason-invalid`: the owner's message gives
+ *   no usable reason for the reject; `decision-word` — 422 `chat-confirm-word` with `confirm`: a decision takes its
+ *   own word, the item's key or the button; `confirm-word` — 422 `chat-confirm-word`: the text with the card is not a
+ *   confirmation word alone;
  * - `files-refused` — 404 `attachment-not-found` or 409 `attachment-not-linkable`: a file of the message is gone or
  *   already sent, nothing was stored, and the file has to be uploaded again (#1555); `files-off` — 503
  *   `attachments-off`: the environment takes no files;
@@ -35,6 +38,9 @@ export type ChatFailureKind =
   | 'action-console-only'
   | 'action-conflict'
   | 'action-not-found'
+  | 'decision-console-only'
+  | 'decision-reason'
+  | 'decision-word'
   | 'confirm-word'
   | 'files-refused'
   | 'files-off'
@@ -73,6 +79,8 @@ const CHAT_FAILURES: HttpFailureTable<ChatFailureKind> = {
     'chat-action-console-only': 'action-console-only',
     'chat-action-conflict': 'action-conflict',
     'chat-action-not-found': 'action-not-found',
+    'decision-console-only': 'decision-console-only',
+    'decision-reason-invalid': 'decision-reason',
     'chat-confirm-word': 'confirm-word',
     'attachment-not-found': 'files-refused',
     'attachment-not-linkable': 'files-refused',
@@ -96,8 +104,10 @@ export function chatFailureOf(error: unknown): ChatFailure {
     return { kind, slug: null, field: null, retryAfterSeconds: null };
   }
   const field = problem.extensions['field'];
+  // Only a decision card's refusal says what it takes instead (`word`, `key` or `tap`).
+  const isDecisionWord = kind === 'confirm-word' && problem.extensions['confirm'] !== undefined;
   return {
-    kind,
+    kind: isDecisionWord ? 'decision-word' : kind,
     slug: problem.slug,
     field: typeof field === 'string' ? field : null,
     retryAfterSeconds: problem.retryAfterSeconds,
@@ -123,6 +133,9 @@ const FAILURE_KEYS: Readonly<Record<ChatFailureKind, string>> = {
   'action-console-only': 'chat.actionErr.consoleOnly',
   'action-conflict': 'chat.actionErr.conflict',
   'action-not-found': 'chat.actionErr.notFound',
+  'decision-console-only': 'chat.actionErr.decisionConsoleOnly',
+  'decision-reason': 'chat.actionErr.decisionReason',
+  'decision-word': 'chat.actionErr.decisionWord',
   'confirm-word': 'chat.actionErr.confirmWord',
   'files-refused': 'chat.filesRefused',
   'files-off': 'attachments.err.off',
@@ -146,16 +159,24 @@ const CARD_CLOSED_KINDS: ReadonlySet<ChatFailureKind> = new Set([
   'action-ended',
   'action-console-only',
   'action-not-found',
+  'decision-console-only',
 ]);
 
 export function closesChatCard(failure: ChatFailure): boolean {
   return CARD_CLOSED_KINDS.has(failure.kind);
 }
 
+/** The refusals of a confirming send's text: the card stays open, the same text can only be refused again. */
+const TEXT_REFUSED_KINDS: ReadonlySet<ChatFailureKind> = new Set([
+  'decision-reason',
+  'decision-word',
+  'confirm-word',
+]);
+
 /**
  * A refusal of a confirming send that stored nothing and would be refused again (the card closed, or the text is not
  * a confirmation word): the send is over, the text goes back to the owner with the reason.
  */
 export function endsChatConfirmation(failure: ChatFailure): boolean {
-  return closesChatCard(failure) || failure.kind === 'confirm-word';
+  return closesChatCard(failure) || TEXT_REFUSED_KINDS.has(failure.kind);
 }
