@@ -39,6 +39,8 @@ describe('videoFramesOf', () => {
       Object.assign(class extends URL {}, { createObjectURL: () => 'blob:clip', revokeObjectURL: revoke }),
     );
     vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => undefined);
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockRejectedValue(new Error('not allowed'));
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
@@ -54,6 +56,16 @@ describe('videoFramesOf', () => {
     );
     return video;
   }
+
+  it('starts the video muted and inline before it asks for a picture, without which iOS gives none', async () => {
+    const video = madeVideo();
+    const play = vi.spyOn(video, 'play').mockResolvedValue(undefined);
+    const making = videoFramesOf(new Blob(['x']), new AbortController().signal);
+    expect(play).toHaveBeenCalledTimes(1);
+    expect([video.muted, video.playsInline]).toEqual([true, true]);
+    video.dispatchEvent(new Event('error'));
+    await making;
+  });
 
   it('answers none for a file the browser cannot play, and lets go of the file', async () => {
     const video = madeVideo();

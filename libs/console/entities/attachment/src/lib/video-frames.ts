@@ -56,7 +56,11 @@ export async function videoFramesOf(source: Blob, signal: AbortSignal): Promise<
     video.preload = 'auto';
     const opened = happened(video, 'loadeddata', stop);
     video.src = address;
+    // iOS loads no picture and ends no jump before the video has started once; muted, it may start by itself. A refusal
+    // needs no answer here: other browsers load the picture anyway, and iOS in low power mode ends in the timeout.
+    video.play().catch(() => undefined);
     await opened;
+    video.pause();
     const canvas = document.createElement('canvas');
     Object.assign(canvas, frameSizeOf(video.videoWidth, video.videoHeight));
     const context = canvas.getContext('2d');
