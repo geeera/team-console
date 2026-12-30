@@ -92,7 +92,13 @@ test('send: the row rises, queued, then the PM works with the seconds counting a
     await expect(page.getByTestId('chat-empty')).toContainText(ru('chat.emptyTitle'));
     await expect(page.getByTestId('chat-empty')).toContainText(ru('chat.emptyHint'));
     const field = page.getByTestId('chat-field');
-    await expect(field).toHaveAttribute('placeholder', ru('chat.composer.placeholder', { name }));
+    // #1649: the phone's hint leaves out the project's name, which may be any length; a wider screen names it.
+    await expect(field).toHaveAttribute(
+      'placeholder',
+      test.info().project.name === 'desktop'
+        ? ru('chat.composer.placeholder', { name })
+        : ru('chat.composer.placeholderShort'),
+    );
     await expectAccessible(page, 'Chat, empty thread');
 
     // 1. A double tap on Send: one request, one row (the composer is off while the first is on its way). The row on
