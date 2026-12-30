@@ -57,6 +57,8 @@ describe('git’s environment for a call with a one-repository token (#1371)', (
       ['http.followRedirects', 'false'],
       ['protocol.allow', 'never'],
       ['protocol.https.allow', 'always'],
+      ['http.lowSpeedLimit', '1'],
+      ['http.lowSpeedTime', '300'],
     ]);
   });
 
@@ -70,6 +72,8 @@ describe('git’s environment for a call with a one-repository token (#1371)', (
       ['http.followRedirects', 'false'],
       ['protocol.allow', 'never'],
       ['protocol.https.allow', 'always'],
+      ['http.lowSpeedLimit', '1'],
+      ['http.lowSpeedTime', '300'],
       ['core.askPass', ''],
       ['maintenance.auto', 'false'],
       ['gc.auto', '0'],

@@ -53,6 +53,10 @@ export function tokenGitEnv(
     ['http.followRedirects', 'false'],
     ['protocol.allow', 'never'],
     [`protocol.${scheme}.allow`, 'always'],
+    // git's own end when no byte comes for five minutes: a runner that was killed ends none. A server that is still
+    // preparing a large repository sends a few bytes every five seconds.
+    ['http.lowSpeedLimit', '1'],
+    ['http.lowSpeedTime', '300'],
     ...more,
   ]);
 }

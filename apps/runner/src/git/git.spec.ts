@@ -117,6 +117,27 @@ describe('runGit with a signal', () => {
     }
   };
 
+  it('ends a helper that ignores the first signal and holds none of git’s output', async () => {
+    await writeFile(
+      join(folder, 'git'),
+      `#!/bin/sh
+(trap '' TERM; echo ready > "$PID_FILE.ready"; while :; do sleep 1; done) > /dev/null 2>&1 &
+echo $! > "$PID_FILE"
+wait
+`,
+    );
+    const stop = new AbortController();
+    const failed = expect(runGit(['fetch'], env(), { signal: stop.signal })).rejects.toMatchObject({
+      name: 'GitError',
+    });
+    await until(() => existsSync(join(folder, 'pid.ready')) && !Number.isNaN(helper()), 5_000, 'the helper');
+    const pid = helper();
+    stop.abort();
+    await failed;
+    // At once, not after the grace period.
+    await until(() => isGone(pid), 2_000, 'the helper’s end');
+  });
+
   it.each(['a stop', 'the time limit'])('ends the helper too at %s', async (cause) => {
     const stop = new AbortController();
     const run = runGit(['fetch'], env(), {

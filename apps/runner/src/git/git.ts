@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { signalGroup } from '../host/process-group';
+import { groupAlive, signalGroup } from '../host/process-group';
 
 /**
  * `git` as the runner runs it: no shell, an allow-listed env without any `GIT_*` of the runner's process (`GIT_CONFIG_*`
@@ -150,8 +150,10 @@ export async function runGit(
   });
   const { pid } = child;
   const timers: NodeJS.Timeout[] = [];
+  let isStopped = false;
   const stop = (): void => {
     if (pid !== undefined) {
+      isStopped = true;
       signalGroup(pid, 'SIGTERM');
       timers.push(setTimeout(() => signalGroup(pid, 'SIGKILL'), GIT_KILL_GRACE_MS));
     }
@@ -180,6 +182,10 @@ export async function runGit(
   }).finally(() => {
     signal?.removeEventListener('abort', stop);
     timers.forEach(clearTimeout);
+    // A helper that holds none of git's output may still run, with git's env.
+    if (isStopped && pid !== undefined && groupAlive(pid)) {
+      signalGroup(pid, 'SIGKILL');
+    }
   });
   if (exitCode !== 0 || size > GIT_OUTPUT_MAX_BYTES) {
     throw new GitError(subcommand, exitCode, ACCESS_REFUSED.test(complaint));
