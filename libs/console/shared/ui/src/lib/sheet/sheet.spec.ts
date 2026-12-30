@@ -860,7 +860,6 @@ describe('Sheet', () => {
       sheet.open(Content, { title: 'Menu', data: { text: 'x' }, size: 'tall', width: 'wide' });
       await settle();
       const panel = overlay().querySelector('.cdk-overlay-pane') as HTMLElement;
-      expect(panel.classList).toContain('tc-dialog-panel--tall');
       expect(panel.classList).toContain('tc-dialog-panel--wide');
       expect(overlay().querySelector('tc-sheet-container')?.classList).toContain('tc-sheet--tall');
     });

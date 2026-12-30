@@ -53,6 +53,7 @@ import {
   issueCommentOf,
   issueEventOf,
   issueSummaryOf,
+  mergeBaseOf,
   pullRequestDetailOf,
   pullRequestOf,
   repositoryOf,
@@ -383,6 +384,22 @@ export class GitHubVcsAdapter implements VcsAdapter {
         githubPath`/repos/${repo}/pulls/${number}/files?per_page=${perPage}&page=${page}`,
         page,
         changedFileOf,
+      );
+    },
+    mergeBase: async (ref: RepoRef, baseRef: string, headSha: string): Promise<string | null> => {
+      const repo = this.repoNameOf(ref);
+      if (!isBranchName(baseRef) || !isCommitSha(headSha)) {
+        throw new RangeError('a merge base is of a branch and a commit sha');
+      }
+      return translated(() =>
+        orNull(async () => {
+          // Only the first page carries the changed files with their patches, and none of them is needed.
+          const raw = await this.client(repo).getJson(
+            githubPath`/repos/${repo}/compare/${baseRef}...${headSha}?per_page=${1}&page=${2}`,
+            isRecord,
+          );
+          return mapped(raw, mergeBaseOf);
+        }),
       );
     },
     // Unused params kept on the stubs below (not `()`) so this object's inferred type still matches

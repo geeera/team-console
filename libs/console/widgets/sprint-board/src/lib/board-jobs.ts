@@ -23,22 +23,14 @@ import { RunNow, type RunNowWait } from '@console/features/run-now';
 import { ProjectStops } from '@console/features/stop-account';
 import { LocalDayPipe, LocalTimePipe, TranslocoPipe } from '@console/shared/i18n';
 import { Button, Callout, Icon, injectRetryFocus, StateBlock } from '@console/shared/ui';
+import { isolatedText } from '@console/shared/utils';
 import type { JobDto, RunnerDto, RunnerPauseReason } from '@shared/contracts';
-import { withoutInvisibles } from '@shared/plain-text';
 import { BoardJobsNone, type JobsNoneKind } from './board-jobs-none';
 
 /** The pause of the runners that serve the project, as the owner's line words it: the reason and a local time. */
 export interface JobsPauseLine {
   readonly reason: RunnerPauseReason;
   readonly time: string;
-}
-
-/**
- * A name for a sentence (#775, R-INT-7): invisible and bidi controls dropped, then wrapped in a first-strong isolate,
- * so a right-to-left runner or project name never reorders the words around it. Text only, never markup.
- */
-export function isolatedName(name: string): string {
-  return `⁨${withoutInvisibles(name)}⁩`;
 }
 
 /**
@@ -549,9 +541,9 @@ export class BoardJobs {
     return 'owner';
   });
 
-  protected readonly projectLabel = computed(() => isolatedName(this.projectName() || this.slug()));
+  protected readonly projectLabel = computed(() => isolatedText(this.projectName() || this.slug()));
   /** The account owners a member's copy names (#775): display names only, each isolated; empty without any. */
-  protected readonly ownersLabel = computed(() => this.store.ownerNames().map(isolatedName).join(', '));
+  protected readonly ownersLabel = computed(() => this.store.ownerNames().map(isolatedText).join(', '));
   /** Who the «no runner» block names: the owners for a member, the runner's owner or the project's creator for D3. */
   protected readonly nonePeople = computed(() => {
     switch (this.noneKind()) {
@@ -559,11 +551,11 @@ export class BoardJobs {
         return this.ownersLabel();
       case 'd3': {
         const name = this.d3Runner()?.enrolledByName ?? null;
-        return name === null ? '' : isolatedName(name);
+        return name === null ? '' : isolatedText(name);
       }
       case 'd3-mine': {
         const name = this.store.projectCreatorName();
-        return name === null ? '' : isolatedName(name);
+        return name === null ? '' : isolatedText(name);
       }
       default:
         return '';
@@ -571,7 +563,7 @@ export class BoardJobs {
   });
   protected readonly d3RunnerLabel = computed(() => {
     const runner = this.d3Runner();
-    return runner === null ? '' : isolatedName(runner.name);
+    return runner === null ? '' : isolatedText(runner.name);
   });
 
   /** The header's «Run» (#775): the kind picker, else the «no runner» heading, else this section's heading. */

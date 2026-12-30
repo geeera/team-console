@@ -1,10 +1,10 @@
 import { fakeConsole, json, sentinels, type FakeAnswer } from '../testing/fake-console';
-import { gitHubPushApi } from './github-push-api';
+import { gitHubTokenApi } from './github-token-api';
 
 const token = sentinels.githubToken;
 const apiWith = (answer: FakeAnswer) => {
   const fake = fakeConsole(answer);
-  return { api: gitHubPushApi(fake.fetch, 'https://api.example', 0), requests: fake.requests };
+  return { api: gitHubTokenApi(fake.fetch, 'https://api.example', 0), requests: fake.requests };
 };
 
 describe('GitHub calls of a push token (#1371)', () => {

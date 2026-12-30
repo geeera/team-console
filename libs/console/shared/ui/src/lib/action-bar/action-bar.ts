@@ -308,11 +308,11 @@ export class ActionBar {
       collapsed = toFold(items);
       const late = items.filter((item) => item.late());
       if (collapsed.length > 0 && late.length > 0) {
-        const others = toFold(items.filter((item) => !item.late()));
-        collapsed = others.length > 0 ? [...late, ...others] : [];
-        if (others.length === 0) {
-          const row = items.reduce((sum, item) => sum + item.width(), gap * (items.length - 1));
-          this.host.style.setProperty('min-width', `${String(row)}px`);
+        collapsed = toFold(items.filter((item) => !item.late()));
+        if (collapsed.length > 0) {
+          collapsed = [...late, ...collapsed];
+        } else {
+          this.host.style.setProperty('min-width', 'max-content');
         }
       }
     }

@@ -29,7 +29,7 @@ export interface SheetFrame {
   readonly titleId: string;
   /** Bottom sheet on the phone, centred dialog elsewhere. */
   readonly presentation: 'sheet' | 'dialog';
-  /** `full` and `tall` fill their pane; in `full` the content owns the scrolling too (`SheetOptions.size`). */
+  /** `tall`: at its max height; `full`: fills its pane, the content owns the scrolling (`SheetOptions.size`). */
   readonly size: 'default' | 'tall' | 'full';
   /** A quieter line under the title (`SheetOptions.subtitle`), `null` without one. */
   readonly subtitle: Signal<string> | null;

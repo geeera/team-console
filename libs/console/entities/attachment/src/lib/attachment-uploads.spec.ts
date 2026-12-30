@@ -273,6 +273,33 @@ describe('AttachmentUploads', () => {
     expect(api.remove).toHaveBeenCalledTimes(1);
   });
 
+  it('gives an earlier send that was stored its files, deleting none, and keeps the rest', async () => {
+    const { add, api, uploads } = setup();
+    add(fileOf('a'));
+    await uploads.settled();
+    uploads.markSending();
+    add(fileOf('b'));
+    await uploads.settled();
+    uploads.releaseSent(['01KD0000000000000000000001']);
+    expect(uploads.ids()).toEqual(['01KD0000000000000000000002']);
+    expect(api.remove).not.toHaveBeenCalled();
+  });
+
+  it('uploads anew only the files of a refused earlier send, and deletes none a later send may hold', async () => {
+    const { add, api, uploads, key } = setup();
+    add(fileOf('a'));
+    await uploads.settled();
+    uploads.markSending();
+    add(fileOf('b'));
+    await uploads.settled();
+    uploads.markSending();
+    expect(uploads.refuseReady(['01KD0000000000000000000001'])).toBe(true);
+    expect(uploads.ids()).toEqual(['01KD0000000000000000000002']);
+    uploads.remove(key(1));
+    uploads.discard();
+    expect(api.remove).not.toHaveBeenCalled();
+  });
+
   it('keeps every file of an unclear send, but deletes one added after it', async () => {
     const { add, api, uploads, key } = setup();
     add(fileOf('a'));

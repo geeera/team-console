@@ -123,12 +123,12 @@ export class Sheet {
     // One footer slot per sheet, shared by the frame (which renders it) and the content (which fills it).
     const footer = new SheetFooterSlot();
     const closeGuard = new SheetCloseGuard();
-    const sizes = frame.size === 'default' ? [] : [frame.size];
-    const widths = !isFull && (options.width === 'wide' || options.width === 'task') ? [options.width] : [];
-    const panelOf = (panel: string, modifiers: readonly string[]): string[] => [
-      panel,
-      ...modifiers.map((modifier) => `${panel}--${modifier}`),
-    ];
+    const dialogPanel = isFull
+      ? ['tc-dialog-panel', 'tc-dialog-panel--full']
+      : options.width === 'wide' || options.width === 'task'
+        ? ['tc-dialog-panel', `tc-dialog-panel--${options.width}`]
+        : 'tc-dialog-panel';
+    const sheetPanel = isFull ? ['tc-sheet-panel', 'tc-sheet-panel--full'] : 'tc-sheet-panel';
 
     const ref = this.dialog.open<R, D, unknown>(content, {
       data: options.data ?? null,
@@ -142,10 +142,7 @@ export class Sheet {
       restoreFocus: true,
       hasBackdrop: true,
       backdropClass: 'tc-scrim',
-      panelClass:
-        presentation === 'sheet'
-          ? panelOf('tc-sheet-panel', sizes)
-          : panelOf('tc-dialog-panel', [...sizes, ...widths]),
+      panelClass: presentation === 'sheet' ? sheetPanel : dialogPanel,
       positionStrategy: presentation === 'sheet' ? position.bottom('0') : position.centerVertically(),
       scrollStrategy: new SheetScrollStrategy(this.scrollLocks),
       providers: [

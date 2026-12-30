@@ -19,9 +19,9 @@
   animation: tc-dialog-settle var(--dur-base) var(--ease-enter) both;
 }
 
-/* `size: 'tall'` (#1693): the pane has the height, so rows that arrive fill the frame instead of raising it. */
+/* `size: 'tall'` (#1693): up to the max height above from the first frame, so rows that arrive never raise it. */
 :host(.tc-sheet--tall) {
-  height: 100%;
+  height: 100dvh;
 }
 
 /*

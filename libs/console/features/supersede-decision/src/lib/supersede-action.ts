@@ -3,6 +3,7 @@ import { firstValueFrom } from 'rxjs';
 import { DecisionLogStore, itemLabelOf } from '@console/entities/decision-log';
 import { localDayOf, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { Button, Sheet } from '@console/shared/ui';
+import { truncateText } from '@console/shared/utils';
 import type { DecisionLogEntryDto, DecisionLogRef } from '@shared/contracts';
 import {
   SUPERSEDE_CONFIRM_ID,
@@ -10,7 +11,6 @@ import {
   type SupersedeSheetData,
   type SupersedeSheetResult,
 } from './supersede-sheet';
-import { truncateWords } from './supersede-decision.model';
 
 /** The earlier decision's words in the sheet's subtitle, cut to one line. */
 const SUBTITLE_WORDS_MAX = 60;
@@ -23,7 +23,7 @@ export interface SupersedeMarked {
 
 function wordsOf(entry: DecisionLogEntryDto): string {
   const words = entry.ownerSaid.trim() === '' ? entry.item.title : entry.ownerSaid.trim();
-  return truncateWords(words, SUBTITLE_WORDS_MAX);
+  return truncateText(words, SUBTITLE_WORDS_MAX);
 }
 
 /**
