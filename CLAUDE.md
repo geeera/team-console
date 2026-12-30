@@ -545,7 +545,7 @@ of `--grid-min-tile`/`--grid-min-card` tracks, a form row in `.tc-form-row`; `--
 `motion.css` (the `m-*` enter/leave classes, #506) and `overlay.css`; primitives `Button`/`IconButton`, `Card` (with the stamp), `Chip`,
 `Field`/`FieldControl`, `DatePicker` (#307: typed `ДД.ММ.ГГГГ` + a CDK-overlay calendar popover, a `Sheet` below 520 px; CVA with ISO `YYYY-MM-DD`; `ConfirmInput.type: 'date'` renders it; `tools/design-lint` fails on any native date/time input), `Icon`, `List`/`ListRow`, `Sheet` service (bottom sheet on the phone, dialog elsewhere, on the
 CDK dialog; `confirm()`; `size: 'full'` fills the screen / `--sheet-full-w × --sheet-full-h` and hands the scrolling to
-the content, #277; footer actions are `tcSheetFooter="primary" | "secondary"` templates and the frame renders them
+the content, #277; `size: 'tall'` has its full height from the first frame, so late rows lift nothing, #1693; footer actions are `tcSheetFooter="primary" | "secondary"` templates and the frame renders them
 in reading order — primary on top on the phone, Cancel then primary in the dialog row — so DOM, Tab and visual
 order agree, #282; a bare `tcSheetFooter` is free-form), `Spinner`, `StateBlock` (`start`, #1423 O5: an empty column's state sits top-left, says why, offers one
 `[tc-state-action]` and carries `[tc-state-context]`; never centred in an empty canvas; `headingLevel` makes the title a
@@ -1260,8 +1260,8 @@ read, for display and advice only, never to authorise or enforce a minimum (the 
 follow-up). The commands are pure strings in
 `runner-help-commands.ts` from contract constants, release and arch checked before they enter one; every block that
 runs `sudo tar` starts with the attestation and checksum (`macVerifyCommandsOf`), and a spec holds it. The shell reads
-only `RunnerHelpEntry` (sidebar row above «Добавить проект», the phone top bar's last action, so it folds after
-Notices and Settings, with no `tcActionAttention`); the controller, dialog
+only `RunnerHelpEntry` (sidebar row above «Добавить проект», the phone top bar's first action, marked
+`tcActionLate`, so its arrival moves neither the bell nor Settings; in a full bar it is in «Ещё» with a dot, #1693); the controller, dialog
 and `RunnerSetupFlow` (the add-runner composition, shared with Settings › Runners) are `@console/widgets/runner-help`,
 started lazily by `provideRunnerHelp()`. It opens by itself only for an owner, after a successful read, on a quiet page
 (no sheet, no draft, no install card, not `/settings/runners`, `/settings/projects/:slug` or `#add-project`), and

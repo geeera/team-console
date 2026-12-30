@@ -30,6 +30,8 @@ import { LAZY_CHUNK_FAILURE } from '../lazy-chunk/lazy-chunk-failure';
  * shortcut hint inside the button never reaches the menu. A `pinned` action never moves into the menu.
  * `tcActionAttention` is what the action has to say while it is folded (unread items, say), already translated: the
  * compact «Ещё» then shows a dot and adds it to its accessible name, so folding never hides that something waits.
+ * `tcActionLate` marks one that arrives while the row may be under a finger (`foldPinned` bars, #1693): put it first, and
+ * the others stay where they are. While they all fit, the bar's neighbour makes the room; else it joins them in «Ещё».
  */
 @Directive({ selector: '[tcAction]' })
 export class ActionBarItem {
@@ -37,6 +39,7 @@ export class ActionBarItem {
   readonly icon = input<IconName | null>(null, { alias: 'tcActionIcon' });
   readonly pinned = input(false, { alias: 'tcActionPinned', transform: booleanAttribute });
   readonly attention = input<string | null>(null, { alias: 'tcActionAttention' });
+  readonly late = input(false, { alias: 'tcActionLate', transform: booleanAttribute });
   readonly element: HTMLElement = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   constructor() {
@@ -288,19 +291,30 @@ export class ActionBar {
     const more = this.more().nativeElement;
     items.forEach((item) => item.element.style.removeProperty('display'));
     more.style.removeProperty('display');
+    this.host.classList.remove('tc-action-bar--insists');
     let collapsed: readonly ActionBarItem[] = [];
     if (this.collapse()) {
       const row = getComputedStyle(this.host);
       const gap = parseFloat(row.columnGap) || 0;
-      const indexes = actionsToCollapse(
-        items.map((item) => item.width()),
-        items.map((item) => item.pinned()),
-        gap,
-        more.getBoundingClientRect().width,
-        this.host.clientWidth,
-        this.foldPinned(),
-      );
-      collapsed = indexes.flatMap((index) => items[index] ?? []);
+      const toFold = (row: readonly ActionBarItem[]): readonly ActionBarItem[] =>
+        actionsToCollapse(
+          row.map((item) => item.width()),
+          row.map((item) => item.pinned()),
+          gap,
+          more.getBoundingClientRect().width,
+          this.host.clientWidth,
+          this.foldPinned(),
+        ).flatMap((index) => row[index] ?? []);
+      collapsed = toFold(items);
+      const late = items.filter((item) => item.late());
+      if (collapsed.length > 0 && late.length > 0) {
+        collapsed = toFold(items.filter((item) => !item.late()));
+        if (collapsed.length > 0) {
+          collapsed = [...late, ...collapsed];
+        } else {
+          this.host.classList.add('tc-action-bar--insists');
+        }
+      }
     }
     collapsed.forEach((item) => item.element.style.setProperty('display', 'none'));
     if (collapsed.length === 0) {

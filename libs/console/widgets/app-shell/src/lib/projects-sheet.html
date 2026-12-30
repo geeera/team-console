@@ -14,7 +14,7 @@
       [label]="'shell.badge' | transloco: { n: needsYou.total() }"
     />
   </tc-list-row>
-  @if (data.notices(); as notices) {
+  @if (notices(); as notices) {
   <tc-list-row
     link="/notices"
     data-testid="sheet-notices"
@@ -30,7 +30,7 @@
       [label]="'shell.noticesBadge' | translocoPlural: notices.count"
     />
   </tc-list-row>
-  } @else if (data.keepsOwnerPlaces) {
+  } @else if (hasOwnerPlaces) {
   <div class="sheet__place" aria-hidden="true"></div>
   }
   <tc-list-row
@@ -60,7 +60,7 @@
     <tc-icon tc-row-leading name="chart" />
     <span tc-row-title>{{ 'shell.analytics' | transloco }}</span>
   </tc-list-row>
-  @if (data.showsLimits()) {
+  @if (showsLimits()) {
   <tc-list-row
     link="/limits"
     data-testid="sheet-limits"
@@ -70,35 +70,13 @@
     <tc-icon tc-row-leading name="gauge" />
     <span tc-row-title>{{ 'shell.limits' | transloco }}</span>
   </tc-list-row>
-  } @else if (data.keepsOwnerPlaces) {
+  } @else if (hasOwnerPlaces) {
   <div class="sheet__place" aria-hidden="true"></div>
   }
 </tc-list>
 
-@if (data.stop(); as stop) {
-<!-- #1559: apart from the rest and in the same quiet tone; the danger tone is the confirmation's. -->
-<div class="sheet__stop">
-  <tc-list plain>
-    @if (stop.entry === 'stopped') {
-    <tc-list-row
-      link="/stop"
-      data-testid="sheet-stop"
-      [current]="data.area() === 'stop'"
-      [label]="'stop.entry.stoppedAria' | transloco: { when: stop.when }"
-      (click)="pick($event)"
-    >
-      <tc-icon tc-row-leading name="stop" />
-      <span tc-row-title>{{ 'stop.entry.stopped' | transloco }}</span>
-      <tc-chip tc-row-trailing tone="warning">{{ 'stop.entry.chip' | transloco }}</tc-chip>
-    </tc-list-row>
-    } @else {
-    <tc-list-row button data-testid="sheet-stop" (click)="openStop()">
-      <tc-icon tc-row-leading name="stop" />
-      <span tc-row-title>{{ 'stop.entry.stop' | transloco }}</span>
-    </tc-list-row>
-    }
-  </tc-list>
-</div>
+@if (stopPlace() === 'above') {
+<ng-container [ngTemplateOutlet]="stopRow" />
 }
 
 <div class="sheet__projects">
@@ -116,6 +94,40 @@
   <tc-state-block kind="loading" compact [title]="'shell.loading' | transloco" />
   } }
 </div>
+
+@if (stopPlace() === 'below') {
+<ng-container [ngTemplateOutlet]="stopRow" />
+}
+
+<ng-template #stopRow>
+  @if (data.stop(); as stop) {
+  <!-- #1559: apart from the rest and in the same quiet tone; the danger tone is the confirmation's. -->
+  <div class="sheet__stop">
+    <tc-list plain>
+      @if (stop.entry === 'stopped') {
+      <tc-list-row
+        link="/stop"
+        data-testid="sheet-stop"
+        [current]="data.area() === 'stop'"
+        [label]="'stop.entry.stoppedAria' | transloco: { when: stop.when }"
+        (click)="pick($event)"
+      >
+        <tc-icon tc-row-leading name="stop" />
+        <span tc-row-title>{{ 'stop.entry.stopped' | transloco }}</span>
+        <tc-chip tc-row-trailing tone="warning">{{ 'stop.entry.chip' | transloco }}</tc-chip>
+      </tc-list-row>
+      } @else {
+      <tc-list-row button data-testid="sheet-stop" (click)="openStop()">
+        <tc-icon tc-row-leading name="stop" />
+        <span tc-row-title>{{ 'stop.entry.stop' | transloco }}</span>
+      </tc-list-row>
+      }
+    </tc-list>
+  </div>
+  } @else {
+  <div class="sheet__stop sheet__stop--place" aria-hidden="true"></div>
+  }
+</ng-template>
 
 <!-- In the frame's footer: a long project list scrolls, Add project and Settings stay in view (#274). -->
 <ng-template tcSheetFooter="primary">

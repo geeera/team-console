@@ -43,8 +43,10 @@ export interface SheetOptions<D> {
    * `full` (#277): the sheet takes the whole screen on the phone and the dialog `--sheet-full-w × --sheet-full-h`
    * (within the viewport) elsewhere. The body then no longer scrolls or pads: the content fills it as a column and
    * owns the one scroller on screen. Takes precedence over `width`.
+   * `tall` (#1693): as tall as a sheet may get from the first frame, whatever it holds, for a list whose rows arrive
+   * while it is open: the frame hangs from its bottom edge, so one that grew would lift every row under a finger.
    */
-  readonly size?: 'default' | 'full';
+  readonly size?: 'default' | 'tall' | 'full';
   /**
    * #1323: the sheet is one browser history entry. Back (the browser's, Android's) closes it in one step — through a
    * close guard when its content set one — and never leaves the page under it; closing it any other way drops the
@@ -112,7 +114,7 @@ export class Sheet {
       title: isSignal(options.title) ? options.title : signal(options.title).asReadonly(),
       titleId: `tc-sheet-title-${nextSheetId++}`,
       presentation,
-      size: isFull ? 'full' : 'default',
+      size: options.size ?? 'default',
       subtitle: subtitleOf(options.subtitle),
       subtitleId: `tc-sheet-subtitle-${nextSheetId++}`,
       headAction: options.headAction === true && presentation === 'sheet',
