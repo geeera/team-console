@@ -461,11 +461,14 @@
   gap: var(--space-2);
 }
 
-/* #1649: in a phone-wide list the chip left the title a sliver («project Nee…»); it goes under the title instead. */
+/* #1649: in a phone-wide list the chip left the title a sliver («project Nee…»); it goes under the title instead,
+   one gap under it in every row and clear of the line between rows. */
 @container (max-width: 26rem) {
   .g-next__row {
     grid-template-columns: var(--space-6) minmax(0, 1fr);
+    align-items: baseline;
     row-gap: var(--space-1);
+    padding-block-end: var(--space-3);
   }
 
   .g-next__row > tc-chip {

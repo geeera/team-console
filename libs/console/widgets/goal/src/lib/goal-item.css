@@ -56,3 +56,19 @@ a.gi:focus-visible {
   align-self: center;
   color: var(--text-3);
 }
+
+/*
+ * #1649: a chip follows the title on its own line («Дальше» on the phone, the list's container query). The title then sits at the foot of its tap
+ * height, so the chip keeps one gap under it whatever the number of lines; the number and the title still share a
+ * baseline.
+ */
+@container (max-width: 26rem) {
+  :host(.goal-item--chip-below) .gi {
+    display: grid;
+    grid-template-columns: auto minmax(0, max-content) auto;
+    justify-content: start;
+    align-content: end;
+    align-items: baseline;
+    column-gap: var(--space-2);
+  }
+}

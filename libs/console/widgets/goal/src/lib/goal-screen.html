@@ -473,7 +473,7 @@
           @for (it of d.next.items; track it.number) {
           <li class="g-next__row" data-testid="goal-next-item" [attr.data-reason]="it.reason">
             <span class="g-next__n" aria-hidden="true">{{ num($index + 1) }}</span>
-            <tc-goal-item [item]="it" [slug]="project().slug" />
+            <tc-goal-item class="goal-item--chip-below" [item]="it" [slug]="project().slug" />
             <tc-chip [tone]="reasonLook[it.reason].tone">
               <tc-icon [name]="reasonLook[it.reason].icon" size="sm" />
               {{ 'goal.next.reason.' + it.reason | transloco }}
