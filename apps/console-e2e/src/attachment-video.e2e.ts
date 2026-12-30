@@ -76,10 +76,15 @@ test('gives the team the pictures of a video, and says when there are none', asy
       },
       `/api/v1/projects/${SLUG}/attachments/${frame?.id ?? ''}/content`,
     );
-  const [red = 0, , blue = 0] = await colourOf(frames[0]);
-  expect(red).toBeGreaterThan(blue + 50);
-  const [lastRed = 0, , lastBlue = 0] = await colourOf(frames.at(-1));
-  expect(lastBlue).toBeGreaterThan(lastRed + 50);
+  const colours: string[] = [];
+  for (const frame of frames) {
+    const [red = 0, , blue = 0] = await colourOf(frame);
+    colours.push(
+      red > blue + 50 ? 'red' : blue > red + 50 ? 'blue' : `neither: ${String(red)}, ${String(blue)}`,
+    );
+  }
+  // Red until the middle, then blue, and no empty picture among them.
+  expect([...new Set(colours)]).toEqual(['red', 'blue']);
 
   await history.getByTestId('attachment-tile').click();
   const video = page.getByRole('dialog', { name: CLIP }).getByTestId('attachment-video');

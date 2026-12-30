@@ -15,6 +15,14 @@ const FRAME_QUALITY = 0.8;
 const STEP_TIMEOUT_MS = 10_000;
 /** A jump that shows no new picture (the video stands there already) says nothing, so the wait for one ends by itself. */
 const PAINT_TIMEOUT_MS = 250;
+/** How long one jump may still show nothing, how often that is looked at, and how many jumps one frame may take. */
+const EMPTY_TIMEOUT_MS = 500;
+const EMPTY_POLL_MS = 50;
+const JUMPS_PER_FRAME = 2;
+/** The second jump goes a little further: one to the very same place may be answered without a new picture. */
+const JUMP_AGAIN_SECONDS = 0.01;
+/** A channel up to this is black: decoders and colour conversion leave a little noise. */
+const BLACK_MAX = 8;
 /** The message waits for the frames, so a slow device sends the ones it has made by then. */
 export const FRAMES_TIMEOUT_MS = 45_000;
 
@@ -73,8 +81,9 @@ export async function videoFramesOf(source: Blob, signal: AbortSignal): Promise<
       return [];
     }
     for (const at of frameTimesOf(await lengthOf(video, stop))) {
-      await jump(video, at, stop);
-      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      if (!(await drawnAt(video, at, context, stop))) {
+        continue;
+      }
       const picture = await jpegOf(canvas);
       if (picture === null) {
         break;
@@ -92,6 +101,46 @@ export async function videoFramesOf(source: Blob, signal: AbortSignal): Promise<
     URL.revokeObjectURL(address);
   }
   return signal.aborted ? [] : frames;
+}
+
+/**
+ * Whether the canvas now holds the picture of that place. A browser may end a jump with no picture to draw, or a black
+ * one, so it is asked again for a short while; a frame that stays empty tells the team nothing and is left out.
+ */
+async function drawnAt(
+  video: HTMLVideoElement,
+  seconds: number,
+  context: CanvasRenderingContext2D,
+  stop: AbortSignal,
+): Promise<boolean> {
+  const { width, height } = context.canvas;
+  for (let again = 0; again < JUMPS_PER_FRAME; again += 1) {
+    await jump(video, seconds + again * JUMP_AGAIN_SECONDS, stop);
+    for (let waited = 0; waited <= EMPTY_TIMEOUT_MS; waited += EMPTY_POLL_MS) {
+      if (stop.aborted) {
+        throw new FramesStopped();
+      }
+      // A draw that does nothing would leave the picture of the place before.
+      context.clearRect(0, 0, width, height);
+      context.drawImage(video, 0, 0, width, height);
+      if (!isEmptyPicture(context.getImageData(0, 0, width, height).data)) {
+        return true;
+      }
+      await new Promise((resolve) => setTimeout(resolve, EMPTY_POLL_MS));
+    }
+  }
+  return false;
+}
+
+/** Nothing was drawn, or black alone. */
+export function isEmptyPicture(pixels: Uint8ClampedArray): boolean {
+  for (let at = 0; at < pixels.length; at += 4) {
+    const brightest = Math.max(pixels[at] ?? 0, pixels[at + 1] ?? 0, pixels[at + 2] ?? 0);
+    if ((pixels[at + 3] ?? 0) > 0 && brightest > BLACK_MAX) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /** A browser's own recording carries no length until its end was asked for. */
