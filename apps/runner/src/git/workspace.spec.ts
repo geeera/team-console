@@ -146,14 +146,21 @@ describe('what a job reads is in its own folder (#1554)', { timeout: 30_000 }, (
     readonly atOpening: readonly string[];
   }
 
-  const prepared = async (name: string, jobGit?: GitRunner, slug = 'team-console'): Promise<Prepared> => {
+  const prepared = async (
+    name: string,
+    {
+      jobGit,
+      slug = 'team-console',
+      upstream = fixture.repo,
+    }: { jobGit?: GitRunner; slug?: string; upstream?: string } = {},
+  ): Promise<Prepared> => {
     const root = join(fixture.root, name);
     await mkdir(root);
     let atOpening: string[] = [];
     const code = await prepareJobCode({
       home: fixture.home,
       slug,
-      upstream: fixture.repo,
+      upstream,
       sandbox: { root, clone: join(root, 'clone') },
       envs: { ...envs, jobGit },
       open: async () => {
@@ -171,7 +178,7 @@ describe('what a job reads is in its own folder (#1554)', { timeout: 30_000 }, (
       copied ??= (await stat(join(fixture.root, 'job-a', 'mirror', 'HEAD'))).ino;
       return await runGit(args, env);
     };
-    const { root, code, atOpening } = await prepared('job-a', jobGit);
+    const { root, code, atOpening } = await prepared('job-a', { jobGit });
 
     expect(atOpening).toEqual(['mirror', 'plugin']);
     expect(code.mirror).toBe(mirrorPathOf(fixture.home, 'team-console'));
@@ -191,7 +198,7 @@ describe('what a job reads is in its own folder (#1554)', { timeout: 30_000 }, (
     await mkdir(work, { mode: 0o750 });
     await chmod(work, 0o750);
     envs = { ...envs, dirMode: 0o750 };
-    const { root } = await prepared('job-a', (args, env) => runGit(args, env));
+    const { root } = await prepared('job-a', { jobGit: (args, env) => runGit(args, env) });
     expect((await stat(work)).mode & 0o777).toBe(0o700);
     expect((await stat(join(root, 'plugin'))).mode & 0o777).toBe(0o750);
   });
@@ -203,29 +210,48 @@ describe('what a job reads is in its own folder (#1554)', { timeout: 30_000 }, (
   });
 
   it('lets the first jobs of two projects start together: no lock is shared, so both may make `work/`', async () => {
-    const jobs = await Promise.all([
-      prepared('job-a', undefined, 'team-console'),
-      prepared('job-b', undefined, 'another'),
-    ]);
+    const jobs = await Promise.all([prepared('job-a'), prepared('job-b', { slug: 'another' })]);
     expect(jobs.map(({ code }) => code.mirror)).toEqual([
       mirrorPathOf(fixture.home, 'team-console'),
       mirrorPathOf(fixture.home, 'another'),
     ]);
   });
 
-  it('lets jobs of one project start together, and a removal of the mirror wait its turn', async () => {
+  it('lets jobs of one project start together', async () => {
     const jobGit: GitRunner = (args, env) => runGit(args, env);
-    const [first, second] = await Promise.all([
-      prepared('job-a', jobGit),
-      prepared('job-b'),
-      removeMirror(fixture.home, 'team-console'),
-    ]);
-    for (const { root, code } of [first, second]) {
+    for (const { root, code } of await Promise.all([prepared('job-a', { jobGit }), prepared('job-b')])) {
       expect(await readFile(join(root, 'clone', 'README.md'), 'utf8')).toBe('product\n');
       expect(code.plugin.root.startsWith(root)).toBe(true);
     }
-    // A failed job leaves the project's turn to the next one.
-    await expect(prepared('job-a')).rejects.toMatchObject({ code: 'EEXIST' });
-    await expect(prepared('job-c')).resolves.toBeDefined();
+  });
+
+  it('makes a removal of the mirror and the next job wait for the job before them, one that fails included', async () => {
+    let refuse = (): void => undefined;
+    let asked = (): void => undefined;
+    const fetching = new Promise<void>((resolve) => (asked = resolve));
+    const server = createServer((_, response) => {
+      refuse = () => void response.writeHead(404).end();
+      asked();
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const { port } = server.address() as AddressInfo;
+      const order: string[] = [];
+      const first = prepared('job-a', {
+        upstream: `http://127.0.0.1:${String(port)}/acme/slow.git`,
+      }).catch(() => order.push('failed'));
+      await fetching;
+      const removal = removeMirror(fixture.home, 'team-console').then(() => order.push('removed'));
+      const next = prepared('job-b').then(() => order.push('prepared'));
+      // A whole job of another project: long enough for a removal or a job that does not wait to show.
+      await prepared('job-c', { slug: 'another' });
+      expect(order).toEqual([]);
+      refuse();
+      await Promise.all([first, removal, next]);
+      expect(order).toEqual(['failed', 'removed', 'prepared']);
+    } finally {
+      server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+    }
   });
 });

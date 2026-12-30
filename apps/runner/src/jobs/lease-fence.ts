@@ -7,6 +7,8 @@ export interface LeaseFenceDeps {
   readonly leaseMs: number;
   readonly now: () => Date;
   readonly onLapse: () => void;
+  /** Where the lease starts when that was before the fence was set. */
+  readonly heldFrom?: Date | undefined;
 }
 
 /**
@@ -20,7 +22,7 @@ export class LeaseFence {
   private readonly looking: NodeJS.Timeout;
 
   constructor(private readonly deps: LeaseFenceDeps) {
-    this.heldFrom = deps.now().getTime();
+    this.heldFrom = (deps.heldFrom ?? deps.now()).getTime();
     this.looking = setInterval(() => this.look(), Math.min(LOOK_EVERY_MS, deps.leaseMs / 60));
   }
 

@@ -188,7 +188,7 @@ describe('integration: Start → orchestrate step → cancel stops a running job
         audience: config.audience,
         privateKey: await loadRunnerKey(home),
       }),
-      backend: new NoneBackend(home),
+      slots: [new NoneBackend(home)],
       sourceEnv: { PATH: process.env['PATH'] },
       log: (line) => loopLog.push(line),
       now: () => new Date(),
