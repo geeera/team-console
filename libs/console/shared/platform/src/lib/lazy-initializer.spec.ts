@@ -18,6 +18,13 @@ describe('provideLazyInitializer', () => {
     await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(1));
   });
 
+  it('asks at once where the start cannot wait', async () => {
+    const load = vi.fn(() => Promise.resolve(() => undefined));
+    TestBed.configureTestingModule({ providers: [provideLazyInitializer(load, () => true)] });
+    TestBed.inject(Router);
+    await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(1));
+  });
+
   it('runs the loaded start in the app injection context once the module is in', async () => {
     let resolveLoad: (start: () => void) => void = () => undefined;
     const loaded = new Promise<() => void>((resolve) => (resolveLoad = resolve));

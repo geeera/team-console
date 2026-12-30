@@ -14,14 +14,19 @@ export type LazyStart = () => void;
 /**
  * An app initializer whose code is its own chunk (#1213): `load` starts once the first screen has settled
  * (`RouteChunkRecovery.firstScreenSettled`, #1316) and its `start` runs once the chunk is in, so the initial bundle
- * carries only this call. For work that can wait until then, never for the first render. A chunk that fails to load
+ * carries only this call. For work that can wait until then, never for the first render; where `isUrgent` says this start
+ * cannot wait, the chunk is asked for at once. A chunk that fails to load
  * (one gone after a deploy) is reported, and the app runs without it.
  */
-export function provideLazyInitializer(load: () => Promise<LazyStart>): EnvironmentProviders {
+export function provideLazyInitializer(
+  load: () => Promise<LazyStart>,
+  isUrgent: () => boolean = () => false,
+): EnvironmentProviders {
   return provideEnvironmentInitializer(() => {
     const injector = inject(EnvironmentInjector);
     const errors = inject(ErrorHandler);
-    void startLazily(load, inject(RouteChunkRecovery).firstScreenSettled(), injector, errors);
+    const settled = isUrgent() ? Promise.resolve() : inject(RouteChunkRecovery).firstScreenSettled();
+    void startLazily(load, settled, injector, errors);
   });
 }
 
