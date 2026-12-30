@@ -6,6 +6,8 @@ import {
   GATE_UNCHECKED_CODES,
   GATE_SECURITY_CODES,
   GATE_SWITCH_BLOCKERS,
+  checkGateConfirmationInput,
+  checkGateRehearsalInput,
   checkGateSourceInput,
   gateSwitchBlockersOf,
   isGateSource,
@@ -58,25 +60,80 @@ describe('gateSwitchBlockersOf (#1106 Q3, #1137)', () => {
   const met = { since: '2026-11-20T10:00:00.000Z', mergedPrs: 10, days: 7, lastMismatch: null, met: true };
   const notMet = { since: null, mergedPrs: 0, days: 0, lastMismatch: null, met: false };
   const keyed = { kind: 'runner' as const, id: 'r1', name: 'a', missingRoles: [] };
+  const noEvidence = {
+    rehearsal: null,
+    confirmedMerges: 0,
+    hasSecurityMerge: false,
+    hasSentBackMerge: false,
+    met: false,
+  };
 
   it('is empty with every admitted runner keyed and the window met', () => {
-    expect(gateSwitchBlockersOf({ readiness: { ready: true, runners: [keyed] }, shadow: met })).toEqual([]);
+    expect(
+      gateSwitchBlockersOf({
+        readiness: { ready: true, runners: [keyed] },
+        shadow: met,
+        evidence: noEvidence,
+      }),
+    ).toEqual([]);
   });
 
   it('holds the switch back for no runner, missing keys and an unmet window, in that order', () => {
-    expect(gateSwitchBlockersOf({ readiness: { ready: false, runners: [] }, shadow: notMet })).toEqual([
-      'no-runner',
-      'shadow-window',
-    ]);
+    expect(
+      gateSwitchBlockersOf({
+        readiness: { ready: false, runners: [] },
+        shadow: notMet,
+        evidence: noEvidence,
+      }),
+    ).toEqual(['no-runner', 'shadow-window']);
     const partial = { ...keyed, missingRoles: ['security' as const] };
-    expect(gateSwitchBlockersOf({ readiness: { ready: false, runners: [partial] }, shadow: met })).toEqual([
-      'role-keys',
-    ]);
+    expect(
+      gateSwitchBlockersOf({
+        readiness: { ready: false, runners: [partial] },
+        shadow: met,
+        evidence: noEvidence,
+      }),
+    ).toEqual(['role-keys']);
+  });
+
+  it('opens on the confirmed merges alone, the window unmet (#1567)', () => {
+    const readiness = { ready: true, runners: [keyed] };
+    expect(
+      gateSwitchBlockersOf({ readiness, shadow: notMet, evidence: { ...noEvidence, met: true } }),
+    ).toEqual([]);
   });
 
   it('knows exactly the three blockers', () => {
     expect(GATE_SWITCH_BLOCKERS.every(isGateSwitchBlocker)).toBe(true);
     expect(isGateSwitchBlocker('window')).toBe(false);
+  });
+});
+
+describe('the owner’s evidence inputs (#1567)', () => {
+  const headSha = 'a'.repeat(40);
+  const id = (last: string): string => `01M6YSNJ00000000000000000${last}`;
+
+  it('accepts a head with one to three different verdicts, and a project', () => {
+    const value = { headSha, verdictIds: [id('1'), id('2'), id('3')] };
+    expect(checkGateConfirmationInput(value)).toEqual({ ok: true, value });
+    expect(checkGateRehearsalInput({ projectSlug: 'sandbox' })).toEqual({
+      ok: true,
+      value: { projectSlug: 'sandbox' },
+    });
+  });
+
+  it.each([
+    [{ headSha: 'A'.repeat(40), verdictIds: [id('1')] }, 'headSha'],
+    [{ headSha, verdictIds: [] }, 'verdictIds'],
+    [{ headSha, verdictIds: [id('1'), id('1')] }, 'verdictIds'],
+    [{ headSha, verdictIds: ['x'] }, 'verdictIds'],
+    [{ headSha, verdictIds: [id('1'), id('2'), id('3'), id('4')] }, 'verdictIds'],
+  ])('refuses %j', (body, field) => {
+    expect(checkGateConfirmationInput(body)).toMatchObject({ ok: false, field });
+  });
+
+  it('refuses a rehearsal without a project', () => {
+    expect(checkGateRehearsalInput({ projectSlug: '' })).toMatchObject({ ok: false, field: 'projectSlug' });
   });
 });
 

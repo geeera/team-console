@@ -50,6 +50,8 @@ describe('migrations on a fresh D1', () => {
       'decision_log_fts_idx',
       'decision_log_links',
       'design_revisions',
+      'gate_confirmations',
+      'gate_rehearsals',
       'idempotency_keys',
       'import_map',
       'imports',
@@ -185,6 +187,7 @@ describe('migrations on a fresh D1', () => {
       '0082_chat_decisions.sql',
       '0083_repository_refused_notices.sql',
       '0084_job_read_tokens.sql',
+      '0085_gate_merge_evidence.sql',
     ]);
   });
 
