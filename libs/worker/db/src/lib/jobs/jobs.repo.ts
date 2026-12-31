@@ -1545,7 +1545,10 @@ export class JobsRepo {
         .bind(now, runnerId, ...finished.params),
       ...(spend === undefined
         ? []
-        : [...this.budgetPauseStatements(id, finished, now, spend.pauseAudit), this.budgetNoticeStatement(id, now)]),
+        : [
+            ...this.budgetPauseStatements(id, finished, now, spend.pauseAudit),
+            this.budgetNoticeStatement(id, now),
+          ]),
     ]);
     return update?.meta.changes === 1;
   }

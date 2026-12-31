@@ -19,7 +19,10 @@ interface Wrapped {
   readonly isNotice: boolean;
 }
 
-export function noticePlacementDb(real: D1Database, { dropNotices }: { readonly dropNotices: boolean }): NoticePlacementDb {
+export function noticePlacementDb(
+  real: D1Database,
+  { dropNotices }: { readonly dropNotices: boolean },
+): NoticePlacementDb {
   const batches: number[][] = [];
   let notices = 0;
   const wrap = (statement: D1PreparedStatement, isNotice: boolean): D1PreparedStatement => {

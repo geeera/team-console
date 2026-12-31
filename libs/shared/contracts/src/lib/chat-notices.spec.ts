@@ -21,8 +21,16 @@ const waiting = {
   kind: 'run.waiting',
   payload: { run: RUN, step: 2, reason: 'owner', items: [12, 14], itemCount: 3 },
 };
-const ended = { ...base, kind: 'run.ended', payload: { run: RUN, reason: 'done', steps: 4, items: [], itemCount: 0 } };
-const paused = { ...base, kind: 'team.paused', payload: { pausedBy: 'system:budget', pausedAt: AT, job: null } };
+const ended = {
+  ...base,
+  kind: 'run.ended',
+  payload: { run: RUN, reason: 'done', steps: 4, items: [], itemCount: 0 },
+};
+const paused = {
+  ...base,
+  kind: 'team.paused',
+  payload: { pausedBy: 'system:budget', pausedAt: AT, job: null },
+};
 const opened = {
   ...base,
   kind: 'question.opened',
@@ -55,7 +63,10 @@ describe('the notice guards', () => {
       { ...opened, payload: { events: [], count: 0 } },
       {
         ...opened,
-        payload: { events: Array.from({ length: CHAT_NOTICE_LIST_MAX + 1 }, () => opened.payload.events[0]), count: 30 },
+        payload: {
+          events: Array.from({ length: CHAT_NOTICE_LIST_MAX + 1 }, () => opened.payload.events[0]),
+          count: 30,
+        },
       },
       { ...paused, payload: { ...paused.payload, title: undefined, job: 'Approve TC-9' } },
     ];
@@ -88,7 +99,12 @@ describe('the chat page and status with notices', () => {
     expect(isChatPageDto({ messages: [], nextCursor: null, notices: [opened] })).toBe(true);
     expect(isChatPageDto({ messages: [], nextCursor: null, notices: [{ ...opened, id: 'x' }] })).toBe(false);
     expect(
-      isChatStatusDto({ ...status, latestNoticeId: base.id, latestNoticeChangedAt: AT, chatNotices: 'quiet' }),
+      isChatStatusDto({
+        ...status,
+        latestNoticeId: base.id,
+        latestNoticeChangedAt: AT,
+        chatNotices: 'quiet',
+      }),
     ).toBe(true);
     expect(isChatStatusDto({ ...status, chatNotices: 'loud' })).toBe(false);
     expect(isChatStatusDto({ ...status, latestNoticeId: 'x' })).toBe(false);

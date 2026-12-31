@@ -22,7 +22,14 @@ import {
   sendAsRunner,
   type TestRunner,
 } from '../testing/runner-kit';
-import { jobActor, newKey, seedGitHubProject, seedTrackerProject, send, slugOf } from '../testing/tracker-kit';
+import {
+  jobActor,
+  newKey,
+  seedGitHubProject,
+  seedTrackerProject,
+  send,
+  slugOf,
+} from '../testing/tracker-kit';
 
 // #17 (ADR 0011): the PM chat on local D1 through the whole app — the owner's send and its wake, the replay, the
 // status, the `chat` job's reply and every refusal of it. Who reaches each row at all is tracker-matrix.spec.ts.
@@ -181,7 +188,11 @@ describe('GET …/chat', () => {
     const older = (await (
       await send('GET', `${P}/${slug}/chat?before=${ids[1] ?? ''}`)
     ).json()) as ChatPageDto;
-    expect(older).toEqual({ messages: [expect.objectContaining({ body: 'a' })], nextCursor: null, notices: [] });
+    expect(older).toEqual({
+      messages: [expect.objectContaining({ body: 'a' })],
+      nextCursor: null,
+      notices: [],
+    });
     const tail = (await (await send('GET', `${P}/${slug}/chat?after=${ids[0] ?? ''}`)).json()) as ChatPageDto;
     expect(tail.messages.map((m) => m.body)).toEqual(['b', 'c']);
   });
@@ -501,7 +512,9 @@ describe('#1553: the chat on a project still on GitHub Issues', () => {
     expect(dto.status.wake).toBe('queued');
     expect(await chatJobsOf(slug)).toHaveLength(1);
     // Neither read derives a refusal from the stored word.
-    expect(await storedOwnerMessages(slug)).toEqual([expect.not.objectContaining({ commandRefused: expect.anything() })]);
+    expect(await storedOwnerMessages(slug)).toEqual([
+      expect.not.objectContaining({ commandRefused: expect.anything() }),
+    ]);
     const unanswered = (await unansweredOf(slug)) as { messages: readonly unknown[] };
     expect(unanswered.messages).toEqual([expect.not.objectContaining({ commandRefused: expect.anything() })]);
   });
@@ -511,6 +524,8 @@ describe('#1553: the chat on a project still on GitHub Issues', () => {
     const dto = await sent(slug, 'одобряю');
     expect(dto.commandRefused).toEqual({ kind: 'decision.approve', reason: 'decision-needs-card' });
     expect(await chatJobsOf(slug)).toHaveLength(1);
-    expect(await storedOwnerMessages(slug)).toEqual([expect.not.objectContaining({ commandRefused: expect.anything() })]);
+    expect(await storedOwnerMessages(slug)).toEqual([
+      expect.not.objectContaining({ commandRefused: expect.anything() }),
+    ]);
   });
 });

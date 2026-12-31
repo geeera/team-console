@@ -139,7 +139,13 @@ async function item(p: Seeded): Promise<{ id: number; number: number }> {
 }
 
 /** The ask route's batch: the ask and its event, then (unless `bare`) the notice's two statements, last. */
-function askBatch(db: D1Database, p: Seeded, itemId: number, at: string, bare = false): D1PreparedStatement[] {
+function askBatch(
+  db: D1Database,
+  p: Seeded,
+  itemId: number,
+  at: string,
+  bare = false,
+): D1PreparedStatement[] {
   return [
     ...new AsksRepo(db).createStatements(
       p.slug,
@@ -175,7 +181,10 @@ describe('question.opened', () => {
       group_key: `question:${String(first.askId)}`,
       created_at: T0,
       updated_at: T0,
-      payload: { events: [{ at: T0, item: first.itemNumber, ask: first.askId, category: 'scope' }], count: 1 },
+      payload: {
+        events: [{ at: T0, item: first.itemNumber, ask: first.askId, category: 'scope' }],
+        count: 1,
+      },
     });
   });
 
@@ -278,7 +287,9 @@ describe('question.opened', () => {
       ...notices.questionOpenedStatements({ slug: 'no-such-project', itemId: target.id, at: T0 }),
     ]);
     expect(await asksOf(p)).toBe(1);
-    expect(await count(`SELECT count(*) AS n FROM chat_notices WHERE project_slug = 'no-such-project'`)).toBe(0);
+    expect(await count(`SELECT count(*) AS n FROM chat_notices WHERE project_slug = 'no-such-project'`)).toBe(
+      0,
+    );
   });
 
   it('S1: the ask’s statements change exactly as many rows with and without the notice', async () => {
@@ -366,13 +377,20 @@ async function runJob(
       .bind(id, runnerId, LEASE, `cd${tokens.toString(16)}`.padEnd(64, '0'), T0)
       .run();
   } else {
-    await env.DB.prepare(`UPDATE jobs SET state = ?2, finished_at = ?3 WHERE id = ?1`).bind(id, state, T0).run();
+    await env.DB.prepare(`UPDATE jobs SET state = ?2, finished_at = ?3 WHERE id = ?1`)
+      .bind(id, state, T0)
+      .run();
   }
   return id;
 }
 
-const endRun = (repo: OrchestrationRepo, p: Seeded, runId: string, at: string, reason: 'done' | 'cap' | 'stopped') =>
-  repo.end(p.slug, runId, at, reason, auditOf(p, 'orchestration.stopped', at));
+const endRun = (
+  repo: OrchestrationRepo,
+  p: Seeded,
+  runId: string,
+  at: string,
+  reason: 'done' | 'cap' | 'stopped',
+) => repo.end(p.slug, runId, at, reason, auditOf(p, 'orchestration.stopped', at));
 
 describe('run.ended', () => {
   it('rides the wake’s end of a run, with the items of the tasks it finished, read in the same statement', async () => {
@@ -456,11 +474,18 @@ describe('run.waiting', () => {
     const notice = { slug: p.slug, runId, step: 2, reason: 'owner' as const, at: minutes(1) };
     expect(await notices.recordRunWaiting(notice)).toBe(true);
     expect(await notices.recordRunWaiting({ ...notice, at: minutes(5) })).toBe(false);
-    await env.DB.prepare(`UPDATE team_state SET orchestrate_steps = 3 WHERE project_slug = ?1`).bind(p.slug).run();
-    expect(await notices.recordRunWaiting({ ...notice, step: 3, reason: 'step-lost', at: minutes(9) })).toBe(true);
+    await env.DB.prepare(`UPDATE team_state SET orchestrate_steps = 3 WHERE project_slug = ?1`)
+      .bind(p.slug)
+      .run();
+    expect(await notices.recordRunWaiting({ ...notice, step: 3, reason: 'step-lost', at: minutes(9) })).toBe(
+      true,
+    );
     const rows = (await rowsOf(p.slug)).filter((row) => row.kind === 'run.waiting');
     expect(rows.map((row) => [row.group_key, row.payload])).toEqual([
-      [`run-waiting:${runId}:2`, { run: runId, step: 2, reason: 'owner', items: [first.itemNumber], itemCount: 1 }],
+      [
+        `run-waiting:${runId}:2`,
+        { run: runId, step: 2, reason: 'owner', items: [first.itemNumber], itemCount: 1 },
+      ],
       [`run-waiting:${runId}:3`, { run: runId, step: 3, reason: 'step-lost', items: [], itemCount: 0 }],
     ]);
   });
@@ -506,7 +531,14 @@ describe('team.paused on the failure streak', () => {
     let paused = false;
     for (const n of [1, 2, 3, 4]) {
       const at = minutes(n);
-      const outcome = await state.recordOutcome(p.slug, 'failed', at, auditOf(p, 'team.paused', at), undefined, jobId);
+      const outcome = await state.recordOutcome(
+        p.slug,
+        'failed',
+        at,
+        auditOf(p, 'team.paused', at),
+        undefined,
+        jobId,
+      );
       paused ||= outcome.paused;
     }
     return paused;
@@ -526,7 +558,10 @@ describe('team.paused on the failure streak', () => {
     expect(await streakOf(env.DB, p, ulid('JB'))).toBe(true);
     expect(await rowsOf(p.slug)).toEqual([]);
     expect(
-      await count(`SELECT count(*) AS n FROM audit_events WHERE kind = 'team.paused' AND target = ?1`, p.slug),
+      await count(
+        `SELECT count(*) AS n FROM audit_events WHERE kind = 'team.paused' AND target = ?1`,
+        p.slug,
+      ),
     ).toBe(1);
   });
 
@@ -646,7 +681,9 @@ describe('reads and the switch', () => {
     expect(await notices.pageOf(p.slug, { after: oldest?.id ?? '' })).toEqual([newest]);
     expect(await notices.pageOf(p.slug, { before: newest?.id ?? '' })).toEqual([oldest]);
     expect(await notices.pageOf(p.slug, { from: newest?.id ?? '' })).toEqual([newest]);
-    expect(await notices.pageOf(p.slug, { after: '0'.repeat(26), through: oldest?.id ?? '' })).toEqual([oldest]);
+    expect(await notices.pageOf(p.slug, { after: '0'.repeat(26), through: oldest?.id ?? '' })).toEqual([
+      oldest,
+    ]);
     expect(await notices.statusOf(p.slug)).toEqual({
       mode: 'on',
       latestNoticeId: newest?.id,
@@ -690,11 +727,13 @@ describe('the 0089 guards', () => {
     await ask(p, T0);
     const id = (await rowsOf(p.slug))[0]?.id ?? '';
     for (const set of [`group_key = 'other'`, `kind = 'run.ended'`, `created_at = '${minutes(1)}'`]) {
-      await expect(env.DB.prepare(`UPDATE chat_notices SET ${set} WHERE id = ?1`).bind(id).run()).rejects.toThrow(
-        /keeps its identity/,
-      );
+      await expect(
+        env.DB.prepare(`UPDATE chat_notices SET ${set} WHERE id = ?1`).bind(id).run(),
+      ).rejects.toThrow(/keeps its identity/);
     }
-    await env.DB.prepare(`UPDATE chat_notices SET payload = '{"events":[],"count":0}', updated_at = ?2 WHERE id = ?1`)
+    await env.DB.prepare(
+      `UPDATE chat_notices SET payload = '{"events":[],"count":0}', updated_at = ?2 WHERE id = ?1`,
+    )
       .bind(id, minutes(90))
       .run();
     expect((await rowsOf(p.slug))[0]?.updated_at).toBe(minutes(90));
@@ -719,9 +758,9 @@ describe('the 0089 guards', () => {
   it('keep the notices of an account whose deletion is refused (it still holds its projects)', async () => {
     const p = await project();
     await insert(p, ulid('NT'), 'run.ended', 'run-ended:a');
-    await expect(env.DB.prepare(`DELETE FROM accounts WHERE id = ?1`).bind(p.accountId).run()).rejects.toThrow(
-      /an account with projects is not deleted/,
-    );
+    await expect(
+      env.DB.prepare(`DELETE FROM accounts WHERE id = ?1`).bind(p.accountId).run(),
+    ).rejects.toThrow(/an account with projects is not deleted/);
     expect(await rowsOf(p.slug)).toHaveLength(1);
   });
 });

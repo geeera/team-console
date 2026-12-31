@@ -64,4 +64,3 @@ export async function measured<T>(
   const value = await step({ ...(env as ApiEnv), DB: meter.db });
   return { value, rows: meter.taken(), read: meter.read() };
 }
-

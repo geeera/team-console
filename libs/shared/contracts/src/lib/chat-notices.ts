@@ -168,7 +168,9 @@ const PAYLOAD_GUARDS: Readonly<Record<ChatNoticeKind, (payload: unknown) => bool
 
 /** A notice of a known kind with that kind's payload. */
 export function isChatNoticeDto(value: unknown): value is ChatNoticeDto {
-  return isAnyChatNoticeDto(value) && isChatNoticeKind(value.kind) && PAYLOAD_GUARDS[value.kind](value.payload);
+  return (
+    isAnyChatNoticeDto(value) && isChatNoticeKind(value.kind) && PAYLOAD_GUARDS[value.kind](value.payload)
+  );
 }
 
 /**

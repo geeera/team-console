@@ -19,7 +19,15 @@ import { fetchApi } from '../testing/access-kit';
 import { measured } from '../testing/metered-db';
 import { cancelJobsInFlight } from '../testing/runner-kit';
 import { seedMembership, seedSessionUser, sendAsSession } from '../testing/session-kit';
-import { jobActor, newKey, seedAsk, seedItem, seedTrackerProject, send, slugOf } from '../testing/tracker-kit';
+import {
+  jobActor,
+  newKey,
+  seedAsk,
+  seedItem,
+  seedTrackerProject,
+  send,
+  slugOf,
+} from '../testing/tracker-kit';
 
 // #1553 slice 5a (ADR 0011 "As built (slice 5a)", threat model N1-N9): the team's notices in the PM chat through the
 // whole app — each writer on its real path, the reads, the owner's switch. The SQL of each notice, with and without
@@ -46,7 +54,8 @@ async function statusOf(slug: string): Promise<ChatStatusDto> {
 const kindsOf = async (slug: string): Promise<string[]> =>
   ((await pageOf(slug)).notices ?? []).map((notice) => notice.kind);
 
-const continueRun = (slug: string): Promise<Response> => send('POST', `${P}/${slug}/orchestration/continue`, {});
+const continueRun = (slug: string): Promise<Response> =>
+  send('POST', `${P}/${slug}/orchestration/continue`, {});
 
 const setMode = (slug: string, body: unknown) => send('PUT', `${P}/${slug}/notifications/chat-notices`, body);
 
@@ -70,7 +79,10 @@ describe('run.waiting', () => {
     // The ask came before the run, so its line is a question notice; the wait is the newest.
     expect(rest.map((notice) => notice.kind)).toEqual(['question.opened']);
     expect(isChatNoticeDto(first)).toBe(true);
-    expect(first).toMatchObject({ kind: 'run.waiting', payload: { step: 1, reason: 'owner', items: [1], itemCount: 1 } });
+    expect(first).toMatchObject({
+      kind: 'run.waiting',
+      payload: { step: 1, reason: 'owner', items: [1], itemCount: 1 },
+    });
 
     expect(await wakeAfter(env.DB, silentLogger(), project.slug, 'sweep', new Date())).toMatchObject({
       decision: 'wait-owner',
@@ -87,7 +99,9 @@ describe('run.waiting', () => {
   it('S3: a failed notice is logged by its error’s name and the wake’s result stands', async () => {
     const project = await seedTrackerProject();
     await finishedStep(project.slug, 'owner');
-    vi.spyOn(ChatNoticesRepo.prototype, 'recordRunWaiting').mockRejectedValue(new TypeError('D1_ERROR: busy'));
+    vi.spyOn(ChatNoticesRepo.prototype, 'recordRunWaiting').mockRejectedValue(
+      new TypeError('D1_ERROR: busy'),
+    );
     const logger = silentLogger();
     const result = await wakeAfter(env.DB, logger, project.slug, 'sweep', new Date());
     expect(result).toMatchObject({ decision: 'wait-owner', reason: 'owner' });
@@ -104,14 +118,19 @@ describe('run.ended', () => {
     const project = await seedTrackerProject();
     await finishedStep(project.slug, 'done');
     const [ended] = (await pageOf(project.slug)).notices ?? [];
-    expect(ended).toMatchObject({ kind: 'run.ended', payload: { reason: 'done', steps: 1, items: [], itemCount: 0 } });
+    expect(ended).toMatchObject({
+      kind: 'run.ended',
+      payload: { reason: 'done', steps: 1, items: [], itemCount: 0 },
+    });
   });
 
   it('S13: the owner’s hard Stop cancels the run’s jobs and writes no notice', async () => {
     const project = await seedTrackerProject();
     const step = await runningStep(project.slug);
     expect((await send('POST', `${P}/${project.slug}/orchestration/stop`, {})).status).toBe(200);
-    const row = await env.DB.prepare(`SELECT state FROM jobs WHERE id = ?1`).bind(step.stepId).first<{ state: string }>();
+    const row = await env.DB.prepare(`SELECT state FROM jobs WHERE id = ?1`)
+      .bind(step.stepId)
+      .first<{ state: string }>();
     expect(row?.state).toBe('cancelled');
     expect(await kindsOf(project.slug)).toEqual([]);
   });
@@ -237,7 +256,9 @@ describe('the reads’ cost', () => {
     await seedOldNotices(busy.slug, 300);
     for (const project of [quiet, busy]) {
       for (const body of ['a', 'b', 'c']) {
-        expect((await send('POST', `${P}/${project.slug}/chat`, { body, clientKey: newKey() })).status).toBe(201);
+        expect((await send('POST', `${P}/${project.slug}/chat`, { body, clientKey: newKey() })).status).toBe(
+          201,
+        );
       }
     }
     expect(await readCost(busy.slug)).toEqual(await readCost(quiet.slug));
@@ -286,9 +307,14 @@ describe('PUT …/notifications/chat-notices', () => {
     });
     expect(asMember.status).toBe(403);
     const stranger = await seedSessionUser('owner');
-    const elsewhere = await sendAsSession(stranger, 'PUT', `${P}/${project.slug}/notifications/chat-notices`, {
-      mode: 'off',
-    });
+    const elsewhere = await sendAsSession(
+      stranger,
+      'PUT',
+      `${P}/${project.slug}/notifications/chat-notices`,
+      {
+        mode: 'off',
+      },
+    );
     expect([403, 404]).toContain(elsewhere.status);
     expect((await statusOf(project.slug)).chatNotices).toBe('on');
     expect(await projectAudits(project.slug)).toEqual([]);
