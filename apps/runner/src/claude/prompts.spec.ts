@@ -211,8 +211,9 @@ describe('the vendored pm-chat skill against the chat allow-list (#1553)', () =>
 
   it('names no command the runner refuses', () => {
     const isNamed = (command: string): boolean =>
-      // A here-document's opening line: its body is judged with the example below.
-      isAdmittedByCli(allowed, command.replace(/ <<'[A-Za-z0-9_]+'$/u, '')) ||
+      // A here-document's opening line: its body is judged with the example below. A slot (`<message id>`) stands for one
+      // word, which the shell would otherwise read as a redirect.
+      isAdmittedByCli(allowed, command.replace(/ <<'[A-Za-z0-9_]+'$/u, '').replace(/<[a-z ]+>/gu, 'ID')) ||
       // Prose may name the subcommand alone (`CH reply`).
       allowed.some((rule) => command === rule.command.split(' ').slice(0, 2).join(' '));
     expect(named.length).toBeGreaterThan(5);

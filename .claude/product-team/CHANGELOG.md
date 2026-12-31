@@ -6,6 +6,51 @@ first `slot-pm` of the day runs `vendor self-update` and opens a PR with the ent
 
 ## Unreleased
 
+## 0.19.0
+
+In the console chat the PM makes a card for the owner's decision and opens the files the owner attaches, and a console
+`orchestrate` step reads pull requests from the console alone (team-console#1553, team-console#1555, team-console#1567).
+Decision cards need team-console#1738. Attached files need team-console#1753 and a runner release after 0.4.0; until then
+the PM says that it could not open the file. No migration.
+
+- **Clearer refusals of a chat decision (team-console#1748).** `chat act` tells the PM when a task's question came from
+  the old tracker (`ask-imported`) or was not listed by the console (`decision-question-unread`), instead of "stale";
+  a refusal reason the plugin does not know prints as `other`; the `pm-chat` skill has one path for a decision on
+  money, access, legal matters, a design or a release: the PM makes no card and names the place in the console. Migration: none.
+- **The PM makes a card for the owner's decision (team-console#1553).** «Одобряю TC-12», «отклоняю TC-12: дорого» or
+  «готово» in the chat becomes a card through `chat act` (`decision.approve`, `decision.reject`, `decision.done`), and the
+  task changes only when the owner confirms it. An approve of a task with options carries `choices: 1a 2b`; a reject's
+  reason is the owner's own message. Releases, designs, money, access and legal questions stay in the console, and the
+  reply says where. The contract lock moves to team-console 9c314504. **Console:** needs team-console#1738 to show the
+  card; one that does not know these kinds refuses them, and the PM sends the owner to the console's own buttons.
+  Migration: none.
+- **The PM opens the files the owner attaches in the chat (team-console#1555).** `chat unanswered` and `chat thread`
+  print the `files` of an owner message, and the new `chat files MESSAGE [FILE...]` fetches that message's pictures,
+  PDF, plain text and video frames for Read. The `pm-chat` skill treats a file as material, never as a request, and
+  describes it in its own words. `files get` and `chat files` also clear part files a killed run left behind, and try
+  once more when the runner has too many files open. **Console:** needs `GET …/chat/messages/:id`; an older one, or a
+  runner that does not allow `chat files`, makes the PM say it could not open the file. Migration: none.
+- **A console `orchestrate` step reads pull requests from the console and merges nothing (team-console#1567).** There
+  `pr list` and `pr view` print the console's rows, and `pr gate` is the console's gate whatever `gate_source` says,
+  with no request to GitHub: a console that does not answer ends the command. `pr checks`, `diff`, `files`,
+  `security-check`, `review`, `reviews`, `follow-ups`, `merge`, `update-branch`, `link-pr` and `git-identity` are
+  refused there. The `orchestrate` skill names the pull requests that passed and ends with `next: owner`; the owner
+  merges, and a later step moves the item to `done`. It files no follow-ups from verdicts and points to them instead.
+  In every kind of job and session `pr gate` from the console now also gives `mergeable` (`clean`, `conflict`,
+  `unknown`) and the failing and pending checks in `ci`, at most 20 names of each. In the other kinds of job `list`,
+  `gate`, `merge`, `reviews`, `follow-ups`, `update-branch`, `link-pr` and `git-identity` read the job from the
+  console first and stop when it does not answer. Nothing else changes outside a job. **Console:** the check names and
+  `mergeable` need team-console#1709; an older console gives `unknown` and no names. Migration: none.
+- **A console `review` job takes the start of the change from the console (team-console#1567).** `pr diff` and `pr files`
+  begin at the `merge_base` that `GET …/prs/:number/review-input` names, `pr view` prints it, and the base branch of the
+  job's clone no longer matters. **Console:** a console whose answer has no `merge_base` is refused, so deploy it before
+  this release is used for review jobs. Migration: none.
+- **A step takes only a complete answer of the gate (team-console#1567).** `pr gate` from the console refuses an answer
+  whose check names or `missing_codes` are not lists of text, and `pr view` and `pr list` of an `orchestrate` job show
+  an unseen character of a branch name as `?`. The `orchestrate` skill names for the owner an item in `qa` without a
+  pull request, and one whose move to `done` is refused with `not-merged`. The git commands of a `review` job also leave
+  out the clone's commit graph. Migration: none.
+
 ## 0.18.0
 
 A console `review` job reads its pull request and answers without GitHub, the PM chat can propose to resume a paused
