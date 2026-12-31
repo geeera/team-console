@@ -103,6 +103,10 @@
   color: var(--text-3);
 }
 
+.action__note--files {
+  color: var(--text);
+}
+
 .action__status {
   color: var(--text-2);
 }

@@ -193,6 +193,7 @@ describe('migrations on a fresh D1', () => {
       '0085_gate_merge_evidence.sql',
       '0086_runner_refused_kinds.sql',
       '0087_verdicts_by_commit.sql',
+      '0088_chat_action_files.sql',
       '0089_chat_notices.sql',
     ]);
   });
@@ -249,7 +250,12 @@ describe('migrations on a fresh D1', () => {
     const { results: kinds } = await env.DB.prepare('SELECT kind FROM chat_notice_kinds ORDER BY kind').all<{
       kind: string;
     }>();
-    expect(kinds.map((row) => row.kind)).toEqual(['question.opened', 'run.ended', 'run.waiting', 'team.paused']);
+    expect(kinds.map((row) => row.kind)).toEqual([
+      'question.opened',
+      'run.ended',
+      'run.waiting',
+      'team.paused',
+    ]);
   });
 
   // #1327: the decision log is append-only and never trimmed; what each guard refuses is

@@ -56,6 +56,12 @@ export const isExpired = (record: ChatActionRecord, now: Date): boolean =>
 export const isMessageRecent = (createdAt: string, now: Date): boolean =>
   now.getTime() - Date.parse(createdAt) <= CHAT_ACTION_MESSAGE_MAX_AGE_MINUTES * MINUTE_MS;
 
+/** How an open proposal is confirmed: one from a turn that saw files by its button alone, never by a word (#1555). */
+function confirmPathOf(record: ChatActionRecord): 'word' | 'tap' | 'console' {
+  const path = chatActionConfirmPathOf(record.kind);
+  return path === 'word' && record.fromFiles ? 'tap' : path;
+}
+
 /**
  * The DTO of a row alone. An open decision card needs its item to say what it decides (`chatActionDtosOf`): from here it
  * says nothing and offers no confirmation.
@@ -72,7 +78,7 @@ export function chatActionDtoOf(record: ChatActionRecord, keyPrefix: string, now
     state: expired ? 'expired' : record.state,
     confirmWith:
       record.state === 'proposed' && !expired && !isChatDecisionKind(record.kind)
-        ? chatActionConfirmPathOf(record.kind)
+        ? confirmPathOf(record)
         : null,
     link:
       itemNumber === null || itemNumber === undefined
@@ -89,6 +95,7 @@ export function chatActionDtoOf(record: ChatActionRecord, keyPrefix: string, now
     changedAt: record.changedAt,
     ...(record.liftedPause === null ? {} : { liftedPause: record.liftedPause }),
     ...(record.liftedWhileAccountStopped ? { liftedWhileAccountStopped: true as const } : {}),
+    ...(record.fromFiles ? { fromFiles: true as const } : {}),
     ...(isChatDecisionKind(record.kind) ? { decision: null } : {}),
   };
 }

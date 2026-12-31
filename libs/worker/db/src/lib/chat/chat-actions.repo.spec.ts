@@ -142,6 +142,7 @@ async function action(t: Turn, overrides: Partial<NewChatAction> = {}): Promise<
     state: 'proposed',
     resultItemNumber: null,
     clientKey: ulid('KY'),
+    fromFiles: false,
     at,
     ...overrides,
   };
@@ -314,6 +315,27 @@ describe('chat_actions (migration 0072)', () => {
       await expect(pmAuthorised).rejects.toThrow(/recent owner message/);
     });
 
+    it('keeps the mark of attached files: only a proposal carries it, it never changes and no message confirms it', async () => {
+      const t = await turn();
+      const create = { kind: 'item.create', target: {}, binding: {}, matchedWord: 'заведи' } as const;
+      await expect(
+        insert(await action(t, { ...create, state: 'executed', resultItemNumber: 1, fromFiles: true })),
+      ).rejects.toThrow(/from files starts as a proposal/);
+      const row = await action(t, { fromFiles: true });
+      await insert(row);
+      expect((await actions.find(t.slug, row.id))?.fromFiles).toBe(true);
+      const update = (set: string) =>
+        env.DB.prepare(`UPDATE chat_actions SET ${set} WHERE id = ?1`).bind(row.id).run();
+      await expect(update('from_files = 0')).rejects.toThrow(/moves forward only/);
+      await expect(
+        update(
+          `state = 'executed', confirmed_by_message_id = authorised_by_message_id, confirmed_at = created_at,
+           ended_at = created_at`,
+        ),
+      ).rejects.toThrow(/moves forward only/);
+      expect((await actions.find(t.slug, row.id))?.state).toBe('proposed');
+    });
+
     it('refuses a replace through the id or the client key', async () => {
       const t = await turn();
       const row = await action(t);
@@ -394,6 +416,19 @@ describe('chat_actions (migration 0072)', () => {
       const later = await ownerMessage(t.slug, after(2), 'да');
       await execute(row, { confirmedByUserId: null, confirmedByMessageId: later });
       expect((await actions.find(t.slug, row.id))?.confirmedByMessageId).toBe(later);
+    });
+
+    it('takes a tap alone for an action from files, though the owner’s later word would confirm any other (#1555)', async () => {
+      const t = await turn();
+      const row = await action(t, { kind: 'comment.note', fromFiles: true });
+      await insert(row);
+      const later = await ownerMessage(t.slug, after(2), 'да');
+      await expect(execute(row, { confirmedByUserId: null, confirmedByMessageId: later })).rejects.toThrow(
+        /moves forward only/,
+      );
+      expect((await actions.find(t.slug, row.id))?.state).toBe('proposed');
+      await execute(row, {});
+      expect((await actions.find(t.slug, row.id))?.state).toBe('executed');
     });
 
     it('never lets a word or a tap confirm a console-confirm-only kind (D-d)', async () => {
@@ -512,6 +547,8 @@ describe('chat_actions (migration 0072)', () => {
         'created_at',
         'decision_id',
         'ended_at',
+        // 0088: never (`keeps the mark of attached files` above).
+        'from_files',
         'id',
         'job_id',
         'kind',

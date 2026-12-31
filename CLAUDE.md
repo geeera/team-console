@@ -215,7 +215,7 @@ visual direction «Разбор» (supersedes 0002 §1 and 0012), 0006 the conso
   size is `application/octet-stream` served as a download), all the owner's; reads (`GET attachments/:id[/content]`,
   `GET items/:key/attachments`) pass the comments' read row and then the one reader rule in SQL (a refusal is always 404
   `attachment-not-found`): the account's people, an unsent file only its uploader, a live job only on a runner of the
-  project's own account and never `actions-ephemeral`, chat-only files only to a live `chat` job. Links: the owner via
+  project's own account and never `actions-ephemeral`, by kind: a `chat` job reads chat files alone, any other job item and comment files alone (slice 6). Links: the owner via
   `attachments: [ids]` on `POST items`/`POST items/:key/comments`/`POST chat` (in the write's batch; `[files]` is an attachment-only
   body; in the chat never beside `confirms`, a word with files is no command, and a file never authorises an action), the `pm` job only via `POST items/:key/attachments`, any other job 403 `attachment-link-role`. Every R2 call
   first takes one from the account's UTC-day counter (`attachments-budget` 503); `DELETE` never does and only moves the
@@ -263,9 +263,9 @@ visual direction «Разбор» (supersedes 0002 §1 and 0012), 0006 the conso
   Rows are append-only but for the `[scrubbed]` marker, and audit rows carry ids only.
   Routes (`routes/chat.ts`, matrix rows): `GET …/chat[?before|after&limit]` (account + `pm` job), `GET …/chat/status`
   (account; `ChatStatusDto.wake` derived by the pure `chatStatusOf`, never stored; `failure` names a cause from the
-  closed `CHAT_FAILURES`, matched against the job's `metrics.reason`, whose text is never shown, #1616), `GET …/chat/unanswered` (owner +
-  `pm` job; `tracker` `console` exactly when the project takes tracker writes, else `github`, and only there a lone
-  decision word answers `decision-needs-card`), `POST …/chat {body, clientKey}` (owner; stores the row, then `enqueueChatJob`; 20/min and 100/hour per
+  closed `CHAT_FAILURES`, matched against the job's `metrics.reason`, whose text is never shown, #1616), `GET …/chat/messages/:id` (one message with its files, for `chat files`, #1555), `GET …/chat/unanswered` (owner +
+  `pm` job; `tracker` is `console` exactly when the project takes tracker writes, else `github`; on `console` alone a
+  lone decision word answers `decision-needs-card`), `POST …/chat {body, clientKey}` (owner; stores the row, then `enqueueChatJob`; 20/min and 100/hour per
   project), `POST …/chat/wake` (owner; Retry and a `stale` status; a `stalled` job — queued over `CHAT_QUEUE_STALL_MINUTES` with a runner ready — is cancelled and replaced), `POST …/chat/replies` (the `pm` job whose row is
   `kind = 'chat'`; `body-secret` judged; the push to the account's owners in `waitUntil`, 30/account/hour, tap
   `/p/<slug>/chat`). Contract fixtures `chat.*.json` are what the plugin's `pm-chat` skill is coded against.
@@ -292,6 +292,9 @@ visual direction «Разбор» (supersedes 0002 §1 and 0012), 0006 the conso
   never refuses a tool that asks for no permission, such as `SendMessage`), and names the skill's file
   in the prompt, since the session loads no project skill. `KindLaunch.commands` is required, so a new kind decides it;
   a kind without a command list is refused at launch (`kind-not-run`, #1567).
+  Attached files (#1555): `chat files` and the read rule for the job's own `tmp/tc-files` come together, only with a
+  plugin 0.19.0+ judged as for `chat act` (`withoutChatFiles` otherwise, one `chatFiles` notice), and `keepsTextPrivate`
+  keeps the session's words out of the job's events and summary, since they may tell what a file shows.
   Chat actions (#1553 slice 2a, ADR 0011 d.8–11 and "As built", migration `chat_actions`, `ChatActionsRepo` the only
   reader and writer of `chat_actions`): the `chat` job's one write beside replies is `POST …/chat/actions {kind, target,
   binding, text?, change?, authorisedBy, clientKey, reply}` (`routes/chat-actions.ts`; kinds `item.create|item.edit|
@@ -312,6 +315,9 @@ visual direction «Разбор» (supersedes 0002 §1 and 0012), 0006 the conso
   `note` headed with the authorising message id. Message, transition, effect and audit rows are one batch; a replayed
   `clientKey` answers the stored outcome. Cards reach the console on their reply (`ChatMessageDto.action`) and, once
   `ChatStatusDto.actionsChangedAt` moves, through `GET …/chat/actions?changedSince=`. Audit rows and logs carry ids only.
+  Files (#1555 slice 6, migration 0088): when the cited message has files or the job has read any (`hasJobRead`), every kind is
+  a card, stored `from_files` for good, `confirmWith: 'tap'` alone (a word is 422 `confirm: tap`; a trigger refuses it too).
+  The card says it in one line and folds none of the PM's text.
   Console (slice 2b): `ChatStore` reads the changed cards once `actionsChangedAt` passes the last change it read (paged,
   inclusive bound; the cursor moves only with what that read returned) and patches them onto their messages, turns an open proposal `expired` at `expiresAt` by one timer, and
   taps through `tap(id, confirm|dismiss)`; `ChatActionCard` (projected under the PM reply) words every field from kind,

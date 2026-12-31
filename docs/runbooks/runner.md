@@ -640,7 +640,7 @@ project settings stays as the first line.
 
 **A chat job's tools (#1553).** A `chat` job starts with `--permission-mode dontAsk`, may run only the plugin
 commands its skill uses (`chat unanswered|thread|progress`, `chat reply --body-file -`, `chat act --body-file -`,
-`backlog show|list`) and the CLI's
+`chat files`, `backlog show|list`) and the CLI's
 built-in read-only commands inside its clone (each part of a pipe is judged on its own, so `cat <file in the clone> | chat
 reply --body-file -` runs, and a here-document runs under any quoted word unless its body has a `{` followed by a quote;
 `chat act` reads the plugin's plain `name: value` form since 0.15.0, and since 0.16.0 each here-document ends with a
@@ -725,6 +725,18 @@ repository, which can write any number into its manifest.
 For `manifest-missing`, `version-below` and `version-not-semver` the chat status carries `pluginUpdate`, and the
 thread tells the owner that updating the team's plugin brings the chat's actions back; the other reasons say nothing
 there, as they are not cured by an update.
+
+**Files the owner attached in the chat (#1555).** With plugin 0.19.0 or later, by the same check, a `chat` job may also
+run `chat files <message id> [<file id>...]`, which fetches the files of one owner message into the job's
+`tmp/tc-files/`, and Read reaches that one folder outside the clone: nothing beside it, and the job has no tool that
+writes there. The events carry a second notice: `{chatFiles: 'allowed'}`, or `{chatFiles: 'withheld', reason}` with the
+reasons above; an older plugin's turn answers as before, without the files. The folder goes with the job's.
+
+**What a chat turn leaves in the job's log (#1555).** The PM's own words may tell what a file shows and would outlive it, so
+they stay out of the job's events and of its summary: the events name the tools used and carry the notices, what the CLI
+prints on stderr and how the turn ended. An API error is there by its code and status alone (`{apiError: 'billing_error',
+status: 400}`, and `The Claude API refused the request: invalid_request_error (400).` in the summary); any other text on
+the CLI's stdout is dropped, its own warnings included. The PM's answer is in the chat.
 
 **Git config allow-list (#645, #694).** Besides planted hooks, the runner refuses a mirror or clone that has an
 `objects/info/alternates` file, or whose effective config (read with the job's `HOME` and without the host's own

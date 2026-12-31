@@ -84,7 +84,11 @@
     </div>
     }
   </dl>
-  } @if (hasPmText() && isOpen()) {
+  } @if (filesNoteKey(); as key) {
+  <p class="action__note action__note--files" data-testid="chat-action-files" [id]="id + '-files'">
+    {{ key | transloco }}
+  </p>
+  } @else if (hasPmText() && isOpen()) {
   <p class="action__note">{{ 'chat.action.pmWords' | transloco }}</p>
   } @if (effect(); as line) {
   <p class="action__note" data-testid="chat-action-effect">{{ line.key | transloco }}</p>
@@ -138,6 +142,7 @@
     variant="primary"
     type="button"
     data-testid="chat-action-yes"
+    [attr.aria-describedby]="filesNoteKey() === null ? null : id + '-files'"
     [loading]="tap() === 'confirm'"
     [off]="isBusy()"
     [attr.aria-disabled]="isBusy() ? 'true' : null"

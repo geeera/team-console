@@ -89,6 +89,7 @@ interface FieldView {
  * answer focus moves to the state line, and a state change is announced once, here (the thread's log is told off).
  * A decision card (#1553 slice 4) shows what the Worker read from the task and has words of its own for its states, so
  * declining the card never reads as rejecting the task; its word is the decision's own, never «да».
+ * A card proposed with attached files in view (#1555) says so and shows the PM's whole text; only a tap confirms it.
  */
 @Component({
   selector: 'tc-chat-action-card',
@@ -190,6 +191,13 @@ export class ChatActionCard {
   protected readonly word = computed(() => chatDecisionWordCopyOf(this.action()));
   protected readonly effect = computed(() => (this.isOpen() ? chatDecisionEffectOf(this.action()) : null));
   protected readonly hasPmText = computed(() => this.action().text !== null);
+  /** The PM had attached files before it (#1555): its words may be a file's, so the card says it and folds none. */
+  protected readonly filesNoteKey = computed(() => {
+    if (this.action().fromFiles !== true || !this.isOpen()) {
+      return null;
+    }
+    return this.hasPmText() ? 'chat.action.files.text' : 'chat.action.files.plain';
+  });
   protected readonly resumeLines = computed(() =>
     chatResumeLinesOf(this.action(), this.state(), this.livePause()),
   );
@@ -199,7 +207,8 @@ export class ChatActionCard {
       return {
         id: `${this.id}-field-${String(index)}`,
         field,
-        isLong: isLongChatActionText(text),
+        // A decision's long text is the task's own, never the PM's: it folds as before.
+        isLong: isLongChatActionText(text) && (this.isDecision() || this.action().fromFiles !== true),
         length: [...text].length,
       };
     }),

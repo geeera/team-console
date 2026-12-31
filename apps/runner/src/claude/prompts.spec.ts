@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { JOB_KINDS } from '@shared/contracts';
+import { CHAT_FILES_SINCE, manifestVersionOf, versionDecisionOf } from '../git/plugin-version';
 import { LaunchRefusal } from '../jobs/refusal';
 import {
   commandsRunByCli,
@@ -16,6 +17,7 @@ import { listedLaunchOf } from './listed-launch';
 import {
   allowsChatAct,
   CHAT_ACT_COMMAND,
+  CHAT_FILES_COMMAND,
   kindLaunchOf,
   promptOf,
   toolControlsOf,
@@ -106,6 +108,7 @@ describe('toolControlsOf', () => {
       '.claude/product-team/scripts/chat progress',
       '.claude/product-team/scripts/chat reply --body-file -',
       '.claude/product-team/scripts/chat act --body-file -',
+      '.claude/product-team/scripts/chat files …',
       '.claude/product-team/scripts/backlog show …',
       '.claude/product-team/scripts/backlog list …',
     ]);
@@ -217,9 +220,16 @@ describe('the vendored pm-chat skill against the chat allow-list (#1553)', () =>
   });
 
   it('has a use for every command the runner allows, and sends the reply and the action through quoted here-documents', () => {
-    for (const { command } of allowed) {
-      expect(named.some((used) => used.startsWith(command))).toBe(true);
-    }
+    const unused = allowed
+      .map(({ command }) => command)
+      .filter((command) => !named.some((used) => used.startsWith(command)));
+    // A vendored plugin older than `chat files` has no use for it, and the runner withholds it there (#1555).
+    const manifest = readFileSync(
+      new URL('../../../../.claude/product-team/MANIFEST.json', import.meta.url),
+      'utf8',
+    );
+    const hasChatFiles = versionDecisionOf(manifestVersionOf(manifest), CHAT_FILES_SINCE).allowed;
+    expect(unused).toEqual(hasChatFiles ? [] : [CHAT_FILES_COMMAND]);
     expect(named).toContain(`.claude/product-team/scripts/chat reply --body-file - <<'${MARKER_TEMPLATE}'`);
     expect(named).toContain(`.claude/product-team/scripts/chat act --body-file - <<'${MARKER_TEMPLATE}'`);
   });

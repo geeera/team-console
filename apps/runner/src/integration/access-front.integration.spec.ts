@@ -160,7 +160,8 @@ describe('integration: the PM’s chat behind a perimeter', () => {
     // 1. The perimeter lets the runner path through: the PM reads and answers, and nothing asked for a sign-in.
     const answeredId = await write('When does it ship?', 'owner-0001');
     expect(await cli(['run-once'])).toBe(EXIT_OK);
-    expect(await jobOf(answeredId)).toMatchObject({ state: 'finished', result: { summary: 'Replied.' } });
+    // The reply is in the chat below, never in the job's summary (#1555).
+    expect(await jobOf(answeredId)).toMatchObject({ state: 'finished', result: { summary: '' } });
     expect((await chat()).messages[0]).toMatchObject({
       authorKind: 'pm',
       jobId: answeredId,

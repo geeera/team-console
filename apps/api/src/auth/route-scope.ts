@@ -222,6 +222,7 @@ export const ROUTE_SCOPES = {
   // #17: the PM chat of the project.
   [`GET ${P}/chat`]: PROJECT,
   [`GET ${P}/chat/status`]: PROJECT,
+  [`GET ${P}/chat/messages/:id`]: PROJECT,
   [`GET ${P}/chat/unanswered`]: PROJECT,
   [`POST ${P}/chat`]: PROJECT,
   [`POST ${P}/chat/wake`]: PROJECT,

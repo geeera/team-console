@@ -638,6 +638,8 @@ describe('isChatActionDto', () => {
     expect(isChatActionDto(dto)).toBe(true);
     expect(isChatActionDto({ ...dto, state: 'running' })).toBe(false);
     expect(isChatActionDto({ ...dto, confirmWith: 'voice' })).toBe(false);
+    expect(isChatActionDto({ ...dto, fromFiles: true })).toBe(true);
+    expect(isChatActionDto({ ...dto, fromFiles: false })).toBe(false);
   });
 
   it('lets a newer Worker’s card through, and says the console does not understand it (#1590)', () => {

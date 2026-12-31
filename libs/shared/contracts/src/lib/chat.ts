@@ -117,6 +117,11 @@ export interface ChatUnansweredDto {
 export const CHAT_TRACKERS = ['github', 'console'] as const;
 export type ChatTrackerDto = (typeof CHAT_TRACKERS)[number];
 
+/** `GET …/chat/messages/:id`: one message as the thread shows it, for the `chat` job that opens its files (#1555). */
+export interface ChatMessageReadDto {
+  readonly message: ChatMessageDto;
+}
+
 export function isChatMessageDto(value: unknown): value is ChatMessageDto {
   return (
     isRecord(value) &&
@@ -369,7 +374,8 @@ export function isChatStatusDto(value: unknown): value is ChatStatusDto {
     (value['pluginUpdate'] === undefined || typeof value['pluginUpdate'] === 'boolean') &&
     (value['accountStopped'] === undefined || typeof value['accountStopped'] === 'boolean') &&
     (value['latestNoticeId'] === undefined || isNullable(value['latestNoticeId'], isUlid)) &&
-    (value['latestNoticeChangedAt'] === undefined || isNullable(value['latestNoticeChangedAt'], isTimestamp)) &&
+    (value['latestNoticeChangedAt'] === undefined ||
+      isNullable(value['latestNoticeChangedAt'], isTimestamp)) &&
     (value['chatNotices'] === undefined || isChatNoticeMode(value['chatNotices']))
   );
 }

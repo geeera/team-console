@@ -20,6 +20,7 @@ import chatDecisionConsoleOnly from '../../../fixtures/tracker/chat.decision-con
 import chatDecisionProposed from '../../../fixtures/tracker/chat.decision-proposed.json';
 import chatDecisionReasonMissing from '../../../fixtures/tracker/chat.decision-reason-missing.json';
 import chatDecisionRejectProposed from '../../../fixtures/tracker/chat.decision-reject-proposed.json';
+import chatMessageFiles from '../../../fixtures/tracker/chat.message-files.json';
 import chatRunProposed from '../../../fixtures/tracker/chat.run-proposed.json';
 import chatRunStartOff from '../../../fixtures/tracker/chat.run-start-off.json';
 import chatNotices from '../../../fixtures/tracker/chat.notices.json';
@@ -194,7 +195,7 @@ type Setup = (project: SeededProject) => Promise<{
   readonly otherJobId?: string;
   /** #1172: the design revision a path's `{revision}` names. */
   readonly revision?: string;
-  /** #1553: the owner message a body's `{message}` names. */
+  /** #1553: the owner message a path's or a body's `{message}` names. */
   readonly messageId?: string;
   /** #1555: the file a path's or a body's `{attachment}` names. */
   readonly attachment?: string;
@@ -739,6 +740,7 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
   'chat.notices': [chatNotices, seedChatNotice],
   // #1555: a message of files alone, as the PM's skill reads it.
   'chat.unanswered-files': [chatUnansweredFiles, seedChatFile],
+  'chat.message-files': [chatMessageFiles, seedChatFile],
   'chat.reply-created': [chatReplyCreated, seedChatTurn],
   'chat.reply-role': [chatReplyRole, seedChatTurn],
   // #1553: a chat action (receipt, proposal, refusal), the cards' read, and a chat job refused a write of its role.
@@ -991,6 +993,7 @@ describe('the tracker contract fixtures (#445, #611)', () => {
       'GET /api/v1/projects/:slug/attachments/:id',
       'GET /api/v1/projects/:slug/chat',
       'GET /api/v1/projects/:slug/chat/actions',
+      'GET /api/v1/projects/:slug/chat/messages/:id',
       'GET /api/v1/projects/:slug/chat/unanswered',
       'GET /api/v1/projects/:slug/decisions',
       'GET /api/v1/projects/:slug/designs/:issue/revisions/:id',
@@ -1046,6 +1049,7 @@ describe('the tracker contract fixtures (#445, #611)', () => {
       .replace('{job}', seeded.pathJobId ?? seeded.jobId ?? '')
       .replace('{other}', seeded.otherJobId ?? '')
       .replace('{revision}', seeded.revision ?? '')
+      .replace('{message}', seeded.messageId ?? '')
       .replace('{attachment}', seeded.attachment ?? '');
     const body =
       fixture.request.body === undefined
