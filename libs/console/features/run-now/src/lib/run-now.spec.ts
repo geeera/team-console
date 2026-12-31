@@ -5,7 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { queuedJobFixture, RUN_NOW_KINDS } from '@console/entities/job';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import { pickSelectOption, selectOptionsOf } from '@console/shared/ui/testing';
-import { problemTypeOf, type JobDto } from '@shared/contracts';
+import { problemTypeOf, type JobDto, type JobKind } from '@shared/contracts';
 import { RunNow, type RunNowWait } from './run-now';
 
 const JOBS = '/api/v1/projects/team-console/jobs';
@@ -16,6 +16,7 @@ const JOBS = '/api/v1/projects/team-console/jobs';
     [slug]="slug()"
     [waiting]="waiting()"
     [offReason]="off()"
+    [refusedKinds]="refusedKinds()"
     (refusedByStop)="refused = refused + 1"
     (enqueued)="queued.push($event)"
   />`,
@@ -24,6 +25,7 @@ class Host {
   readonly slug = signal('team-console');
   readonly waiting = signal<RunNowWait | null>(null);
   readonly off = signal<string | null>(null);
+  readonly refusedKinds = signal<readonly JobKind[]>([]);
   readonly queued: JobDto[] = [];
   refused = 0;
 }
@@ -94,6 +96,7 @@ describe('RunNow', () => {
       'not-cut-over',
       'Задачу этого вида отсюда не запустить, пока проект ведёт задачи в GitHub Issues',
     ],
+    [409, 'kind-not-run', 'kind-not-run', 'Установленный раннер пока не выполняет задачи этого вида'],
     [422, 'job-invalid', 'invalid', 'Консоль не приняла запрос'],
     [429, 'rate-limited', 'rate-limited', 'Слишком много запросов'],
     [500, 'internal', 'error', 'Что-то пошло не так'],
@@ -113,6 +116,23 @@ describe('RunNow', () => {
     expect(root.querySelector('[data-testid="run-now-queued"]')).toBeNull();
     expect(fixture.componentInstance.queued).toEqual([]);
     expect(submit.disabled).toBe(false);
+  });
+
+  it('holds back only the kind the connected runner does not run, with what to do (#1734)', async () => {
+    const { fixture, root, select, submit, http } = setup();
+    fixture.componentInstance.refusedKinds.set(['slot-qa']);
+    await pickSelectOption(select, 'slot-qa');
+    fixture.detectChanges();
+    submit.click();
+    http.expectNone(JOBS);
+    expect(submit.getAttribute('aria-disabled')).toBe('true');
+    expect(root.textContent).toContain('Установленный раннер пока не выполняет задачи этого вида');
+
+    await pickSelectOption(select, 'slot-dev');
+    fixture.detectChanges();
+    expect(root.textContent).not.toContain('Установленный раннер пока не выполняет');
+    submit.click();
+    expect(http.expectOne(JOBS).request.body).toEqual({ kind: 'slot-dev' });
   });
 
   // #775: review and chat start elsewhere; the hint describes the picker.

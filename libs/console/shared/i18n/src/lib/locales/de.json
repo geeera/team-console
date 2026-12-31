@@ -3684,7 +3684,8 @@
       "timeout": "Die Konsole hat nicht rechtzeitig geantwortet. Aktualisieren Sie die Liste: Der Job wurde möglicherweise eingereiht.",
       "sessionExpired": "Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.",
       "error": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
-      "kindNotAllowed": "Ein Job dieser Art lässt sich hier nicht starten, solange das Projekt seine Aufgaben in GitHub Issues führt. Es wurde nichts gestartet."
+      "kindNotAllowed": "Ein Job dieser Art lässt sich hier nicht starten, solange das Projekt seine Aufgaben in GitHub Issues führt. Es wurde nichts gestartet.",
+      "kindNotRun": "Der installierte Runner führt Jobs dieser Art noch nicht aus. Aktualisieren Sie ihn, sobald eine Version erscheint, die das kann, oder verbinden Sie einen anderen Runner."
     },
     "availability": {
       "runners": "Runner",
@@ -3773,10 +3774,12 @@
       "stepLost": "Schritt {{step}} ging zweimal verloren – prüfen Sie den Runner und fahren Sie fort",
       "stepCancelled": "Sie haben Schritt {{step}} abgebrochen – fortfahren?",
       "itemNotWorkable": "Schritt {{step}}: Die Aufgabe kann nicht bearbeitet werden – prüfen Sie sie und fahren Sie fort",
-      "continue": "Fortfahren"
+      "continue": "Fortfahren",
+      "kindNotRun": "Schritt {{step}} hat nicht begonnen: Der installierte Runner kann das Team noch nicht ausführen. Sobald Sie ihn aktualisieren oder einen anderen verbinden, geht der Lauf von selbst weiter"
     },
     "reason": {
-      "noRunner": "Das Team kann noch nicht gestartet werden: Kein Runner bedient dieses Projekt."
+      "noRunner": "Das Team kann noch nicht gestartet werden: Kein Runner bedient dieses Projekt.",
+      "kindNotRun": "Der installierte Runner kann das Team noch nicht ausführen. Aktualisieren Sie ihn, sobald eine Version erscheint, die das kann, oder verbinden Sie einen anderen Runner. Der Chat ist davon nicht betroffen."
     },
     "outcome": {
       "started": "Team gestartet: Der erste Schritt ist in der Warteschlange.",
@@ -4943,7 +4946,8 @@
       "late": "die Startzeit lag mehr als 30 Minuten zurück",
       "access-source-hosted": "das Abo lässt sich auf diesem Runner nicht nutzen",
       "account-stopped": "die gesamte Arbeit war gestoppt",
-      "error": "der Start ist fehlgeschlagen"
+      "error": "der Start ist fehlgeschlagen",
+      "kind-not-run": "der installierte Runner kann das Team noch nicht ausführen"
     },
     "day": {
       "mon": "Mo",
@@ -4972,7 +4976,8 @@
       "sat": "Samstag",
       "sun": "Sonntag"
     },
-    "stopped": "Solange die Arbeit angehalten ist, werden geplante Läufe übersprungen."
+    "stopped": "Solange die Arbeit angehalten ist, werden geplante Läufe übersprungen.",
+    "startRefused": "Der installierte Runner kann das Team noch nicht ausführen, deshalb werden geplante Läufe übersprungen. Aktualisieren Sie ihn, sobald eine Version erscheint, die das kann, oder verbinden Sie einen anderen Runner."
   },
   "teamGraph": {
     "title": "Team",

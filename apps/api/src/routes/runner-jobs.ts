@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import {
   JOB_LEASE_SECONDS,
+  KIND_NOT_RUN,
   RUNNER_CHECK_DEADLINE_SECONDS,
   RUNNER_FRESH_POLL_SECONDS,
   RUNNER_FRESH_WINDOW_SECONDS,
@@ -35,6 +36,7 @@ import {
   ProjectsRepo,
   RunnerChecksRepo,
   RunnerLimitsRepo,
+  RunnerRefusedKindsRepo,
   RunnersRepo,
   TeamStateRepo,
   claimTeamConfigOf,
@@ -597,38 +599,47 @@ export function createRunnerJobRoutes(
         await noteStoppedEnd(c, runner, new Date());
         return lostWriteRefusal(c, runner, job.id, now);
       }
+      // #1734: before the wake below, so the refused step is not followed by another that would be refused alike.
+      const isKindRefused = setupRefusal === KIND_NOT_RUN && !hasRun;
+      if (isKindRefused) {
+        await new RunnerRefusedKindsRepo(c.env.DB).record(runner.runnerId, job.kind, now);
+      }
       // A usage or rate limit (#571) is the runner's quota, not the project's fault: the streak leaves it out, but only
       // while this runner holds a pause (#596) — `metrics.reason` alone is the runner's say-so. A setup refusal (#1612)
       // has the same budget and no pause, and only while nothing ran.
       const streakReason = setupRefusal !== undefined && hasRun ? undefined : reason;
-      const streak = await new TeamStateRepo(c.env.DB).recordOutcome(
-        job.projectSlug,
-        input.value.result,
-        now,
-        {
-          accountId: job.accountId,
-          at: now,
-          actorKind: 'system',
-          actor: 'failure-streak',
-          kind: 'team.paused',
-          target: job.projectSlug,
-          details: { reason: 'failure-streak', jobId: job.id },
-          ipCountry: null,
-        },
-        {
-          reason: streakReason,
-          runnerId: runner.runnerId,
-          accountId: runner.accountId,
-          audit: auditOf(
-            runner,
-            job,
+      // A kind the release does not run (#1734) has no budget: it is no outcome of the project's work at all, it is held
+      // back from this runner from now on, and a runner restarted often must not spend its way back to the pause.
+      const streak = isKindRefused
+        ? { paused: false, excluded: true }
+        : await new TeamStateRepo(c.env.DB).recordOutcome(
+            job.projectSlug,
+            input.value.result,
             now,
-            'job.streak-excluded',
-            { reason: streakReason, slug: job.projectSlug },
-            country,
-          ),
-        },
-      );
+            {
+              accountId: job.accountId,
+              at: now,
+              actorKind: 'system',
+              actor: 'failure-streak',
+              kind: 'team.paused',
+              target: job.projectSlug,
+              details: { reason: 'failure-streak', jobId: job.id },
+              ipCountry: null,
+            },
+            {
+              reason: streakReason,
+              runnerId: runner.runnerId,
+              accountId: runner.accountId,
+              audit: auditOf(
+                runner,
+                job,
+                now,
+                'job.streak-excluded',
+                { reason: streakReason, slug: job.projectSlug },
+                country,
+              ),
+            },
+          );
       if (streak.paused) {
         logger.warn('team paused on the failure streak', { slug: job.projectSlug });
       }

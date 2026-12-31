@@ -33,6 +33,7 @@ export const SCHEDULE_OUTCOMES = [
   'late',
   'access-source-hosted',
   'account-stopped',
+  'kind-not-run',
   'error',
 ] as const;
 export type ScheduleOutcome = (typeof SCHEDULE_OUTCOMES)[number];
@@ -73,6 +74,8 @@ export interface ScheduleDto {
   /** The next slot while enabled, UTC; `null` when off or without entries. */
   readonly nextFireAt: string | null;
   readonly last: ScheduleLastFireDto | null;
+  /** Present only while no connected runner runs a team's steps (#1734): a slot that comes due is skipped. */
+  readonly startRefused?: true;
   /** The caller is an owner of the project's account (the Worker decides; never the client). */
   readonly canManage: boolean;
 }
@@ -188,6 +191,7 @@ export function isScheduleDto(value: unknown): value is ScheduleDto {
     isNullableTime(value['acceptedRiskAt']) &&
     isNullableTime(value['nextFireAt']) &&
     (value['last'] === null || isLastFire(value['last'])) &&
+    (value['startRefused'] === undefined || value['startRefused'] === true) &&
     typeof value['canManage'] === 'boolean'
   );
 }

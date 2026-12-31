@@ -19,7 +19,7 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { Button, Field, Icon, Select } from '@console/shared/ui';
-import type { JobDto } from '@shared/contracts';
+import type { JobDto, JobKind } from '@shared/contracts';
 
 let nextRunNowId = 0;
 
@@ -71,15 +71,15 @@ const QUEUED_KEY: Readonly<Record<RunNowWait, string>> = {
           data-testid="run-now-submit"
           [loading]="submitting()"
           [disabled]="submitting()"
-          [off]="offReason() !== null"
-          [attr.aria-disabled]="offReason() === null ? null : 'true'"
-          [attr.aria-describedby]="offReason() === null ? null : reasonId"
+          [off]="blockedReason() !== null"
+          [attr.aria-disabled]="blockedReason() === null ? null : 'true'"
+          [attr.aria-describedby]="blockedReason() === null ? null : reasonId"
         >
           <tc-icon name="play" size="sm" />
           {{ 'jobs.runNow.submit' | transloco }}
         </button>
       </div>
-      @if (offReason(); as reason) {
+      @if (blockedReason(); as reason) {
         <p class="run-now__reason" data-testid="run-now-reason" [id]="reasonId">
           <tc-icon name="lock" size="sm" />
           <span>{{ reason | transloco }}</span>
@@ -155,6 +155,8 @@ export class RunNow {
   readonly waiting = input<RunNowWait | null>(null);
   /** The i18n key of why nothing may start now (#1559); the button then stays focusable and says it. */
   readonly offReason = input<string | null>(null);
+  /** The jobs list's `refusedKinds` (#1734): the button is off while such a kind is picked, the others stay open. */
+  readonly refusedKinds = input<readonly JobKind[]>([]);
   /** The job the Worker queued. */
   readonly enqueued = output<JobDto>();
   /** Refused because the account's work is stopped, which the caller did not know. */
@@ -175,10 +177,13 @@ export class RunNow {
     }));
   });
   protected readonly selected = signal<RunNowKind>(RUN_NOW_KINDS[0]);
+  protected readonly blockedReason = computed(
+    () => this.offReason() ?? (this.refusedKinds().includes(this.selected()) ? 'jobs.err.kindNotRun' : null),
+  );
   protected readonly submitting = signal(false);
   /** Cleared when the reason changes: the reason then says the same, and after a resume it is no longer true. */
   protected readonly failure = linkedSignal<string | null, JobFailure | null>({
-    source: this.offReason,
+    source: this.blockedReason,
     computation: () => null,
   });
   protected readonly queuedKind = signal<RunNowKind | null>(null);
@@ -201,7 +206,7 @@ export class RunNow {
 
   protected async run(event: Event): Promise<void> {
     event.preventDefault();
-    if (this.submitting() || this.offReason() !== null) {
+    if (this.submitting() || this.blockedReason() !== null) {
       return;
     }
     const kind = this.selected();

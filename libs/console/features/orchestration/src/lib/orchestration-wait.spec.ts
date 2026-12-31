@@ -71,6 +71,10 @@ describe('OrchestrationWait (#1035)', () => {
     ['step-lost', 'Шаг 3 потерян дважды — проверьте раннер и продолжите'],
     ['step-cancelled', 'Вы отменили шаг 3 — продолжить?'],
     ['item-not-workable', 'Шаг 3: задачу нельзя взять в работу — проверьте её и продолжите'],
+    [
+      'kind-not-run',
+      'Шаг 3 не начался: установленный раннер пока не умеет вести команду. Когда вы обновите его или подключите другой, прогон продолжится сам',
+    ],
   ])('words the %s wait in the owner’s approved copy, under the project name', async (reason, copy) => {
     const { fixture, root, text } = await setup();
     fixture.componentInstance.wait.set({
