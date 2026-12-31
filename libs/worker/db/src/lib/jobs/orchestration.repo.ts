@@ -19,6 +19,7 @@ import {
   auditedWriteAll,
   type NewAuditEvent,
 } from '../accounts/audit.repo';
+import { ChatNoticesRepo } from '../chat/chat-notices.repo';
 import { accountNotStoppedSql } from '../team-config/claim-admission';
 import {
   JOB_COLUMNS,
@@ -442,6 +443,11 @@ export class OrchestrationRepo {
   ): Promise<boolean> {
     const [cleared] = await this.db.batch([
       ...this.endStatements(projectSlug, runId, now, reason, audit, causeAudit),
+      // #1553 slice 5a: after the whole `changes()` chain, judged on the columns it wrote (S1). `stopped` is the end
+      // of the owner's own graceful stop, which the owner needs no line about (S13); the hard stop never comes here.
+      ...(reason === 'stopped'
+        ? []
+        : [new ChatNoticesRepo(this.db).runEndedStatement({ slug: projectSlug, runId, reason, at: now })]),
     ]);
     return (cleared?.meta.changes ?? 0) === 1;
   }

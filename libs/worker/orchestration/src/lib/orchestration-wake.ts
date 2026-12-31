@@ -9,6 +9,7 @@ import {
 } from '@shared/contracts';
 import { errorFieldsOf, newUlid, type Logger } from '@worker/core';
 import {
+  ChatNoticesRepo,
   OrchestrationRepo,
   ProjectsRepo,
   RunnerRefusedKindsRepo,
@@ -20,6 +21,7 @@ import {
   type NewJob,
   type OrchestrationRunRecord,
   type ProjectRow,
+  type RunWaitingNotice,
 } from '@worker/db';
 
 /**
@@ -238,6 +240,11 @@ export interface WakeResult {
   readonly reason: OrchestrationWaitReason | null;
   /** The step this wake enqueued; `null` when it enqueued none (another wake won the dedupe key, or no step was due). */
   readonly stepId: string | null;
+  /**
+   * The wait this wake found, by its run and newest step (#1553 slice 5a): set exactly when `decision` is
+   * `wait-owner`, for the chat's `run.waiting` notice. Nothing is written for it here.
+   */
+  readonly waiting?: { readonly runId: string; readonly step: number };
 }
 
 /**
@@ -396,7 +403,12 @@ export async function wakeOrchestration(
   const { live, lastStep, project, verdict: judged } = await judgeRun(db, slug, run, cause, now);
   const { decision, reason } = judged;
   if (decision !== 'enqueue-step' && decision !== 'end-run' && decision !== 'cap') {
-    return { decision, reason, stepId: null };
+    return {
+      decision,
+      reason,
+      stepId: null,
+      ...(decision === 'wait-owner' ? { waiting: { runId, step: run.steps } } : {}),
+    };
   }
   if (project === null) {
     // An archived project's run takes no step; Stop still clears it.
@@ -462,12 +474,12 @@ export async function wakeAfter(
   now: Date,
   options: WakeOptions = {},
 ): Promise<WakeResult | null> {
+  let result: WakeResult;
   try {
-    const result = await wakeOrchestration(db, slug, cause, now, options);
+    result = await wakeOrchestration(db, slug, cause, now, options);
     if (result.stepId !== null) {
       logger.info('orchestration step enqueued', { slug, jobId: result.stepId, cause });
     }
-    return result;
   } catch (error: unknown) {
     logger.error('orchestration wake failed', {
       slug,
@@ -475,5 +487,32 @@ export async function wakeAfter(
       error: errorFieldsOf(error),
     });
     return null;
+  }
+  if (result.waiting !== undefined && result.reason !== null) {
+    await noteRunWaiting(db, logger, {
+      slug,
+      runId: result.waiting.runId,
+      step: result.waiting.step,
+      reason: result.reason,
+      at: now.toISOString(),
+    });
+  }
+  return result;
+}
+
+/**
+ * The chat's `run.waiting` notice (#1553 slice 5a), a statement of its own after the wake (S3): the wake has decided
+ * and nothing it wrote may depend on this line, so a failure is logged by the error's name and goes no further. A
+ * repeated wake of the same wait writes nothing: the notice is keyed by the run's step.
+ */
+async function noteRunWaiting(db: D1Database, logger: Logger, notice: RunWaitingNotice): Promise<void> {
+  try {
+    await new ChatNoticesRepo(db).recordRunWaiting(notice);
+  } catch (error: unknown) {
+    logger.error('chat notice not written', {
+      slug: notice.slug,
+      kind: 'run.waiting',
+      errorName: error instanceof Error ? error.name : 'non-error',
+    });
   }
 }
