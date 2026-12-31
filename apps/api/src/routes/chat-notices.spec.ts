@@ -9,11 +9,13 @@ import {
   type ChatSendDto,
   type ChatStatusDto,
 } from '@shared/contracts';
-import type { Logger } from '@worker/core';
+import { newUlid, type Logger } from '@worker/core';
 import { ChatNoticesRepo } from '@worker/db';
 import { wakeAfter } from '@worker/orchestration';
 import { createBody, seedChatTurn, sendAction } from '../testing/chat-action-kit';
 import { claim, finish, finishedStep, runningStep } from '../testing/orchestration-kit';
+import { fetchApi } from '../testing/access-kit';
+import { measured } from '../testing/metered-db';
 import { cancelJobsInFlight } from '../testing/runner-kit';
 import { seedMembership, seedSessionUser, sendAsSession } from '../testing/session-kit';
 import { jobActor, newKey, seedAsk, seedItem, seedTrackerProject, send, slugOf } from '../testing/tracker-kit';
@@ -185,6 +187,63 @@ describe('GET …/chat and …/chat/status', () => {
     expect(older.notices?.map((notice) => notice.kind)).toEqual(['question.opened']);
     const tail = await pageOf(project.slug, `?after=${older.messages[0]?.id ?? ''}`);
     expect(tail.notices?.map((notice) => notice.kind)).toEqual(['question.opened']);
+  });
+});
+
+describe('the reads’ cost', () => {
+  /** `count` question notices of last year, each its own group, written as the writer would leave them. */
+  async function seedOldNotices(slug: string, count: number): Promise<void> {
+    const at = Date.parse('2025-07-01T00:00:00.000Z');
+    const statements: D1PreparedStatement[] = [];
+    for (let index = 0; index < count; index += 1) {
+      const created = new Date(at + index * 60_000).toISOString();
+      statements.push(
+        env.DB.prepare(
+          `INSERT INTO chat_notices (id, account_id, project_slug, kind, group_key, payload, created_at, updated_at)
+           VALUES (?1, ?2, ?3, 'question.opened', ?4, ?5, ?6, ?6)`,
+        ).bind(
+          newUlid(at + index * 60_000),
+          OWNER_ACCOUNT_ID,
+          slug,
+          `question:${String(index + 1)}`,
+          JSON.stringify({ events: [{ at: created, item: 1, ask: index + 1, category: 'scope' }], count: 1 }),
+          created,
+        ),
+      );
+    }
+    await env.DB.batch(statements);
+  }
+
+  async function readCost(slug: string): Promise<{ page: number; tail: number; status: number }> {
+    const get = (path: string) =>
+      measured(async (bindings) => {
+        expect((await fetchApi(path, bindings)).status).toBe(200);
+      });
+    const page = await get(`${P}/${slug}/chat?limit=2`);
+    const oldest = (await pageOf(slug, '?limit=2')).messages[0]?.id ?? '';
+    const tail = await get(`${P}/${slug}/chat?after=${oldest}`);
+    // The status route reads the runners and jobs of the whole account too; the notices' part is the repo's read.
+    const status = await measured(async (bindings) => {
+      expect(await new ChatNoticesRepo(bindings.DB).statusOf(slug)).not.toBeNull();
+    });
+    return { page: page.read, tail: tail.read, status: status.read };
+  }
+
+  it('read as many rows with hundreds of old notices as with one, and write none', async () => {
+    const quiet = await seedTrackerProject();
+    const busy = await seedTrackerProject();
+    await seedOldNotices(quiet.slug, 1);
+    await seedOldNotices(busy.slug, 300);
+    for (const project of [quiet, busy]) {
+      for (const body of ['a', 'b', 'c']) {
+        expect((await send('POST', `${P}/${project.slug}/chat`, { body, clientKey: newKey() })).status).toBe(201);
+      }
+    }
+    expect(await readCost(busy.slug)).toEqual(await readCost(quiet.slug));
+    const written = await measured(async (bindings) => {
+      expect((await fetchApi(`${P}/${busy.slug}/chat`, bindings)).status).toBe(200);
+    });
+    expect(written.rows).toBe(0);
   });
 });
 

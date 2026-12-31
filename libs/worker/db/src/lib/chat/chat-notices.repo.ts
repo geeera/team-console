@@ -119,6 +119,11 @@ interface NoticeRow {
 }
 
 const NOTICE_COLUMNS = 'id, kind, payload, created_at, updated_at';
+/**
+ * Above every ULID: an open bound is this constant rather than `?n IS NULL OR …`, which the planner cannot turn into a
+ * range of `chat_notices_thread`, so a page would read every older notice of the project.
+ */
+const ID_CEILING = '~';
 
 function dtoOf(row: NoticeRow): UnknownChatNoticeDto | null {
   // 0089 CHECKs a JSON object, so a parse never fails on a stored row.
@@ -291,13 +296,13 @@ export class ChatNoticesRepo {
         ? this.db
             .prepare(
               `SELECT ${NOTICE_COLUMNS} FROM chat_notices
-               WHERE project_slug = ?1 AND id > ?2 AND (?3 IS NULL OR id <= ?3) ORDER BY id ASC LIMIT ?4`,
+               WHERE project_slug = ?1 AND id > ?2 AND id <= COALESCE(?3, '${ID_CEILING}') ORDER BY id ASC LIMIT ?4`,
             )
             .bind(slug, window.after, window.through ?? null, CHAT_NOTICES_PER_PAGE)
         : this.db
             .prepare(
               `SELECT ${NOTICE_COLUMNS} FROM chat_notices
-               WHERE project_slug = ?1 AND (?2 IS NULL OR id < ?2) AND (?3 IS NULL OR id >= ?3)
+               WHERE project_slug = ?1 AND id < COALESCE(?2, '${ID_CEILING}') AND id >= COALESCE(?3, '')
                ORDER BY id DESC LIMIT ?4`,
             )
             .bind(slug, window.before ?? null, window.from ?? null, CHAT_NOTICES_PER_PAGE);

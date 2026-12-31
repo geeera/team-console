@@ -18,73 +18,13 @@ import {
   setUsage,
   uploadFile,
 } from '../testing/attachment-kit';
+import { measured } from '../testing/metered-db';
 import { cancelJob, cancelJobsInFlight, sendAsJob } from '../testing/runner-kit';
 
 // #1555 (ADR 0016 "Limits", threat model F20): the daily budgets are sized by D1's 100,000 rows written a day, on the
 // estimate of about 5 written rows per counted write over a small file's upload (its row and indexes, the counter,
 // the link) and at most 2 per read. This measures D1's own `rows_written` per route and fails above the estimate, so
 // the caps are cut rather than this test loosened.
-
-/** A D1 binding that adds up `meta.rows_written` and `meta.rows_read` of every statement the request runs. */
-function meteredDb(real: D1Database): { db: D1Database; taken: () => number; read: () => number } {
-  let rows = 0;
-  let read = 0;
-  const count = (meta: D1Meta | undefined): void => {
-    rows += meta?.rows_written ?? 0;
-    read += meta?.rows_read ?? 0;
-  };
-  const wrap = (statement: D1PreparedStatement): D1PreparedStatement => {
-    const wrapped = {
-      real: statement,
-      bind: (...values: unknown[]) => wrap(statement.bind(...values)),
-      run: async () => {
-        const result = await statement.run();
-        count(result.meta);
-        return result;
-      },
-      all: async () => {
-        const result = await statement.all();
-        count(result.meta);
-        return result;
-      },
-      // `first()` carries no meta: read through `all()` so a RETURNING write is counted too.
-      first: async (column?: string) => {
-        const result = await statement.all<Record<string, unknown>>();
-        count(result.meta);
-        const row = result.results[0] ?? null;
-        return column === undefined ? row : (row?.[column] ?? null);
-      },
-      raw: (options?: { columnNames?: boolean }) => statement.raw(options as { columnNames: true }),
-    };
-    return wrapped as unknown as D1PreparedStatement;
-  };
-  const db = {
-    prepare: (sql: string) => wrap(real.prepare(sql)),
-    batch: async (statements: D1PreparedStatement[]) => {
-      const results = await real.batch(
-        statements.map((statement) => (statement as unknown as { real: D1PreparedStatement }).real),
-      );
-      for (const result of results) {
-        count(result.meta);
-      }
-      return results;
-    },
-    exec: (sql: string) => real.exec(sql),
-    withSession: () => {
-      throw new Error('the metered binding has no sessions');
-    },
-    dump: () => real.dump(),
-  };
-  return { db: db as unknown as D1Database, taken: () => rows, read: () => read };
-}
-
-async function measured<T>(
-  step: (bindings: ApiEnv) => Promise<T>,
-): Promise<{ value: T; rows: number; read: number }> {
-  const meter = meteredDb((env as ApiEnv).DB);
-  const value = await step({ ...(env as ApiEnv), DB: meter.db });
-  return { value, rows: meter.taken(), read: meter.read() };
-}
 
 beforeEach(async () => {
   await resetFileCounters();
