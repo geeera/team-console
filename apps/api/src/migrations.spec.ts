@@ -39,6 +39,8 @@ describe('migrations on a fresh D1', () => {
       'chat_action_kinds',
       'chat_actions',
       'chat_messages',
+      'chat_notice_kinds',
+      'chat_notices',
       'comments',
       'd1_migrations',
       'decision_log',
@@ -191,6 +193,7 @@ describe('migrations on a fresh D1', () => {
       '0085_gate_merge_evidence.sql',
       '0086_runner_refused_kinds.sql',
       '0087_verdicts_by_commit.sql',
+      '0089_chat_notices.sql',
     ]);
   });
 
@@ -228,6 +231,25 @@ describe('migrations on a fresh D1', () => {
       'sprints.sprints_title_key_kept',
       'sprints.sprints_title_key_required',
     ]);
+  });
+
+  // #1553 slice 5a: what each guard refuses, and that a notice's writer never meets one, is
+  // `libs/worker/db/src/lib/chat/chat-notices.repo.spec.ts`.
+  it('guards the chat notices: the project’s account, identity kept, never replaced, gone with the account (0089)', async () => {
+    const { results } = await env.DB.prepare(
+      `SELECT tbl_name || '.' || name AS guard FROM sqlite_master
+       WHERE type = 'trigger' AND (tbl_name = 'chat_notices' OR name = 'accounts_delete_chat_notices') ORDER BY 1`,
+    ).all<{ guard: string }>();
+    expect(results.map((row) => row.guard)).toEqual([
+      'accounts.accounts_delete_chat_notices',
+      'chat_notices.chat_notices_account_of_project',
+      'chat_notices.chat_notices_append_only_update',
+      'chat_notices.chat_notices_never_replaced',
+    ]);
+    const { results: kinds } = await env.DB.prepare('SELECT kind FROM chat_notice_kinds ORDER BY kind').all<{
+      kind: string;
+    }>();
+    expect(kinds.map((row) => row.kind)).toEqual(['question.opened', 'run.ended', 'run.waiting', 'team.paused']);
   });
 
   // #1327: the decision log is append-only and never trimmed; what each guard refuses is
@@ -1234,6 +1256,7 @@ describe('migrations on a fresh D1', () => {
       'actions_workflow_sha256',
       'actions_workflow_checked_at',
       'gate_source',
+      'chat_notices',
     ]);
     expect(results.filter((column) => column.notnull === 1).map((column) => column.name)).toEqual([
       'repo',
@@ -1248,6 +1271,7 @@ describe('migrations on a fresh D1', () => {
       'dispatch',
       'access_source',
       'gate_source',
+      'chat_notices',
     ]);
   });
 

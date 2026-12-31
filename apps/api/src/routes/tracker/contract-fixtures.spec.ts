@@ -22,6 +22,7 @@ import chatDecisionReasonMissing from '../../../fixtures/tracker/chat.decision-r
 import chatDecisionRejectProposed from '../../../fixtures/tracker/chat.decision-reject-proposed.json';
 import chatRunProposed from '../../../fixtures/tracker/chat.run-proposed.json';
 import chatRunStartOff from '../../../fixtures/tracker/chat.run-start-off.json';
+import chatNotices from '../../../fixtures/tracker/chat.notices.json';
 import chatUnanswered from '../../../fixtures/tracker/chat.unanswered.json';
 import chatUnansweredFiles from '../../../fixtures/tracker/chat.unanswered-files.json';
 import childrenCreated from '../../../fixtures/tracker/children.created.json';
@@ -271,6 +272,22 @@ const seedChatTurnSaying =
     };
   };
 const seedChatTurn: Setup = seedChatTurnSaying('What is left in the sprint?');
+
+/** #1553 slice 5a: a chat turn, then a question the PM asks outside a run, which the thread carries as a notice. */
+const seedChatNotice: Setup = async (project) => {
+  const seeded = await seedChatTurn(project);
+  const { key } = await seedItem(project, { title: 'Storage for the exports', kind: 'question' });
+  const asked = await send(
+    'POST',
+    `/api/v1/projects/${project.slug}/items/${key}/asks`,
+    { category: 'scope', ask: 'Which storage?', commands: ['approve', 'reject'] },
+    { job: { role: 'pm', items: [] } },
+  );
+  if (asked.status !== 201) {
+    throw new Error(`asking answered ${String(asked.status)}`);
+  }
+  return seeded;
+};
 
 /** #1553: a chat turn whose owner message asks for an item, so the PM's `item.create` runs as a receipt. */
 const seedChatAsk: Setup = seedChatTurnSaying('Create a task: export the board to CSV');
@@ -711,6 +728,7 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
     },
   ],
   'chat.unanswered': [chatUnanswered, seedChatTurn],
+  'chat.notices': [chatNotices, seedChatNotice],
   // #1555: a message of files alone, as the PM's skill reads it.
   'chat.unanswered-files': [chatUnansweredFiles, seedChatFile],
   'chat.reply-created': [chatReplyCreated, seedChatTurn],
@@ -919,7 +937,8 @@ function stabilised(value: unknown, ids: SeenIds, key = ''): unknown {
   if (typeof value === 'string' && key === 'instance') {
     return 'request-id';
   }
-  if (typeof value === 'number' && (key === 'id' || key === 'next' || key.endsWith('Id'))) {
+  // #1553 slice 5a: a notice names the ask it tells by its id.
+  if (typeof value === 'number' && (key === 'id' || key === 'next' || key.endsWith('Id') || key === 'ask')) {
     return renumberedIn(ids, ID_FAMILIES[key] ?? key, value);
   }
   // #1553: a chat action's `authorisedBy` names an owner message by its ULID.
@@ -962,6 +981,7 @@ describe('the tracker contract fixtures (#445, #611)', () => {
     expect([...routes].sort()).toEqual([
       'DELETE /api/v1/projects/:slug/items/:key/links/:kind/:target',
       'GET /api/v1/projects/:slug/attachments/:id',
+      'GET /api/v1/projects/:slug/chat',
       'GET /api/v1/projects/:slug/chat/actions',
       'GET /api/v1/projects/:slug/chat/unanswered',
       'GET /api/v1/projects/:slug/decisions',

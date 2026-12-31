@@ -1,0 +1,48 @@
+{
+  "route": "GET /api/v1/projects/:slug/chat",
+  "as": {
+    "kind": "job",
+    "role": "pm",
+    "jobKind": "chat",
+    "items": []
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/projects/tc/chat"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "messages": [
+        {
+          "id": "00000000000000000000000001",
+          "authorKind": "owner",
+          "authorUserId": null,
+          "jobId": null,
+          "body": "What is left in the sprint?",
+          "createdAt": "2026-11-12T10:00:00.000Z"
+        }
+      ],
+      "nextCursor": null,
+      "notices": [
+        {
+          "id": "00000000000000000000000002",
+          "kind": "question.opened",
+          "payload": {
+            "events": [
+              {
+                "at": "2026-11-12T10:00:00.000Z",
+                "item": 1,
+                "ask": 1,
+                "category": "scope"
+              }
+            ],
+            "count": 1
+          },
+          "createdAt": "2026-11-12T10:00:00.000Z",
+          "updatedAt": "2026-11-12T10:00:00.000Z"
+        }
+      ]
+    }
+  }
+}

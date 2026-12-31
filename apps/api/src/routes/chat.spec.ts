@@ -181,7 +181,7 @@ describe('GET …/chat', () => {
     const older = (await (
       await send('GET', `${P}/${slug}/chat?before=${ids[1] ?? ''}`)
     ).json()) as ChatPageDto;
-    expect(older).toEqual({ messages: [expect.objectContaining({ body: 'a' })], nextCursor: null });
+    expect(older).toEqual({ messages: [expect.objectContaining({ body: 'a' })], nextCursor: null, notices: [] });
     const tail = (await (await send('GET', `${P}/${slug}/chat?after=${ids[0] ?? ''}`)).json()) as ChatPageDto;
     expect(tail.messages.map((m) => m.body)).toEqual(['b', 'c']);
   });
