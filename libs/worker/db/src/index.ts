@@ -291,7 +291,8 @@ export type {
   OrchestrationRunRecord,
   TeamStateRecord,
 } from './lib/jobs/team-state.repo';
-export { ReviewJobsRepo, reviewsUnanswered } from './lib/jobs/review-jobs.repo';
+export { ReviewJobsRepo, reviewDedupeKeyOf, reviewsAskable } from './lib/jobs/review-jobs.repo';
+export type { ReviewHistoryRecord } from './lib/jobs/review-jobs.repo';
 export { OrchestrationRepo } from './lib/jobs/orchestration.repo';
 export type {
   ChildItemRefused,

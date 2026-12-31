@@ -1,7 +1,7 @@
 import type { ReviewJobRole, SprintCiState, Verdict } from '@shared/contracts';
 import { auditEventStatement, type NewAuditEvent } from '../accounts/audit.repo';
 import { isConstraintError } from '../tracker/constraint-error';
-import { verdictInForceSql } from './verdict-in-force';
+import { verdictsInForceSql } from './verdict-in-force';
 
 /**
  * Review verdicts (#1102, Phase 2-C S1; migration 0055): the only reader and writer of `verdicts`. A row is written
@@ -306,16 +306,17 @@ export class VerdictsRepo {
   }
 
   /**
-   * The verdict of each role in force on one pull request (the gate, #1103; `verdictInForceSql`), over the 0055
-   * `verdicts_latest` index; whether it counts for the current head and base is the caller's to ask
+   * The verdict of each role in force on one pull request (the gate, #1103; `verdictInForceSql`), over the
+   * `verdicts_latest` and `verdicts_commit` indexes. "Changes requested" may come from another pull request of the
+   * project with the same head (#1567); whether it counts for the current head and base is the caller's to ask
    * (`isVerdictCurrent`).
    */
   async inForcePerRole(pullRequestId: number): Promise<VerdictRecord[]> {
     const { results } = await this.db
       .prepare(
         `SELECT ${COLUMNS} FROM verdicts v
-         WHERE v.pull_request_id = ?1 AND v.id = (
-           SELECT ${verdictInForceSql('p', 'v.role')} FROM pull_requests p WHERE p.id = v.pull_request_id)
+         WHERE v.id IN (
+           SELECT f.id FROM pull_requests p CROSS JOIN verdicts f ON f.id IN ${verdictsInForceSql('p')} WHERE p.id = ?1)
          ORDER BY v.role`,
       )
       .bind(pullRequestId)
@@ -333,7 +334,7 @@ export class VerdictsRepo {
         `SELECT p.id, p.state, p.ci_state, v.role, v.verdict, v.created_at,
            v.head_sha = p.head_sha AND (v.verdict = 'changes-requested' OR v.base_ref = p.base_ref) AS current
          FROM pull_requests p
-         LEFT JOIN verdicts v ON v.pull_request_id = p.id AND v.id = ${verdictInForceSql('p', 'v.role')}
+         LEFT JOIN verdicts v ON v.id IN ${verdictsInForceSql('p')}
          WHERE p.project_slug = ?1
            AND (p.state = 'open' OR (p.state IN ('merged', 'closed') AND p.updated_at >= ?2))
          ORDER BY p.id, v.role`,
