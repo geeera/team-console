@@ -6,7 +6,6 @@ import {
   type ChatSendDto,
 } from '@shared/contracts';
 import { AttachmentsRepo, ulidFloorOf } from '@worker/db';
-import type { ApiEnv } from '../env';
 import {
   P,
   call,

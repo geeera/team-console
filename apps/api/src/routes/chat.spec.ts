@@ -475,7 +475,7 @@ describe('#1553: the chat on a project still on GitHub Issues', () => {
     return dto;
   }
 
-  async function storedOwnerMessages(slug: string): Promise<unknown[]> {
+  async function storedOwnerMessages(slug: string): Promise<readonly unknown[]> {
     const response = await send('GET', `${P}/${slug}/chat`);
     expect(response.status).toBe(200);
     return ((await response.json()) as ChatPageDto).messages;
@@ -502,7 +502,7 @@ describe('#1553: the chat on a project still on GitHub Issues', () => {
     expect(await chatJobsOf(slug)).toHaveLength(1);
     // Neither read derives a refusal from the stored word.
     expect(await storedOwnerMessages(slug)).toEqual([expect.not.objectContaining({ commandRefused: expect.anything() })]);
-    const unanswered = (await unansweredOf(slug)) as { messages: unknown[] };
+    const unanswered = (await unansweredOf(slug)) as { messages: readonly unknown[] };
     expect(unanswered.messages).toEqual([expect.not.objectContaining({ commandRefused: expect.anything() })]);
   });
 

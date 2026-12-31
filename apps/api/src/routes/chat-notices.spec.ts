@@ -10,6 +10,7 @@ import {
   type ChatStatusDto,
 } from '@shared/contracts';
 import { newUlid, type Logger } from '@worker/core';
+import type { Mock } from 'vitest';
 import { ChatNoticesRepo } from '@worker/db';
 import { wakeAfter } from '@worker/orchestration';
 import { createBody, seedChatTurn, sendAction } from '../testing/chat-action-kit';
@@ -307,6 +308,6 @@ describe('S8: a notice is never an authorising message', () => {
   });
 });
 
-function silentLogger(): Logger & { error: ReturnType<typeof vi.fn> } {
-  return { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+function silentLogger(): Logger & { readonly error: Mock<Logger['error']> } {
+  return { info: vi.fn<Logger['info']>(), warn: vi.fn<Logger['warn']>(), error: vi.fn<Logger['error']>() };
 }
