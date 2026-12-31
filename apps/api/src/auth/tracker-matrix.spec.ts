@@ -25,7 +25,7 @@ import {
   type SeededProject,
 } from '../testing/tracker-kit';
 import type { TestJob } from '../testing/local-job-kit';
-import { createBody, noteBody, seedChatTurn, sendAction } from '../testing/chat-action-kit';
+import { createBody, noteBody, ownerMessageId, seedChatTurn, sendAction } from '../testing/chat-action-kit';
 import { cancelJobsInFlight, seedClaimedJob, seedClaimedRunStep, sendAsJob } from '../testing/runner-kit';
 import { seedReviewWorld } from '../testing/verdict-kit';
 import { seedMembership, seedSessionUser, sendAsSession, type SessionUser } from '../testing/session-kit';
@@ -337,6 +337,14 @@ const ROWS: readonly Row[] = [
   {
     route: `GET ${P}/:slug/chat`,
     setup: async (project) => ({ method: 'GET', path: `${P}/${project.slug}/chat` }),
+    expect: (who) => (who === 'owner' || who === 'pm' ? ok(200) : refused('chat-role')),
+  },
+  {
+    route: `GET ${P}/:slug/chat/messages/:id`,
+    setup: async (project) => ({
+      method: 'GET',
+      path: `${P}/${project.slug}/chat/messages/${await ownerMessageId(project, 'What is left?')}`,
+    }),
     expect: (who) => (who === 'owner' || who === 'pm' ? ok(200) : refused('chat-role')),
   },
   accountReads(`GET ${P}/:slug/chat/status`, async (project) => `${P}/${project.slug}/chat/status`),
@@ -1076,6 +1084,7 @@ const CHILD_ROW: TrackerRoute = `POST ${P}/:slug/jobs/:id/children`;
 // #17: the thread, what is unanswered and the reply are the `pm` job's among the roles.
 const CHAT_PM_ROWS: readonly TrackerRoute[] = [
   `GET ${P}/:slug/chat`,
+  `GET ${P}/:slug/chat/messages/:id`,
   `GET ${P}/:slug/chat/unanswered`,
   `POST ${P}/:slug/chat/replies`,
   // #1553: the cards are read and written by the `pm` job among the roles.

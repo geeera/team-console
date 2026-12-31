@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { JOB_KINDS } from '@shared/contracts';
+import { CHAT_FILES_SINCE, manifestVersionOf, versionDecisionOf } from '../git/plugin-version';
 import { LaunchRefusal } from '../jobs/refusal';
 import {
   commandsRunByCli,
@@ -16,6 +17,7 @@ import { listedLaunchOf } from './listed-launch';
 import {
   allowsChatAct,
   CHAT_ACT_COMMAND,
+  CHAT_FILES_COMMAND,
   kindLaunchOf,
   promptOf,
   toolControlsOf,
@@ -106,6 +108,7 @@ describe('toolControlsOf', () => {
       '.claude/product-team/scripts/chat progress',
       '.claude/product-team/scripts/chat reply --body-file -',
       '.claude/product-team/scripts/chat act --body-file -',
+      '.claude/product-team/scripts/chat files …',
       '.claude/product-team/scripts/backlog show …',
       '.claude/product-team/scripts/backlog list …',
     ]);
@@ -206,25 +209,28 @@ describe('the vendored pm-chat skill against the chat allow-list (#1553)', () =>
     expect(skill.match(/product-team\/scripts\//g)).toHaveLength(2);
   });
 
-  // Attached files come to the chat with the runner's own row for them (#1555); until then the skill says they did not open.
-  const FILES = '.claude/product-team/scripts/chat files';
-
-  it('names no command the runner refuses but the one for attached files', () => {
+  it('names no command the runner refuses', () => {
     const isNamed = (command: string): boolean =>
-      // A here-document's opening line: its body is judged with the example below.
-      isAdmittedByCli(allowed, command.replace(/ <<'[A-Za-z0-9_]+'$/u, '')) ||
+      // A here-document's opening line: its body is judged with the example below. A slot (`<message id>`) stands for one
+      // word, which the shell would otherwise read as a redirect.
+      isAdmittedByCli(allowed, command.replace(/ <<'[A-Za-z0-9_]+'$/u, '').replace(/<[a-z ]+>/gu, 'ID')) ||
       // Prose may name the subcommand alone (`CH reply`).
       allowed.some((rule) => command === rule.command.split(' ').slice(0, 2).join(' '));
     expect(named.length).toBeGreaterThan(5);
-    const refused = named.filter((command) => !isNamed(command));
-    expect(refused.filter((command) => !command.startsWith(FILES))).toEqual([]);
-    expect(refused).toContain(`${FILES} <message id>`);
+    expect(named.filter((command) => !isNamed(command))).toEqual([]);
   });
 
   it('has a use for every command the runner allows, and sends the reply and the action through quoted here-documents', () => {
-    for (const { command } of allowed) {
-      expect(named.some((used) => used.startsWith(command))).toBe(true);
-    }
+    const unused = allowed
+      .map(({ command }) => command)
+      .filter((command) => !named.some((used) => used.startsWith(command)));
+    // A vendored plugin older than `chat files` has no use for it, and the runner withholds it there (#1555).
+    const manifest = readFileSync(
+      new URL('../../../../.claude/product-team/MANIFEST.json', import.meta.url),
+      'utf8',
+    );
+    const hasChatFiles = versionDecisionOf(manifestVersionOf(manifest), CHAT_FILES_SINCE).allowed;
+    expect(unused).toEqual(hasChatFiles ? [] : [CHAT_FILES_COMMAND]);
     expect(named).toContain(`.claude/product-team/scripts/chat reply --body-file - <<'${MARKER_TEMPLATE}'`);
     expect(named).toContain(`.claude/product-team/scripts/chat act --body-file - <<'${MARKER_TEMPLATE}'`);
   });

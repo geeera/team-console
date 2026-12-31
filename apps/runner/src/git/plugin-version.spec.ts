@@ -4,9 +4,11 @@ import { fixtureGit, makeRunnerHome } from '../testing/job-fixture';
 import { runnerGitEnv } from './git';
 import {
   CHAT_ACT_SINCE,
+  CHAT_FILES_SINCE,
   MANIFEST_MAX_BYTES,
   assertPluginAtLeast,
   chatActDecisionOf,
+  chatFilesDecisionOf,
   manifestVersionOf,
   versionDecisionOf,
   type PluginDecision,
@@ -86,6 +88,15 @@ describe('the chat act version check', () => {
   ])('holds it back for version %s (%s)', async (version, reason) => {
     await commitPlugin({ manifest: JSON.stringify({ version }) });
     expect(await decide(await prepare())).toEqual({ allowed: false, reason });
+  });
+
+  it.each([
+    ['0.18.0', { allowed: false, reason: 'version-below' }],
+    ['0.19.0', { allowed: true }],
+  ])('judges the attached files by their own release: %s', async (version, decision) => {
+    await commitPlugin({ manifest: JSON.stringify({ version }) });
+    const input = { ...(await prepare()), clone, skillPath: SKILL, runnerEnv: envs.job, jobEnv: envs.job };
+    expect(await chatFilesDecisionOf(input)).toEqual(decision);
   });
 
   it('allows a later release, and build metadata', async () => {
@@ -323,6 +334,8 @@ describe('the chat act version check', () => {
 describe('versions and manifests', () => {
   it('starts at 0.16.0', () => {
     expect(CHAT_ACT_SINCE).toBe('0.16.0');
+    // `runJob` skips the second check when `chat act` is withheld: the files' release must be the later one.
+    expect(versionDecisionOf(CHAT_FILES_SINCE, CHAT_ACT_SINCE)).toEqual({ allowed: true });
     expect(versionDecisionOf('0.16.0', CHAT_ACT_SINCE)).toEqual({ allowed: true });
     expect(versionDecisionOf('1.0.0', CHAT_ACT_SINCE)).toEqual({ allowed: true });
     expect(versionDecisionOf('0.9.99', CHAT_ACT_SINCE)).toEqual({ allowed: false, reason: 'version-below' });

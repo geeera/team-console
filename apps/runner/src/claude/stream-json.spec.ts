@@ -1,6 +1,6 @@
 import { JOB_KINDS } from '@shared/contracts';
 import { promptOf } from './prompts';
-import { EVENT_TEXT_MAX, parseStreamLine } from './stream-json';
+import { EVENT_TEXT_MAX, parseStreamLine, withoutText } from './stream-json';
 
 describe('stream-json parser', () => {
   it('turns assistant text into log events and a tool call into its name only', () => {
@@ -36,6 +36,7 @@ describe('stream-json parser', () => {
     );
     expect(parsed.result).toEqual({
       isError: false,
+      apiError: null,
       subtype: 'success',
       text: 'ok',
       costUsd: 0.42,
@@ -122,6 +123,60 @@ describe('stream-json parser', () => {
     ]);
     const long = parseStreamLine('x'.repeat(EVENT_TEXT_MAX + 50)).events[0];
     expect(String(long?.payload['line']).length).toBe(EVENT_TEXT_MAX + 1);
+  });
+
+  describe('an API error the CLI gave up on (#1555)', () => {
+    /** The shape CLI 2.1.326 writes for a refused request. */
+    const message = {
+      type: 'assistant',
+      message: { model: '<synthetic>', content: [{ type: 'text', text: 'Credit balance is too low' }] },
+      error: 'billing_error',
+      is_api_error_message: true,
+      api_error_status: 400,
+    };
+    const notice = {
+      level: 'warn',
+      kind: 'notice',
+      payload: { apiError: 'billing_error', status: 400 },
+    };
+
+    it('is told by its code and status, which stay when the text goes', () => {
+      const { events, text } = parseStreamLine(JSON.stringify(message));
+      expect(events).toEqual([
+        notice,
+        expect.objectContaining({ payload: { line: 'Credit balance is too low' } }),
+      ]);
+      expect(withoutText(events)).toEqual([notice]);
+      expect(text).toBe('Credit balance is too low');
+    });
+
+    it.each([
+      ['a sentence', 'the invoice shows 400 euro'],
+      ['one word that is no code', 'Invoice'],
+      ['a long value', 'a'.repeat(65)],
+      ['no string', { text: 'x' }],
+    ])('never takes %s for a code', (_, error) => {
+      expect(withoutText(parseStreamLine(JSON.stringify({ ...message, error })).events)).toEqual([]);
+    });
+
+    it('is no error on a message that is the model’s own', () => {
+      const own = { ...message, is_api_error_message: false };
+      expect(withoutText(parseStreamLine(JSON.stringify(own)).events)).toEqual([]);
+    });
+
+    it('is on the result by its type and status, and only on a failed one', () => {
+      const result = {
+        type: 'result',
+        is_error: true,
+        api_error_type: 'invalid_request_error',
+        api_error_status: 400,
+      };
+      expect(parseStreamLine(JSON.stringify(result)).result?.apiError).toEqual({
+        code: 'invalid_request_error',
+        status: 400,
+      });
+      expect(parseStreamLine(JSON.stringify({ ...result, is_error: false })).result?.apiError).toBeNull();
+    });
   });
 
   it('maps init to a notice and ignores blank lines and other types', () => {

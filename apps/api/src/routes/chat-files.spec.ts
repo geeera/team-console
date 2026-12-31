@@ -1,9 +1,11 @@
 import { env } from 'cloudflare:test';
 import {
+  isChatMessageDto,
   isChatPageDto,
   isChatSendDto,
   isChatUnansweredDto,
   type ChatMessageDto,
+  type ChatMessageReadDto,
   type ChatPageDto,
   type ChatSendDto,
   type ChatUnansweredDto,
@@ -275,6 +277,46 @@ describe('the files of a message, read', () => {
     expect(message?.attachments).toMatchObject([
       { id: video.id, kind: 'video', frames: [{ id: frame.id, frameMs: 1500 }] },
     ]);
+  });
+
+  it('are read with one message by its id, and never through another project or account', async () => {
+    const { owner, slug } = await seedFileOwner();
+    const file = await uploadFile(slug, pngOf(), { as: owner });
+    const { message } = await sent(slug, { body: 'see', attachments: [file.id] }, { as: owner });
+    const elsewhere = await seedAccountProject(owner.account, { tracker: 'console' });
+    const away = await sent(elsewhere.slug, { body: 'other project' }, { as: owner });
+    await cancelJob(away.status.job?.id ?? '')();
+    const one = (project: string, id: string) => `${P}/${project}/chat/messages/${id}`;
+
+    const job = await claimNextJobOf(owner, slug);
+    for (const response of [
+      await sendAsJob(job.runner, job.jobToken, 'GET', one(slug, message.id)),
+      await call('GET', one(slug, message.id), undefined, { as: owner }),
+      await call('GET', one(slug, message.id), undefined, { as: await memberOf(owner, 'member') }),
+    ]) {
+      expect(response.status).toBe(200);
+      const dto = (await response.json()) as ChatMessageReadDto;
+      expect(isChatMessageDto(dto.message)).toBe(true);
+      expect(dto.message).toMatchObject({ id: message.id, body: 'see', attachments: [{ id: file.id }] });
+    }
+    for (const id of [away.message.id, clientKeyOf(), 'x']) {
+      await expectRefused(
+        await sendAsJob(job.runner, job.jobToken, 'GET', one(slug, id)),
+        404,
+        'chat-message-not-found',
+      );
+    }
+    await expectRefused(
+      await sendAsJob(job.runner, job.jobToken, 'GET', one(elsewhere.slug, away.message.id)),
+      404,
+      'project-not-found',
+    );
+    const stranger = await seedFileOwner();
+    await expectRefused(
+      await call('GET', one(slug, message.id), undefined, { as: stranger.owner }),
+      404,
+      'project-not-found',
+    );
   });
 
   it('stay hidden from a PM job that is not the chat', async () => {

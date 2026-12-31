@@ -242,9 +242,9 @@ const HAS_LINK = (alias: string): string =>
  *
  * - A person (whoever passed the read row of the route matrix): a sent file, or an unsent one they uploaded; an
  *   unfinished upload is its uploader's alone. The Access owner's NULL matches only a NULL uploader.
- * - A job: a ready file sent to an item or a comment of its project, or to the chat for a `chat` job (by kind, never
- *   by role), while the job is live on a runner of the project's own account that is not an Actions runner (F21:
- *   another tenant's machine; F8: a GitHub-hosted one).
+ * - A job: a ready file sent to the chat of its project for a `chat` job, to an item or a comment for every other kind
+ *   (by kind, never by role: each reads what its own commands open, nothing more), while the job is live on a runner of
+ *   the project's own account that is not an Actions runner (F21: another tenant's machine; F8: a GitHub-hosted one).
  */
 function readerRule(alias: string, viewer: AttachmentViewer, mode: 'visible' | 'listed'): Fragment {
   const a = alias;
@@ -270,7 +270,7 @@ function readerRule(alias: string, viewer: AttachmentViewer, mode: 'visible' | '
       WHERE s.id = COALESCE(${a}.parent_id, ${a}.id) AND s.state ${state}
         AND EXISTS (
           SELECT 1 FROM attachment_links l
-          WHERE l.attachment_id = s.id AND (l.chat_message_id IS NULL OR j.kind = 'chat')
+          WHERE l.attachment_id = s.id AND (l.chat_message_id IS NOT NULL) = (j.kind = 'chat')
         )
     )`,
     params: [viewer.jobId],
@@ -990,6 +990,15 @@ export class AttachmentsRepo {
       .bind(messageId)
       .all<{ id: string }>();
     return results.map((row) => row.id);
+  }
+
+  /** Whether the job has asked for the content of any file. Its counter goes once the job ends (`pruneCounters`). */
+  async hasJobRead(jobId: string): Promise<boolean> {
+    const row = await this.db
+      .prepare('SELECT 1 AS found FROM attachment_job_usage WHERE job_id = ? AND requests > 0')
+      .bind(jobId)
+      .first<{ found: number }>();
+    return row !== null;
   }
 
   private async listLinked<Place extends number | string>(
