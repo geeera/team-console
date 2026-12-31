@@ -561,6 +561,25 @@ async function expectUncovered(button: ReturnType<Page['locator']>): Promise<voi
   expect(hit, 'the element at the button’s centre is the button').toBe(true);
 }
 
+/**
+ * Scrolls to the thread's end as the owner would, with the wheel, and waits for the end to come to rest. A wheel is a
+ * gesture: it ends the thread's opening, so a late «settle» can no longer move the page under the finger.
+ */
+async function wheelToThreadEnd(page: Page): Promise<void> {
+  const viewport = page.viewportSize();
+  await page.mouse.move((viewport?.width ?? 0) / 2, (viewport?.height ?? 0) / 3);
+  await page.mouse.wheel(0, 4000);
+  const end = page.locator('.thread__end');
+  let was = Number.NaN;
+  await expect
+    .poll(async () => {
+      const previous = was;
+      was = (await end.boundingBox())?.y ?? Number.NaN;
+      return was === previous;
+    })
+    .toBe(true);
+}
+
 async function itemTitles(api: APIRequestContext): Promise<string[]> {
   const response = await api.get(`/api/v1/projects/${SLUG}/items`);
   expect(response.status(), await response.text()).toBe(200);
@@ -846,6 +865,8 @@ test('a decision card shows the whole task, survives a lost connection, and one 
     await expectAccessible(page, 'Chat, a decision card');
 
     const yes = card.getByRole('button', { name: ru('chat.action.yes.approve', { key }) });
+    // A tall reply opens at its first line, so the reader scrolls to the card's answer (#1643).
+    await wheelToThreadEnd(page);
     await expectUncovered(yes);
     await expectArmed(card);
     // Taken back: nothing is sent, and the card asks again.
