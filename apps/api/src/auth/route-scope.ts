@@ -93,6 +93,7 @@ export const ROUTE_SCOPES = {
   [`POST ${P}/runs`]: PROJECT,
   [`PUT ${P}/notifications/snooze`]: PROJECT,
   [`DELETE ${P}/notifications/snooze`]: PROJECT,
+  [`PUT ${P}/notifications/chat-notices`]: PROJECT,
   [`POST ${P}/sprint/demo-date`]: PROJECT,
   [`POST ${P}/sprint/next`]: PROJECT,
   [`GET ${P}/issues/:number/request`]: PROJECT,

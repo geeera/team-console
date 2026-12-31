@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import {
+  CHAT_PAGE_DEFAULT,
   CHAT_PAGE_MAX,
   CHAT_SENDS_PER_HOUR,
   CHAT_SENDS_PER_MINUTE,
@@ -19,6 +20,7 @@ import { errorFieldsOf, newUlid, problem, type WorkerContext, type WorkerHonoEnv
 import {
   AttachmentsRepo,
   ChatMessagesRepo,
+  ChatNoticesRepo,
   JobsRepo,
   OrchestrationRepo,
   RateLimitsRepo,
@@ -26,6 +28,8 @@ import {
   rateWindowOf,
   retryAfterOf,
   type ChatMessageRecord,
+  type ChatNoticeWindow,
+  type ChatPage,
   type ChatWriteOutcome,
   type NewAuditEvent,
 } from '@worker/db';
@@ -136,6 +140,25 @@ function pageQueryOf(c: Context): { before?: string; after?: string; limit?: num
   };
 }
 
+/**
+ * The notices between a page's messages (#1553 slice 5a): above `after`, through the newest message of a full tail
+ * page; else below `before`, down to the page's oldest message unless the page reaches the thread's start. So the
+ * pages a client walks hold each notice once.
+ */
+function noticeWindowOf(
+  query: { readonly before?: string; readonly after?: string; readonly limit?: number },
+  page: ChatPage,
+): ChatNoticeWindow {
+  if (query.after !== undefined) {
+    const isFull = page.messages.length >= (query.limit ?? CHAT_PAGE_DEFAULT);
+    return { after: query.after, through: isFull ? (page.messages.at(-1)?.id ?? null) : null };
+  }
+  return {
+    ...(query.before === undefined ? {} : { before: query.before }),
+    from: page.nextCursor === null ? null : (page.messages.at(-1)?.id ?? null),
+  };
+}
+
 /** The owner's sends per project: a minute's burst and an hour's total, both counted before anything is written. */
 async function sendLimitRefusal(c: Context, slug: string, at: number): Promise<Response | null> {
   const limits = new RateLimitsRepo(c.env.DB);
@@ -190,10 +213,12 @@ export function createChatRoutes(
         page.messages.map((message) => message.id),
       );
       const files = await filesOfMessages(c, page.messages);
+      const notices = await new ChatNoticesRepo(c.env.DB).pageOf(row.slug, noticeWindowOf(query, page));
       c.header('Cache-Control', 'no-store');
       return c.json({
         messages: page.messages.map((message) => dtoOf(message, cards.get(message.id), files)),
         nextCursor: page.nextCursor,
+        notices,
       } satisfies ChatPageDto);
     })
     .get('/:slug/chat/status', trackerAccess(`GET ${P}/chat/status`), async (c) => {

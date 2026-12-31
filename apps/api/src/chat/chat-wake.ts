@@ -18,6 +18,7 @@ import {
   AccountStopsRepo,
   ChatActionsRepo,
   ChatMessagesRepo,
+  ChatNoticesRepo,
   FAILURE_STREAK_PAUSER,
   JobsRepo,
   RunnersRepo,
@@ -130,6 +131,7 @@ export async function readChatStatus(
     actionsChangedAt,
     chatAct,
     accountStop,
+    notices,
   ] = await Promise.all([
     chat.pendingCountOf(slug),
     chat.oldestPendingAtOf(slug),
@@ -141,6 +143,7 @@ export async function readChatStatus(
     new ChatActionsRepo(db).latestChangeOf(slug),
     chat.chatActNoticeOf(slug),
     new AccountStopsRepo(db).openOf(project.account_id),
+    new ChatNoticesRepo(db).statusOf(slug),
   ]);
   const status = chatStatusOf({
     pending,
@@ -170,6 +173,10 @@ export async function readChatStatus(
     actionsChangedAt,
     pluginUpdate: (CHAT_ACT_PLUGIN_UPDATE_REASONS as readonly (string | null)[]).includes(chatAct),
     accountStopped: accountStop !== null,
+    // #1553 slice 5a: the team's notices move apart from the messages; the switch is read with them.
+    latestNoticeId: notices?.latestNoticeId ?? null,
+    latestNoticeChangedAt: notices?.latestNoticeChangedAt ?? null,
+    chatNotices: notices?.mode ?? 'on',
   };
 }
 

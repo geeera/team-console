@@ -161,6 +161,8 @@ const RULES: Readonly<Record<string, ServiceRule>> = {
   // #221 (architect note on #29, amendment 6): D1 only, but the stage service key must not mute the owner's pushes.
   'PUT /api/v1/projects/:slug/notifications/snooze': 'owner-only',
   'DELETE /api/v1/projects/:slug/notifications/snooze': 'owner-only',
+  // #1553 slice 5a (S9): the team's chat notices take the snooze's door.
+  'PUT /api/v1/projects/:slug/notifications/chat-notices': 'owner-only',
   // #410/#444 (ADR 0006): the console's own tracker, D1 only, behind the route matrix (reads included).
   'POST /api/v1/projects/:slug/items': 'tracker-matrix',
   // #1555: files; the matrix refuses the service identity before anything is read.

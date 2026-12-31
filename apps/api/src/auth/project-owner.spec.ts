@@ -29,6 +29,7 @@ const OWNER_ROUTES: readonly (readonly [string, string, unknown])[] = [
   ['POST', '/api/v1/projects/:slug/sprint/next', { due: '2026-12-15', expectedCurrent: null }],
   ['PUT', '/api/v1/projects/:slug/notifications/snooze', { until: null, allowsUrgent: true }],
   ['DELETE', '/api/v1/projects/:slug/notifications/snooze', undefined],
+  ['PUT', '/api/v1/projects/:slug/notifications/chat-notices', { mode: 'quiet' }],
   ['POST', '/api/v1/projects/:slug/answers/batch', {}],
   ['POST', '/api/v1/projects/:slug/issues/1/answer', {}],
   ['POST', '/api/v1/projects/:slug/issues/1/answer/lookup', {}],
