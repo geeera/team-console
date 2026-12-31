@@ -25,7 +25,9 @@ import {
   cancelledByStopAt,
   isActionsSetupFailure,
   isCancelledByStop,
-  JOB_STATE_ICONS,
+  isRefusedJob,
+  jobStateIconOf,
+  jobStateKeyOf,
   jobSummaryOf,
 } from './job.model';
 
@@ -77,9 +79,7 @@ let nextCardId = 0;
         <div tc-status-card-who>
           <h3 tc-status-card-title [id]="titleId">{{ 'jobs.kind.' + job().kind | transloco }}</h3>
           <p tc-status-card-meta>
-            <tc-chip [tone]="tone()" data-testid="job-state">{{
-              'jobs.state.' + job().state | transloco
-            }}</tc-chip>
+            <tc-chip [tone]="tone()" data-testid="job-state">{{ stateKey() | transloco }}</tc-chip>
           </p>
         </div>
       </div>
@@ -208,8 +208,9 @@ export class JobCard {
   private readonly transloco = inject(TranslocoService);
 
   protected readonly titleId = `tc-job-card-${nextCardId++}`;
-  protected readonly tone = computed(() => TONES[this.job().state]);
-  protected readonly mark = computed(() => JOB_STATE_ICONS[this.job().state]);
+  protected readonly tone = computed(() => (isRefusedJob(this.job()) ? 'neutral' : TONES[this.job().state]));
+  protected readonly stateKey = computed(() => jobStateKeyOf(this.job()));
+  protected readonly mark = computed(() => jobStateIconOf(this.job()));
   protected readonly isHeld = computed(
     () => this.job().state === 'claimed' || this.job().state === 'running',
   );

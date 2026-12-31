@@ -3598,6 +3598,7 @@
       "running": "Выполняется",
       "finished": "Завершён",
       "failed": "Сбой",
+      "notStarted": "Не начался",
       "lost": "Потерян",
       "cancelled": "Отменён"
     },
@@ -3660,6 +3661,7 @@
       "running": "Идёт: {{kind}}",
       "queued": "В очереди: {{n}}",
       "failed": "Сбой: {{kind}}",
+      "notStarted": "Не началось: {{kind}}",
       "finished": "Завершён: {{kind}}",
       "none": "Запусков нет",
       "unknown": "Неизвестно",
@@ -3812,6 +3814,7 @@
     "title": "Прогон команды",
     "openRun": "Открыть прогон",
     "boardLine": "Идёт · шаг {{n}} из {{max}}",
+    "boardLineWaiting": "Ждёт · шаг {{n}} из {{max}}",
     "boardLineStopped": "Ждёт возобновления · шаг {{n}} из {{max}}",
     "state": {
       "starting": "Прогон начинается: первый шаг в очереди.",

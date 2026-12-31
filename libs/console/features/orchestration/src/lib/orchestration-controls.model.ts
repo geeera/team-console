@@ -28,10 +28,14 @@ export interface ControlsView {
   /** The press does nothing; `reasonKey`, when set, is the visible reason the button points at. */
   readonly isOff: boolean;
   readonly reasonKey: string | null;
+  /** The reason is one the runners page settles (#1734): the link stands under it. */
+  readonly leadsToRunners: boolean;
   /** The line above the button: where the run stands. */
   readonly stateKey: string;
   readonly stateParams: Readonly<Record<string, string>>;
 }
+
+const KIND_NOT_RUN_REASON = 'orchestration.reason.kindNotRun';
 
 const STATE_KEYS: Readonly<Record<OrchestrationDto['state'], string>> = {
   idle: 'orchestration.state.idle',
@@ -70,16 +74,13 @@ export function controlsViewOf(input: ControlsInput): ControlsView {
     action !== 'start'
       ? null
       : (offReason ??
-        (availability === 'none'
-          ? 'orchestration.reason.noRunner'
-          : isRefused
-            ? 'orchestration.reason.kindNotRun'
-            : null));
+        (availability === 'none' ? 'orchestration.reason.noRunner' : isRefused ? KIND_NOT_RUN_REASON : null));
   return {
     action,
     isBusy: isLoading || isPending,
     isOff: isLoading || isPending || reasonKey !== null,
     reasonKey,
+    leadsToRunners: reasonKey === KIND_NOT_RUN_REASON,
     stateKey,
     stateParams: params,
   };

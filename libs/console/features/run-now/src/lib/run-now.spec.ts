@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { queuedJobFixture, RUN_NOW_KINDS } from '@console/entities/job';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import { pickSelectOption, selectOptionsOf } from '@console/shared/ui/testing';
@@ -34,7 +35,7 @@ describe('RunNow', () => {
   function setup() {
     TestBed.configureTestingModule({
       imports: [Host],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideConsoleI18n()],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), provideConsoleI18n()],
     });
     const fixture = TestBed.createComponent(Host);
     fixture.detectChanges();
@@ -127,10 +128,13 @@ describe('RunNow', () => {
     http.expectNone(JOBS);
     expect(submit.getAttribute('aria-disabled')).toBe('true');
     expect(root.textContent).toContain('Установленный раннер пока не выполняет задачи этого вида');
+    const link = () => root.querySelector('[data-testid="run-now-open-runners"]');
+    expect(link()?.getAttribute('href')).toBe('/settings/runners');
 
     await pickSelectOption(select, 'slot-dev');
     fixture.detectChanges();
     expect(root.textContent).not.toContain('Установленный раннер пока не выполняет');
+    expect(link()).toBeNull();
     submit.click();
     expect(http.expectOne(JOBS).request.body).toEqual({ kind: 'slot-dev' });
   });

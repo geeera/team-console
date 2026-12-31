@@ -3598,6 +3598,7 @@
       "running": "W toku",
       "finished": "Zakończony",
       "failed": "Błąd",
+      "notStarted": "Nie rozpoczęto",
       "lost": "Utracony",
       "cancelled": "Anulowany"
     },
@@ -3660,6 +3661,7 @@
       "running": "Trwa: {{kind}}",
       "queued": "W kolejce: {{n}}",
       "failed": "Błąd: {{kind}}",
+      "notStarted": "Nie rozpoczęto: {{kind}}",
       "finished": "Zakończono: {{kind}}",
       "none": "Brak uruchomień",
       "unknown": "Nieznane",
@@ -3812,6 +3814,7 @@
     "title": "Przebieg zespołu",
     "openRun": "Otwórz przebieg",
     "boardLine": "Trwa · krok {{n}} z {{max}}",
+    "boardLineWaiting": "Czeka · krok {{n}} z {{max}}",
     "boardLineStopped": "Czeka na wznowienie · krok {{n}} z {{max}}",
     "state": {
       "starting": "Przebieg się rozpoczyna: pierwszy krok jest w kolejce.",

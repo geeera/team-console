@@ -21,7 +21,7 @@ function isRecord(value) {
 
 /**
  * The runtime manifest for a workspace manifest: wrangler alone, at the workspace's version, under the
- * workspace's `overrides` (sharp and undici are pinned there).
+ * workspace's `overrides` (sharp, undici and ws are pinned there).
  * @param {unknown} workspace the parsed workspace package.json
  * @returns {RuntimeManifest}
  */
@@ -34,7 +34,7 @@ export function runtimeManifest(workspace) {
     throw new Error('package.json has no devDependencies.wrangler');
   }
   // The overrides are why this tree is pruned and not re-installed (#263): a manifest without them would let npm
-  // re-resolve sharp and undici, so their absence is an error here, not an empty field (#1005).
+  // re-resolve sharp, undici and ws, so their absence is an error here, not an empty field (#1005).
   if (!isRecord(overrides) || Object.keys(overrides).length === 0) {
     throw new Error('package.json has no overrides');
   }

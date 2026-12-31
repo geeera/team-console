@@ -27,7 +27,7 @@ import { ORCHESTRATE_MAX_STEPS, type OrchestrationDto } from '@shared/contracts'
       <tc-team-glyph class="run-board-line__glyph" name="orchestrator" size="sm" />
       @if (active(); as run) {
         <span data-testid="run-board-line-state">{{
-          (isStopped() ? 'run.boardLineStopped' : 'run.boardLine') | transloco: { n: run.steps, max: max }
+          lineKey() | transloco: { n: run.steps, max: max }
         }}</span>
       }
       <!-- #1549: the one «Открыть …» treatment — a small secondary button with a chevron, on-ink inside the monitor. -->
@@ -61,6 +61,13 @@ export class RunBoardLine {
 
   protected readonly max = ORCHESTRATE_MAX_STEPS;
   protected readonly link = computed(() => projectRunRouteOf(this.slug()));
+  protected readonly lineKey = computed(() =>
+    this.isStopped()
+      ? 'run.boardLineStopped'
+      : this.run()?.state === 'waiting-owner'
+        ? 'run.boardLineWaiting'
+        : 'run.boardLine',
+  );
   protected readonly active = computed(() => {
     const run = this.run();
     return run !== null && isRunActive(run) ? run : null;

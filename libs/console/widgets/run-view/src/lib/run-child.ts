@@ -3,10 +3,11 @@ import { githubPullRequestUrlOf } from '@console/entities/gate';
 import {
   cancelledByStopAt,
   heldOf,
-  JOB_STATE_ICONS,
   JobEventTail,
   JobHeldLine,
   JobsStore,
+  jobStateIconOf,
+  jobStateKeyOf,
   LIMITS_PAGE_ROUTE,
   runnerLabelOf,
 } from '@console/entities/job';
@@ -67,9 +68,7 @@ const TONES: Readonly<Record<JobState, ChipTone>> = {
         @if (job().kind === 'task') {
           <span class="run-child__role">{{ roleKey() | transloco }}</span>
         }
-        <tc-chip [tone]="tone()" data-testid="run-child-state">{{
-          'jobs.state.' + job().state | transloco
-        }}</tc-chip>
+        <tc-chip [tone]="tone()" data-testid="run-child-state">{{ stateKey() | transloco }}</tc-chip>
         @if (elapsed(); as ms) {
           <span class="run-child__meta">{{
             'run.child.elapsed' | transloco: { duration: (ms | localDuration) }
@@ -189,7 +188,8 @@ export class RunChild {
   readonly nowMs = input.required<number>();
 
   protected readonly job = computed(() => this.child().job);
-  protected readonly mark = computed(() => JOB_STATE_ICONS[this.job().state]);
+  protected readonly mark = computed(() => jobStateIconOf(this.job()));
+  protected readonly stateKey = computed(() => jobStateKeyOf(this.job()));
   protected readonly tone = computed(() => TONES[this.job().state]);
   protected readonly roleKey = computed(() => `teamConfig.role.name.${this.job().role}`);
   protected readonly items = computed(() => this.job().items.join(', #'));

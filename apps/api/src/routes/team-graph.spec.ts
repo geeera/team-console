@@ -105,6 +105,24 @@ describe('GET …/team/graph', () => {
     expect(actual).toEqual(teamGraphFixture.response.body);
   });
 
+  it('does not count a step the runner refused to run as a failure, and still counts a real one (#1734)', async () => {
+    const { slug } = await seedTrackerProject();
+    const step = await runningStep(slug);
+    const fail = async (stepId: string, reason: string): Promise<void> => {
+      const finished = await sendAsRunner(step.runner, 'POST', `/api/v1/runner/jobs/${stepId}/finish`, {
+        result: 'failed',
+        summary: 'ended',
+        metrics: { reason },
+      });
+      expect(finished.status, await finished.text()).toBe(200);
+    };
+    await fail(step.stepId, 'exit');
+    expect((await graphOf(slug)).roles.orchestrator).toMatchObject({ queued: 1, failed: 1 });
+    const next = await claim(step.runner);
+    await fail(next.job.id, 'kind-not-run');
+    expect((await graphOf(slug)).roles.orchestrator).toMatchObject({ queued: 0, running: 0, failed: 1 });
+  });
+
   it('counts a run from its start: live jobs, running first, and a lost one', async () => {
     const { slug } = await seedTrackerProject();
     await seedWorkItems(slug, [7, 8, 9, 10]);

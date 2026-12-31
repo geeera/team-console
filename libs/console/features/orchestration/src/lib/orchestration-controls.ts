@@ -11,6 +11,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import {
   OrchestrationApi,
   orchestrationFailureKeyOf,
@@ -46,7 +47,7 @@ const SETTLED: ReadonlySet<OrchestrationFailure['kind']> = new Set(['active', 'i
  */
 @Component({
   selector: 'tc-orchestration-controls',
-  imports: [Button, Icon, RunBoardLine, TranslocoPipe],
+  imports: [Button, Icon, RouterLink, RunBoardLine, TranslocoPipe],
   providers: [OrchestrationStore],
   template: `
     <section
@@ -95,6 +96,11 @@ const SETTLED: ReadonlySet<OrchestrationFailure['kind']> = new Set(['active', 'i
           <tc-icon name="lock" size="sm" />
           <span>{{ reason | transloco }}</span>
         </p>
+        @if (view().leadsToRunners) {
+          <a tc-button size="sm" routerLink="/settings/runners" data-testid="orchestration-open-runners">
+            {{ 'runners.help.openRunners' | transloco }}<tc-icon name="chevron-right" size="sm" />
+          </a>
+        }
       }
       <!-- One live region for every outcome, so a screen reader hears the answer to the press either way. -->
       <p class="orchestration__outcome" role="status" data-testid="orchestration-outcome">

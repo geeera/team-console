@@ -44,10 +44,17 @@ test('a runner that runs no team steps: said on the board, the run page and the 
     await page.reload();
     const wait = ru('orchestration.wait.kindNotRun', { step: '1' });
     await expect(controls.getByTestId('orchestration-state')).toHaveText(wait);
+    await expect(controls.getByTestId('run-board-line-state')).toHaveText(
+      ru('run.boardLineWaiting', { n: '1', max: '20' }),
+    );
+    await expect(page.getByTestId('runs').getByTestId('job-state').first()).toHaveText(
+      ru('jobs.state.notStarted'),
+    );
     await expectAccessible(page, 'Board, a run waits for a runner that runs steps');
     expect(await claimStatus(api, runner)).toBe(204);
     await page.goto(`/p/${SLUG}/run`);
     await expect(page.getByText(wait).first()).toBeVisible();
+    await expect(page.getByTestId('orchestration-wait-open-runners')).toBeVisible();
     await expectAccessible(page, 'Run page, a run waits for a runner that runs steps');
 
     // With the run stopped, Start is held back and says what to do; so does the schedule.
@@ -55,6 +62,10 @@ test('a runner that runs no team steps: said on the board, the run page and the 
     await page.goto(`/p/${SLUG}/board?tab=runs`);
     await expect(start).toHaveAttribute('aria-disabled', 'true');
     await expect(start).toHaveAccessibleDescription(ru('orchestration.reason.kindNotRun'));
+    await expect(controls.getByTestId('orchestration-open-runners')).toHaveAttribute(
+      'href',
+      '/settings/runners',
+    );
     await expectAccessible(page, 'Board, Start held back for the runner');
     expect((await api.post(`${ORCHESTRATION}/start`, { data: {} })).status()).toBe(409);
     await page.goto(`/settings/projects/${SLUG}/team`);

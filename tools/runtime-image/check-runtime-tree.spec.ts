@@ -55,7 +55,7 @@ const MANIFEST = {
   name: '@team-console/source',
   private: true,
   dependencies: { wrangler: WRANGLER },
-  overrides: { miniflare: { sharp: '0.35.5', undici: '7.30.1' } },
+  overrides: { miniflare: { sharp: '0.35.5', undici: '7.30.1', ws: '8.23.2' } },
 };
 
 function entry(key: string, version: string, extra: Partial<Entry> = {}): Entry {
@@ -600,7 +600,7 @@ describe('runtime tree check', () => {
     });
 
     // #1013: any non-empty map passed, whatever it held.
-    it("fails on overrides that are not in npm's shape or do not pin sharp and undici", () => {
+    it("fails on overrides that are not in npm's shape or do not pin sharp, undici and ws", () => {
       const packages = tree();
       installAll(packages);
       const manifest = { ...MANIFEST, overrides: { miniflare: { sharp: 7, undici: '' }, note: null } };
@@ -610,6 +610,7 @@ describe('runtime tree check', () => {
         'package.json: overrides."note" is neither a version nor a map of overrides',
         'package.json: no override pins sharp',
         'package.json: no override pins undici',
+        'package.json: no override pins ws',
       ]);
     });
 
@@ -1068,6 +1069,7 @@ describe('runtime tree check', () => {
       expect(overrideProblems({ overrides })).toEqual([
         'package.json: no override pins sharp',
         'package.json: no override pins undici',
+        'package.json: no override pins ws',
       ]);
     });
 
@@ -1075,13 +1077,17 @@ describe('runtime tree check', () => {
     it.each([
       [
         'nested a level deeper',
-        { miniflare: { youch: { sharp: '0.35.5' } }, undici: '7.30.1' },
+        { miniflare: { youch: { sharp: '0.35.5' } }, undici: '7.30.1', ws: '8.23.2' },
         'overrides."miniflare"."youch"."sharp"',
       ],
-      ['under another package', { nx: { sharp: '0.35.5' }, undici: '7.30.1' }, 'overrides."nx"."sharp"'],
+      [
+        'under another package',
+        { nx: { sharp: '0.35.5' }, undici: '7.30.1', ws: '8.23.2' },
+        'overrides."nx"."sharp"',
+      ],
       [
         'as `.` of a map under another package',
-        { nx: { sharp: { '.': '0.35.5' } }, undici: '7.30.1' },
+        { nx: { sharp: { '.': '0.35.5' } }, undici: '7.30.1', ws: '8.23.2' },
         'overrides."nx"."sharp"."."',
       ],
     ])('rejects a pin %s, which npm does not apply to the copy `npm ls` names', (_case, overrides, path) => {
@@ -1091,7 +1097,10 @@ describe('runtime tree check', () => {
     });
 
     it('accepts a misplaced pin beside one where it applies', () => {
-      const overrides = { nx: { sharp: '0.35.5' }, miniflare: { 'sharp@0.35': '0.35.5', undici: '7.30.1' } };
+      const overrides = {
+        nx: { sharp: '0.35.5' },
+        miniflare: { 'sharp@0.35': '0.35.5', undici: '7.30.1', ws: '8.23.2' },
+      };
       expect(overrideProblems({ overrides })).toEqual([]);
     });
   });

@@ -50,6 +50,14 @@ describe('JobCard', () => {
     expect(member.querySelector('[data-testid="job-cost"]')).toBeNull();
   });
 
+  it('says a kind the runner refused did not start, not that it failed (#1734)', () => {
+    const root = render((host) =>
+      host.job.set(jobFixture({ state: 'failed', result: { metrics: { reason: 'kind-not-run' } } })),
+    );
+    expect(text(root, 'job-state')).toBe('Не начался');
+    expect(root.textContent).not.toContain('Сбой');
+  });
+
   it('names the kind, the state and the runner that holds the job, labelled by its heading', () => {
     const root = render();
     const card = root.querySelector('[data-testid="job-card"]') as HTMLElement;

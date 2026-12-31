@@ -3,6 +3,7 @@ import { withoutInvisibles } from '@shared/plain-text';
 import {
   ACTIONS_DISPATCH_FAILED,
   ACTIONS_NO_SHOW,
+  KIND_NOT_RUN,
   type JobDto,
   type JobEventDto,
   type JobKind,
@@ -57,9 +58,9 @@ export function recentJobsOf(jobs: readonly JobDto[], limit = RECENT_JOBS_LIMIT)
 /**
  * The board's "Run log" tile for a console-tracker project (#464): what the queue says right now.
  * `running` — a runner holds a job; `queued` — jobs wait and none is held; otherwise the newest ended job's outcome
- * (`failed` covers `failed` and `lost`; `cancelled` reads as `finished`, nothing failed), or `none` before any job.
+ * (`failed` covers `failed` and `lost`, `notStarted` a kind the runner refused; `cancelled` reads as `finished`, nothing failed), or `none` before any job.
  */
-export type JobsTileState = 'running' | 'queued' | 'failed' | 'finished' | 'none';
+export type JobsTileState = 'running' | 'queued' | 'failed' | 'notStarted' | 'finished' | 'none';
 
 export interface JobsTile {
   readonly state: JobsTileState;
@@ -84,7 +85,11 @@ export function jobsTileOf(jobs: readonly JobDto[]): JobsTile {
     return { state: 'none', kind: null, count: 0 };
   }
   return {
-    state: last.state === 'failed' || last.state === 'lost' ? 'failed' : 'finished',
+    state: isRefusedJob(last)
+      ? 'notStarted'
+      : last.state === 'failed' || last.state === 'lost'
+        ? 'failed'
+        : 'finished',
     kind: last.kind,
     count: 1,
   };
@@ -95,6 +100,7 @@ export const JOBS_TILE_ICONS: Readonly<Record<JobsTileState, IconName>> = {
   running: 'play',
   queued: 'clock',
   failed: 'alert',
+  notStarted: 'clock',
   finished: 'check',
   none: 'minus',
 };
@@ -109,6 +115,24 @@ export const JOB_STATE_ICONS: Readonly<Record<JobState, IconName>> = {
   lost: 'alert',
   cancelled: 'minus',
 };
+
+/**
+ * The runner does not run this kind of job (#1734): it ended as `failed`, but nothing ran, nothing broke and it counts
+ * towards no pause, so the console never words it as a failure.
+ */
+export function isRefusedJob(job: Pick<JobDto, 'state' | 'result'>): boolean {
+  return job.state === 'failed' && reasonOf(job) === KIND_NOT_RUN;
+}
+
+/** The i18n key of a job's state as the owner reads it. */
+export function jobStateKeyOf(job: Pick<JobDto, 'state' | 'result'>): string {
+  return `jobs.state.${isRefusedJob(job) ? 'notStarted' : job.state}`;
+}
+
+/** The glyph beside those words. */
+export function jobStateIconOf(job: Pick<JobDto, 'state' | 'result'>): IconName {
+  return isRefusedJob(job) ? 'clock' : JOB_STATE_ICONS[job.state];
+}
 
 /** Runner text is shown as one bounded line of plain text, never markup. */
 export const JOB_TEXT_MAX_LENGTH = 500;
@@ -173,10 +197,15 @@ export function isActionsSetupFailure(job: JobDto): boolean {
   return job.dispatch === 'actions' && job.state === 'failed' && failureReasonOf(job) !== 'other';
 }
 
-function failureReasonOf(job: JobDto): 'dispatch-failed' | 'actions-no-show' | 'other' {
+function reasonOf(job: Pick<JobDto, 'result'>): unknown {
   const metrics = job.result?.['metrics'];
-  const reason =
-    typeof metrics === 'object' && metrics !== null ? (metrics as Record<string, unknown>)['reason'] : null;
+  return typeof metrics === 'object' && metrics !== null
+    ? (metrics as Record<string, unknown>)['reason']
+    : null;
+}
+
+function failureReasonOf(job: JobDto): 'dispatch-failed' | 'actions-no-show' | 'other' {
+  const reason = reasonOf(job);
   return reason === ACTIONS_DISPATCH_FAILED || reason === ACTIONS_NO_SHOW ? reason : 'other';
 }
 
