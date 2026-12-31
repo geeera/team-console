@@ -750,7 +750,7 @@ test('an order sent with a file waits on a card that says why; «да» confirms
     await composer.getByRole('button', { name: ru('attachments.attach') }).click();
     await (await chooser).setFiles([{ name: 'board.png', mimeType: 'image/png', buffer: PIXEL }]);
     // Without a file these words are an order, done at once.
-    await page.getByTestId('chat-field').fill('заведи задачу «Экспорт доски»');
+    await page.getByTestId('chat-field').fill('заведи задачу про экспорт доски');
     await page.getByTestId('chat-send').click();
     await expect(page.getByTestId('chat-field')).toHaveValue('');
     const message = ((await (await api.get(CHAT)).json()) as ChatPageDto).messages.at(-1);
