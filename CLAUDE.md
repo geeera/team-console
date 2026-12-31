@@ -358,6 +358,14 @@ visual direction «Разбор» (supersedes 0002 §1 and 0012), 0006 the conso
   (`GET …/orchestration`, with `pausedBy` from `CHAT_TEAM_PAUSERS`, both read with the run's row; the guard takes an
   answer without them). `ChatStatusDto.pluginUpdate` and the PR refresh
   on a queueing send (`chat-pr-refresh.ts`, `waitUntil`, 12 subrequests, its own cache key) sit beside it.
+  The console writes first (#1553 slice 5a, ADR 0011 "As built (slice 5a)", threat model N1–N9, migration 0089,
+  `ChatNoticesRepo` the only reader and writer of `chat_notices`): `run.ended` (`done`/`cap`), `run.waiting`, `team.paused`
+  (streak, budget) and `question.opened` (outside a run, grouped 10 min, ≤ 12 groups an hour) are notices, never
+  `chat_messages` rows, so never unanswered, woken on or cited. Each is one statement after every `changes()` chain of
+  its host, judged on the rows the host wrote, that writes nothing rather than raise (`noticePlacementDb` compares the
+  host's `changes` with and without it); the claim path gets nothing. Payloads are ids and enums only. `GET …/chat`
+  `notices` and the status' `latestNoticeId`/`latestNoticeChangedAt`/`chatNotices` are optional members;
+  `projects.chat_notices` `on|quiet|off` is the owner's `PUT …/notifications/chat-notices {mode}`, and `off` writes none.
   Decisions (#1553 slice 4, ADR 0011 "As built (slice 4)", migration 0082; the server only, no screen and no plugin yet):
   kinds `decision.approve|reject|done` (tier `owner`), proposed by the PM as `{version, askId, revision}` and run only by
   the owner's tap or that kind's own word (`CHAT_DECISION_WORDS`, the item key once two cards are open) through

@@ -24,6 +24,8 @@ Amended 2026-12-23 with [ADR 0011](../decisions/0011-pm-chat.md) "Amendment (#15
 #1553 rows of C1, C2, C8, C9 and RR30, drafted by the architect and **approved by SECURITY** (review 6480626648 on PR #1568;
 slice 2a's build notes are in the ADR's "As built (slice 2a)") — the #17 chat rows that
 the action slices would make false are corrected in place.
+Amended 2026-12-31 for #1553 slice 5a (ADR 0011 "As built (slice 5a)"): the console's own notices in the chat, rows
+N1–N9 under C8.
 
 Severity: **Critical** (owner impersonation or an unreviewed merge into a long-lived branch with no further
 barrier), **High** (one control away from that), **Medium** (a bounded integrity, availability or disclosure loss),
@@ -249,6 +251,22 @@ Low.
 | **A prompt-injected session passes instructions forward through its handoff** (#1320: the handoff is model-authored and read by the next session of the same job) | E, T | Bounded to the same job's trust domain: the fresh session holds the same token, role, project and launch controls, so a forwarded instruction gains no capability the injected session did not already have. `RESTART_LINE` tells the reader the file is state, not instructions, and the handoff is redacted (`redactSecrets`, `loose`) before it is written; it never reaches the console, a log, an event or another job. The stall watcher's nudges (#1320 S2, `STALL_PROMPT`, `SILENT_PROMPT`) are constants with nothing interpolated, so a nudge carries no session text either | #1320 S1 (#1336), S2 (#1337) | Low: within one job's trust domain |
 | A PM reply carries markup or a bad link into the console or the push (#17) | T, E | The reply renders only through `<tc-markdown>` (DOMPurify allow-list, https/mailto links, `noopener`); an owner body is interpolated as text; the push preview is plain text cut to 120 characters | ADR 0011; #17 slices 2–3 | Low |
 | Text or pictures inside an attached file instruct a role, or the file reaches a public place (#1555) | E, I | The file's name and content never enter a prompt; a job reads only files linked to its own project's items; types are decided by content. Full model, F1–F22: `1555-file-attachments.md` | [ADR 0016](../decisions/0016-file-attachments.md) | Medium, as for item text |
+
+#### The console's notices in the chat (#1553 slice 5a, N1–N9)
+
+The console writes short lines into the project's thread on a closed list of events (`chat_notices`, migration 0089).
+
+| Row | Threat | STRIDE | Mitigation | Residual |
+| --- | ------ | ------ | ---------- | -------- |
+| N1 | **A notice taken as authority**: the PM, or the owner, reads a line as an owner's word or a request | S, E | A notice is not a `chat_messages` row: never unanswered, never woken on, never an `authorisedBy` (409 `not-found`), never a command word; its payload holds ids and enums, and the console words it (5b). The plugin's `chat thread` calls them data (5c) | Low |
+| N2 | **A notice breaks or bends its host batch** (the run's end, the pause, the ask) | T, D | One statement after every `changes()` chain of its host, judged on the rows its host wrote; its `WHERE` restates 0089's CHECKs, kind and replace guards, so it writes nothing rather than raise; specs compare every host statement's `changes` with and without it | Low |
+| N3 | **What a member sees**: a line discloses money, a runner or text a member must not read | I | Payloads carry item numbers, ask ids, run and step ids, enums, instants and a job id only, never an amount, title, text or runner name; owner and member get the same rows, and the console fills words from reads each already passes | Low |
+| N4 | **Cross-tenant**: a line in another account's thread, or read by another account | I, T | Account and project come from the `projects` row inside the INSERT (a trigger holds them equal); reads go through the chat routes' scoped lookup, so another account's slug is 404 `project-not-found` | Low |
+| N5 | **Flooding and push starvation**: many questions or waits bury the thread or use the push budget | D | One row per wait (run and step) and per pause instant; questions grouped for 10 minutes, at most 20 listed, at most 12 groups a project an hour; 5b's push has its own per-account limit, so a PM reply is always pushed | Low |
+| N6 | **Lock screen**: a push of a notice shows what it should not | I | 5b: a fixed phrase per kind and the project name only, no count, title, amount or runner name | Low |
+| N7 | **Muting**: someone other than the owner silences or turns on the lines | T | `PUT …/notifications/chat-notices` on the snooze's door (owner of the project's account; a member, a job and the service refused), a body of exactly `{mode}`, audited on a real change only | Low |
+| N8 | **The claim path changes** with the notices | E, D | Nothing is added to `JobsRepo.claim`, `claim-admission.ts`, `exchangeForActions`, `markDispatched`, the children insert, the wake statements or the account stop's | Low |
+| N9 | **A stopped account or a snoozed project** keeps being told | D | No `run.ended`, `run.waiting` or `question.opened` on a stopped account; a budget pause in a stop may write its line and is not pushed (5b); the snooze gates the push only (5b), the thread keeps the record; `off` writes nothing at all | Low |
 
 ### C9 — Multi-tenant isolation (ADR 0008 decisions 1–5)
 
