@@ -17,6 +17,7 @@ import {
   type RunNowKind,
 } from '@console/entities/job';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { Button, Field, Icon, Select } from '@console/shared/ui';
 import type { JobDto, JobKind } from '@shared/contracts';
@@ -44,7 +45,7 @@ const QUEUED_KEY: Readonly<Record<RunNowWait, string>> = {
  */
 @Component({
   selector: 'tc-run-now',
-  imports: [Button, Field, Icon, Select, TranslocoPipe],
+  imports: [Button, Field, Icon, RouterLink, Select, TranslocoPipe],
   template: `
     <form class="run-now" data-testid="run-now" [attr.aria-labelledby]="titleId" (submit)="run($event)">
       <h4 class="run-now__title" [id]="titleId">{{ 'jobs.runNow.title' | transloco }}</h4>
@@ -84,6 +85,13 @@ const QUEUED_KEY: Readonly<Record<RunNowWait, string>> = {
           <tc-icon name="lock" size="sm" />
           <span>{{ reason | transloco }}</span>
         </p>
+        @if (reason === kindNotRunReason) {
+          <div>
+            <a tc-button size="sm" routerLink="/settings/runners" data-testid="run-now-open-runners">
+              {{ 'runners.help.openRunners' | transloco }}<tc-icon name="chevron-right" size="sm" />
+            </a>
+          </div>
+        }
       }
       <!-- One live region for both outcomes, so a screen reader hears the answer to the press either way. -->
       <p class="run-now__outcome" role="status" data-testid="run-now-outcome">
@@ -177,8 +185,9 @@ export class RunNow {
     }));
   });
   protected readonly selected = signal<RunNowKind>(RUN_NOW_KINDS[0]);
+  protected readonly kindNotRunReason = 'jobs.err.kindNotRun';
   protected readonly blockedReason = computed(
-    () => this.offReason() ?? (this.refusedKinds().includes(this.selected()) ? 'jobs.err.kindNotRun' : null),
+    () => this.offReason() ?? (this.refusedKinds().includes(this.selected()) ? this.kindNotRunReason : null),
   );
   protected readonly submitting = signal(false);
   /** Cleared when the reason changes: the reason then says the same, and after a resume it is no longer true. */

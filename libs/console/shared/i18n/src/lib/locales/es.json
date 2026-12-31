@@ -3603,6 +3603,7 @@
       "running": "En curso",
       "finished": "Finalizado",
       "failed": "Fallido",
+      "notStarted": "No empezó",
       "lost": "Perdido",
       "cancelled": "Cancelado"
     },
@@ -3665,6 +3666,7 @@
       "running": "En curso: {{kind}}",
       "queued": "En cola: {{n}}",
       "failed": "Fallo: {{kind}}",
+      "notStarted": "No empezó: {{kind}}",
       "finished": "Finalizado: {{kind}}",
       "none": "Sin ejecuciones",
       "unknown": "Desconocido",
@@ -3817,6 +3819,7 @@
     "title": "Ejecución del equipo",
     "openRun": "Abrir la ejecución",
     "boardLine": "En curso · paso {{n}} de {{max}}",
+    "boardLineWaiting": "En espera · paso {{n}} de {{max}}",
     "boardLineStopped": "A la espera de reanudar · paso {{n}} de {{max}}",
     "state": {
       "starting": "La ejecución está comenzando: el primer paso está en cola.",

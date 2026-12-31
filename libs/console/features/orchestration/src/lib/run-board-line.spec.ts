@@ -42,6 +42,15 @@ describe('RunBoardLine (#1036, #1182)', () => {
     expect(state).not.toContain('Идёт');
   });
 
+  it('never says a waiting run is under way (#1734)', async () => {
+    const root = await render(
+      runningOrchestrationFixture({ state: 'waiting-owner', waitReason: 'kind-not-run' }),
+    );
+    const state = root.querySelector('[data-testid="run-board-line-state"]')?.textContent ?? '';
+    expect(state).toContain('Ждёт');
+    expect(state).not.toContain('Идёт');
+  });
+
   it('says the step while a run is on, and nothing about an idle one', async () => {
     const running = await render(runningOrchestrationFixture());
     expect(running.querySelector('[data-testid="run-board-line-state"]')?.textContent).toMatch(/\d+/);

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { JOB_STATE_ICONS, JobEventTail } from '@console/entities/job';
+import { JobEventTail, jobStateIconOf, jobStateKeyOf } from '@console/entities/job';
 import { isLeaseLapsed, jobOutcomeTextOf, stepNextKeyOf } from '@console/entities/orchestration';
 import { LocalTimePipe, TranslocoPipe } from '@console/shared/i18n';
 import { Icon } from '@console/shared/ui';
@@ -37,7 +37,7 @@ let nextStepId = 0;
         <tc-icon [name]="mark()" size="sm" />
         <span class="run-step__title">{{ 'run.step.title' | transloco: { n: step().n } }}</span>
         <span class="run-step__meta"
-          >{{ 'jobs.state.' + step().job.state | transloco }} ·
+          >{{ stateKey() | transloco }} ·
           <time [attr.datetime]="step().job.createdAt">{{ step().job.createdAt | localTime }}</time></span
         >
         @if (nextKey(); as key) {
@@ -155,7 +155,8 @@ export class RunStep {
   readonly toggled = output<void>();
 
   protected readonly bodyId = `tc-run-step-${nextStepId++}`;
-  protected readonly mark = computed(() => JOB_STATE_ICONS[this.step().job.state]);
+  protected readonly mark = computed(() => jobStateIconOf(this.step().job));
+  protected readonly stateKey = computed(() => jobStateKeyOf(this.step().job));
   protected readonly nextKey = computed(() => stepNextKeyOf(this.step()));
   protected readonly isHeld = computed(() => {
     const state = this.step().job.state;

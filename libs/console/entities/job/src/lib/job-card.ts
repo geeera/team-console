@@ -8,16 +8,8 @@ import {
   TranslocoPipe,
   TranslocoService,
 } from '@console/shared/i18n';
-import {
-  Chip,
-  Icon,
-  Ledger,
-  LedgerRow,
-  StatusCard,
-  type ChipTone,
-  type StatusCardTone,
-} from '@console/shared/ui';
-import { finishCostOf, type JobDto, type JobEventDto, type JobState } from '@shared/contracts';
+import { Chip, Icon, Ledger, LedgerRow, StatusCard } from '@console/shared/ui';
+import { finishCostOf, type JobDto, type JobEventDto } from '@shared/contracts';
 import { JobEventTail } from './job-event-tail';
 import { JobHeldLine } from './job-held-line';
 import { heldOf } from './job-held.model';
@@ -25,19 +17,11 @@ import {
   cancelledByStopAt,
   isActionsSetupFailure,
   isCancelledByStop,
-  JOB_STATE_ICONS,
+  jobStateIconOf,
+  jobStateKeyOf,
+  jobStateToneOf,
   jobSummaryOf,
 } from './job.model';
-
-const TONES: Readonly<Record<JobState, StatusCardTone & ChipTone>> = {
-  queued: 'neutral',
-  claimed: 'warning',
-  running: 'warning',
-  finished: 'success',
-  failed: 'danger',
-  lost: 'danger',
-  cancelled: 'neutral',
-};
 
 let nextCardId = 0;
 
@@ -77,9 +61,7 @@ let nextCardId = 0;
         <div tc-status-card-who>
           <h3 tc-status-card-title [id]="titleId">{{ 'jobs.kind.' + job().kind | transloco }}</h3>
           <p tc-status-card-meta>
-            <tc-chip [tone]="tone()" data-testid="job-state">{{
-              'jobs.state.' + job().state | transloco
-            }}</tc-chip>
+            <tc-chip [tone]="tone()" data-testid="job-state">{{ stateKey() | transloco }}</tc-chip>
           </p>
         </div>
       </div>
@@ -208,8 +190,9 @@ export class JobCard {
   private readonly transloco = inject(TranslocoService);
 
   protected readonly titleId = `tc-job-card-${nextCardId++}`;
-  protected readonly tone = computed(() => TONES[this.job().state]);
-  protected readonly mark = computed(() => JOB_STATE_ICONS[this.job().state]);
+  protected readonly tone = computed(() => jobStateToneOf(this.job()));
+  protected readonly stateKey = computed(() => jobStateKeyOf(this.job()));
+  protected readonly mark = computed(() => jobStateIconOf(this.job()));
   protected readonly isHeld = computed(
     () => this.job().state === 'claimed' || this.job().state === 'running',
   );

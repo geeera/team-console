@@ -3603,6 +3603,7 @@
       "running": "Läuft",
       "finished": "Abgeschlossen",
       "failed": "Fehlgeschlagen",
+      "notStarted": "Nicht gestartet",
       "lost": "Verloren",
       "cancelled": "Abgebrochen"
     },
@@ -3665,6 +3666,7 @@
       "running": "Läuft: {{kind}}",
       "queued": "Eingereiht: {{n}}",
       "failed": "Fehlschlag: {{kind}}",
+      "notStarted": "Nicht gestartet: {{kind}}",
       "finished": "Abgeschlossen: {{kind}}",
       "none": "Keine Jobs",
       "unknown": "Unbekannt",
@@ -3817,6 +3819,7 @@
     "title": "Teamlauf",
     "openRun": "Lauf öffnen",
     "boardLine": "Läuft · Schritt {{n}} von {{max}}",
+    "boardLineWaiting": "Wartet · Schritt {{n}} von {{max}}",
     "boardLineStopped": "Wartet auf Fortsetzung · Schritt {{n}} von {{max}}",
     "state": {
       "starting": "Der Lauf beginnt: Der erste Schritt ist in der Warteschlange.",

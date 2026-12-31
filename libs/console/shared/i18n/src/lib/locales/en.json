@@ -3603,6 +3603,7 @@
       "running": "Running",
       "finished": "Finished",
       "failed": "Failed",
+      "notStarted": "Didn’t start",
       "lost": "Lost",
       "cancelled": "Cancelled"
     },
@@ -3665,6 +3666,7 @@
       "running": "Running: {{kind}}",
       "queued": "Queued: {{n}}",
       "failed": "Failed: {{kind}}",
+      "notStarted": "Didn’t start: {{kind}}",
       "finished": "Finished: {{kind}}",
       "none": "No runs",
       "unknown": "Unknown",
@@ -3817,6 +3819,7 @@
     "title": "Team run",
     "openRun": "Open the run",
     "boardLine": "Running · step {{n}} of {{max}}",
+    "boardLineWaiting": "Waiting · step {{n}} of {{max}}",
     "boardLineStopped": "Waiting to be resumed · step {{n}} of {{max}}",
     "state": {
       "starting": "The run is starting: its first step is queued.",

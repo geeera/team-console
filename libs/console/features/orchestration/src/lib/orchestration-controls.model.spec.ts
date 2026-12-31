@@ -18,6 +18,7 @@ describe('controlsViewOf', () => {
       isBusy: false,
       isOff: false,
       reasonKey: null,
+      leadsToRunners: false,
       stateKey: 'orchestration.state.idle',
       stateParams: { steps: '0', step: '0', max: '20' },
     });
@@ -68,6 +69,7 @@ describe('controlsViewOf', () => {
     const start = controlsViewOf({ ...base, isRefused: true });
     expect(start.isOff).toBe(true);
     expect(start.reasonKey).toBe('orchestration.reason.kindNotRun');
+    expect(start.leadsToRunners).toBe(true);
     const stop = controlsViewOf({ ...base, isRefused: true, run: runningOrchestrationFixture() });
     expect(stop).toMatchObject({ action: 'stop', isOff: false, reasonKey: null });
   });

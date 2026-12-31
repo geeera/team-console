@@ -88,6 +88,10 @@ describe('OrchestrationWait (#1035)', () => {
     expect(root.querySelector('[data-testid="orchestration-wait"]')?.getAttribute('data-reason')).toBe(
       reason,
     );
+    // #1734: only the runner's refusal is settled on the runners page.
+    expect(root.querySelector('[data-testid="orchestration-wait-open-runners"]')?.getAttribute('href')).toBe(
+      reason === 'kind-not-run' ? '/settings/runners' : undefined,
+    );
   });
 
   it('a stall the runner escalated says so instead of «обновите раннер», and links the run (#1320 S3)', async () => {

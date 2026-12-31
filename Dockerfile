@@ -56,7 +56,7 @@ RUN cp package-lock.json /tmp/workspace-lock.json \
   && node /tmp/check-runtime-tree.mjs /tmp/workspace-lock.json /app \
   && npm ls --all > /tmp/npm-ls.txt \
   && ! grep ' extraneous$' /tmp/npm-ls.txt \
-  && npm ls sharp undici \
+  && npm ls sharp undici ws \
   && rm /tmp/npm-ls.txt /tmp/workspace-lock.json /tmp/runtime-package.mjs /tmp/check-runtime-tree.mjs node_modules/.package-lock.json
 
 # --- runtime: wrangler only, the bundled Worker, the built assets, the config and the migrations ---

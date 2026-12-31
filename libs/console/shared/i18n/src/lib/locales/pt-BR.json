@@ -3603,6 +3603,7 @@
       "running": "Em execução",
       "finished": "Concluído",
       "failed": "Falhou",
+      "notStarted": "Não começou",
       "lost": "Perdido",
       "cancelled": "Cancelado"
     },
@@ -3665,6 +3666,7 @@
       "running": "Em execução: {{kind}}",
       "queued": "Na fila: {{n}}",
       "failed": "Falhou: {{kind}}",
+      "notStarted": "Não começou: {{kind}}",
       "finished": "Concluído: {{kind}}",
       "none": "Sem execuções",
       "unknown": "Desconhecido",
@@ -3817,6 +3819,7 @@
     "title": "Execução da equipe",
     "openRun": "Abrir a execução",
     "boardLine": "Em execução · etapa {{n}} de {{max}}",
+    "boardLineWaiting": "Aguardando · etapa {{n}} de {{max}}",
     "boardLineStopped": "Aguardando a retomada · etapa {{n}} de {{max}}",
     "state": {
       "starting": "A execução está começando: a primeira etapa está na fila.",

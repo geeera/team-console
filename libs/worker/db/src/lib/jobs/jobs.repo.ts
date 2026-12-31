@@ -14,6 +14,7 @@ import {
   JOB_EVENTS_MAX_PER_JOB,
   JOB_MAX_ATTEMPTS,
   JOB_MAX_MINUTES_MAX,
+  KIND_NOT_RUN,
   RUNNER_POLICY_OFFLINE_DEFAULT_SECONDS,
 } from '@shared/contracts';
 import {
@@ -693,6 +694,8 @@ export class JobsRepo {
            UNION ALL
            SELECT id, role, state, created_at, NULL FROM jobs
            WHERE project_slug = ?2 AND created_at >= ?4 AND state IN ('failed', 'lost') AND finished_at >= ?3
+             AND NOT (state = 'failed' AND COALESCE(json_extract(result, '$.metrics.reason'), '') = '${KIND_NOT_RUN}'
+               AND NOT EXISTS (SELECT 1 FROM json_each(result, '$.metrics') WHERE key <> 'reason'))
          ), ranked AS (
            SELECT role, state, item, ROW_NUMBER() OVER (
              PARTITION BY role, item IS NULL ORDER BY state = 'queued', created_at, item, id) AS place

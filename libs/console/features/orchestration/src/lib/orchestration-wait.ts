@@ -16,7 +16,7 @@ import {
 } from '@console/entities/orchestration';
 import { projectRunRouteOf } from '@console/entities/project';
 import { TranslocoPipe } from '@console/shared/i18n';
-import { Button, Callout } from '@console/shared/ui';
+import { Button, Callout, Icon } from '@console/shared/ui';
 import { WAIT_KEYS } from './wait-keys';
 import type { NeedsYouProjectRef, OrchestrationWaitReason } from '@shared/contracts';
 
@@ -47,7 +47,7 @@ let nextWaitId = 0;
  */
 @Component({
   selector: 'tc-orchestration-wait',
-  imports: [Button, Callout, RouterLink, TranslocoPipe],
+  imports: [Button, Callout, Icon, RouterLink, TranslocoPipe],
   template: `
     <section
       tc-callout
@@ -80,6 +80,11 @@ let nextWaitId = 0;
           <a tc-button data-testid="orchestration-wait-open-run" [routerLink]="runLink()">{{
             'run.openRun' | transloco
           }}</a>
+        }
+        @if (wait().reason === 'kind-not-run') {
+          <a tc-button routerLink="/settings/runners" data-testid="orchestration-wait-open-runners">
+            {{ 'runners.help.openRunners' | transloco }}<tc-icon name="chevron-right" size="sm" />
+          </a>
         }
       </div>
       @if (offReason(); as reason) {

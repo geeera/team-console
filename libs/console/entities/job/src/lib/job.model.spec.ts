@@ -3,9 +3,13 @@ import {
   actionsFirstJobOf,
   currentJobsOf,
   isActionsSetupFailure,
+  isRefusedJob,
   JOB_TEXT_MAX_LENGTH,
   jobEventTextOf,
   cancelledByStopAt,
+  jobStateIconOf,
+  jobStateToneOf,
+  jobStateKeyOf,
   jobSummaryOf,
   jobsTileOf,
   recentJobsOf,
@@ -37,6 +41,26 @@ describe('job model', () => {
     const finished = jobFixture({ id: first, state: 'finished', finishedAt: '2026-11-11T09:20:00.000Z' });
     expect(recentJobsOf([finished, running, failed]).map((job) => job.id)).toEqual([second, first]);
     expect(recentJobsOf([finished, failed], 1).map((job) => job.id)).toEqual([second]);
+  });
+
+  it('words a kind the runner refused apart from a failure, and nothing else (#1734)', () => {
+    const refused = jobFixture({ state: 'failed', result: { metrics: { reason: 'kind-not-run' } } });
+    expect(isRefusedJob(refused)).toBe(true);
+    expect(jobStateKeyOf(refused)).toBe('jobs.state.notStarted');
+    expect(jobStateIconOf(refused)).toBe('clock');
+    expect(jobStateToneOf(refused)).toBe('neutral');
+    expect(jobsTileOf([refused])).toMatchObject({ state: 'notStarted', count: 1 });
+    for (const real of [
+      jobFixture({ state: 'failed', result: { metrics: { reason: 'exit' } } }),
+      jobFixture({ state: 'failed', result: { summary: 'kind-not-run' } }),
+      jobFixture({ state: 'failed', result: { metrics: { reason: 'kind-not-run', num_turns: 3 } } }),
+      jobFixture({ state: 'failed', result: null }),
+    ]) {
+      expect(isRefusedJob(real)).toBe(false);
+      expect(jobStateKeyOf(real)).toBe('jobs.state.failed');
+      expect(jobsTileOf([real]).state).toBe('failed');
+    }
+    expect(isRefusedJob({ ...refused, state: 'finished' })).toBe(false);
   });
 
   describe('jobsTileOf', () => {

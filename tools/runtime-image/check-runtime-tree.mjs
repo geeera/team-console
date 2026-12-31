@@ -46,7 +46,7 @@ export const SHARP_FLOOR = '0.35.5';
  * sides to that line and to the lockfile.
  * @type {Readonly<Record<string, string>>}
  */
-export const PINNED_BY_OVERRIDE = { sharp: 'miniflare', undici: 'miniflare' };
+export const PINNED_BY_OVERRIDE = { sharp: 'miniflare', undici: 'miniflare', ws: 'miniflare' };
 const WRANGLER = 'node_modules/wrangler';
 /** Where npm links executables: `.bin/<name>` of the top node_modules or of a package's own. */
 const BIN_LINK = /^node_modules\/(?:(?:@[^/]+\/[^/.][^/]*|[^/.@][^/]*)\/node_modules\/)*\.bin\/[^/]+$/;
@@ -520,7 +520,7 @@ export function checkRuntimeTree({
   for (const problem of specialFiles(root)) if (!problems.includes(problem)) problems.push(problem);
 
   // The tree was pruned under this manifest. Without the workspace's `overrides` npm is free to re-resolve the
-  // packages they pin (sharp, undici) the next time it touches the tree (#263, #1005).
+  // packages they pin (sharp, undici, ws) the next time it touches the tree (#263, #1005).
   problems.push(...overrideProblems(runtimeManifest));
 
   // Not vacuous: the comparison covered the tree this image is built for.
