@@ -714,8 +714,10 @@ writes there. The events carry a second notice: `{chatFiles: 'allowed'}`, or `{c
 reasons above; an older plugin's turn answers as before, without the files. The folder goes with the job's.
 
 **What a chat turn leaves in the job's log (#1555).** The PM's own words may tell what a file shows and would outlive it, so
-they stay out of the job's events and of its summary: the events name the tools used and carry the notices, the errors
-the CLI prints and how the turn ended. The PM's answer is in the chat.
+they stay out of the job's events and of its summary: the events name the tools used and carry the notices, what the CLI
+prints on stderr and how the turn ended. An API error is there by its code and status alone (`{apiError: 'billing_error',
+status: 400}`, and `The Claude API refused the request: invalid_request_error (400).` in the summary); any other text on
+the CLI's stdout is dropped, its own warnings included. The PM's answer is in the chat.
 
 **Git config allow-list (#645, #694).** Besides planted hooks, the runner refuses a mirror or clone that has an
 `objects/info/alternates` file, or whose effective config (read with the job's `HOME` and without the host's own

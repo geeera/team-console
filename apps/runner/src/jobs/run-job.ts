@@ -811,6 +811,15 @@ async function readySigning(
 }
 
 /** How the job ended, from its last process and the usage summed over its sessions. */
+/** Why a session failed, told without its words. */
+function wordlessFailureOf(final: StreamResult | null, exitCode: number | null): string {
+  const error = final?.apiError ?? null;
+  if (error === null) {
+    return `The CLI exited with ${String(exitCode)}.`;
+  }
+  return `The Claude API refused the request: ${error.code}${error.status === null ? '' : ` (${String(error.status)})`}.`;
+}
+
 function finishOf(
   outcome: SessionsOutcome,
   { kind, keepsTextPrivate }: { readonly kind: ClaimedJob['kind']; readonly keepsTextPrivate: boolean },
@@ -875,7 +884,7 @@ function finishOf(
         };
       }
       return {
-        finish: failed(words === '' ? `The CLI exited with ${String(status.exitCode)}.` : words, {
+        finish: failed(words === '' ? wordlessFailureOf(final, status.exitCode) : words, {
           reason: 'exit',
           ...exit,
           ...metrics,

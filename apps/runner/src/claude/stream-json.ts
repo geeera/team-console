@@ -13,6 +13,8 @@ export interface StreamResult {
   readonly isError: boolean;
   readonly subtype: string;
   readonly text: string;
+  /** What the API answered when the CLI gave up on it; `null` when the result names no API error. */
+  readonly apiError: StreamApiError | null;
   readonly costUsd: number | null;
   readonly turns: number | null;
   readonly durationMs: number | null;
@@ -25,6 +27,12 @@ export interface StreamResult {
   readonly modelUsage: readonly JobModelUsage[] | null;
   /** The session the result closes (#1320); `null` when absent or not UUID-shaped. */
   readonly sessionId: string | null;
+}
+
+/** An API error by the CLI's own fields beside the text (`billing_error`, 400), so it can be shown without the text. */
+export interface StreamApiError {
+  readonly code: string;
+  readonly status: number | null;
 }
 
 /** Each count `null` when absent or not a non-negative whole number. */
@@ -144,6 +152,18 @@ function modelUsageOf(value: unknown): readonly JobModelUsage[] | null {
   return known.length === 0 || known.length < entries.length ? null : known;
 }
 
+/** A code, never words: anything else in the field is dropped, so no sentence can pass as one. */
+const API_ERROR_CODE = /^[a-z][a-z0-9]*(?:_[a-z0-9]+){0,5}$/;
+const API_ERROR_CODE_MAX = 64;
+
+function apiErrorOf(code: unknown, status: unknown): StreamApiError | null {
+  if (typeof code !== 'string' || code.length > API_ERROR_CODE_MAX || !API_ERROR_CODE.test(code)) {
+    return null;
+  }
+  const known = typeof status === 'number' && Number.isInteger(status) && status >= 100 && status <= 599;
+  return { code, status: known ? status : null };
+}
+
 const sessionIdOf = (value: Record<string, unknown>): string | null => {
   const id = value['session_id'];
   return typeof id === 'string' && SESSION_ID.test(id) ? id : null;
@@ -203,7 +223,7 @@ function unparsedLineOf(line: string): StreamLine {
   return { ...EMPTY, events: [log(line)], text: line };
 }
 
-/** The events without the session's own words (`payload.line`): tool names and notices stay. */
+/** The events without the session's own words (`payload.line`): tool names, notices and API error codes stay. */
 export function withoutText(events: readonly JobEventInput[]): readonly JobEventInput[] {
   return events.filter((event) => !('line' in event.payload));
 }
@@ -235,6 +255,15 @@ export function parseStreamLine(raw: string): StreamLine {
       };
     case 'assistant': {
       const events: JobEventInput[] = [];
+      const apiError =
+        value['is_api_error_message'] === true ? apiErrorOf(value['error'], value['api_error_status']) : null;
+      if (apiError !== null) {
+        events.push({
+          level: 'warn',
+          kind: 'notice',
+          payload: { apiError: apiError.code, status: apiError.status },
+        });
+      }
       const texts: string[] = [];
       const tools: string[] = [];
       for (const part of contentOf(value['message'])) {
@@ -265,6 +294,8 @@ export function parseStreamLine(raw: string): StreamLine {
         isError: value['is_error'] === true,
         subtype: typeof value['subtype'] === 'string' ? value['subtype'] : 'unknown',
         text,
+        apiError:
+          value['is_error'] === true ? apiErrorOf(value['api_error_type'], value['api_error_status']) : null,
         costUsd: numberOrNull(value['total_cost_usd']),
         turns: numberOrNull(value['num_turns']),
         durationMs: numberOrNull(value['duration_ms']),

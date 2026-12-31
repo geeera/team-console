@@ -243,6 +243,7 @@ describe('job lifecycle', () => {
 
     async function runChat(
       manifest: string | null,
+      scenario: number = SCENARIO.ok,
     ): Promise<{ argv: string[]; client: ReturnType<typeof recordingConsole> }> {
       if (manifest !== null) {
         await mkdir(join(fixture.repo, '.claude', 'skills', 'pm-chat'), { recursive: true });
@@ -261,7 +262,7 @@ describe('job lifecycle', () => {
       const client = recordingConsole();
       // The fake CLI's default scenario; only the launch is judged here, never refused for the plugin.
       const report = await runJob(
-        jobFixture({ kind: 'chat', role: 'pm', items: [SCENARIO.ok] }),
+        jobFixture({ kind: 'chat', role: 'pm', items: [scenario] }),
         sentinels.jobToken,
         depsFor(client, { backend: new Recording(fixture.home) }),
       );
@@ -322,6 +323,19 @@ describe('job lifecycle', () => {
       expect(client.sent.some((event) => 'line' in event.payload)).toBe(false);
       expect(client.sent.some((event) => 'cli' in event.payload)).toBe(true);
       expect(client.finished.at(-1)).toMatchObject({ result: 'finished', summary: '' });
+    });
+
+    it('tells an API error by its code, in the events and the summary, with none of the text (#1555)', async () => {
+      const { client } = await runChat(JSON.stringify({ version: '0.19.0' }), SCENARIO.apiError);
+      expect(client.sent.map((event) => event.payload)).toContainEqual({
+        apiError: 'billing_error',
+        status: 400,
+      });
+      expect(client.finished.at(-1)).toMatchObject({
+        result: 'failed',
+        summary: 'The Claude API refused the request: invalid_request_error (400).',
+      });
+      expect(JSON.stringify([client.sent, client.finished])).not.toMatch(/invoice|Credit balance/);
     });
 
     it('judges no other kind, and logs its text', async () => {
