@@ -518,7 +518,7 @@ async function trackerChat(
   return { api, runner };
 }
 
-/** The owner says `ownerBody`; the runner's chat job proposes `action` citing it, with `reply` carrying the card. */
+/** The owner says `ownerBody`; the runner's chat job proposes `action` citing it, with its `reply` carrying the card. */
 async function propose(
   api: APIRequestContext,
   runner: E2eRunner,
@@ -544,7 +544,7 @@ async function proposeFor(
       ...action,
       authorisedBy: messageId,
       clientKey: `${claim.job.id}:a1`,
-      reply: 'Сделать так? Ответьте на карточке.',
+      reply: action['reply'] ?? 'Сделать так? Ответьте на карточке.',
     },
     headers: { Authorization: `Bearer ${claim.jobToken}`, 'X-Runner-Jwt': runnerJwt(runner) },
   });
@@ -573,6 +573,38 @@ const createTask = (title: string, body = 'Владелец выгружает �
  * The button is on screen and nothing lies over its centre: the sticky composer, grown by the chip, must not cover the
  * newest card's answer. Checked as the reader left it, with no scroll of the test's own.
  */
+type Box = NonNullable<Awaited<ReturnType<ReturnType<Page['locator']>['boundingBox']>>>;
+
+/** Taps «Нужен ваш ответ» until it goes, and says where it stood for the last tap. */
+async function followCue(page: Page): Promise<Box> {
+  const cue = page.getByTestId('chat-answer-cue');
+  let spot: Box | null = null;
+  for (let taps = 0; (await cue.count()) > 0; taps += 1) {
+    expect(taps, 'the cue ends at the buttons').toBeLessThan(10);
+    spot = await cue.boundingBox();
+    await cue.click();
+    // The watch reports a frame after the scroll.
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+  }
+  if (spot === null) {
+    throw new Error('the cue was not there to follow');
+  }
+  return spot;
+}
+
+async function expectClearOf(spot: Box, buttons: readonly ReturnType<Page['locator']>[]): Promise<void> {
+  for (const button of buttons) {
+    const box = await button.boundingBox();
+    const isClear = box !== null && (box.y + box.height <= spot.y || box.y >= spot.y + spot.height);
+    expect(
+      isClear,
+      `the button at ${JSON.stringify(box)} is clear of the cue at ${JSON.stringify(spot)}`,
+    ).toBe(true);
+  }
+}
+
 async function expectUncovered(button: ReturnType<Page['locator']>): Promise<void> {
   await expect(button).toBeInViewport();
   // Names what covers the button, so a failure on CI says where to look (#1649: seen there, not reproduced locally).
@@ -829,6 +861,140 @@ test('a card that replaces the chip’s card gets no chip by itself, and «да�
   } finally {
     await api.dispose();
   }
+});
+
+test.describe('a waiting card below a tall reply (#1618)', () => {
+  // The phone's height where the card falls under the composer once the reply opens at its first line.
+  test.use({ viewport: { width: 390, height: 780 } });
+
+  test('«Нужен ваш ответ» shows, takes the owner to the card with «Да» uncovered, and goes; at the end nothing covers the card', async ({
+    page,
+    stack,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'iphone', 'the phone’s layout, with its top and tab bars');
+    test.setTimeout(90_000);
+    const { api, runner } = await trackerChat(stack, testInfo.workerIndex);
+    try {
+      const paragraph =
+        'Экспорт нужен для отчёта инвестору; ниже — что войдёт в файл и что останется на доске.';
+      await propose(api, runner, 'Нужен экспорт доски?', {
+        ...createTask('Экспорт доски в CSV'),
+        reply: Array.from({ length: 8 }, () => paragraph).join('\n\n'),
+      });
+      await page.goto(`/p/${SLUG}/chat`);
+      const card = cards(page);
+      const yes = card.getByRole('button', { name: ru('chat.action.yes.create') });
+      const cue = page.getByRole('button', { name: ru('chat.answerCue') });
+      await expect(card).toHaveCount(1);
+      // The tall reply opens at its first line (#1643), its card under the composer: the cue says so.
+      await expect(cue).toBeVisible();
+      await expect(page.getByTestId('chat-new-reply')).toHaveCount(0);
+      await expectUncovered(cue);
+      expect(await cue.evaluate((button) => button.closest('.thread__composer') !== null)).toBe(true);
+      await expectAccessible(page, 'Chat, a waiting card below');
+
+      // At the thread's end the composer covers no part of the card's answer, and no cue is left.
+      const scrolledBy = await page.evaluate(() => {
+        const before = scrollY;
+        scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+        return scrollY - before;
+      });
+      expect(scrolledBy, 'the end is below where the thread opened').toBeGreaterThan(0);
+      await expect(cue).toHaveCount(0);
+      await expectUncovered(yes);
+      await expectUncovered(card.getByRole('button', { name: ru('chat.action.no') }));
+
+      // Back up past the card, as a reader would: the cue comes back.
+      await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+      await expect(cue).toBeVisible();
+
+      const lastSpot = await followCue(page);
+      await expect(cue).toHaveCount(0);
+      // A hand that keeps tapping the same spot must not meet an answer there (the tap guard lasts under a second).
+      await expectClearOf(lastSpot, [yes, card.getByTestId('chat-action-no')]);
+      // Focus is on the card as a whole, never on «Да»; the answer shows above the composer as the reader left it.
+      await expect(card).toBeFocused();
+      await expect(yes).not.toBeFocused();
+      await expectUncovered(yes);
+      await expectAccessible(page, 'Chat, at the waiting card');
+      await expectArmed(card);
+      await yes.click();
+      await expect(card.getByTestId('chat-action-state')).toHaveText(ru('chat.action.state.executed'));
+      expect(await itemTitles(api)).toContain('Экспорт доски в CSV');
+      await expect(cue).toHaveCount(0);
+    } finally {
+      await api.dispose();
+    }
+  });
+
+  test('a card taller than the screen is led through from its first line, no text skipped, and focus outlives the cue', async ({
+    page,
+    stack,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'iphone', 'the phone’s layout, with its top and tab bars');
+    test.setTimeout(90_000);
+    const { api, runner } = await trackerChat(stack, testInfo.workerIndex);
+    try {
+      const paragraph = 'Владелец выгружает доску в CSV, чтобы показать план команде вне консоли.';
+      const number = await createItem(api, SLUG, {
+        title: 'Экспорт доски',
+        body: Array.from({ length: 14 }, () => paragraph).join('\n\n'),
+        status: 'proposed',
+      });
+      await proposeDecision(api, runner, 'Что с экспортом?', 'decision.approve', number);
+      await page.goto(`/p/${SLUG}/chat`);
+      const card = cards(page);
+      const yes = card.getByTestId('chat-action-yes');
+      const cue = page.getByTestId('chat-answer-cue');
+      await card.locator('[aria-expanded="false"]').click();
+      await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+      await expect(cue).toBeVisible();
+
+      /** The part of the card between the top bar and the composer, in pixels from the card's top. */
+      const shown = (): Promise<{ from: number; to: number }> =>
+        card.evaluate((element) => {
+          const top = element.getBoundingClientRect().top;
+          const bar = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
+          const composer =
+            document.querySelector('.thread__composer')?.getBoundingClientRect().top ?? innerHeight;
+          return { from: Math.max(0, bar - top), to: composer - top };
+        });
+      let read = Math.max(0, (await shown()).to);
+      let jumps = 0;
+      while ((await cue.count()) > 0) {
+        expect(jumps, 'the cue ends at the buttons').toBeLessThan(10);
+        // From the keyboard, as focus stays on the card between jumps and the cue is one press away.
+        await cue.press('Enter');
+        jumps += 1;
+        await expect(card).toBeFocused();
+        const now = await shown();
+        expect(now.from, `jump ${String(jumps)} starts inside what was read`).toBeLessThanOrEqual(read);
+        read = now.to;
+        // The watch reports a frame after the scroll.
+        await page.evaluate(
+          () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+        );
+      }
+      expect(jumps, 'the card did not fit one screen').toBeGreaterThan(1);
+      await expectUncovered(yes);
+      await expect(yes).not.toBeFocused();
+
+      await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+      await expect(cue).toBeVisible();
+      await expectClearOf(await followCue(page), [yes, card.getByTestId('chat-action-no')]);
+
+      // Chromium blurs a focused element it removes; the reader still must not fall back to the page's start.
+      await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+      await cue.focus();
+      await page.evaluate(() =>
+        scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }),
+      );
+      await expect(cue).toHaveCount(0);
+      await expect(card).toBeFocused();
+    } finally {
+      await api.dispose();
+    }
+  });
 });
 
 test('«Нет» dismisses the card and writes nothing', async ({ page, stack }, testInfo) => {

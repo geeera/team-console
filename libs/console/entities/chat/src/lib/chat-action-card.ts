@@ -109,6 +109,9 @@ export class ChatActionCard {
   private readonly announcer = inject(LiveAnnouncer);
   private readonly transloco = inject(TranslocoService);
   private readonly statusLine = viewChild.required<ElementRef<HTMLElement>>('statusLine');
+  private readonly group = viewChild.required<unknown, ElementRef<HTMLElement>>('group', {
+    read: ElementRef,
+  });
   private readonly errorLine = viewChild<ElementRef<HTMLElement>>('errorLine');
   private readonly yesButton = viewChild<string, ElementRef<HTMLElement>>('yesButton', { read: ElementRef });
   private readonly undoButton = viewChild<string, ElementRef<HTMLElement>>('undoButton', {
@@ -355,6 +358,14 @@ export class ChatActionCard {
         shown = state;
       });
     });
+  }
+
+  /**
+   * Focus on the card as a whole, named by its title, never on «Да» (#1618): a jump the thread made to it must not
+   * leave the next key press on a button.
+   */
+  focus(): void {
+    this.group().nativeElement.focus({ preventScroll: true });
   }
 
   /**

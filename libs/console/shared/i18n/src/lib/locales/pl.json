@@ -87,6 +87,7 @@
       "newReply": "PM odpowiedział. Przycisk „Nowa odpowiedź” na dole prowadzi do niej."
     },
     "newReply": "Nowa odpowiedź",
+    "answerCue": "Potrzebna Państwa odpowiedź",
     "paused": "{{name}}: wstrzymano. Zespół nie pracuje, wiadomości poczekają.",
     "pausedLead": "{{name}}: wstrzymano.",
     "pausedStreak": "Zespół zatrzymał się sam po {{n}} nieudanych uruchomieniach z rzędu.",

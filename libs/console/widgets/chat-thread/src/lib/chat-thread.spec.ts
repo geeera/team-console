@@ -9,6 +9,7 @@ import {
   CHAT_FIXTURE_IDS,
   chatActionFixture,
   chatActionUrl,
+  chatDecisionFixture,
   chatStatusFixture,
   ChatStore,
   chatStatusUrl,
@@ -79,6 +80,20 @@ class FakeIntersectionObserver {
   reach(): void {
     this.callback(
       [{ isIntersecting: true } as IntersectionObserverEntry],
+      this as unknown as IntersectionObserver,
+    );
+  }
+  /** Says where `target` now ends against the area's bottom (the composer's top edge), as the browser would. */
+  place(target: Element, bottom: number, freeBottom: number): void {
+    this.callback(
+      [
+        {
+          target,
+          isIntersecting: true,
+          boundingClientRect: DOMRect.fromRect({ x: 0, y: bottom - 40, width: 100, height: 40 }),
+          rootBounds: DOMRect.fromRect({ x: 0, y: -1_000_000, width: 400, height: 1_000_000 + freeBottom }),
+        } as IntersectionObserverEntry,
+      ],
       this as unknown as IntersectionObserver,
     );
   }
@@ -423,7 +438,7 @@ describe('ChatThread', () => {
       await settle();
       // Its top in the page (2400 on screen + 1000 scrolled) less the row's scroll margin (none in a spec).
       expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 3400 });
-      expect(tapGuard.scrollEpoch()).toBe(epoch + 1);
+      expect(tapGuard.scrollEpoch()).toBeGreaterThan(epoch);
       expect(document.activeElement).toBe(reply);
       expect(root.querySelector('[data-testid="chat-new-reply"]')).toBeNull();
       scrollTop.mockRestore();
@@ -1318,6 +1333,363 @@ describe('ChatThread', () => {
     http.expectOne((r) => r.url === CHAT).flush({ messages: [ownerMessageFixture()], nextCursor: null });
     await settle();
     expect(rows(root)).toEqual([CHAT_FIXTURE_IDS.first]);
+  });
+
+  describe('«Нужен ваш ответ»: a card waiting below (#1618)', () => {
+    const OTHER_REPLY = '01M6YSNJ00000000000000C005';
+    const NEWER_REPLY = '01M6YSNJ00000000000000C006';
+    /** The composer's top edge in the window, for every case: what is under it is hidden. */
+    const FREE_BOTTOM = 600;
+    let scrollTo: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-11-30T10:45:00.000Z'));
+      scrollTo = vi.fn();
+      Object.defineProperty(document.documentElement, 'scrollTo', { value: scrollTo, configurable: true });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      Reflect.deleteProperty(document.documentElement, 'scrollTo');
+    });
+
+    async function opened(cards = [chatActionFixture()], isOwner = true) {
+      const view = await render();
+      view.host.canWrite.set(isOwner);
+      const messages = [
+        ownerMessageFixture(),
+        ...cards.map((card) => pmMessageFixture({ id: card.messageId, action: card })),
+      ];
+      http.expectOne((r) => r.url === CHAT).flush({ messages, nextCursor: null });
+      http.expectOne(STATUS).flush(
+        chatStatusFixture({
+          latestMessageId: messages.at(-1)?.id ?? null,
+          ...(cards[0] === undefined ? {} : { actionsChangedAt: cards[0].changedAt }),
+        }),
+      );
+      await view.settle();
+      const thread = view.fixture.debugElement.query(By.directive(ChatThread));
+      const store = thread.injector.get(ChatStore);
+      const epoch = (): number => (thread.componentInstance as { scrollEpoch: () => number }).scrollEpoch();
+      const cardOf = (id: string): HTMLElement =>
+        view.root.querySelector<HTMLElement>(`[data-action-id="${id}"]`) as HTMLElement;
+      const buttonsOf = (id: string): HTMLElement[] => [
+        ...cardOf(id).querySelectorAll<HTMLElement>(
+          '[data-testid="chat-action-yes"], [data-testid="chat-action-no"]',
+        ),
+      ];
+      /** The live watch on the waiting cards' buttons. */
+      const watch = (): FakeIntersectionObserver | undefined =>
+        FakeIntersectionObserver.instances.find(
+          (observer) =>
+            !observer.disconnected &&
+            observer.observed.some((element) => element.matches('[data-testid="chat-action-no"]')),
+        );
+      /** The browser reports every button of card `id` ending at `bottom` in the window. */
+      const place = async (id: string, bottom: number): Promise<void> => {
+        for (const button of buttonsOf(id)) {
+          watch()?.place(button, bottom, FREE_BOTTOM);
+        }
+        await view.settle();
+      };
+      const cue = (): HTMLButtonElement | null =>
+        view.root.querySelector<HTMLButtonElement>('[data-testid="chat-answer-cue"]');
+      scrollTo.mockClear();
+      return { ...view, store, epoch, cardOf, buttonsOf, watch, place, cue };
+    }
+
+    it('shows above the composer while a waiting card’s buttons are under it or below the view', async () => {
+      const { place, cue, root, watch } = await opened();
+      expect(watch()?.options).toMatchObject({ rootMargin: '1000000px 0px -0px 0px', threshold: [0, 1] });
+      expect(cue()).toBeNull();
+      // Half of «Нет» under the composer is not in view.
+      await place(CHAT_FIXTURE_IDS.action, FREE_BOTTOM + 20);
+      expect(cue()?.textContent?.trim()).toBe('Нужен ваш ответ');
+      expect(cue()?.querySelector('tc-icon')?.getAttribute('name')).toBe('chevron-down');
+      expect(root.querySelector('.thread__composer')?.contains(cue())).toBe(true);
+      expect(root.querySelector('[data-testid="chat-new-reply"]')).toBeNull();
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('gives no cue for a card above the view or with its buttons in view', async () => {
+      const { place, cue } = await opened();
+      await place(CHAT_FIXTURE_IDS.action, -300);
+      expect(cue()).toBeNull();
+      await place(CHAT_FIXTURE_IDS.action, FREE_BOTTOM - 10);
+      expect(cue()).toBeNull();
+    });
+
+    it('goes once the buttons come into view, re-arming the cards as the band shrinks, and comes back above it', async () => {
+      const { place, cue, epoch } = await opened();
+      await place(CHAT_FIXTURE_IDS.action, 1400);
+      expect(cue()).not.toBeNull();
+      const before = epoch();
+      await place(CHAT_FIXTURE_IDS.action, FREE_BOTTOM - 10);
+      expect(cue()).toBeNull();
+      expect(epoch()).toBeGreaterThan(before);
+      // The reader scrolls up again past the card.
+      await place(CHAT_FIXTURE_IDS.action, 900);
+      expect(cue()).not.toBeNull();
+    });
+
+    it.each(['executed', 'dismissed', 'expired', 'stale'] as const)(
+      'goes when the card is %s: nothing is left to answer',
+      async (state) => {
+        const { place, cue, store, settle, watch, epoch } = await opened();
+        await place(CHAT_FIXTURE_IDS.action, 1400);
+        expect(cue()).not.toBeNull();
+        const before = epoch();
+        store.messages.update((held) =>
+          held.map((message) =>
+            message.action === undefined
+              ? message
+              : { ...message, action: { ...message.action, state, changedAt: '2026-11-30T10:44:00.000Z' } },
+          ),
+        );
+        await settle();
+        expect(cue()).toBeNull();
+        expect(watch()).toBeUndefined();
+        // The band shrank without the button: what lay under the finger may have moved, so cards wait again.
+        expect(epoch()).toBeGreaterThan(before);
+      },
+    );
+
+    it('goes when the card’s time runs out on screen, with no read', async () => {
+      // The store's one expiry timer is due in 100 ms of real time; the clock has moved on by the time it fires.
+      vi.setSystemTime(new Date('2026-11-30T10:45:59.900Z'));
+      const { place, cue, fixture } = await opened([
+        chatActionFixture({ expiresAt: '2026-11-30T10:46:00.000Z' }),
+      ]);
+      await place(CHAT_FIXTURE_IDS.action, 1400);
+      expect(cue()).not.toBeNull();
+      vi.setSystemTime(new Date('2026-11-30T10:47:00.000Z'));
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(cue()).toBeNull();
+      });
+    });
+
+    it('goes while the owner’s yes to a decision waits to be sent, and may come back after the undo', async () => {
+      const decision = chatDecisionFixture({ expiresAt: '2026-11-30T12:00:00.000Z' });
+      const { place, cue, store, settle, watch } = await opened([decision]);
+      await place(decision.id, 1400);
+      expect(cue()).not.toBeNull();
+      store.answer(decision, 'confirm');
+      await settle();
+      expect(cue()).toBeNull();
+      expect(watch()).toBeUndefined();
+      store.undoHeld(decision.id);
+      await settle();
+      await place(decision.id, 1400);
+      expect(cue()).not.toBeNull();
+    });
+
+    it('goes while an answer is on its way, and comes back when it is refused and the card stays open', async () => {
+      const { place, cue, store, settle } = await opened();
+      await place(CHAT_FIXTURE_IDS.action, 1400);
+      const answered = store.tap(CHAT_FIXTURE_IDS.action, 'dismiss');
+      await settle();
+      expect(cue()).toBeNull();
+      http
+        .expectOne((request) => request.method === 'POST')
+        .flush(null, { status: 503, statusText: 'Service Unavailable' });
+      await answered;
+      await settle();
+      await place(CHAT_FIXTURE_IDS.action, 1400);
+      expect(cue()).not.toBeNull();
+    });
+
+    it('never shows to a member, who cannot answer a card', async () => {
+      const member = await opened([chatActionFixture()], false);
+      expect(member.watch()).toBeUndefined();
+      expect(member.cue()).toBeNull();
+    });
+
+    it('leaves when the owner loses the composer while it shows', async () => {
+      const { place, cue, host, settle, watch } = await opened();
+      await place(CHAT_FIXTURE_IDS.action, 1400);
+      expect(cue()).not.toBeNull();
+      host.canWrite.set(false);
+      await settle();
+      expect(cue()).toBeNull();
+      expect(watch()).toBeUndefined();
+    });
+
+    it('lets «Новый ответ» win, then shows itself in the same button once that is gone', async () => {
+      const { place, cue, root, store, settle } = await opened();
+      await place(CHAT_FIXTURE_IDS.action, 1400);
+      const button = cue();
+      expect(button).not.toBeNull();
+      vi.spyOn(root.querySelector('.thread__end') as HTMLElement, 'getBoundingClientRect').mockReturnValue(
+        DOMRect.fromRect({ x: 0, y: window.innerHeight + 2000, width: 1, height: 1 }),
+      );
+      store.messages.update((held) => [
+        ...held,
+        pmMessageFixture({ id: NEWER_REPLY, body: 'One more thing.' }),
+      ]);
+      await settle();
+      expect(cue()).toBeNull();
+      const reply = root.querySelector<HTMLButtonElement>('[data-testid="chat-new-reply"]');
+      expect(reply?.textContent?.trim()).toBe('Новый ответ');
+      expect(root.querySelectorAll('.thread__fresh button')).toHaveLength(1);
+      // One element throughout: nothing in the band is removed and drawn again.
+      expect(reply).toBe(button);
+
+      FakeIntersectionObserver.instances
+        .find((observer) =>
+          observer.observed.includes(root.querySelector(`[data-message-id="${NEWER_REPLY}"]`) as Element),
+        )
+        ?.reach();
+      await settle();
+      expect(root.querySelector('[data-testid="chat-new-reply"]')).toBeNull();
+      expect(cue()).toBe(button);
+    });
+
+    it('leads to the first waiting card below the view when several wait', async () => {
+      const first = chatActionFixture();
+      const second = chatActionFixture({ id: CHAT_FIXTURE_IDS.otherAction, messageId: OTHER_REPLY });
+      const { place, cue, root, settle } = await opened([first, second]);
+      await place(first.id, -200);
+      await place(second.id, 1400);
+      cue()?.click();
+      await settle();
+      expect(root.querySelector(`[data-action-id="${second.id}"] [data-testid="chat-action"]`)).toBe(
+        document.activeElement,
+      );
+    });
+
+    it('takes the reader to the card, its buttons above the composer, at once; re-arms it and focuses the card, not «Да»', async () => {
+      const { place, cue, root, settle, epoch, buttonsOf, cardOf } = await opened();
+      document.body.append(root);
+      onTestFinished(() => root.remove());
+      await place(CHAT_FIXTURE_IDS.action, 1400);
+      const box = root.querySelector<HTMLElement>('.thread__composer') as HTMLElement;
+      Object.defineProperty(box, 'offsetHeight', { value: 180, configurable: true });
+      Object.defineProperty(document.documentElement, 'clientHeight', { value: 780, configurable: true });
+      onTestFinished(() => {
+        Reflect.deleteProperty(document.documentElement, 'clientHeight');
+      });
+      const [yes, no] = buttonsOf(CHAT_FIXTURE_IDS.action);
+      vi.spyOn(cardOf(CHAT_FIXTURE_IDS.action), 'getBoundingClientRect').mockReturnValue(
+        DOMRect.fromRect({ x: 0, y: 1600, width: 340, height: 420 }),
+      );
+      vi.spyOn(yes as HTMLElement, 'getBoundingClientRect').mockReturnValue(
+        DOMRect.fromRect({ x: 0, y: 1900, width: 300, height: 44 }),
+      );
+      vi.spyOn(no as HTMLElement, 'getBoundingClientRect').mockReturnValue(
+        DOMRect.fromRect({ x: 0, y: 1956, width: 300, height: 44 }),
+      );
+      const scrollTop = vi.spyOn(document.documentElement, 'scrollTop', 'get').mockReturnValue(1000);
+      await vi.waitFor(() => expect(cardOf(CHAT_FIXTURE_IDS.action).getAttribute('data-armed')).toBe('true'));
+      const before = epoch();
+      cue()?.click();
+      await settle();
+      // The lowest button ends at 2000 on screen + 1000 scrolled; 780 − 180 of the window is free.
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 3000 - 600 });
+      expect(epoch()).toBeGreaterThan(before);
+      expect(cardOf(CHAT_FIXTURE_IDS.action).getAttribute('data-armed')).toBe('false');
+      expect(document.activeElement).toBe(
+        cardOf(CHAT_FIXTURE_IDS.action).querySelector('[data-testid="chat-action"]'),
+      );
+      expect(document.activeElement).not.toBe(yes);
+      expect(cue()).toBeNull();
+      scrollTop.mockRestore();
+    });
+
+    it('stays when the card is taller than the view: the jump shows its start, unread text is never skipped', async () => {
+      const { place, cue, root, settle, buttonsOf, cardOf } = await opened();
+      await place(CHAT_FIXTURE_IDS.action, 1400);
+      const box = root.querySelector<HTMLElement>('.thread__composer') as HTMLElement;
+      Object.defineProperty(box, 'offsetHeight', { value: 180, configurable: true });
+      Object.defineProperty(document.documentElement, 'clientHeight', { value: 780, configurable: true });
+      onTestFinished(() => {
+        Reflect.deleteProperty(document.documentElement, 'clientHeight');
+      });
+      vi.spyOn(cardOf(CHAT_FIXTURE_IDS.action), 'getBoundingClientRect').mockReturnValue(
+        DOMRect.fromRect({ x: 0, y: 700, width: 340, height: 1500 }),
+      );
+      for (const button of buttonsOf(CHAT_FIXTURE_IDS.action)) {
+        vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(
+          DOMRect.fromRect({ x: 0, y: 2100, width: 300, height: 44 }),
+        );
+      }
+      cue()?.click();
+      await settle();
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 700 });
+      expect(cue()).not.toBeNull();
+    });
+
+    // Chromium fires blur while it removes a focused element, WebKit and Firefox fire none.
+    it.each([
+      ['a browser that fires no blur on removal', false],
+      ['a browser that fires blur on removal', true],
+    ])(
+      'keeps focus when the button goes while it has it, on the card it led to: %s',
+      async (_name, firesBlur) => {
+        const { place, cue, root, cardOf } = await opened();
+        document.body.append(root);
+        onTestFinished(() => root.remove());
+        await place(CHAT_FIXTURE_IDS.action, 1400);
+        const button = cue() as HTMLButtonElement;
+        button.focus();
+        expect(document.activeElement).toBe(button);
+        if (firesBlur) {
+          const remove = button.remove.bind(button);
+          const parent = button.closest('.thread__fresh') as HTMLElement;
+          const removeParent = parent.remove.bind(parent);
+          button.remove = () => (button.dispatchEvent(new FocusEvent('blur')), remove());
+          parent.remove = () => (button.dispatchEvent(new FocusEvent('blur')), removeParent());
+        }
+        await place(CHAT_FIXTURE_IDS.action, FREE_BOTTOM - 10);
+        expect(cue()).toBeNull();
+        expect(document.activeElement).toBe(
+          cardOf(CHAT_FIXTURE_IDS.action).querySelector('[data-testid="chat-action"]'),
+        );
+      },
+    );
+
+    it('does not blink as its own arrival grows the band, and moves no reader who is not at the end', async () => {
+      const { place, cue, root, watch } = await opened();
+      vi.spyOn(root.querySelector('.thread__end') as HTMLElement, 'getBoundingClientRect').mockReturnValue(
+        DOMRect.fromRect({ x: 0, y: window.innerHeight + 2000, width: 1, height: 1 }),
+      );
+      const box = root.querySelector<HTMLElement>('.thread__composer') as HTMLElement;
+      const growth = FakeResizeObserver.instances.find((candidate) => candidate.observed.includes(box));
+      growth?.resize(120);
+      await place(CHAT_FIXTURE_IDS.action, 1400);
+      const first = watch();
+      expect(cue()).not.toBeNull();
+      // The button made the band taller: the watch is set up again with the new margin, and has not reported yet.
+      Object.defineProperty(box, 'offsetHeight', { value: 164, configurable: true });
+      growth?.resize(164);
+      TestBed.inject(ApplicationRef).tick();
+      expect(first?.disconnected).toBe(true);
+      expect(watch()?.options?.rootMargin).toBe('1000000px 0px -164px 0px');
+      expect(cue()).not.toBeNull();
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('disconnects its watch on a switch to another project and when the thread goes', async () => {
+      const { place, cue, host, settle, watch, fixture } = await opened();
+      await place(CHAT_FIXTURE_IDS.action, 1400);
+      const first = watch();
+      host.slug.set('other-project');
+      fixture.detectChanges();
+      expect(first?.disconnected).toBe(true);
+      http
+        .expectOne((r) => r.url === projectChatUrl('other-project'))
+        .flush({ messages: [pmMessageFixture({ action: chatActionFixture() })], nextCursor: null });
+      http.expectOne(chatStatusUrl('other-project')).flush(chatStatusFixture());
+      await settle();
+      // The old project's cue is not carried over: the new watch has said nothing yet.
+      expect(cue()).toBeNull();
+      const second = watch();
+      expect(second).toBeDefined();
+      expect(second).not.toBe(first);
+      fixture.destroy();
+      expect(second?.disconnected).toBe(true);
+    });
   });
 
   describe('files under a message (#1555)', () => {

@@ -74,6 +74,13 @@
   scroll-margin-top: calc(var(--top-bar-cover, 0px) + var(--jump-margin));
 }
 
+/* #1618: what «Нужен ваш ответ» leaves above a card's first line and between its buttons and the composer;
+   `toWaitingCard()` reads both. */
+.thread__card {
+  scroll-margin-top: calc(var(--top-bar-cover, 0px) + var(--jump-margin));
+  scroll-margin-bottom: var(--jump-margin);
+}
+
 .thread__end {
   height: var(--space-px);
   /* #1644: what covers the end without a composer (a member): the phone's tab bar; `coveredBottom()` reads it. */

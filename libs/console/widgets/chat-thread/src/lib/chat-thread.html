@@ -56,6 +56,8 @@
           />
           } @if (message.action; as action) {
           <tc-chat-action-card
+            class="thread__card"
+            [attr.data-action-id]="action.id"
             [action]="action"
             [state]="store.stateOf(action)"
             [slug]="slug()"
@@ -119,12 +121,21 @@
   </p>
   @if (showsComposerBox()) {
   <div #composerBox class="thread__composer" [class.thread__composer--bare]="!showsComposer()">
-    @if (newReplyId() !== null) {
-    <!-- #1644: in the composer's own band, so it covers no text; it rises from there with the band. -->
+    @if (fresh(); as cue) {
+    <!-- #1644: in the composer's own band, so it covers no text; it rises from there with the band. #1618: the same
+         button says a waiting card is below; one element, so a switch from one to the other keeps it in place. -->
     <div class="thread__fresh">
-      <button tc-button type="button" class="m-swap" data-testid="chat-new-reply" (click)="toNewReply()">
+      <button
+        tc-button
+        type="button"
+        class="m-swap"
+        [attr.data-testid]="cue.kind === 'reply' ? 'chat-new-reply' : 'chat-answer-cue'"
+        (focus)="cueHasFocus = true"
+        (blur)="onCueBlur($event)"
+        (click)="toFresh(cue)"
+      >
         <tc-icon name="chevron-down" size="sm" />
-        {{ 'chat.newReply' | transloco }}
+        {{ (cue.kind === 'reply' ? 'chat.newReply' : 'chat.answerCue') | transloco }}
       </button>
     </div>
     } @if (showsComposer()) { @if (isEmpty()) {

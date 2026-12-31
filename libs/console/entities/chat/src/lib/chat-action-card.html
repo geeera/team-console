@@ -1,4 +1,11 @@
-<tc-card flush role="group" data-testid="chat-action" [attr.aria-labelledby]="id + '-title'">
+<tc-card
+  #group
+  flush
+  role="group"
+  tabindex="-1"
+  data-testid="chat-action"
+  [attr.aria-labelledby]="id + '-title'"
+>
   <span tc-card-kind>
     @if (mark(); as mark) {
     <tc-icon

@@ -87,6 +87,7 @@
       "newReply": "The PM replied. The New reply button at the bottom takes you to it."
     },
     "newReply": "New reply",
+    "answerCue": "Your answer is needed",
     "paused": "{{name}} is paused. The team does not run; your messages wait.",
     "pausedLead": "{{name}} is paused.",
     "pausedStreak": "The team stopped by itself after {{n}} failed runs in a row.",
