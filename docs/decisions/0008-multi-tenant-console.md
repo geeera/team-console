@@ -346,7 +346,7 @@ Slice 1 ships the console's half, slice 2 the runner's. **Switched off in every 
 - **Consent.** Once switched on, a runner can read every repository of the projects in its scope. The scope picker
   (`RunnerScopePicker`: connecting a runner and changing its projects) says so, whatever the switch is: the whole code with
   its history, private repositories included, readable by whoever manages the computer, and kept there after a project is
-  taken off the runner. The switch is never turned on in an environment whose console does not say it.
+  taken off the runner or the runner is revoked. The switch is never turned on in an environment whose console does not say it.
 - **Limits.** One token per attempt of a job that its runner held (one never reported counts once it expires), one live
   token per job, an hourly cap, and a wait after repeated lost answers, all judged inside the insert. The hand-over judges again the lease, the scope, the
   repository, the installation, the account's stop and the operator's. A token that fails it is revoked, not handed out.
