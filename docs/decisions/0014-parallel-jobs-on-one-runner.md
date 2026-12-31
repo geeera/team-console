@@ -120,11 +120,12 @@ for Linux (owner question 5).
   `/usr/bin/perl`; without it a locked file is a failure. `sweep` takes the whole per-user folder, since a job can
   write beside `0`, `C` and `T`, and does not count what macOS refuses to its owner too (`com.apple.LaunchServices.dv`
   under `0`, **Verified** present for `_tcjob`): counting it would stop every runner, and making one takes an Apple
-  entitlement (**Assumed**). The same holds for a link to another user's file that nobody but that user may delete. A
-  folder macOS makes in there for a program that asks for a temp folder of its own carries `sunlnk`, which only root
-  sets and which forbids its owner to delete it (**Verified**, `kept-folders.spec.ts` on CI's Mac): it stays, its
-  contents, ACL, other flags and attributes go, and anything left in it, or one that cannot be read, fails the sweep. A job can make one
-  with a name of its choice, so an empty folder's name can outlive a job. A
+  entitlement (**Assumed**). The same holds for a link to another user's file that nobody but that user may delete. Of
+  the folders macOS makes undeletable for their owner (`sunlnk`, set by root only), the one named in `job-exec`,
+  `T/com.apple.trustd`, stays, emptied and exactly as macOS made it; any other one fails the sweep (**Verified**,
+  `kept-folders.spec.ts` on CI's Mac). `preflight` and `cleanup` leave out one process: the `distnoted` that launchd runs
+  for every user and starts again after each reap. The kernel tells it apart, by its coalition, which a job's processes
+  share with the runner, and by its signed program on the system volume (`backends/system-helpers.ts`). A
   job can also mount a file system over a directory of its own (**Verified** `mount_devfs`), so both modes first unmount
   that user's mounts under the directory, fail if one stays, and never delete on another device; `removeTree` refuses
   one too. `sweep` also covers `/Library/Caches`. A failed check or a crash leaves the root closed, so each wipe

@@ -924,6 +924,7 @@ describe('ci.yml scope decisions', () => {
       'src/install/templates.spec.ts',
       'src/backends/wipe.spec.ts',
       'src/backends/kept-folders.spec.ts',
+      'src/backends/system-helpers.spec.ts',
       'src/git/system-git.spec.ts',
       'src/git/push-token-visibility.spec.ts',
     ]);

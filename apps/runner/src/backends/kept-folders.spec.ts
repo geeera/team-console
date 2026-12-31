@@ -1,12 +1,12 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /**
  * Folders macOS makes for a program that asks for a temp folder of its own (`_set_user_dir_suffix`, as `trustd` does)
- * carry a flag that forbids even their owner to delete them. `job-exec sweep` must live with them and still leave
- * nothing in them. Run whole and unchanged, as a user made for it, so on CI's throwaway Mac only
- * (`runner-darwin-sweep`): such a folder cannot be removed again.
+ * carry a flag that forbids even their owner to delete them. `job-exec sweep` must live with the one named in it and
+ * leave nothing in it. Run whole and unchanged, as a user made for it, so on CI's throwaway Mac only
+ * (`runner-darwin-sweep`): only root can remove such a folder again.
  */
 const USER = '_tcsweeptest';
 const UID = '470';
@@ -77,12 +77,25 @@ describe.runIf(process.platform === 'darwin' && process.env['RUNNER_ENVIRONMENT'
       rmSync(dir, { recursive: true, force: true });
     });
 
+    const askFor = (name: string): string => {
+      const { code, stdout, stderr } = asUser(ask, name);
+      expect({ code, stderr }).toEqual({ code: 0, stderr: '' });
+      return stdout.trim().replace(/\/$/, '');
+    };
+    /** What the runbook tells the owner to do with a folder that fails the sweep. */
+    const removeAsRoot = (path: string): void => {
+      asRoot('/usr/bin/chflags', 'nosunlnk', path);
+      asRoot('/bin/rm', '-rf', path);
+    };
+
     beforeEach(() => {
-      const asked = asUser(ask, 'com.example.kept');
-      expect(asked).toMatchObject({ code: 0, stderr: '' });
-      kept = asked.stdout.trim().replace(/\/$/, '');
-      expect(kept).toMatch(/^\/var\/folders\/[^/]+\/[^/]+\/T\/com\.example\.kept$/);
+      kept = askFor('com.apple.trustd');
+      expect(kept).toMatch(/^\/var\/folders\/[^/]+\/[^/]+\/T\/com\.apple\.trustd$/);
       perUser = kept.replace(/\/T\/[^/]+$/, '');
+    });
+
+    afterEach(() => {
+      removeAsRoot(kept);
     });
 
     it('is a folder its owner cannot delete, whose flag its owner can neither set nor clear', () => {
@@ -137,10 +150,64 @@ describe.runIf(process.platform === 'darwin' && process.env['RUNNER_ENVIRONMENT'
       }
     });
 
+    it('leaves the folder exactly as macOS made it', () => {
+      const look = (): string => asRoot('/usr/bin/stat', '-f', '%Su %g %Lp %Xf', kept).trim();
+      const made = look();
+      expect(made).toMatch(new RegExp(`^${USER} \\d+ 700 100000$`));
+      shell('chmod 1777 "$1"', kept);
+      expect(sweep().code).toBe(0);
+      expect(look()).toBe(made);
+      const names = asUser('/usr/bin/xattr', kept).stdout.split('\n');
+      expect(names.filter((name) => !/^(com\.apple\.(rootless|provenance))?$/.test(name))).toEqual([]);
+    });
+
+    it.each(['com.apple.rootless', 'com.apple.provenance'])('lets no job write the attribute %s', (name) => {
+      const value = (): string => asUser('/usr/bin/xattr', '-px', name, kept).stdout;
+      const before = value();
+      asUser('/usr/bin/xattr', '-w', name, 'words', kept);
+      expect([before, '']).toContain(value());
+    });
+
+    it('fails, naming it, when the folder has another flag of root’s', () => {
+      asRoot('/usr/bin/chflags', 'sunlnk,sappnd', kept);
+      try {
+        expect(sweep()).toMatchObject({ code: 1, stderr: expect.stringContaining(kept) });
+      } finally {
+        asRoot('/usr/bin/chflags', 'nosappnd', kept);
+      }
+    });
+
+    it.each(['com.apple.trustd2', 'com.example.kept', 'com.apple.trustd/nested'])(
+      'fails, naming it, for the undeletable folder %s, until root removes it',
+      (name) => {
+        const other = askFor(name);
+        expect(flagsOf(other) & SF_NOUNLINK).toBe(SF_NOUNLINK);
+        shell('echo x > "$1/file"', other);
+        try {
+          expect(sweep()).toMatchObject({ code: 1, stderr: expect.stringContaining(other) });
+          expect(inside(other)).toBe('');
+        } finally {
+          removeAsRoot(other);
+        }
+        expect(sweep()).toMatchObject({ code: 0, stderr: '' });
+      },
+    );
+
+    it('fails for one below a folder of the job’s own', () => {
+      shell('mkdir -p "$1/T/a/b"', perUser);
+      const other = askFor('a/b/com.apple.trustd');
+      try {
+        expect(sweep()).toMatchObject({ code: 1, stderr: expect.stringContaining(other) });
+      } finally {
+        removeAsRoot(other);
+        asRoot('/bin/rm', '-rf', `${perUser}/T/a`);
+      }
+    });
+
     it('is made nowhere but in the per-user folder', () => {
-      const escape = `../../../../../../private/tmp/kept-escape`;
+      const escape = '../../../../../../private/tmp/kept-escape';
       asUser(ask, escape);
-      expect(spawnSync('/bin/ls', ['-d', '/private/tmp/kept-escape']).status).not.toBe(0);
+      expect(existsSync('/private/tmp/kept-escape')).toBe(false);
     });
   },
 );

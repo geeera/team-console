@@ -14,8 +14,9 @@ set -eu
 umask 027
 prefix=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)
 uid=$(/usr/bin/id -u)
-# This user's folder under /var/folders (macOS), and find's test for a folder there that the system keeps; set by sweep.
-per_user='' kept=-false
+# This user's folder under /var/folders (macOS); the one folder in it that macOS makes undeletable and that may stay,
+# emptied; and find's test for the flag that makes it so, which only root sets. Set by sweep.
+per_user='' kept='' has_kept_flag=-false
 
 if [ "$(/usr/bin/uname)" = Darwin ]; then
   is_mac=1 device_format='-f %d' one_device=-x
@@ -61,12 +62,11 @@ PERL
 
 # The topmost entries of this user under $1, each deleted whole: what others own inside goes with its directory.
 # Never on another device: a volume that ignores ownership shows everyone's files as this user's.
-# What the system keeps in $per_user stays, and only its contents go: the four directories, and those it made undeletable
-# (sunlnk, for a program that asked for a temp folder of its own). Only root sets that flag.
+# The four directories the system keeps in $per_user stay, and so does $kept; only their contents go.
 delete_own() {
   # shellcheck disable=SC2016,SC2086 # expanded by the inner sh; the format and the test are two words
   /usr/bin/find "$1" -xdev -mindepth 1 ! -path "$per_user/[0CTX]" \
-    ! \( -path "$per_user/*" -type d $kept \) -user "$uid" -prune -exec /bin/sh -c '
+    ! \( -path "$kept" -type d $has_kept_flag \) -user "$uid" -prune -exec /bin/sh -c '
     device=$1 one_device=$2 format=$3
     shift 3
     for entry; do
@@ -80,9 +80,14 @@ delete_own() {
 # stat, which chflags(1) and chmod(1) need. Only directories change mode, never a file: it may be a hard link.
 unlock_own() {
   /usr/bin/find "$1" -xdev -mindepth 1 -type d -user "$uid" ! -perm -0700 -exec /bin/chmod u+rwx {} \; 2>/dev/null || :
-  [ -n "$is_mac" ] || return 0
-  # setattrlist(2) clears flags and ACL in one call, without a stat and without following a link.
-  /usr/bin/perl - "$1" "$per_user" 2>/dev/null <<'PERL' || :
+  [ -z "$is_mac" ] || unlock_mac "$1" "$per_user" 2>/dev/null || :
+}
+
+# setattrlist(2) clears flags and ACL in one call, without a stat and without following a link.
+#   unlock_mac <directory> <per-user folder>   everything of this user's below the directory
+#   unlock_mac --kept <folder> <group>         the folder that stays: to exactly what macOS gives it
+unlock_mac() {
+  /usr/bin/perl - "$@" <<'PERL'
 use strict;
 no warnings 'recursion';
 my ($setattrlist, $removexattr, $listxattr, $nofollow, $eacces) = (221, 238, 240, 1, 13);
@@ -90,24 +95,38 @@ my ($setattrlist, $removexattr, $listxattr, $nofollow, $eacces) = (221, 238, 240
 my $attributes = pack('S2 L5', 5, 0, 0x00040000 | 0x00400000, 0, 0, 0, 0);
 # flags 0; attrreference (offset 8, 44 bytes); kauth_filesec: magic, no owner or group, KAUTH_FILESEC_NOACL, 0
 my $values = pack('L l L L x32 l L', 0, 8, 44, 0x012cc16d, -1, 0);
-# For a folder of the system's: the ACL alone, then every flag but its own SF_NOUNLINK.
+# The same in two calls, for a folder of the system's: the ACL alone, then every flag but its own SF_NOUNLINK.
 my $acl_attribute = pack('S2 L5', 5, 0, 0x00400000, 0, 0, 0, 0);
 my $no_acl = pack('l L L x32 l L', 8, 44, 0x012cc16d, -1, 0);
 my $flags_attribute = pack('S2 L5', 5, 0, 0x00040000, 0, 0, 0, 0);
 my $system_flag = pack('L', 0x00100000);
 sub unlock_one {
   my $path = "$_[0]";
-  return if syscall($setattrlist, $path, $attributes, $values, length $values, $nofollow) == 0;
-  # Refused whole when the entry has a flag only root may clear. Such a folder stays, so nothing of a job's may stay on it.
-  syscall($setattrlist, $path, $acl_attribute, $no_acl, length $no_acl, $nofollow);
-  return if syscall($setattrlist, $path, $flags_attribute, $system_flag, length $system_flag, $nofollow) != 0;
-  my $names = "\0" x 65536;
-  my $length = syscall($listxattr, $path, $names, length $names, $nofollow);
-  return if $length < 1;
-  for my $name (grep { $_ ne 'com.apple.rootless' } split /\0/, substr $names, 0, $length) {
-    my $copy = "$name";
-    syscall($removexattr, $path, $copy, $nofollow);
+  # Refused whole when the entry has a flag only root may clear.
+  return 1 if syscall($setattrlist, $path, $attributes, $values, length $values, $nofollow) == 0;
+  return syscall($setattrlist, $path, $acl_attribute, $no_acl, length $no_acl, $nofollow) == 0
+    && syscall($setattrlist, $path, $flags_attribute, $system_flag, length $system_flag, $nofollow) == 0;
+}
+# All but the two macOS puts there, which nobody else can write. Fails when one stays or cannot be read.
+sub remove_attributes {
+  my $path = "$_[0]";
+  for my $try (1, 2) {
+    my $names = "\0" x 65536;
+    my $length = syscall($listxattr, $path, $names, length $names, $nofollow);
+    return 0 if $length < 0;
+    my @names = grep { !/^com\.apple\.(rootless|provenance)\z/ } split /\0/, substr $names, 0, $length;
+    return 1 if !@names;
+    for my $name (@names) {
+      my $copy = "$name";
+      syscall($removexattr, $path, $copy, $nofollow);
+    }
   }
+  return 0;
+}
+# What macOS gave the folder that stays, and nothing a job put on it. Each call must succeed.
+if ($ARGV[0] eq '--kept') {
+  my ($path, $group) = @ARGV[1, 2];
+  exit(unlock_one($path) && chown($<, $group, $path) && chmod(0700, $path) && remove_attributes($path) ? 0 : 1);
 }
 sub unlock_in {
   my ($device) = @_;
@@ -141,18 +160,24 @@ PERL
 }
 
 # Not counted: an open directory whose remaining entries are not this user's or refuse stat. Those are what macOS
-# protects from their owner too (data vaults under /var/folders/<..>/0) and links to files others own. Nor a folder the
-# system keeps, once it can be read: an unreadable one hides what is in it.
+# protects from their owner too (data vaults under /var/folders/<..>/0) and links to files others own.
+# A folder the system keeps that cannot be read hides what is in it, so it counts.
 left_own() {
-  if [ "$1" = "$per_user" ] && ! /bin/ls "$1" >/dev/null 2>&1; then
-    printf '%s\n' "$1"
-    return
+  if [ "$1" = "$per_user" ]; then
+    /bin/ls "$1" >/dev/null 2>&1 || printf '%s\n' "$1"
+    /usr/bin/find "$1"/[0CTX] -maxdepth 0 -user "$uid" ! -exec /bin/test -r {} -a -x {} \; -print 2>/dev/null || :
+    is_kept_clean || printf '%s\n' "$kept"
   fi
-  # shellcheck disable=SC2086 # the test is two words
-  /usr/bin/find "$1" -xdev -mindepth 1 -user "$uid" \
-    \( \( -path "$per_user/[0CTX]" -o -path "$per_user/*" -type d $kept \) ! -exec /bin/test -r {} -a -x {} \; -print -o \
-    ! -path "$per_user/[0CTX]" ! \( -path "$per_user/*" -type d $kept \) \( ! -type d -o -empty -o ! -perm -0700 \) -print \) \
-    2>/dev/null || :
+  /usr/bin/find "$1" -xdev -mindepth 1 ! -path "$per_user/[0CTX]" ! -path "$kept" -user "$uid" \
+    \( ! -type d -o -empty -o ! -perm -0700 \) -print 2>/dev/null || :
+}
+
+# $kept is gone, or a real, empty folder of this user's with exactly the owner, group, mode and flag macOS gives it.
+is_kept_clean() {
+  [ -e "$kept" ] || [ -L "$kept" ] || return 0
+  group=$(/usr/bin/id -g)
+  unlock_mac --kept "$kept" "$group" 2>/dev/null || return 1
+  [ -n "$(/usr/bin/find "$kept" -maxdepth 0 -type d -empty -user "$uid" -group "$group" -perm 0700 -flags sunlnk 2>/dev/null)" ]
 }
 
 # Prints what it deleted. Unlocking is the second try: a usual job leaves nothing for it.
@@ -223,7 +248,7 @@ case "${1:-}" in
     if temp=$(/usr/bin/getconf DARWIN_USER_TEMP_DIR 2>/dev/null); then
       case "$temp" in
         /var/folders/*/*/T/)
-          per_user=${temp%/T/} kept='-flags +sunlnk'
+          per_user=${temp%/T/} kept=${temp}com.apple.trustd has_kept_flag='-flags +sunlnk'
           set -- "$per_user" ;;
         *) echo "job-exec: unexpected temp directory $temp" >&2; exit 1 ;;
       esac

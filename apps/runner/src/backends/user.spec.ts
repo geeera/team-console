@@ -69,7 +69,9 @@ describe('user backend', () => {
       }),
     };
   };
-  const backend = (overrides: { rootUid?: number; exec?: Exec } = {}): UserBackend =>
+  const backend = (
+    overrides: { rootUid?: number; exec?: Exec; platform?: NodeJS.Platform } = {},
+  ): UserBackend =>
     new UserBackend({
       home,
       jobExec: JOB_EXEC,
@@ -78,6 +80,8 @@ describe('user backend', () => {
       exec: overrides.exec ?? exec,
       spawn,
       rootUid: overrides.rootUid ?? uid,
+      platform: overrides.platform ?? 'linux',
+      reapPauseMs: 0,
     });
   const spec = (sandbox: { home: string; tmp: string; clone: string }): LaunchSpec => ({
     command: 'claude',
@@ -187,10 +191,76 @@ describe('user backend', () => {
     await expect(backend().preflight()).rejects.toThrow(/_tcjob process is still running \(pid 501, 502\)/);
     expect(calls.map((call) => call.line)).toEqual([
       '/usr/bin/id -g _tcjob',
-      SUDO('reap'),
-      '/usr/bin/pgrep -u _tcjob',
-      '/usr/bin/pgrep -U _tcjob',
+      ...Array.from({ length: 3 }, () => [
+        SUDO('reap'),
+        '/usr/bin/pgrep -u _tcjob',
+        '/usr/bin/pgrep -U _tcjob',
+      ]).flat(),
     ]);
+  });
+
+  it('starts once a second reap has ended what the first one missed', async () => {
+    answer('/usr/bin/pgrep -u _tcjob', { code: 0, stdout: '501\n' }, { code: 1, stdout: '' });
+    await backend().preflight();
+    expect(calls.filter((call) => call.line === SUDO('reap'))).toHaveLength(2);
+  });
+
+  it('sweeps again after ending what still ran after a job', async () => {
+    const user = backend();
+    const sandbox = await user.prepare({ jobId: JOB_ID, projectSlug: 'team-console' });
+    await user.open(sandbox);
+    answer('/usr/bin/pgrep -u _tcjob', { code: 0, stdout: '501\n' }, { code: 1, stdout: '' });
+    calls.length = 0;
+    await user.cleanup(sandbox);
+    const steps = calls.map((call) => call.line).filter((line) => /(reap|sweep)$/.test(line));
+    expect(steps).toEqual([SUDO('reap'), SUDO('sweep'), SUDO('reap'), SUDO('sweep')]);
+  });
+
+  describe('macOS’s own distnoted (#1554)', () => {
+    const SIGNED = 0x26015b11;
+    const judged = (facts: string[], code = 0): Exec => {
+      let look = 0;
+      return async (command, args, options) => {
+        if (command !== '/usr/bin/perl') {
+          return await exec(command, args, options);
+        }
+        expect(args.slice(2)).toEqual(['/usr/sbin/distnoted', String(process.pid), '501']);
+        const fact = facts[Math.min(look, facts.length - 1)] ?? '';
+        look += 1;
+        return { code, stdout: `${String(process.pid)} 77 900 ${String(SIGNED)} 0\n${fact}\n` };
+      };
+    };
+    const preflight = async (facts: string[], code?: number): Promise<void> => {
+      answer('/usr/bin/pgrep -u _tcjob', { code: 0, stdout: '501\n' });
+      await backend({ exec: judged(facts, code), platform: 'darwin' }).preflight();
+    };
+
+    it('does not stop a job from starting, before it or after one', async () => {
+      await preflight([`501 1 901 ${String(SIGNED)} 1`]);
+      expect(calls.filter((call) => call.line === SUDO('reap'))).toHaveLength(1);
+    });
+
+    it.each([
+      ['the runner’s coalition: a job started it', `501 1 900 ${String(SIGNED)} 1`],
+      ['another program', `501 1 901 ${String(SIGNED)} 0`],
+      ['another parent', `501 77 901 ${String(SIGNED)} 1`],
+      ['no signature of the system', `501 1 901 ${String(0x22015b11)} 1`],
+      ['a signature that no longer holds', `501 1 901 ${String(0x26015b10)} 1`],
+      ['a debugger', `501 1 901 ${String(0x36015b11)} 1`],
+      ['no coalition', `501 1 0 ${String(SIGNED)} 1`],
+      ['nothing the kernel would say', ''],
+    ])('counts one with %s', async (_, fact) => {
+      await expect(preflight([fact])).rejects.toThrow(/still running \(pid 501\)/);
+    });
+
+    it('counts every process when the kernel cannot be asked', async () => {
+      await expect(preflight([`501 1 901 ${String(SIGNED)} 1`], 1)).rejects.toThrow(/pid 501/);
+    });
+
+    it('looks again when one ended meanwhile, and counts it when that never stops', async () => {
+      await preflight(['501 gone', `501 1 901 ${String(SIGNED)} 1`]);
+      await expect(preflight(['501 gone'])).rejects.toThrow(/pid 501/);
+    });
   });
 
   it('refuses while a set-user-id program the job started still runs, which only its real user id shows', async () => {

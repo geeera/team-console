@@ -632,9 +632,10 @@ jobs:
 
       # #1613: the system git (Apple's, from Xcode and from the Command Line Tools) through the mirror, the clone
       # and the runner check's git part. #1371: another user of the host cannot see a push token.
-      # #1554: the clean-up of a job's files, what only macOS has included (flags, ACLs, mounts, folders it keeps).
+      # #1554: the clean-up of a job's files with what only macOS has (flags, ACLs, mounts, a folder it keeps), and
+      # which processes of a user macOS itself runs.
       - name: Darwin job-exec sweep, system git and push token (apps/runner)
-        run: npx vitest run --config apps/runner/vitest.config.mts src/install/templates.spec.ts src/backends/wipe.spec.ts src/backends/kept-folders.spec.ts src/git/system-git.spec.ts src/git/push-token-visibility.spec.ts
+        run: npx vitest run --config apps/runner/vitest.config.mts src/install/templates.spec.ts src/backends/wipe.spec.ts src/backends/kept-folders.spec.ts src/backends/system-helpers.spec.ts src/git/system-git.spec.ts src/git/push-token-visibility.spec.ts
 
   # #14: the Playwright suite (apps/console-e2e) on every PR, whatever it touches — the regression guard for the
   # demo path. Each Playwright worker starts its own fake GitHub and the api bundle on a fresh local D1 (the

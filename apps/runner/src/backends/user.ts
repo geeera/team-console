@@ -1,5 +1,6 @@
 import { chmod, chown, lstat, mkdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { MANAGED_SETTINGS } from '../claude/managed-settings';
 import { assertPrivateDir, lstatOrNull, pathExists } from '../config/private-files';
 import { GIT_TIMEOUT_MS, GitError, type GitRunner } from '../git/git';
@@ -25,6 +26,7 @@ import {
 } from './backend';
 import { jobExecSpecOf } from './job-exec';
 import { createSandboxRoot, leftoverRootsOf } from './sandbox';
+import { judgeProcesses } from './system-helpers';
 
 /**
  * The `user` backend (ADR 0008 decisions 3 and 11, threat model L3 and C3 cross-job rows (c)–(e)): the runner is
@@ -52,6 +54,11 @@ const PGREP = '/usr/bin/pgrep';
 /** A wipe of a clone with its packages takes a minute at most; past this it hangs. */
 const CLEANING_TIMEOUT_MS = 10 * 60_000;
 const ID = '/usr/bin/id';
+/** How often the job user's processes are ended before one that is left counts, and the pause between. */
+const REAP_ROUNDS = 3;
+const REAP_PAUSE_MS = 500;
+/** Looks at a list whose processes come and go; one that never settles counts whole. */
+const LOOKS = 5;
 const SWEEP_NOTICE_PATHS = 10;
 const LEFTOVER_LINES = 10;
 const LEFTOVER_LENGTH = 200;
@@ -95,6 +102,9 @@ export interface UserBackendOptions {
   readonly spawn?: Spawn;
   /** The owner the managed settings must have; 0 outside specs. */
   readonly rootUid?: number;
+  /** The host's; macOS alone runs helpers of its own as the job user. */
+  readonly platform?: NodeJS.Platform;
+  readonly reapPauseMs?: number;
 }
 
 export class UserBackend implements IsolationBackend {
@@ -195,7 +205,7 @@ export class UserBackend implements IsolationBackend {
     }
   }
 
-  private async remaining(): Promise<number[]> {
+  private async pidsOfJobUser(): Promise<number[]> {
     const pids = new Set<number>();
     // Both user ids: a set-user-id program the job started runs as its owner and keeps only the real one.
     for (const flag of ['-u', '-U']) {
@@ -210,6 +220,41 @@ export class UserBackend implements IsolationBackend {
       }
     }
     return [...pids];
+  }
+
+  /** What still runs as the job user, macOS's own helper left out. */
+  private async remaining(): Promise<readonly number[]> {
+    let pids: number[] = [];
+    for (let look = 0; look < LOOKS; look += 1) {
+      pids = await this.pidsOfJobUser();
+      if (pids.length === 0 || (this.options.platform ?? process.platform) !== 'darwin') {
+        return pids;
+      }
+      const { left, hasGone } = await judgeProcesses(this.exec, pids, process.pid);
+      if (left.length > 0 || !hasGone) {
+        return left;
+      }
+    }
+    return pids;
+  }
+
+  /** After a reap: `step`, then nothing may run. What does is ended and `step` done again, a few times. */
+  private async untilNoneLeft(
+    complaint: (pids: string) => string,
+    step: () => Promise<unknown> = async () => undefined,
+  ): Promise<void> {
+    for (let round = 1; ; round += 1) {
+      await step();
+      const left = await this.remaining();
+      if (left.length === 0) {
+        return;
+      }
+      if (round === REAP_ROUNDS) {
+        throw new BackendError(complaint(left.join(', ')));
+      }
+      await delay(this.options.reapPauseMs ?? REAP_PAUSE_MS);
+      await this.reap();
+    }
   }
 
   /** The installer bars both tools for the job user; asked as that user, so the answer is the system's own. */
@@ -305,12 +350,7 @@ export class UserBackend implements IsolationBackend {
     }
     await this.closeEarlierLayout();
     await this.reap();
-    const left = await this.remaining();
-    if (left.length > 0) {
-      throw new BackendError(
-        `a ${JOB_USER} process is still running (pid ${left.join(', ')}); no job starts`,
-      );
-    }
+    await this.untilNoneLeft((pids) => `a ${JOB_USER} process is still running (pid ${pids}); no job starts`);
     await this.assertNoScheduling();
     await this.sweep();
     // A sandbox left by a crash: its job is gone, so it is wiped before any new job starts.
@@ -386,10 +426,9 @@ export class UserBackend implements IsolationBackend {
   async cleanup(sandbox: Sandbox): Promise<void> {
     await this.reap();
     await this.wipe(sandbox.root);
-    await this.sweep();
-    const left = await this.remaining();
-    if (left.length > 0) {
-      throw new BackendError(`a ${JOB_USER} process survived the job (pid ${left.join(', ')})`);
-    }
+    await this.untilNoneLeft(
+      (pids) => `a ${JOB_USER} process survived the job (pid ${pids})`,
+      () => this.sweep(),
+    );
   }
 }
