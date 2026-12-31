@@ -1071,7 +1071,7 @@ step is expected to pass.
    `srw-rw----`. A third local user cannot `curl --unix-socket` it.
 6. Plant-then-verify: queue the fixture plant job (scenario 3 with the fake CLI as `toolchain.claude`) and then the
    verify job (scenario 4). The second job finishes `clean`. `pgrep -u _tcjob` and
-   `pgrep -U _tcjob` print nothing between jobs. A file
+   `pgrep -U _tcjob` print nothing but macOS’s own `distnoted` between jobs. A file
    that the first job left in `/tmp`, `/private/var/tmp`, `/Users/Shared`, `/Library/Caches` or `_tcjob`'s own folder under `/var/folders`
    (`dirname "$(sudo -u _tcjob getconf DARWIN_USER_TEMP_DIR)"`, #600, #1554) is gone, and a
    `notice` with `sweep: removed` is on that job's events. A hard link the first job made in its sandbox to a file

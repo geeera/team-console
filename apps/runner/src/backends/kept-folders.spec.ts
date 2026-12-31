@@ -130,6 +130,22 @@ describe.runIf(process.platform === 'darwin' && process.env['RUNNER_ENVIRONMENT'
       expect(asUser('/bin/ls', '-lde', kept).stdout).not.toContain('deny');
     });
 
+    it.each(['T/com.apple.trustd', 'T', 'C', '.'])(
+      'leaves no ACL and no attribute of a job’s on %s',
+      (name) => {
+        const folder = `${perUser}/${name}`;
+        shell(
+          `i=0; while [ $i -lt 700 ]; do xattr -w "note-$i-$(printf %0100d 0)" x "$1"; i=$((i+1)); done
+         xattr -w big "$(printf %0200000d 0)" "$1"
+         chmod +a "everyone allow add_file,add_subdirectory" "$1"; chflags uchg "$1"`,
+          folder,
+        );
+        expect(sweep()).toMatchObject({ code: 0, stderr: '' });
+        expect(asUser('/usr/bin/xattr', folder).stdout).not.toMatch(/note|big/);
+        expect(asUser('/bin/ls', '-lde', folder).stdout).not.toContain('allow');
+      },
+    );
+
     it('is emptied when the job made it immutable, or closed the folder that holds it', () => {
       shell('echo x > "$1/file"; chflags uchg "$1"; chmod 000 "$2/T"; chmod 000 "$2"', kept, perUser);
       expect(sweep()).toMatchObject({ code: 0, stderr: '' });
@@ -206,8 +222,16 @@ describe.runIf(process.platform === 'darwin' && process.env['RUNNER_ENVIRONMENT'
 
     it('is made nowhere but in the per-user folder', () => {
       const escape = '../../../../../../private/tmp/kept-escape';
-      asUser(ask, escape);
+      expect(asUser(ask, escape).code).toBe(2);
       expect(existsSync('/private/tmp/kept-escape')).toBe(false);
+      const target = `${perUser}/T/target`;
+      shell('mkdir "$1"; echo x > "$1/file"; ln -s "$1" "$2"', target, `${perUser}/T/com.example.link`);
+      const asked = asUser(ask, 'com.example.link');
+      expect(flagsOf(target) & SF_NOUNLINK).toBe(0);
+      expect(inside(target)).toContain('file');
+      if (asked.code === 0 && flagsOf(`${perUser}/T/com.example.link`) === SF_NOUNLINK) {
+        removeAsRoot(`${perUser}/T/com.example.link`);
+      }
     });
   },
 );
