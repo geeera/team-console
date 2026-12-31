@@ -940,6 +940,50 @@ test('a reject shows the owner’s reason; «да» decides nothing, its own wor
   }
 });
 
+test('with two decisions open a bare word asks for the key, and the word with the key then decides (#1553 slice 4)', async ({
+  page,
+  stack,
+}, testInfo) => {
+  test.setTimeout(90_000);
+  const { api, runner } = await trackerChat(stack, testInfo.workerIndex);
+  try {
+    const first = await createItem(api, SLUG, { title: 'Экспорт доски', status: 'proposed' });
+    const second = await createItem(api, SLUG, {
+      title: 'Импорт задач из других трекеров с сохранением истории, меток и всех вложений',
+      status: 'proposed',
+    });
+    await proposeDecision(api, runner, 'Что с экспортом?', 'decision.approve', first);
+    await proposeDecision(api, runner, 'А что с импортом?', 'decision.approve', second);
+    await page.goto(`/p/${SLUG}/chat`);
+    await expect(cards(page)).toHaveCount(2);
+    const chip = page.getByTestId('chat-confirm-chip');
+    const word = ru('chat.action.decision.word.approve', { key: `TC-${String(second)}` });
+    await expect(page.getByTestId('chat-confirm-chip-hint')).toContainText(word);
+    // A long title wraps inside the chip, and the × stays on its line.
+    const [label, remove] = await Promise.all([
+      chip.locator('tc-chip').boundingBox(),
+      page.getByTestId('chat-confirm-chip-remove').boundingBox(),
+    ]);
+    expect((remove?.x ?? 0) - ((label?.x ?? 0) + (label?.width ?? 0))).toBeGreaterThanOrEqual(0);
+
+    await page.getByTestId('chat-field').fill('одобряю');
+    await page.getByTestId('chat-send').click();
+    await expect(page.locator('tc-send-message')).toContainText(ru('chat.actionErr.decisionWord'));
+    await expect(chip).toBeVisible();
+    await expectAccessible(page, 'Chat, a word that needs its key');
+
+    await page.getByTestId('chat-field').fill(word);
+    await page.getByTestId('chat-send').click();
+    await expect(cards(page).last().getByTestId('chat-action-state')).toHaveText(
+      ru('chat.action.decision.state.approve'),
+    );
+    expect((await itemOf(api, second)).status).toBe('approved');
+    expect((await itemOf(api, first)).status).toBe('proposed');
+  } finally {
+    await api.dispose();
+  }
+});
+
 test('a task decided elsewhere meanwhile gets no second decision from its card (#1553 slice 4)', async ({
   page,
   stack,

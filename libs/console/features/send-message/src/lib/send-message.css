@@ -77,7 +77,14 @@
 }
 
 .composer__chip tc-chip {
-  max-width: 100%;
+  display: block;
+  /* A long task title takes several lines, with room left for the ×. */
+  height: auto;
+  min-height: var(--chip-h);
+  max-width: calc(100% - var(--control-h) - var(--space-2));
+  padding-block: var(--space-1);
+  line-height: var(--lh-snug);
+  overflow-wrap: anywhere;
   white-space: normal;
 }
 

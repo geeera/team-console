@@ -163,7 +163,8 @@
       "decisionConsoleOnly": "This decision is made only in the console, not in the chat. Nothing was recorded.",
       "decisionReason": "Nothing was recorded: your message gives no usable reason for the rejection. Write the reason to the PM again.",
       "decisionWord": "Nothing was recorded: write the word with the task’s key, as the hint shows, or use the button on the card.",
-      "confirmWord": "With a card, only “yes” is sent. Remove the confirmation to write to the PM."
+      "confirmWord": "With a card, only “yes” is sent. Remove the confirmation to write to the PM.",
+      "decisionTap": "Nothing was recorded: only the button on the card confirms this one."
     },
     "action": {
       "state": {

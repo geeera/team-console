@@ -10,6 +10,16 @@
   border-top: var(--border-w) solid var(--border);
 }
 
+/* As tall as with its row, so the place kept for it closes no gap (#1693). */
+.sheet__stop {
+  box-sizing: border-box;
+  min-height: calc(var(--border-w) + var(--space-2) + var(--control-h));
+}
+
+.sheet__stop--place {
+  border-top-color: transparent;
+}
+
 /* As tall as the row it waits for (#1689). */
 .sheet__place {
   min-height: var(--control-h);

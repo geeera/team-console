@@ -334,6 +334,24 @@ class FullSheetHost {
   }
 }
 
+@Component({
+  selector: 'tc-story-tall-sheet-host',
+  template: '',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class TallSheetHost {
+  constructor() {
+    const sheet = inject(Sheet);
+    const transloco = inject(TranslocoService);
+    afterNextRender(() =>
+      sheet.open(ProjectsSheetContent, {
+        title: transloco.translate('stories.list.ariaProjects'),
+        size: 'tall',
+      }),
+    );
+  }
+}
+
 /** #1323: the answer queue's shell — full on the phone, one history entry, so the browser's Back closes it. */
 @Component({
   selector: 'tc-story-history-sheet-host',
@@ -605,6 +623,14 @@ const full: Story = {
 };
 export const Full: Story = { ...full };
 export const FullPhone: Story = { ...full, ...phoneViewport };
+
+/** #1693: `size: 'tall'` — the full allowed height from the first frame, so rows that arrive never lift the others. */
+const tall: Story = {
+  decorators: [moduleMetadata({ imports: [TallSheetHost] })],
+  render: () => ({ template: '<tc-story-tall-sheet-host />' }),
+};
+export const Tall: Story = { ...tall };
+export const TallPhone: Story = { ...tall, ...phoneViewport };
 
 /** #1323: `historyEntry` — the browser's or Android's Back closes the sheet in one step and stays on the page. */
 export const HistoryEntryPhone: Story = {

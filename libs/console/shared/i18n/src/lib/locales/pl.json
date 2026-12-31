@@ -163,7 +163,8 @@
       "decisionConsoleOnly": "Tę decyzję podejmuje się tylko w konsoli, nie w czacie. Nic nie zapisano.",
       "decisionReason": "Nic nie zapisano: w Twojej wiadomości nie ma odpowiedniego powodu odrzucenia. Napisz powód do PM jeszcze raz.",
       "decisionWord": "Nic nie zapisano: napisz słowo z kluczem zadania, jak w podpowiedzi, albo użyj przycisku na karcie.",
-      "confirmWord": "Z kartą wysyła się tylko „ok” albo „yes”. Usuń potwierdzenie, aby napisać do PM."
+      "confirmWord": "Z kartą wysyła się tylko „ok” albo „yes”. Usuń potwierdzenie, aby napisać do PM.",
+      "decisionTap": "Nic nie zapisano: tę kartę można potwierdzić tylko przyciskiem na niej."
     },
     "action": {
       "state": {

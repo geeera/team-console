@@ -390,6 +390,8 @@ before that release.
   owner's own word, a «Пока не решать» and a repeat after a failure go at once.
   While an answer waits or is on its way the composer's chip and hint are away, and a card the owner's own button closed
   leaves no «Подтверждение снято» line.
+  A refused word that only needs its key or the right word keeps the chip, so the next word confirms; a refusal that
+  only the card's button can answer drops it and says so.
 - **After the batch** the waiting run is woken (`answer`), and a failing wake never fails the decision. Audit rows and
   logs carry ids, enums and the matched word, never the reason or the question; no push is sent.
 

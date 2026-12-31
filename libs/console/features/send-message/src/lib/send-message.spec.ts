@@ -381,6 +381,35 @@ describe('SendMessage', () => {
       expect(chip(root)).not.toBeNull();
     });
 
+    it('keeps the chip when the refusal asks for the word with its key, which then confirms (#1553 slice 4)', async () => {
+      const { fixture, root, type, http } = withDecision();
+      type('одобряю');
+      const first = fixture.componentInstance.send();
+      const refused = problem(422, 'chat-confirm-word', { confirm: 'key' });
+      http.expectOne(URL).flush(refused.body, refused);
+      await first;
+      fixture.detectChanges();
+      expect(chip(root)).not.toBeNull();
+      expect(root.querySelector('[data-testid="chat-confirm-chip-hint"]')?.textContent).toContain(
+        '«одобряю TC-12»',
+      );
+      type('одобряю TC-12');
+      void fixture.componentInstance.send();
+      expect(http.expectOne(URL).request.body).toMatchObject({ confirms: DECISION.id });
+    });
+
+    it('drops the chip when only the card’s button confirms', async () => {
+      const { fixture, root, type, http } = withDecision();
+      type('одобряю');
+      const sent = fixture.componentInstance.send();
+      const refused = problem(422, 'chat-confirm-word', { confirm: 'tap' });
+      http.expectOne(URL).flush(refused.body, refused);
+      await sent;
+      fixture.detectChanges();
+      expect(chip(root)).toBeNull();
+      expect(root.textContent).toContain('только кнопкой');
+    });
+
     it('hides the chip and its hint while the owner’s button answer is held, and brings them back on undo', () => {
       const { fixture, root, store, field } = withDecision();
       expect(chip(root)).not.toBeNull();
