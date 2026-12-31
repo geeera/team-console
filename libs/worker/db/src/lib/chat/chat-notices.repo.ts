@@ -163,7 +163,8 @@ export class ChatNoticesRepo {
   /**
    * `run.ended`, after `OrchestrationRepo.endStatements` in the wake's own batch: only when that batch ended this run
    * at this instant with this reason, read from the columns it wrote. The items are the run's finished tasks, taken in
-   * the same statement (correction 2). A Stop of the owner's writes none: its caller never asks (S13).
+   * the same statement (correction 2). A Stop of the owner's writes none: its caller never asks, since only the owner's
+   * graceful stop ends a run `stopped` (S13); a run that ends while its account is stopped writes none either.
    */
   runEndedStatement(notice: RunEndedNotice): D1PreparedStatement {
     // ?5 run, ?6 reason; ?2 the slug.
@@ -178,7 +179,7 @@ export class ChatNoticesRepo {
       payloadSql: `json_object('run', ?5, 'reason', ?6, 'steps', t.orchestrate_last_steps,
         'items', ${itemListSql(tasks)}, 'itemCount', ${itemCountSql(tasks)})`,
       conditionSql: `t.orchestrate_last_run_id = ?5 AND t.orchestrate_last_ended_at = ?7
-        AND t.orchestrate_last_reason = ?6 AND t.orchestrate_run_id IS NULL`,
+        AND t.orchestrate_last_reason = ?6 AND t.orchestrate_run_id IS NULL AND ${accountNotStoppedSql('p.account_id')}`,
       extra: [notice.runId, notice.reason],
     });
   }

@@ -405,6 +405,13 @@ describe('run.ended', () => {
     expect(await rowsOf(stopped.slug)).toEqual([]);
   });
 
+  it('S13: a run that ends while its account is stopped ends without a notice', async () => {
+    const p = await project();
+    await stopAccount(p);
+    expect(await endRun(orchestration, p, await runOf(p), minutes(1), 'done')).toBe(true);
+    expect(await rowsOf(p.slug)).toEqual([]);
+  });
+
   it('S13: the hard Stop still cancels the run’s jobs and writes no notice', async () => {
     const p = await project();
     const runId = await runOf(p);
