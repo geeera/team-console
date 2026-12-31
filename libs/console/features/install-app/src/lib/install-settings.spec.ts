@@ -131,7 +131,7 @@ describe('InstallSettings', () => {
     [
       'Firefox',
       MAC_FIREFOX,
-      'Этот браузер не устанавливает веб‑приложения. Откройте консоль в Chrome, Edge или Safari.',
+      'Этот браузер не устанавливает веб-приложения. Откройте консоль в Chrome, Edge или Safari.',
     ],
   ])('gives %s its hint and no action', async (_name, agent, text) => {
     await render(agent, { maxTouchPoints: 0 });

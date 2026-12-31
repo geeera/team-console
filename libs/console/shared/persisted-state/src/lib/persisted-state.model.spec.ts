@@ -129,6 +129,25 @@ describe('scrollKeyOf', () => {
   });
 });
 
+// #1649: the console has one look; the per-device `skin` of #1179 is a retired key. Whatever a device still holds
+// there — the old looks, a value the console never knew — is dropped on read and the rest of the state is kept.
+describe('a stored skin (#1649)', () => {
+  it.each<[string, unknown]>([
+    ['the classic look', 'classic'],
+    ['«Пульт»', 'pult'],
+    ['a value the console never knew', 'neon'],
+    ['a wrong type', 1],
+  ])('is ignored (%s) and its key removed, the rest of the state kept', (_name, skin) => {
+    const stored = { ...valid, skin, teamView: 'steps' };
+
+    expect(isPersistedStateV1(stored)).toBe(true);
+    const state = parsePersistedState(JSON.stringify(stored));
+
+    expect(state).toEqual({ ...valid, teamView: 'steps' });
+    expect(state).not.toHaveProperty('skin');
+  });
+});
+
 describe('team view (#1155)', () => {
   it('defaults to the graph and knows exactly the two views', () => {
     expect(DEFAULT_TEAM_VIEW).toBe('graph');

@@ -7,7 +7,7 @@ export type StatusCardTone = 'neutral' | 'success' | 'warning' | 'danger';
  * a round mark, a serif title, a body, and the block's actions. The tone colours the mark and the edge and always
  * repeats what the title says. The caller owns the heading element entirely — level and focus — so `tc-status-card-
  * title` is not tied to one level: it nests under whatever heading the host page already has (`h3` on its own, `h4`
- * when Settings' item kicker is the `h3` above it, #1534). `live` marks running work with the «Пульт» glow, as
+ * when Settings' item kicker is the `h3` above it, #1534). `live` marks running work with the accent edge, as
  * Card's does (#1182); the card still says so in words. `loading` shows the skeleton row with `loadingLabel` for
  * screen readers instead of the content.
  *

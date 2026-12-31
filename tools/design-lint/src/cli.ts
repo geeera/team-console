@@ -11,7 +11,7 @@ import { findTouchHeightUses, isTouchHeightAllowed } from './touch-height.ts';
 
 /**
  * Fails when a console stylesheet — or an inline `style="…"`/`styles: [...]` — uses a raw
- * colour, length, duration or z-index instead of a Paper Desk token. Runs as the `lint` target
+ * colour, length, duration or z-index instead of a design token. Runs as the `lint` target
  * of this project, so `nx run-many -t lint` (the contract command and CI) includes it. It also fails on a native
  * date or time input (#307): the console's date field is the kit's `DatePicker`; on a native select (#1423), and on a
  * native checkbox, radio or number input the kit does not wrap (#1423 S7, `native-controls.ts`). And on a `display: grid` rule with

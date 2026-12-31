@@ -35,8 +35,8 @@
   --seal-ink: var(--text-2);
 }
 
-/* «Пульт» ink (#1181): the word in a double frame, pressed in at a tilt. --dur-base collapses under reduced motion, so
-   the press becomes an instant appearance; the glow is static and only lights on a dark surface (--ink-glow). */
+/* Ink (#1181): the word in a double frame, pressed in at a tilt. --dur-base collapses under reduced motion, so the
+   press becomes an instant appearance. */
 :host(.tc-seal--ink) {
   display: inline-flex;
   align-items: center;
@@ -58,7 +58,6 @@
   text-transform: uppercase;
   white-space: nowrap;
   rotate: calc(var(--card-tilt) * 2);
-  text-shadow: var(--ink-glow);
   animation: tc-seal-press var(--dur-base) var(--ease-emph) both;
 }
 

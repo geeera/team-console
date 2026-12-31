@@ -44,10 +44,10 @@ export function webManifestOf(environment: Environment): WebAppManifest {
     scope: '/',
     display: 'standalone',
     orientation: 'portrait',
-    // The manifest is JSON, outside the design-token CSS: --pult-day-bg and --pult-day-accent, the default skin's
-    // light palette (#1253). The page's theme-color metas then follow the device's skin and scheme at runtime.
-    background_color: '#eef2f6',
-    theme_color: '#1f6f43',
+    // The manifest is JSON, outside the design-token CSS: the light theme's --bg and --accent of the console's
+    // tokens.css (ADR 0017). The page's theme-color metas then follow the device's scheme at runtime.
+    background_color: '#ffffff',
+    theme_color: '#08686f',
     icons: [
       { src: `${icons}/icon-192.png`, sizes: '192x192', type: 'image/png', purpose: 'any' },
       { src: `${icons}/icon-512.png`, sizes: '512x512', type: 'image/png', purpose: 'any' },

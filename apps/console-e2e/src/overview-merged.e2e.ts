@@ -2,15 +2,14 @@ import type { Page } from '@playwright/test';
 import { OWNER_ACCOUNT_ID, type AnalyticsDto, type OverviewDto } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
-import { startOnPaperDesk, turnOnPult } from './support/skin';
 import { seed } from './support/stack';
 import { localD1, sqlText } from './support/tracker-seed';
 import { observeRoute } from './support/route-body';
 
 /**
- * The «Пульт» hero's «влито сегодня · за 30 дней» on All projects (#1257), on the real local stack, desktop and
+ * The hero's «влито сегодня · за 30 дней» on All projects (#1257), on the real local stack, desktop and
  * iPhone. Merged PRs are seeded in D1 as the mirror holds them; the figures come with the one overview read (#1299)
- * and say what `/analytics` says for the same zone: the last 7d bucket and the 30d «Влито». No skin reads analytics.
+ * and say what `/analytics` says for the same zone: the last 7d bucket and the 30d «Влито». The page reads no analytics.
  */
 
 const SLUG = 'team-console';
@@ -99,7 +98,7 @@ function seededIn(bucket: { readonly from: string; readonly to: string } | undef
   return MERGED_AGO.filter((ago) => seededAt - ago >= from && seededAt - ago < to).length;
 }
 
-test('«Пульт»: the hero shows merged today and in 30 days from the overview read, as /analytics counts them', async ({
+test('the hero shows merged today and in 30 days from the overview read, as /analytics counts them', async ({
   page,
 }, testInfo) => {
   const analyticsReads: string[] = [];
@@ -110,7 +109,6 @@ test('«Пульт»: the hero shows merged today and in 30 days from the overvi
   });
   const answers = await keepOverviewAnswers(page);
   await page.goto('/overview');
-  await turnOnPult(page);
   const hero = page.getByTestId('overview-hero');
   await expect(hero).toBeVisible();
   const figure = (id: string) => hero.getByTestId(id).locator('dd');
@@ -169,18 +167,4 @@ test('«Пульт»: the hero shows merged today and in 30 days from the overvi
   await page.goto('/analytics?range=30d');
   await expect(page.getByTestId('analytics-loading')).toHaveCount(0);
   await expect(page.locator('[data-kpi="merged"] .mon__value')).toHaveText(String(MERGED_IN_MONTH));
-});
-
-test('Paper Desk: no hero, and no analytics read', async ({ page }) => {
-  await startOnPaperDesk(page);
-  const reads: string[] = [];
-  page.on('request', (request) => {
-    if (new URL(request.url()).pathname === '/api/v1/analytics') {
-      reads.push(request.url());
-    }
-  });
-  await page.goto('/overview');
-  await expect(page.locator(`[data-card-slug="${SLUG}"]`)).toBeVisible();
-  await expect(page.getByTestId('overview-hero')).toBeHidden();
-  expect(reads).toEqual([]);
 });

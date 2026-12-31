@@ -1,7 +1,7 @@
 import { TranslocoPipe } from '@console/shared/i18n';
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
-import { darkTheme, phoneViewport, pultDay, pultNight, reducedMotion } from '../../../.storybook/stories';
+import { darkTheme, phoneViewport, reducedMotion } from '../../../.storybook/stories';
 import { Chip } from './chip';
 
 const allTones = `
@@ -63,5 +63,13 @@ const demo = `
 `;
 export const Demo: Story = { render: () => ({ template: demo }) };
 export const DemoDark: Story = { ...darkTheme, render: () => ({ template: demo }) };
-export const DemoPultDay: Story = { ...pultDay, render: () => ({ template: demo }) };
-export const DemoPultNight: Story = { ...pultNight, render: () => ({ template: demo }) };
+
+/** #1649: a warning chip with its icon: the tone is ink on the sunken fill, the glyph says it is a warning. */
+const warning = `
+  <div style="display: flex; flex-wrap: wrap; gap: var(--space-2)">
+    <tc-chip>{{ 'stories.chip.draft' | transloco }}</tc-chip>
+    <tc-chip tone="warning" icon="alert">{{ 'board.untrusted' | transloco }}</tc-chip>
+  </div>
+`;
+export const WarningIcon: Story = { render: () => ({ template: warning }) };
+export const WarningIconDark: Story = { ...darkTheme, render: () => ({ template: warning }) };

@@ -1,50 +1,25 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, expectAccessible } from './fixtures';
 
-/** The device's look (`SKIN_KEY` in `skin.store.ts`). */
-export const SKIN_KEY = 'tc.skin.v1';
-
 /**
- * Starts the page on Paper Desk, for a test that checks the classic look before «Пульт»: «Пульт» is the default since
- * #1253. It runs before every document's own scripts and stores `classic` only while no skin is stored, so a later
- * choice in the test (`turnOnPult`, Settings) still wins across reloads.
+ * axe on a screen in both themes (#1160 M6, one look since #1649): each theme remaps every colour token the screen
+ * reads, so each is a contrast check of its own. `ready` is what shows the screen has its content.
  */
-export async function startOnPaperDesk(page: Page): Promise<void> {
-  await page.addInitScript((key) => {
-    // about:blank has no storage of its own; only the console's pages count.
-    if (window.location.protocol.startsWith('http') && window.localStorage.getItem(key) === null) {
-      window.localStorage.setItem(key, 'classic');
-    }
-  }, SKIN_KEY);
-}
-
-/** Chooses «Пульт» in storage, as Settings › App would, and reloads so `skin-init.js` applies it before the first paint. */
-export async function turnOnPult(page: Page): Promise<void> {
-  await page.evaluate((key) => localStorage.setItem(key, 'pult'), SKIN_KEY);
-  await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-skin', 'pult');
-}
-
-/**
- * axe on a screen under «Пульт» in both schemes (#1160 M6): «день» and «ночь» remap every token the screen reads, so
- * each scheme is a contrast check of its own. `ready` is what shows the screen has loaded again after the reload.
- */
-export async function expectAccessibleInPult(
+export async function expectAccessibleInBothThemes(
   page: Page,
   screen: string,
   ready: () => Locator,
 ): Promise<void> {
-  await turnOnPult(page);
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
     await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme);
     await expect(ready()).toBeVisible();
-    await expectAccessible(page, `${screen}, «Пульт» ${colorScheme === 'light' ? 'день' : 'ночь'}`);
+    await expectAccessible(page, `${screen}, ${colorScheme}`);
   }
 }
 
 /**
- * A token's colour as the page computes it now (`var(--warning-text)` → `rgb(…)`), in the skin and scheme the page has,
+ * A token's colour as the page computes it now (`var(--warning-text)` → `rgb(…)`), in the theme the page has,
  * so a test compares the colour a mark is drawn in with the token it should take rather than a hex copied from CSS.
  */
 export async function tokenColorOf(page: Page, value: string): Promise<string> {

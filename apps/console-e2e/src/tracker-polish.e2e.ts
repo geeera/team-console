@@ -215,9 +215,25 @@ test('at 390 px Commands is an icon button like its neighbours and the Local bad
   const badge = page.getByTestId('environment-mark');
   await expect(badge).toContainText('Local');
   const commandsButton = page.getByTestId('commands-open');
-  const badgeBox = await badge.evaluate((element) => getComputedStyle(element).fontSize);
-  // 11px (--fs-2xs), not the ordinary chip's 12px (--fs-xs): the badge gave up some of its own room too.
-  expect(badgeBox).toBe('11px');
+  // --fs-2xs, not the ordinary chip's --fs-xs: the badge gave up some of its own room too. Read from the tokens, since
+  // #1649 moved the scale (12 and 14 px).
+  const sizes = await badge.evaluate((element) => {
+    const sizeOf = (token: string): string => {
+      const probe = document.createElement('span');
+      probe.style.fontSize = `var(${token})`;
+      document.body.append(probe);
+      const size = getComputedStyle(probe).fontSize;
+      probe.remove();
+      return size;
+    };
+    return {
+      badge: getComputedStyle(element).fontSize,
+      smallest: sizeOf('--fs-2xs'),
+      chip: sizeOf('--fs-xs'),
+    };
+  });
+  expect(sizes.badge).toBe(sizes.smallest);
+  expect(parseFloat(sizes.badge)).toBeLessThan(parseFloat(sizes.chip));
   // No label and no frame: the same 44 px icon button as search and the bell beside it.
   await expect(commandsButton).toHaveClass(/tc-icon-button/);
   await expect(commandsButton).toHaveText('');

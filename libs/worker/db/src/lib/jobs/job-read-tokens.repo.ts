@@ -160,7 +160,7 @@ const ADMITTED_SQL = `EXISTS (
  */
 const USED_SQL = `EXISTS (
     SELECT 1 FROM job_read_tokens t
-    WHERE t.job_id = ?1 AND t.attempt = ?4 
+    WHERE t.job_id = ?1 AND t.attempt = ?4
       AND ((t.outcome IS NOT NULL AND t.outcome <> 'unknown')
         OR (t.status = 'issued' AND t.settled_at IS NULL AND t.expires_at <= ?3)))`;
 

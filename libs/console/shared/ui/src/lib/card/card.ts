@@ -10,9 +10,9 @@ const STAMP_GLYPH: Record<CardStamp, IconName> = {
 };
 
 /**
- * A paper card: kind and number on top, a serif title, body, then actions and meta in the foot.
+ * A card: kind and number on top, a title, body, then actions and meta in the foot.
  * `stamp` presses the ink stamp onto it — the signature moment when a decision is answered
- * (ADR 0002); under reduced motion it simply appears. `live` marks running work with an accent edge and glow under «Пульт» (base.css).
+ * (ADR 0002); under reduced motion it simply appears. `live` marks running work with an accent edge (base.css).
  *
  * ```html
  * <tc-card [stamp]="answered() ? 'positive' : null">
@@ -52,8 +52,8 @@ export class Card {
   /** No margin indent; the phone layout and lists use this. */
   readonly flush = input(false, { transform: booleanAttribute });
   /**
-   * Work on this card is running (#1181): the accent edge and a soft glow under «Пульт». Decoration only — the card must still say
-   * so in words or with a `tc-live-dot`, since colour and glow never carry the meaning alone.
+   * Work on this card is running (#1181): the accent edge. Decoration only — the card must still say so in words or with
+   * a `tc-live-dot`, since colour never carries the meaning alone.
    */
   readonly live = input(false, { transform: booleanAttribute });
 

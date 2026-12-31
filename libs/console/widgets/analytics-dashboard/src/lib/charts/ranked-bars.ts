@@ -99,6 +99,7 @@ export function rankedTipTextOf(row: RankedBarRow): string {
     :host {
       position: relative;
       display: block;
+      container-type: inline-size;
       min-inline-size: 0;
     }
 
@@ -113,7 +114,8 @@ export function rankedTipTextOf(row: RankedBarRow): string {
 
     .rank__row {
       display: grid;
-      grid-template-columns: minmax(0, 6fr) minmax(0, 4fr) minmax(var(--space-10), auto);
+      /* #1649: the name gets the larger share and two lines, so a runner's name reads whole. */
+      grid-template-columns: minmax(0, 7fr) minmax(0, 3fr) minmax(var(--space-10), auto);
       align-items: center;
       gap: var(--space-3);
       inline-size: 100%;
@@ -145,10 +147,14 @@ export function rankedTipTextOf(row: RankedBarRow): string {
       text-decoration: underline;
     }
 
+    /* A word breaks only if it is wider than the whole row; short of room the name goes above its bar (below). */
     .rank__name {
+      display: -webkit-box;
       overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      overflow-wrap: break-word;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
     }
 
     .rank__track {
@@ -188,6 +194,18 @@ export function rankedTipTextOf(row: RankedBarRow): string {
       font-weight: var(--fw-medium);
       text-align: end;
       white-space: nowrap;
+    }
+
+    /* #1649: in a third of a card the name's share was narrower than «Безопасность»; it takes the row instead. */
+    @container (max-width: 20rem) {
+      .rank__row {
+        grid-template-columns: minmax(0, 1fr) minmax(var(--space-10), auto);
+        row-gap: var(--space-1);
+      }
+
+      .rank__name {
+        grid-column: 1 / -1;
+      }
     }
 
     @keyframes rank-grow {

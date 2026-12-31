@@ -92,7 +92,13 @@ test('send: the row rises, queued, then the PM works with the seconds counting a
     await expect(page.getByTestId('chat-empty')).toContainText(ru('chat.emptyTitle'));
     await expect(page.getByTestId('chat-empty')).toContainText(ru('chat.emptyHint'));
     const field = page.getByTestId('chat-field');
-    await expect(field).toHaveAttribute('placeholder', ru('chat.composer.placeholder', { name }));
+    // #1649: the phone's hint leaves out the project's name, which may be any length; a wider screen names it.
+    await expect(field).toHaveAttribute(
+      'placeholder',
+      test.info().project.name === 'desktop'
+        ? ru('chat.composer.placeholder', { name })
+        : ru('chat.composer.placeholderShort'),
+    );
     await expectAccessible(page, 'Chat, empty thread');
 
     // 1. A double tap on Send: one request, one row (the composer is off while the first is on its way). The row on
@@ -569,12 +575,39 @@ const createTask = (title: string, body = 'Владелец выгружает �
  */
 async function expectUncovered(button: ReturnType<Page['locator']>): Promise<void> {
   await expect(button).toBeInViewport();
-  const hit = await button.evaluate((element) => {
+  // Names what covers the button, so a failure on CI says where to look (#1649: seen there, not reproduced locally).
+  const cover = await button.evaluate((element) => {
     const rect = element.getBoundingClientRect();
     const top = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-    return top !== null && element.contains(top);
+    if (top !== null && element.contains(top)) {
+      return '';
+    }
+    const name = (node: Element | null): string =>
+      node === null
+        ? 'nothing'
+        : `${node.tagName.toLowerCase()}.${String(node.className).split(' ')[0] ?? ''}`;
+    return `${name(top)} in ${name(top?.parentElement ?? null)}, button at y ${String(Math.round(rect.top))} of ${String(innerHeight)}`;
   });
-  expect(hit, 'the element at the button’s centre is the button').toBe(true);
+  expect(cover, 'the element at the button’s centre is the button').toBe('');
+}
+
+/**
+ * Scrolls to the thread's end as the owner would, with the wheel, and waits for the end to come to rest. A wheel is a
+ * gesture: it ends the thread's opening, so a late «settle» can no longer move the page under the finger.
+ */
+async function wheelToThreadEnd(page: Page): Promise<void> {
+  const viewport = page.viewportSize();
+  await page.mouse.move((viewport?.width ?? 0) / 2, (viewport?.height ?? 0) / 3);
+  await page.mouse.wheel(0, 4000);
+  const end = page.locator('.thread__end');
+  let was = Number.NaN;
+  await expect
+    .poll(async () => {
+      const previous = was;
+      was = (await end.boundingBox())?.y ?? Number.NaN;
+      return was === previous;
+    })
+    .toBe(true);
 }
 
 async function itemTitles(api: APIRequestContext): Promise<string[]> {
@@ -647,6 +680,9 @@ test('«да» with the chip confirms the card it names; a «да» without the 
       ru('chat.chip.subject', { title: 'Экспорт доски в CSV' }),
     );
     await expect(card.getByTestId('chat-action-chip-mark')).toBeVisible();
+    // A reply taller than the window opens at its first line (#1643): the owner scrolls down to the card first.
+    await wheelToThreadEnd(page);
+    await expectArmed(card);
     await expectUncovered(card.getByRole('button', { name: ru('chat.action.yes.create') }));
     await expectAccessible(page, 'Chat, the confirmation chip');
 
@@ -912,6 +948,8 @@ test('a decision card shows the whole task, survives a lost connection, and one 
     await expectAccessible(page, 'Chat, a decision card');
 
     const yes = card.getByRole('button', { name: ru('chat.action.yes.approve', { key }) });
+    // A tall reply opens at its first line, so the reader scrolls to the card's answer (#1643).
+    await wheelToThreadEnd(page);
     await expectUncovered(yes);
     await expectArmed(card);
     // Taken back: nothing is sent, and the card asks again.

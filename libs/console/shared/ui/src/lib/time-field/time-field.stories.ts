@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { TranslocoPipe } from '@console/shared/i18n';
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
-import { darkTheme, phoneViewport, pultDay, pultNight, reducedMotion } from '../../../.storybook/stories';
+import { darkTheme, phoneViewport, reducedMotion } from '../../../.storybook/stories';
 import { Field } from '../field/field';
 import { TimeField, type TimeFieldProblem } from './time-field';
 
@@ -96,7 +96,5 @@ export const Invalid: Story = { args: { initial: null }, play: typing('25:00') }
 export const OutOfBounds: Story = { args: { min: '10:00', max: '18:00' }, play: typing('9:00') };
 export const Disabled: Story = { args: { disabled: true } };
 export const Dark: Story = { ...darkTheme };
-export const PultDay: Story = { ...pultDay };
-export const PultNight: Story = { ...pultNight };
 export const Phone: Story = { ...phoneViewport };
 export const ReducedMotion: Story = { ...reducedMotion };

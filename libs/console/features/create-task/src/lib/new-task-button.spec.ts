@@ -23,7 +23,10 @@ class Host {
   readonly slug = signal<string | null>('team-console');
 }
 
-async function render(read: TrackerRead<TrackerSprintDto[]>, projects: ProjectDto[]) {
+async function render(
+  read: TrackerRead<TrackerSprintDto[]> | Promise<TrackerRead<TrackerSprintDto[]>>,
+  projects: ProjectDto[],
+) {
   const open = vi.fn(async () => null);
   TestBed.configureTestingModule({
     providers: [
@@ -65,6 +68,34 @@ describe('NewTaskButton (#107)', () => {
     expect(button()).toBeNull();
     document.body.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyT', key: 't', bubbles: true }));
     expect(open).not.toHaveBeenCalled();
+  });
+
+  // #1699: an entry that appeared after the header had measured its row stood on a second row for a frame or two.
+  it('holds its place, unseen and inert, until the probe answers', async () => {
+    let answer: (read: TrackerRead<TrackerSprintDto[]>) => void = () => undefined;
+    const pending = new Promise<TrackerRead<TrackerSprintDto[]>>((resolve) => (answer = resolve));
+    const { button, fixture, open } = await render(pending, [project('team-console', 'console')]);
+    expect(button()?.classList.contains('new-task--pending')).toBe(true);
+    expect(button()?.hasAttribute('inert')).toBe(true);
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyT', key: 't', bubbles: true }));
+    expect(open).not.toHaveBeenCalled();
+
+    answer({ ok: true, value: [] });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await fixture.whenStable();
+    expect(button()?.classList.contains('new-task--pending')).toBe(false);
+    expect(button()?.hasAttribute('inert')).toBe(false);
+  });
+
+  it('gives its place back when the tracker refuses', async () => {
+    let answer: (read: TrackerRead<TrackerSprintDto[]>) => void = () => undefined;
+    const pending = new Promise<TrackerRead<TrackerSprintDto[]>>((resolve) => (answer = resolve));
+    const { button, fixture } = await render(pending, [project('team-console', 'console')]);
+    expect(button()).not.toBeNull();
+    answer({ ok: false, reason: 'forbidden' });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await fixture.whenStable();
+    expect(button()).toBeNull();
   });
 
   it('is hidden on a project still on GitHub', async () => {

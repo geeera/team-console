@@ -33,7 +33,7 @@ describe('projectRepositoryOf (#1612)', () => {
   });
   afterEach(() => rm(home, { recursive: true, force: true }));
 
-  const resolve = (
+  const resolved = (
     offered: unknown,
     {
       configured,
@@ -52,6 +52,8 @@ describe('projectRepositoryOf (#1612)', () => {
       onAccepted: (repository, renamed) => accepted.push({ repository, renamed }),
       ...overrides,
     });
+  const resolve = async (...input: Parameters<typeof resolved>): Promise<string> =>
+    (await resolved(...input)).url;
   const pinsPath = () => join(home, REPOSITORY_PINS_FILE);
   const pins = () => readFile(pinsPath(), 'utf8');
   const refusal = (reason: string) => expect.objectContaining({ name: 'LaunchRefusal', reason });

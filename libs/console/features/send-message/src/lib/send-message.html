@@ -42,7 +42,7 @@
         [value]="draft()"
         [readOnly]="isSending()"
         [attr.maxlength]="maxLength"
-        [attr.placeholder]="'chat.composer.placeholder' | transloco: { name: name() }"
+        [attr.placeholder]="(isPhone() ? 'chat.composer.placeholderShort' : 'chat.composer.placeholder') | transloco: { name: name() }"
         [attr.aria-invalid]="isInvalid() ? 'true' : null"
         [attr.aria-describedby]="describedBy()"
         (input)="setText($any($event.target).value)"

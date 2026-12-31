@@ -53,12 +53,12 @@ describe('GET /manifest.webmanifest', () => {
     },
   );
 
-  // #1253: the default skin is «Пульт», so the splash and the install chrome take its day page and accent colours
-  // (--pult-day-bg, --pult-day-accent in the console's tokens.css).
-  it.each(ENVIRONMENTS)('paints the %s app in the default skin’s colours', async (environment) => {
+  // #1253, ADR 0017: the splash and the install chrome take the light theme's page and accent colours
+  // (--bg, --accent in the console's tokens.css).
+  it.each(ENVIRONMENTS)('paints the %s app in the light theme’s colours', async (environment) => {
     expect(await manifestOf(environment)).toMatchObject({
-      background_color: '#eef2f6',
-      theme_color: '#1f6f43',
+      background_color: '#ffffff',
+      theme_color: '#08686f',
     });
   });
 

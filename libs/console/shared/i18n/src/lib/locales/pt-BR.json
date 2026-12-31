@@ -66,6 +66,7 @@
     "composer": {
       "label": "Mensagem",
       "placeholder": "Mensagem para o PM de {{name}}",
+      "placeholderShort": "Mensagem para o PM",
       "send": "Enviar",
       "filesNote": "Com arquivos, esta é uma mensagem comum para o PM: não confirma nada nem é um comando. Para confirmar uma ação ou dar um comando, envie o texto sem arquivos."
     },
@@ -1681,11 +1682,6 @@
       "console": "Manutenção do console"
     },
     "languageChoose": "Escolha um idioma",
-    "skin": {
-      "choose": "Escolha a aparência do console",
-      "classic": "Clássica",
-      "pult": "Pult"
-    },
     "breadcrumb": "Trilha de navegação",
     "gh": {
       "title": "GitHub",
@@ -2843,8 +2839,7 @@
       "lineMeta": "O desenvolvedor está escrevendo testes para #412",
       "open": "Abrir",
       "pageTitle": "Todos os projetos",
-      "pageNote": "A página é lisa nas duas aparências. O monitor é a tela escura nas duas.",
-      "plainNote": "Um monitor simples: só o texto na aparência Clássica, uma linha escura na aparência Pult."
+      "pageNote": "A página é lisa. O monitor é a tela escura nos dois temas."
     },
     "numberInput": {
       "sessions": "Sessões enquanto ocupado",
@@ -4149,6 +4144,8 @@
         "ui-designer": "Designer de UI"
       },
       "locked": "Sempre ativa: a equipe não funciona sem ela.",
+      "lockedShort": "Sempre ativa",
+      "lockedLead": "Funções com cadeado ficam sempre ativas: a equipe não funciona sem elas.",
       "security": "Definida pela verificação de segurança, não é configurável.",
       "off": "Desativada: nenhum job é criado para ela.",
       "override": "Exceção",

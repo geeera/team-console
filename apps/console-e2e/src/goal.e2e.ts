@@ -206,6 +206,55 @@ test.describe('the goal of a project', () => {
     await expect(error).toContainText(/Попробуем снова в \d{2}:\d{2}\./);
   });
 
+  // #1649: a «Next» row whose chip left the title a sliver cut it to «project Nee…» (es); short of room the chip
+  // goes under the title, so no title of the fixture is clamped.
+  for (const lang of ['es', 'de', 'ru'] as const) {
+    test(`no title in «Next» is cut on the phone, and each chip keeps one gap under it (${lang})`, async ({
+      page,
+    }, testInfo) => {
+      test.skip(testInfo.project.name !== 'iphone', 'the narrow row is the phone layout');
+      if (lang !== 'ru') {
+        await page.goto('/settings');
+        await switchLanguage(page, lang);
+      }
+      await page.goto('/p/team-console/goal');
+      const rows = page.getByTestId('goal-next-item');
+      await expect(rows.first()).toBeVisible();
+      const cut = await rows
+        .locator('.gi__title')
+        .evaluateAll((titles) =>
+          titles
+            .filter((title) => title.scrollHeight > title.clientHeight + 1)
+            .map(
+              (title) =>
+                `«${title.textContent?.trim()}» in ${Math.round(title.getBoundingClientRect().width)} px`,
+            ),
+        );
+      expect(cut, 'titles cut in «Next»').toEqual([]);
+      // The chip under a title: the same gap under the title's last line in every row, and clear of the line below.
+      const rowGaps = await rows.evaluateAll((items) =>
+        items.map((row) => {
+          const title = row.querySelector('.gi__title')?.getBoundingClientRect();
+          const chip = row.querySelector('tc-chip')?.getBoundingClientRect();
+          const box = row.getBoundingClientRect();
+          return {
+            above: Math.round((chip?.top ?? 0) - (title?.bottom ?? 0)),
+            below: Math.round(box.bottom - (chip?.bottom ?? 0)),
+          };
+        }),
+      );
+      const above = rowGaps.map((gap) => gap.above);
+      expect(
+        Math.max(...above) - Math.min(...above),
+        `gaps above the chips ${above.join(', ')} px`,
+      ).toBeLessThanOrEqual(1);
+      for (const gap of rowGaps) {
+        expect(gap.above).toBeGreaterThanOrEqual(4);
+        expect(gap.below, 'room between a chip and the line below it').toBeGreaterThanOrEqual(8);
+      }
+    });
+  }
+
   test('on the phone the heading takes focus on arrival and the bottom bar keeps one line in every language', async ({
     page,
   }, testInfo) => {

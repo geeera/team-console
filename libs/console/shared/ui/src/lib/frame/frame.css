@@ -83,6 +83,11 @@
   border-radius: var(--r-xs);
 }
 
+.tc-frame__open-label tc-icon {
+  margin-inline-start: var(--space-1);
+  vertical-align: middle;
+}
+
 .tc-frame__host {
   color: var(--text-2);
   font-family: var(--font-mono);

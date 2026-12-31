@@ -18,19 +18,23 @@ import { QuickTaskAccess } from './quick-task-access';
 /**
  * The New task entry (#107): `+` in the phone's top bar (`compact`), a «Новая задача» button with T on a Mac. The ochre
  * dot says an unsent draft waits, and so does the name. Shown only where a task can be created (`QuickTaskAccess`).
- * T opens it from anywhere on the screen but a text field, while no dialog is open.
+ * T opens it from anywhere on the screen but a text field, while no dialog is open. While the access probe runs the
+ * button already takes its place, unseen and out of reach (#1699): the header's action bar measures its row on the
+ * first frame, and an entry that arrived later stood on a second row until the bar measured again.
  */
 @Component({
   selector: 'tc-new-task-button',
   imports: [Button, Icon, IconButton, TranslocoPipe],
   template: `
-    @if (isShown()) {
+    @if (isShown() || isPending()) {
       @if (compact()) {
         <button
           tc-icon-button
           type="button"
           data-testid="new-task-open"
           aria-haspopup="dialog"
+          [class.new-task--pending]="isPending()"
+          [attr.inert]="isPending() ? '' : null"
           [dot]="hasDraft()"
           [attr.aria-label]="label() | transloco"
           (click)="open()"
@@ -44,6 +48,8 @@ import { QuickTaskAccess } from './quick-task-access';
           data-testid="new-task-open"
           aria-haspopup="dialog"
           aria-keyshortcuts="T"
+          [class.new-task--pending]="isPending()"
+          [attr.inert]="isPending() ? '' : null"
           [dot]="hasDraft()"
           [attr.aria-label]="label() | transloco"
           (click)="open()"
@@ -58,6 +64,11 @@ import { QuickTaskAccess } from './quick-task-access';
   styles: `
     :host {
       display: contents;
+    }
+
+    /* Holds the place, unseen; inert keeps it out of focus and of the accessibility tree. */
+    .new-task--pending {
+      visibility: hidden;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -75,6 +86,7 @@ export class NewTaskButton {
   readonly compact = input(false, { transform: booleanAttribute });
 
   protected readonly isShown = computed(() => this.access.canCreate(this.slug()));
+  protected readonly isPending = computed(() => this.access.isPending(this.slug()));
   protected readonly hasDraft = computed(() => this.drafts.quickTaskDraft() !== undefined);
   protected readonly label = computed(() => (this.hasDraft() ? 'quickTask.newDraft' : 'quickTask.new'));
 

@@ -17,18 +17,20 @@
 .role-row__name {
   grid-area: name;
   display: flex;
-  flex-wrap: wrap;
+  /* #1649: the glyph never wraps above a long name («Разработчик, сложные задачи»); the name wraps at its words. */
+  flex-wrap: nowrap;
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
 }
 
 .role-row__title {
+  min-width: 0;
   font-weight: var(--fw-semibold);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
-/* «Пульт» (#1183): a dot in the role's family hue on its model, the hue the graph gives the role. */
+/* #1183: a dot in the role's family hue on its model, the hue the graph gives the role. */
 .role-row__hue {
   display: inline-block;
   flex: none;
@@ -51,6 +53,9 @@
 
 .role-row__switch {
   grid-area: switch;
+  /* A flex box, not a line: an inline switch left a descender's space under it and sat 4 px high (#1649). */
+  display: flex;
+  align-items: center;
   justify-self: end;
 }
 
@@ -80,8 +85,14 @@
 }
 
 .role-row__limits-button span {
-  overflow-wrap: anywhere;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: break-word;
   text-align: start;
+}
+
+.role-row__limits-button .role-row__limit {
+  white-space: nowrap;
 }
 
 .role-row__value {
@@ -137,38 +148,59 @@
  */
 @container team-roles (min-width: 680px) {
   :host {
-    /* Fixed tracks after the name (a short field wide, the limits a quarter more), so every row lines up. */
+    /* Fixed tracks after the name (a short field wide, the limits a third more), so every row lines up. The name
+       column has no slack at 1440: a locked role's reason fills it within a few pixels in ru and de (#1649). */
     grid-template-columns: minmax(0, 1fr) var(--switch-w) var(--field-w-short) calc(
-        var(--field-w-short) * 1.25
+        var(--field-w-short) * 1.3
       );
     grid-template-areas:
       'name switch model limits'
       'reason switch model limits'
       'reset reset reset reset'
       'error error error error';
+    column-gap: var(--space-2);
     row-gap: 0;
-    padding-block: calc(var(--space-1) / 2);
+    /* #1649: one step of room above and below the row's content, so no text meets the lines between roles. */
+    padding-block: var(--space-2);
   }
 
-  /* Actions inside a row are the small size (#1423 V2); a coarse pointer still gets its 44 px target. */
-  .role-row__picker,
+  /* #1649: the limits are data, set as meta text, so ru and es are one line with the arrow inside. A longer
+     language (de) wraps between its parts, with space inside the button, and the row's padding keeps it off the
+     lines. */
+  /* The arrow's own box carries its side space, so the button's end and gap are one step tighter. */
   .role-row__limits-button {
+    gap: var(--space-1);
+    padding: var(--space-1) var(--space-1) var(--space-1) var(--space-2);
+  }
+
+  .role-row__limits-button > span {
+    font: var(--type-meta);
+    line-height: var(--lh-tight);
+  }
+
+  /* Actions inside a row are the small size (#1423 V2); a coarse pointer still gets its 44 px target. The switch
+     too (#1649): its 36 px box, not its pill, set every row's height. */
+  .role-row__picker,
+  .role-row__limits-button,
+  .role-row__switch > [tc-switch] {
     min-height: var(--control-h-sm);
   }
 
   /* The glyph stays beside the name: in a 1280–1366 px window the name wraps inside its own words instead. */
   .role-row__name {
-    flex-wrap: nowrap;
     align-self: end;
   }
 
+  /* #1649: a list row's title (Plex at body size made 14 roles taller than two screens at 1440). */
   .role-row__title {
-    min-width: 0;
+    font: var(--type-row-title);
+    line-height: var(--lh-tight);
   }
 
   .role-row__reason {
     align-self: start;
     font: var(--type-meta);
+    line-height: var(--lh-tight);
   }
 
   .role-row__reset {
