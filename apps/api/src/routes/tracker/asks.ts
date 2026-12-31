@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { checkCreateAskInput, type AskListDto } from '@shared/contracts';
 import { problem, type WorkerHonoEnv } from '@worker/core';
-import { AsksRepo, type ItemRecord } from '@worker/db';
+import { AsksRepo, ChatNoticesRepo, type ItemRecord } from '@worker/db';
 import { askEffectOf } from '../../auth/policy';
 import { trackerAccess } from '../../auth/tracker-access.middleware';
 import type { ApiEnv } from '../../env';
@@ -93,6 +93,13 @@ export function createTrackerAskRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
                 ...(open === null ? [] : [asks.withdrawStatement(open.id, at)]),
                 ...asks.createStatements(project.slug, item.id, input.value, actor, at, open?.id ?? null),
                 complete(201, 'ask', { newestAskOf: item.id }),
+                // #1553 slice 5a: last, judged on the ask this batch wrote; a muted, capped or running project gets
+                // no line and the ask stands (S1, S2).
+                ...new ChatNoticesRepo(c.env.DB).questionOpenedStatements({
+                  slug: project.slug,
+                  itemId: item.id,
+                  at,
+                }),
               ],
             );
             if (!written) {

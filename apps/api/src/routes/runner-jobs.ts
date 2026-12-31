@@ -639,6 +639,7 @@ export function createRunnerJobRoutes(
                 country,
               ),
             },
+            job.id,
           );
       if (streak.paused) {
         logger.warn('team paused on the failure streak', { slug: job.projectSlug });

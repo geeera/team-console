@@ -379,6 +379,15 @@ export type {
   NewOwnerMessage,
   NewPmReply,
 } from './lib/chat/chat-messages.repo';
+export { ChatNoticesRepo } from './lib/chat/chat-notices.repo';
+export type {
+  ChatNoticeStatus,
+  ChatNoticeWindow,
+  QuestionOpenedNotice,
+  RunEndedNotice,
+  RunWaitingNotice,
+  TeamPausedNotice,
+} from './lib/chat/chat-notices.repo';
 export { SchedulesRepo } from './lib/schedules/schedules.repo';
 export type { ScheduleRecord, ScheduleSaveOutcome, ScheduleWrite } from './lib/schedules/schedules.repo';
 export {

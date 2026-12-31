@@ -264,7 +264,8 @@ visual direction «Разбор» (supersedes 0002 §1 and 0012), 0006 the conso
   Routes (`routes/chat.ts`, matrix rows): `GET …/chat[?before|after&limit]` (account + `pm` job), `GET …/chat/status`
   (account; `ChatStatusDto.wake` derived by the pure `chatStatusOf`, never stored; `failure` names a cause from the
   closed `CHAT_FAILURES`, matched against the job's `metrics.reason`, whose text is never shown, #1616), `GET …/chat/messages/:id` (one message with its files, for `chat files`, #1555), `GET …/chat/unanswered` (owner +
-  `pm` job), `POST …/chat {body, clientKey}` (owner; stores the row, then `enqueueChatJob`; 20/min and 100/hour per
+  `pm` job; `tracker` is `console` exactly when the project takes tracker writes, else `github`; on `console` alone a
+  lone decision word answers `decision-needs-card`), `POST …/chat {body, clientKey}` (owner; stores the row, then `enqueueChatJob`; 20/min and 100/hour per
   project), `POST …/chat/wake` (owner; Retry and a `stale` status; a `stalled` job — queued over `CHAT_QUEUE_STALL_MINUTES` with a runner ready — is cancelled and replaced), `POST …/chat/replies` (the `pm` job whose row is
   `kind = 'chat'`; `body-secret` judged; the push to the account's owners in `waitUntil`, 30/account/hour, tap
   `/p/<slug>/chat`). Contract fixtures `chat.*.json` are what the plugin's `pm-chat` skill is coded against.
@@ -364,6 +365,14 @@ visual direction «Разбор» (supersedes 0002 §1 and 0012), 0006 the conso
   (`GET …/orchestration`, with `pausedBy` from `CHAT_TEAM_PAUSERS`, both read with the run's row; the guard takes an
   answer without them). `ChatStatusDto.pluginUpdate` and the PR refresh
   on a queueing send (`chat-pr-refresh.ts`, `waitUntil`, 12 subrequests, its own cache key) sit beside it.
+  The console writes first (#1553 slice 5a, ADR 0011 "As built (slice 5a)", threat model N1–N9, migration 0089,
+  `ChatNoticesRepo` the only reader and writer of `chat_notices`): `run.ended` (`done`/`cap`), `run.waiting`, `team.paused`
+  (streak, budget) and `question.opened` (outside a run, grouped 10 min, ≤ 12 groups an hour) are notices, never
+  `chat_messages` rows, so never unanswered, woken on or cited. Each is one statement after every `changes()` chain of
+  its host, judged on the rows the host wrote, that writes nothing rather than raise (`noticePlacementDb` compares the
+  host's `changes` with and without it); the claim path gets nothing. Payloads are ids and enums only. `GET …/chat`
+  `notices` and the status' `latestNoticeId`/`latestNoticeChangedAt`/`chatNotices` are optional members;
+  `projects.chat_notices` `on|quiet|off` is the owner's `PUT …/notifications/chat-notices {mode}`, and `off` writes none.
   Decisions (#1553 slice 4, ADR 0011 "As built (slice 4)", migration 0082; the server only, no screen and no plugin yet):
   kinds `decision.approve|reject|done` (tier `owner`), proposed by the PM as `{version, askId, revision}` and run only by
   the owner's tap or that kind's own word (`CHAT_DECISION_WORDS`, the item key once two cards are open) through

@@ -39,7 +39,8 @@
           ]
         }
       ],
-      "lastReplyId": null
+      "lastReplyId": null,
+      "tracker": "console"
     }
   }
 }

@@ -47,6 +47,7 @@ import {
   runnerScopeCoversSql,
   runnerServesSql,
 } from '../team-config/access-source';
+import { ChatNoticesRepo } from '../chat/chat-notices.repo';
 import { runnerRefusesKindSql } from '../runners/runner-refused-kinds.repo';
 import { isConstraintError } from '../tracker/constraint-error';
 
@@ -1542,7 +1543,12 @@ export class JobsRepo {
            WHERE id = ? AND isolation = 'actions-ephemeral' AND revoked_at IS NULL AND EXISTS (${finished.exists})`,
         )
         .bind(now, runnerId, ...finished.params),
-      ...(spend === undefined ? [] : this.budgetPauseStatements(id, finished, now, spend.pauseAudit)),
+      ...(spend === undefined
+        ? []
+        : [
+            ...this.budgetPauseStatements(id, finished, now, spend.pauseAudit),
+            this.budgetNoticeStatement(id, now),
+          ]),
     ]);
     return update?.meta.changes === 1;
   }
@@ -1605,6 +1611,7 @@ export class JobsRepo {
         : [
             this.spendStatement(id, now, costUsd),
             ...this.budgetPauseStatements(id, reported, now, pauseAudit),
+            this.budgetNoticeStatement(id, now),
           ]),
     ]);
     return update?.meta.changes === 1;
@@ -1619,6 +1626,14 @@ export class JobsRepo {
          ON CONFLICT (project_slug, month) DO UPDATE SET spent_usd = spent_usd + ?3, jobs = jobs + 1`,
       )
       .bind(id, now, costUsd);
+  }
+
+  /**
+   * The chat's `team.paused` notice of a budget stop (#1553 slice 5a): after the pause's `changes()` pair, judged on
+   * the pause this batch wrote at `now` (S1). The job names the project.
+   */
+  private budgetNoticeStatement(id: string, now: string): D1PreparedStatement {
+    return new ChatNoticesRepo(this.db).teamPausedStatement({ at: now, pausedBy: BUDGET_PAUSER, jobId: id });
   }
 
   /** `finish`'s `system:budget` pause and its audit row: only when this finish took and the month's cap is reached. */

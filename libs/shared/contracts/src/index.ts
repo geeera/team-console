@@ -57,6 +57,7 @@ export * from './lib/push';
 export * from './lib/chat-feature';
 export * from './lib/chat';
 export * from './lib/chat-actions';
+export * from './lib/chat-notices';
 export * from './lib/attachments';
 export * from './lib/owner-request';
 export * from './lib/sprint-target';

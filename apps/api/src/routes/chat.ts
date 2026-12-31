@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import {
+  CHAT_PAGE_DEFAULT,
   CHAT_PAGE_MAX,
   CHAT_SENDS_PER_HOUR,
   CHAT_SENDS_PER_MINUTE,
@@ -20,6 +21,7 @@ import { errorFieldsOf, newUlid, problem, type WorkerContext, type WorkerHonoEnv
 import {
   AttachmentsRepo,
   ChatMessagesRepo,
+  ChatNoticesRepo,
   JobsRepo,
   OrchestrationRepo,
   RateLimitsRepo,
@@ -27,8 +29,11 @@ import {
   rateWindowOf,
   retryAfterOf,
   type ChatMessageRecord,
+  type ChatNoticeWindow,
+  type ChatPage,
   type ChatWriteOutcome,
   type NewAuditEvent,
+  type ProjectRow,
 } from '@worker/db';
 import { dispatchActionsJob } from '../actions/dispatch';
 import { attachmentWithFramesDtoOf, linkerOf, viewerOf } from '../attachments/attachment-http';
@@ -47,6 +52,7 @@ import type { ApiGitHub } from '../github';
 import { jsonBody } from '../json-body';
 import { noticeDepsOf, type NoticePushOptions } from '../notices/notice-deps';
 import { bodySecretRefusal } from '../tracker/body-secret';
+import { takesTrackerWrites } from '../tracker/context';
 import { SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
 import { cardsOf, confirmBySend, confirmedActionOf } from './chat-actions';
 import { jobAuditOf } from './jobs';
@@ -78,6 +84,11 @@ async function filesOfMessages(c: Context, records: readonly ChatMessageRecord[]
   return new Map(
     [...byMessage].map(([id, files]) => [id, files.map((file) => attachmentWithFramesDtoOf(file, frames))]),
   );
+}
+
+/** The chat's actions follow the tracker's writes (`trackerWriteRefusal`): a GitHub project takes none. */
+function takesChatActions(project: ProjectRow): boolean {
+  return takesTrackerWrites({ tracker: project.tracker, keyPrefix: project.key_prefix });
 }
 
 function dtoOf(record: ChatMessageRecord, action?: ChatActionDto, files?: MessageFiles): ChatMessageDto {
@@ -137,6 +148,25 @@ function pageQueryOf(c: Context): { before?: string; after?: string; limit?: num
   };
 }
 
+/**
+ * The notices between a page's messages (#1553 slice 5a): above `after`, through the newest message of a full tail
+ * page; else below `before`, down to the page's oldest message unless the page reaches the thread's start. So the
+ * pages a client walks hold each notice once.
+ */
+function noticeWindowOf(
+  query: { readonly before?: string; readonly after?: string; readonly limit?: number },
+  page: ChatPage,
+): ChatNoticeWindow {
+  if (query.after !== undefined) {
+    const isFull = page.messages.length >= (query.limit ?? CHAT_PAGE_DEFAULT);
+    return { after: query.after, through: isFull ? (page.messages.at(-1)?.id ?? null) : null };
+  }
+  return {
+    ...(query.before === undefined ? {} : { before: query.before }),
+    from: page.nextCursor === null ? null : (page.messages.at(-1)?.id ?? null),
+  };
+}
+
 /** The owner's sends per project: a minute's burst and an hour's total, both counted before anything is written. */
 async function sendLimitRefusal(c: Context, slug: string, at: number): Promise<Response | null> {
   const limits = new RateLimitsRepo(c.env.DB);
@@ -192,10 +222,12 @@ export function createChatRoutes(
         page.messages.map((message) => message.id),
       );
       const files = await filesOfMessages(c, page.messages);
+      const notices = await new ChatNoticesRepo(c.env.DB).pageOf(row.slug, noticeWindowOf(query, page));
       c.header('Cache-Control', 'no-store');
       return c.json({
         messages: page.messages.map((message) => dtoOf(message, cards.get(message.id), files)),
         nextCursor: page.nextCursor,
+        notices,
       } satisfies ChatPageDto);
     })
     .get('/:slug/chat/status', trackerAccess(`GET ${P}/chat/status`), async (c) => {
@@ -203,12 +235,14 @@ export function createChatRoutes(
       return c.json(await readChatStatus(c.env.DB, trackerProjectOfContext(c), new Date()));
     })
     .get('/:slug/chat/unanswered', trackerAccess(`GET ${P}/chat/unanswered`), async (c) => {
-      const unanswered = await new ChatMessagesRepo(c.env.DB).unansweredOf(trackerProjectOfContext(c).slug);
+      const project = trackerProjectOfContext(c);
+      const unanswered = await new ChatMessagesRepo(c.env.DB).unansweredOf(project.slug);
       const files = await filesOfMessages(c, unanswered.messages);
       c.header('Cache-Control', 'no-store');
       return c.json({
         messages: unanswered.messages.map((message) => dtoOf(message, undefined, files)),
         lastReplyId: unanswered.lastReplyId,
+        tracker: takesChatActions(project) ? 'console' : 'github',
       } satisfies ChatUnansweredDto);
     })
     .get('/:slug/chat/messages/:id', trackerAccess(`GET ${P}/chat/messages/:id`), async (c) => {
@@ -343,7 +377,9 @@ async function sendMessage(c: Context, github: ApiGitHub): Promise<Response> {
     return sendCommand(c, github, command, message, audit);
   }
   // A decision word that names no card decides nothing (#1553 slice 4): the PM gets the message and answers with a card.
-  const decisionWord = attachments.length === 0 ? chatDecisionWordOf(input.value.body) : null;
+  // A project that takes no chat actions gets no card, so its word is an ordinary message there.
+  const decisionWord =
+    attachments.length === 0 && takesChatActions(row) ? chatDecisionWordOf(input.value.body) : null;
   const links = new AttachmentsRepo(c.env.DB).linkStatements(
     row.slug,
     attachments,

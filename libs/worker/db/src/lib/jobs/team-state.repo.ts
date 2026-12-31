@@ -11,6 +11,7 @@ import {
 import { NO_WRAP, batchWrapped, type BatchWrap } from '../batch-wrap';
 import { AccountsRepo } from '../accounts/accounts.repo';
 import { auditEventStatement, auditedWrite, type NewAuditEvent } from '../accounts/audit.repo';
+import { ChatNoticesRepo } from '../chat/chat-notices.repo';
 import { platformOfRow, type RunnerSystemRow } from './runner-system';
 
 /** `team_state` (ADR 0006 "Report", migration 0022): the pause the claim honours and the three-failures stop. */
@@ -415,6 +416,8 @@ export class TeamStateRepo {
     /** The `team.paused` audit row written when this outcome pauses the project (#490 review). */
     pauseAudit?: NewAuditEvent,
     limit?: StreakLimitClaim,
+    /** The job whose outcome this is, for the chat's `team.paused` notice (#1553 slice 5a); `null` when unknown. */
+    jobId: string | null = null,
   ): Promise<StreakOutcome> {
     const failed = outcome === 'failed';
     const isSetup = isRunnerSetupReason(limit?.reason);
@@ -468,12 +471,14 @@ export class TeamStateRepo {
         }),
       );
     }
+    let excludedIndex: number | null = null;
     if (claim !== null) {
       // The project budget counts `details.slug`, so the repo writes it rather than trusting the caller's details.
       const excludedAudit: NewAuditEvent = {
         ...claim.audit,
         details: { ...claim.audit.details, slug: projectSlug },
       };
+      excludedIndex = statements.length;
       statements.push(
         auditEventStatement(this.db, excludedAudit, {
           exists: heldPauseOf('?9', '?10', '?11', '?12', '?13', '?14', '?15'),
@@ -481,12 +486,24 @@ export class TeamStateRepo {
         }),
       );
     }
-    const [upsert, ...audits] = await this.db.batch<{
+    if (failed) {
+      // #1553 slice 5a: last, judged on the pause this outcome wrote, never on `changes()` (S1).
+      statements.push(
+        new ChatNoticesRepo(this.db).teamPausedStatement({
+          slug: projectSlug,
+          at: now,
+          pausedBy: FAILURE_STREAK_PAUSER,
+          jobId,
+        }),
+      );
+    }
+    const results = await this.db.batch<{
       failed_streak: number;
       paused_at: string | null;
       paused_by: string | null;
     }>(statements);
-    if (claim !== null && (audits[audits.length - 1]?.meta.changes ?? 0) === 1) {
+    const upsert = results[0];
+    if (excludedIndex !== null && (results[excludedIndex]?.meta.changes ?? 0) === 1) {
       return { failedStreak: (await this.get(projectSlug)).failedStreak, paused: false, excluded: true };
     }
     const row = upsert?.results[0];

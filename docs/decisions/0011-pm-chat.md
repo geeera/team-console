@@ -367,7 +367,7 @@ before that release.
   letter for letter after NFKC, so a longer number or Cyrillic letters never match. The answer's `confirm` says what is
   missing (`word`, `key` or `tap`). A tap alone confirms a card with options, any card about an item whose text is not
   all the owner's (made or edited by a job, an import or the chat), and an approve that answers a question on a
-  `security` or `release-blocker` item. A decision word without `confirms` is an ordinary message, answered with `commandRefused: 'decision-needs-card'`. A send with files never confirms.
+  `security` or `release-blocker` item. A decision word without `confirms` is an ordinary message, answered with `commandRefused: 'decision-needs-card'` on a project that takes tracker writes (`takesTrackerWrites`, the rule of `trackerWriteRefusal`); on one still on GitHub Issues no card can come, so the answer carries none. `GET …/chat/unanswered` says which with `tracker: 'github' | 'console'`. A send with files never confirms.
 - **The reason of a reject** is the owner's whole message that the PM cites, less a leading «отклоняю» and the item's
   key. The PM cannot send a reason or any text; it does choose which owner message of the last 30 minutes to cite, and
   the card shows the reason that makes. An empty reason, one over the limit (it is never cut) and a message whose
@@ -394,6 +394,45 @@ before that release.
   only the card's button can answer drops it and says so.
 - **After the batch** the waiting run is woken (`answer`), and a failing wake never fails the decision. Audit rows and
   logs carry ids, enums and the matched word, never the reason or the question; no push is sent.
+
+### As built (slice 5a, #1553): the console writes first
+
+The server alone; the console's lines, the switch's screen and the push are slice 5b, the plugin's `chat thread` 5c.
+The PM writes nothing here: these lines are the console's own, written in the batch of the event they tell.
+
+- **A notice is not a message** (migration `0089_chat_notices`, `ChatNoticesRepo` the only reader and writer of
+  `chat_notices`). `chat_messages`, its triggers and `unansweredSql` are untouched, so a notice is never an owner
+  message, never unanswered, never woken on and never cited: an action whose `authorisedBy` names a notice is 409
+  `not-found`. Kinds are the `chat_notice_kinds` lookup table: `run.ended`, `run.waiting`, `team.paused`,
+  `question.opened`. Account and project come from the `projects` row inside the INSERT. A row keeps its identity
+  (only `payload` and `updated_at` change) and goes only with its account.
+- **Where each is written.** `run.ended`: last in `OrchestrationRepo.end`, for `done` and `cap` only — only the owner's
+  graceful stop ends a run `stopped`, and the hard Stop never reaches `end`. `run.waiting`: a statement of its own after
+  a wake judged `wait-owner`, keyed by run and step, so a repeated wake writes nothing and the next wait of the run is a
+  second line; a failure is logged as `chat notice not written` by error name and the wake's result stands.
+  `team.paused`: last in the batch that paused the team by `system:failure-streak` (`recordOutcome`, naming the job
+  when the finish knows it) or `system:budget` (`finish`, `reportStopped`). `question.opened`: last in an ask's batch,
+  outside a run only (a run's wait tells its questions); asks within `CHAT_NOTICE_GROUP_MINUTES` (10) of a group's
+  first share its row, which lists at most 20 and counts the rest, and at most `CHAT_NOTICES_PER_HOUR` (12) groups a
+  project an hour.
+- **It never changes its host.** Each notice is one `INSERT … SELECT` or `UPDATE` after every statement of its host's
+  `changes()` chains, judged on the rows its host wrote (the run's end columns, the pause instant, the ask's
+  `created_at`), and restates in its `WHERE` what 0089 would refuse, so it writes nothing rather than raise. Specs run
+  each host with and without its notice and compare every statement's `changes` (`noticePlacementDb`). Nothing is
+  added to the claim, admission, dispatch, children or wake statements.
+- **Payloads** carry item numbers, ask ids, run and step ids, enums, instants and a job id; never a title, text,
+  amount or runner name. The console words each line from them.
+- **Reads.** `GET …/chat` gains `notices`, bounded by the page's own messages (the newest page takes the notices since
+  its oldest message, an `after` tail those up to its last, at most 50), read by range so old notices cost no rows;
+  `GET …/chat/status` gains `latestNoticeId`, `latestNoticeChangedAt` (a grown group moves only this) and `chatNotices`.
+  The owner, a member and the `pm` job get the same rows. All members are optional: an older console ignores them, and
+  a kind the console does not know passes the guard as a generic line (`isAnyChatNoticeDto`).
+- **The switch.** `projects.chat_notices` `on` (default) | `quiet` | `off`; `PUT …/notifications/chat-notices {mode}`
+  on the snooze's door (owner of the project's account), audited `project.updated {fields: ['chat_notices'], mode}`
+  on a real change only. `off` writes nothing at all, `team.paused` included; `quiet` writes as `on` and only stops
+  the push (5b).
+- **A stopped account** writes no `run.ended`, `run.waiting` or `question.opened`; a budget pause in a stop may write its
+  line (5b does not push it).
 
 ## References
 
