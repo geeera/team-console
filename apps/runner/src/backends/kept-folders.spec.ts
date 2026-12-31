@@ -77,6 +77,14 @@ describe.runIf(process.platform === 'darwin' && process.env['RUNNER_ENVIRONMENT'
       rmSync(dir, { recursive: true, force: true });
     });
 
+    // GitHub's Macs run without System Integrity Protection: macOS still sets the flag there, but enforces neither it
+    // nor its own attributes.
+    const isProtected = /status: enabled/.test(
+      execFileSync('/usr/bin/csrutil', ['status'], { encoding: 'utf8' }),
+    );
+    /** Undeletable for its owner on every Mac. */
+    const holdAsRoot = (path: string): string => asRoot('/usr/bin/chflags', 'sunlnk,schg', path);
+
     const askFor = (name: string): string => {
       const { code, stdout, stderr } = asUser(ask, name);
       expect({ code, stderr }).toEqual({ code: 0, stderr: '' });
@@ -84,7 +92,7 @@ describe.runIf(process.platform === 'darwin' && process.env['RUNNER_ENVIRONMENT'
     };
     /** What the runbook tells the owner to do with a folder that fails the sweep. */
     const removeAsRoot = (path: string): void => {
-      asRoot('/usr/bin/chflags', 'nosunlnk', path);
+      asRoot('/usr/bin/chflags', 'nosunlnk,noschg', path);
       asRoot('/bin/rm', '-rf', path);
     };
 
@@ -100,8 +108,10 @@ describe.runIf(process.platform === 'darwin' && process.env['RUNNER_ENVIRONMENT'
 
     it('is a folder its owner cannot delete, whose flag its owner can neither set nor clear', () => {
       expect(flagsOf(kept) & SF_NOUNLINK).toBe(SF_NOUNLINK);
-      expect(asUser('/bin/rm', '-rf', kept).code).not.toBe(0);
-      expect(asUser('/bin/mv', kept, `${perUser}/T/moved`).code).not.toBe(0);
+      if (isProtected) {
+        expect(asUser('/bin/rm', '-rf', kept).code).not.toBe(0);
+        expect(asUser('/bin/mv', kept, `${perUser}/T/moved`).code).not.toBe(0);
+      }
       expect(asUser('/usr/bin/chflags', 'nosunlnk', kept).code).not.toBe(0);
       shell('mkdir "$1"', `${perUser}/T/own`);
       expect(asUser('/usr/bin/chflags', 'sunlnk', `${perUser}/T/own`).code).not.toBe(0);
@@ -177,11 +187,20 @@ describe.runIf(process.platform === 'darwin' && process.env['RUNNER_ENVIRONMENT'
       expect(names.filter((name) => !/^(com\.apple\.(rootless|provenance))?$/.test(name))).toEqual([]);
     });
 
-    it.each(['com.apple.rootless', 'com.apple.provenance'])('lets no job write the attribute %s', (name) => {
-      const value = (): string => asUser('/usr/bin/xattr', '-px', name, kept).stdout;
-      const before = value();
-      asUser('/usr/bin/xattr', '-w', name, 'words', kept);
-      expect(value()).toBe(before);
+    const valueOf = (name: string): string => asUser('/usr/bin/xattr', '-px', name, kept).stdout;
+
+    it('lets no job write the attribute com.apple.rootless', () => {
+      const before = valueOf('com.apple.rootless');
+      asUser('/usr/bin/xattr', '-w', 'com.apple.rootless', 'words', kept);
+      expect(valueOf('com.apple.rootless')).toBe(before);
+    });
+
+    it('keeps no value of a job’s in the attribute com.apple.provenance that is longer than macOS’s', () => {
+      const before = valueOf('com.apple.provenance');
+      asUser('/usr/bin/xattr', '-w', 'com.apple.provenance', 'twelve bytes', kept);
+      expect(valueOf('com.apple.provenance') === before).toBe(isProtected);
+      expect(sweep()).toMatchObject({ code: 0, stderr: '' });
+      expect(valueOf('com.apple.provenance')).toBe(before);
     });
 
     it('fails, naming it, when the folder has another flag of root’s', () => {
@@ -198,10 +217,9 @@ describe.runIf(process.platform === 'darwin' && process.env['RUNNER_ENVIRONMENT'
       (name) => {
         const other = askFor(name);
         expect(flagsOf(other) & SF_NOUNLINK).toBe(SF_NOUNLINK);
-        shell('echo x > "$1/file"', other);
+        holdAsRoot(other);
         try {
           expect(sweep()).toMatchObject({ code: 1, stderr: expect.stringContaining(other) });
-          expect(inside(other)).toBe('');
         } finally {
           removeAsRoot(other);
         }
@@ -212,7 +230,7 @@ describe.runIf(process.platform === 'darwin' && process.env['RUNNER_ENVIRONMENT'
     it('fails for one below a folder of the job’s own', () => {
       const other = `${perUser}/T/a/com.apple.trustd`;
       shell('mkdir -p "$1"', other);
-      asRoot('/usr/bin/chflags', 'sunlnk', other);
+      holdAsRoot(other);
       try {
         expect(sweep()).toMatchObject({ code: 1, stderr: expect.stringContaining(other) });
       } finally {

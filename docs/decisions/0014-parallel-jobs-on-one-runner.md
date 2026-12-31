@@ -122,8 +122,8 @@ for Linux (owner question 5).
   under `0`, **Verified** present for `_tcjob`): counting it would stop every runner, and making one takes an Apple
   entitlement (**Assumed**). The same holds for a link to another user's file that nobody but that user may delete. Of
   the folders macOS makes undeletable for their owner (`sunlnk`, set by root only), the one named in `job-exec`,
-  `T/com.apple.trustd`, stays, emptied and with what macOS gave it and nothing else; any other one fails the sweep (**Verified**,
-  `kept-folders.spec.ts` on CI's Mac). `preflight` and `cleanup` leave out one process: the `distnoted` that launchd runs
+  `T/com.apple.trustd`, stays, emptied and with what macOS gave it and nothing else; any other one fails the sweep
+  (`kept-folders.spec.ts` on CI's Mac, which runs without System Integrity Protection, so root holds the others there). `preflight` and `cleanup` leave out one process: the `distnoted` that launchd runs
   for every user and starts again after each reap. The kernel and launchd tell it apart (`backends/system-helpers.ts`); what
   cannot be judged counts as a job's. A
   job can also mount a file system over a directory of its own (**Verified** `mount_devfs`), so both modes first unmount
