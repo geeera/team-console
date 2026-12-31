@@ -53,15 +53,11 @@ describe('the vendored orchestrate skill and the list', () => {
 
   // A plugin update that changes this list changes what a step can do with its skill: judge it before enabling the kind.
   it('differ only in what comes with its own route', () => {
-    expect(named.length).toBeGreaterThan(15);
+    expect(named).toHaveLength(13);
     expect(unlistedCommands(named, ORCHESTRATE_LAUNCH)).toEqual([
       'PR list --base <base>',
       'PR view <pr>',
-      'PR checks <pr>',
       'PR gate <pr>',
-      'PR reviews <pr>',
-      'PR follow-ups <pr>',
-      'PR merge <pr> --method squash --delete-branch',
     ]);
   });
 });

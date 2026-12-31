@@ -206,14 +206,19 @@ describe('the vendored pm-chat skill against the chat allow-list (#1553)', () =>
     expect(skill.match(/product-team\/scripts\//g)).toHaveLength(2);
   });
 
-  it('names no command the runner refuses', () => {
+  // Attached files come to the chat with the runner's own row for them (#1555); until then the skill says they did not open.
+  const FILES = '.claude/product-team/scripts/chat files';
+
+  it('names no command the runner refuses but the one for attached files', () => {
     const isNamed = (command: string): boolean =>
       // A here-document's opening line: its body is judged with the example below.
       isAdmittedByCli(allowed, command.replace(/ <<'[A-Za-z0-9_]+'$/u, '')) ||
       // Prose may name the subcommand alone (`CH reply`).
       allowed.some((rule) => command === rule.command.split(' ').slice(0, 2).join(' '));
     expect(named.length).toBeGreaterThan(5);
-    expect(named.filter((command) => !isNamed(command))).toEqual([]);
+    const refused = named.filter((command) => !isNamed(command));
+    expect(refused.filter((command) => !command.startsWith(FILES))).toEqual([]);
+    expect(refused).toContain(`${FILES} <message id>`);
   });
 
   it('has a use for every command the runner allows, and sends the reply and the action through quoted here-documents', () => {
