@@ -5,6 +5,8 @@ import {
   chatActionStateAt,
   chatActionTitleOf,
   chatActionYesOf,
+  chatDecisionEffectOf,
+  chatDecisionWordCopyOf,
   chatResumeLinesOf,
   isChatRunCard,
   isLongChatActionText,
@@ -15,7 +17,14 @@ import {
   nextChatActionExpiryOf,
   withChatActions,
 } from './chat-action.model';
-import { CHAT_FIXTURE_IDS, chatActionFixture, ownerMessageFixture, pmMessageFixture } from './chat.fixture';
+import {
+  CHAT_FIXTURE_IDS,
+  chatActionFixture,
+  chatDecisionCardFixture,
+  chatDecisionFixture,
+  ownerMessageFixture,
+  pmMessageFixture,
+} from './chat.fixture';
 
 const BEFORE = Date.parse('2026-11-30T11:00:00.000Z');
 const AFTER = Date.parse('2026-11-30T11:12:00.000Z');
@@ -192,5 +201,26 @@ describe('chatResumeLinesOf (#1553 slice 3)', () => {
       chatResumeLinesOf(chatActionFixture({ kind: 'team.pause' }), 'proposed', 'system:failure-streak'),
     ).toEqual([]);
     expect(chatResumeLinesOf(resume({ state: 'executed' }), 'executed', 'system:failure-streak')).toEqual([]);
+  });
+
+  it('says what a decision leads to: only a plain approve releases the task (#1553 slice 4)', () => {
+    expect(chatDecisionEffectOf(chatDecisionFixture())?.key).toBe('chat.action.decision.effect.release');
+    const answered = chatDecisionFixture({ decision: chatDecisionCardFixture({ isPlainApprove: false }) });
+    expect(chatDecisionEffectOf(answered)?.key).toBe('chat.action.decision.effect.approve');
+    expect(chatDecisionEffectOf(chatDecisionFixture({ decision: null }))).toBeNull();
+    expect(chatDecisionEffectOf(chatActionFixture())).toBeNull();
+  });
+
+  it('quotes a decision’s task in the chip, and names a word for a decision only', () => {
+    expect(chatActionChipSubjectOf(chatDecisionFixture())).toBe('Export the board to CSV');
+    expect(chatDecisionWordCopyOf(chatDecisionFixture({ kind: 'decision.done' }))).toEqual({
+      key: 'chat.action.decision.word.done',
+      params: { key: 'TC-12' },
+    });
+    expect(chatDecisionWordCopyOf(chatActionFixture())).toBeNull();
+  });
+
+  it('draws no field of a decision card that is no longer open', () => {
+    expect(chatActionFieldsOf(chatDecisionFixture({ state: 'executed', decision: null }))).toEqual([]);
   });
 });
