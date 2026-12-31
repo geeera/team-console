@@ -115,7 +115,9 @@ describe.runIf(process.platform === 'darwin' && process.env['RUNNER_ENVIRONMENT'
       expect(asUser('/usr/bin/chflags', 'nosunlnk', kept).code).not.toBe(0);
       shell('mkdir "$1"', `${perUser}/T/own`);
       expect(asUser('/usr/bin/chflags', 'sunlnk', `${perUser}/T/own`).code).not.toBe(0);
-      shell('cp -Rp "$1" "$2"; ditto "$1" "$3"', kept, `${perUser}/T/copy`, `${perUser}/T/ditto`);
+      // Both make the copy; that the flag is refused is no failure of ditto's.
+      expect(asUser('/bin/cp', '-Rp', kept, `${perUser}/T/copy`).stderr).toContain('Operation not permitted');
+      asUser('/usr/bin/ditto', kept, `${perUser}/T/ditto`);
       for (const name of ['own', 'copy', 'ditto']) {
         expect(flagsOf(`${perUser}/T/${name}`) & SF_NOUNLINK).toBe(0);
       }
