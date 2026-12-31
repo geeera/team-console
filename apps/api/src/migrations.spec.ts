@@ -190,6 +190,7 @@ describe('migrations on a fresh D1', () => {
       '0084_job_read_tokens.sql',
       '0085_gate_merge_evidence.sql',
       '0086_runner_refused_kinds.sql',
+      '0087_verdicts_by_commit.sql',
     ]);
   });
 

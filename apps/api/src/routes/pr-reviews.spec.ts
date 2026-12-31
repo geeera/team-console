@@ -1,5 +1,12 @@
 import { env } from 'cloudflare:test';
-import { OWNER_ACCOUNT_ID, REVIEW_TRIES_MAX, type ReviewRequestDto, type Verdict } from '@shared/contracts';
+import {
+  OWNER_ACCOUNT_ID,
+  REVIEW_REFUSED_COMMITS_MAX,
+  REVIEW_TRIES_MAX,
+  REVIEW_TRIES_PER_PULL_REQUEST_MAX,
+  type ReviewRequestDto,
+  type Verdict,
+} from '@shared/contracts';
 import { ReviewJobsRepo } from '@worker/db';
 import {
   cancelJob,
@@ -261,6 +268,18 @@ describe('POST /api/v1/projects/:slug/prs/:number/reviews', () => {
     expect(await reviewRows(project.slug)).toHaveLength(0);
   });
 
+  it('refuses a head from a fork with 409, whoever asks, writing nothing', async () => {
+    const { project, path, request } = await seeded();
+    await env.DB.prepare(`UPDATE pull_requests SET head_fork = 1 WHERE project_slug = ?1`)
+      .bind(project.slug)
+      .run();
+    for (const response of [await request({ roles: ['qa'] }), await send('POST', path, { roles: ['qa'] })]) {
+      expect(response.status).toBe(409);
+      expect(await slugOf(response)).toBe('pull-request-fork');
+    }
+    expect(await reviewRows(project.slug)).toHaveLength(0);
+  });
+
   it('refuses a body over 4 KB with 413 before reading it', async () => {
     const { request } = await seeded();
     const response = await request({ roles: ['qa'], note: 'x'.repeat(5000) });
@@ -355,6 +374,22 @@ describe('POST …/prs/:number/reviews refuses a run a review it had (#1636)', (
     expect((await ask()).status).toBe(201);
   });
 
+  it('refuses a run on another pull request with the commit the role asked for changes on', async () => {
+    const { world } = await reviewed();
+    const { slug } = world.project;
+    await seedPullRequest(slug, 6, { headSha: VERDICT_HEAD });
+    const response = await sendAsJob(
+      world.parent.runner,
+      world.parent.jobToken,
+      'POST',
+      `/api/v1/projects/${slug}/prs/6/reviews`,
+      { roles: ['qa'] },
+    );
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ verdictGiven: ['qa'] });
+    expect(await reviewRows(slug)).toHaveLength(1);
+  });
+
   it('judges a verdict of its own role only', async () => {
     const { world, path } = await reviewed();
     const response = await sendAsJob(world.parent.runner, world.parent.jobToken, 'POST', path, {
@@ -367,7 +402,7 @@ describe('POST …/prs/:number/reviews refuses a run a review it had (#1636)', (
     const { world, path } = await reviewed();
     const read = vi
       .spyOn(ReviewJobsRepo.prototype, 'historyOf')
-      .mockResolvedValueOnce({ hasVerdict: false, ended: 0 });
+      .mockResolvedValueOnce({ hasVerdict: false, ended: 0, refusedCommits: 0, endedWithoutVerdict: 0 });
     try {
       const response = await sendAsJob(world.parent.runner, world.parent.jobToken, 'POST', path, {
         roles: ['qa'],
@@ -407,6 +442,57 @@ describe('POST …/prs/:number/reviews refuses a run a review it had (#1636)', (
     const { project, request } = await seeded();
     await endTries(project.slug, REVIEW_TRIES_MAX, target);
     expect((await request({ roles: ['qa'] })).status).toBe(status);
+  });
+
+  // #1567: which rows count is review-jobs.repo.spec.ts; these pin what the route does with the counts.
+  it.each([
+    ['roundsUsed', { refusedCommits: REVIEW_REFUSED_COMMITS_MAX }, 'asked for changes on 3 commits'],
+    ['triesUsed', { endedWithoutVerdict: REVIEW_TRIES_PER_PULL_REQUEST_MAX }, 'ended 6 times'],
+  ])('names the role in %s, while the owner may still ask', async (field, over, text) => {
+    const { project, path, request } = await seeded();
+    const read = vi
+      .spyOn(ReviewJobsRepo.prototype, 'historyOf')
+      .mockResolvedValue({ hasVerdict: false, ended: 0, refusedCommits: 0, endedWithoutVerdict: 0, ...over });
+    try {
+      const refused = await request({ roles: ['qa'] });
+      expect(refused.status).toBe(409);
+      expect(await refused.json()).toMatchObject({
+        verdictGiven: [],
+        triesUsed: [],
+        roundsUsed: [],
+        [field]: ['qa'],
+        detail: expect.stringContaining(text),
+      });
+      expect(await reviewRows(project.slug)).toHaveLength(0);
+      expect((await send('POST', path, { roles: ['qa'] })).status).toBe(201);
+    } finally {
+      read.mockRestore();
+    }
+  });
+
+  it('refuses the last try used up between the read and the write, enqueuing nothing', async () => {
+    const { project, request } = await seeded();
+    await endTries(project.slug, REVIEW_TRIES_PER_PULL_REQUEST_MAX, { headSha: 'd'.repeat(40) });
+    const read = vi
+      .spyOn(ReviewJobsRepo.prototype, 'historyOf')
+      .mockResolvedValueOnce({ hasVerdict: false, ended: 0, refusedCommits: 0, endedWithoutVerdict: 0 });
+    try {
+      const refused = await request({ roles: ['qa'] });
+      expect(refused.status).toBe(409);
+      expect(await refused.json()).toMatchObject({ triesUsed: ['qa'], roundsUsed: [] });
+      expect(await reviewRows(project.slug)).toHaveLength(REVIEW_TRIES_PER_PULL_REQUEST_MAX);
+    } finally {
+      read.mockRestore();
+    }
+  });
+
+  it('refuses a run on a new commit once every try of the pull request ended without a verdict', async () => {
+    const { project, request } = await seeded();
+    await endTries(project.slug, REVIEW_TRIES_MAX, { headSha: 'd'.repeat(40) });
+    await endTries(project.slug, REVIEW_TRIES_MAX - 1, { headSha: 'e'.repeat(40) });
+    expect((await request({ roles: ['security'] })).status).toBe(201);
+    await endTries(project.slug, 1, { headSha: 'f'.repeat(40) });
+    expect((await request({ roles: ['qa'] })).status).toBe(409);
   });
 
   it('enqueues no role of a request that repeats one, and gives the others when asked without it', async () => {
