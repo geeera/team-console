@@ -101,7 +101,7 @@ async function world(): Promise<World> {
     `UPDATE jobs SET state = 'running', attempt = 1, runner_id = ?2, lease_until = ?3, token_hash = ?4, claimed_at = ?5
      WHERE id = ?1`,
   )
-    .bind(job.id, runnerId, LEASE, `cd${counter.toString(16)}`.padEnd(64, '0'), T0)
+    .bind(job.id, runnerId, LEASE, `cd${counter.toString(16).padStart(62, '0')}`, T0)
     .run();
   return { slug, runnerId, jobId: job.id, repoId };
 }

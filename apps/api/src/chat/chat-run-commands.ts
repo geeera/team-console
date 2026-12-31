@@ -197,6 +197,9 @@ export async function runChatRunKind(
             return { kind: 'refused', reason: 'job-exists' };
           case 'access-source-hosted':
             return { kind: 'refused', reason: 'access-source-hosted' };
+          // #1734: runners are connected, but none runs a team's steps: for the owner, none that can start it.
+          case 'kind-not-run':
+            return { kind: 'refused', reason: 'no-runner' };
           // A pause or a stop that committed after the read: the lock's own terms refused it.
           case 'team-paused':
             return { kind: 'refused', reason: 'team-paused' };

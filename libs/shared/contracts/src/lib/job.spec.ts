@@ -99,6 +99,14 @@ describe('job guards', () => {
       }),
     ).toBe(false);
     expect(isJobListDto({ jobs: [], runnerAvailability: 'ready', canRunNow: true })).toBe(false);
+    const list = { jobs: [], nextCursor: null, runnerAvailability: 'ready', canRunNow: true };
+    expect(isJobListDto({ ...list, refusedKinds: ['orchestrate'] })).toBe(true);
+    expect(isJobListDto({ ...list, refusedKinds: ['later'] })).toBe(false);
+    // #1734: a kind of a later API is skipped, and an API before it names none.
+    expect(parseJobListDto({ ...list, refusedKinds: ['later', 'orchestrate'] })?.refusedKinds).toEqual([
+      'orchestrate',
+    ]);
+    expect(parseJobListDto(list)?.refusedKinds).toBeUndefined();
     expect(isJobListDto({ jobs: [], nextCursor: null })).toBe(false);
     expect(isJobListDto({ jobs: [], nextCursor: null, runnerAvailability: 'busy', canRunNow: true })).toBe(
       false,

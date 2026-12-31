@@ -46,5 +46,7 @@ export const Skipped = story(
     last: { slotAt: '2026-12-02T21:15:00.000Z', firedAt: '2026-12-02T21:16:00.000Z', outcome: 'paused' },
   }),
 );
+/** #1734: the connected runner's release runs no team steps yet. */
+export const StartRefused = story(scheduleFixture({ startRefused: true }));
 /** A member: the times as text. */
 export const Member = story(scheduleFixture({ canManage: false }));

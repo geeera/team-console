@@ -9,6 +9,7 @@ import {
   CHAT_FIXTURE_IDS,
   chatActionFixture,
   chatActionUrl,
+  chatDecisionFixture,
   chatStatusFixture,
   ChatStore,
   chatStatusUrl,
@@ -1464,6 +1465,36 @@ describe('ChatThread', () => {
         fixture.detectChanges();
         expect(cue()).toBeNull();
       });
+    });
+
+    it('goes while the owner’s yes to a decision waits to be sent, and may come back after the undo', async () => {
+      const decision = chatDecisionFixture({ expiresAt: '2026-11-30T12:00:00.000Z' });
+      const { place, cue, store, settle, watch } = await opened([decision]);
+      await place(decision.id, 1400);
+      expect(cue()).not.toBeNull();
+      store.answer(decision, 'confirm');
+      await settle();
+      expect(cue()).toBeNull();
+      expect(watch()).toBeUndefined();
+      store.undoHeld(decision.id);
+      await settle();
+      await place(decision.id, 1400);
+      expect(cue()).not.toBeNull();
+    });
+
+    it('goes while an answer is on its way, and comes back when it is refused and the card stays open', async () => {
+      const { place, cue, store, settle } = await opened();
+      await place(CHAT_FIXTURE_IDS.action, 1400);
+      const answered = store.tap(CHAT_FIXTURE_IDS.action, 'dismiss');
+      await settle();
+      expect(cue()).toBeNull();
+      http
+        .expectOne((request) => request.method === 'POST')
+        .flush(null, { status: 503, statusText: 'Service Unavailable' });
+      await answered;
+      await settle();
+      await place(CHAT_FIXTURE_IDS.action, 1400);
+      expect(cue()).not.toBeNull();
     });
 
     it('never shows to a member, who cannot answer a card', async () => {

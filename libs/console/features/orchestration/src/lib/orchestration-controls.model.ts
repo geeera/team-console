@@ -13,6 +13,8 @@ export interface ControlsInput {
   readonly run: OrchestrationDto | null;
   /** The jobs list's `runnerAvailability` (#775); `null` while unknown, which never blocks Start (#812). */
   readonly availability: RunnerAvailability | null;
+  /** No connected runner runs a team's steps (#1734), so a Start would be refused. */
+  readonly isRefused: boolean;
   /** The i18n key of why nothing may start now (#1559): the account's work is stopped; `null` when it may. */
   readonly offReason: string | null;
   /** A Start or Stop is on its way. */
@@ -41,11 +43,11 @@ const STATE_KEYS: Readonly<Record<OrchestrationDto['state'], string>> = {
 /**
  * The controls' state (#1042), pure so every branch is a table row in the spec. A failed read with no run shows
  * Start: if a run is on after all, the Worker answers `orchestration-active` and the line says so. Only Start is held
- * back, for «no runner» or stopped work (#1559) — Stop is server-side and must work whatever the runners do. While a graceful stop is on, the
+ * back, for «no runner», a runner that runs no team's steps (#1734) or stopped work (#1559) — Stop is server-side and must work whatever the runners do. While a graceful stop is on, the
  * button is the hard «Остановить сейчас» (#1035).
  */
 export function controlsViewOf(input: ControlsInput): ControlsView {
-  const { status, run, availability, offReason, isPending } = input;
+  const { status, run, availability, isRefused, offReason, isPending } = input;
   const isLoading = status === 'idle' || status === 'loading';
   const action: ControlsAction =
     run === null || run.state === 'idle' ? 'start' : run.state === 'stopping' ? 'stop-now' : 'stop';
@@ -67,7 +69,12 @@ export function controlsViewOf(input: ControlsInput): ControlsView {
   const reasonKey =
     action !== 'start'
       ? null
-      : (offReason ?? (availability === 'none' ? 'orchestration.reason.noRunner' : null));
+      : (offReason ??
+        (availability === 'none'
+          ? 'orchestration.reason.noRunner'
+          : isRefused
+            ? 'orchestration.reason.kindNotRun'
+            : null));
   return {
     action,
     isBusy: isLoading || isPending,

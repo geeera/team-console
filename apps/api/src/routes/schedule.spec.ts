@@ -7,8 +7,8 @@ import { ApiGitHub } from '../github';
 import { sweepSchedules } from '../jobs/schedule-sweep';
 import { resumeAccounts, stopAccount } from '../testing/account-stop-kit';
 import { localEnv } from '../testing/github-kit';
-import { runnerOf, startRun } from '../testing/orchestration-kit';
-import { cancelJobsInFlight, setProjectAccessSource } from '../testing/runner-kit';
+import { claim, runnerOf, startRun } from '../testing/orchestration-kit';
+import { cancelJobsInFlight, sendAsRunner, setProjectAccessSource } from '../testing/runner-kit';
 import { seedMembership, seedSessionUser, sendAsSession } from '../testing/session-kit';
 import { seedTrackerProject, send, slugOf } from '../testing/tracker-kit';
 
@@ -286,6 +286,24 @@ describe('the Cron’s scheduled starts', () => {
     await sweep(now);
     expect((await scheduleOf(slug)).last?.outcome).toBe('no-runner');
     expect(await env.DB.prepare(`SELECT 1 FROM jobs WHERE project_slug = ?1`).bind(slug).first()).toBeNull();
+  });
+
+  it('skips a slot while the connected runner runs no team steps, and says so before the slot too (#1734)', async () => {
+    const now = new Date();
+    const slug = await scheduledProject(now);
+    const runner = await runnerOf(slug);
+    expect((await startRun(slug)).status).toBe(201);
+    const step = await claim(runner);
+    const refused = await sendAsRunner(runner, 'POST', `/api/v1/runner/jobs/${step.job.id}/finish`, {
+      result: 'failed',
+      summary: 'not enabled',
+      metrics: { reason: 'kind-not-run' },
+    });
+    expect(refused.status).toBe(200);
+    expect((await send('POST', `${P}/${slug}/orchestration/stop`, {})).status).toBe(200);
+    expect((await scheduleOf(slug)).startRefused).toBe(true);
+    expect(await sweep(now)).toBe(0);
+    expect((await scheduleOf(slug)).last?.outcome).toBe('kind-not-run');
   });
 
   it('starts a run for a slot whose runner the limits policy holds: the step waits queued for the reset (#1326)', async () => {

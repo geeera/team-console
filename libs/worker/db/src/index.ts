@@ -196,6 +196,7 @@ export type {
 export { EnrolmentIntentsRepo } from './lib/runners/enrolment-intents.repo';
 export { RunnerChecksRepo } from './lib/runners/runner-checks.repo';
 export { RunnerLimitsRepo } from './lib/runners/runner-limits.repo';
+export { RunnerRefusedKindsRepo } from './lib/runners/runner-refused-kinds.repo';
 export type { LimitTrendRow, RunnerLiveJobs } from './lib/runners/runner-limits.repo';
 export type {
   CreateCheckOutcome,
@@ -251,6 +252,13 @@ export type {
 export { ProjectDispatchRepo } from './lib/jobs/project-dispatch.repo';
 export { GateSourceRepo } from './lib/gate/gate-source.repo';
 export type { GateSourceWrite } from './lib/gate/gate-source.repo';
+export { GateEvidenceRepo, mergeEvidenceOf } from './lib/gate/gate-evidence.repo';
+export type {
+  ConfirmedMergeRecord,
+  GateRehearsalRecord,
+  NewGateConfirmation,
+  NewGateRehearsal,
+} from './lib/gate/gate-evidence.repo';
 export {
   GateReadinessRepo,
   SHADOW_NOTICES_READ_MAX,

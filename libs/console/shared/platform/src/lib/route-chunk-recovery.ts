@@ -13,10 +13,25 @@ import { NavigationEnd, NavigationError, Router } from '@angular/router';
 import { deviceStorageOf, type DeviceStorage } from './device-storage';
 
 /**
- * `sessionStorage` key holding the URL of the one automatic reload a failed screen chunk gets (#1316). Per tab, so a
- * reload in one window never spends another's, and cleared by the next screen that opens.
+ * `sessionStorage` key counting the automatic reloads a failed screen chunk has had (#1316). Per tab, so a reload in
+ * one window never spends another's, and cleared by the next screen that opens.
  */
 export const CHUNK_RELOAD_MARK_KEY = 'tc.chunk-reload.v1';
+
+/** Two: the reload itself can lose a file, as Chromium did in every trace of #1316, so it gets one more try. */
+export const CHUNK_RELOADS_MAX = 2;
+
+/** A first screen that waits for an answer longer than this holds the background back no more. */
+export const FIRST_SCREEN_WAIT_MS = 10_000;
+
+/** An unreadable mark is one an older build left (it held the URL): that build had made its one reload. */
+function reloadsOf(mark: string | null): number {
+  if (mark === null) {
+    return 0;
+  }
+  const count = Number(mark);
+  return Number.isInteger(count) && count > 0 ? count : 1;
+}
 
 /**
  * Each engine words a failed `import()` differently: Chromium, WebKit, Firefox, and webpack-style loaders.
@@ -58,10 +73,11 @@ export const CHUNK_RECOVERY_PLATFORM = new InjectionToken<ChunkRecoveryPlatform>
  * A screen whose lazy chunk did not load (#1316) — typically right after a PWA switched to a new build, when a chunk
  * fetch is cut off — would leave `<main>` blank with nothing to retry: the router only reports a `NavigationError`.
  *
- * - The first such failure loads the screen's URL once more as a full page, which fetches its chunks afresh.
- * - If that load fails the same way, `failed()` turns on so the shell shows an error state with a manual reload;
- *   it never reloads by itself again, so a deploy that is still broken cannot loop.
- * - Any screen that opens clears both, so a later failure gets its own automatic reload.
+ * - Such a failure loads the screen's URL once more as a full page, which fetches its chunks afresh; if that page fails
+ *   the same way, it is loaded one last time (`CHUNK_RELOADS_MAX`).
+ * - After that `failed()` turns on, so the shell shows an error state with a manual reload; it never reloads by itself
+ *   again, so a deploy that is still broken cannot loop.
+ * - Any screen that opens clears both, so a later failure gets its own automatic reloads.
  * - Without `sessionStorage` there is no loop guard, so the error state shows at once.
  * - The address bar keeps the failed URL (#1525): the router puts back its last good URL on a failed navigation —
  *   `/` when no screen has opened yet — so a manual refresh would leave the screen the owner asked for.
@@ -77,8 +93,14 @@ export class RouteChunkRecovery {
   private readonly failedUrl = signal<string | null>(null);
   private isStarted = false;
   private hasOpenedScreen = false;
+  private readonly hasSettled = signal(false);
+  private resolveSettled: () => void = () => undefined;
+  private readonly settled = new Promise<void>((resolve) => (this.resolveSettled = resolve));
 
-  /** A screen's code did not load even after the automatic reload. */
+  /** `firstScreenSettled` for a template's `@defer (when …)`. */
+  readonly isFirstScreenSettled = this.hasSettled.asReadonly();
+
+  /** A screen's code did not load even after the automatic reloads. */
   readonly failed = computed(() => this.failedUrl() !== null);
 
   /** Listens from before the first navigation, so a failure of the very first screen is caught too. */
@@ -87,14 +109,33 @@ export class RouteChunkRecovery {
       return;
     }
     this.isStarted = true;
+    if (this.router.navigated) {
+      this.settle();
+    }
     const events = this.router.events.subscribe((event) => {
       if (event instanceof NavigationEnd) {
         this.onScreenOpened();
       } else if (event instanceof NavigationError && isChunkLoadError(event.error)) {
         this.onChunkFailed(event.url);
+      } else if (event instanceof NavigationError) {
+        this.settle();
       }
     });
-    this.destroyRef.onDestroy(() => events.unsubscribe());
+    const longestWait = setTimeout(() => this.settle(), FIRST_SCREEN_WAIT_MS);
+    this.destroyRef.onDestroy(() => {
+      events.unsubscribe();
+      clearTimeout(longestWait);
+    });
+  }
+
+  /**
+   * Resolves once the first screen has opened, has failed for good, or has kept everyone waiting for
+   * `FIRST_SCREEN_WAIT_MS`; never while a reload is on its way. What loads in the background waits for it (#1316): a file dropped for a background part stays failed for the page's life, and
+   * would take down a screen that shares it.
+   */
+  firstScreenSettled(): Promise<void> {
+    this.start();
+    return this.settled;
   }
 
   /** The error state's reload: one more full load of the screen that failed, keeping the mark so it cannot loop. */
@@ -115,9 +156,15 @@ export class RouteChunkRecovery {
     }
   }
 
+  private settle(): void {
+    this.hasSettled.set(true);
+    this.resolveSettled();
+  }
+
   private onChunkFailed(url: string): void {
     const storage = this.platform.storage;
-    if (storage.read(CHUNK_RELOAD_MARK_KEY) === null && storage.write(CHUNK_RELOAD_MARK_KEY, url)) {
+    const reloads = reloadsOf(storage.read(CHUNK_RELOAD_MARK_KEY));
+    if (reloads < CHUNK_RELOADS_MAX && storage.write(CHUNK_RELOAD_MARK_KEY, String(reloads + 1))) {
       console.warn('[chunks] a screen did not load; loading it once more', url);
       // Before any screen, the URL is the one this page was opened at: the reload replaces this history entry rather
       // than adding one after the router's `/`. An in-app failure keeps the screen it left, so Back returns to it.
@@ -127,9 +174,10 @@ export class RouteChunkRecovery {
       this.platform.load(this.externalUrlOf(url));
       return;
     }
-    console.error('[chunks] a screen did not load after a reload; showing the error state', url);
+    console.error('[chunks] a screen did not load after its reloads; showing the error state', url);
     this.showAddress(url);
     this.failedUrl.set(url);
+    this.settle();
   }
 
   /**
@@ -146,6 +194,7 @@ export class RouteChunkRecovery {
   private onScreenOpened(): void {
     this.hasOpenedScreen = true;
     this.failedUrl.set(null);
+    this.settle();
     const storage = this.platform.storage;
     if (storage.read(CHUNK_RELOAD_MARK_KEY) !== null) {
       storage.remove(CHUNK_RELOAD_MARK_KEY);

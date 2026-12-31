@@ -135,7 +135,8 @@
       "label": "Confirming: {{action}}",
       "remove": "Remove the confirmation",
       "hint": "Replying “yes” confirms this card. Any other text goes as an ordinary message.",
-      "gone": "Confirmation removed: another card arrived or this one closed. Answer on the card itself, with its button or “Answer “yes” in the message field”.",
+      "decisionHint": "Replying “{{word}}” confirms this card. Other text goes as an ordinary message.",
+      "gone": "Confirmation removed: another card arrived or this one closed. Answer on the card itself, with its button or through the message field.",
       "textKept": "Not sent; your text is still in the field.",
       "do": {
         "create": "create a task",
@@ -146,6 +147,9 @@
         "stop": "stop the team",
         "pause": "pause the team",
         "resume": "resume the team",
+        "approve": "approve {{key}}",
+        "reject": "reject {{key}}",
+        "done": "mark {{key}} as done",
         "unknown": "the action “{{kind}}”"
       },
       "subject": "“{{title}}”"
@@ -157,7 +161,11 @@
       "consoleOnly": "This action is confirmed only on a console screen, not in the chat.",
       "conflict": "The task was changed at the same moment. Nothing was done — try again.",
       "notFound": "The card was not found. Nothing was done.",
-      "confirmWord": "With a card, only “yes” is sent. Remove the confirmation to write to the PM."
+      "decisionConsoleOnly": "This decision is made only in the console, not in the chat. Nothing was recorded.",
+      "decisionReason": "Nothing was recorded: your message gives no usable reason for the rejection. Write the reason to the PM again.",
+      "decisionWord": "Nothing was recorded: write the word with the task’s key, as the hint shows, or use the button on the card.",
+      "confirmWord": "With a card, only “yes” is sent. Remove the confirmation to write to the PM.",
+      "decisionTap": "Nothing was recorded: only the button on the card confirms this one."
     },
     "action": {
       "state": {
@@ -177,6 +185,9 @@
         "stop": "Stop the team after the current step",
         "pause": "Pause the team",
         "resume": "Resume the team",
+        "approve": "Approve {{key}}",
+        "reject": "Reject {{key}}",
+        "done": "Mark {{key}} as done",
         "unknown": "Action “{{kind}}”"
       },
       "yes": {
@@ -188,6 +199,9 @@
         "stop": "Yes, stop the team",
         "pause": "Yes, pause",
         "resume": "Yes, resume",
+        "approve": "Yes, approve {{key}}",
+        "reject": "Yes, reject {{key}}",
+        "done": "Yes, it is done",
         "unknown": "Yes, run “{{kind}}”"
       },
       "no": "No, don’t",
@@ -256,6 +270,48 @@
         "accountStopped": "The pause is lifted, but all of the account’s work is still stopped.",
         "streak": "Before that, it had stopped by itself after {{n}} failed runs in a row.",
         "streakTeam": "Before that, the team had stopped by itself after {{n}} failed runs in a row."
+      },
+      "decision": {
+        "state": {
+          "approve": "Approved",
+          "reject": "Task rejected",
+          "done": "Marked as done",
+          "dismissed": "Not decided yet"
+        },
+        "no": "Not now",
+        "field": {
+          "task": "Task",
+          "ask": "Question to you",
+          "question": "Question {{n}}",
+          "answer": "Your answer to question {{n}}",
+          "reason": "Reason, in your words",
+          "body": "Full task text"
+        },
+        "noBody": "No description.",
+        "word": {
+          "approve": "approve {{key}}",
+          "reject": "reject {{key}}",
+          "done": "done {{key}}"
+        },
+        "chipMark": "· “{{word}}” in the field",
+        "useField": "Answer “{{word}}” in the message field",
+        "effect": {
+          "release": "After this the team may take the task into work at its next run.",
+          "approve": "Your answer is recorded on the task, and the team goes on with it.",
+          "reject": "The rejection is recorded on the task with this reason.",
+          "done": "You confirm that this is already done."
+        },
+        "status": {
+          "executed": "The decision is recorded on the task.",
+          "stale": "Nothing was recorded: the task changed, the decision was already made, or the PM proposed something else. Open the task.",
+          "dismissed": "You have not decided yet. Nothing was recorded.",
+          "moved": "The task changed after the proposal, so it can no longer be decided here. Open the task or ask the PM again.",
+          "consoleOnly": "This decision is made only in the console, not in the chat. Open the task.",
+          "proposedChip": "Nothing changes until you confirm. Answering “{{word}}” in the message field confirms this card.",
+          "held": "The decision is sent in 10 seconds, or when you leave the chat. Until then you can undo it."
+        },
+        "undo": "Undo",
+        "undone": "Decision taken back, nothing was sent."
       }
     },
     "command": {
@@ -274,7 +330,8 @@
         "job-exists": "The team was already started with “Run now”. Wait until it has finished.",
         "budget-stop": "The monthly budget stopped the team. Only the console can lift that pause — on the Board or in Needs you.",
         "pause-changed": "The pause is no longer the one you saw when you wrote, so nothing was lifted. Check why the team is paused and write “продолжай” again.",
-        "account-stopped": "All work of the account is stopped. Only the console can resume it; start the team after that."
+        "account-stopped": "All work of the account is stopped. Only the console can resume it; start the team after that.",
+        "decision-needs-card": "This word alone decides nothing. Decide on the card under the PM’s reply or on the task’s page."
       },
       "withFiles": {
         "run": {
@@ -3628,7 +3685,8 @@
       "timeout": "The console did not answer in time. Refresh the list: the job may have been queued.",
       "sessionExpired": "Your session expired. Sign in again.",
       "error": "Something went wrong. Try again.",
-      "kindNotAllowed": "This kind of job can’t be started here while the project keeps its tasks in GitHub Issues. Nothing was started."
+      "kindNotAllowed": "This kind of job can’t be started here while the project keeps its tasks in GitHub Issues. Nothing was started.",
+      "kindNotRun": "The installed runner doesn’t run this kind of job yet. Update it when a version that does comes out, or connect another runner."
     },
     "availability": {
       "runners": "Runners",
@@ -3717,10 +3775,12 @@
       "stepLost": "Step {{step}} was lost twice — check the runner and continue",
       "stepCancelled": "You cancelled step {{step}} — continue?",
       "itemNotWorkable": "Step {{step}}: an item can't be worked on — check it, then continue",
-      "continue": "Continue"
+      "continue": "Continue",
+      "kindNotRun": "Step {{step}} didn’t start: the installed runner can’t run the team yet. Once you update it or connect another one, the run continues by itself"
     },
     "reason": {
-      "noRunner": "The team can’t be started yet: no runner serves this project."
+      "noRunner": "The team can’t be started yet: no runner serves this project.",
+      "kindNotRun": "The installed runner can’t run the team yet. Update it when a version that can comes out, or connect another runner. The chat is not affected."
     },
     "outcome": {
       "started": "The team has started: its first step is queued.",
@@ -4887,7 +4947,8 @@
       "late": "the start time had passed by more than 30 minutes",
       "access-source-hosted": "the subscription can’t be used on this runner",
       "account-stopped": "all work was stopped",
-      "error": "the start failed"
+      "error": "the start failed",
+      "kind-not-run": "the installed runner can’t run the team yet"
     },
     "day": {
       "mon": "Mon",
@@ -4916,7 +4977,8 @@
       "sat": "Saturday",
       "sun": "Sunday"
     },
-    "stopped": "While work is stopped, scheduled runs are skipped."
+    "stopped": "While work is stopped, scheduled runs are skipped.",
+    "startRefused": "The installed runner can’t run the team yet, so scheduled runs are skipped. Update it when a version that can comes out, or connect another runner."
   },
   "teamGraph": {
     "title": "Team",
@@ -5972,7 +6034,8 @@
       "push": "from the phone",
       "github": "on GitHub",
       "import": "imported from GitHub",
-      "hub": "in the hub chat"
+      "hub": "in the hub chat",
+      "chat": "in the PM chat"
     },
     "importBanner": "Earlier decisions on GitHub are not imported yet.",
     "importBannerLink": "Import",

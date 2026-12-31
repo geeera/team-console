@@ -646,6 +646,12 @@ textarea {
   right: var(--space-1);
 }
 
+/* «Ещё» draws only the middle of its icon, so a dot in the button's corner looks like a stray: it sits by the icon (#1693). */
+.tc-action-bar__more .tc-draft-dot {
+  top: calc(50% - var(--icon-size-lg) / 2);
+  right: calc(50% - var(--icon-size-lg) / 2 - var(--draft-dot) / 4);
+}
+
 @keyframes tc-draft-dot-pop {
   from {
     transform: scale(0);

@@ -27,6 +27,7 @@ import {
 import type { TestJob } from '../testing/local-job-kit';
 import { createBody, noteBody, seedChatTurn, sendAction } from '../testing/chat-action-kit';
 import { cancelJobsInFlight, seedClaimedJob, seedClaimedRunStep, sendAsJob } from '../testing/runner-kit';
+import { seedReviewWorld } from '../testing/verdict-kit';
 import { seedMembership, seedSessionUser, sendAsSession, type SessionUser } from '../testing/session-kit';
 import { JOB_ROLES, type JobRole } from './job-roles';
 import {
@@ -561,6 +562,25 @@ const ROWS: readonly Row[] = [
     }),
     expect: (who) => (who === 'owner' ? ok(200) : refused('owner-only')),
   },
+  // #1567: admitted, the owner meets the routes' own refusals (routes/gate-evidence.spec.ts has the 201s).
+  {
+    route: `POST ${P}/:slug/gate-rehearsals`,
+    setup: async (project) => ({
+      method: 'POST',
+      path: `${P}/${project.slug}/gate-rehearsals`,
+      body: { projectSlug: 'no-such-project' },
+    }),
+    expect: (who) => (who === 'owner' ? refused('gate-rehearsal-incomplete', 409) : refused('owner-only')),
+  },
+  {
+    route: `POST ${P}/:slug/prs/:number/gate-confirmations`,
+    setup: async (project) => ({
+      method: 'POST',
+      path: `${P}/${project.slug}/prs/404/gate-confirmations`,
+      body: { headSha: 'a'.repeat(40), verdictIds: ['01M6YSNJ000000000000000001'] },
+    }),
+    expect: (who) => (who === 'owner' ? refused('pull-request-not-found', 404) : refused('owner-only')),
+  },
   // #1037: the account reads the schedule, the owner sets it (switched off here: no consent needed).
   accountReads(`GET ${P}/:slug/schedule`, async (project) => `${P}/${project.slug}/schedule`),
   {
@@ -924,7 +944,7 @@ describe('the route matrix covers the tracker', () => {
           (route) =>
             route.method !== 'ALL' &&
             !route.path.startsWith('/api/v1/projects/:slug/decisions/import') &&
-            /^\/api\/v1\/projects\/:slug\/(items|sprints|labels|prs|requests|decisions|jobs|runner-policy|team-config|dispatch|gate-source|schedule|actions-setup|orchestration|chat|team\/graph|goal|attachments|designs\/:issue\/revisions)\b/.test(
+            /^\/api\/v1\/projects\/:slug\/(items|sprints|labels|prs|requests|decisions|jobs|runner-policy|team-config|dispatch|gate-source|gate-rehearsals|schedule|actions-setup|orchestration|chat|team\/graph|goal|attachments|designs\/:issue\/revisions)\b/.test(
               route.path,
             ),
         )
@@ -990,6 +1010,9 @@ const OWNER_ROWS: readonly TrackerRoute[] = [
   // #1103: the gate source is the owner's to switch; #1106: and to read with its readiness.
   `GET ${P}/:slug/gate-source`,
   `PUT ${P}/:slug/gate-source`,
+  // #1567: the evidence that opens the switch.
+  `POST ${P}/:slug/gate-rehearsals`,
+  `POST ${P}/:slug/prs/:number/gate-confirmations`,
   // #1037: the schedule is the account's to read and the owner's to set.
   `GET ${P}/:slug/schedule`,
   `PUT ${P}/:slug/schedule`,
@@ -1273,7 +1296,8 @@ describe('a chat job reads what the pm reads and writes only its replies', () =>
   });
 });
 
-// #1567: a run's step and its developer's task write what their skills' commands write, below their role's rows.
+// #1567: a run's step, its developer's task and its review write what their skills' commands write, below their
+// role's rows.
 const KIND_WRITES: readonly (readonly [string, readonly TrackerRoute[]])[] = [
   [
     'orchestrate',
@@ -1293,6 +1317,7 @@ const KIND_WRITES: readonly (readonly [string, readonly TrackerRoute[]])[] = [
       `POST ${P}/:slug/items/:key/pr-links`,
     ],
   ],
+  ['review', [`POST ${P}/:slug/prs/:number/verdicts`]],
 ];
 
 describe.each(KIND_WRITES)('the writes of a job of kind %s', (kind, writes) => {
@@ -1301,7 +1326,9 @@ describe.each(KIND_WRITES)('the writes of a job of kind %s', (kind, writes) => {
     const refused = isRefusedToJobKind(kind, method, path.replace(/:[a-z]+/g, 'x'));
     expect(refused).toBe(method !== 'GET' && !writes.includes(route));
   });
+});
 
+describe.each(['orchestrate', 'task'])('a job of kind %s', (kind) => {
   it('answers a write its role is refused too with the row’s own refusal', async () => {
     const project = await seedTrackerProject();
     const { runner, jobToken } = await seedClaimedJob(project.slug, kind);
@@ -1341,6 +1368,21 @@ describe.each(KIND_WRITES)('the writes of a job of kind %s', (kind, writes) => {
     expect(await countRows('item_events', project.slug)).toBe(before);
     const note = await sendAsJob(runner, jobToken, 'POST', `${path}/comments`, { kind: 'note', body: 'Why' });
     expect(note.status).toBe(201);
+  });
+});
+
+describe('a job of kind review', () => {
+  it('writes nothing on the items its role may comment on, and reads them', async () => {
+    const world = await seedReviewWorld();
+    const { path } = await seedItem(world.project, { status: 'approved' });
+    const before = await countRows('item_events', world.project.slug);
+    const asReview = (method: string, url: string, body?: unknown): Promise<Response> =>
+      sendAsJob(world.reviewer, world.reviewToken, method, url, body);
+    const comment = await asReview('POST', `${path}/comments`, { kind: 'note', body: 'Looks fine' });
+    expect(comment.status).toBe(403);
+    expect(await slugOf(comment)).toBe('job-kind');
+    expect((await asReview('GET', path)).status).toBe(200);
+    expect(await countRows('item_events', world.project.slug)).toBe(before);
   });
 });
 

@@ -232,7 +232,7 @@ async function previewOf(
   const continuing = await Promise.all(
     free
       .filter(({ slug }) => withRun.has(slug))
-      .map(async ({ slug }) => ((await runContinuesOnResume(c.env.DB, slug)) ? [slug] : [])),
+      .map(async ({ slug }) => ((await runContinuesOnResume(c.env.DB, slug, new Date(now))) ? [slug] : [])),
   );
   const slugsWhere = (test: (project: HeldProjectRecord) => boolean): string[] =>
     held.filter(test).map((project) => project.slug);

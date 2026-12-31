@@ -68,7 +68,9 @@
             [offersField]="composer()?.canAttachChipTo(action) ?? false"
             [rearm]="scrollEpoch()"
             [livePause]="store.wake()?.pausedBy ?? null"
-            (answer)="store.tap(action.id, $event)"
+            [held]="store.isHeld(action.id)"
+            (answer)="store.answer(action, $event)"
+            (undo)="store.undoHeld(action.id)"
             (useField)="composer()?.attachChip(action)"
           />
           }

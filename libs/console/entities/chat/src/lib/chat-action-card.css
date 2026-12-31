@@ -49,16 +49,12 @@
 
 /* On the state word's centre line: an inline icon otherwise sits on the baseline, above the capitals' middle. */
 .action__mark {
+  margin-inline-end: var(--space-1);
   vertical-align: middle;
 }
 
 .action__chipMark {
   color: var(--accent-text);
-}
-
-/* The control is as wide as its words, not the card. */
-.action__useField {
-  justify-self: start;
 }
 
 .action__mark--positive {
@@ -73,9 +69,12 @@
   color: var(--text-3);
 }
 
-/* The details control is as wide as its words, not the card. */
-.action__details {
+/* A quiet control is as wide as its words, not the card, and its words start on the text's left edge. */
+.action__details,
+.action__unfold,
+.action__useField {
   justify-self: start;
+  margin-inline-start: calc(-1 * (var(--space-3) + var(--border-w)));
 }
 
 /* The PM's words keep their own line breaks and never widen the thread. */
@@ -108,9 +107,9 @@
   color: var(--text-2);
 }
 
-.action__status:focus-visible {
-  outline: var(--focus-w) solid var(--focus);
-  outline-offset: var(--focus-offset);
+/* Text that takes focus from the script alone, so a screen reader lands on the receipt; a ring says «press me». */
+.action__status:focus {
+  outline: none;
 }
 
 .action__error {

@@ -135,7 +135,8 @@
       "label": "Ich bestätige: {{action}}",
       "remove": "Bestätigung entfernen",
       "hint": "Die Antwort „ok“ oder „yes“ bestätigt diese Karte. Jeder andere Text geht als normale Nachricht.",
-      "gone": "Bestätigung entfernt: Eine andere Karte kam oder diese wurde geschlossen. Antworten Sie auf der Karte selbst – mit ihrer Schaltfläche oder „Mit „ok“ im Nachrichtenfeld antworten“.",
+      "decisionHint": "Die Antwort „{{word}}“ bestätigt diese Karte. Anderer Text geht als normale Nachricht.",
+      "gone": "Bestätigung entfernt: Eine andere Karte kam oder diese wurde geschlossen. Antworten Sie auf der Karte selbst – mit ihrer Schaltfläche oder über das Nachrichtenfeld.",
       "textKept": "Nicht gesendet, Ihr Text steht noch im Feld.",
       "do": {
         "create": "Aufgabe anlegen",
@@ -146,6 +147,9 @@
         "stop": "das Team stoppen",
         "pause": "das Team pausieren",
         "resume": "das Team fortsetzen",
+        "approve": "{{key}} freigeben",
+        "reject": "{{key}} ablehnen",
+        "done": "{{key}} als erledigt markieren",
         "unknown": "Aktion „{{kind}}“"
       },
       "subject": "„{{title}}“"
@@ -157,7 +161,11 @@
       "consoleOnly": "Diese Aktion wird nur auf einer Konsolenseite bestätigt, nicht im Chat.",
       "conflict": "Die Aufgabe wurde im selben Moment geändert. Nichts wurde getan – versuchen Sie es erneut.",
       "notFound": "Die Karte wurde nicht gefunden. Nichts wurde getan.",
-      "confirmWord": "Mit einer Karte wird nur „ok“ oder „yes“ gesendet. Entfernen Sie die Bestätigung, um dem PM zu schreiben."
+      "decisionConsoleOnly": "Diese Entscheidung fällt nur in der Konsole, nicht im Chat. Nichts wurde festgehalten.",
+      "decisionReason": "Nichts wurde festgehalten: Ihre Nachricht nennt keinen brauchbaren Grund für die Ablehnung. Schreiben Sie dem PM den Grund erneut.",
+      "decisionWord": "Nichts wurde festgehalten: Schreiben Sie das Wort mit dem Schlüssel der Aufgabe, wie im Hinweis, oder nutzen Sie die Schaltfläche auf der Karte.",
+      "confirmWord": "Mit einer Karte wird nur „ok“ oder „yes“ gesendet. Entfernen Sie die Bestätigung, um dem PM zu schreiben.",
+      "decisionTap": "Nichts wurde festgehalten: Diese Karte lässt sich nur mit der Schaltfläche darauf bestätigen."
     },
     "action": {
       "state": {
@@ -177,6 +185,9 @@
         "stop": "Team nach dem aktuellen Schritt stoppen",
         "pause": "Team pausieren",
         "resume": "Team fortsetzen",
+        "approve": "{{key}} freigeben",
+        "reject": "{{key}} ablehnen",
+        "done": "{{key}} als erledigt markieren",
         "unknown": "Aktion „{{kind}}“"
       },
       "yes": {
@@ -188,6 +199,9 @@
         "stop": "Ja, Team stoppen",
         "pause": "Ja, pausieren",
         "resume": "Ja, fortsetzen",
+        "approve": "Ja, {{key}} freigeben",
+        "reject": "Ja, {{key}} ablehnen",
+        "done": "Ja, das ist erledigt",
         "unknown": "Ja, „{{kind}}“ ausführen"
       },
       "no": "Nein, lieber nicht",
@@ -256,6 +270,48 @@
         "accountStopped": "Die Pause ist aufgehoben, aber die gesamte Arbeit des Kontos bleibt angehalten.",
         "streak": "Zuvor hatte es nach {{n}} fehlgeschlagenen Läufen in Folge von selbst angehalten.",
         "streakTeam": "Zuvor hatte das Team nach {{n}} fehlgeschlagenen Läufen in Folge von selbst angehalten."
+      },
+      "decision": {
+        "state": {
+          "approve": "Freigegeben",
+          "reject": "Aufgabe abgelehnt",
+          "done": "Als erledigt markiert",
+          "dismissed": "Noch nicht entschieden"
+        },
+        "no": "Noch nicht entscheiden",
+        "field": {
+          "task": "Aufgabe",
+          "ask": "Frage an Sie",
+          "question": "Frage {{n}}",
+          "answer": "Ihre Antwort auf Frage {{n}}",
+          "reason": "Grund, in Ihren Worten",
+          "body": "Vollständiger Aufgabentext"
+        },
+        "noBody": "Keine Beschreibung.",
+        "word": {
+          "approve": "approve {{key}}",
+          "reject": "reject {{key}}",
+          "done": "done {{key}}"
+        },
+        "chipMark": "· „{{word}}“ im Feld",
+        "useField": "Mit „{{word}}“ im Nachrichtenfeld antworten",
+        "effect": {
+          "release": "Danach darf das Team die Aufgabe beim nächsten Lauf in Arbeit nehmen.",
+          "approve": "Ihre Antwort wird in der Aufgabe festgehalten, und das Team arbeitet damit weiter.",
+          "reject": "Die Ablehnung wird mit diesem Grund in der Aufgabe festgehalten.",
+          "done": "Sie bestätigen, dass dies bereits erledigt ist."
+        },
+        "status": {
+          "executed": "Die Entscheidung ist in der Aufgabe festgehalten.",
+          "stale": "Nichts wurde festgehalten: Die Aufgabe hat sich geändert, die Entscheidung ist schon gefallen, oder der PM hat etwas anderes vorgeschlagen. Öffnen Sie die Aufgabe.",
+          "dismissed": "Sie haben noch nicht entschieden. Nichts wurde festgehalten.",
+          "moved": "Die Aufgabe hat sich nach dem Vorschlag geändert und lässt sich hier nicht mehr entscheiden. Öffnen Sie die Aufgabe oder fragen Sie den PM erneut.",
+          "consoleOnly": "Diese Entscheidung fällt nur in der Konsole, nicht im Chat. Öffnen Sie die Aufgabe.",
+          "proposedChip": "Nichts ändert sich, bis Sie bestätigen. Ein „{{word}}“ im Nachrichtenfeld bestätigt diese Karte.",
+          "held": "Die Entscheidung wird in 10 Sekunden gesendet oder wenn Sie den Chat verlassen. Bis dahin können Sie sie zurücknehmen."
+        },
+        "undo": "Rückgängig",
+        "undone": "Entscheidung zurückgenommen, nichts wurde gesendet."
       }
     },
     "command": {
@@ -274,7 +330,8 @@
         "job-exists": "Das Team wurde bereits mit „Jetzt ausführen“ gestartet. Warten Sie, bis es fertig ist.",
         "budget-stop": "Das Monatsbudget hat das Team gestoppt. Nur die Konsole kann diese Pause aufheben – auf dem Board oder unter „Wartet auf Sie“.",
         "pause-changed": "Die Pause ist nicht mehr die, die Sie beim Schreiben gesehen haben; nichts wurde aufgehoben. Prüfen Sie, warum das Team pausiert ist, und schreiben Sie „продолжай“ erneut.",
-        "account-stopped": "Die gesamte Arbeit des Kontos ist gestoppt. Nur die Konsole kann sie fortsetzen; starten Sie das Team danach."
+        "account-stopped": "Die gesamte Arbeit des Kontos ist gestoppt. Nur die Konsole kann sie fortsetzen; starten Sie das Team danach.",
+        "decision-needs-card": "Dieses Wort allein entscheidet nichts. Entscheiden Sie auf der Karte unter der Antwort des PM oder auf der Seite der Aufgabe."
       },
       "withFiles": {
         "run": {
@@ -3628,7 +3685,8 @@
       "timeout": "Die Konsole hat nicht rechtzeitig geantwortet. Aktualisieren Sie die Liste: Der Job wurde möglicherweise eingereiht.",
       "sessionExpired": "Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.",
       "error": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
-      "kindNotAllowed": "Ein Job dieser Art lässt sich hier nicht starten, solange das Projekt seine Aufgaben in GitHub Issues führt. Es wurde nichts gestartet."
+      "kindNotAllowed": "Ein Job dieser Art lässt sich hier nicht starten, solange das Projekt seine Aufgaben in GitHub Issues führt. Es wurde nichts gestartet.",
+      "kindNotRun": "Der installierte Runner führt Jobs dieser Art noch nicht aus. Aktualisieren Sie ihn, sobald eine Version erscheint, die das kann, oder verbinden Sie einen anderen Runner."
     },
     "availability": {
       "runners": "Runner",
@@ -3717,10 +3775,12 @@
       "stepLost": "Schritt {{step}} ging zweimal verloren – prüfen Sie den Runner und fahren Sie fort",
       "stepCancelled": "Sie haben Schritt {{step}} abgebrochen – fortfahren?",
       "itemNotWorkable": "Schritt {{step}}: Die Aufgabe kann nicht bearbeitet werden – prüfen Sie sie und fahren Sie fort",
-      "continue": "Fortfahren"
+      "continue": "Fortfahren",
+      "kindNotRun": "Schritt {{step}} hat nicht begonnen: Der installierte Runner kann das Team noch nicht ausführen. Sobald Sie ihn aktualisieren oder einen anderen verbinden, geht der Lauf von selbst weiter"
     },
     "reason": {
-      "noRunner": "Das Team kann noch nicht gestartet werden: Kein Runner bedient dieses Projekt."
+      "noRunner": "Das Team kann noch nicht gestartet werden: Kein Runner bedient dieses Projekt.",
+      "kindNotRun": "Der installierte Runner kann das Team noch nicht ausführen. Aktualisieren Sie ihn, sobald eine Version erscheint, die das kann, oder verbinden Sie einen anderen Runner. Der Chat ist davon nicht betroffen."
     },
     "outcome": {
       "started": "Team gestartet: Der erste Schritt ist in der Warteschlange.",
@@ -4887,7 +4947,8 @@
       "late": "die Startzeit lag mehr als 30 Minuten zurück",
       "access-source-hosted": "das Abo lässt sich auf diesem Runner nicht nutzen",
       "account-stopped": "die gesamte Arbeit war gestoppt",
-      "error": "der Start ist fehlgeschlagen"
+      "error": "der Start ist fehlgeschlagen",
+      "kind-not-run": "der installierte Runner kann das Team noch nicht ausführen"
     },
     "day": {
       "mon": "Mo",
@@ -4916,7 +4977,8 @@
       "sat": "Samstag",
       "sun": "Sonntag"
     },
-    "stopped": "Solange die Arbeit angehalten ist, werden geplante Läufe übersprungen."
+    "stopped": "Solange die Arbeit angehalten ist, werden geplante Läufe übersprungen.",
+    "startRefused": "Der installierte Runner kann das Team noch nicht ausführen, deshalb werden geplante Läufe übersprungen. Aktualisieren Sie ihn, sobald eine Version erscheint, die das kann, oder verbinden Sie einen anderen Runner."
   },
   "teamGraph": {
     "title": "Team",
@@ -5972,7 +6034,8 @@
       "push": "vom Telefon",
       "github": "auf GitHub",
       "import": "aus GitHub importiert",
-      "hub": "im Hub-Chat"
+      "hub": "im Hub-Chat",
+      "chat": "im Chat mit dem PM"
     },
     "importBanner": "Frühere Entscheidungen auf GitHub sind noch nicht übernommen.",
     "importBannerLink": "Übernehmen",

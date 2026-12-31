@@ -144,6 +144,11 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   `PUT|DELETE …/items/:key/links/{parent|blocked-by}/:target` (the item-write row, `Idempotency-Key`, one `edited`
   event, each change touches only its own row so concurrent changes both survive, 422 `item-link-cycle` for a loop of the same kind, a no-op writes nothing), read for «До цели» in one batch
   by `goalLinksOf`; an epic is the `epic` flag or any item with children. No read follows links more than one step.
+- Refused kinds (#1734, migration 0086, `RunnerRefusedKindsRepo` the only writer of `runner_refused_kinds`): a runner
+  says which kinds it does not run only by a `kind-not-run` finish; the row lasts until its next `GET /runner/self` or
+  its revoke. Such a finish never reaches `recordOutcome` (no streak, no reset, no budget). `blockedOf` names the kinds no connected runner may
+  run: a new route or sweep that starts a job asks it first (409 `kind-not-run`, `dispatch-problems.ts`), the claim skips
+  a kind this runner refused, and `stepTailOf` (never `steps.map(stepOutcomeOf)`) reads a run's newest steps.
 - Scheduled start (#1037, ADR 0010 amendment, migration 0057, `SchedulesRepo` the only reader and writer of
   `schedules`): one row per project, and it only ever starts a console run. A fire goes through
   `startOrchestrationRun`, shared with the owner's Start; never a second start path. `sweepSchedules` (the Cron) claims
@@ -265,11 +270,11 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   and only for an unanswered owner message sent after it was claimed, so a PM that never replies cannot loop.
   A `chat` job is narrower than its `pm` role (#1553, ADR 0011 d.12): the job identity carries `jobKind` from the job
   row, and `jobScopeMiddleware` refuses it every write but `POST …/chat/replies` (403 `chat-kind`;
-  `isRefusedToJobKind` in `auth/tracker-matrix.ts`, an allow-list, so a new write row stays closed to it). `orchestrate`
-  and `task` have such lists too (#1567, 403 `job-kind`, or the row's own slug where the role is refused too): what
-  their skills' commands write; neither writes a team `decision`; a step changes the status and labels of an open
-  item, and finishes or closes one only when its newest linked pull request is merged in `pull_requests` (403
-  `transition-role`, reason `not-merged`). The runner
+  `isRefusedToJobKind` in `auth/tracker-matrix.ts`, an allow-list, so a new write row stays closed to it). `orchestrate`,
+  `task` and `review` have such lists too (#1567, 403 `job-kind`, or the row's own slug where the role is refused too):
+  what their skills' commands write, a `review` its verdict only; none writes a team `decision`; a step changes the
+  status and labels of an open item, and finishes or closes one only when its newest linked pull request is merged in
+  `pull_requests` (403 `transition-role`, reason `not-merged`). The runner
   launches it with `--permission-mode dontAsk` and Bash allowed for exactly the skill's own commands
   (`CHAT_COMMANDS` in `apps/runner/src/claude/prompts.ts`; a skill change that needs another command changes that list;
   the CLI judges each part of a pipe on its own, so text from a read-only command in the clone or a here-document under
@@ -330,6 +335,14 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   on the phone; `ChatWakeLine`/`chatWakeViewOf`: the one line under the last message, a spinner for `running` only;
   a member reads and never writes — `ChatSectionPage` hides the composer by `projectAccountRoleOf`, the store on the
   Worker's 403). `pushTargetOf` accepts exactly `/p/<slug>/chat`. The e2e `chat.e2e.ts` replies as a real runner.
+  Decision cards (#1553 slice 4, ADR 0011 "As built (slice 4)"): `ChatActionCard` draws `ChatActionDto.decision` alone,
+  text by `textContent`, and offers a yes only where `isChatActionUnderstood` finds everything it decides on the card (a
+  new member of `ChatDecisionCardDto` needs its field and its line there); `confirmsChatAction` is the one check of a
+  confirming text, a decision's own word (`chat.action.decision.word.*`, each a `CHAT_DECISION_WORDS` word in every
+  locale, `chat-decision-words.spec.ts`), never «да». Decision states and refusals have their own copy
+  (`chat.action.decision.*`): declining a card must never read as rejecting the task. A tapped decision goes through
+  `ChatStore.answer`, never `tap`: it is held `UNDO_DURATION_MS` with «Отменить», and sent at once (`keepalive`) when the
+  page is hidden or closed or the thread is left.
   Run control (#1553 slice 3, ADR 0011 "As built (slice 3)", migration 0077): kinds `run.start|run.stop|team.pause|
   team.resume` (tier `owner`) run only in the owner's request — a whole-message command word (`chatCommandOf`), a tap,
   or `confirms` — through `startOrchestrationRun`, `stopRunGracefully` and `writeTeamState`, with the receipt row in the
@@ -545,7 +558,7 @@ of `--grid-min-tile`/`--grid-min-card` tracks, a form row in `.tc-form-row`; `--
 `motion.css` (the `m-*` enter/leave classes, #506) and `overlay.css`; primitives `Button`/`IconButton`, `Card` (with the stamp), `Chip`,
 `Field`/`FieldControl`, `DatePicker` (#307: typed `ДД.ММ.ГГГГ` + a CDK-overlay calendar popover, a `Sheet` below 520 px; CVA with ISO `YYYY-MM-DD`; `ConfirmInput.type: 'date'` renders it; `tools/design-lint` fails on any native date/time input), `Icon`, `List`/`ListRow`, `Sheet` service (bottom sheet on the phone, dialog elsewhere, on the
 CDK dialog; `confirm()`; `size: 'full'` fills the screen / `--sheet-full-w × --sheet-full-h` and hands the scrolling to
-the content, #277; footer actions are `tcSheetFooter="primary" | "secondary"` templates and the frame renders them
+the content, #277; `size: 'tall'` has its full height from the first frame, so late rows lift nothing, #1693; footer actions are `tcSheetFooter="primary" | "secondary"` templates and the frame renders them
 in reading order — primary on top on the phone, Cancel then primary in the dialog row — so DOM, Tab and visual
 order agree, #282; a bare `tcSheetFooter` is free-form), `Spinner`, `StateBlock` (`start`, #1423 O5: an empty column's state sits top-left, says why, offers one
 `[tc-state-action]` and carries `[tc-state-context]`; never centred in an empty canvas; `headingLevel` makes the title a
@@ -840,7 +853,16 @@ jobs' notices, so a dev or review job cannot fill the window; it is the plugin's
 hold is `gateSwitchBlockersOf` of `@shared/contracts`, shared by the console and the Worker: since #1137 `PUT
 gate-source {console}` on a `github` project answers 409 `gate-source-held` with `blockers` (`no-runner` |
 `role-keys` | `shadow-window`), `mergedPrs` and `days`, writing and auditing nothing; back to `github`, and a repeat
-of `console`, are never held. The console shows the hold copy in the confirm (`GateFailure.held`). Console: `@console/entities/gate` (`GateApi`, `gateFailureOf`, `GateCard`,
+of `console`, are never held. The owner's evidence (#1567, `routes/gate-evidence.ts`, `GateEvidenceRepo`) lifts
+`shadow-window` on its own, never added to the window: `evidence` in the status counts merges whose verdicts the owner
+confirmed reading, 10 of them, one that needed SECURITY and one sent back before, each confirmed in the last 30 days and
+after the first `POST gate-rehearsals {projectSlug}` (another project of the account whose rows show both a review that
+asked for changes and an approved merge). `POST prs/:number/gate-confirmations {headSha, verdictIds}` judges the gate
+afresh and is 409 `gate-not-passed` or `gate-verdicts-changed` unless it passes and the ids are exactly the counted
+verdicts of that head. Both are owner only, audited, 30 an hour per project (429), append-only (migration 0085), and merge
+or switch nothing. What still counts is judged when read: merged after the confirmation at that head and base with no
+later verdict, the same `gates`, and no signing key or runner of the project's verdicts revoked since.
+The console shows the hold copy in the confirm (`GateFailure.held`). Console: `@console/entities/gate` (`GateApi`, `gateFailureOf`, `GateCard`,
 `VerdictList` — a verdict body bound with `[textContent]`, never markup), `@console/features/gate-source`
 (`GateSourceSwitch` under Settings › Team, drawn only after the owner-only read answered, Back to GitHub always
 open, refusals in the confirm), page `/p/:slug/prs/:number` (`PrSectionPage`; the GitHub link built by
@@ -1251,8 +1273,8 @@ read, for display and advice only, never to authorise or enforce a minimum (the 
 follow-up). The commands are pure strings in
 `runner-help-commands.ts` from contract constants, release and arch checked before they enter one; every block that
 runs `sudo tar` starts with the attestation and checksum (`macVerifyCommandsOf`), and a spec holds it. The shell reads
-only `RunnerHelpEntry` (sidebar row above «Добавить проект», the phone top bar's last action, so it folds after
-Notices and Settings, with no `tcActionAttention`); the controller, dialog
+only `RunnerHelpEntry` (sidebar row above «Добавить проект», the phone top bar's first action, marked
+`tcActionLate`, so its arrival moves neither the bell nor Settings; in a full bar it is in «Ещё» with a dot, #1693); the controller, dialog
 and `RunnerSetupFlow` (the add-runner composition, shared with Settings › Runners) are `@console/widgets/runner-help`,
 started lazily by `provideRunnerHelp()`. It opens by itself only for an owner, after a successful read, on a quiet page
 (no sheet, no draft, no install card, not `/settings/runners`, `/settings/projects/:slug` or `#add-project`), and

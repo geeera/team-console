@@ -135,7 +135,8 @@
       "label": "Confirmo: {{action}}",
       "remove": "Quitar la confirmación",
       "hint": "Responder «ok» o «yes» confirma esta tarjeta. Cualquier otro texto se envía como mensaje normal.",
-      "gone": "Confirmación quitada: llegó otra tarjeta o esta se cerró. Responda en la propia tarjeta, con su botón o con «Responder «ok» en el campo del mensaje».",
+      "decisionHint": "Responder «{{word}}» confirma esta tarjeta. Otro texto se envía como mensaje normal.",
+      "gone": "Confirmación quitada: llegó otra tarjeta o esta se cerró. Responda en la propia tarjeta, con su botón o desde el campo del mensaje.",
       "textKept": "No se envió; su texto sigue en el campo.",
       "do": {
         "create": "crear una tarea",
@@ -146,6 +147,9 @@
         "stop": "detener el equipo",
         "pause": "pausar el equipo",
         "resume": "reanudar el equipo",
+        "approve": "aprobar {{key}}",
+        "reject": "rechazar {{key}}",
+        "done": "marcar {{key}} como hecha",
         "unknown": "la acción «{{kind}}»"
       },
       "subject": "«{{title}}»"
@@ -157,7 +161,11 @@
       "consoleOnly": "Esta acción solo se confirma en una pantalla de la consola, no en el chat.",
       "conflict": "La tarea se cambió en ese mismo momento. No se hizo nada; inténtelo de nuevo.",
       "notFound": "No se encontró la tarjeta. No se hizo nada.",
-      "confirmWord": "Con una tarjeta solo se envía «ok» o «yes». Quite la confirmación para escribir al PM."
+      "decisionConsoleOnly": "Esta decisión solo se toma en la consola, no en el chat. No se registró nada.",
+      "decisionReason": "No se registró nada: su mensaje no da un motivo válido para el rechazo. Escriba el motivo al PM de nuevo.",
+      "decisionWord": "No se registró nada: escriba la palabra con la clave de la tarea, como en la indicación, o use el botón de la tarjeta.",
+      "confirmWord": "Con una tarjeta solo se envía «ok» o «yes». Quite la confirmación para escribir al PM.",
+      "decisionTap": "No se registró nada: esta tarjeta solo se confirma con su botón."
     },
     "action": {
       "state": {
@@ -177,6 +185,9 @@
         "stop": "Detener el equipo tras el paso actual",
         "pause": "Pausar el equipo",
         "resume": "Reanudar el equipo",
+        "approve": "Aprobar {{key}}",
+        "reject": "Rechazar {{key}}",
+        "done": "Marcar {{key}} como hecha",
         "unknown": "Acción «{{kind}}»"
       },
       "yes": {
@@ -188,6 +199,9 @@
         "stop": "Sí, detener el equipo",
         "pause": "Sí, pausar",
         "resume": "Sí, reanudar",
+        "approve": "Sí, aprobar {{key}}",
+        "reject": "Sí, rechazar {{key}}",
+        "done": "Sí, está hecho",
         "unknown": "Sí, ejecutar «{{kind}}»"
       },
       "no": "No, mejor no",
@@ -256,6 +270,48 @@
         "accountStopped": "La pausa se ha levantado, pero todo el trabajo de la cuenta sigue detenido.",
         "streak": "Antes se había detenido solo tras {{n}} ejecuciones fallidas seguidas.",
         "streakTeam": "Antes el equipo se había detenido solo tras {{n}} ejecuciones fallidas seguidas."
+      },
+      "decision": {
+        "state": {
+          "approve": "Aprobado",
+          "reject": "Tarea rechazada",
+          "done": "Marcada como hecha",
+          "dismissed": "Aún sin decidir"
+        },
+        "no": "Decidir más tarde",
+        "field": {
+          "task": "Tarea",
+          "ask": "Pregunta para usted",
+          "question": "Pregunta {{n}}",
+          "answer": "Su respuesta a la pregunta {{n}}",
+          "reason": "Motivo, en sus palabras",
+          "body": "Texto completo de la tarea"
+        },
+        "noBody": "Sin descripción.",
+        "word": {
+          "approve": "approve {{key}}",
+          "reject": "reject {{key}}",
+          "done": "done {{key}}"
+        },
+        "chipMark": "· «{{word}}» en el campo",
+        "useField": "Responder «{{word}}» en el campo del mensaje",
+        "effect": {
+          "release": "Después, el equipo podrá empezar la tarea en su próxima ejecución.",
+          "approve": "Su respuesta queda registrada en la tarea y el equipo sigue con ella.",
+          "reject": "El rechazo queda registrado en la tarea con este motivo.",
+          "done": "Usted confirma que esto ya está hecho."
+        },
+        "status": {
+          "executed": "La decisión quedó registrada en la tarea.",
+          "stale": "No se registró nada: la tarea cambió, la decisión ya se tomó o el PM propuso otra cosa. Abra la tarea.",
+          "dismissed": "Aún no ha decidido. No se registró nada.",
+          "moved": "La tarea cambió después de la propuesta, así que ya no se puede decidir aquí. Abra la tarea o pídaselo al PM de nuevo.",
+          "consoleOnly": "Esta decisión solo se toma en la consola, no en el chat. Abra la tarea.",
+          "proposedChip": "Nada cambia hasta que usted confirme. Responder «{{word}}» en el campo del mensaje confirma esta tarjeta.",
+          "held": "La decisión se enviará en 10 segundos o cuando salga del chat. Hasta entonces puede deshacerla."
+        },
+        "undo": "Deshacer",
+        "undone": "Decisión retirada, no se envió nada."
       }
     },
     "command": {
@@ -274,7 +330,8 @@
         "job-exists": "El equipo ya se inició con «Ejecutar ahora». Espere a que termine.",
         "budget-stop": "El presupuesto mensual detuvo al equipo. Solo la consola puede levantar esa pausa: en el Tablero o en Pendientes.",
         "pause-changed": "La pausa ya no es la que vio al escribir, así que no se levantó nada. Revise por qué el equipo está en pausa y vuelva a escribir «продолжай».",
-        "account-stopped": "Todo el trabajo de la cuenta está detenido. Solo la consola puede reanudarlo; después inicie el equipo."
+        "account-stopped": "Todo el trabajo de la cuenta está detenido. Solo la consola puede reanudarlo; después inicie el equipo.",
+        "decision-needs-card": "Esta palabra sola no decide nada. Decida en la tarjeta bajo la respuesta del PM o en la página de la tarea."
       },
       "withFiles": {
         "run": {
@@ -3628,7 +3685,8 @@
       "timeout": "La consola no respondió a tiempo. Actualice la lista: el job pudo quedar en cola.",
       "sessionExpired": "Su sesión ha caducado. Inicie sesión de nuevo.",
       "error": "Algo salió mal. Inténtelo de nuevo.",
-      "kindNotAllowed": "No se puede iniciar aquí un job de este tipo mientras el proyecto gestione sus tareas en GitHub Issues. No se inició nada."
+      "kindNotAllowed": "No se puede iniciar aquí un job de este tipo mientras el proyecto gestione sus tareas en GitHub Issues. No se inició nada.",
+      "kindNotRun": "El runner instalado todavía no ejecuta jobs de este tipo. Actualícelo cuando salga una versión que pueda hacerlo o conecte otro runner."
     },
     "availability": {
       "runners": "Runners",
@@ -3717,10 +3775,12 @@
       "stepLost": "El paso {{step}} se perdió dos veces: revise el runner y continúe",
       "stepCancelled": "Usted canceló el paso {{step}}. ¿Continuar?",
       "itemNotWorkable": "Paso {{step}}: no se puede empezar a trabajar en una tarea; revísela y continúe",
-      "continue": "Continuar"
+      "continue": "Continuar",
+      "kindNotRun": "El paso {{step}} no empezó: el runner instalado todavía no puede ejecutar el equipo. Cuando lo actualice o conecte otro, la ejecución seguirá sola"
     },
     "reason": {
-      "noRunner": "Aún no se puede iniciar el equipo: ningún runner atiende este proyecto."
+      "noRunner": "Aún no se puede iniciar el equipo: ningún runner atiende este proyecto.",
+      "kindNotRun": "El runner instalado todavía no puede ejecutar el equipo. Actualícelo cuando salga una versión que pueda hacerlo o conecte otro runner. El chat no se ve afectado."
     },
     "outcome": {
       "started": "Equipo iniciado: el primer paso está en cola.",
@@ -4887,7 +4947,8 @@
       "late": "ya habían pasado más de 30 minutos desde la hora de inicio",
       "access-source-hosted": "la suscripción no se puede usar en este runner",
       "account-stopped": "todo el trabajo estaba detenido",
-      "error": "el inicio falló"
+      "error": "el inicio falló",
+      "kind-not-run": "el runner instalado todavía no puede ejecutar el equipo"
     },
     "day": {
       "mon": "lun",
@@ -4916,7 +4977,8 @@
       "sat": "sábado",
       "sun": "domingo"
     },
-    "stopped": "Mientras el trabajo está detenido, se omiten las ejecuciones programadas."
+    "stopped": "Mientras el trabajo está detenido, se omiten las ejecuciones programadas.",
+    "startRefused": "El runner instalado todavía no puede ejecutar el equipo, por lo que se omiten las ejecuciones programadas. Actualícelo cuando salga una versión que pueda hacerlo o conecte otro runner."
   },
   "teamGraph": {
     "title": "Equipo",
@@ -5972,7 +6034,8 @@
       "push": "desde el teléfono",
       "github": "en GitHub",
       "import": "importado de GitHub",
-      "hub": "en el chat del hub"
+      "hub": "en el chat del hub",
+      "chat": "en el chat con el PM"
     },
     "importBanner": "Las decisiones anteriores de GitHub aún no se han importado.",
     "importBannerLink": "Importar",

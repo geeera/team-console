@@ -19,7 +19,7 @@ import {
 } from '@console/entities/orchestration';
 import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { Button, ConfirmFailure, Icon, Sheet } from '@console/shared/ui';
-import type { OrchestrationDto, RunnerAvailability, StopMode } from '@shared/contracts';
+import type { JobKind, OrchestrationDto, RunnerAvailability, StopMode } from '@shared/contracts';
 import { firstValueFrom } from 'rxjs';
 import { controlsViewOf } from './orchestration-controls.model';
 import { RunBoardLine } from './run-board-line';
@@ -171,6 +171,8 @@ export class OrchestrationControls {
   readonly slug = input.required<string>();
   /** The jobs list's `runnerAvailability`: Start is held back for `none`, and says the step waits when away. */
   readonly availability = input<RunnerAvailability | null>(null);
+  /** The jobs list's `refusedKinds` (#1734): Start is held back while they name a team's steps. */
+  readonly refusedKinds = input<readonly JobKind[]>([]);
   /** The i18n key of why nothing may start now (#1559); Stop still ends the run for good. */
   readonly offReason = input<string | null>(null);
   /**
@@ -199,6 +201,7 @@ export class OrchestrationControls {
       status: this.store.status(),
       run: this.store.run(),
       availability: this.availability(),
+      isRefused: this.refusedKinds().includes('orchestrate'),
       offReason: this.offReason(),
       isPending: this.isPending(),
     }),

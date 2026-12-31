@@ -162,6 +162,7 @@ creates a row (24 h), `If-Match: "<version>"` on item updates (412 `item-version
 | `POST …/items/:key/decisions`, `…/requests` | **owner only** | — | — |
 | `POST …/requests/:id/handled` | — | `pm` | — |
 | `POST …/prs/:number/verdicts` | — | `qa`, `reviewer`, `security` (signed) | — |
+| `POST …/gate-rehearsals`, `POST …/prs/:number/gate-confirmations` (#1567) | **owner only** | — | — |
 | `GET …/prs/:number/review-input` | — | `qa`, `reviewer`, `security` (the running review job's own pull request) | — |
 | `GET …/prs/:number/gate`; `POST …/prs/:number/merge` | yes (read) | `orchestrator` (merge, after the gate) | — |
 | `POST …/jobs` (Run now), `POST …/team/pause|resume` | yes | `orchestrator` (`pause` on the failure streak) | — |
@@ -344,7 +345,11 @@ Amendment (#1102, Phase 2-C S1, migration `0055_verdicts`; architect note on #44
   D1, owner-only), not from `project.yml` on the default branch; the base branch's `security_paths` can only add.
   `projects.gate_source` (`github` by default, D5: per project, owner-only, audited) says which gate decides; while
   it is `github` the console's gate runs in shadow, and a mismatch never passes anything (D1: at least 10 merged PRs
-  with zero mismatch and 7 days before a switch). A fork head (`pull_requests.head_fork = 1`) is never reviewed.
+  with zero mismatch and 7 days before a switch). A project whose reviews are console jobs leaves nothing on GitHub to
+  compare with, so since #1567 (owner decision 2026-12-27) a second way opens the switch: a rehearsal on another project,
+  then 10 merges whose verdicts the owner confirmed reading in full, one of which needed SECURITY and one was sent back,
+  none confirmed more than 30 days ago. The two ways never add up, and the switch stays the owner's click. A fork head
+  (`pull_requests.head_fork = 1`) is never reviewed.
 - **Mirror to GitHub, as the carry-over** (D4): the review skill posts the GitHub review beside the verdict row until
   Phase 6, which retires the review App and `PT_*`. The "Not yet" bullet on mirroring is answered by this.
 - **Trust boundary.** A verdict proves that a `review` job of role R the console enqueued for (PR, head), running on
@@ -365,7 +370,8 @@ Amendment (#1567, migration `0080_verdict_base_once_per_job`):
   and its item.
 - **A review job reads its pull request from the console** (#1567). `GET …/prs/:number/review-input` answers the text, the
   checks, the commit the changes start from and the reasons for a SECURITY review of the job's own pull request, and its
-  role's own earlier verdicts; the code comes from the job's clone. The job needs no GitHub key, and the console no new permission.
+  role's own earlier verdicts; the code comes from the job's clone. The job needs no GitHub key, and the console no new
+  permission.
 - **A review of an earlier head or base is cancelled** (`review-target-moved`) when the pull request moves, whether queued
   or running, and the run is woken to ask for a new one.
 - **A run gets a review once per head and base** (#1636, migration `0081_review_jobs_by_target`, an index). Once the role's

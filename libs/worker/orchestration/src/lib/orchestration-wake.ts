@@ -1,4 +1,5 @@
 import {
+  KIND_NOT_RUN,
   ORCHESTRATE_MAX_STEPS,
   isStepNext,
   type JobStallOutcome,
@@ -10,6 +11,7 @@ import { errorFieldsOf, newUlid, type Logger } from '@worker/core';
 import {
   OrchestrationRepo,
   ProjectsRepo,
+  RunnerRefusedKindsRepo,
   TeamStateRepo,
   currentResolvedViewOf,
   roleEnqueueLimitsOf,
@@ -29,7 +31,15 @@ export type WakeDecision = 'enqueue-step' | 'wait-children' | 'wait-owner' | 'en
 
 /** How the run's newest step ended, as the wake reads it; `none` before the first step. */
 export type StepOutcome =
-  'none' | 'live' | StepNext | 'next-missing' | 'failed' | 'lost' | 'cancelled' | 'account-stopped';
+  | 'none'
+  | 'live'
+  | StepNext
+  | 'next-missing'
+  | 'failed'
+  | 'lost'
+  | 'cancelled'
+  | 'account-stopped'
+  | typeof KIND_NOT_RUN;
 
 export function stepOutcomeOf(step: Pick<JobRecord, 'state' | 'result'> | null): StepOutcome {
   if (step === null) {
@@ -57,7 +67,8 @@ export function stepOutcomeOf(step: Pick<JobRecord, 'state' | 'result'> | null):
           return 'failed';
       }
     case 'failed':
-      return 'failed';
+      // #1734: the runner's release runs no steps, and the next one would be refused alike.
+      return metricsOf(step.result)['reason'] === KIND_NOT_RUN ? KIND_NOT_RUN : 'failed';
   }
 }
 
@@ -90,7 +101,7 @@ export function stallEscalationOf(
 /**
  * Why a run with nothing live waits for the owner, from its newest steps (newest first); `null` when a step is due.
  * A failed step goes on (the failure streak and the cap bound it); a lost step is retried once, so only two lost in a
- * row wait (`step-lost`).
+ * row wait (`step-lost`). A step refused as `kind-not-run` waits; `stepTailOf` says when a runner may take the next.
  */
 export function waitReasonOf(tail: readonly StepOutcome[]): OrchestrationWaitReason | null {
   const [newest, previous] = tail;
@@ -105,9 +116,30 @@ export function waitReasonOf(tail: readonly StepOutcome[]): OrchestrationWaitRea
       return 'step-cancelled';
     case 'lost':
       return previous === 'lost' ? 'step-lost' : null;
+    case KIND_NOT_RUN:
+      return KIND_NOT_RUN;
     default:
       return null;
   }
+}
+
+/**
+ * The outcomes of a run's newest steps (newest first), as the wake, GET and Needs you all judge them. A step refused as
+ * `kind-not-run` (#1734) is no more than a failed one once a connected runner may take the next: another one, or the
+ * same after an update. An Actions project has no runner to ask, so there it stays until the owner continues.
+ */
+export async function stepTailOf(
+  db: D1Database,
+  slug: string,
+  steps: readonly Pick<JobRecord, 'state' | 'result' | 'dispatch'>[],
+  now: Date,
+): Promise<StepOutcome[]> {
+  const tail = steps.map(stepOutcomeOf);
+  if (tail[0] !== KIND_NOT_RUN || steps[0]?.dispatch === 'actions') {
+    return tail;
+  }
+  const isBlocked = await new RunnerRefusedKindsRepo(db).isBlocked(slug, 'orchestrate', now.toISOString());
+  return isBlocked ? tail : ['failed', ...tail.slice(1)];
 }
 
 /**
@@ -215,6 +247,7 @@ export interface WakeResult {
 export async function orchestrationWaitsOf(
   db: D1Database,
   slugs: readonly string[],
+  now: Date,
 ): Promise<Map<string, NeedsYouOrchestrationWaitDto>> {
   const repo = new OrchestrationRepo(db);
   const waits = new Map<string, NeedsYouOrchestrationWaitDto>();
@@ -223,7 +256,7 @@ export async function orchestrationWaitsOf(
       repo.liveOfRun(run.projectSlug, run.runId),
       repo.lastStepsOf(run.projectSlug, run.runId, 2),
     ]);
-    const reason = live.length === 0 ? waitReasonOf(steps.map(stepOutcomeOf)) : null;
+    const reason = live.length === 0 ? waitReasonOf(await stepTailOf(db, run.projectSlug, steps, now)) : null;
     const since = steps[0]?.finishedAt ?? null;
     if (reason !== null && since !== null) {
       // #1320 S2: a `next-missing` the runner's stall watcher escalated says how often the step was nudged.
@@ -271,6 +304,7 @@ async function judgeRun(
   slug: string,
   run: OrchestrationRunRecord,
   cause: WakeCause,
+  now: Date,
 ): Promise<{
   readonly live: Awaited<ReturnType<OrchestrationRepo['liveOfRun']>>;
   readonly lastStep: JobRecord | null;
@@ -288,7 +322,7 @@ async function judgeRun(
     new TeamStateRepo(db).get(slug),
   ]);
   const lastStep = steps[0] ?? null;
-  const tail = steps.map(stepOutcomeOf);
+  const tail = await stepTailOf(db, slug, steps, now);
   const project = await new ProjectsRepo(db).findActiveBySlug(slug);
   // An answer's own wake does nothing while the step is live, the team paused or the account stopped (#1559), so every
   // later wake asks for it. Since the step was queued, not claimed (#1211): that wake finds a queued step live too.
@@ -319,12 +353,12 @@ async function judgeRun(
  * Whether the project's run goes on once the account's work is resumed (#1559): a step is due, or a job the stop held
  * is still queued. The preview of a resume, by the judgement the resume's own wake makes.
  */
-export async function runContinuesOnResume(db: D1Database, slug: string): Promise<boolean> {
+export async function runContinuesOnResume(db: D1Database, slug: string, now: Date): Promise<boolean> {
   const run = await new TeamStateRepo(db).orchestrationOf(slug);
   if (run.stoppingAt !== null) {
     return false;
   }
-  const { verdict: judged, project } = await judgeRun(db, slug, run, 'account-resume');
+  const { verdict: judged, project } = await judgeRun(db, slug, run, 'account-resume', now);
   return project !== null && (judged.decision === 'enqueue-step' || judged.decision === 'wait-children');
 }
 
@@ -359,7 +393,7 @@ export async function wakeOrchestration(
     // A job asked for after the graceful stop (a running step's child or review) never starts.
     await repo.cancelQueuedOfStopping(slug, runId, at);
   }
-  const { live, lastStep, project, verdict: judged } = await judgeRun(db, slug, run, cause);
+  const { live, lastStep, project, verdict: judged } = await judgeRun(db, slug, run, cause, now);
   const { decision, reason } = judged;
   if (decision !== 'enqueue-step' && decision !== 'end-run' && decision !== 'cap') {
     return { decision, reason, stepId: null };

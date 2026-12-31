@@ -262,13 +262,17 @@ export class ChatThread {
   protected readonly newReplyId = signal<string | null>(null);
   protected readonly announcement = signal<Announcement | null>(null);
   protected readonly showsComposerBox = computed(() => this.showsComposer() || this.newReplyId() !== null);
-  /** Open cards this reader can answer here, oldest first; a member answers none. */
+  /** Open cards this reader can answer here and has not just answered, oldest first; a member answers none. */
   private readonly waitingCardIds = computed<readonly string[]>(() =>
     this.showsComposer()
       ? this.store
           .messages()
           .flatMap(({ action }) =>
-            action !== undefined && waitsForAnswer(this.store.stateOf(action)) ? [action.id] : [],
+            action !== undefined &&
+            waitsForAnswer(this.store.stateOf(action)) &&
+            !this.store.isAnswering(action.id)
+              ? [action.id]
+              : [],
           )
       : [],
   );
