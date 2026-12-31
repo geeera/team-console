@@ -534,7 +534,7 @@ describe('chat_actions (migration 0072)', () => {
         'created_at',
         'decision_id',
         'ended_at',
-        // 0086: never (`keeps the mark of attached files` above).
+        // 0087: never (`keeps the mark of attached files` above).
         'from_files',
         'id',
         'job_id',

@@ -49,7 +49,7 @@ export interface ChatActionRecord {
   /** An executed `team.resume`: whose pause it lifted, and whether the account's work stayed stopped (0077). */
   readonly liftedPause: ChatLiftedPause | null;
   readonly liftedWhileAccountStopped: boolean;
-  /** The turn that proposed it saw attached files (0086): a tap alone confirms it. */
+  /** The turn that proposed it saw attached files (0087): a tap alone confirms it. */
   readonly fromFiles: boolean;
 }
 
