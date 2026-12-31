@@ -10,6 +10,7 @@ import {
   type ChatActionDto,
   isUlid,
   type ChatMessageDto,
+  type ChatMessageReadDto,
   type ChatPageDto,
   type ChatSendDto,
   type ChatUnansweredDto,
@@ -164,6 +165,7 @@ async function sendLimitRefusal(c: Context, slug: string, at: number): Promise<R
  * The PM chat (#17, ADR 0011), behind the route matrix:
  * - `GET …/chat` (the account and the project's `pm` job): the thread, newest first, or the tail after an id;
  * - `GET …/chat/status` (the account): the PM's turn, derived from rows;
+ * - `GET …/chat/messages/:id` (as the thread): one message, for the job that opens its files (#1555);
  * - `GET …/chat/unanswered` (the owner and the `pm` job): what the PM has not answered yet;
  * - `POST …/chat` (owner): a message, then the `chat` job's wake;
  * - `POST …/chat/wake` (owner): the wake again, for Retry and a stale status;
@@ -208,6 +210,20 @@ export function createChatRoutes(
         messages: unanswered.messages.map((message) => dtoOf(message, undefined, files)),
         lastReplyId: unanswered.lastReplyId,
       } satisfies ChatUnansweredDto);
+    })
+    .get('/:slug/chat/messages/:id', trackerAccess(`GET ${P}/chat/messages/:id`), async (c) => {
+      const row = trackerProjectOfContext(c);
+      const id = c.req.param('id');
+      const message = isUlid(id) ? await new ChatMessagesRepo(c.env.DB).find(row.slug, id) : null;
+      if (message === null) {
+        return problem(c, { type: 'chat-message-not-found', title: 'Chat message not found', status: 404 });
+      }
+      const cards = await cardsOf(c.env.DB, row.slug, row.key_prefix ?? '#', [message.id]);
+      const files = await filesOfMessages(c, [message]);
+      c.header('Cache-Control', 'no-store');
+      return c.json({
+        message: dtoOf(message, cards.get(message.id), files),
+      } satisfies ChatMessageReadDto);
     })
     .post('/:slug/chat', trackerAccess(`POST ${P}/chat`), writeLimit(CHAT_WRITE_MAX_BYTES), async (c) =>
       sendMessage(c, github),

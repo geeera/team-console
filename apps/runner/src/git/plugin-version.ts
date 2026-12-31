@@ -23,6 +23,9 @@ import { PLUGIN_PATH_IN_REPO, type PluginSource } from './workspace';
 /** The first plugin release whose chat script makes the end marker and masks marker-shaped text it prints. */
 export const CHAT_ACT_SINCE = '0.16.0';
 
+/** The first plugin release with `chat files` (#1555). */
+export const CHAT_FILES_SINCE = '0.19.0';
+
 /** `MANIFEST.json` is a few kB (one digest per vendored file); anything far larger is not one. */
 export const MANIFEST_MAX_BYTES = 256 * 1024;
 
@@ -225,6 +228,11 @@ async function pluginDecisionOf(input: PluginCheckInput, minimum: string): Promi
 /** Whether this `chat` job may run `chat act`. */
 export async function chatActDecisionOf(input: PluginCheckInput): Promise<PluginDecision> {
   return await pluginDecisionOf(input, CHAT_ACT_SINCE);
+}
+
+/** Whether this `chat` job may open the files the owner attached (#1555). */
+export async function chatFilesDecisionOf(input: PluginCheckInput): Promise<PluginDecision> {
+  return await pluginDecisionOf(input, CHAT_FILES_SINCE);
 }
 
 /** Refuses a job whose kind needs a later plugin than the one it would run (`KindLaunch.minPlugin`). */

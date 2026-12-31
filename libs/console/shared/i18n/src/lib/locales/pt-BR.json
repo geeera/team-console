@@ -233,6 +233,10 @@
         "down": "Mais abaixo na fila"
       },
       "pmWords": "O PM escreveu o título e o texto — confira antes de confirmar.",
+      "files": {
+        "text": "O PM escreveu este texto, e ele pode vir de um arquivo anexado. Leia tudo antes de confirmar.",
+        "plain": "O PM propôs isto com arquivos anexados à vista. Confira se é isso que você quer."
+      },
       "more": {
         "one": "Mostrar o texto todo · {{n}} caractere",
         "few": "Mostrar o texto todo · {{n}} caracteres",

@@ -732,11 +732,11 @@ describe('SendMessage', () => {
     const SECOND = attachmentFixture({ id: '01KD0000000000000000000002', mediaType: 'image/png' });
 
     /** A send with the photo that got no answer; the owner then adds a second file. */
-    async function dropThenAdd() {
+    async function dropThenAdd(text = 'See this') {
       const kit = await withFiles();
       await kit.pick();
       await kit.finish();
-      kit.type('See this');
+      kit.type(text);
       const first = kit.fixture.componentInstance.send();
       const dropped = kit.http.expectOne(URL);
       dropped.error(new ProgressEvent('error'), { status: 0 });
@@ -790,21 +790,33 @@ describe('SendMessage', () => {
     const sendError = (root: HTMLElement) =>
       root.querySelector('[data-testid="chat-send-error"]')?.textContent?.trim();
 
-    it('names the refused earlier message when its file is no longer in the field', async () => {
-      const kit = await dropThenAdd();
-      kit.type('And this');
-      kit.root.querySelector<HTMLElement>('[data-testid="attach-remove"]')?.click();
-      await settle(kit);
-      const retried = kit.store.retry(kit.key);
-      kit.http.expectOne(URL).flush(REFUSED.body, REFUSED);
-      await retried;
-      await settle(kit);
-      expect(kit.rows()).toBe(1);
-      expect(kit.has('attach-retry')).toBe(false);
-      expect(sendError(kit.root)).toBe(
+    it.each([
+      [
+        'by its first words',
+        'See this',
         'Сообщение «\u2068See this\u2069» не отправлено: его файлы удалены или уже отправлены',
-      );
-    });
+      ],
+      [
+        'by none when they show nothing',
+        '\u200b\u2060',
+        'Сообщение не отправлено: его файлы удалены или уже отправлены',
+      ],
+    ])(
+      'names the refused earlier message %s when its file is no longer in the field',
+      async (_, text, line) => {
+        const kit = await dropThenAdd(text);
+        kit.type('And this');
+        kit.root.querySelector<HTMLElement>('[data-testid="attach-remove"]')?.click();
+        await settle(kit);
+        const retried = kit.store.retry(kit.key);
+        kit.http.expectOne(URL).flush(REFUSED.body, REFUSED);
+        await retried;
+        await settle(kit);
+        expect(kit.rows()).toBe(1);
+        expect(kit.has('attach-retry')).toBe(false);
+        expect(sendError(kit.root)).toBe(line);
+      },
+    );
 
     it('says why its own send was refused when an earlier one took the files meanwhile', async () => {
       const kit = await withFiles();

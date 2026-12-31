@@ -38,6 +38,8 @@ const LIMITS = { report: 20, rejected: 21 };
 // Unix seconds, as the CLI sends them; on the real clock, since the console bounds a reset to the next 8 days.
 const LIMIT_RESET_5H = Math.floor(Date.now() / 1000) + 3 * 3600;
 const LIMIT_RESET_7D = Math.floor(Date.now() / 1000) + 4 * 24 * 3600;
+// A refused request as CLI 2.1.326 writes it (#1555), after a turn that said something.
+const API_ERROR = 28;
 const home = process.env.HOME ?? '';
 const resume = flag('--resume');
 const scenarioFile = join(home, '.fake-scenario');
@@ -176,6 +178,23 @@ switch (scenario) {
     });
     process.exitCode = 1;
     break;
+  case API_ERROR: {
+    say('The picture shows an invoice.');
+    const error = {
+      is_api_error_message: true,
+      api_error_status: 400,
+      api_error_type: 'invalid_request_error',
+    };
+    out({
+      type: 'assistant',
+      message: { model: '<synthetic>', content: [{ type: 'text', text: 'Credit balance is too low' }] },
+      error: 'billing_error',
+      ...error,
+    });
+    result('Credit balance is too low', { is_error: true, ...error });
+    process.exitCode = 1;
+    break;
+  }
   case 6:
     process.stderr.write('API Error: 429 {"type":"error","error":{"type":"rate_limit_error"}}\n');
     process.exitCode = 1;

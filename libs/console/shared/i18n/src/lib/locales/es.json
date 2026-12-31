@@ -233,6 +233,10 @@
         "down": "Más abajo en la cola"
       },
       "pmWords": "El PM escribió el título y el texto: revíselos antes de confirmar.",
+      "files": {
+        "text": "El PM escribió este texto y puede proceder de un archivo adjunto. Léalo entero antes de confirmar.",
+        "plain": "El PM propuso esto con archivos adjuntos a la vista. Compruebe que es lo que usted quiere."
+      },
       "more": {
         "one": "Mostrar todo el texto · {{n}} carácter",
         "few": "Mostrar todo el texto · {{n}} caracteres",
