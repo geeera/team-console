@@ -107,7 +107,15 @@ export interface ChatPageDto {
 export interface ChatUnansweredDto {
   readonly messages: readonly ChatMessageDto[];
   readonly lastReplyId: string | null;
+  /**
+   * Where the project's tasks live (#1553): `console` exactly when it takes tracker writes (cut over or on the console),
+   * `github` otherwise, so the PM does not answer a GitHub project as one without tasks. Absent from an older API.
+   */
+  readonly tracker?: ChatTrackerDto;
 }
+
+export const CHAT_TRACKERS = ['github', 'console'] as const;
+export type ChatTrackerDto = (typeof CHAT_TRACKERS)[number];
 
 export function isChatMessageDto(value: unknown): value is ChatMessageDto {
   return (
@@ -140,7 +148,12 @@ export function isChatPageDto(value: unknown): value is ChatPageDto {
 }
 
 export function isChatUnansweredDto(value: unknown): value is ChatUnansweredDto {
-  return isRecord(value) && isMessageList(value['messages']) && isNullable(value['lastReplyId'], isUlid);
+  return (
+    isRecord(value) &&
+    isMessageList(value['messages']) &&
+    isNullable(value['lastReplyId'], isUlid) &&
+    (value['tracker'] === undefined || CHAT_TRACKERS.some((tracker) => tracker === value['tracker']))
+  );
 }
 
 /** `POST …/chat` (owner) and `POST …/chat/replies` (the `chat` job): the same two members. */

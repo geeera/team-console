@@ -24,6 +24,7 @@ import chatRunProposed from '../../../fixtures/tracker/chat.run-proposed.json';
 import chatRunStartOff from '../../../fixtures/tracker/chat.run-start-off.json';
 import chatNotices from '../../../fixtures/tracker/chat.notices.json';
 import chatUnanswered from '../../../fixtures/tracker/chat.unanswered.json';
+import chatUnansweredGitHub from '../../../fixtures/tracker/chat.unanswered-github.json';
 import chatUnansweredFiles from '../../../fixtures/tracker/chat.unanswered-files.json';
 import childrenCreated from '../../../fixtures/tracker/children.created.json';
 import childrenExists from '../../../fixtures/tracker/children.exists.json';
@@ -272,6 +273,12 @@ const seedChatTurnSaying =
     };
   };
 const seedChatTurn: Setup = seedChatTurnSaying('What is left in the sprint?');
+
+/** #1553: a chat turn on a project still on GitHub Issues, whose PM is told so (`tracker: 'github'`). */
+const seedGitHubChatTurn: Setup = async (project) => {
+  const github = { slug: await seedGitHubProject(), keyPrefix: project.keyPrefix };
+  return { ...(await seedChatTurn(github)), pathProject: github, projectSlug: github.slug };
+};
 
 /** #1553 slice 5a: a chat turn, then a question the PM asks outside a run, which the thread carries as a notice. */
 const seedChatNotice: Setup = async (project) => {
@@ -728,6 +735,7 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
     },
   ],
   'chat.unanswered': [chatUnanswered, seedChatTurn],
+  'chat.unanswered-github': [chatUnansweredGitHub, seedGitHubChatTurn],
   'chat.notices': [chatNotices, seedChatNotice],
   // #1555: a message of files alone, as the PM's skill reads it.
   'chat.unanswered-files': [chatUnansweredFiles, seedChatFile],

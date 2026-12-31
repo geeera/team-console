@@ -32,6 +32,7 @@ import {
   type ChatPage,
   type ChatWriteOutcome,
   type NewAuditEvent,
+  type ProjectRow,
 } from '@worker/db';
 import { dispatchActionsJob } from '../actions/dispatch';
 import { attachmentWithFramesDtoOf, linkerOf, viewerOf } from '../attachments/attachment-http';
@@ -50,6 +51,7 @@ import type { ApiGitHub } from '../github';
 import { jsonBody } from '../json-body';
 import { noticeDepsOf, type NoticePushOptions } from '../notices/notice-deps';
 import { bodySecretRefusal } from '../tracker/body-secret';
+import { takesTrackerWrites } from '../tracker/context';
 import { SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
 import { cardsOf, confirmBySend, confirmedActionOf } from './chat-actions';
 import { jobAuditOf } from './jobs';
@@ -81,6 +83,11 @@ async function filesOfMessages(c: Context, records: readonly ChatMessageRecord[]
   return new Map(
     [...byMessage].map(([id, files]) => [id, files.map((file) => attachmentWithFramesDtoOf(file, frames))]),
   );
+}
+
+/** The chat's actions follow the tracker's writes (`trackerWriteRefusal`): a GitHub project takes none. */
+function takesChatActions(project: ProjectRow): boolean {
+  return takesTrackerWrites({ tracker: project.tracker, keyPrefix: project.key_prefix });
 }
 
 function dtoOf(record: ChatMessageRecord, action?: ChatActionDto, files?: MessageFiles): ChatMessageDto {
@@ -226,12 +233,14 @@ export function createChatRoutes(
       return c.json(await readChatStatus(c.env.DB, trackerProjectOfContext(c), new Date()));
     })
     .get('/:slug/chat/unanswered', trackerAccess(`GET ${P}/chat/unanswered`), async (c) => {
-      const unanswered = await new ChatMessagesRepo(c.env.DB).unansweredOf(trackerProjectOfContext(c).slug);
+      const project = trackerProjectOfContext(c);
+      const unanswered = await new ChatMessagesRepo(c.env.DB).unansweredOf(project.slug);
       const files = await filesOfMessages(c, unanswered.messages);
       c.header('Cache-Control', 'no-store');
       return c.json({
         messages: unanswered.messages.map((message) => dtoOf(message, undefined, files)),
         lastReplyId: unanswered.lastReplyId,
+        tracker: takesChatActions(project) ? 'console' : 'github',
       } satisfies ChatUnansweredDto);
     })
     .post('/:slug/chat', trackerAccess(`POST ${P}/chat`), writeLimit(CHAT_WRITE_MAX_BYTES), async (c) =>
@@ -352,7 +361,9 @@ async function sendMessage(c: Context, github: ApiGitHub): Promise<Response> {
     return sendCommand(c, github, command, message, audit);
   }
   // A decision word that names no card decides nothing (#1553 slice 4): the PM gets the message and answers with a card.
-  const decisionWord = attachments.length === 0 ? chatDecisionWordOf(input.value.body) : null;
+  // A project that takes no chat actions gets no card, so its word is an ordinary message there.
+  const decisionWord =
+    attachments.length === 0 && takesChatActions(row) ? chatDecisionWordOf(input.value.body) : null;
   const links = new AttachmentsRepo(c.env.DB).linkStatements(
     row.slug,
     attachments,

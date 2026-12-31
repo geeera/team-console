@@ -142,6 +142,14 @@ describe('chat DTO guards', () => {
     expect(isChatUnansweredDto({ messages: [OWNER_ROW], lastReplyId: PM_ROW.id })).toBe(true);
     expect(isChatUnansweredDto({ messages: [OWNER_ROW] })).toBe(false);
   });
+
+  it('takes the unanswered list’s tracker as github or console, and absent as an older API sends it (#1553)', () => {
+    for (const tracker of ['github', 'console']) {
+      expect(isChatUnansweredDto({ messages: [], lastReplyId: null, tracker })).toBe(true);
+    }
+    expect(isChatUnansweredDto({ messages: [], lastReplyId: null, tracker: 'cutover' })).toBe(false);
+    expect(isChatUnansweredDto({ messages: [], lastReplyId: null, tracker: null })).toBe(false);
+  });
 });
 
 describe('isChatStatusDto', () => {

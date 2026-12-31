@@ -367,7 +367,7 @@ before that release.
   letter for letter after NFKC, so a longer number or Cyrillic letters never match. The answer's `confirm` says what is
   missing (`word`, `key` or `tap`). A tap alone confirms a card with options, any card about an item whose text is not
   all the owner's (made or edited by a job, an import or the chat), and an approve that answers a question on a
-  `security` or `release-blocker` item. A decision word without `confirms` is an ordinary message, answered with `commandRefused: 'decision-needs-card'`. A send with files never confirms.
+  `security` or `release-blocker` item. A decision word without `confirms` is an ordinary message, answered with `commandRefused: 'decision-needs-card'` on a project that takes tracker writes (`takesTrackerWrites`, the rule of `trackerWriteRefusal`); on one still on GitHub Issues no card can come, so the answer carries none. `GET …/chat/unanswered` says which with `tracker: 'github' | 'console'`. A send with files never confirms.
 - **The reason of a reject** is the owner's whole message that the PM cites, less a leading «отклоняю» and the item's
   key. The PM cannot send a reason or any text; it does choose which owner message of the last 30 minutes to cite, and
   the card shows the reason that makes. An empty reason, one over the limit (it is never cut) and a message whose

@@ -33,13 +33,21 @@ export interface TrackerNotCutOverWording {
   readonly extensions?: Readonly<Record<string, ProblemExtensionValue>>;
 }
 
+/**
+ * Whether the project takes tracker writes (ADR 0006 decision 1): cut over or on the console, with its key prefix. The
+ * chat's actions follow it, so the chat words a project that takes none as a GitHub one (#1553).
+ */
+export function takesTrackerWrites(project: Pick<TrackerProject, 'tracker' | 'keyPrefix'>): boolean {
+  return project.tracker !== 'github' && project.keyPrefix !== null;
+}
+
 /** A project whose tracker is still GitHub Issues takes no tracker write (ADR 0006 decision 1). */
 export function trackerWriteRefusal(
   c: Context,
   project: TrackerProject,
   wording?: TrackerNotCutOverWording,
 ): Response | null {
-  return project.tracker !== 'github' && project.keyPrefix !== null ? null : trackerNotCutOver(c, wording);
+  return takesTrackerWrites(project) ? null : trackerNotCutOver(c, wording);
 }
 
 export function trackerNotCutOver(c: Context, wording?: TrackerNotCutOverWording): Response {

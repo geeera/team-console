@@ -22,7 +22,7 @@ import {
   sendAsRunner,
   type TestRunner,
 } from '../testing/runner-kit';
-import { jobActor, newKey, seedGitHubProject, send, slugOf } from '../testing/tracker-kit';
+import { jobActor, newKey, seedGitHubProject, seedTrackerProject, send, slugOf } from '../testing/tracker-kit';
 
 // #17 (ADR 0011): the PM chat on local D1 through the whole app — the owner's send and its wake, the replay, the
 // status, the `chat` job's reply and every refusal of it. Who reaches each row at all is tracker-matrix.spec.ts.
@@ -462,5 +462,55 @@ describe('a stalled chat job', () => {
       [true, 'cancelled'],
       [false, 'queued'],
     ]);
+  });
+});
+
+describe('#1553: the chat on a project still on GitHub Issues', () => {
+  async function unansweredOf(slug: string): Promise<unknown> {
+    const { runner, jobToken } = await claimChat(slug);
+    const response = await sendAsJob(runner, jobToken, 'GET', `${P}/${slug}/chat/unanswered`);
+    expect(response.status).toBe(200);
+    const dto: unknown = await response.json();
+    expect(isChatUnansweredDto(dto)).toBe(true);
+    return dto;
+  }
+
+  async function storedOwnerMessages(slug: string): Promise<unknown[]> {
+    const response = await send('GET', `${P}/${slug}/chat`);
+    expect(response.status).toBe(200);
+    return ((await response.json()) as ChatPageDto).messages;
+  }
+
+  it('tells the PM where the tasks live: github on a GitHub project', async () => {
+    const slug = await seedGitHubProject();
+    await sent(slug, 'first');
+    expect(await unansweredOf(slug)).toMatchObject({ tracker: 'github', messages: [{ body: 'first' }] });
+  });
+
+  it('tells the PM where the tasks live: console on a console-tracker project', async () => {
+    const { slug } = await seedTrackerProject();
+    await sent(slug, 'first');
+    expect(await unansweredOf(slug)).toMatchObject({ tracker: 'console', messages: [{ body: 'first' }] });
+  });
+
+  it('takes a lone decision word on a GitHub project as a message, with no card to ask for, and wakes the PM', async () => {
+    const slug = await seedGitHubProject();
+    const dto = await sent(slug, 'одобряю');
+    expect(dto).not.toHaveProperty('commandRefused');
+    expect(dto.message.body).toBe('одобряю');
+    expect(dto.status.wake).toBe('queued');
+    expect(await chatJobsOf(slug)).toHaveLength(1);
+    // Neither read derives a refusal from the stored word.
+    expect(await storedOwnerMessages(slug)).toEqual([expect.not.objectContaining({ commandRefused: expect.anything() })]);
+    const unanswered = (await unansweredOf(slug)) as { messages: unknown[] };
+    expect(unanswered.messages).toEqual([expect.not.objectContaining({ commandRefused: expect.anything() })]);
+  });
+
+  it('answers a lone decision word on a console-tracker project with decision-needs-card, and still wakes the PM', async () => {
+    const { slug } = await seedTrackerProject();
+    const dto = await sent(slug, 'одобряю');
+    expect(dto.commandRefused).toEqual({ kind: 'decision.approve', reason: 'decision-needs-card' });
+    expect(await chatJobsOf(slug)).toHaveLength(1);
+    expect(await storedOwnerMessages(slug)).toEqual([expect.not.objectContaining({ commandRefused: expect.anything() })]);
   });
 });
