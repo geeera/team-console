@@ -639,9 +639,12 @@ prompt caching) and the managed settings still apply.
 `orchestrate`, `review`, `task` and `design-revision` are refused, a list written for them or not, with `kind-not-run`
 ("not enabled in this runner release") until a release switches them on; `slot-pm`, `slot-dev`, `slot-qa`, `burn`,
 `kickoff`, `audit`, `import` and `digest` are refused as not supported. The refusal comes before a mirror, clone or
-sandbox is made. A kind's list may also name its tools, the clone-relative paths its write tools may change
-(`Edit(./…)`) and the paths closed to them whatever else is open; all are compiled into the runner. `env.passthrough`
-variables reach `chat` jobs only.
+sandbox is made. It is not a failed run: it counts neither towards the pause after three failures nor against it, and
+the console keeps it for that runner until the runner starts again (#1734). While no connected runner may run a kind,
+Start, Run now and the schedule do not start it and say why; after an update a waiting run goes on by itself. A kind's
+list may also name its
+tools, the clone-relative paths its write tools may change (`Edit(./…)`) and the paths closed to them whatever else is
+open; all are compiled into the runner. `env.passthrough` variables reach `chat` jobs only.
 
 The list for `task` is written and tested, and the kind stays refused. It holds the console commands of the `task`
 skill, run from the runner's read-only plugin copy; `pr commit -m` and `pr link-pr`; `git switch -c`, `git merge

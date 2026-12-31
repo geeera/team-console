@@ -534,6 +534,11 @@ export interface JobListDto {
    * per project, so an owner of one account reading another account's project as a member gets `false`.
    */
   readonly canRunNow: boolean;
+  /**
+   * The kinds a runner of the project refused as `kind-not-run` and no connected one may run (#1734): nothing starts
+   * them until a runner is updated or another connects. Present only when there is one.
+   */
+  readonly refusedKinds?: readonly JobKind[];
   /** Present only for the owner, and only with `runnerAvailability: 'none'`. */
   readonly runnerUnavailableReason?: RunnerUnavailableReason;
   /**
@@ -608,6 +613,8 @@ export function isJobListDto(value: unknown): value is JobListDto {
     (value['runnerLimitedUntil'] === undefined ||
       (value['runnerAvailability'] === 'limited' && isNullable(value['runnerLimitedUntil'], isTimestamp))) &&
     typeof value['canRunNow'] === 'boolean' &&
+    (value['refusedKinds'] === undefined ||
+      (Array.isArray(value['refusedKinds']) && value['refusedKinds'].every(isJobKind))) &&
     (value['runnerUnavailableReason'] === undefined ||
       (value['runnerAvailability'] === 'none' &&
         isRunnerUnavailableReason(value['runnerUnavailableReason']))) &&
@@ -653,10 +660,14 @@ export function parseJobListDto(value: unknown): ParsedJobList | null {
   ) {
     return null;
   }
+  // A kind this bundle does not know is one it never starts.
+  const refused: unknown = value['refusedKinds'];
+  const refusedKinds = Array.isArray(refused) ? refused.filter(isJobKind) : [];
   const base = {
     jobs,
     nextCursor,
     canRunNow,
+    ...(refusedKinds.length === 0 ? {} : { refusedKinds }),
     ...(accountOwnerNames === undefined ? {} : { accountOwnerNames }),
   };
   const availability: unknown = value['runnerAvailability'];

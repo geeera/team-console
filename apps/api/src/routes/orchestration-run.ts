@@ -10,7 +10,7 @@ import {
   type OrchestrationRunStepDto,
 } from '@shared/contracts';
 import { OrchestrationRepo, TeamStateRepo, type JobRecord } from '@worker/db';
-import { stepNextOf, stepOutcomeOf, waitReasonOf } from '@worker/orchestration';
+import { stepNextOf, stepTailOf, waitReasonOf } from '@worker/orchestration';
 import { chatTeamPauserOf } from '../chat/chat-wake';
 import { heldOfJobs } from '../jobs/job-held';
 import { jobDtoOf } from './jobs';
@@ -51,7 +51,8 @@ export async function orchestrationDtoOf(db: D1Database, slug: string): Promise<
   ]);
   // The wake's own reading of the tail (#1035), so GET, Needs you and the wake never disagree.
   const isStopping = run.stoppingAt !== null;
-  const waitReason = live.length === 0 && !isStopping ? waitReasonOf(steps.map(stepOutcomeOf)) : null;
+  const waitReason =
+    live.length === 0 && !isStopping ? waitReasonOf(await stepTailOf(db, slug, steps, new Date())) : null;
   return {
     runId: run.runId,
     steps: run.steps,

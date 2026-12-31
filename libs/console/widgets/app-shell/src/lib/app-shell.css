@@ -212,6 +212,11 @@
   }
 }
 
+/* #1693: the same order when a late action takes room in the bar: the mark goes first, then the name is cut. */
+.shell__actions:has(.tc-action-bar--insists) tc-environment-mark {
+  display: none;
+}
+
 /* #1518 (UX audit P2-13): at 320 px a 15-character name, the mark and the actions did not fit one row; the mark goes
    first (the sidebar and Settings still name the environment), before the name is cut or the actions wrap. */
 @media (max-width: 359.98px) {

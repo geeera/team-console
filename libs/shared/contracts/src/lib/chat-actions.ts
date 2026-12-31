@@ -329,7 +329,7 @@ export interface ChatActionOrdered {
   readonly text: ChatActionText | null;
 }
 
-/** The whole normalised body of a confirming send must be one of these (d.9); a decision needs its own word later. */
+/** The whole normalised body of a confirming send must be one of these (d.9); a decision has its own words below. */
 export const CHAT_CONFIRM_WORDS = ['да', 'ок', 'ok', 'yes', 'давай', 'подтверждаю', 'confirm'] as const;
 
 /** Invisible characters out, compatibility forms folded, trimmed and lower-cased: the text the judges read. */
@@ -579,6 +579,21 @@ export function chatRejectReasonOf(body: string, itemKey: string): string | null
 export function isChatConfirmBody(body: string): boolean {
   const word = normalisedChatText(body).replace(/[\s.!…]+$/u, '');
   return isOneOf(CHAT_CONFIRM_WORDS, word);
+}
+
+/**
+ * Whether `body` is the word that confirms `action`: for a decision its kind's own word, alone or with this item's key
+ * (never «да»), for any other card a confirmation word. The Worker judges the same again.
+ */
+export function confirmsChatAction(action: Pick<ChatActionDto, 'kind' | 'link'>, body: string): boolean {
+  if (!isChatDecisionKind(action.kind)) {
+    return isChatConfirmBody(body);
+  }
+  const word = chatDecisionWordOf(body);
+  return (
+    word?.kind === action.kind &&
+    (word.key === null || (action.link !== null && isChatDecisionKeyOf(word.key, action.link.itemKey)))
+  );
 }
 
 /** What the action names: nothing for a new item, else the item's number in the project. */
@@ -1001,6 +1016,18 @@ const isPositive = (value: unknown): value is number =>
 const TARGET_MEMBERS: ReadonlySet<string> = new Set(['item']);
 const TEXT_MEMBERS: ReadonlySet<string> = new Set(['title', 'body']);
 const CHANGE_MEMBERS: ReadonlySet<string> = new Set(['kind', 'severity', 'sprint', 'move', 'choices']);
+const DECISION_MEMBERS: ReadonlySet<string> = new Set([
+  'itemKey',
+  'title',
+  'section',
+  'isPlainApprove',
+  'ask',
+  'questions',
+  'reason',
+  'itemBody',
+]);
+const QUESTION_MEMBERS: ReadonlySet<string> = new Set(['number', 'text', 'chosen']);
+const CHOSEN_MEMBERS: ReadonlySet<string> = new Set(['letter', 'text']);
 
 /*
  * The card guards check the members they know and let others through, so one card from a newer Worker cannot fail
@@ -1060,18 +1087,47 @@ const hasOnly = (value: object, members: ReadonlySet<string>): boolean =>
   Object.keys(value).every((key) => members.has(key));
 
 /**
- * Whether this contract knows everything the card says: its kind and every member of `target`, `text` and `change`.
- * A card that says more (a newer Worker, an older cached console) may still be dismissed, never confirmed here: the
- * owner would confirm a change they cannot see. A decision card counts as such until the console draws one (#1553
- * slice 4's screens): it has no way yet to show what the card decides.
+ * Whether a decision card shows everything it decides: only members this contract knows, a reject with its reason, an
+ * approve with the item's text, and exactly one drawn option for each choice it would record.
+ */
+function isDecisionShown(action: ChatActionDto): boolean {
+  const { decision, change } = action;
+  if (decision === null || decision === undefined || !hasOnly(decision, DECISION_MEMBERS)) {
+    return false;
+  }
+  const isWhole = decision.questions.every(
+    (question) =>
+      hasOnly(question, QUESTION_MEMBERS) &&
+      (question.chosen === null || hasOnly(question.chosen, CHOSEN_MEMBERS)),
+  );
+  const choices = change.choices ?? [];
+  const areChoicesShown = choices.every((choice) =>
+    decision.questions.some(
+      (question) => question.number === choice.number && question.chosen?.letter === choice.letter,
+    ),
+  );
+  const isApprove = action.kind === 'decision.approve';
+  return (
+    isWhole &&
+    areChoicesShown &&
+    (!isApprove ||
+      (decision.itemBody !== null && decision.questions.every((question) => question.chosen !== null))) &&
+    (action.kind !== 'decision.reject' || decision.reason !== null)
+  );
+}
+
+/**
+ * Whether this contract knows everything the card says: its kind, every member of `target`, `text` and `change`, and
+ * for a decision all it decides. A card that says more (a newer Worker, an older cached console) may still be
+ * dismissed, never confirmed here: the owner would confirm a change they cannot see.
  */
 export function isChatActionUnderstood(action: ChatActionDto): boolean {
   return (
     isOneOf(CHAT_ACTION_KINDS, action.kind) &&
-    !isChatDecisionKind(action.kind) &&
     hasOnly(action.target, TARGET_MEMBERS) &&
     hasOnly(action.change, CHANGE_MEMBERS) &&
-    (action.text === null || hasOnly(action.text, TEXT_MEMBERS))
+    (action.text === null || hasOnly(action.text, TEXT_MEMBERS)) &&
+    (!isChatDecisionKind(action.kind) || isDecisionShown(action))
   );
 }
 

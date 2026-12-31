@@ -16,6 +16,7 @@ import {
   isChatActionDto,
   isChatActionUnderstood,
   isChatConfirmBody,
+  confirmsChatAction,
   isChatDecisionKeyOf,
   workWordOf,
   type ChatActionDto,
@@ -820,7 +821,58 @@ describe('the owner’s decisions (#1553 slice 4)', () => {
     expect(isChatActionDto({ ...action, decision: null })).toBe(true);
     expect(isChatActionDto({ ...action, decision: { ...action.decision, questions: [{}] } })).toBe(false);
     expect(isChatActionDto({ ...action, decision: { ...action.decision, section: 'other' } })).toBe(false);
-    expect(isChatActionUnderstood(action as unknown as ChatActionDto)).toBe(false);
     expect(isChatCommandRefusedDto({ kind: 'decision.done', reason: 'decision-needs-card' })).toBe(true);
+
+    const isShown = (change: object): boolean =>
+      isChatActionUnderstood({ ...action, ...change } as unknown as ChatActionDto);
+    const decided = (change: object): object => ({ decision: { ...action.decision, ...change } });
+    expect(isShown({})).toBe(true);
+    // Whatever the card cannot show, the owner cannot confirm here.
+    expect(isShown({ decision: null })).toBe(false);
+    expect(isShown({ decision: undefined })).toBe(false);
+    expect(isShown(decided({ reason: null }))).toBe(false);
+    expect(isShown(decided({ cost: '$5' }))).toBe(false);
+    expect(isShown(decided({ questions: [{ number: 1, text: 'Which?', chosen: null, hint: 'b' }] }))).toBe(
+      false,
+    );
+
+    const approve = {
+      kind: 'decision.approve',
+      change: { choices: [{ number: 1, letter: 'b' }] },
+    };
+    const chosen = (letter: string, extra: object = {}): object[] => [
+      { number: 1, text: 'Which?', chosen: { letter, text: 'R2', ...extra } },
+    ];
+    const answered = (questions: readonly object[], itemBody: string | null = ''): object =>
+      decided({ questions, itemBody, reason: null });
+    expect(isShown({ ...approve, ...answered(chosen('b')) })).toBe(true);
+    expect(isShown({ ...approve, ...answered(chosen('a')) })).toBe(false);
+    expect(isShown({ ...approve, ...answered(chosen('b', { price: 5 })) })).toBe(false);
+    expect(isShown({ ...approve, ...answered([]) })).toBe(false);
+    expect(isShown({ ...approve, change: {}, ...answered(action.decision.questions) })).toBe(false);
+    expect(isShown({ ...approve, ...answered(chosen('b'), null) })).toBe(false);
+  });
+
+  it('confirms a decision by its own word, alone or with this item’s key, and any other card by «да»', () => {
+    const link = { itemKey: 'TC-12' };
+    const confirms = (kind: string, body: string): boolean => confirmsChatAction({ kind, link }, body);
+    expect(confirms('decision.approve', 'Одобряю')).toBe(true);
+    expect(confirms('decision.approve', 'одобряю tc-12.')).toBe(true);
+    expect(confirms('decision.reject', 'отклоняю TC-12')).toBe(true);
+    expect(confirms('decision.done', 'готово')).toBe(true);
+    for (const body of [
+      'да',
+      'ок',
+      'отклоняю',
+      'одобряю TC-123',
+      'одобряю TC-1',
+      'не одобряю',
+      'одобряю, но',
+    ]) {
+      expect(confirms('decision.approve', body), body).toBe(false);
+    }
+    expect(confirmsChatAction({ kind: 'decision.approve', link: null }, 'одобряю TC-12')).toBe(false);
+    expect(confirms('item.create', 'да')).toBe(true);
+    expect(confirms('item.create', 'одобряю')).toBe(false);
   });
 });

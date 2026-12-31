@@ -160,6 +160,7 @@ describe('where and when', () => {
     expect(viaKeyOf(IMPORTED_DECISION)).toBe('decisions.via.import');
     expect(viaKeyOf({ via: 'web', channel: 'hub chat', imported: false })).toBe('decisions.via.hub');
     expect(viaKeyOf({ via: 'push', channel: 'team console', imported: false })).toBe('decisions.via.push');
+    expect(viaKeyOf({ via: 'web', channel: 'chat', imported: false })).toBe('decisions.via.chat');
   });
 
   it('groups by local day and heads them today, yesterday or a date with its year', () => {
