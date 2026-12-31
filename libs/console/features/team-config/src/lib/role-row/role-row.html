@@ -1,5 +1,5 @@
 <div class="role-row__name">
-  <tc-team-glyph class="tc-pult-only" hued data-testid="role-glyph" [name]="glyph()" />
+  <tc-team-glyph hued data-testid="role-glyph" [name]="glyph()" />
   <span class="role-row__title" [id]="nameId()">{{ 'teamConfig.role.name.' + teamRole() | transloco }}</span>
   @if (isOverridden()) {
   <tc-chip tone="success" data-testid="role-override">{{ 'teamConfig.role.override' | transloco }}</tc-chip>
@@ -20,7 +20,7 @@
     [attr.data-control]="'roles.' + teamRole() + '.enabled'"
     [locked]="isLocked()"
     [attr.aria-label]="'teamConfig.role.name.' + teamRole() | transloco"
-    [attr.aria-describedby]="reasonKey() === null ? null : reasonId()"
+    [attr.aria-describedby]="switchDescribedBy()"
     [ngModel]="settings().enabled"
     (ngModelChange)="toggled.emit($event)"
   ></button>
@@ -30,8 +30,8 @@
 <div class="role-row__model">
   @if (readOnly()) {
   <span class="role-row__value" data-testid="role-model">
-    <span class="role-row__hue tc-pult-only" aria-hidden="true"></span> {{ 'teamConfig.model.' + modelKey() |
-    transloco }} · {{ 'teamConfig.effort.' + settings().effort | transloco }}
+    <span class="role-row__hue" aria-hidden="true"></span> {{ 'teamConfig.model.' + modelKey() | transloco }}
+    · {{ 'teamConfig.effort.' + settings().effort | transloco }}
   </span>
   } @else {
   <button
@@ -47,7 +47,7 @@
     [attr.aria-describedby]="modelDescribedBy()"
     (click)="pickModel.emit()"
   >
-    <span class="role-row__hue role-row__hue--picker tc-pult-only" aria-hidden="true"></span>
+    <span class="role-row__hue role-row__hue--picker" aria-hidden="true"></span>
   </button>
   }
 </div>
@@ -75,9 +75,11 @@
     [attr.aria-describedby]="limitsDescribedBy()"
     (click)="editLimits.emit()"
   >
+    <!-- #1649: a long value wraps between its parts («… · 400 шагов ·» / «5 сразу»), never inside one. -->
     <span
-      >{{ 'teamConfig.role.limits' | transloco: { minutes: settings().max_minutes, turns:
-      settings().max_turns, parallel: settings().max_parallel } }}</span
+      >@for (part of ('teamConfig.role.limits' | transloco: { minutes: settings().max_minutes, turns:
+      settings().max_turns, parallel: settings().max_parallel }).split(' · '); track $index) { @if (!$first) {
+      · }<span class="role-row__limit">{{ part }}</span>}</span
     >
     <tc-icon name="chevron-right" size="sm" />
   </button>

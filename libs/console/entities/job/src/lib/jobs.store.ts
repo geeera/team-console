@@ -1,7 +1,13 @@
 import { DOCUMENT } from '@angular/common';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { IDLE_POLL_MS, LIVE_POLL_MS, pollWhileVisible } from '@console/shared/utils';
-import type { JobDto, JobEventDto, RunnerAvailability, RunnerUnavailableReason } from '@shared/contracts';
+import type {
+  JobDto,
+  JobEventDto,
+  JobKind,
+  RunnerAvailability,
+  RunnerUnavailableReason,
+} from '@shared/contracts';
 import { currentJobsOf, isHeldJob, isLiveJob, jobsTileOf, recentJobsOf } from './job.model';
 import type { JobFailure } from './job-failure';
 import { JobsApi } from './jobs.api';
@@ -47,6 +53,8 @@ export class JobsStore {
   readonly unavailableReason = signal<RunnerUnavailableReason | null>(null);
   /** #1326: with `limited`, the earliest known reset of the runners' limits; `null` when none is known. */
   readonly limitedUntil = signal<string | null>(null);
+  /** The kinds no connected runner runs (#1734): nothing starts them until one is updated or another connects. */
+  readonly refusedKinds = signal<readonly JobKind[]>([]);
   /** Whether the caller may Run now on this project, as the Worker judged it for the project's own account. */
   readonly canRunNow = signal(false);
   /** The account owners' display names a member's list carries (#775); empty for an owner or when none has a name. */
@@ -101,6 +109,7 @@ export class JobsStore {
       this.availability.set(read.value.runnerAvailability);
       this.unavailableReason.set(read.value.runnerUnavailableReason ?? null);
       this.limitedUntil.set(read.value.runnerLimitedUntil ?? null);
+      this.refusedKinds.set(read.value.refusedKinds ?? []);
       this.canRunNow.set(read.value.canRunNow);
       this.ownerNames.set(read.value.accountOwnerNames ?? []);
       this.projectCreatorName.set(read.value.projectCreatorName ?? null);
@@ -134,6 +143,7 @@ export class JobsStore {
     this.availability.set(null);
     this.unavailableReason.set(null);
     this.limitedUntil.set(null);
+    this.refusedKinds.set([]);
     this.canRunNow.set(false);
     this.ownerNames.set([]);
     this.projectCreatorName.set(null);

@@ -100,6 +100,7 @@ export interface UserBackendOptions {
 export class UserBackend implements IsolationBackend {
   readonly kind = 'user' as const;
   readonly sharedDirMode = 0o750;
+  readonly hasOwnJobUser = true;
   private readonly exec: Exec;
   private readonly spawn: Spawn;
   private gid: number | null = null;

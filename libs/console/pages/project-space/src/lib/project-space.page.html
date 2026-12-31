@@ -93,7 +93,7 @@
       tcActionPinned
       [slug]="slug()"
       [tcAction]="'quickTask.new' | transloco"
-      [tcActionPending]="newTask.isPending()"
+      [tcActionPending]="newTask.mayStillShow()"
     />
     <!-- #1547 P1-4: unpinned and first, so the narrow top bar folds it into «Ещё» straight away. -->
     <a

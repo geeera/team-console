@@ -355,13 +355,16 @@ export function decisionLineOf(questions: readonly DecidedQuestion[] | null): De
     : { key: 'answer.decision.receipt.changedMany', params: { n: changed.length } };
 }
 
-/** «в консоли» / «с телефона» / «в чате хаба» / «на GitHub» / «импорт с GitHub» (UX §4.2 item 5). */
+/** «в консоли» / «с телефона» / «в чате хаба» / «в чате с PM» / «на GitHub» / «импорт с GitHub» (UX §4.2 item 5). */
 export function viaKeyOf(entry: Pick<DecisionLogEntryDto, 'via' | 'channel' | 'imported'>): string {
   if (entry.imported || entry.via === 'import') {
     return 'decisions.via.import';
   }
   if (entry.channel === 'hub chat' || entry.channel === 'team chat') {
     return 'decisions.via.hub';
+  }
+  if (entry.channel === 'chat') {
+    return 'decisions.via.chat';
   }
   return `decisions.via.${entry.via}`;
 }

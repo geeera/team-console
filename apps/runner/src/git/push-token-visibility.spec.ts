@@ -1,9 +1,9 @@
 import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { sentinels } from '../testing/fake-console';
-import { scratchGitEnv, tokenGitEnv } from './token-git-env';
+import { scratchGitEnv, tokenFetchEnv, tokenGitEnv } from './token-git-env';
 
 /**
- * Another system user of the host cannot see the push token (#1371): a `git` started with the env a push gets, looked
+ * Another system user of the host cannot see a job's token (#1371, #1695): a `git` started with the env a push or a fetch gets, looked
  * at through `ps`, `/proc` and macOS's KERN_PROCARGS2 by its own user, who must see it (or the test proves nothing),
  * and by `nobody`, who must not. Needs `sudo` without a password, so it runs on CI's Linux and macOS machines
  * (`lint-test-build`, `runner-darwin-sweep`), where it may not be skipped, and is skipped on a developer's machine.
@@ -39,11 +39,14 @@ else:
 print(looked, ",".join(sorted(set(seen))) or "nothing")
 `;
 
-describe('the push token in a git process of the runner (#1371)', () => {
+describe.each([
+  ['push', tokenGitEnv],
+  ['read', tokenFetchEnv],
+])('the %s token in a git process of the runner (#1371, #1695)', (_label, envWithToken) => {
   let git: ChildProcess;
 
   beforeAll(async () => {
-    const env = tokenGitEnv(scratchGitEnv({ PATH: process.env['PATH'] }, '/nonexistent'), {
+    const env = envWithToken(scratchGitEnv({ PATH: process.env['PATH'] }, '/nonexistent'), {
       url: 'https://github.com/acme/product.git',
       token: sentinels.githubToken,
     });

@@ -118,6 +118,13 @@
   text-transform: uppercase;
 }
 
+/* A narrow tile (two side by side at 375): the caps label one step down, so «ОДНОВРЕМЕННО» fits whole, unbroken. */
+@container (max-width: 10rem) {
+  .hero__tile dt {
+    font-size: var(--fs-2xs);
+  }
+}
+
 .hero__tile dd {
   margin: 0;
 }

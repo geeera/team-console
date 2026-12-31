@@ -87,6 +87,7 @@ describe('migrations on a fresh D1', () => {
       'runner_enrolments',
       'runner_limit_readings',
       'runner_nonces',
+      'runner_refused_kinds',
       'runners',
       'schedules',
       'sessions',
@@ -188,6 +189,7 @@ describe('migrations on a fresh D1', () => {
       '0083_repository_refused_notices.sql',
       '0084_job_read_tokens.sql',
       '0085_gate_merge_evidence.sql',
+      '0086_runner_refused_kinds.sql',
     ]);
   });
 
@@ -2796,6 +2798,8 @@ describe('the 0078 notices and schedules rebuild', () => {
     const outcome = (value: string) =>
       db.prepare(`UPDATE schedules SET last_outcome = ?1 WHERE project_slug = 'm78'`).bind(value).run();
     await outcome('account-stopped');
+    // #1734: 0086 rebuilds the schedules once more, so the comparison above covers it too.
+    await outcome('kind-not-run');
     await expect(outcome('stopped')).rejects.toThrow(/CHECK/);
   });
 });

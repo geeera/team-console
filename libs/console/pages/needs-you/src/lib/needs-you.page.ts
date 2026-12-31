@@ -88,7 +88,7 @@ import { QuestionList } from '@console/widgets/question-list';
             compact
             tcActionPinned
             [tcAction]="'quickTask.new' | transloco"
-            [tcActionPending]="newTask.isPending()"
+            [tcActionPending]="newTask.mayStillShow()"
           />
         </ng-template>
       }

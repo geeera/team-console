@@ -102,8 +102,10 @@ describe('ImportDecisions', () => {
     expect(links.map((link) => link.href)).toContain(
       'https://github.com/acme/team-console/issues/101#issuecomment-9001',
     );
-    // «{{key}} · {{date}} ↗», the date a calendar day in the owner's language.
-    expect(links[0]?.textContent?.replace(/\s+/g, ' ').trim()).toBe('#101 · 14 ноября ↗');
+    // «{{key}} · {{date}}» and the kit's external icon (ADR 0017: Plex has no ↗), the date a calendar day in the
+    // owner's language.
+    expect(links[0]?.textContent?.replace(/\s+/g, ' ').trim()).toBe('#101 · 14 ноября');
+    expect(links[0]?.querySelector('tc-icon')?.getAttribute('name')).toBe('external');
     // Only the two reasons worth re-answering disclose their comments.
     expect(page.querySelector('[data-testid="import-samples-edited"]')).not.toBeNull();
     expect(page.querySelector('[data-testid="import-samples-unparsed"]')).not.toBeNull();

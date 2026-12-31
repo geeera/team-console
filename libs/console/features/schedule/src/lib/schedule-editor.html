@@ -48,6 +48,8 @@
   </div>
   @if (isStopped()) {
   <p class="schedule__line" data-testid="schedule-stopped">{{ 'schedule.stopped' | transloco }}</p>
+  } @if (current.startRefused) {
+  <p class="schedule__line" data-testid="schedule-start-refused">{{ 'schedule.startRefused' | transloco }}</p>
   } @if (current.accessSource === 'subscription') {
   <p tc-callout tone="warning" class="schedule__risk" data-testid="schedule-risk">
     {{ 'schedule.subscriptionNote' | transloco }}

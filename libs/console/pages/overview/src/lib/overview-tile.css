@@ -88,6 +88,8 @@
 :host(:has(.ov > .ov__foot:last-child):not(:has(.ov-goal))) ::ng-deep > [tc-tile-actions] {
   align-self: end;
   justify-self: end;
+  /* On the footer's line there is no row above to keep clear of; the box would only cover more of the link. */
+  padding-block-start: 0;
 }
 
 :host(:has([tc-tile-actions]):not(:has(.ov-goal))) .ov__foot:last-child {
@@ -181,17 +183,24 @@
   overflow-wrap: break-word;
 }
 
-/* #1324 §2.2, #1547 P1-4 (amended #1591/#1592/#1596 QA): the setup row and the goal line, in one row under the
-   card's link — always exactly one trailing row, holding one half or two, so a card whose siblings show a
-   different mix of the two still keeps its footer at the same line (#1591/#1596 visual-consistency: each card is
-   its own grid, so a second stacked row would shrink that card's `1fr` area by one more row's height than a
-   sibling with only one, moving its footer — QA on #1596). Both halves live inside one fixed-height row instead. */
+/* #1324 §2.2, #1547 P1-4 (amended #1591/#1592/#1596 QA): the setup row and the goal line, in one footer bar under
+   the card's link. #1649: the bar takes the rows the overview gives each card (its body, the bar, the actions), shared
+   with the other cards of its grid row, so halves that stack make that row's bars taller alike and every card's
+   footer still meets its siblings' (visual-consistency). Outside such a grid it is the card's own three rows. */
 :host(:has(.ov-goal)) {
-  grid-template-rows: 1fr auto;
+  grid-template-rows: subgrid;
 }
 
-:host(:has(.ov-goal):has([tc-tile-actions])) {
-  grid-template-rows: 1fr auto auto;
+:host(:has(.ov-goal)) > .ov {
+  grid-row: 1;
+}
+
+:host(:has(.ov-goal)) > .ov-goal {
+  grid-row: 2;
+}
+
+:host(:has(.ov-goal)) ::ng-deep > [tc-tile-actions] {
+  grid-row: 3;
 }
 
 .ov-goal {
@@ -207,14 +216,27 @@
   transition: background-color var(--dur-fast) var(--ease-standard);
 }
 
-/* Two halves share the row: a hairline between them, each shrinking with an ellipsis so neither hides the other. */
-.ov-goal--split .ov-goal__half:not(:first-child) {
-  border-inline-start: var(--border-w) solid var(--border);
-  padding-inline-start: var(--space-3);
+/*
+ * #1649: two halves share the row while both fit whole (each from its own width, so the wrap follows the text);
+ * short of room (ru in a desktop card, every phone) they stack. The hairline between them is a shadow on the start and top edges of each half: the row clips
+ * the ones on its own edges, so it shows beside a half that shares the line and above one that wrapped.
+ */
+.ov-goal--split {
+  flex-wrap: wrap;
 }
 
-.ov-goal--split .ov-goal__half:not(:last-child) {
-  padding-inline-end: var(--space-3);
+.ov-goal--split .ov-goal__half {
+  flex: 1 1 auto;
+  min-block-size: var(--control-h);
+  box-shadow:
+    calc(var(--border-w) * -1) 0 0 var(--border),
+    0 calc(var(--border-w) * -1) 0 var(--border);
+}
+
+@media (max-width: 519.98px) {
+  .ov-goal--split {
+    flex-direction: column;
+  }
 }
 
 /* The last row of a card with no actions keeps the card's lower corners. */

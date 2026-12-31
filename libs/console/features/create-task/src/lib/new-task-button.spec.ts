@@ -17,20 +17,25 @@ const project = (slug: string, tracker: 'github' | 'console'): ProjectDto =>
 
 @Component({
   imports: [NewTaskButton],
-  template: `<tc-new-task-button [slug]="slug()" />`,
+  template: `<tc-new-task-button #button [slug]="slug()" [compact]="compact()" />{{ button.mayStillShow() }}`,
 })
 class Host {
+  readonly compact = signal(false);
   readonly slug = signal<string | null>('team-console');
 }
 
-async function render(read: TrackerRead<TrackerSprintDto[]>, projects: ProjectDto[]) {
+async function render(
+  read: TrackerRead<TrackerSprintDto[]> | Promise<TrackerRead<TrackerSprintDto[]>>,
+  projects: ProjectDto[],
+  status = signal('ready'),
+) {
   const open = vi.fn(async () => null);
   TestBed.configureTestingModule({
     providers: [
       provideConsoleI18n(),
       { provide: PERSISTED_STATE_STORAGE, useValue: memoryPersistedStateStorage() },
       { provide: ItemsApi, useValue: { sprints: async () => read } },
-      { provide: ProjectsStore, useValue: { active: signal(projects) } },
+      { provide: ProjectsStore, useValue: { active: signal(projects), status } },
       { provide: QuickTask, useValue: { open } },
     ],
   });
@@ -65,6 +70,65 @@ describe('NewTaskButton (#107)', () => {
     expect(button()).toBeNull();
     document.body.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyT', key: 't', bubbles: true }));
     expect(open).not.toHaveBeenCalled();
+  });
+
+  // #1699: an entry that appeared after the header had measured its row stood on a second row for a frame or two.
+  it('holds its place, unseen and inert, until the probe answers', async () => {
+    let answer: (read: TrackerRead<TrackerSprintDto[]>) => void = () => undefined;
+    const pending = new Promise<TrackerRead<TrackerSprintDto[]>>((resolve) => (answer = resolve));
+    const { button, fixture, open } = await render(pending, [project('team-console', 'console')]);
+    expect(button()?.classList.contains('new-task--pending')).toBe(true);
+    expect(button()?.hasAttribute('inert')).toBe(true);
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyT', key: 't', bubbles: true }));
+    expect(open).not.toHaveBeenCalled();
+
+    answer({ ok: true, value: [] });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await fixture.whenStable();
+    expect(button()?.classList.contains('new-task--pending')).toBe(false);
+    expect(button()?.hasAttribute('inert')).toBe(false);
+  });
+
+  // #1733: the phone's bar waits for the entry, and a placeholder there could fold into «Ещё» as a row that does nothing.
+  it('holds no place in the phone’s bar, which it tells that it may still show', async () => {
+    let answer: (read: TrackerRead<TrackerSprintDto[]>) => void = () => undefined;
+    const pending = new Promise<TrackerRead<TrackerSprintDto[]>>((resolve) => (answer = resolve));
+    const status = signal('loading');
+    const { root, button, fixture } = await render(pending, [project('team-console', 'console')], status);
+    fixture.componentInstance.compact.set(true);
+    await fixture.whenStable();
+    expect(button()).toBeNull();
+    expect(root.textContent).toContain('true');
+
+    status.set('ready');
+    await fixture.whenStable();
+    expect(root.textContent).toContain('true');
+
+    answer({ ok: true, value: [] });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await fixture.whenStable();
+    expect(button()).not.toBeNull();
+    expect(root.textContent).toContain('false');
+  });
+
+  it('waits for the projects: until they answer, any project may be on the tracker', async () => {
+    const status = signal('loading');
+    const { root, fixture } = await render({ ok: true, value: [] }, [], status);
+    expect(root.textContent).toContain('true');
+    status.set('error');
+    await fixture.whenStable();
+    expect(root.textContent).toContain('false');
+  });
+
+  it('gives its place back when the tracker refuses', async () => {
+    let answer: (read: TrackerRead<TrackerSprintDto[]>) => void = () => undefined;
+    const pending = new Promise<TrackerRead<TrackerSprintDto[]>>((resolve) => (answer = resolve));
+    const { button, fixture } = await render(pending, [project('team-console', 'console')]);
+    expect(button()).not.toBeNull();
+    answer({ ok: false, reason: 'forbidden' });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await fixture.whenStable();
+    expect(button()).toBeNull();
   });
 
   it('is hidden on a project still on GitHub', async () => {

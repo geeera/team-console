@@ -5,7 +5,12 @@ import { ChatActionCard } from './chat-action-card';
 import type { ChatFailure } from './chat-failure';
 import { ChatMessageRow } from './chat-message-row';
 import type { ChatActionTap } from './chat.store';
-import { chatActionFixture, pmMessageFixture } from './chat.fixture';
+import {
+  chatActionFixture,
+  chatDecisionCardFixture,
+  chatDecisionFixture,
+  pmMessageFixture,
+} from './chat.fixture';
 
 interface Args {
   readonly action: ChatActionDto;
@@ -146,3 +151,53 @@ export const Dismissed: Story = {
 
 /** Thirty minutes passed without an answer. */
 export const Expired: Story = { args: { state: 'expired' } };
+
+/** A plain approve: the whole task text it releases, and what follows (#1553 slice 4). */
+export const DecisionApprove: Story = { args: { action: chatDecisionFixture() } };
+
+/** An approve that answers questions: each question with the chosen option; only the button confirms it. */
+export const DecisionAnswers: Story = {
+  args: {
+    action: chatDecisionFixture({
+      confirmWith: 'tap',
+      change: { choices: [{ number: 1, letter: 'b' }] },
+      decision: chatDecisionCardFixture({
+        section: 'question',
+        isPlainApprove: false,
+        questions: [
+          { number: 1, text: 'Which storage do we use?', chosen: { letter: 'b', text: 'Self-hosted' } },
+        ],
+      }),
+    }),
+  },
+};
+
+/** The owner's yes waits ten seconds before it is sent. */
+export const DecisionHeld: Story = { args: { action: chatDecisionFixture(), held: true } };
+
+/** A reject with the owner's own reason. */
+export const DecisionReject: Story = {
+  args: {
+    action: chatDecisionFixture({
+      kind: 'decision.reject',
+      decision: chatDecisionCardFixture({
+        isPlainApprove: false,
+        reason: 'Не в этом квартале: пока не окупится',
+        itemBody: null,
+      }),
+    }),
+  },
+};
+
+/** The task was decided elsewhere first: nothing was recorded twice. */
+export const DecisionStale: Story = {
+  args: {
+    action: chatDecisionFixture({ state: 'stale', decision: null, confirmWith: null }),
+    state: 'stale',
+  },
+};
+
+/** The task moved while the card is open: it cannot say what it decides, so only «not now» is left. */
+export const DecisionMoved: Story = {
+  args: { action: chatDecisionFixture({ decision: null, confirmWith: null }) },
+};

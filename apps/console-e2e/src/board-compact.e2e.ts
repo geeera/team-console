@@ -114,7 +114,7 @@ function wrappedLabelsOf({ root, skip }: { root: string; skip: string }): string
     'tc-chip',
     '[role="tab"]',
     '.tc-stat__label',
-    '.tc-stat__text',
+    // #1649: a tile's value may wrap at words in a narrow tile (Plex is wider); it is never cut (cutTileValuesOf).
     '.tc-stat__sub',
     '.tc-lanes__cell-name',
     '.shell__switch-name',
@@ -133,8 +133,9 @@ function wrappedLabelsOf({ root, skip }: { root: string; skip: string }): string
     ) {
       continue;
     }
-    // A lane cell stacks its name over its count on purpose; its name is checked on its own.
-    if (element.matches('.tc-lanes__cell')) {
+    // A lane cell stacks its name over its count on purpose; its name is checked on its own. A tile's button is the
+    // whole tile (label over value), so its label and sub line are checked on their own too (#1649).
+    if (element.matches('.tc-lanes__cell, .tc-stat__action')) {
       continue;
     }
     const range = document.createRange();
@@ -243,7 +244,17 @@ for (const lang of LANGUAGES) {
     }
     await openBoard(page);
     expect(await page.evaluate(wrappedLabelsOf, BOARD_SCOPE), 'the board').toEqual([]);
+    expect(await page.evaluate(cutTileValuesOf), 'no tile value cut').toEqual([]);
     if (isPhone(page)) {
+      // #1649: all five lanes show whole at 390 and on the narrowest common phone (375); a lane past the edge only
+      // scrolls into view, which reads as a cut, faded name.
+      const switcher = page.locator('.tc-lanes__switch');
+      for (const width of [390, 375]) {
+        await page.setViewportSize({ width, height: 844 });
+        const overflow = await switcher.evaluate((element) => element.scrollWidth - element.clientWidth);
+        expect(overflow, `the five lanes fit at ${width} px`).toBeLessThanOrEqual(1);
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
       for (const tab of ['board.tabs.pulls', 'board.tabs.runs']) {
         const copy = copyIn(lang);
         await page

@@ -261,6 +261,25 @@ describe('PersistedStateStore', () => {
     expect(store.taskDraftOf('a', TASK_DRAFTS_MAX + 2)?.comment).toBe(`c${String(TASK_DRAFTS_MAX + 2)}`);
   });
 
+  // #1649: a device that chose a look before the console had one keeps its other state; the key leaves on the next write.
+  it('drops a stored skin on read and does not write it back', () => {
+    const stored = memoryPersistedStateStorage(
+      JSON.stringify({ ...emptyPersistedState(), activeSlug: 'a', skin: 'classic' }),
+    );
+    const { store, storage } = setup(stored);
+    expect(store.activeSlug()).toBe('a');
+    expect(store).not.toHaveProperty('skin');
+
+    store.setCollapsed(true);
+    vi.advanceTimersByTime(PERSISTED_STATE_WRITE_DELAY_MS);
+
+    expect(JSON.parse(storage.read() ?? 'null')).toEqual({
+      ...emptyPersistedState(),
+      activeSlug: 'a',
+      collapsed: true,
+    });
+  });
+
   describe('team view (#1155)', () => {
     it('is the graph until the owner switches to the steps', () => {
       expect(setup().store.teamView()).toBe('graph');

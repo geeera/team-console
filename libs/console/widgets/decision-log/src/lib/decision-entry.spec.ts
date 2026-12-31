@@ -185,7 +185,9 @@ describe('DecisionEntry', () => {
         supersededBy: [{ id: 9, decidedAt: '2026-12-09T10:00:00.000Z', ownerSaid: 'Переходим на <b>R2</b>' }],
       });
       const link = testid(render(replaced), 'decision-replaced-by');
-      expect(link?.textContent?.trim()).toMatch(/Заменено решением от .+: «Переходим на <b>R2<\/b>» →$/);
+      // The trailing arrow is the kit's icon (ADR 0017: Plex has no →), so the words end at the quote.
+      expect(link?.textContent?.trim()).toMatch(/Заменено решением от .+: «Переходим на <b>R2<\/b>»$/);
+      expect(link?.lastElementChild?.matches('tc-icon[name="arrow-right"]')).toBe(true);
       expect(link?.querySelector('b')).toBeNull();
     });
 
@@ -195,7 +197,7 @@ describe('DecisionEntry', () => {
       });
       const link = testid(render(replaced), 'decision-replaced-by');
       expect(link?.querySelector('[dir="auto"]')?.textContent).toBe('נעבור ל-R2');
-      expect(link?.textContent).toContain('«נעבור ל-R2» →');
+      expect(link?.textContent?.trim()).toMatch(/«נעבור ל-R2»$/);
     });
 
     it('shows no stray text when the translation has no slot for the words', () => {
@@ -211,7 +213,8 @@ describe('DecisionEntry', () => {
       fixture.detectChanges();
       const link = testid(fixture.nativeElement as HTMLElement, 'decision-replaced-by');
       expect(link?.textContent).not.toContain('undefined');
-      expect(link?.textContent?.trim()).toMatch(/ →$/);
+      // The trailing arrow is the kit's icon (ADR 0017), still the link's last part.
+      expect(link?.lastElementChild?.matches('tc-icon[name="arrow-right"]')).toBe(true);
     });
 
     it('cuts long words of the replacing decision with «…»', () => {

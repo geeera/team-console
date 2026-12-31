@@ -96,6 +96,8 @@ async function fire(
       return { outcome: 'account-stopped', runId: null };
     case 'access-source-hosted':
       return { outcome: 'access-source-hosted', runId: null };
+    case 'kind-not-run':
+      return { outcome: 'kind-not-run', runId: null };
   }
 }
 

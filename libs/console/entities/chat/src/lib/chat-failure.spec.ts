@@ -1,7 +1,13 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { PROBLEM_TYPE_PREFIX } from '@shared/contracts';
 import { TimeoutError } from 'rxjs';
-import { chatFailureKeyOf, chatFailureOf, closesChatCard, endsChatConfirmation } from './chat-failure';
+import {
+  canRetypeChatConfirmation,
+  chatFailureKeyOf,
+  chatFailureOf,
+  closesChatCard,
+  endsChatConfirmation,
+} from './chat-failure';
 
 function http(status: number, slug?: string, extra: Record<string, unknown> = {}, headers?: HttpHeaders) {
   return new HttpErrorResponse({
@@ -32,6 +38,24 @@ describe('chatFailureOf', () => {
     ['a write that raced the card', http(409, 'chat-action-conflict'), 'action-conflict', null],
     ['a card that is not there', http(404, 'chat-action-not-found'), 'action-not-found', null],
     ['more than the word with a card', http(422, 'chat-confirm-word'), 'confirm-word', null],
+    [
+      'a decision that takes another word',
+      http(422, 'chat-confirm-word', { confirm: 'key' }),
+      'decision-word',
+      null,
+    ],
+    [
+      'a decision the console alone takes',
+      http(409, 'decision-console-only', { reason: 'sensitive' }),
+      'decision-console-only',
+      null,
+    ],
+    [
+      'a reject without a reason',
+      http(422, 'decision-reason-invalid', { reason: 'missing' }),
+      'decision-reason',
+      null,
+    ],
     ['a file that is gone', http(404, 'attachment-not-found'), 'files-refused', null],
     ['a file already sent', http(409, 'attachment-not-linkable'), 'files-refused', null],
     ['files that are off', http(503, 'attachments-off'), 'files-off', null],
@@ -57,6 +81,27 @@ describe('chatFailureOf', () => {
       expect(chatFailureKeyOf(chatFailureOf(error))).toMatch(/^(jobs\.err|commands\.error)\./);
     }
     expect(chatFailureKeyOf(chatFailureOf(http(0)))).toBe('commands.error.offline');
+  });
+
+  it('ends a confirming send a decision refused, and closes the card only where the console decides', () => {
+    const word = chatFailureOf(http(422, 'chat-confirm-word', { confirm: 'tap' }));
+    const reason = chatFailureOf(http(422, 'decision-reason-invalid'));
+    const consoleOnly = chatFailureOf(http(409, 'decision-console-only'));
+    expect([word, reason, consoleOnly].map(endsChatConfirmation)).toEqual([true, true, true]);
+    expect([word, reason, consoleOnly].map(closesChatCard)).toEqual([false, false, true]);
+  });
+
+  it('lets the owner retype a decision’s word only where a word can confirm it', () => {
+    const refusals = ['word', 'key', 'tap'].map((confirm) =>
+      chatFailureOf(http(422, 'chat-confirm-word', { confirm })),
+    );
+    expect(refusals.map(canRetypeChatConfirmation)).toEqual([true, true, false]);
+    expect(refusals.map(chatFailureKeyOf)).toEqual([
+      'chat.actionErr.decisionWord',
+      'chat.actionErr.decisionWord',
+      'chat.actionErr.decisionTap',
+    ]);
+    expect(canRetypeChatConfirmation(chatFailureOf(http(422, 'chat-confirm-word')))).toBe(false);
   });
 
   it('words every card refusal with its own line, and closes the card for all but a raced write', () => {

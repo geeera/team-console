@@ -2,6 +2,21 @@
   display: block;
 }
 
+/* #1649: the kind moves to its own line whole when it does not fit beside the project chip («РЕЛИЗ · GO / NO-GO»). */
+[tc-card-kind] {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.question__kind {
+  white-space: nowrap;
+}
+
+/* #1649: it guards the owner's decision, and the warning tone has no hue (ADR 0017): an ink border sets it apart from
+   the card's quiet boxes. */
 .question__untrusted {
   display: flex;
   flex-wrap: wrap;
@@ -9,6 +24,7 @@
   gap: var(--space-1) var(--space-2);
   margin: 0;
   padding: var(--space-2) var(--space-3);
+  border: var(--border-w) solid var(--warning-text);
   border-radius: var(--r-md);
   background: var(--warning-soft);
   color: var(--warning-text);
@@ -27,19 +43,17 @@
   overflow-wrap: anywhere;
 }
 
-/* The clamps hide nothing from a screen reader: the whole text stays in the DOM (#276 §6). */
+/*
+ * #1649: the question is shown whole; the owner decides on it and the card has no way to open a cut one. An
+ * outcome's clamp hides nothing from a screen reader: the whole text stays in the DOM (#276 §6).
+ */
 .question__ask {
   margin: 0;
   color: var(--text);
   font-size: var(--fs-md);
   line-height: var(--lh-body);
   white-space: pre-line;
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-  line-clamp: 4;
-  overflow: hidden;
+  overflow-wrap: break-word;
 }
 
 .question__note {
@@ -81,8 +95,9 @@
   overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
+  /* Four lines of Plex hold what three of the old face did (#1649). */
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
   overflow: hidden;
 }
 

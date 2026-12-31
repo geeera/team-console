@@ -4,7 +4,7 @@ import { applicationConfig, type Meta, type StoryObj } from '@storybook/angular'
 import { StoppedBanner, type ShellStops } from './stopped-banner';
 
 // The strip above every screen while an account's work is stopped (#1559), from fixed accounts: no request leaves
-// Storybook. Language, theme and skin stay on the toolbar.
+// Storybook. Language and theme stay on the toolbar.
 
 type Story = StoryObj<StoppedBanner>;
 

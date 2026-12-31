@@ -3,7 +3,8 @@ import type { FetchLike } from './runner-client';
 
 /**
  * The two GitHub calls the runner makes with a one-repository token besides git's own (#1371): where that repository
- * is now, and the token's revoke. Both carry the token, so neither follows a redirect and no error repeats anything of a request or answer.
+ * is now, and the token's revoke. Both carry the token, so neither follows a redirect and no error repeats anything of
+ * a request or answer.
  */
 
 export const GITHUB_API_ORIGIN = 'https://api.github.com';
@@ -13,6 +14,7 @@ const REVOKE_ATTEMPTS = 3;
 export interface TokenRepository {
   readonly fullName: string;
   readonly defaultBranch: string;
+  readonly ownerId: number;
 }
 
 export interface GitHubTokenApi {
@@ -53,14 +55,19 @@ export function gitHubTokenApi(
         }
         body = await response.json();
       } catch {
-        // GitHub unreachable or its answer unreadable: the caller refuses to use the token, and the reason holds nothing more.
+        // GitHub unreachable or its answer unreadable: the caller refuses to use the token, and the reason holds
+        // nothing more.
         return null;
       }
+      const owner = isRecord(body) ? body['owner'] : undefined;
       return isRecord(body) &&
         body['id'] === id &&
         isRepoFullName(body['full_name']) &&
-        typeof body['default_branch'] === 'string'
-        ? { fullName: body['full_name'], defaultBranch: body['default_branch'] }
+        typeof body['default_branch'] === 'string' &&
+        isRecord(owner) &&
+        typeof owner['id'] === 'number' &&
+        Number.isSafeInteger(owner['id'])
+        ? { fullName: body['full_name'], defaultBranch: body['default_branch'], ownerId: owner['id'] }
         : null;
     },
     async revoke(token) {

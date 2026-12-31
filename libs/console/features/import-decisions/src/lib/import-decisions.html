@@ -186,8 +186,8 @@
               @for (link of links; track link.href) {
               <li>
                 <a [href]="link.href" target="_blank" rel="noopener noreferrer" [attr.title]="link.repo"
-                  >{{ link.key }} · {{ dayOf(link.day) }} <span aria-hidden="true">↗</span></a
-                >
+                  >{{ link.key }} · {{ dayOf(link.day) }} <tc-icon name="external" size="sm"
+                /></a>
               </li>
               }
             </ul>

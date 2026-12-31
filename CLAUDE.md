@@ -1,8 +1,8 @@
 # Team Console — guidance for coding agents
 
 A control panel for the product team (the product-team plugin): questions, PM chat, sprint board, designs — as a
-PWA on iPhone and Mac. Read first: `docs/product-brief.md`, `docs/decisions/` (0001 stack and architecture, 0012
-visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the source of truth — the #309 target architecture), `.product-team/project.yml`. Deploy and rollback: `docs/runbooks/deploy-and-rollback.md`.
+PWA on iPhone and Mac. Read first: `docs/product-brief.md`, `docs/decisions/` (0001 stack and architecture, 0017
+visual direction «Разбор» (supersedes 0002 §1 and 0012), 0006 the console as the source of truth — the #309 target architecture), `.product-team/project.yml`. Deploy and rollback: `docs/runbooks/deploy-and-rollback.md`.
 
 ## Rules
 - The team works through `.claude/product-team/` (vendored plugin) — backlog in GitHub Issues, every change a PR to
@@ -46,7 +46,7 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   entry comes as `{ path, ownerOnly: true }`) are absent for a member — absent is hidden, `budgetUsd: null` stays the
   owner's "no budget"; one helper, `ownerMoneyOf` in `apps/api/src/projects/owner-money.ts`. Enqueue refuses a switched-off role (409 `role-disabled`) and sets
   `jobs.max_minutes = min(role.max_minutes, requested)`.
-- Design tokens only («Пульт», ADR 0012); no raw colours, spacing, durations or z-index in components —
+- Design tokens only («Разбор», ADR 0017); no raw colours, spacing, durations or z-index in components —
   `tools/design-lint` (part of `nx run-many -t lint`) fails on one in any `libs/console/**` or `apps/console` css.
 - Accounts are the tenant (ADR 0008, #466): every account-level table carries `account_id`; every route registered on
   the api Worker declares a scope rule in `apps/api/src/auth/route-scope.ts` and `route-scope.spec.ts` fails on one
@@ -80,6 +80,8 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   /runner/jobs/:id/read-token` gives the runner holding a live job a token that reads the project's one repository.
   `apps/api/src/jobs/read-token.ts` is the only caller of the `job-read` mint, `JobReadTokensRepo` the only writer of
   `job_read_tokens`. Its switch `ALLOW_JOB_READ_TOKENS` and stop `job-read-token` are apart from the push's; off everywhere.
+  In the runner `jobs/repository-reader.ts` holds the token for the mirror's fetch only (`tokenFetchEnv`) and ends it before
+  anything is copied for the job; a job never gets one, and never fetches.
 - Console-driven orchestration (#1039, ADR 0010, migration 0045): a run is a chain of short `orchestrate` step jobs,
   never one long one; the run lock is `team_state.orchestrate_run_id`, cleared by a hard-cancel Stop. A step mints
   `task` children only through `POST …/jobs/:id/children`, for `TASK_ROLES` (`dev`/`dev-light`/`dev-heavy`) only —
@@ -144,6 +146,11 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   `PUT|DELETE …/items/:key/links/{parent|blocked-by}/:target` (the item-write row, `Idempotency-Key`, one `edited`
   event, each change touches only its own row so concurrent changes both survive, 422 `item-link-cycle` for a loop of the same kind, a no-op writes nothing), read for «До цели» in one batch
   by `goalLinksOf`; an epic is the `epic` flag or any item with children. No read follows links more than one step.
+- Refused kinds (#1734, migration 0086, `RunnerRefusedKindsRepo` the only writer of `runner_refused_kinds`): a runner
+  says which kinds it does not run only by a `kind-not-run` finish; the row lasts until its next `GET /runner/self` or
+  its revoke. Such a finish never reaches `recordOutcome` (no streak, no reset, no budget). `blockedOf` names the kinds no connected runner may
+  run: a new route or sweep that starts a job asks it first (409 `kind-not-run`, `dispatch-problems.ts`), the claim skips
+  a kind this runner refused, and `stepTailOf` (never `steps.map(stepOutcomeOf)`) reads a run's newest steps.
 - Scheduled start (#1037, ADR 0010 amendment, migration 0057, `SchedulesRepo` the only reader and writer of
   `schedules`): one row per project, and it only ever starts a console run. A fire goes through
   `startOrchestrationRun`, shared with the owner's Start; never a second start path. `sweepSchedules` (the Cron) claims
@@ -330,6 +337,14 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   on the phone; `ChatWakeLine`/`chatWakeViewOf`: the one line under the last message, a spinner for `running` only;
   a member reads and never writes — `ChatSectionPage` hides the composer by `projectAccountRoleOf`, the store on the
   Worker's 403). `pushTargetOf` accepts exactly `/p/<slug>/chat`. The e2e `chat.e2e.ts` replies as a real runner.
+  Decision cards (#1553 slice 4, ADR 0011 "As built (slice 4)"): `ChatActionCard` draws `ChatActionDto.decision` alone,
+  text by `textContent`, and offers a yes only where `isChatActionUnderstood` finds everything it decides on the card (a
+  new member of `ChatDecisionCardDto` needs its field and its line there); `confirmsChatAction` is the one check of a
+  confirming text, a decision's own word (`chat.action.decision.word.*`, each a `CHAT_DECISION_WORDS` word in every
+  locale, `chat-decision-words.spec.ts`), never «да». Decision states and refusals have their own copy
+  (`chat.action.decision.*`): declining a card must never read as rejecting the task. A tapped decision goes through
+  `ChatStore.answer`, never `tap`: it is held `UNDO_DURATION_MS` with «Отменить», and sent at once (`keepalive`) when the
+  page is hidden or closed or the thread is left.
   Run control (#1553 slice 3, ADR 0011 "As built (slice 3)", migration 0077): kinds `run.start|run.stop|team.pause|
   team.resume` (tier `owner`) run only in the owner's request — a whole-message command word (`chatCommandOf`), a tap,
   or `confirms` — through `startOrchestrationRun`, `stopRunGracefully` and `writeTeamState`, with the receipt row in the
@@ -538,7 +553,7 @@ then delete the generated placeholder component, keep `src/index.ts` as the only
 `angular({ tsconfig: 'tsconfig.spec.json' })` in the lib's `vite.config.mts` (see an existing lib). Generators emit
 an explicit `lint` target in `project.json`; remove it — `@nx/eslint/plugin` infers it.
 
-Shared libs that exist: `@console/shared/ui` (the kit, «Пульт» by default with Paper Desk as the classic skin — tokens in `src/tokens/tokens.css` + `breakpoints.ts`,
+Shared libs that exist: `@console/shared/ui` (the kit, one look «Разбор» in a light and a dark theme, IBM Plex Sans — tokens in `src/tokens/tokens.css` + `breakpoints.ts`,
 global `src/styles/base.css` (the one page frame, #1423 S2: `.tc-page` is as wide as the main column up to `--page-w-full`,
 `--wide`/`--read` cap it at `--page-w-wide`/`--page-w-read`; inside it text reads at `--measure`, a collection sits in a `.tc-grid`
 of `--grid-min-tile`/`--grid-min-card` tracks, a form row in `.tc-form-row`; `--log-max`/`--cards-max` are deprecated aliases),
@@ -570,8 +585,9 @@ different, present id is another person: `ReaderHandover` (`apps/console/src/app
 push subscription (`EarlierPush`; while one may remain, `PushHold` keeps push off with one line in Settings and later
 starts retry), names the new reader, deletes every other reader's keys and reloads once. A tab that learns of the change
 from another tab only reloads; each start also removes other readers' leftovers (`ReaderUpkeep`). After an expired session nothing stored is read until an answer names
-its reader. The id is a storage label: never branch on it for access, never log it. The look has its own device key
-(`SkinStore`, `tc.skin.v1`).
+its reader. The id is a storage label: never branch on it for access, never log it. Each start and a write from an
+older tab also remove the keys that name no person (`UNOWNED_KEYS`: `tc.state.v1` and the other pre-#1720 keys, and
+the retired look's `tc.skin.v1`).
 
 Spaces shell (#23): `@console/shared/persisted-state` (`PersistedStateStore` over the person's `state.v1`,
 guarded by `isPersistedStateV1`, debounced writes, immediate for the chat draft, flushed on `visibilitychange`/`pagehide`;

@@ -249,9 +249,13 @@
       [summary]="'teamConfig.role.summary' | transloco: { on: rolesOn(), total: roles.length }"
       [(open)]="open.roles"
     >
+      <p class="team__help" id="team-roles-locked" data-testid="roles-locked-lead">
+        {{ 'teamConfig.role.lockedLead' | transloco }}
+      </p>
       <div class="team__roles" role="list" [attr.aria-label]="'teamConfig.section.roles' | transloco">
         @for (role of roles; track role) {
         <tc-role-row
+          lockedNoteId="team-roles-locked"
           [teamRole]="role"
           [settings]="draft.roles[role]"
           [isOverridden]="isOverridden(role)"

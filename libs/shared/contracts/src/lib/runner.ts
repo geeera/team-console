@@ -131,6 +131,12 @@ export const isRunnerLaunchRefusal = (value: unknown): value is RunnerLaunchRefu
   (RUNNER_LAUNCH_REFUSALS as readonly unknown[]).includes(value);
 
 /**
+ * This runner release does not run the job's kind (#1734). A runner says so nowhere else, so the console remembers it
+ * from the refusal, until the runner starts again; it is also the problem slug of a start held back for it.
+ */
+export const KIND_NOT_RUN = 'kind-not-run' satisfies RunnerLaunchRefusal;
+
+/**
  * A runner refused these jobs for its own setup, before it started anything (#1612): trying again cannot
  * help and the project did nothing wrong, so they stay out of the failure streak within the same budget as a limit.
  */
@@ -140,6 +146,7 @@ export const RUNNER_SETUP_REASONS = [
   'repository-changed',
   'repository-owner-changed',
   'repository-no-access',
+  KIND_NOT_RUN,
 ] as const satisfies readonly RunnerLaunchRefusal[];
 export type RunnerSetupReason = (typeof RUNNER_SETUP_REASONS)[number];
 export const isRunnerSetupReason = (value: unknown): value is RunnerSetupReason =>

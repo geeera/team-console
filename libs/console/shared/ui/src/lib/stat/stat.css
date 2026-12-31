@@ -14,7 +14,10 @@
   container-type: inline-size;
 }
 
-/* Label, value and sub line keep one line each: the grid drops a column before anything wraps (#275). */
+/*
+ * Label, value and sub line keep one line each: the grid drops a column before anything wraps (#275). A narrow tile
+ * lets its value wrap (below).
+ */
 .tc-stat__label-text,
 .tc-stat__text,
 .tc-stat__sub {
@@ -61,6 +64,12 @@
 @container (max-width: 12rem) {
   .tc-stat__value {
     font-size: var(--fs-md);
+  }
+
+  /* #1649: Plex sets «1 PR fehlgeschlagen» wider than a phone's tile, so the value wraps at words, never with «…». */
+  .tc-stat__text {
+    white-space: normal;
+    text-wrap: balance;
   }
 }
 

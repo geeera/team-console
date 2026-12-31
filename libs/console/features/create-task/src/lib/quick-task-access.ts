@@ -27,13 +27,19 @@ export class QuickTaskAccess {
     return target !== null && this.verdicts().get(target) === 'allowed';
   }
 
-  /** Whether `canCreate` may still turn true: the projects or the probe have not answered. */
-  isChecking(slug: string | null): boolean {
-    if (!['ready', 'error'].includes(this.projects.status())) {
-      return true;
-    }
+  /**
+   * The probe has not answered yet for a project on the tracker: the entry holds its place meanwhile, so a header that
+   * measures its row on the first frame never has to make room for it later (#1699).
+   */
+  isPending(slug: string | null): boolean {
     const target = this.targetOf(slug);
-    return target !== null && (this.verdicts().get(target) ?? 'checking') === 'checking';
+    const verdict = target === null ? undefined : this.verdicts().get(target);
+    return target !== null && (verdict === undefined || verdict === 'checking');
+  }
+
+  /** Whether `canCreate` may still turn true: the projects or the probe have not answered. */
+  mayStillAllow(slug: string | null): boolean {
+    return !['ready', 'error'].includes(this.projects.status()) || this.isPending(slug);
   }
 
   /** Starts the probe for the entry's project; cheap to call again. */

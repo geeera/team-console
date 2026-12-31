@@ -202,5 +202,6 @@
   overflow: hidden;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  /* #1649: three lines of Plex hold what two of the old face did. */
+  -webkit-line-clamp: 3;
 }

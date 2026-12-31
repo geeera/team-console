@@ -258,7 +258,22 @@ job's project, and the runner builds the `https://github.com/<owner>/<name>.git`
 - `repository-pins-unreadable`: `repositories.json` is damaged or readable by others. Check what happened first. Removing
   the file makes the next repository of every project a first one again.
 - `repository-no-access`: git was refused the repository, because it is private, renamed or gone. A private repository
-  needs git access for the runner's own user; the address alone does not give it.
+  needs git access for the runner's own user, or a read token from the console (below); the address alone gives neither.
+
+**Read tokens from the console (#1695).** Where the console gives them (off in every environment today; the switch is in
+deploy-and-rollback, "Job read tokens"), the runner fetches a repository the console names with a token that reads that one
+repository for up to an hour. Nothing is set on the computer. The runner's git alone gets the token, and it is revoked
+before anything is copied for the job.
+
+- Only the `user` backend asks for one. An address in `config.json` → `repositories` keeps the computer's own access.
+- The job's events say which access was used: `repositoryAccess: console`, or `repositoryAccess: computer` with the
+  console's reason. They say nothing while the switch is off.
+- Without a token the runner uses the computer's own git access, as before. With one it uses nothing else: a fetch that
+  GitHub refuses then ends the job with `repository-no-access`.
+- `repository-no-access` that names the console's GitHub app: give the app access to the repository on GitHub.
+- `repository-changed` for a repository that GitHub renamed: jobs start again once the console has the new name.
+- Not covered: private submodules, Git LFS objects, and npm or git dependencies kept in other private places. A job
+  itself never fetches: a branch that moves while it runs is seen by the next job.
 
 ## Linux: one command (#634 PR 7)
 
@@ -638,7 +653,11 @@ prompt caching) and the managed settings still apply.
 **Which kinds a runner starts (#1567).** Only a kind switched on with its command list starts; today that is `chat`.
 `orchestrate`, `review`, `task` and `design-revision` are refused, a list written for them or not, with `kind-not-run`
 ("not enabled in this runner release") until a release switches them on; `slot-pm`, `slot-dev`, `slot-qa`, `burn`,
-`kickoff`, `audit`, `import` and `digest` are refused as not supported. The refusal comes before a mirror, clone or sandbox is made. A kind's list may also name its
+`kickoff`, `audit`, `import` and `digest` are refused as not supported. The refusal comes before a mirror, clone or
+sandbox is made. It is not a failed run: it counts neither towards the pause after three failures nor against it, and
+the console keeps it for that runner until the runner starts again (#1734). While no connected runner may run a kind,
+Start, Run now and the schedule do not start it and say why; after an update a waiting run goes on by itself. A kind's
+list may also name its
 tools, the clone-relative paths its write tools may change (`Edit(./…)`) and the paths closed to them whatever else is
 open; all are compiled into the runner. `env.passthrough` variables reach `chat` jobs only.
 

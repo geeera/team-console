@@ -4,6 +4,7 @@ import { contextDay } from './support/dates';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { tokenPx } from './support/geometry';
 import { ru } from './support/i18n';
+import { switchLanguage } from './support/language';
 import { apiClient, seed, seedFakeRunLog } from './support/stack';
 import { rewriteJson } from './support/route-body';
 import { controlPxFor, EPSILON_PX, meetsMinTap } from './support/tap-target';
@@ -108,6 +109,43 @@ test.describe('with two active projects', () => {
     await expect(page.getByTestId('stats').or(page.getByTestId('no-sprint'))).toBeVisible();
   });
 
+  // #1649: a card's two-part footer (setup, goal) never cuts either half; short of room they stack, as on the phone.
+  // The actions under it keep 8 px from it.
+  for (const lang of ['ru', 'de'] as const) {
+    test(`the setup and goal halves of a card's footer are whole, with room above «Действия» (${lang})`, async ({
+      page,
+    }) => {
+      if (lang !== 'ru') {
+        await page.goto('/settings');
+        await switchLanguage(page, lang);
+      }
+      await page.goto('/overview');
+      await expect(page.getByTestId('overview-row')).toHaveCount(2);
+      const split = page.locator('.ov-goal--split');
+      await expect(split.first()).toBeVisible();
+      const cut = await split
+        .locator('.ov-goal__text')
+        .evaluateAll((texts) =>
+          texts
+            .filter((text) => text.scrollWidth > text.clientWidth + 1)
+            .map((text) => `«${text.textContent?.trim()}» ${text.clientWidth} of ${text.scrollWidth} px`),
+        );
+      expect(cut, 'footer halves cut').toEqual([]);
+      // «Действия» on a row of its own keeps a step of room under the row above it (it touched the goal row).
+      const cramped = await page.getByTestId('commands-for').evaluateAll((buttons) =>
+        buttons.flatMap((button) => {
+          const above = button.closest('[tc-tile-actions]')?.previousElementSibling;
+          if (above === null || above === undefined || above.matches('.ov')) {
+            return [];
+          }
+          const gap = button.getBoundingClientRect().top - above.getBoundingClientRect().bottom;
+          return gap < 8 - 0.5 ? [`${Math.round(gap)} px under .${above.classList[0] ?? ''}`] : [];
+        }),
+      );
+      expect(cramped, '«Действия» too close to the row above').toEqual([]);
+    });
+  }
+
   test('#1423 O2: projects only, one card grid; «Доступны на GitHub: N» opens the Add project sheet', async ({
     page,
   }) => {
@@ -179,7 +217,7 @@ test.describe('with two active projects', () => {
     const countdown = tileOf(page, 'team-console').getByTestId('countdown');
     await expect(countdown).toHaveText(ru('overview.countdown.few', { n: 3 }));
     await expect(countdown).not.toHaveClass(/ov__countdown--today/);
-    await expect(countdown).toHaveCSS('font-family', /Source Serif 4/);
+    await expect(countdown).toHaveCSS('font-family', /^"?IBM Plex Sans/);
     const fill = tileOf(page, 'team-console').locator('.tc-meter__fill');
     await expect(fill).toHaveClass(/tc-meter__fill--appear/);
     await expect(fill, 'the fill grows over a real duration').not.toHaveCSS('animation-duration', '0s');
@@ -252,7 +290,7 @@ test.describe('with two active projects', () => {
     }
     expect(reached, 'Tab reaches the team-console tile').toBe(true);
     await expect(target).toBeFocused();
-    // The focus ring is drawn (the skin's focus token), not left to the browser default or hidden.
+    // The focus ring is drawn (the kit's focus token), not left to the browser default or hidden.
     await expect(target).not.toHaveCSS('outline-style', 'none');
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/p\/team-console\/board$/);

@@ -1,6 +1,9 @@
 # ADR 0012: Visual direction — «Пульт»
 
-Status: accepted (owner, 2026-12-03, on #1160: «Да, вся консоль», questions 1–5 as recommended). Supersedes
+Status: superseded by [ADR 0017](0017-visual-direction-razbor.md) («Разбор», one look; owner, 2026-12-25, #1618,
+#1649). Kept for the history of `.tc-night`, `--night-*` and the role hues, which stay until their last screen moves.
+
+Was: accepted (owner, 2026-12-03, on #1160: «Да, вся консоль», questions 1–5 as recommended). Supersedes
 [ADR 0002](0002-visual-direction.md) decision 1 (Paper Desk). ADR 0002 decision 2 (a bilingual interface, ru and en)
 stands. Design: the exploration on #1160 (draft PR #1176) and the approved «Пульт» look of the team graph (#781).
 

@@ -10,8 +10,8 @@ export type SealInk = 'success' | 'warning' | 'danger' | 'neutral';
  * - `wax` (default, ADR 0002): a small round `--accent-soft` seal with an icon, the way a private letter is closed.
  *   The `label` is its name for assistive tech and its hover hint (the native `title`, since a row's clipping surface
  *   would cut a kit tooltip off).
- * - `ink` (#1181, «Пульт»): the word itself stamped in a double frame, uppercase and tilted («Одобрено», «Принято»).
- *   On a dark surface it glows in its colour; under reduced motion it appears without the press. `ink` picks that colour
+ * - `ink` (#1181): the word itself stamped in a double frame, uppercase and tilted («Одобрено», «Принято»).
+ *   Under reduced motion it appears without the press. `ink` picks that colour
  *   from the state tokens (success by default), so a refusal can be stamped as plainly as an approval.
  *
  * Colour never carries the meaning alone: the label is always there, visible or for assistive tech.

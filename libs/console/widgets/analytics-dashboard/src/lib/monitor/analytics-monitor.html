@@ -36,7 +36,8 @@
       <dd class="mon__delta">
         @if (view.delta; as delta) {
         <span class="mon__chip" [class]="'mon__chip--' + delta.tone">
-          <span aria-hidden="true">{{ delta.text }}</span><span class="tc-sr-only">{{ delta.sr }}</span>
+          <tc-icon [name]="delta.arrow" size="sm" /><span aria-hidden="true">{{ delta.text }}</span
+          ><span class="tc-sr-only">{{ delta.sr }}</span>
         </span>
         } @else if (view.tile.isLocked) {
         <span class="mon__chip">{{ format().translate('analytics.delivery.unavailableTitle') }}</span>

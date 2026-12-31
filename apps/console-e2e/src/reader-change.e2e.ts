@@ -3,7 +3,6 @@ import { expect, expectAccessible, requireLocalStack, test } from './support/fix
 import { ru } from './support/i18n';
 import { deviceOf, emulatePush, pushRecord, storedPushDevices } from './support/push';
 import { seedSessionOwners, signIn, type SessionOwner } from './support/session-owners';
-import { SKIN_KEY } from './support/skin';
 import { addProject, apiClient, type Stack } from './support/stack';
 
 /**
@@ -41,13 +40,12 @@ const personState = (page: Page) =>
       .join('\n'),
   );
 
-/** Ann with push on, on Paper Desk, an unsent message typed. */
+/** Ann with push on, an unsent message typed. */
 async function annTypes(stack: Stack, context: BrowserContext, page: Page, isStuck: boolean): Promise<void> {
   const device = await deviceOf(stack, ann);
   await emulatePush(context, device, { permission: 'granted', isSubscribed: true, isStuck });
   await signIn(context, ann);
   await page.goto(`/p/${SLUG}/chat`);
-  await page.evaluate((key) => localStorage.setItem(key, 'classic'), SKIN_KEY);
   await field(page).fill(DRAFT);
   await expect.poll(() => personState(page)).toContain(DRAFT);
 }
@@ -63,29 +61,41 @@ function countLoads(page: Page): () => number {
   return () => loads;
 }
 
-test('the next person starts clean: no draft, no push, the look kept, one extra load', async ({
-  page,
-  context,
-  stack,
-}) => {
-  await annTypes(stack, context, page, false);
-  await page.reload();
-  await expect(field(page), 'the same person finds the draft').toHaveValue(DRAFT);
+for (const oldLook of [null, 'classic'] as const) {
+  test(`the next person starts clean: no draft, no push, the device's language kept, one extra load${oldLook === null ? '' : ', an old look stored'}`, async ({
+    page,
+    context,
+    stack,
+  }) => {
+    await annTypes(stack, context, page, false);
+    // #1649: the language is the device's choice in its own key, written at once, as the retired look was; a look a
+    // device stored before (`tc.skin.v1`) changes nothing of the change and does not outlive it.
+    await page.evaluate((look) => {
+      localStorage.setItem('tc.lang.v1', 'en');
+      if (look !== null) {
+        localStorage.setItem('tc.skin.v1', look);
+      }
+    }, oldLook);
+    await page.reload();
+    await expect(field(page), 'the same person finds the draft').toHaveValue(DRAFT);
 
-  const loads = countLoads(page);
-  await signIn(context, ben);
-  await page.goto(`/p/${SLUG}/chat`);
-  await expect.poll(loads).toBe(2);
-  await expect(field(page)).toHaveValue('');
-  expect(await personState(page)).not.toContain(DRAFT);
-  expect((await pushRecord(page)).isSubscribed).toBe(false);
-  expect(await storedPushDevices(stack, ann)).toBe(0);
-  await expect(page.locator('html')).not.toHaveAttribute('data-skin', /.*/);
+    const loads = countLoads(page);
+    await signIn(context, ben);
+    await page.goto(`/p/${SLUG}/chat`);
+    await expect.poll(loads).toBe(2);
+    await expect(field(page)).toHaveValue('');
+    expect(await personState(page)).not.toContain(DRAFT);
+    expect((await pushRecord(page)).isSubscribed).toBe(false);
+    expect(await storedPushDevices(stack, ann)).toBe(0);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('html')).not.toHaveAttribute('data-skin', /.*/);
+    expect(await page.evaluate(() => localStorage.getItem('tc.skin.v1'))).toBeNull();
 
-  await page.goto('/settings');
-  await expect(page.getByTestId('push-enable')).toBeVisible();
-  expect(loads(), 'no load beyond the one for the change').toBe(3);
-});
+    await page.goto('/settings');
+    await expect(page.getByTestId('push-enable')).toBeVisible();
+    expect(loads(), 'no load beyond the one for the change').toBe(3);
+  });
+}
 
 test('an expired session gives everything back to the same person', async ({ page, context, stack }) => {
   await annTypes(stack, context, page, false);
