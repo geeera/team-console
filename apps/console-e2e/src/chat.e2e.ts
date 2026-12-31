@@ -517,13 +517,12 @@ async function trackerChat(
   return { api, runner };
 }
 
-/** The owner says `ownerBody`; the runner's chat job proposes `action` citing it, with `reply` carrying the card. */
+/** The owner says `ownerBody`; the runner's chat job proposes `action` citing it, with its `reply` carrying the card. */
 async function propose(
   api: APIRequestContext,
   runner: E2eRunner,
   ownerBody: string,
   action: Record<string, unknown>,
-  reply = 'Сделать так? Ответьте на карточке.',
 ): Promise<Proposal> {
   const sent = await api.post(CHAT, { data: { body: ownerBody, clientKey: `owner-${crypto.randomUUID()}` } });
   expect(sent.status(), await sent.text()).toBe(201);
@@ -535,7 +534,7 @@ async function propose(
       ...action,
       authorisedBy: message.id,
       clientKey: `${claim.job.id}:a1`,
-      reply,
+      reply: action['reply'] ?? 'Сделать так? Ответьте на карточке.',
     },
     headers: { Authorization: `Bearer ${claim.jobToken}`, 'X-Runner-Jwt': runnerJwt(runner) },
   });
@@ -780,13 +779,10 @@ test.describe('a waiting card below a tall reply (#1618)', () => {
     try {
       const paragraph =
         'Экспорт нужен для отчёта инвестору; ниже — что войдёт в файл и что останется на доске.';
-      await propose(
-        api,
-        runner,
-        'Нужен экспорт доски?',
-        createTask('Экспорт доски в CSV'),
-        Array.from({ length: 8 }, () => paragraph).join('\n\n'),
-      );
+      await propose(api, runner, 'Нужен экспорт доски?', {
+        ...createTask('Экспорт доски в CSV'),
+        reply: Array.from({ length: 8 }, () => paragraph).join('\n\n'),
+      });
       await page.goto(`/p/${SLUG}/chat`);
       const card = cards(page);
       const yes = card.getByRole('button', { name: ru('chat.action.yes.create') });
