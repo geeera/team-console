@@ -33,7 +33,7 @@ export function firstCardBelowOf(waiting: readonly string[], below: ReadonlySet<
   return waiting.find((id) => below.has(id)) ?? null;
 }
 
-/** What a screen keeps of the one before it when a tall card is read screen by screen: about two lines. */
+/** What a screen keeps of the one before it when a tall card is read screen by screen: about two lines, at most half. */
 const SCREEN_OVERLAP_PX = 48;
 
 /** Lengths in the scroller's content coordinates, as `scrollTop` counts them. */
@@ -48,8 +48,6 @@ export interface CardPlacement {
   readonly coveredTop: number;
   /** What the sticky composer (and the tab bar under it) covers at the bottom now, with the cue in its band. */
   readonly coveredBottom: number;
-  /** The same once the buttons show: less, as the cue has gone, unless it now leads to another card. */
-  readonly coveredAtButtons: number;
   /** A breath between the buttons and the composer. */
   readonly breath: number;
 }
@@ -67,10 +65,12 @@ export interface CardJump {
  */
 export function cardJumpOf(placement: CardPlacement): CardJump {
   const { cardTop, scrollTop, coveredTop } = placement;
-  const freeAtButtons = placement.viewportHeight - placement.coveredAtButtons;
-  const atButtons = Math.max(0, placement.buttonsBottom + placement.breath - freeAtButtons);
-  const seenUntil = scrollTop + placement.viewportHeight - placement.coveredBottom;
-  const next = Math.max(0, (cardTop < seenUntil ? seenUntil - SCREEN_OVERLAP_PX : cardTop) - coveredTop);
+  const freeBottom = placement.viewportHeight - placement.coveredBottom;
+  // Above the cue, not where it stood: a hand that taps on in the same spot must not meet an answer there.
+  const atButtons = Math.max(0, placement.buttonsBottom + placement.breath - freeBottom);
+  const seenUntil = scrollTop + freeBottom;
+  const overlap = Math.min(SCREEN_OVERLAP_PX, Math.max(0, freeBottom - coveredTop) / 2);
+  const next = Math.max(0, (cardTop < seenUntil ? seenUntil - overlap : cardTop) - coveredTop);
   const showsButtons = next <= scrollTop || atButtons <= next;
   return { top: showsButtons ? atButtons : next, showsButtons };
 }

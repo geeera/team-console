@@ -557,6 +557,38 @@ const createTask = (title: string, body = 'Владелец выгружает �
  * The button is on screen and nothing lies over its centre: the sticky composer, grown by the chip, must not cover the
  * newest card's answer. Checked as the reader left it, with no scroll of the test's own.
  */
+type Box = NonNullable<Awaited<ReturnType<ReturnType<Page['locator']>['boundingBox']>>>;
+
+/** Taps «Нужен ваш ответ» until it goes, and says where it stood for the last tap. */
+async function followCue(page: Page): Promise<Box> {
+  const cue = page.getByTestId('chat-answer-cue');
+  let spot: Box | null = null;
+  for (let taps = 0; (await cue.count()) > 0; taps += 1) {
+    expect(taps, 'the cue ends at the buttons').toBeLessThan(10);
+    spot = await cue.boundingBox();
+    await cue.click();
+    // The watch reports a frame after the scroll.
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+  }
+  if (spot === null) {
+    throw new Error('the cue was not there to follow');
+  }
+  return spot;
+}
+
+async function expectClearOf(spot: Box, buttons: readonly ReturnType<Page['locator']>[]): Promise<void> {
+  for (const button of buttons) {
+    const box = await button.boundingBox();
+    const isClear = box !== null && (box.y + box.height <= spot.y || box.y >= spot.y + spot.height);
+    expect(
+      isClear,
+      `the button at ${JSON.stringify(box)} is clear of the cue at ${JSON.stringify(spot)}`,
+    ).toBe(true);
+  }
+}
+
 async function expectUncovered(button: ReturnType<Page['locator']>): Promise<void> {
   await expect(button).toBeInViewport();
   // Names what covers the button, so a failure on CI says where to look (#1649: seen there, not reproduced locally).
@@ -810,8 +842,10 @@ test.describe('a waiting card below a tall reply (#1618)', () => {
       await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
       await expect(cue).toBeVisible();
 
-      await cue.click();
+      const lastSpot = await followCue(page);
       await expect(cue).toHaveCount(0);
+      // A hand that keeps tapping the same spot must not meet an answer there (the tap guard lasts under a second).
+      await expectClearOf(lastSpot, [yes, card.getByTestId('chat-action-no')]);
       // Focus is on the card as a whole, never on «Да»; the answer shows above the composer as the reader left it.
       await expect(card).toBeFocused();
       await expect(yes).not.toBeFocused();
@@ -878,6 +912,10 @@ test.describe('a waiting card below a tall reply (#1618)', () => {
       expect(jumps, 'the card did not fit one screen').toBeGreaterThan(1);
       await expectUncovered(yes);
       await expect(yes).not.toBeFocused();
+
+      await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+      await expect(cue).toBeVisible();
+      await expectClearOf(await followCue(page), [yes, card.getByTestId('chat-action-no')]);
 
       // Chromium blurs a focused element it removes; the reader still must not fall back to the page's start.
       await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));

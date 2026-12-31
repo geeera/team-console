@@ -165,7 +165,6 @@ export class ChatThread {
   /** Counts the thread's own scrolls; the cards re-arm their tap guard on each. */
   protected readonly scrollEpoch = signal(0);
   private readonly composerBox = viewChild<ElementRef<HTMLElement>>('composerBox');
-  private readonly cueBox = viewChild<ElementRef<HTMLElement>>('cueBox');
   /** What stands between the rows and the end: the turn's line and a notice. */
   private readonly tail = viewChild<ElementRef<HTMLElement>>('tail');
   /** The last known height of the composer and the tail, for `followGrowth`. */
@@ -686,11 +685,6 @@ export class ChatThread {
     return end === undefined ? 0 : pixelsOf(getComputedStyle(end).scrollMarginBottom);
   }
 
-  /** `coveredBottom()` as it is without the button in the band: whether a card shows must not hang on the cue itself. */
-  private coveredWithoutCue(): number {
-    return this.coveredBottom() - (this.cueBox()?.nativeElement.offsetHeight ?? 0);
-  }
-
   /**
    * Whether the reader is at the end: the end marker shows above what covers the scroller's bottom, give or take
    * `AT_END_TOLERANCE_PX` of rounding. `uncovered` leaves that much of the cover out (the composer's own growth). A
@@ -739,8 +733,6 @@ export class ChatThread {
     const scrollerTop = isPageScroller(scroller) ? 0 : scroller.getBoundingClientRect().top;
     const offset = scroller.scrollTop - scrollerTop;
     const margins = getComputedStyle(card);
-    const othersBelow = new Set([...this.cardsBelow()].filter((other) => other !== id));
-    const cueStays = firstCardBelowOf(this.waitingCardIds(), othersBelow) !== null;
     const { top, showsButtons } = cardJumpOf({
       cardTop: card.getBoundingClientRect().top + offset,
       buttonsBottom: lowest.getBoundingClientRect().bottom + offset,
@@ -748,12 +740,11 @@ export class ChatThread {
       viewportHeight: scroller.clientHeight,
       coveredTop: pixelsOf(margins.scrollMarginTop),
       coveredBottom: this.coveredBottom(),
-      coveredAtButtons: cueStays ? this.coveredBottom() : this.coveredWithoutCue(),
       breath: pixelsOf(margins.scrollMarginBottom),
     });
     if (showsButtons) {
       // Gone at once, not a frame later when the watch reports: another card below may take the button over.
-      this.cardsBelow.set(othersBelow);
+      this.cardsBelow.update((below) => new Set([...below].filter((other) => other !== id)));
     }
     this.scrollEpoch.update((epoch) => epoch + 1);
     if (typeof scroller.scrollTo === 'function') {
@@ -951,7 +942,7 @@ export class ChatThread {
       return;
     }
     const scroller = scrollParentOf(first);
-    const covered = Math.max(0, Math.round(this.coveredWithoutCue()));
+    const covered = Math.max(0, Math.round(this.coveredBottom()));
     const below = new Map<Element, boolean>();
     const watch = new IntersectionObserver(
       (entries) => {

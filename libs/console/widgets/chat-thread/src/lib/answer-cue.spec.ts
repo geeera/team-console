@@ -29,7 +29,6 @@ describe('answer cue', () => {
       viewportHeight: 780,
       coveredTop: 60,
       coveredBottom: 180,
-      coveredAtButtons: 180,
       breath: 12,
     };
 
@@ -62,20 +61,6 @@ describe('answer cue', () => {
       });
     });
 
-    it('counts the room the cue frees when it goes: a card that fits then needs one jump', () => {
-      const card = { cardTop: 1700, buttonsBottom: 1700 + 560 };
-      expect(cardJumpOf({ ...view, ...card }).showsButtons).toBe(false);
-      expect(cardJumpOf({ ...view, ...card, coveredAtButtons: 128 })).toEqual({
-        top: 2260 + 12 - 652,
-        showsButtons: true,
-      });
-    });
-
-    it('does not count text behind the cue as seen', () => {
-      const placement = { ...view, coveredAtButtons: 128, cardTop: 1000, buttonsBottom: 5000 };
-      expect(cardJumpOf(placement).top).toBe(1000 + 600 - 48 - 60);
-    });
-
     it('goes straight to the buttons when what lies between was on screen already', () => {
       expect(cardJumpOf({ ...view, cardTop: 1200, buttonsBottom: 2000 })).toEqual({
         top: 2000 + 12 - 600,
@@ -83,12 +68,15 @@ describe('answer cue', () => {
       });
     });
 
-    it('still moves on where almost nothing is free, as over an open keyboard', () => {
-      const cramped = { ...view, coveredBottom: 700, coveredAtButtons: 700 };
-      expect(cardJumpOf({ ...cramped, cardTop: 900, buttonsBottom: 2000 })).toEqual({
-        top: 2000 + 12 - 80,
-        showsButtons: true,
-      });
+    it('skips nothing where little is free either: each step keeps at most half of what shows', () => {
+      const cramped = { ...view, coveredBottom: 680, cardTop: 900, buttonsBottom: 2000 };
+      // 40 px free, from 1060 to 1100 in the thread: the next step starts at 1080.
+      expect(cardJumpOf(cramped)).toEqual({ top: 1080 - 60, showsButtons: false });
+    });
+
+    it('goes to the buttons where nothing at all is free to read in', () => {
+      const covered = { ...view, coveredBottom: 720, cardTop: 900, buttonsBottom: 2000 };
+      expect(cardJumpOf(covered)).toEqual({ top: 2000 + 12 - 60, showsButtons: true });
     });
   });
 });
