@@ -6,12 +6,13 @@ import {
   type JobDto,
 } from '@shared/contracts';
 import { commandLines, designRevisionMarkerOf } from '@shared/owner-grammar';
-import { JobsRepo } from '@worker/db';
+import { JobsRepo, RunnerRefusedKindsRepo } from '@worker/db';
 import type { FakeGitHubOAuth } from '@worker/github/testing';
 import { ApiGitHub } from '../github';
 import { fetchApi } from '../testing/access-kit';
 import { seedRunningDesignerJob } from '../testing/design-revision-kit';
 import { json, localEnv, seedProject, stubGitHub, type GitHubCall } from '../testing/github-kit';
+import { runnerOf } from '../testing/orchestration-kit';
 import { OWNER, fakeGitHub, resetOwnerConnections, seedConnection } from '../testing/owner-kit';
 import { seedAccountProject, seedSessionUser, sendAsSession } from '../testing/session-kit';
 import { jobActor, send, sendAsService, slugOf } from '../testing/tracker-kit';
@@ -272,6 +273,17 @@ describe('POST …/designs/:issue/revisions', () => {
     expect(saved.status).toBe(200);
     const revision = await created(h);
     expect(revision.state).toBe('open');
+    const row = await env.DB.prepare('SELECT COUNT(*) AS n FROM jobs WHERE project_slug = ?1')
+      .bind(h.slug)
+      .first<{ n: number }>();
+    expect(row?.n).toBe(0);
+  });
+
+  it('keeps the revision while the connected runner runs no such job (#1734), and queues nothing', async () => {
+    const h = await harness();
+    const runner = await runnerOf(h.slug);
+    await new RunnerRefusedKindsRepo(env.DB).record(runner.id, 'design-revision', new Date().toISOString());
+    expect((await created(h)).state).toBe('open');
     const row = await env.DB.prepare('SELECT COUNT(*) AS n FROM jobs WHERE project_slug = ?1')
       .bind(h.slug)
       .first<{ n: number }>();

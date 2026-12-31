@@ -244,4 +244,12 @@ describe('ScheduleEditor', () => {
     expect(byTestId('schedule-stopped')?.textContent).toContain('запуски по расписанию пропускаются');
     expect(byTestId('schedule-enabled')).not.toBeNull();
   });
+
+  it('says that runs are skipped while the connected runner runs no team steps (#1734)', async () => {
+    const { byTestId } = await render((api) => {
+      api.read = { ok: true, value: scheduleFixture({ startRefused: true }) };
+    });
+    expect(byTestId('schedule-start-refused')?.textContent).toContain('пока не умеет вести команду');
+    expect(byTestId('schedule-enabled')).not.toBeNull();
+  });
 });

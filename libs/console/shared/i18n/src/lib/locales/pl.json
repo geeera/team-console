@@ -3688,7 +3688,8 @@
       "timeout": "Konsola nie odpowiedziała na czas. Odśwież listę: job mógł trafić do kolejki.",
       "sessionExpired": "Sesja wygasła. Zaloguj się ponownie.",
       "error": "Coś poszło nie tak. Spróbuj ponownie.",
-      "kindNotAllowed": "Job tego rodzaju nie może być stąd uruchomiony, dopóki projekt prowadzi zadania w GitHub Issues. Nic nie uruchomiono."
+      "kindNotAllowed": "Job tego rodzaju nie może być stąd uruchomiony, dopóki projekt prowadzi zadania w GitHub Issues. Nic nie uruchomiono.",
+      "kindNotRun": "Zainstalowany runner nie wykonuje jeszcze jobów tego rodzaju. Należy go zaktualizować, gdy ukaże się wersja, która to potrafi, albo podłączyć inny runner."
     },
     "availability": {
       "runners": "Runnery",
@@ -3777,10 +3778,12 @@
       "stepLost": "Krok {{step}} został dwukrotnie utracony — sprawdź runner i kontynuuj",
       "stepCancelled": "Krok {{step}} został anulowany — kontynuować?",
       "itemNotWorkable": "Krok {{step}}: zadania nie można podjąć — sprawdź je i kontynuuj",
-      "continue": "Kontynuuj"
+      "continue": "Kontynuuj",
+      "kindNotRun": "Krok {{step}} się nie rozpoczął: zainstalowany runner nie potrafi jeszcze prowadzić zespołu. Po jego aktualizacji lub podłączeniu innego przebieg będzie kontynuowany sam"
     },
     "reason": {
-      "noRunner": "Nie można jeszcze uruchomić zespołu: żaden runner nie obsługuje tego projektu."
+      "noRunner": "Nie można jeszcze uruchomić zespołu: żaden runner nie obsługuje tego projektu.",
+      "kindNotRun": "Zainstalowany runner nie potrafi jeszcze prowadzić zespołu. Należy go zaktualizować, gdy ukaże się wersja, która to potrafi, albo podłączyć inny runner. Czatu to nie dotyczy."
     },
     "outcome": {
       "started": "Zespół uruchomiony: pierwszy krok jest w kolejce.",
@@ -4947,7 +4950,8 @@
       "late": "czas startu minął ponad 30 minut wcześniej",
       "access-source-hosted": "subskrypcji nie można używać na tym runnerze",
       "account-stopped": "cała praca była zatrzymana",
-      "error": "start się nie powiódł"
+      "error": "start się nie powiódł",
+      "kind-not-run": "zainstalowany runner nie potrafi jeszcze prowadzić zespołu"
     },
     "day": {
       "mon": "pon",
@@ -4976,7 +4980,8 @@
       "sat": "sobota",
       "sun": "niedziela"
     },
-    "stopped": "Dopóki praca jest zatrzymana, zaplanowane uruchomienia są pomijane."
+    "stopped": "Dopóki praca jest zatrzymana, zaplanowane uruchomienia są pomijane.",
+    "startRefused": "Zainstalowany runner nie potrafi jeszcze prowadzić zespołu, więc zaplanowane uruchomienia są pomijane. Należy go zaktualizować, gdy ukaże się wersja, która to potrafi, albo podłączyć inny runner."
   },
   "teamGraph": {
     "title": "Zespół",

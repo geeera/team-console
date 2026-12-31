@@ -24,6 +24,7 @@ import {
   claimPlacementAdmitsSql,
   hostedEnrolmentRefusedSql,
   runnerAccountHasOneOwnerSql,
+  runnerEligibleSql,
   runnerFitsAccessSourceSql,
   runnerScopeCoversSql,
   runnerServesSql,
@@ -916,12 +917,8 @@ export class RunnersRepo {
            COALESCE(json_extract(r.capabilities, '$.maxConcurrency'), 1) AS max_concurrency,
            (SELECT COUNT(*) FROM jobs held WHERE held.runner_id = r.id AND held.state IN ('claimed', 'running')) AS live
          FROM projects p JOIN accounts a ON a.id = p.account_id
-         JOIN runners r ON r.account_id = p.account_id AND r.revoked_at IS NULL
-           AND r.isolation <> 'actions-ephemeral'
+         JOIN runners r ON ${runnerEligibleSql('r', '?2', '?4')}
            AND (?5 = 0 OR json_extract(r.capabilities, '$.local') = 1)
-           AND ${runnerServesSql('r', 'p.slug')}
-           AND ${runnerFitsAccessSourceSql('r', 'p')}
-           AND ${claimPlacementAdmitsSql('COALESCE(p.runner_policy, a.default_runner_policy)', 'r.id', '?2', '?4')}
          WHERE p.slug = ?1 AND a.suspended_at IS NULL AND p.archived_at IS NULL
            AND r.last_seen_at IS NOT NULL AND (julianday(?2) - julianday(r.last_seen_at)) * 86400.0 <= ?3
            AND (r.paused_until IS NULL OR julianday(r.paused_until) <= julianday(?2))
@@ -961,12 +958,8 @@ export class RunnersRepo {
                END) AS level
          FROM projects p JOIN accounts a ON a.id = p.account_id
          LEFT JOIN team_state t ON t.project_slug = p.slug
-         LEFT JOIN runners r ON r.account_id = p.account_id AND r.revoked_at IS NULL
-           AND r.isolation <> 'actions-ephemeral'
+         LEFT JOIN runners r ON ${runnerEligibleSql('r', '?2', '?4')}
            AND (?5 = 0 OR json_extract(r.capabilities, '$.local') = 1)
-           AND ${runnerServesSql('r', 'p.slug')}
-           AND ${runnerFitsAccessSourceSql('r', 'p')}
-           AND ${claimPlacementAdmitsSql('COALESCE(p.runner_policy, a.default_runner_policy)', 'r.id', '?2', '?4')}
          WHERE p.slug = ?1
          GROUP BY p.slug`,
       )

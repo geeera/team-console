@@ -7,7 +7,7 @@ import {
   type ScheduleDto,
 } from '@shared/contracts';
 import { problem, type ProblemExtensionValue, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
-import { SchedulesRepo, TeamConfigRepo, type ScheduleRecord } from '@worker/db';
+import { RunnerRefusedKindsRepo, SchedulesRepo, TeamConfigRepo, type ScheduleRecord } from '@worker/db';
 import { auditActorOf } from '../auth/scope';
 import { trackerAccess, trackerProjectOfContext } from '../auth/tracker-access.middleware';
 import type { ApiEnv } from '../env';
@@ -26,6 +26,7 @@ export function scheduleDtoOf(
   accessSource: AccessSource,
   canManage: boolean,
   now: Date,
+  isStartRefused: boolean,
 ): ScheduleDto {
   const enabled = record?.enabled ?? false;
   const entries = record?.entries ?? [];
@@ -43,6 +44,7 @@ export function scheduleDtoOf(
         ? { slotAt: record.lastSlotAt, firedAt: record.lastFiredAt, outcome: record.lastOutcome }
         : null,
     canManage,
+    ...(isStartRefused ? { startRefused: true } : {}),
   };
 }
 
@@ -65,14 +67,16 @@ export function createScheduleRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
 
 async function scheduleResponse(c: Context): Promise<Response> {
   const row = trackerProjectOfContext(c);
-  const [record, accessSource] = await Promise.all([
+  const now = new Date();
+  const [record, accessSource, isStartRefused] = await Promise.all([
     new SchedulesRepo(c.env.DB).find(row.slug),
     new TeamConfigRepo(c.env.DB).accessSourceOf(row.slug),
+    new RunnerRefusedKindsRepo(c.env.DB).isBlocked(row.slug, 'orchestrate', now.toISOString()),
   ]);
   c.header('Cache-Control', 'no-store');
   return c.json(
     // No stored access source reads as `subscription`, as the team configuration resolves it.
-    scheduleDtoOf(record, accessSource ?? 'subscription', canManageProject(c, row), new Date()),
+    scheduleDtoOf(record, accessSource ?? 'subscription', canManageProject(c, row), now, isStartRefused),
   );
 }
 

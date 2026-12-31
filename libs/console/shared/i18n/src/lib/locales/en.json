@@ -3688,7 +3688,8 @@
       "timeout": "The console did not answer in time. Refresh the list: the job may have been queued.",
       "sessionExpired": "Your session expired. Sign in again.",
       "error": "Something went wrong. Try again.",
-      "kindNotAllowed": "This kind of job can’t be started here while the project keeps its tasks in GitHub Issues. Nothing was started."
+      "kindNotAllowed": "This kind of job can’t be started here while the project keeps its tasks in GitHub Issues. Nothing was started.",
+      "kindNotRun": "The installed runner doesn’t run this kind of job yet. Update it when a version that does comes out, or connect another runner."
     },
     "availability": {
       "runners": "Runners",
@@ -3777,10 +3778,12 @@
       "stepLost": "Step {{step}} was lost twice — check the runner and continue",
       "stepCancelled": "You cancelled step {{step}} — continue?",
       "itemNotWorkable": "Step {{step}}: an item can't be worked on — check it, then continue",
-      "continue": "Continue"
+      "continue": "Continue",
+      "kindNotRun": "Step {{step}} didn’t start: the installed runner can’t run the team yet. Once you update it or connect another one, the run continues by itself"
     },
     "reason": {
-      "noRunner": "The team can’t be started yet: no runner serves this project."
+      "noRunner": "The team can’t be started yet: no runner serves this project.",
+      "kindNotRun": "The installed runner can’t run the team yet. Update it when a version that can comes out, or connect another runner. The chat is not affected."
     },
     "outcome": {
       "started": "The team has started: its first step is queued.",
@@ -4947,7 +4950,8 @@
       "late": "the start time had passed by more than 30 minutes",
       "access-source-hosted": "the subscription can’t be used on this runner",
       "account-stopped": "all work was stopped",
-      "error": "the start failed"
+      "error": "the start failed",
+      "kind-not-run": "the installed runner can’t run the team yet"
     },
     "day": {
       "mon": "Mon",
@@ -4976,7 +4980,8 @@
       "sat": "Saturday",
       "sun": "Sunday"
     },
-    "stopped": "While work is stopped, scheduled runs are skipped."
+    "stopped": "While work is stopped, scheduled runs are skipped.",
+    "startRefused": "The installed runner can’t run the team yet, so scheduled runs are skipped. Update it when a version that can comes out, or connect another runner."
   },
   "teamGraph": {
     "title": "Team",

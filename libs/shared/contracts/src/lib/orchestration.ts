@@ -204,7 +204,8 @@ export interface OrchestrationChildCounts {
  * Why a run waits for the owner (#1035): `owner` its newest step asked (`next: owner`); `next-missing` its newest step
  * finished without a valid `next`; `step-lost` its two newest steps were both lost (a lost step is retried once);
  * `step-cancelled` the owner cancelled its newest step; `item-not-workable` its newest step found an item it cannot work
- * on (`next: blocked`, #1126). An answer releases `owner` and `item-not-workable`, Continue releases all, and a
+ * on (`next: blocked`, #1126); `kind-not-run` a runner refused its newest step because its release runs no team steps,
+ * and no connected runner may run one (#1734): it ends by itself once one may. An answer releases `owner` and `item-not-workable`, Continue releases all, and a
  * resume none (#1559).
  */
 export const ORCHESTRATION_WAIT_REASONS = [
@@ -213,6 +214,7 @@ export const ORCHESTRATION_WAIT_REASONS = [
   'step-lost',
   'step-cancelled',
   'item-not-workable',
+  'kind-not-run',
 ] as const;
 export type OrchestrationWaitReason = (typeof ORCHESTRATION_WAIT_REASONS)[number];
 export const isOrchestrationWaitReason = (value: unknown): value is OrchestrationWaitReason =>
