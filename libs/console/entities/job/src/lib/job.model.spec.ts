@@ -53,6 +53,7 @@ describe('job model', () => {
     for (const real of [
       jobFixture({ state: 'failed', result: { metrics: { reason: 'exit' } } }),
       jobFixture({ state: 'failed', result: { summary: 'kind-not-run' } }),
+      jobFixture({ state: 'failed', result: { metrics: { reason: 'kind-not-run', num_turns: 3 } } }),
       jobFixture({ state: 'failed', result: null }),
     ]) {
       expect(isRefusedJob(real)).toBe(false);

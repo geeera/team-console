@@ -118,10 +118,11 @@ export const JOB_STATE_ICONS: Readonly<Record<JobState, IconName>> = {
 
 /**
  * The runner does not run this kind of job (#1734): it ended as `failed`, but nothing ran, nothing broke and it counts
- * towards no pause, so the console never words it as a failure.
+ * towards no pause, so the console never words it as a failure. A finish that reports anything beside the reason did run.
  */
 export function isRefusedJob(job: Pick<JobDto, 'state' | 'result'>): boolean {
-  return job.state === 'failed' && reasonOf(job) === KIND_NOT_RUN;
+  const metrics = metricsOf(job);
+  return job.state === 'failed' && metrics['reason'] === KIND_NOT_RUN && Object.keys(metrics).length === 1;
 }
 
 /** The i18n key of a job's state as the owner reads it. */
@@ -212,15 +213,13 @@ export function isActionsSetupFailure(job: JobDto): boolean {
   return job.dispatch === 'actions' && job.state === 'failed' && failureReasonOf(job) !== 'other';
 }
 
-function reasonOf(job: Pick<JobDto, 'result'>): unknown {
+function metricsOf(job: Pick<JobDto, 'result'>): Readonly<Record<string, unknown>> {
   const metrics = job.result?.['metrics'];
-  return typeof metrics === 'object' && metrics !== null
-    ? (metrics as Record<string, unknown>)['reason']
-    : null;
+  return typeof metrics === 'object' && metrics !== null ? (metrics as Record<string, unknown>) : {};
 }
 
 function failureReasonOf(job: JobDto): 'dispatch-failed' | 'actions-no-show' | 'other' {
-  const reason = reasonOf(job);
+  const { reason } = metricsOf(job);
   return reason === ACTIONS_DISPATCH_FAILED || reason === ACTIONS_NO_SHOW ? reason : 'other';
 }
 
