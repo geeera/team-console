@@ -123,6 +123,18 @@ describe('GET …/team/graph', () => {
     expect((await graphOf(slug)).roles.orchestrator).toMatchObject({ queued: 0, running: 0, failed: 1 });
   });
 
+  it('counts a failure that names the refusal but did run, as the finish does (#1734)', async () => {
+    const { slug } = await seedTrackerProject();
+    const step = await runningStep(slug);
+    const finished = await sendAsRunner(step.runner, 'POST', `/api/v1/runner/jobs/${step.stepId}/finish`, {
+      result: 'failed',
+      summary: 'ended',
+      metrics: { reason: 'kind-not-run', num_turns: 3 },
+    });
+    expect(finished.status, await finished.text()).toBe(200);
+    expect((await graphOf(slug)).roles.orchestrator).toMatchObject({ failed: 1 });
+  });
+
   it('counts a run from its start: live jobs, running first, and a lost one', async () => {
     const { slug } = await seedTrackerProject();
     await seedWorkItems(slug, [7, 8, 9, 10]);

@@ -8,6 +8,7 @@ import {
   JobsStore,
   jobStateIconOf,
   jobStateKeyOf,
+  jobStateToneOf,
   LIMITS_PAGE_ROUTE,
   runnerLabelOf,
 } from '@console/entities/job';
@@ -15,20 +16,10 @@ import { elapsedMsOf, isLeaseLapsed, jobOutcomeTextOf } from '@console/entities/
 import { RunnersStore } from '@console/entities/runner';
 import { LocalWhenPipe, TranslocoPipe } from '@console/shared/i18n';
 import { LocalDurationPipe } from './duration';
-import { Chip, Icon, type ChipTone } from '@console/shared/ui';
-import type { JobEventDto, JobState, OrchestrationRunChildDto } from '@shared/contracts';
+import { Chip, Icon } from '@console/shared/ui';
+import type { JobEventDto, OrchestrationRunChildDto } from '@shared/contracts';
 import { RunSummary } from './run-summary';
 import { RunWatchLine } from './run-watch-line';
-
-const TONES: Readonly<Record<JobState, ChipTone>> = {
-  queued: 'neutral',
-  claimed: 'warning',
-  running: 'warning',
-  finished: 'success',
-  failed: 'danger',
-  lost: 'danger',
-  cancelled: 'neutral',
-};
 
 /**
  * One child of a step (UX spec #1036 §3.5): «Задача #412 · Разработчик · Выполняется · идёт 18 мин · PR #455», or
@@ -190,7 +181,7 @@ export class RunChild {
   protected readonly job = computed(() => this.child().job);
   protected readonly mark = computed(() => jobStateIconOf(this.job()));
   protected readonly stateKey = computed(() => jobStateKeyOf(this.job()));
-  protected readonly tone = computed(() => TONES[this.job().state]);
+  protected readonly tone = computed(() => jobStateToneOf(this.job()));
   protected readonly roleKey = computed(() => `teamConfig.role.name.${this.job().role}`);
   protected readonly items = computed(() => this.job().items.join(', #'));
   protected readonly isHeld = computed(

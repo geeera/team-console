@@ -3598,7 +3598,7 @@
       "running": "Виконується",
       "finished": "Завершено",
       "failed": "Збій",
-      "notStarted": "Не почався",
+      "notStarted": "Не почалося",
       "lost": "Втрачено",
       "cancelled": "Скасовано"
     },

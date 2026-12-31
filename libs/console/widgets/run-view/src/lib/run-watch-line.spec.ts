@@ -196,3 +196,24 @@ describe('the watch line on its rows', () => {
     }
   });
 });
+
+describe('RunChild state', () => {
+  it('shows a task the runner does not run as not started, never in red (#1734)', async () => {
+    const view = await render(RowsHost);
+    const show = async (reason: string): Promise<HTMLElement> => {
+      view.host.child.update((child) => ({
+        ...child,
+        job: { ...child.job, state: 'failed', result: { summary: 'ended', metrics: { reason } } },
+      }));
+      view.fixture.detectChanges();
+      await view.fixture.whenStable();
+      return view.root.querySelector('[data-testid="run-child-state"]') as HTMLElement;
+    };
+    const refused = await show('kind-not-run');
+    expect(refused.textContent?.trim()).toBe('Не начался');
+    expect(refused.classList).not.toContain('tc-chip--danger');
+    const failed = await show('exit');
+    expect(failed.textContent?.trim()).toBe('Сбой');
+    expect(failed.classList).toContain('tc-chip--danger');
+  });
+});

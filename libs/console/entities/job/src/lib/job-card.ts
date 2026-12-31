@@ -8,16 +8,8 @@ import {
   TranslocoPipe,
   TranslocoService,
 } from '@console/shared/i18n';
-import {
-  Chip,
-  Icon,
-  Ledger,
-  LedgerRow,
-  StatusCard,
-  type ChipTone,
-  type StatusCardTone,
-} from '@console/shared/ui';
-import { finishCostOf, type JobDto, type JobEventDto, type JobState } from '@shared/contracts';
+import { Chip, Icon, Ledger, LedgerRow, StatusCard } from '@console/shared/ui';
+import { finishCostOf, type JobDto, type JobEventDto } from '@shared/contracts';
 import { JobEventTail } from './job-event-tail';
 import { JobHeldLine } from './job-held-line';
 import { heldOf } from './job-held.model';
@@ -25,21 +17,11 @@ import {
   cancelledByStopAt,
   isActionsSetupFailure,
   isCancelledByStop,
-  isRefusedJob,
   jobStateIconOf,
   jobStateKeyOf,
+  jobStateToneOf,
   jobSummaryOf,
 } from './job.model';
-
-const TONES: Readonly<Record<JobState, StatusCardTone & ChipTone>> = {
-  queued: 'neutral',
-  claimed: 'warning',
-  running: 'warning',
-  finished: 'success',
-  failed: 'danger',
-  lost: 'danger',
-  cancelled: 'neutral',
-};
 
 let nextCardId = 0;
 
@@ -208,7 +190,7 @@ export class JobCard {
   private readonly transloco = inject(TranslocoService);
 
   protected readonly titleId = `tc-job-card-${nextCardId++}`;
-  protected readonly tone = computed(() => (isRefusedJob(this.job()) ? 'neutral' : TONES[this.job().state]));
+  protected readonly tone = computed(() => jobStateToneOf(this.job()));
   protected readonly stateKey = computed(() => jobStateKeyOf(this.job()));
   protected readonly mark = computed(() => jobStateIconOf(this.job()));
   protected readonly isHeld = computed(

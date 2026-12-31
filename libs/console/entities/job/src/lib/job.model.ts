@@ -1,4 +1,4 @@
-import type { IconName } from '@console/shared/ui';
+import type { IconName, StatusCardTone } from '@console/shared/ui';
 import { withoutInvisibles } from '@shared/plain-text';
 import {
   ACTIONS_DISPATCH_FAILED,
@@ -132,6 +132,21 @@ export function jobStateKeyOf(job: Pick<JobDto, 'state' | 'result'>): string {
 /** The glyph beside those words. */
 export function jobStateIconOf(job: Pick<JobDto, 'state' | 'result'>): IconName {
   return isRefusedJob(job) ? 'clock' : JOB_STATE_ICONS[job.state];
+}
+
+const JOB_STATE_TONES: Readonly<Record<JobState, StatusCardTone>> = {
+  queued: 'neutral',
+  claimed: 'warning',
+  running: 'warning',
+  finished: 'success',
+  failed: 'danger',
+  lost: 'danger',
+  cancelled: 'neutral',
+};
+
+/** The colour of both: a card's and a chip's. */
+export function jobStateToneOf(job: Pick<JobDto, 'state' | 'result'>): StatusCardTone {
+  return isRefusedJob(job) ? 'neutral' : JOB_STATE_TONES[job.state];
 }
 
 /** Runner text is shown as one bounded line of plain text, never markup. */

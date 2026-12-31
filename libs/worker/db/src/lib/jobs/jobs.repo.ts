@@ -694,7 +694,8 @@ export class JobsRepo {
            UNION ALL
            SELECT id, role, state, created_at, NULL FROM jobs
            WHERE project_slug = ?2 AND created_at >= ?4 AND state IN ('failed', 'lost') AND finished_at >= ?3
-             AND NOT (state = 'failed' AND COALESCE(json_extract(result, '$.metrics.reason'), '') = '${KIND_NOT_RUN}')
+             AND NOT (state = 'failed' AND COALESCE(json_extract(result, '$.metrics.reason'), '') = '${KIND_NOT_RUN}'
+               AND NOT EXISTS (SELECT 1 FROM json_each(result, '$.metrics') WHERE key <> 'reason'))
          ), ranked AS (
            SELECT role, state, item, ROW_NUMBER() OVER (
              PARTITION BY role, item IS NULL ORDER BY state = 'queued', created_at, item, id) AS place

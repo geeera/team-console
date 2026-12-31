@@ -8,6 +8,7 @@ import {
   jobEventTextOf,
   cancelledByStopAt,
   jobStateIconOf,
+  jobStateToneOf,
   jobStateKeyOf,
   jobSummaryOf,
   jobsTileOf,
@@ -47,6 +48,7 @@ describe('job model', () => {
     expect(isRefusedJob(refused)).toBe(true);
     expect(jobStateKeyOf(refused)).toBe('jobs.state.notStarted');
     expect(jobStateIconOf(refused)).toBe('clock');
+    expect(jobStateToneOf(refused)).toBe('neutral');
     expect(jobsTileOf([refused])).toMatchObject({ state: 'notStarted', count: 1 });
     for (const real of [
       jobFixture({ state: 'failed', result: { metrics: { reason: 'exit' } } }),
