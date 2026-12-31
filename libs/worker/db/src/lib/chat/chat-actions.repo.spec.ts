@@ -418,6 +418,19 @@ describe('chat_actions (migration 0072)', () => {
       expect((await actions.find(t.slug, row.id))?.confirmedByMessageId).toBe(later);
     });
 
+    it('takes a tap alone for an action from files, though the owner’s later word would confirm any other (#1555)', async () => {
+      const t = await turn();
+      const row = await action(t, { kind: 'comment.note', fromFiles: true });
+      await insert(row);
+      const later = await ownerMessage(t.slug, after(2), 'да');
+      await expect(execute(row, { confirmedByUserId: null, confirmedByMessageId: later })).rejects.toThrow(
+        /moves forward only/,
+      );
+      expect((await actions.find(t.slug, row.id))?.state).toBe('proposed');
+      await execute(row, {});
+      expect((await actions.find(t.slug, row.id))?.state).toBe('executed');
+    });
+
     it('never lets a word or a tap confirm a console-confirm-only kind (D-d)', async () => {
       const t = await turn();
       await env.DB.prepare(`INSERT OR IGNORE INTO chat_action_kinds (kind) VALUES ('test.console')`).run();
