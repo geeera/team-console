@@ -4,10 +4,8 @@ import type { Exec } from '../host/exec';
  * Which processes of the job user macOS itself runs. launchd keeps `distnoted` alive for every user that has ever run
  * something, and starts it again as soon as a reap has killed it, so "no process is left" never holds for long.
  *
- * Told apart by what the kernel says, never by a name or an argument, which a process chooses:
- * - its coalition is not the runner's. A process gets its coalition from the one that started it and only the system
- *   can give it another, so whatever a job started is in the runner's, detached or not; launchd gives each service its
- *   own. The parent proves nothing: that of a detached process is launchd too;
+ * All of this must hold, by the kernel's and launchd's word; anything that cannot be read counts as a job's:
+ * - launchd is its parent, and its coalition, which a process gets from the one that started it, is not the runner's;
  * - its program is the file on the sealed system volume, signed by Apple, unchanged and not being debugged;
  * - it is the process launchd names for the service of Apple's own plist, with exactly that plist's arguments.
  */
