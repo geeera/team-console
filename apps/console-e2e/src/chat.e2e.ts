@@ -553,12 +553,20 @@ const createTask = (title: string, body = 'Владелец выгружает �
  */
 async function expectUncovered(button: ReturnType<Page['locator']>): Promise<void> {
   await expect(button).toBeInViewport();
-  const hit = await button.evaluate((element) => {
+  // Names what covers the button, so a failure on CI says where to look (#1649: seen there, not reproduced locally).
+  const cover = await button.evaluate((element) => {
     const rect = element.getBoundingClientRect();
     const top = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-    return top !== null && element.contains(top);
+    if (top !== null && element.contains(top)) {
+      return '';
+    }
+    const name = (node: Element | null): string =>
+      node === null
+        ? 'nothing'
+        : `${node.tagName.toLowerCase()}.${String(node.className).split(' ')[0] ?? ''}`;
+    return `${name(top)} in ${name(top?.parentElement ?? null)}, button at y ${String(Math.round(rect.top))} of ${String(innerHeight)}`;
   });
-  expect(hit, 'the element at the button’s centre is the button').toBe(true);
+  expect(cover, 'the element at the button’s centre is the button').toBe('');
 }
 
 /**
