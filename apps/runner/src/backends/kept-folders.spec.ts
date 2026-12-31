@@ -121,7 +121,7 @@ describe.runIf(process.platform === 'darwin' && process.env['RUNNER_ENVIRONMENT'
 
     it('is emptied when the job closed and locked it, and what is in it', () => {
       shell(
-        'echo x > "$1/file"; chflags uchg "$1/file"; xattr -w note words "$1"; chmod +a "everyone deny list,search,delete_child,readattr" "$1"; chmod 000 "$1"',
+        'echo x > "$1/file"; chflags uchg "$1/file"; xattr -w note words "$1"; chmod 000 "$1"; chmod +a "everyone deny list,search,delete_child,readattr" "$1"',
         kept,
       );
       expect(sweep()).toMatchObject({ code: 0, stderr: '' });
@@ -193,7 +193,7 @@ describe.runIf(process.platform === 'darwin' && process.env['RUNNER_ENVIRONMENT'
       }
     });
 
-    it.each(['com.apple.trustd2', 'com.example.kept', 'com.apple.trustd/nested'])(
+    it.each(['com.apple.trustd2', 'com.example.kept'])(
       'fails, naming it, for the undeletable folder %s, until root removes it',
       (name) => {
         const other = askFor(name);
@@ -210,8 +210,9 @@ describe.runIf(process.platform === 'darwin' && process.env['RUNNER_ENVIRONMENT'
     );
 
     it('fails for one below a folder of the job’s own', () => {
-      shell('mkdir -p "$1/T/a/b"', perUser);
-      const other = askFor('a/b/com.apple.trustd');
+      const other = `${perUser}/T/a/com.apple.trustd`;
+      shell('mkdir -p "$1"', other);
+      asRoot('/usr/bin/chflags', 'sunlnk', other);
       try {
         expect(sweep()).toMatchObject({ code: 1, stderr: expect.stringContaining(other) });
       } finally {
@@ -227,8 +228,8 @@ describe.runIf(process.platform === 'darwin' && process.env['RUNNER_ENVIRONMENT'
     });
 
     it('is made nowhere but in the per-user folder', () => {
-      const escape = '../../../../../../private/tmp/kept-escape';
-      expect(asUser(ask, escape).code).toBe(2);
+      expect(asUser(ask, '../../../../../../private/tmp/kept-escape').code).toBe(2);
+      expect(asUser(ask, 'com.apple.trustd/nested').code).toBe(2);
       expect(existsSync('/private/tmp/kept-escape')).toBe(false);
       const target = `${perUser}/T/target`;
       shell('mkdir "$1"; echo x > "$1/file"; ln -s "$1" "$2"', target, `${perUser}/T/com.example.link`);
