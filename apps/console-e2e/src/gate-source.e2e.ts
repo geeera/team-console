@@ -3,7 +3,6 @@ import { OWNER_ACCOUNT_ID } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { seedConsoleProjects } from './support/console-project';
-import { startOnPaperDesk, turnOnPult } from './support/skin';
 import type { Stack } from './support/stack';
 import { seedSessionMember, signIn } from './support/session-owners';
 import { localD1, sqlText } from './support/tracker-seed';
@@ -239,7 +238,6 @@ test('a pull request’s page shows the gate, the shadow compare and the verdict
   page,
   stack,
 }, testInfo) => {
-  await startOnPaperDesk(page);
   await prepared(stack, testInfo.workerIndex);
   const runner = await seedRunner(testInfo.workerIndex, 'mac-mini', ['qa', 'reviewer', 'security']);
   const job = idOf('JB');
@@ -278,27 +276,19 @@ test('a pull request’s page shows the gate, the shadow compare and the verdict
   await expect(gate.getByTestId('gate-outcome')).toHaveText(ru('gate.outcome.blocked'));
 
   const verdicts = page.getByTestId('verdict-list');
-  await expect(verdicts.getByTestId('verdict-value')).toHaveText(ru('gate.verdicts.approved'));
+  // #1183: an approval is stamped in ink, never a chip; every role row leads with its glyph.
+  await expect(verdicts.getByTestId('verdict-seal')).toHaveText(ru('gate.verdicts.approved'));
+  await expect(verdicts.getByTestId('verdict-value')).toHaveCount(0);
   await expect(verdicts.getByTestId('verdict-body')).toHaveText(body);
   await expect(verdicts.locator('img, b, strong')).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned)).toBeUndefined();
   await expect(verdicts.getByTestId('verdict-missing')).toHaveCount(2);
-  await expectAccessible(page, 'Pull request gate and verdicts');
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-
-  // #1183: «Пульт» stamps the approval in ink and leads every role row with its glyph; Paper Desk keeps the chip.
-  await expect(verdicts.getByTestId('verdict-seal')).toBeHidden();
-  // The reload closes the developer details again: open them before axe looks at the verdicts in each scheme.
-  await turnOnPult(page);
-  await page.getByTestId('pr-dev-details').locator('summary').click();
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
     await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme);
     await expect(verdicts.getByTestId('verdict-seal')).toBeVisible();
-    await expectAccessible(page, `Pull request gate and verdicts, «Пульт» ${colorScheme}`);
+    await expectAccessible(page, `Pull request gate and verdicts, ${colorScheme}`);
   }
-  await expect(verdicts.getByTestId('verdict-seal')).toHaveText(ru('gate.verdicts.approved'));
-  await expect(verdicts.getByTestId('verdict-value')).toBeHidden();
   await expect(gate.getByTestId('gate-requirements').locator('tc-team-glyph')).toHaveCount(3);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 

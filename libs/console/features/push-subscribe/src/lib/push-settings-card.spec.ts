@@ -71,7 +71,7 @@ describe('PushSettingsCard', () => {
     expect(byTestId('push-enable')).toBeNull();
     expect(byTestId('push-install-guide')).toBeNull();
     const goToApp = byTestId('push-go-to-app');
-    expect(goToApp?.textContent?.trim()).toBe('Как добавить — в разделе «Приложение»');
+    expect(goToApp?.textContent?.trim()).toBe('Как добавить — в разделе выше');
     goToApp?.click();
 
     expect(requested).toHaveBeenCalledOnce();

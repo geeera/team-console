@@ -19,10 +19,12 @@ import { createRunnerRoutes } from './routes/runner';
 import { createAccountRunnerCheckRoutes, createRunnerCheckRoutes } from './routes/runner-checks';
 import { createRunnerJobRoutes } from './routes/runner-jobs';
 import { createRunnerPushTokenRoutes } from './routes/runner-push-tokens';
+import { createRunnerReadTokenRoutes } from './routes/runner-read-tokens';
 import { createRunnerPauseRoutes } from './routes/runner-pause';
 import { createRunnerSelfRoutes } from './routes/runner-self';
 import { createAccountRoleKeyRoutes, createRunnerKeyRoutes } from './routes/runner-keys';
 import { createVerdictRoutes } from './routes/pr-verdicts';
+import { createGateEvidenceRoutes } from './routes/gate-evidence';
 import { createGateRoutes } from './routes/pr-gate';
 import { createReviewInputRoutes } from './routes/pr-review-input';
 import { createPullRequestSummaryRoutes } from './routes/pr-summary';
@@ -205,6 +207,7 @@ export function createApiApp(options: CreateApiAppOptions = {}): Hono<WorkerHono
   v1.route('/projects', createVerdictRoutes());
   // #1103 (2-C): the console's merge gate over verdict rows, and the owner's switch of which gate decides.
   v1.route('/projects', createGateRoutes(github, owners));
+  v1.route('/projects', createGateEvidenceRoutes(github, owners));
   v1.route('/projects', createPullRequestSummaryRoutes(github, owners));
   // #1567: what a review job reads of its own pull request.
   v1.route('/projects', createReviewInputRoutes(github, owners));
@@ -260,6 +263,8 @@ export function createApiApp(options: CreateApiAppOptions = {}): Hono<WorkerHono
   v1.route('/runner', createRunnerJobRoutes(github, pushOptions));
   // #1371: a push token for the runner's live `task` job, and its report; switched off by `ALLOW_JOB_PUSH_TOKENS`.
   v1.route('/runner', createRunnerPushTokenRoutes(github));
+  // #1695: a read token for the runner's own fetch, and its report; switched off by `ALLOW_JOB_READ_TOKENS`.
+  v1.route('/runner', createRunnerReadTokenRoutes(github));
   // Runner checks (#1059): the owner starts and reads one; the runner's claim delivers it and `finish` reports it.
   v1.route('/accounts', createAccountRunnerCheckRoutes());
   v1.route('/runner', createRunnerCheckRoutes());

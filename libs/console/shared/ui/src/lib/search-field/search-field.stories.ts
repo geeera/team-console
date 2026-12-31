@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { TranslocoPipe } from '@console/shared/i18n';
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
-import { darkTheme, phoneViewport, pultDay, pultNight } from '../../../.storybook/stories';
+import { darkTheme, phoneViewport } from '../../../.storybook/stories';
 import { Field } from '../field/field';
 import { SearchField } from './search-field';
 
@@ -80,7 +80,5 @@ export const Small: Story = { args: { size: 'sm', initial: 'TC-408' } };
 export const NoShortcut: Story = { args: { shortcut: '' } };
 export const Disabled: Story = { args: { disabled: true, initial: 'TC-408' } };
 export const Dark: Story = { ...darkTheme, args: { initial: 'TC-408' } };
-export const PultDay: Story = { ...pultDay, args: { initial: 'TC-408' } };
-export const PultNight: Story = { ...pultNight, args: { initial: 'TC-408' } };
 /** No keyboard hint on the phone; the clear button is the full tap target. */
 export const Phone: Story = { ...phoneViewport, args: { initial: 'TC-408' } };

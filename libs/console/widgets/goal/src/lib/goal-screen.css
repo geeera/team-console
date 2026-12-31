@@ -360,9 +360,9 @@
   border-block-start: none;
 }
 
+/* #1649: the icon stays beside a long name; the words wrap, not the icon. */
 .g-group__title {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   margin: 0;
@@ -450,11 +450,31 @@
 }
 
 /* «Дальше»: an ordered list with the place in mono, the item and its reason chip. */
+.g-next {
+  container-type: inline-size;
+}
+
 .g-next__row {
   display: grid;
   grid-template-columns: var(--space-6) minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-2);
+}
+
+/* #1649: in a phone-wide list the chip left the title a sliver («project Nee…»); it goes under the title instead,
+   one gap under it in every row and clear of the line between rows. */
+@container (max-width: 26rem) {
+  .g-next__row {
+    grid-template-columns: var(--space-6) minmax(0, 1fr);
+    align-items: baseline;
+    row-gap: var(--space-1);
+    padding-block-end: var(--space-3);
+  }
+
+  .g-next__row > tc-chip {
+    grid-column: 2;
+    justify-self: start;
+  }
 }
 
 .g-next__n {

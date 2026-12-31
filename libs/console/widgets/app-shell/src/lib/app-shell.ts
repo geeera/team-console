@@ -11,6 +11,7 @@ import {
   inject,
   Injector,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -180,6 +181,11 @@ export class AppShell {
     const at = stops.store.stoppedAt();
     return { entry, when: at === null ? '' : stops.words.when(at) };
   });
+  /**
+   * `stop` as the sidebar shows it: on a device that has no place kept for the row, it comes in only while the pointer
+   * is on no row, so it lifts none from under a press (#1689).
+   */
+  protected readonly stopRow = signal<ShellStop | null>(null);
   /** #1559: what the banner reads while an account the reader sees is stopped; its chunk loads only then. */
   protected readonly stoppedWork = computed(() => {
     const stops = this.stops();
@@ -190,6 +196,11 @@ export class AppShell {
   protected readonly runnerHelpLabel = computed(() => {
     const problem = this.runnerHelp.problem();
     return problem === null ? null : `runners.help.entry.${RUNNER_HELP_KEYS[problem]}`;
+  });
+  /** The phone's entry waits for the bell's answer: a bell that came after it would move it from under a tap (#1693). */
+  protected readonly barRunnerHelpLabel = computed(() => {
+    const hasFailed = (this.notices()?.store.failure() ?? null) !== null;
+    return this.showsNotices() || hasFailed ? this.runnerHelpLabel() : null;
   });
   /** The current screen's own action in the phone's top bar (#114: Commands in a project space). */
   protected readonly screenAction = inject(TopBarActions).template;
@@ -224,6 +235,9 @@ export class AppShell {
   /** What the phone top bar says: the project, the cross-project screen, or the app. */
   protected readonly titleKey = computed(() => areaTitleKeyOf(this.area()) ?? 'app.name');
 
+  /** The shell's own lazy parts share files with the screens, so they load after the first one (#1316). */
+  protected readonly isFirstScreenSettled = this.chunks.isFirstScreenSettled;
+
   constructor() {
     const destroyRef = inject(DestroyRef);
     // Cross-project routes have no guard that awaits the list; the sidebar needs it either way.
@@ -255,6 +269,13 @@ export class AppShell {
       const store = this.stops()?.store;
       if (store?.status() === 'ready') {
         this.state.setShowsStop(store.entry() !== null);
+      }
+    });
+    effect(() => {
+      const stop = this.stop();
+      const wouldMoveRows = stop !== null && !this.keepsStopPlace() && untracked(this.stopRow) === null;
+      if (!wouldMoveRows || !this.isPointerOnRow()) {
+        this.stopRow.set(stop);
       }
     });
     // Only ever closes a place: one that opened by itself would move the rows it is there to hold.
@@ -317,6 +338,8 @@ export class AppShell {
       }
       isLoading = true;
       try {
+        // A background file the browser drops would otherwise take the first screen down with it (#1316).
+        await this.chunks.firstScreenSettled();
         const start = await load();
         if (isDestroyed) {
           return;
@@ -355,6 +378,7 @@ export class AppShell {
       openProjectsSheet(this.injector, {
         showsLimits: this.showsLimits,
         keepsOwnerPlaces: this.keepsOwnerPlaces(),
+        keepsStopPlace: this.keepsStopPlace(),
         notices: this.sheetNotices,
         area: this.area,
         stop: this.stop,

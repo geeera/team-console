@@ -4,7 +4,6 @@ import { INTENTS, bindAsRunner, commandFor, withApi } from './support/add-runner
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { claimCheck, claimStatus, finishCheck, type E2eRunner } from './support/runner';
-import { turnOnPult } from './support/skin';
 import { seed, type Stack } from './support/stack';
 import { rewriteJson } from './support/route-body';
 
@@ -129,13 +128,8 @@ test('a runner on line is checked by itself and passes: the real API, a real cla
   await expectAccessible(page, 'Runner check, passed');
 });
 
-test('under «Пульт» a failed and a passed check stay accessible by day and by night (#1160)', async ({
-  page,
-  stack,
-}) => {
-  // «Пульт» is chosen before the wizard opens: turning it on reloads the page.
+test('a failed and a passed check stay accessible in both themes (#1160)', async ({ page, stack }) => {
   await page.goto('/settings/runners');
-  await turnOnPult(page);
   const { panel, runner } = await onLine(page, stack, 'E2E Check Pult');
   await withApi(stack, async (api) => {
     const first = await claimCheck(api, runner);
@@ -145,7 +139,7 @@ test('under «Пульт» a failed and a passed check stay accessible by day an
   await expect(panel).toHaveAttribute('data-state', 'credential');
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
-    await expectAccessible(page, `Runner check, sign-in missing, «Пульт» ${colorScheme}`);
+    await expectAccessible(page, `Runner check, sign-in missing, ${colorScheme}`);
   }
 
   await panel.getByTestId('runner-check-start').click();
@@ -157,7 +151,7 @@ test('under «Пульт» a failed and a passed check stay accessible by day an
   await expect(panel).toHaveAttribute('data-state', 'passed');
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
-    await expectAccessible(page, `Runner check, passed, «Пульт» ${colorScheme}`);
+    await expectAccessible(page, `Runner check, passed, ${colorScheme}`);
   }
 });
 

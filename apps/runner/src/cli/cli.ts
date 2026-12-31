@@ -595,6 +595,7 @@ async function runJobs(mode: 'once' | 'loop', deps: CliDeps): Promise<number> {
         audience: config.audience,
       },
       pushing: { console: client, github: gitHubTokenApi(deps.fetch) },
+      reading: { console: client, github: gitHubTokenApi(deps.fetch) },
       sourceEnv: deps.env,
       readRepositories: async () => (await loadRunnerConfig(home)).repositories,
       log: deps.stdout,

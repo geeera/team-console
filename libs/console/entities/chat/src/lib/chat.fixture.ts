@@ -1,4 +1,4 @@
-import type { ChatActionDto, ChatMessageDto, ChatStatusDto } from '@shared/contracts';
+import type { ChatActionDto, ChatDecisionCardDto, ChatMessageDto, ChatStatusDto } from '@shared/contracts';
 
 /** Fixed ids for specs and stories: ULIDs, so the contracts guards accept them; ascending as the thread is. */
 export const CHAT_FIXTURE_IDS = {
@@ -76,4 +76,32 @@ export function chatActionFixture(overrides: Partial<ChatActionDto> = {}): ChatA
     changedAt: '2026-11-30T10:42:00.000Z',
     ...overrides,
   };
+}
+
+/** What a decision card on TC-12 decides: a plain approve, which releases the task's text to the team. */
+export function chatDecisionCardFixture(overrides: Partial<ChatDecisionCardDto> = {}): ChatDecisionCardDto {
+  return {
+    itemKey: 'TC-12',
+    title: 'Export the board to CSV',
+    section: null,
+    isPlainApprove: true,
+    ask: null,
+    questions: [],
+    reason: null,
+    itemBody: 'As the owner I download the board as CSV.',
+    ...overrides,
+  };
+}
+
+/** An open card with one of the owner's decisions on TC-12 (#1553 slice 4). */
+export function chatDecisionFixture(overrides: Partial<ChatActionDto> = {}): ChatActionDto {
+  return chatActionFixture({
+    kind: 'decision.approve',
+    target: { item: 12 },
+    change: {},
+    text: null,
+    link: { itemKey: 'TC-12' },
+    decision: chatDecisionCardFixture(),
+    ...overrides,
+  });
 }

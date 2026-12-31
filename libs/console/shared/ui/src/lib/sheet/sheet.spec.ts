@@ -856,6 +856,14 @@ describe('Sheet', () => {
       expect(panel.classList).toContain('tc-dialog-panel--wide');
     });
 
+    it('gives a tall dialog its height from the first frame, beside its width (#1693)', async () => {
+      sheet.open(Content, { title: 'Menu', data: { text: 'x' }, size: 'tall', width: 'wide' });
+      await settle();
+      const panel = overlay().querySelector('.cdk-overlay-pane') as HTMLElement;
+      expect(panel.classList).toContain('tc-dialog-panel--wide');
+      expect(overlay().querySelector('tc-sheet-container')?.classList).toContain('tc-sheet--tall');
+    });
+
     it('gives a full-size dialog its own panel and frame classes, over width (#277)', async () => {
       sheet.open(Content, { title: 'Design', data: { text: 'x' }, size: 'full', width: 'wide' });
       await settle();

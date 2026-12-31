@@ -14,13 +14,15 @@ import { rankedLeaderOf, type RankedBarRow } from './charts/ranked-bars';
 export type Translate = (key: string, params?: Readonly<Record<string, unknown>>) => string;
 
 export interface DeltaWords {
-  /** What the tile shows: «↓ 12 % · меньше». */
+  /** The tile's arrow, drawn as a kit icon: Plex has ↑ ↓ but no →, and one set never mixes fonts (ADR 0017). */
+  readonly arrow: 'arrow-up' | 'arrow-down' | 'arrow-right';
+  /** What the tile shows after the arrow: «12 % · меньше». */
   readonly text: string;
   /** What a screen reader hears: «меньше: 12 % к прошлым 30 дням». */
   readonly sr: string;
 }
 
-const ARROWS = { up: '↑', down: '↓', flat: '→' } as const;
+const ARROWS = { up: 'arrow-up', down: 'arrow-down', flat: 'arrow-right' } as const;
 const LAST_MS = 1;
 /** A Monday at midnight UTC: the weekday and hour names are read off it, in UTC, so no zone shifts them. */
 const MONDAY_UTC = Date.UTC(2024, 0, 1);
@@ -200,11 +202,12 @@ export class AnalyticsFormat {
   delta(id: KpiId, delta: KpiDelta, range: AnalyticsRange): DeltaWords {
     const word = this.t(`analytics.delta.${this.wordOf(delta)}`);
     if (delta.direction === 'flat') {
-      return { text: `${ARROWS.flat} ${word}`, sr: `${word} ${this.compare(range)}` };
+      return { arrow: ARROWS.flat, text: word, sr: `${word} ${this.compare(range)}` };
     }
     const amount = this.amountOf(id, delta);
     return {
-      text: `${ARROWS[delta.direction]} ${amount} · ${word}`,
+      arrow: ARROWS[delta.direction],
+      text: `${amount} · ${word}`,
       sr: this.t('analytics.delta.sr', { word, delta: amount, compare: this.compare(range) }),
     };
   }

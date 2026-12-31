@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { effectiveRunnerVersionOf, isRunnerVersionBelow, type RunnerSelfDto } from '@shared/contracts';
 import { problem, type WorkerHonoEnv } from '@worker/core';
-import { RoleKeysRepo, RunnersRepo } from '@worker/db';
+import { RoleKeysRepo, RunnerRefusedKindsRepo, RunnersRepo } from '@worker/db';
 import type { ApiEnv } from '../env';
 import { runnerReleaseOf } from './runner';
 import { runnerOf } from './runner-jobs';
@@ -25,6 +25,8 @@ export function createRunnerSelfRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
       c.get('logger').warn('runner rejected', { reason: 'runner-revoked' });
       return problem(c, { type: 'runner-revoked', title: 'Unauthorized', status: 401 });
     }
+    // #1734: the runner asks this as it starts, so an updated one is tried again with the kinds it refused before.
+    await new RunnerRefusedKindsRepo(c.env.DB).clear(stored.id);
     const now = new Date();
     // #1552: the version `self-check` judges is the one the list shows, so a runner updated by hand passes.
     const version = effectiveRunnerVersionOf(stored.version, stored.capabilities);

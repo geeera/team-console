@@ -258,7 +258,22 @@ job's project, and the runner builds the `https://github.com/<owner>/<name>.git`
 - `repository-pins-unreadable`: `repositories.json` is damaged or readable by others. Check what happened first. Removing
   the file makes the next repository of every project a first one again.
 - `repository-no-access`: git was refused the repository, because it is private, renamed or gone. A private repository
-  needs git access for the runner's own user; the address alone does not give it.
+  needs git access for the runner's own user, or a read token from the console (below); the address alone gives neither.
+
+**Read tokens from the console (#1695).** Where the console gives them (off in every environment today; the switch is in
+deploy-and-rollback, "Job read tokens"), the runner fetches a repository the console names with a token that reads that one
+repository for up to an hour. Nothing is set on the computer. The runner's git alone gets the token, and it is revoked
+before anything is copied for the job.
+
+- Only the `user` backend asks for one. An address in `config.json` → `repositories` keeps the computer's own access.
+- The job's events say which access was used: `repositoryAccess: console`, or `repositoryAccess: computer` with the
+  console's reason. They say nothing while the switch is off.
+- Without a token the runner uses the computer's own git access, as before. With one it uses nothing else: a fetch that
+  GitHub refuses then ends the job with `repository-no-access`.
+- `repository-no-access` that names the console's GitHub app: give the app access to the repository on GitHub.
+- `repository-changed` for a repository that GitHub renamed: jobs start again once the console has the new name.
+- Not covered: private submodules, Git LFS objects, and npm or git dependencies kept in other private places. A job
+  itself never fetches: a branch that moves while it runs is seen by the next job.
 
 ## Linux: one command (#634 PR 7)
 
@@ -625,7 +640,7 @@ project settings stays as the first line.
 
 **A chat job's tools (#1553).** A `chat` job starts with `--permission-mode dontAsk`, may run only the plugin
 commands its skill uses (`chat unanswered|thread|progress`, `chat reply --body-file -`, `chat act --body-file -`,
-`backlog show|list`) and the CLI's
+`chat files`, `backlog show|list`) and the CLI's
 built-in read-only commands inside its clone (each part of a pipe is judged on its own, so `cat <file in the clone> | chat
 reply --body-file -` runs, and a here-document runs under any quoted word unless its body has a `{` followed by a quote;
 `chat act` reads the plugin's plain `name: value` form since 0.15.0, and since 0.16.0 each here-document ends with a
@@ -635,10 +650,14 @@ and Read tools (`--tools Bash,Read`): no subagents, no web, no messages to other
 (`--setting-sources ''`), because a permission rule there would add to that list. The job's `--settings` file (effort,
 prompt caching) and the managed settings still apply.
 
-**Which kinds a runner starts (#1567).** Only a kind with a command list starts; today that is `chat`. `orchestrate`,
-`review`, `task` and `design-revision` are refused with `kind-not-run` ("not enabled in this runner release") until a
-release switches them on; `slot-pm`, `slot-dev`, `slot-qa`, `burn`, `kickoff`, `audit`, `import` and `digest` are
-refused as not supported. The refusal comes before a mirror, clone or sandbox is made. A kind's list may also name its
+**Which kinds a runner starts (#1567).** Only a kind switched on with its command list starts; today that is `chat`.
+`orchestrate`, `review`, `task` and `design-revision` are refused, a list written for them or not, with `kind-not-run`
+("not enabled in this runner release") until a release switches them on; `slot-pm`, `slot-dev`, `slot-qa`, `burn`,
+`kickoff`, `audit`, `import` and `digest` are refused as not supported. The refusal comes before a mirror, clone or
+sandbox is made. It is not a failed run: it counts neither towards the pause after three failures nor against it, and
+the console keeps it for that runner until the runner starts again (#1734). While no connected runner may run a kind,
+Start, Run now and the schedule do not start it and say why; after an update a waiting run goes on by itself. A kind's
+list may also name its
 tools, the clone-relative paths its write tools may change (`Edit(./…)`) and the paths closed to them whatever else is
 open; all are compiled into the runner. `env.passthrough` variables reach `chat` jobs only.
 
@@ -706,6 +725,18 @@ repository, which can write any number into its manifest.
 For `manifest-missing`, `version-below` and `version-not-semver` the chat status carries `pluginUpdate`, and the
 thread tells the owner that updating the team's plugin brings the chat's actions back; the other reasons say nothing
 there, as they are not cured by an update.
+
+**Files the owner attached in the chat (#1555).** With plugin 0.19.0 or later, by the same check, a `chat` job may also
+run `chat files <message id> [<file id>...]`, which fetches the files of one owner message into the job's
+`tmp/tc-files/`, and Read reaches that one folder outside the clone: nothing beside it, and the job has no tool that
+writes there. The events carry a second notice: `{chatFiles: 'allowed'}`, or `{chatFiles: 'withheld', reason}` with the
+reasons above; an older plugin's turn answers as before, without the files. The folder goes with the job's.
+
+**What a chat turn leaves in the job's log (#1555).** The PM's own words may tell what a file shows and would outlive it, so
+they stay out of the job's events and of its summary: the events name the tools used and carry the notices, what the CLI
+prints on stderr and how the turn ended. An API error is there by its code and status alone (`{apiError: 'billing_error',
+status: 400}`, and `The Claude API refused the request: invalid_request_error (400).` in the summary); any other text on
+the CLI's stdout is dropped, its own warnings included. The PM's answer is in the chat.
 
 **Git config allow-list (#645, #694).** Besides planted hooks, the runner refuses a mirror or clone that has an
 `objects/info/alternates` file, or whose effective config (read with the job's `HOME` and without the host's own

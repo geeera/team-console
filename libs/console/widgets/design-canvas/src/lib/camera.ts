@@ -21,12 +21,12 @@ export const MAX_ZOOM = 3;
 export const DETAIL_ABOVE = 0.6;
 
 /**
- * A frame's title in «Обзор», in board px: `canvas-frame.css` `.cf__title` is 3 × `--fs-md` (15 px). Kept in step by
+ * A frame's title in «Обзор», in board px: `canvas-frame.css` `.cf__title` is 3 × `--fs-md` (17 px since ADR 0017). Kept in step by
  * `camera.spec.ts`, which reads that rule.
  */
-export const FRAME_TITLE_PX = 45;
+export const FRAME_TITLE_PX = 51;
 /** The smallest size the kit sets text at (`--fs-2xs`): below it a title is a grey line, not words. */
-export const SMALLEST_TEXT_PX = 11;
+export const SMALLEST_TEXT_PX = 12;
 /**
  * Below this the board is «Карта»: no image or frame loads. #1518 (UX audit P3-6): raised from 0.2 to where a frame's
  * title reaches the kit's smallest text, so a far zoom shows «Карта»'s names, which read at any zoom, instead of

@@ -149,6 +149,8 @@ export const ROUTE_SCOPES = {
   [`GET ${P}/prs/:number/summary`]: PROJECT,
   [`GET ${P}/gate-source`]: PROJECT,
   [`PUT ${P}/gate-source`]: PROJECT,
+  [`POST ${P}/gate-rehearsals`]: PROJECT,
+  [`POST ${P}/prs/:number/gate-confirmations`]: PROJECT,
   // #1037: the project's scheduled start.
   [`GET ${P}/schedule`]: PROJECT,
   [`PUT ${P}/schedule`]: PROJECT,
@@ -219,6 +221,7 @@ export const ROUTE_SCOPES = {
   // #17: the PM chat of the project.
   [`GET ${P}/chat`]: PROJECT,
   [`GET ${P}/chat/status`]: PROJECT,
+  [`GET ${P}/chat/messages/:id`]: PROJECT,
   [`GET ${P}/chat/unanswered`]: PROJECT,
   [`POST ${P}/chat`]: PROJECT,
   [`POST ${P}/chat/wake`]: PROJECT,
@@ -289,6 +292,9 @@ export const ROUTE_SCOPES = {
   // #1371: the push token of the runner's live `task` job and the runner's report of it; job and runner from the JWT.
   'POST /api/v1/runner/jobs/:id/vcs-token': 'runner',
   'POST /api/v1/runner/jobs/:id/vcs-token/:token/settle': 'runner',
+  // #1695: a read token for the runner's own fetch, and its report.
+  'POST /api/v1/runner/jobs/:id/read-token': 'runner',
+  'POST /api/v1/runner/jobs/:id/read-token/:token/settle': 'runner',
   // #1059: the runner reports its own running check; runner and account come from the JWT alone.
   'POST /api/v1/runner/checks/:id/finish': 'runner',
   // The runner's own pause (#571): itself only, inside its account; the identity names both, never the body.

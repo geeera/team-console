@@ -27,6 +27,16 @@ export class QuickTaskAccess {
     return target !== null && this.verdicts().get(target) === 'allowed';
   }
 
+  /**
+   * The probe has not answered yet for a project on the tracker: the entry holds its place meanwhile, so a header that
+   * measures its row on the first frame never has to make room for it later (#1699).
+   */
+  isPending(slug: string | null): boolean {
+    const target = this.targetOf(slug);
+    const verdict = target === null ? undefined : this.verdicts().get(target);
+    return target !== null && (verdict === undefined || verdict === 'checking');
+  }
+
   /** Starts the probe for the entry's project; cheap to call again. */
   check(slug: string | null): void {
     const target = this.targetOf(slug);

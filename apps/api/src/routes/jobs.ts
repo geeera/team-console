@@ -30,6 +30,7 @@ import {
   AccountsRepo,
   JobsRepo,
   ProjectsRepo,
+  RunnerRefusedKindsRepo,
   RunnersRepo,
   effectivePolicyOf,
   currentResolvedViewOf,
@@ -44,7 +45,7 @@ import { chatDedupeKeyOf } from '../chat/chat-wake';
 import { isJobRole } from '../auth/job-roles';
 import { orchestratorDedupeKeyOf } from '@worker/orchestration';
 import type { ApiGitHub } from '../github';
-import { actionsOnSubscription } from './dispatch-problems';
+import { actionsOnSubscription, kindNotRun } from './dispatch-problems';
 import { auditActorOf } from '../auth/scope';
 import {
   policyActorOfContext,
@@ -275,6 +276,9 @@ export function createJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<ApiEnv>> 
       }
       const now = new Date();
       const at = now.toISOString();
+      if (await new RunnerRefusedKindsRepo(c.env.DB).isBlocked(row.slug, value.kind, at)) {
+        return kindNotRun(c, value.kind);
+      }
       const id = newUlid(now.getTime());
       const outcome = await new JobsRepo(c.env.DB).enqueue(
         {
@@ -344,10 +348,11 @@ export function createJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<ApiEnv>> 
       const actor = policyActorOfContext(c);
       const isOwner = actor.kind === 'owner';
       const view = jobDtoViewOf(c, row);
-      const [held, availability] = await Promise.all([
+      const [held, availability, refusedKinds] = await Promise.all([
         // #1326 §4.3: runner names and policy numbers stay with the account's owner (`heldForViewerOf`).
         heldOfJobs(c.env.DB, row.slug, page, isOwner, at),
         runners.availabilityDetailOf(row.slug, now),
+        new RunnerRefusedKindsRepo(c.env.DB).blockedOf(row.slug, now),
       ]);
       const body: JobListDto = {
         jobs: page.map((job) => jobDtoOf(job, { ...view, held: held.get(job.id) })),
@@ -357,6 +362,7 @@ export function createJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<ApiEnv>> 
         ...(availability.availability === 'limited' ? { runnerLimitedUntil: availability.limitedUntil } : {}),
         // #775: judged per project, so an owner of one account who is a member of another sees the right Run now.
         canRunNow: isOwner,
+        ...(refusedKinds.length === 0 ? {} : { refusedKinds }),
       };
       // #775 (SECURITY review of #804, condition 2): a member hears who may start jobs — the display names of this
       // project's account's owners, nothing else about them. A job and an owner never get the key.

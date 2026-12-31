@@ -50,9 +50,13 @@ interface RunnerStrip {
       gap: var(--space-4);
     }
 
+    /* Two columns while an outcome fits its cell whole («Abgebrochen 0», #1649); one in a narrower block. */
     .outcomes {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(
+        auto-fill,
+        minmax(max(min(100%, calc(var(--space-16) * 2.5)), calc((100% - var(--space-4)) / 2)), 1fr)
+      );
       gap: var(--space-2) var(--space-4);
       margin: 0;
       padding: 0;

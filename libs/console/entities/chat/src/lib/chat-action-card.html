@@ -11,10 +11,11 @@
       size="sm"
     />
     }
-    <span data-testid="chat-action-state">{{ 'chat.action.state.' + state() | transloco }}</span>
-    @if (hasChip() && isOpen()) {
+    <span data-testid="chat-action-state">{{ stateKey() | transloco }}</span>
+    @if (hasChip() && isOpen() && !isHeld()) {
     <span class="action__chipMark" data-testid="chat-action-chip-mark"
-      >{{ 'chat.action.chipMark' | transloco }}</span
+      >@if (word(); as own) { {{ 'chat.action.decision.chipMark' | transloco: { word: (own.key | transloco:
+      own.params) } }} } @else { {{ 'chat.action.chipMark' | transloco }} }</span
     >
     }
   </span>
@@ -49,7 +50,7 @@
   <dl class="action__fields" data-testid="chat-action-fields" [id]="id + '-fields'">
     @for (view of fields(); track view.id) {
     <div class="action__field">
-      <dt>{{ view.field.label | transloco }}</dt>
+      <dt>{{ view.field.label | transloco: view.field.labelParams }}</dt>
       @if (textOf(view.field); as text) {
       <dd>
         <p
@@ -66,6 +67,7 @@
           size="sm"
           variant="quiet"
           type="button"
+          class="action__unfold"
           data-testid="chat-action-unfold"
           [attr.aria-expanded]="isUnfolded(view.id)"
           [attr.aria-controls]="view.id"
@@ -82,18 +84,25 @@
     </div>
     }
   </dl>
-  } @if (hasPmText() && isOpen()) {
+  } @if (filesNoteKey(); as key) {
+  <p class="action__note action__note--files" data-testid="chat-action-files" [id]="id + '-files'">
+    {{ key | transloco }}
+  </p>
+  } @else if (hasPmText() && isOpen()) {
   <p class="action__note">{{ 'chat.action.pmWords' | transloco }}</p>
+  } @if (effect(); as line) {
+  <p class="action__note" data-testid="chat-action-effect">{{ line.key | transloco }}</p>
   } @if (resumeLines().length > 0) {
   <p class="action__note" data-testid="chat-action-lifted">
     @for (line of resumeLines(); track line.key) { {{ line.key | transloco: line.params }} }
   </p>
   }
   <p #statusLine class="action__status" tabindex="-1" data-testid="chat-action-status">
-    {{ statusKey() | transloco }}
+    @if (word(); as own) { {{ statusKey() | transloco: { word: (own.key | transloco: own.params) } }} } @else
+    { {{ statusKey() | transloco }} }
   </p>
   @if (failureKey(); as key) {
-  <p class="action__error" role="alert" data-testid="chat-action-error">
+  <p #errorLine class="action__error" role="alert" data-testid="chat-action-error">
     {{ key | transloco }} @if (canRetry()) {
     <button tc-button size="sm" type="button" data-testid="chat-action-retry" (click)="retry()">
       {{ 'ui.error.retry' | transloco }}
@@ -110,15 +119,30 @@
     data-testid="chat-action-use-field"
     (click)="useField.emit()"
   >
-    {{ 'chat.action.useField' | transloco }}
+    @if (word(); as own) { {{ 'chat.action.decision.useField' | transloco: { word: (own.key | transloco:
+    own.params) } }} } @else { {{ 'chat.action.useField' | transloco }} }
+  </button>
+  } @if (isHeld()) {
+  <button
+    #undoButton
+    tc-button
+    tc-card-action
+    type="button"
+    data-testid="chat-action-undo"
+    (pointerdown)="notePointer($event)"
+    (click)="takeBack($event)"
+  >
+    {{ 'chat.action.decision.undo' | transloco }}
   </button>
   } @if (offersYes()) {
   <button
+    #yesButton
     tc-button
     tc-card-action
     variant="primary"
     type="button"
     data-testid="chat-action-yes"
+    [attr.aria-describedby]="filesNoteKey() === null ? null : id + '-files'"
     [loading]="tap() === 'confirm'"
     [off]="isBusy()"
     [attr.aria-disabled]="isBusy() ? 'true' : null"
@@ -139,7 +163,7 @@
     (pointerdown)="notePointer($event)"
     (click)="give('dismiss', $event)"
   >
-    {{ 'chat.action.no' | transloco }}
+    {{ (isDecision() ? 'chat.action.decision.no' : 'chat.action.no') | transloco }}
   </button>
   }
 </tc-card>

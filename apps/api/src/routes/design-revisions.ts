@@ -3,6 +3,7 @@ import {
   DESIGN_REVISION_BODY_MAX_BYTES,
   DESIGN_REVISION_LIST_MAX,
   DESIGN_REVISION_WORDS_MAX_BYTES,
+  KIND_NOT_RUN,
   applyDesignOps,
   checkDesignRevisionInput,
   checkDesignRevisionOutcome,
@@ -21,6 +22,7 @@ import {
   DesignRevisionsRepo,
   JobsRepo,
   OrchestrationRepo,
+  RunnerRefusedKindsRepo,
   currentResolvedViewOf,
   roleEnqueueLimitsOf,
   type DesignRevisionRecord,
@@ -414,6 +416,10 @@ async function queueDesigner(
   }
   const now = new Date(github.now());
   const at = now.toISOString();
+  if (await new RunnerRefusedKindsRepo(c.env.DB).isBlocked(project.slug, 'design-revision', at)) {
+    logger.warn('design revision not queued', { ...fields, reason: KIND_NOT_RUN });
+    return;
+  }
   const jobId = newUlid(now.getTime());
   const jobs = new JobsRepo(c.env.DB);
   const outcome = await jobs.enqueue(

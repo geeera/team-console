@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { type Box, boxOf, expectNoSidewaysOverflow, tokenPx } from './support/geometry';
 import { ru } from './support/i18n';
+import { switchLanguage } from './support/language';
 import { settled } from './support/motion';
 import { enrolRunner } from './support/runner';
 import { apiClient, seed } from './support/stack';
@@ -120,6 +121,37 @@ test.describe('visual consistency (#1549)', () => {
         (await tokenPx(page, '--space-16')) * 2,
       );
     });
+
+    // #1649: text length decides whether a card's setup and goal halves stack (de stacks where ru may not); the
+    // cards of a row share their footer bar, so their footers still meet.
+    if (width === 1280) {
+      test('All projects at 1280 in de: footers at the bottom with a footer bar that stacks', async ({
+        page,
+      }) => {
+        await page.goto('/settings');
+        await switchLanguage(page, 'de');
+        await atWidth(page, width);
+        await page.goto('/overview');
+        const list = page.getByTestId('overview-list');
+        await expect(list.locator('[data-card-slug]')).toHaveCount(3);
+        await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+        await settled(page);
+        const feet = await Promise.all(
+          (await list.locator('.ov__foot').all()).map(async (foot) => boxOf(foot)),
+        );
+        for (const foot of feet) {
+          expect(Math.abs(foot.bottom - (feet[0]?.bottom ?? 0)), 'footers meet at the bottom').toBeLessThan(
+            EPSILON_PX,
+          );
+        }
+        const bars = await Promise.all(
+          (await list.locator('.ov-goal').all()).map(async (bar) => (await bar.boundingBox())?.height ?? 0),
+        );
+        for (const bar of bars) {
+          expect(Math.abs(bar - (bars[0] ?? 0)), 'one footer bar height in the row').toBeLessThan(EPSILON_PX);
+        }
+      });
+    }
 
     test(`Needs you at ${width}: actions of one height at the end, cards packed per column in list order`, async ({
       page,

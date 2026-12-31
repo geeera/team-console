@@ -137,7 +137,10 @@ test.describe('#1423 S8: the phone pass', () => {
     await expect(bar.getByTestId('commands-open')).toBeVisible();
     const more = bar.getByTestId('action-bar-more');
     await expect(more).toBeVisible();
-    await expect(more).toHaveAccessibleName(ru('ui.moreActions'));
+    // The enrolled runner never connected: in a full bar its warning is in «Ещё», which says so (#1693).
+    await expect(more).toHaveAccessibleName(
+      ru('ui.moreActionsAttention', { attention: ru('runners.help.entry.offline') }),
+    );
     // Nothing in the bar reaches past the screen.
     const width = page.viewportSize()?.width ?? 0;
     expect((await boxOf(more)).right).toBeLessThanOrEqual(width);
@@ -267,7 +270,10 @@ test.describe('#1423 S8: the phone pass', () => {
     await page.goto(`/p/${SLUG}/board`);
     const bar = page.locator('header.shell__bar');
     const more = bar.getByTestId('action-bar-more');
-    const attention = ru('ui.moreActionsAttention', { attention: ru('shell.noticesAttention') });
+    // The runner warning folds beside them (#1693), so the name says both.
+    const attention = ru('ui.moreActionsAttention', {
+      attention: `${ru('runners.help.entry.offline')}, ${ru('shell.noticesAttention')}`,
+    });
     await expect(more).toHaveAccessibleName(attention);
     await expect(more).toHaveClass(/tc-icon-button--dot/);
     await expect(more.locator('.tc-draft-dot')).toBeVisible();

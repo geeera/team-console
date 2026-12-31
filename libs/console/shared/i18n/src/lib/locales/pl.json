@@ -66,6 +66,7 @@
     "composer": {
       "label": "Wiadomość",
       "placeholder": "Wiadomość do PM projektu {{name}}",
+      "placeholderShort": "Wiadomość do PM",
       "send": "Wyślij",
       "filesNote": "Z plikami to zwykła wiadomość do PM: niczego nie potwierdza i nie jest poleceniem. Aby potwierdzić działanie lub wydać polecenie, wyślij tekst bez plików."
     },
@@ -101,7 +102,7 @@
     "noAnswer": "PM nie odpowiedział. Wiadomość zapisano — można wysłać ją ponownie.",
     "consoleBlocked": "PM nie mógł odpowiedzieć: jego żądania trafiły na stronę logowania zamiast do konsoli. Należy przepuścić /api/v1/runner/* bez logowania w ochronie konsoli (np. Cloudflare Access) i spróbować ponownie. Wiadomość zapisano.",
     "refusal": {
-      "address": "Runner nie uruchomił zadania: nie wie, gdzie jest kod projektu. Proszę zaktualizować runnera; nowa wersja sama otrzymuje adres.",
+      "address": "Runner nie uruchomił zadania: nie wie, gdzie jest kod projektu. Proszę otworzyć konfigurację projektu i nacisnąć „Sprawdź ponownie”. Jeśli to nie pomoże, proszę zaktualizować runnera.",
       "repository": "Runner nie uruchomił zadania: jego komputer nie zaakceptował tego repozytorium projektu. Jeśli to nieoczekiwane, proszę sprawdzić, kto zmienił projekt. Jeśli wszystko się zgadza, proszę uruchomić polecenie na komputerze runnera i odpowiedzieć yes.",
       "access": "Runner nie uruchomił zadania: jego komputer nie może odczytać repozytorium projektu. Repozytorium jest prywatne, ma nową nazwę lub zostało usunięte. Proszę sprawdzić jego adres w projekcie i dać użytkownikowi runnera dostęp do odczytu.",
       "project": "Runner nie uruchomił zadania: ten projekt nie jest dozwolony na jego komputerze. Proszę zezwolić na projekt w ustawieniach runnera na tym komputerze.",
@@ -110,6 +111,7 @@
       "pluginMissing": "Runner nie uruchomił zadania: w głównej gałęzi projektu nie ma wtyczki zespołu. Proszę podłączyć zespół w tym repozytorium i przyjąć jego PR.",
       "pluginOld": "Runner nie uruchomił zadania: wtyczka zespołu w projekcie jest przestarzała. Proszę wykonać polecenie w folderze projektu i scalić zmianę z główną gałęzią.",
       "other": "Runner nie uruchomił zadania z powodu ustawień, kod „{{code}}”. Ponowienie bez poprawki nie pomoże: proszę sprawdzić runnera na stronie „Runnery”.",
+      "member": "Runner nie uruchomił zadania z powodu ustawień. Może to naprawić właściciel projektu.",
       "pluginCopyAria": "Kopiuj polecenie aktualizacji wtyczki",
       "after": "Wiadomość jest zapisana.",
       "retry": "Naprawione, ponów"
@@ -133,7 +135,8 @@
       "label": "Potwierdzam: {{action}}",
       "remove": "Usuń potwierdzenie",
       "hint": "Odpowiedź „ok” albo „yes” potwierdzi tę kartę. Każdy inny tekst pójdzie jako zwykła wiadomość.",
-      "gone": "Potwierdzenie usunięte: pojawiła się inna karta albo ta została zamknięta. Odpowiedz na samej karcie – przyciskiem albo „Odpowiedz „ok” w polu wiadomości”.",
+      "decisionHint": "Odpowiedź „{{word}}” potwierdzi tę kartę. Inny tekst pójdzie jako zwykła wiadomość.",
+      "gone": "Potwierdzenie usunięte: pojawiła się inna karta albo ta została zamknięta. Odpowiedz na samej karcie – przyciskiem albo przez pole wiadomości.",
       "textKept": "Nie wysłano, tekst został w polu.",
       "do": {
         "create": "utworzyć zadanie",
@@ -144,6 +147,9 @@
         "stop": "zatrzymać zespół",
         "pause": "wstrzymać zespół",
         "resume": "wznowić zespół",
+        "approve": "zatwierdzić {{key}}",
+        "reject": "odrzucić {{key}}",
+        "done": "oznaczyć {{key}} jako zrobione",
         "unknown": "akcję „{{kind}}”"
       },
       "subject": "„{{title}}”"
@@ -155,7 +161,11 @@
       "consoleOnly": "Tę akcję potwierdza się tylko na ekranie konsoli, nie w czacie.",
       "conflict": "Zadanie zmieniono w tej samej chwili. Nic nie zrobiono — spróbuj ponownie.",
       "notFound": "Nie znaleziono karty. Nic nie zrobiono.",
-      "confirmWord": "Z kartą wysyła się tylko „ok” albo „yes”. Usuń potwierdzenie, aby napisać do PM."
+      "decisionConsoleOnly": "Tę decyzję podejmuje się tylko w konsoli, nie w czacie. Nic nie zapisano.",
+      "decisionReason": "Nic nie zapisano: w Twojej wiadomości nie ma odpowiedniego powodu odrzucenia. Napisz powód do PM jeszcze raz.",
+      "decisionWord": "Nic nie zapisano: napisz słowo z kluczem zadania, jak w podpowiedzi, albo użyj przycisku na karcie.",
+      "confirmWord": "Z kartą wysyła się tylko „ok” albo „yes”. Usuń potwierdzenie, aby napisać do PM.",
+      "decisionTap": "Nic nie zapisano: tę kartę można potwierdzić tylko przyciskiem na niej."
     },
     "action": {
       "state": {
@@ -175,6 +185,9 @@
         "stop": "Zatrzymaj zespół po bieżącym kroku",
         "pause": "Wstrzymaj zespół",
         "resume": "Wznów zespół",
+        "approve": "Zatwierdź {{key}}",
+        "reject": "Odrzuć {{key}}",
+        "done": "Oznacz {{key}} jako zrobione",
         "unknown": "Akcja „{{kind}}”"
       },
       "yes": {
@@ -186,6 +199,9 @@
         "stop": "Tak, zatrzymaj zespół",
         "pause": "Tak, wstrzymaj",
         "resume": "Tak, wznów",
+        "approve": "Tak, zatwierdź {{key}}",
+        "reject": "Tak, odrzuć {{key}}",
+        "done": "Tak, to zrobione",
         "unknown": "Tak, wykonaj „{{kind}}”"
       },
       "no": "Nie, nie trzeba",
@@ -217,6 +233,10 @@
         "down": "Niżej w kolejce"
       },
       "pmWords": "Tytuł i tekst napisał PM — sprawdź je przed potwierdzeniem.",
+      "files": {
+        "text": "Ten tekst napisał PM i może on pochodzić z załączonego pliku. Przed potwierdzeniem przeczytaj go w całości.",
+        "plain": "PM zaproponował to, mając przed sobą załączone pliki. Sprawdź, czy właśnie tego chcesz."
+      },
       "more": {
         "one": "Pokaż cały tekst · {{n}} znak",
         "few": "Pokaż cały tekst · {{n}} znaki",
@@ -254,6 +274,48 @@
         "accountStopped": "Pauza zdjęta, ale cała praca konta nadal jest zatrzymana.",
         "streak": "Wcześniej zatrzymał się sam po {{n}} nieudanych uruchomieniach z rzędu.",
         "streakTeam": "Wcześniej zespół zatrzymał się sam po {{n}} nieudanych uruchomieniach z rzędu."
+      },
+      "decision": {
+        "state": {
+          "approve": "Zatwierdzono",
+          "reject": "Zadanie odrzucone",
+          "done": "Oznaczono jako zrobione",
+          "dismissed": "Jeszcze bez decyzji"
+        },
+        "no": "Jeszcze nie decyduj",
+        "field": {
+          "task": "Zadanie",
+          "ask": "Pytanie do Ciebie",
+          "question": "Pytanie {{n}}",
+          "answer": "Twoja odpowiedź na pytanie {{n}}",
+          "reason": "Powód, Twoimi słowami",
+          "body": "Pełna treść zadania"
+        },
+        "noBody": "Brak opisu.",
+        "word": {
+          "approve": "approve {{key}}",
+          "reject": "reject {{key}}",
+          "done": "done {{key}}"
+        },
+        "chipMark": "· „{{word}}” w polu",
+        "useField": "Odpowiedz „{{word}}” w polu wiadomości",
+        "effect": {
+          "release": "Potem zespół będzie mógł wziąć zadanie do pracy przy następnym uruchomieniu.",
+          "approve": "Twoja odpowiedź zapisze się w zadaniu i zespół będzie pracować dalej zgodnie z nią.",
+          "reject": "Odrzucenie z tym powodem zapisze się w zadaniu.",
+          "done": "Potwierdzasz, że to jest już zrobione."
+        },
+        "status": {
+          "executed": "Decyzja jest zapisana w zadaniu.",
+          "stale": "Nic nie zapisano: zadanie się zmieniło, decyzja już zapadła albo PM zaproponował coś innego. Otwórz zadanie.",
+          "dismissed": "Nie ma jeszcze decyzji. Nic nie zapisano.",
+          "moved": "Zadanie zmieniło się po propozycji, więc nie można już tu zdecydować. Otwórz zadanie albo poproś PM jeszcze raz.",
+          "consoleOnly": "Tę decyzję podejmuje się tylko w konsoli, nie w czacie. Otwórz zadanie.",
+          "proposedChip": "Nic się nie zmieni, dopóki nie potwierdzisz. Odpowiedź „{{word}}” w polu wiadomości potwierdzi tę kartę.",
+          "held": "Decyzja zostanie wysłana za 10 sekund albo gdy opuścisz czat. Do tego czasu możesz ją cofnąć."
+        },
+        "undo": "Cofnij",
+        "undone": "Decyzja cofnięta, nic nie wysłano."
       }
     },
     "command": {
@@ -272,7 +334,8 @@
         "job-exists": "Zespół został już uruchomiony przyciskiem „Uruchom teraz”. Poczekaj, aż skończy.",
         "budget-stop": "Miesięczny budżet zatrzymał zespół. Taką pauzę może zdjąć tylko konsola — na Tablicy lub w ekranie Do odpowiedzi.",
         "pause-changed": "Pauza nie jest już tą, którą widziano przy pisaniu, więc nic nie zdjęto. Sprawdź, dlaczego zespół jest wstrzymany, i napisz „продолжай” jeszcze raz.",
-        "account-stopped": "Cała praca konta jest zatrzymana. Wznowić ją może tylko konsola; potem uruchom zespół."
+        "account-stopped": "Cała praca konta jest zatrzymana. Wznowić ją może tylko konsola; potem uruchom zespół.",
+        "decision-needs-card": "Samo to słowo o niczym nie decyduje. Zdecyduj na karcie pod odpowiedzią PM albo na stronie zadania."
       },
       "withFiles": {
         "run": {
@@ -1619,11 +1682,6 @@
       "console": "Utrzymanie konsoli"
     },
     "languageChoose": "Wybierz język",
-    "skin": {
-      "choose": "Wybierz wygląd konsoli",
-      "classic": "Klasyczny",
-      "pult": "Pult"
-    },
     "breadcrumb": "Ścieżka",
     "gh": {
       "title": "GitHub",
@@ -2781,8 +2839,7 @@
       "lineMeta": "Programista pisze testy do #412",
       "open": "Otwórz",
       "pageTitle": "Wszystkie projekty",
-      "pageNote": "Strona w obu widokach jest gładka. Monitor to ciemny ekran w obu widokach.",
-      "plainNote": "Prosty monitor: w widoku Klasycznym sam tekst, w widoku Pult ciemny wiersz."
+      "pageNote": "Strona jest gładka. Monitor to ciemny ekran w obu motywach."
     },
     "numberInput": {
       "sessions": "Sesje przy obciążeniu",
@@ -3626,7 +3683,8 @@
       "timeout": "Konsola nie odpowiedziała na czas. Odśwież listę: job mógł trafić do kolejki.",
       "sessionExpired": "Sesja wygasła. Zaloguj się ponownie.",
       "error": "Coś poszło nie tak. Spróbuj ponownie.",
-      "kindNotAllowed": "Job tego rodzaju nie może być stąd uruchomiony, dopóki projekt prowadzi zadania w GitHub Issues. Nic nie uruchomiono."
+      "kindNotAllowed": "Job tego rodzaju nie może być stąd uruchomiony, dopóki projekt prowadzi zadania w GitHub Issues. Nic nie uruchomiono.",
+      "kindNotRun": "Zainstalowany runner nie wykonuje jeszcze jobów tego rodzaju. Należy go zaktualizować, gdy ukaże się wersja, która to potrafi, albo podłączyć inny runner."
     },
     "availability": {
       "runners": "Runnery",
@@ -3715,10 +3773,12 @@
       "stepLost": "Krok {{step}} został dwukrotnie utracony — sprawdź runner i kontynuuj",
       "stepCancelled": "Krok {{step}} został anulowany — kontynuować?",
       "itemNotWorkable": "Krok {{step}}: zadania nie można podjąć — sprawdź je i kontynuuj",
-      "continue": "Kontynuuj"
+      "continue": "Kontynuuj",
+      "kindNotRun": "Krok {{step}} się nie rozpoczął: zainstalowany runner nie potrafi jeszcze prowadzić zespołu. Po jego aktualizacji lub podłączeniu innego przebieg będzie kontynuowany sam"
     },
     "reason": {
-      "noRunner": "Nie można jeszcze uruchomić zespołu: żaden runner nie obsługuje tego projektu."
+      "noRunner": "Nie można jeszcze uruchomić zespołu: żaden runner nie obsługuje tego projektu.",
+      "kindNotRun": "Zainstalowany runner nie potrafi jeszcze prowadzić zespołu. Należy go zaktualizować, gdy ukaże się wersja, która to potrafi, albo podłączyć inny runner. Czatu to nie dotyczy."
     },
     "outcome": {
       "started": "Zespół uruchomiony: pierwszy krok jest w kolejce.",
@@ -4084,6 +4144,8 @@
         "ui-designer": "Projektant UI"
       },
       "locked": "Zawsze włączona: bez niej zespół nie działa.",
+      "lockedShort": "Zawsze włączona",
+      "lockedLead": "Role z kłódką są zawsze włączone: bez nich zespół nie działa.",
       "security": "Rozstrzyga kontrola bezpieczeństwa; bez możliwości zmiany.",
       "off": "Wyłączona: nie powstają dla niej joby.",
       "override": "Wyjątek",
@@ -4885,7 +4947,8 @@
       "late": "czas startu minął ponad 30 minut wcześniej",
       "access-source-hosted": "subskrypcji nie można używać na tym runnerze",
       "account-stopped": "cała praca była zatrzymana",
-      "error": "start się nie powiódł"
+      "error": "start się nie powiódł",
+      "kind-not-run": "zainstalowany runner nie potrafi jeszcze prowadzić zespołu"
     },
     "day": {
       "mon": "pon",
@@ -4914,7 +4977,8 @@
       "sat": "sobota",
       "sun": "niedziela"
     },
-    "stopped": "Dopóki praca jest zatrzymana, zaplanowane uruchomienia są pomijane."
+    "stopped": "Dopóki praca jest zatrzymana, zaplanowane uruchomienia są pomijane.",
+    "startRefused": "Zainstalowany runner nie potrafi jeszcze prowadzić zespołu, więc zaplanowane uruchomienia są pomijane. Należy go zaktualizować, gdy ukaże się wersja, która to potrafi, albo podłączyć inny runner."
   },
   "teamGraph": {
     "title": "Zespół",
@@ -5970,7 +6034,8 @@
       "push": "z telefonu",
       "github": "na GitHubie",
       "import": "import z GitHuba",
-      "hub": "na czacie huba"
+      "hub": "na czacie huba",
+      "chat": "na czacie z PM"
     },
     "importBanner": "Wcześniejsze decyzje z GitHuba nie zostały jeszcze przeniesione.",
     "importBannerLink": "Przenieś",

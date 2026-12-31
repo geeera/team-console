@@ -6,6 +6,7 @@ import { attachmentFixture, LIMITS_FIXTURE, uploadFixture } from '@console/entit
 import {
   CHAT_FIXTURE_IDS,
   chatActionFixture,
+  chatDecisionFixture,
   ChatStore,
   chatStatusFixture,
   ownerMessageFixture,
@@ -275,6 +276,15 @@ describe('SendMessage', () => {
       return parts;
     }
 
+    const DECISION = chatDecisionFixture();
+
+    function withDecision(): ReturnType<typeof setup> {
+      const parts = setup();
+      parts.store.messages.set([ownerMessageFixture(), pmMessageFixture({ action: DECISION })]);
+      parts.fixture.detectChanges();
+      return parts;
+    }
+
     const chip = (root: HTMLElement) => root.querySelector('[data-testid="chat-confirm-chip"]');
 
     it('attaches «Подтверждаю: …» to the newest open card and sends confirms with a confirmation word only', async () => {
@@ -319,6 +329,43 @@ describe('SendMessage', () => {
       expect(chip(parts.root)).toBeNull();
     });
 
+    it('takes a decision card’s own word, with or without its key, and never «да» (#1553 slice 4)', async () => {
+      const { fixture, root, type, http, store } = setup();
+      const decision = chatDecisionFixture();
+      store.messages.set([ownerMessageFixture(), pmMessageFixture({ action: decision })]);
+      fixture.detectChanges();
+      expect(chip(root)?.textContent).toContain('Подтверждаю: одобрить TC-12');
+      expect(root.querySelector('[data-testid="chat-confirm-chip-hint"]')?.textContent).toContain(
+        'Ответ «одобряю TC-12» подтвердит эту карточку.',
+      );
+      const bodyOf = async (text: string): Promise<unknown> => {
+        type(text);
+        const sent = fixture.componentInstance.send();
+        const request = http.expectOne(URL);
+        request.flush(
+          { message: ownerMessageFixture({ id: CHAT_FIXTURE_IDS.third }), status: chatStatusFixture() },
+          { status: 201, statusText: 'Created' },
+        );
+        await sent;
+        fixture.detectChanges();
+        return request.request.body;
+      };
+      expect(await bodyOf('да')).not.toHaveProperty('confirms');
+      expect(await bodyOf('отклоняю TC-12')).not.toHaveProperty('confirms');
+      expect(await bodyOf('одобряю TC-13')).not.toHaveProperty('confirms');
+      expect(await bodyOf('Одобряю TC-12.')).toMatchObject({ confirms: decision.id });
+    });
+
+    it('puts no chip on a decision only the card’s button confirms', () => {
+      const { fixture, root, store } = setup();
+      store.messages.set([
+        ownerMessageFixture(),
+        pmMessageFixture({ action: chatDecisionFixture({ confirmWith: 'tap' }) }),
+      ]);
+      fixture.detectChanges();
+      expect(chip(root)).toBeNull();
+    });
+
     it('sends any other text as an ordinary message, keeping the chip', async () => {
       const { fixture, root, type, http } = withCard();
       type('да, но назовите иначе');
@@ -332,6 +379,80 @@ describe('SendMessage', () => {
       await sent;
       fixture.detectChanges();
       expect(chip(root)).not.toBeNull();
+    });
+
+    it('keeps the chip when the refusal asks for the word with its key, which then confirms (#1553 slice 4)', async () => {
+      const { fixture, root, type, http } = withDecision();
+      type('одобряю');
+      const first = fixture.componentInstance.send();
+      const refused = problem(422, 'chat-confirm-word', { confirm: 'key' });
+      http.expectOne(URL).flush(refused.body, refused);
+      await first;
+      fixture.detectChanges();
+      expect(chip(root)).not.toBeNull();
+      expect(root.querySelector('[data-testid="chat-confirm-chip-hint"]')?.textContent).toContain(
+        '«одобряю TC-12»',
+      );
+      type('одобряю TC-12');
+      void fixture.componentInstance.send();
+      expect(http.expectOne(URL).request.body).toMatchObject({ confirms: DECISION.id });
+    });
+
+    it('drops the chip when only the card’s button confirms', async () => {
+      const { fixture, root, type, http } = withDecision();
+      type('одобряю');
+      const sent = fixture.componentInstance.send();
+      const refused = problem(422, 'chat-confirm-word', { confirm: 'tap' });
+      http.expectOne(URL).flush(refused.body, refused);
+      await sent;
+      fixture.detectChanges();
+      expect(chip(root)).toBeNull();
+      expect(root.textContent).toContain('только кнопкой');
+    });
+
+    it('hides the chip and its hint while the owner’s button answer is held, and brings them back on undo', () => {
+      const { fixture, root, store, field } = withDecision();
+      expect(chip(root)).not.toBeNull();
+      store.answer(DECISION, 'confirm');
+      fixture.detectChanges();
+      expect(chip(root)).toBeNull();
+      expect(root.querySelector('[data-testid="chat-confirm-chip-hint"]')).toBeNull();
+      expect(root.querySelector('[data-testid="chat-confirm-chip-gone"]')).toBeNull();
+      expect(field.getAttribute('aria-describedby') ?? '').not.toContain('-chip');
+      expect(fixture.componentInstance.chipActionId()).toBeNull();
+      store.undoHeld(DECISION.id);
+      fixture.detectChanges();
+      expect(chip(root)).not.toBeNull();
+    });
+
+    it('says nothing when the owner’s own button closed the card', async () => {
+      const { fixture, root, store, http } = withDecision();
+      const answered = store.tap(DECISION.id, 'confirm');
+      http
+        .expectOne((request) => request.url.endsWith('/confirm'))
+        .flush({ ...DECISION, state: 'executed', decision: null, changedAt: '2026-11-30T10:45:00.000Z' });
+      await answered;
+      fixture.detectChanges();
+      expect(store.newestOpenProposal()).toBeNull();
+      expect(chip(root)).toBeNull();
+      expect(root.querySelector('[data-testid="chat-confirm-chip-gone"]')).toBeNull();
+    });
+
+    it('still says so when the button answer failed and the card was then replaced', async () => {
+      const { fixture, root, store, http } = withDecision();
+      const answered = store.tap(DECISION.id, 'confirm');
+      http
+        .expectOne((request) => request.url.endsWith('/confirm'))
+        .error(new ProgressEvent('error'), { status: 0 });
+      await answered;
+      fixture.detectChanges();
+      expect(chip(root)).not.toBeNull();
+      store.messages.update((held) => [
+        ...held,
+        pmMessageFixture({ id: CHAT_FIXTURE_IDS.fourth, action: NEWER }),
+      ]);
+      fixture.detectChanges();
+      expect(root.querySelector('[data-testid="chat-confirm-chip-gone"]')).not.toBeNull();
     });
 
     it('never moves to a newer card: the chip goes, a line says so, and a «да» then confirms nothing', async () => {
@@ -611,11 +732,11 @@ describe('SendMessage', () => {
     const SECOND = attachmentFixture({ id: '01KD0000000000000000000002', mediaType: 'image/png' });
 
     /** A send with the photo that got no answer; the owner then adds a second file. */
-    async function dropThenAdd() {
+    async function dropThenAdd(text = 'See this') {
       const kit = await withFiles();
       await kit.pick();
       await kit.finish();
-      kit.type('See this');
+      kit.type(text);
       const first = kit.fixture.componentInstance.send();
       const dropped = kit.http.expectOne(URL);
       dropped.error(new ProgressEvent('error'), { status: 0 });
@@ -669,21 +790,33 @@ describe('SendMessage', () => {
     const sendError = (root: HTMLElement) =>
       root.querySelector('[data-testid="chat-send-error"]')?.textContent?.trim();
 
-    it('names the refused earlier message when its file is no longer in the field', async () => {
-      const kit = await dropThenAdd();
-      kit.type('And this');
-      kit.root.querySelector<HTMLElement>('[data-testid="attach-remove"]')?.click();
-      await settle(kit);
-      const retried = kit.store.retry(kit.key);
-      kit.http.expectOne(URL).flush(REFUSED.body, REFUSED);
-      await retried;
-      await settle(kit);
-      expect(kit.rows()).toBe(1);
-      expect(kit.has('attach-retry')).toBe(false);
-      expect(sendError(kit.root)).toBe(
+    it.each([
+      [
+        'by its first words',
+        'See this',
         'Сообщение «\u2068See this\u2069» не отправлено: его файлы удалены или уже отправлены',
-      );
-    });
+      ],
+      [
+        'by none when they show nothing',
+        '\u200b\u2060',
+        'Сообщение не отправлено: его файлы удалены или уже отправлены',
+      ],
+    ])(
+      'names the refused earlier message %s when its file is no longer in the field',
+      async (_, text, line) => {
+        const kit = await dropThenAdd(text);
+        kit.type('And this');
+        kit.root.querySelector<HTMLElement>('[data-testid="attach-remove"]')?.click();
+        await settle(kit);
+        const retried = kit.store.retry(kit.key);
+        kit.http.expectOne(URL).flush(REFUSED.body, REFUSED);
+        await retried;
+        await settle(kit);
+        expect(kit.rows()).toBe(1);
+        expect(kit.has('attach-retry')).toBe(false);
+        expect(sendError(kit.root)).toBe(line);
+      },
+    );
 
     it('says why its own send was refused when an earlier one took the files meanwhile', async () => {
       const kit = await withFiles();

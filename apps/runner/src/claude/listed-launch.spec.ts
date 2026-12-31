@@ -53,14 +53,26 @@ describe('listedLaunchOf', () => {
     expect(refusalOf('deploy').reason).toBe('kind-unknown');
   });
 
-  it('gives no kind it launches other tools, an edit glob, attached files, the plugin copy or a plugin minimum', () => {
+  it('gives no kind it launches other tools, an edit glob, the plugin copy or a plugin minimum', () => {
     for (const kind of JOB_KINDS.filter((name) => typeof kindLaunchOf(name).commands !== 'string')) {
-      const { tools, edits, opensJobFiles, runsPluginCopy, minPlugin } = kindLaunchOf(kind);
-      expect({ kind, set: [tools, edits, opensJobFiles, runsPluginCopy, minPlugin] }).toEqual({
+      const { tools, edits, runsPluginCopy, minPlugin } = kindLaunchOf(kind);
+      expect({ kind, set: [tools, edits, runsPluginCopy, minPlugin] }).toEqual({
         kind,
-        set: [undefined, undefined, undefined, undefined, undefined],
+        set: [undefined, undefined, undefined, undefined],
       });
     }
+  });
+
+  it('opens attached files for chat alone of the kinds it launches, and keeps what that session writes private', () => {
+    const launched = JOB_KINDS.map((kind) => ({ kind, launch: kindLaunchOf(kind) })).filter(
+      ({ launch }) => typeof launch.commands !== 'string',
+    );
+    expect(launched.filter(({ launch }) => launch.opensJobFiles === true).map(({ kind }) => kind)).toEqual([
+      'chat',
+    ]);
+    expect(launched.filter(({ launch }) => launch.keepsTextPrivate === true).map(({ kind }) => kind)).toEqual(
+      ['chat'],
+    );
   });
 
   it('gives chat alone the operator passthrough', () => {
@@ -68,8 +80,8 @@ describe('listedLaunchOf', () => {
   });
 });
 
-describe('the chat launch (#1553), unchanged by #1567', () => {
-  it('keeps its argv byte for byte', () => {
+describe('the chat launch (#1553, #1555)', () => {
+  it('is this argv byte for byte', () => {
     const argv = claudeLaunchArgv({
       prompt: 'P',
       model: 'claude-sonnet-5',
@@ -97,11 +109,13 @@ describe('the chat launch (#1553), unchanged by #1567', () => {
       '--permission-mode',
       'dontAsk',
       '--allowedTools',
+      'Read(//r/jobs/J/tmp/tc-files/**)',
       'Bash(.claude/product-team/scripts/chat unanswered)',
       'Bash(.claude/product-team/scripts/chat thread:*)',
       'Bash(.claude/product-team/scripts/chat progress)',
       'Bash(.claude/product-team/scripts/chat reply --body-file -)',
       'Bash(.claude/product-team/scripts/chat act --body-file -)',
+      'Bash(.claude/product-team/scripts/chat files:*)',
       'Bash(.claude/product-team/scripts/backlog show:*)',
       'Bash(.claude/product-team/scripts/backlog list:*)',
       '--settings',

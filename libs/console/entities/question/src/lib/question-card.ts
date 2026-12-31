@@ -92,7 +92,7 @@ function isActionSection(section: Section): boolean {
         @if (showProject()) {
           <tc-chip tone="accent" data-testid="project-tag">{{ item().project.name }}</tc-chip>
         }
-        {{ 'questions.section.' + item().section | transloco }}
+        <span class="question__kind">{{ 'questions.section.' + item().section | transloco }}</span>
         @for (category of sensitiveCategories(); track category) {
           <tc-chip tone="warning" data-testid="category-chip" [attr.data-category]="category">{{
             'questions.category.' + category | transloco
@@ -112,7 +112,7 @@ function isActionSection(section: Section): boolean {
       }
       @if (!item().authorTrusted) {
         <p class="question__untrusted" data-testid="untrusted">
-          <tc-chip tone="warning" dot>{{ 'questions.untrusted' | transloco }}</tc-chip>
+          <tc-chip tone="warning" icon="alert">{{ 'questions.untrusted' | transloco }}</tc-chip>
           <span>{{ 'questions.untrustedHint' | transloco }}</span>
         </p>
       }

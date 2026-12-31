@@ -7,7 +7,7 @@ import { ensurePrivateDir, pathExists } from '../config/private-files';
 import { KeyedLock } from '../host/keyed-lock';
 import { LaunchRefusal } from '../jobs/refusal';
 import { assertCleanGitConfig, MIRROR_REFSPEC } from './git-config';
-import { GitError, runGit, type GitRunner } from './git';
+import { GitError, runGit, withGitConfig, type GitRunner } from './git';
 
 /**
  * The job's code (ADR 0008 decisions 2 and 7, threat model C3 row (b), C4 "vendored plugin swapped"): a bare mirror
@@ -19,9 +19,20 @@ import { GitError, runGit, type GitRunner } from './git';
 export const PLUGIN_PATH_IN_REPO = '.claude/product-team';
 const TREE_ID = /^[0-9a-f]{40,64}$/;
 
+/** What a clone or a fetch of the project's repository runs with (#1695). */
+export interface UpstreamAccess {
+  readonly env: Readonly<Record<string, string>>;
+  /** Ends git when the job is stopped; git's failure is then the signal's reason. */
+  readonly signal?: AbortSignal | undefined;
+  /** What `repository-no-access` says; absent is that this computer's own access did not do. */
+  readonly noAccess?: string | undefined;
+}
+
 export interface GitEnvs {
   /** The runner's git env: the mirror fetch may use the runner's own read access. */
   readonly runner: Readonly<Record<string, string>>;
+  /** How the calls that reach the upstream run, and only those; absent is the runner's git env. */
+  readonly upstream?: UpstreamAccess | undefined;
   /** The env a job's git would see (fresh HOME): config is judged and the clone made with it. */
   readonly job: Readonly<Record<string, string>>;
   /** Runs the clone's git as the job's user (the `user` backend); absent → the runner's own git. */
@@ -94,10 +105,14 @@ const UPSTREAM_HEAD = /^ref: (refs\/heads\/[^\s]+)\tHEAD$/m;
  * Points the mirror's `HEAD` (a file, not config, so a job could rewrite it) at the branch the upstream names as its
  * default (#721): `vendorPlugin` reads `HEAD`, and the job's clone checks it out. Refused when the upstream names none.
  */
-async function pinMirrorHead(mirror: string, env: Readonly<Record<string, string>>): Promise<void> {
+async function pinMirrorHead(
+  mirror: string,
+  upstream: UpstreamAccess,
+  env: Readonly<Record<string, string>>,
+): Promise<void> {
   const advertised = await runUpstreamGit(
     ['--git-dir', mirror, 'ls-remote', '--symref', 'origin', 'HEAD'],
-    env,
+    upstream,
   );
   const branch = UPSTREAM_HEAD.exec(advertised)?.[1];
   if (branch === undefined) {
@@ -110,16 +125,19 @@ async function pinMirrorHead(mirror: string, env: Readonly<Record<string, string
 /** A git call to the upstream: a read it refuses is the owner's to fix (a private repository), not to retry (#1612). */
 async function runUpstreamGit(
   args: readonly string[],
-  env: Readonly<Record<string, string>>,
+  { env, signal, noAccess }: UpstreamAccess,
 ): Promise<string> {
   try {
-    return await runGit(args, env, { judgesAccess: true });
+    return await runGit(args, env, { judgesAccess: true, signal });
   } catch (error: unknown) {
+    // A stop revokes the token under git, which then complains about access: the stop is what happened.
+    signal?.throwIfAborted();
     if (error instanceof GitError && error.isAccessRefused) {
       throw Object.assign(
         new LaunchRefusal(
           'repository-no-access',
-          "this computer may not read the project's repository: it is private, renamed or gone; give the runner's user read access",
+          noAccess ??
+            "this computer may not read the project's repository: it is private, renamed or gone; give the runner's user read access",
         ),
         { cause: error },
       );
@@ -132,6 +150,7 @@ async function runUpstreamGit(
 export async function syncMirror(home: string, slug: string, url: string, envs: GitEnvs): Promise<string> {
   const mirror = mirrorPathOf(home, slug);
   const expected = { kind: 'mirror', originUrl: url, allowedHelper: null } as const;
+  const upstream = envs.upstream ?? { env: envs.runner };
   const work = join(home, 'work');
   await ensurePrivateDir(work);
   // Earlier releases left it open to the job user, who could read every project's source there (#1554).
@@ -145,15 +164,28 @@ export async function syncMirror(home: string, slug: string, url: string, envs: 
     // The refspec on the command line, so the config's is never what maps upstream refs (#721).
     await runUpstreamGit(
       ['--git-dir', mirror, 'fetch', '--prune', '--quiet', 'origin', MIRROR_REFSPEC],
-      envs.runner,
+      upstream,
     );
-    await pinMirrorHead(mirror, envs.runner);
+    await pinMirrorHead(mirror, upstream, envs.runner);
   } else {
-    await runUpstreamGit(['clone', '--mirror', '--quiet', '--template=', '--', url, mirror], envs.runner);
+    await runUpstreamGit(['clone', '--mirror', '--quiet', '--template=', '--', url, mirror], upstream);
   }
   await assertNoHooks(join(mirror, 'hooks'));
   await assertCleanGitConfig(mirror, envs.job, expected);
   return mirror;
+}
+
+/** Packs the mirror when git finds it due: a fetch with a token starts no maintenance of its own. */
+export async function packMirror(
+  home: string,
+  slug: string,
+  env: Readonly<Record<string, string>>,
+): Promise<void> {
+  // In the foreground: the next step copies the mirror.
+  await runGit(
+    ['--git-dir', mirrorPathOf(home, slug), 'gc', '--auto', '--quiet'],
+    withGitConfig(env, [['gc.autoDetach', 'false']]),
+  );
 }
 
 /**
@@ -320,6 +352,8 @@ export interface JobCodeInput {
   readonly upstream: string;
   readonly sandbox: Pick<Sandbox, 'root' | 'clone'>;
   readonly envs: GitEnvs;
+  /** The mirror is up to date and the upstream is not reached again; nothing was copied for the job yet. */
+  readonly fetched?: (() => Promise<void>) | undefined;
   /** Hands the job's folder over to the job: from here on the job's user can write in it. */
   readonly open: () => Promise<void>;
 }
@@ -340,6 +374,7 @@ export async function prepareJobCode(input: JobCodeInput): Promise<JobCode> {
   const jobMirror = envs.jobGit === undefined ? null : join(sandbox.root, 'mirror');
   const code = await mirrorLock.run(mirrorPathOf(home, slug), async (): Promise<JobCode> => {
     const mirror = await syncMirror(home, slug, upstream, envs);
+    await input.fetched?.();
     const plugin = await vendorPluginSource(sandbox.root, mirror, envs.job, envs.dirMode);
     if (jobMirror === null) {
       await cloneForJob(mirror, sandbox.clone, upstream, envs);

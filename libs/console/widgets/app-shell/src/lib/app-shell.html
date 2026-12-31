@@ -64,7 +64,8 @@
   </tc-list>
 
   <div class="shell__projects">
-    @defer (on immediate) { @switch (projects.status()) { @case ('ready') { @if (projects.hasProjects()) {
+    @defer (when isFirstScreenSettled()) { @switch (projects.status()) { @case ('ready') { @if
+    (projects.hasProjects()) {
     <tc-project-switcher />
     } @else {
     <tc-state-block kind="empty" compact [title]="'shell.noProjects' | transloco" />
@@ -100,13 +101,14 @@
     <!-- #1552: the runner help's quiet entry, while a runner problem holds the account's work back. -->
     <tc-list-row button data-testid="sidebar-runner-help" (click)="openRunnerHelp($event)">
       <tc-icon tc-row-leading name="server" />
-      <span tc-row-title
+      <!-- #1649: told apart from the rows around it by its weight and the warning chip's glyph, not by a «!» alone. -->
+      <span tc-row-title class="shell__runner-title"
         ><span aria-hidden="true">{{ label | transloco }}</span
         ><span class="tc-sr-only"
           >{{ 'runners.help.entry.aria' | transloco: { label: label | transloco } }}</span
         ></span
       >
-      <tc-chip tc-row-trailing tone="warning" aria-hidden="true">!</tc-chip>
+      <tc-chip tc-row-trailing tone="warning" icon="alert" aria-hidden="true" />
     </tc-list-row>
     }
     <tc-list-row button data-testid="sidebar-add-project" (click)="go(addProjectUrl)">
@@ -120,7 +122,7 @@
   </tc-list>
   <!-- #1559: apart from the rest and in the same quiet tone; the danger tone is the confirmation's.
        #1689: where it was last shown its place is kept, or it would lift the rows above from under a press. -->
-  @if (stop(); as stop) {
+  @if (stopRow(); as stop) {
   <div class="shell__stop">
     <tc-list plain>
       @if (stop.entry === 'stopped') {
@@ -171,6 +173,24 @@
          join this bar through the outlet's injector, so they fold with the shell's. #1423 S9a: at 320 px even the
          pinned New task and Commands fold, Commands first, before the name would be cut. -->
     <tc-action-bar #bar compact foldPinned class="shell__bar-actions">
+      @if (barRunnerHelpLabel(); as label) {
+      <!-- #1552, #1693: it comes late, so it stands first in the row, which ends at the right edge, and is marked so:
+           nothing moves from under a press. In «Ещё» the dot speaks for it. -->
+      <button
+        tc-icon-button
+        class="shell__runner-help"
+        type="button"
+        data-testid="bar-runner-help"
+        tcActionLate
+        tcActionIcon="server"
+        [tcAction]="label | transloco"
+        [tcActionAttention]="label | transloco"
+        [attr.aria-label]="'runners.help.entry.aria' | transloco: { label: label | transloco }"
+        (click)="openRunnerHelp($event)"
+      >
+        <tc-icon name="server" size="lg" />
+      </button>
+      }
       <ng-container [ngTemplateOutlet]="screenAction()" [ngTemplateOutletInjector]="bar.outletInjector" />
       @if (showsNotices()) {
       <a
@@ -212,22 +232,6 @@
       >
         <tc-icon name="settings" size="lg" />
       </a>
-      @if (runnerHelpLabel(); as label) {
-      <!-- #1552: last, so it stays in the bar longest (unpinned actions fold from the left: Notices, then Settings).
-           It sets no tcActionAttention: the «Ещё» dot stays the notices' mark. -->
-      <button
-        tc-icon-button
-        class="shell__runner-help"
-        type="button"
-        data-testid="bar-runner-help"
-        tcActionIcon="server"
-        [tcAction]="label | transloco"
-        [attr.aria-label]="'runners.help.entry.aria' | transloco: { label: label | transloco }"
-        (click)="openRunnerHelp($event)"
-      >
-        <tc-icon name="server" size="lg" />
-      </button>
-      }
     </tc-action-bar>
   </span>
 </header>
@@ -252,7 +256,7 @@
   }
 </main>
 
-<!-- Every toast follows a user action, which comes after the first idle moment. -->
-@defer (on idle) {
+<!-- Every toast follows a user action, which comes after the first screen. -->
+@defer (when isFirstScreenSettled()) {
 <tc-toast-outlet />
 }

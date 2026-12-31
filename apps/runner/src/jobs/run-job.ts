@@ -1,4 +1,4 @@
-import { realpath } from 'node:fs/promises';
+import { mkdir, realpath, rm } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import {
   CONSOLE_BLOCKED_REASON,
@@ -30,8 +30,8 @@ import { claudeLaunchArgv } from '../claude/launch-argv';
 import { writeManagedSettings } from '../claude/managed-settings';
 import { refuseProjectSettingsCommands } from '../claude/project-settings';
 import { assertHostManagedSettings } from '../claude/host-managed-settings';
-import { allowsChatAct, promptOf, toolControlsOf, withoutChatAct } from '../claude/prompts';
-import type { StreamResult } from '../claude/stream-json';
+import { allowsChatAct, promptOf, toolControlsOf, withoutChatAct, withoutChatFiles } from '../claude/prompts';
+import { withoutText, type StreamResult } from '../claude/stream-json';
 import { stepNextMetricOf } from '../claude/step-next';
 import { ConsoleRedirectedError, RunnerApiError, type ClaimedJob } from '../client/runner-client';
 import { watchSettingsOf, type RunnerConfig } from '../config/config';
@@ -41,10 +41,15 @@ import { DEFAULT_TOOLCHAIN_PATH, buildJobEnv } from '../env/env-builder';
 import { jobGitEnvOf, runnerGitEnv, withReadToken } from '../git/git';
 import { bundleArgsOf } from '../git/job-pack';
 import { assertPatchedGit } from '../git/patched-git';
-import { assertPluginAtLeast, chatActDecisionOf, type PluginCheckInput } from '../git/plugin-version';
+import {
+  assertPluginAtLeast,
+  chatActDecisionOf,
+  chatFilesDecisionOf,
+  type PluginCheckInput,
+} from '../git/plugin-version';
 import { gitHubRepositoryLookup, type GitHubRepositoryLookup } from '../client/github-repository';
 import { projectRepositoryOf } from '../git/project-repository';
-import { prepareJobCode } from '../git/workspace';
+import { packMirror, prepareJobCode } from '../git/workspace';
 import { JobLimits, limitResetOf, shapeLoggerOnce, signInOf } from '../limits/limits-state';
 import type { StreamRateLimit } from '../limits/rate-limit-event';
 import type { JobRegistry } from '../proxy/job-registry';
@@ -56,6 +61,7 @@ import { JobPusher, type JobPusherDeps } from './job-pusher';
 import { runnerLaunchControls, type LaunchControls } from './launch-controls';
 import { LeaseFence } from './lease-fence';
 import { LaunchRefusal } from './refusal';
+import { RepositoryReader, mayHoldReadToken, type ReadingDeps } from './repository-reader';
 import { RoleKeyError, type RoleKeyring } from './role-keyring';
 import { contextLimitOf } from '../watch/context-watch';
 import { handoffFileOf } from '../watch/handoff';
@@ -133,6 +139,11 @@ export interface JobRunDeps {
    * `/ops/push` answers 501.
    */
   readonly pushing?: Pick<JobPusherDeps, 'console' | 'github' | 'gitOrigin'>;
+  /**
+   * Read tokens for the runner's own fetch of a repository the console names (#1695), only where the job cannot see the
+   * runner's processes (`mayHoldReadToken`). Without it the computer's own git access is used.
+   */
+  readonly reading?: ReadingDeps;
   /** What the launch is judged against (#1567); the runner's own when absent. */
   readonly launchControls?: LaunchControls;
   readonly heartbeatMs?: number;
@@ -173,7 +184,7 @@ export interface JobReport {
 const HEARTBEAT_MS = 60_000;
 const FLUSH_MS = 2_000;
 /** A token request still in flight (30 s), then three tries to revoke what it brought (10 s each), and the report. */
-const PUSH_END_MS = 75_000;
+const TOKEN_END_MS = 75_000;
 
 const clip = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 
@@ -370,12 +381,30 @@ export async function runJob(
     }
     const plan = launchPlanOf(job.role, teamConfig);
     events.push({ level: 'info', kind: 'notice', payload: teamConfigNoticeOf(plan) });
-    const upstream = await projectRepositoryOf({
+    let reader: RepositoryReader | undefined;
+    if (deps.reading !== undefined && mayHoldReadToken(backend)) {
+      const opened = new RepositoryReader({
+        ...deps.reading,
+        jobId: job.id,
+        stopped: stopping.signal,
+        sourceEnv: deps.sourceEnv,
+        notice: (payload) => events.push({ level: 'info', kind: 'notice', payload }),
+        onError: reportError,
+      });
+      reader = opened;
+      // Registered before a token is asked for, so that whatever ends the job ends the token.
+      end.add('ending the read token', () => opened.close(), TOKEN_END_MS);
+      stopping.signal.addEventListener('abort', () => {
+        opened.revoke().catch(reportError);
+      });
+    }
+    const publicLookup = deps.repositoryLookup ?? gitHubRepositoryLookup();
+    const repository = await projectRepositoryOf({
       home: deps.home,
       slug: job.projectSlug,
       readConfigured: deps.readRepositories ?? (async () => config.repositories),
       offered: deps.repository,
-      lookup: deps.repositoryLookup ?? gitHubRepositoryLookup(),
+      lookup: reader?.lookupOr(publicLookup) ?? publicLookup,
       onAccepted: ({ id, fullName }, renamed) => {
         events.push({
           level: 'info',
@@ -384,6 +413,7 @@ export async function runJob(
         });
       },
     });
+    const upstream = repository.url;
     await readySigning(job, upstream, deps, events);
     const runnerGit = runnerGitEnv(deps.sourceEnv);
     const pushing = job.kind === 'task' && backend.kind === 'user' ? deps.pushing : undefined;
@@ -433,12 +463,26 @@ export async function runJob(
       job: jobGitEnvOf(runnerGit, sandbox.home),
     };
     const settingsPath = await writeManagedSettings(sandbox.root, plan.settings);
+    // The last step before the fetch, so that a token no lookup above needed is asked for only now.
+    const fetchHome = join(sandbox.root, 'fetch-home');
+    await mkdir(fetchHome, { mode: 0o700 });
+    const access =
+      repository.accepted === null
+        ? null
+        : ((await reader?.accessTo(repository.accepted, fetchHome)) ?? null);
     const { mirror, plugin: pluginSource } = await prepareJobCode({
       home: deps.home,
       slug: job.projectSlug,
       upstream,
       sandbox,
-      envs: gitEnvs,
+      envs: { ...gitEnvs, upstream: access ?? { env: gitEnvs.runner, noAccess: reader?.noAccess } },
+      fetched: async () => {
+        await reader?.fetched();
+        await rm(fetchHome, { recursive: true, force: true });
+        if (access !== null) {
+          await packMirror(deps.home, job.projectSlug, runnerGit).catch(reportError);
+        }
+      },
       open: () => backend.open(prepared),
     });
     await refuseProjectSettingsCommands(sandbox.clone);
@@ -468,6 +512,18 @@ export async function runJob(
         kind: 'notice',
         payload: chatAct.allowed ? { chatAct: 'allowed' } : { chatAct: 'withheld', reason: chatAct.reason },
       });
+      // A later release than `chat act` needs, so a plugin refused above is not judged twice.
+      const chatFiles = chatAct.allowed ? await chatFilesDecisionOf(pluginCheck) : chatAct;
+      if (!chatFiles.allowed) {
+        launchKind = withoutChatFiles(launchKind);
+      }
+      events.push({
+        level: chatFiles.allowed ? 'info' : 'warn',
+        kind: 'notice',
+        payload: chatFiles.allowed
+          ? { chatFiles: 'allowed' }
+          : { chatFiles: 'withheld', reason: chatFiles.reason },
+      });
     }
     // `files get` prints the path with its links resolved. The job's root is the runner's own and the temp folder in it
     // the job user's, so only the root is resolved. In a container the folder is mounted under the path as it is.
@@ -491,7 +547,7 @@ export async function runJob(
         onError: reportError,
       });
       pusher = connected;
-      end.add('closing the push', () => connected.close(), PUSH_END_MS);
+      end.add('closing the push', () => connected.close(), TOKEN_END_MS);
       // A stop does not wait for the job's processes to die: the token is revoked at once.
       stopping.signal.addEventListener('abort', () => {
         connected.close().catch(reportError);
@@ -575,7 +631,8 @@ export async function runJob(
             return launched;
           },
           kill: (target) => backend.kill(target),
-          push: (...pushed) => events.push(...pushed),
+          push: (...pushed) =>
+            events.push(...(kind.keepsTextPrivate === true ? withoutText(pushed) : pushed)),
           report: (watch) => beat(watch),
           observeRateLimit,
           stopped: () => stopReason !== null,
@@ -589,7 +646,7 @@ export async function runJob(
       );
       ({ finish, limit } = finishOf(
         outcome,
-        job.kind,
+        { kind: job.kind, keepsTextPrivate: kind.keepsTextPrivate === true },
         events,
         deps,
         stopReason,
@@ -608,6 +665,8 @@ export async function runJob(
         payload: { refused: error.reason, detail: clip(error.message, 500) },
       });
       finish = failed(`Launch refused: ${error.message}`, { reason: error.reason });
+    } else if (stopping.signal.aborted && error === stopping.signal.reason) {
+      finish = failed(`Stopped before the launch: ${String(stopReason)}`, { reason: stopReason });
     } else {
       reportError(error);
       finish = failed('The runner failed while preparing or running the job.', {
@@ -793,9 +852,18 @@ async function readySigning(
 }
 
 /** How the job ended, from its last process and the usage summed over its sessions. */
+/** Why a session failed, told without its words. */
+function wordlessFailureOf(final: StreamResult | null, exitCode: number | null): string {
+  const error = final?.apiError ?? null;
+  if (error === null) {
+    return `The CLI exited with ${String(exitCode)}.`;
+  }
+  return `The Claude API refused the request: ${error.code}${error.status === null ? '' : ` (${String(error.status)})`}.`;
+}
+
 function finishOf(
   outcome: SessionsOutcome,
-  kind: ClaimedJob['kind'],
+  { kind, keepsTextPrivate }: { readonly kind: ClaimedJob['kind']; readonly keepsTextPrivate: boolean },
   events: EventQueue,
   deps: JobRunDeps,
   stopped: StopReason | null,
@@ -804,6 +872,7 @@ function finishOf(
   const { status, metrics } = outcome;
   const exit: Pick<ExitStatus, 'exitCode' | 'signal'> = { exitCode: status.exitCode, signal: status.signal };
   const final: StreamResult | null = outcome.result;
+  const words = keepsTextPrivate ? '' : (final?.text ?? '');
   if (stopped !== null) {
     return {
       finish: failed(`Stopped: ${stopped}`, { reason: stopped, ...exit, ...metrics }),
@@ -823,7 +892,7 @@ function finishOf(
       return {
         finish: {
           result: 'finished',
-          summary: clip(final?.text ?? '', JOB_SUMMARY_MAX_LENGTH),
+          summary: clip(words, JOB_SUMMARY_MAX_LENGTH),
           metrics: { exitCode: 0, ...metrics, ...stepNextMetricOf(kind, final?.text ?? '') },
           acted: false,
         },
@@ -856,16 +925,11 @@ function finishOf(
         };
       }
       return {
-        finish: failed(
-          final?.text !== undefined && final.text !== ''
-            ? final.text
-            : `The CLI exited with ${String(status.exitCode)}.`,
-          {
-            reason: 'exit',
-            ...exit,
-            ...metrics,
-          },
-        ),
+        finish: failed(words === '' ? wordlessFailureOf(final, status.exitCode) : words, {
+          reason: 'exit',
+          ...exit,
+          ...metrics,
+        }),
         limit: null,
       };
   }

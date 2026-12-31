@@ -1,4 +1,4 @@
-import { RUNNER_GIT_ENV_ALLOWED, tokenHeaderFor, withGitConfig } from './git';
+import { RUNNER_GIT_ENV_ALLOWED, tokenHeaderFor, withGitConfig, type GitConfigPair } from './git';
 
 /**
  * Git's environment for a call that carries a one-repository token (#1371): config from nowhere but this file. The
@@ -43,6 +43,7 @@ export interface TokenRemote {
 export function tokenGitEnv(
   env: Readonly<Record<string, string>>,
   { url, token }: TokenRemote,
+  more: readonly GitConfigPair[] = [],
 ): Record<string, string> {
   const scheme = new URL(url).protocol.slice(0, -1);
   return withGitConfig(env, [
@@ -52,5 +53,29 @@ export function tokenGitEnv(
     ['http.followRedirects', 'false'],
     ['protocol.allow', 'never'],
     [`protocol.${scheme}.allow`, 'always'],
+    // git's own end when no byte comes for five minutes: a runner that was killed ends none. A server that is still
+    // preparing a large repository sends a few bytes every five seconds.
+    ['http.lowSpeedLimit', '1'],
+    ['http.lowSpeedTime', '300'],
+    ...more,
+  ]);
+}
+
+/**
+ * `tokenGitEnv` for a fetch (#1695): git starts nothing that could outlive the fetch and keep its env (a detached
+ * maintenance or gc), and follows no submodule.
+ */
+export function tokenFetchEnv(
+  env: Readonly<Record<string, string>>,
+  remote: TokenRemote,
+  more: readonly GitConfigPair[] = [],
+): Record<string, string> {
+  return tokenGitEnv(env, remote, [
+    ['core.askPass', ''],
+    ['maintenance.auto', 'false'],
+    ['gc.auto', '0'],
+    ['fetch.recurseSubmodules', 'false'],
+    ['submodule.recurse', 'false'],
+    ...more,
   ]);
 }

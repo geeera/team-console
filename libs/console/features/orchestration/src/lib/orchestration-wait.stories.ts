@@ -75,6 +75,9 @@ export const StepCancelled: Story = { args: { reason: 'step-cancelled' } };
 /** The step found an item it cannot work on (`next: blocked`, #1126). */
 export const ItemNotWorkable: Story = { args: { reason: 'item-not-workable' } };
 
+/** #1734: the connected runner's release runs no team steps yet. */
+export const KindNotRun: Story = { args: { reason: 'kind-not-run', steps: 1 } };
+
 /** Continue pressed and not answered yet: the spinner, a second press does nothing. */
 export const Pending: Story = {
   decorators: [withContinue('pending')],

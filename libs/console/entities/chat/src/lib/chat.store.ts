@@ -1,10 +1,13 @@
 import { DOCUMENT } from '@angular/common';
-import { computed, effect, inject, Injectable, signal } from '@angular/core';
-import { IDLE_POLL_MS, LIVE_POLL_MS, pollWhileVisible } from '@console/shared/utils';
+import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
+import { UNDO_DURATION_MS } from '@console/shared/ui';
+import { IDLE_POLL_MS, LIVE_POLL_MS, startVisiblePoll, type VisiblePoll } from '@console/shared/utils';
 import {
   CHAT_ACTIONS_PAGE_MAX,
   CHAT_PAGE_DEFAULT,
   type AttachmentDto,
+  isChatActionUnderstood,
+  isChatDecisionKind,
   isChatRunKind,
   type ChatActionDto,
   type ChatActionViewState,
@@ -72,6 +75,9 @@ function ranRunActionsOf(actions: readonly (ChatActionDto | undefined)[]): ChatA
 /** A tap on a card on its way: which answer the owner gave. */
 export type ChatActionTap = 'confirm' | 'dismiss';
 
+/** A held decision leaves at least this long before its card expires, so the wait never costs the answer. */
+export const CHAT_HOLD_EXPIRY_MARGIN_MS = 5_000;
+
 /** Ascending by id (ULIDs are time-ordered), each id once: the thread's order is the Worker's. */
 function merged(held: readonly ChatMessageDto[], incoming: readonly ChatMessageDto[]): ChatMessageDto[] {
   const byId = new Map(held.map((message) => [message.id, message]));
@@ -91,6 +97,10 @@ function merged(held: readonly ChatMessageDto[], incoming: readonly ChatMessageD
  * Action cards (#1553) ride on the messages that carry them. When the status's `actionsChangedAt` moves past the
  * last change read, the changed cards are read (`GET …/chat/actions?changedSince=`, paged while a page is full) and
  * put on their messages; an open proposal turns `expired` on screen at its `expiresAt` by one timer, without a read.
+ *
+ * A tapped yes on a decision card waits here for `UNDO_DURATION_MS` before it is sent, so the owner can take it back
+ * (`answer`, `undoHeld`). It leaves sooner when the page is hidden or closed or the thread is left: a phone may end a
+ * hidden page without another event. If that last send does not arrive, the card is still open on the next visit.
  */
 @Injectable()
 export class ChatStore {
@@ -101,6 +111,8 @@ export class ChatStore {
   private staleWoken: string | null = null;
   /** The first page on its way: a status that answers before it waits, so the tail is never read twice. */
   private firstLoad: Promise<void> = Promise.resolve();
+  /** The status poll of the thread on screen; asked again when a turn goes live between two reads. */
+  private poll: VisiblePoll | null = null;
 
   readonly slug = signal<string | null>(null);
   readonly status = signal<ChatThreadStatus>('idle');
@@ -140,6 +152,10 @@ export class ChatStore {
   private readonly expiredIds = signal<ReadonlySet<string>>(new Set());
   /** The newest card change read through `…/chat/actions`; with the cards held, where the next read starts. */
   private actionCursor: string | null = null;
+  /** Decisions the owner tapped that have not been sent yet, by card id, with the timer that sends each. */
+  private readonly heldById = signal<ReadonlyMap<string, ReturnType<typeof setTimeout>>>(new Map());
+  /** Cards the owner answered with a button here, unless the answer failed and the card stayed open. */
+  private readonly answeredIds = new Set<string>();
   private readonly tapsById = signal<ReadonlyMap<string, ChatActionTap>>(new Map());
   /**
    * The owner's command words the Worker stored but ran nothing for (#1553 slice 3), by message id, with why. The
@@ -183,6 +199,21 @@ export class ChatStore {
     return this.tapsById().get(id) ?? null;
   }
 
+  /** Whether the owner's yes on decision card `id` still waits here and can be taken back. */
+  isHeld(id: string): boolean {
+    return this.heldById().has(id);
+  }
+
+  /** The owner's button answer to card `id` waits to be sent or is on its way, so nothing else should ask for one. */
+  isAnswering(id: string): boolean {
+    return this.isHeld(id) || this.tapOf(id) !== null;
+  }
+
+  /** Card `id` closed on the owner's own button here, not by itself. */
+  wasAnsweredHere(id: string): boolean {
+    return this.answeredIds.has(id);
+  }
+
   /** Why the last tap on card `id` did not go through, until the next tap. */
   tapFailureOf(id: string): ChatFailure | null {
     return this.tapFailuresById().get(id) ?? null;
@@ -192,13 +223,32 @@ export class ChatStore {
   watch(slug: string): () => void {
     this.reset(slug);
     this.firstLoad = this.loadFirst(this.ticket);
-    const stop = pollWhileVisible(
+    const poll = startVisiblePoll(
       this.document,
       async () => this.refreshStatus(),
-      () => (this.isLive() || this.isSending() ? CHAT_LIVE_POLL_MS : CHAT_IDLE_POLL_MS),
+      (visibility) => {
+        if (visibility === 'hidden') {
+          return null;
+        }
+        return this.isLive() || this.isSending() ? CHAT_LIVE_POLL_MS : CHAT_IDLE_POLL_MS;
+      },
+      { runAtStart: true },
     );
+    this.poll = poll;
+    const view = this.document.defaultView;
+    const sendHeld = (): void => this.sendAllHeld();
+    const onVisibility = (): void => {
+      if (this.document.visibilityState === 'hidden') {
+        sendHeld();
+      }
+    };
+    this.document.addEventListener('visibilitychange', onVisibility);
+    view?.addEventListener('pagehide', sendHeld);
     return () => {
-      stop();
+      this.document.removeEventListener('visibilitychange', onVisibility);
+      view?.removeEventListener('pagehide', sendHeld);
+      sendHeld();
+      poll.stop();
       // A read still on its way must not land in the next project's view.
       this.ticket += 1;
     };
@@ -284,6 +334,10 @@ export class ChatStore {
     if (slug === null) {
       return { ok: false, failure: { kind: 'error', slug: null, field: null, retryAfterSeconds: null } };
     }
+    if (confirms !== undefined) {
+      // The owner's own word sends the decision now; the tap still waiting for the same card would send it twice.
+      this.release(confirms);
+    }
     const ticket = this.ticket;
     // A retried send keeps its first place among the pending ones, so a failure never reorders them.
     const startedAt = this.pendingByKey().get(clientKey)?.startedAt ?? new Date().toISOString();
@@ -329,6 +383,7 @@ export class ChatStore {
       return result.value.action === undefined ? next : withChatActions(next, [result.value.action]);
     });
     this.wake.set(result.value.status);
+    this.poll?.reschedule();
     if (this.status() !== 'ready') {
       this.status.set('ready');
     }
@@ -382,18 +437,76 @@ export class ChatStore {
   }
 
   /**
+   * The owner's answer on a card. A yes to a decision is held first, so it can be taken back; everything else, and a
+   * decision sent again after a failure, goes at once.
+   */
+  answer(action: ChatActionDto, tap: ChatActionTap): void {
+    if (this.isHeld(action.id) || this.tapOf(action.id) !== null) {
+      return;
+    }
+    if (tap === 'dismiss' || !isChatDecisionKind(action.kind) || this.tapFailureOf(action.id) !== null) {
+      void this.tap(action.id, tap);
+      return;
+    }
+    const left = Date.parse(action.expiresAt) - Date.now() - CHAT_HOLD_EXPIRY_MARGIN_MS;
+    const timer = setTimeout(
+      () => this.sendHeld(action.id, false),
+      Math.max(0, Math.min(UNDO_DURATION_MS, left)),
+    );
+    this.heldById.update((held) => new Map(held).set(action.id, timer));
+  }
+
+  /** Takes a held decision back: nothing was sent, the card is open as before. */
+  undoHeld(id: string): void {
+    this.release(id);
+  }
+
+  private release(id: string): boolean {
+    const timer = this.heldById().get(id);
+    if (timer === undefined) {
+      return false;
+    }
+    clearTimeout(timer);
+    this.heldById.update((held) => without(held, id));
+    return true;
+  }
+
+  /** Sends a held decision, unless its card has closed meanwhile or no longer shows what it decides. */
+  private sendHeld(id: string, keepalive: boolean): void {
+    if (!this.release(id)) {
+      return;
+    }
+    const action = this.messages().find((message) => message.action?.id === id)?.action;
+    if (action && this.stateOf(action) === 'proposed' && isChatActionUnderstood(action)) {
+      void this.tap(id, 'confirm', { keepalive });
+    }
+  }
+
+  private sendAllHeld(): void {
+    for (const id of [...this.heldById().keys()]) {
+      this.sendHeld(id, true);
+    }
+  }
+
+  /**
    * The owner's tap on card `id`: runs it (`confirm`) or ends it (`dismiss`); one tap per card at a time. The card
    * shows the Worker's answer, or the refusal with the card brought up to date. Never throws.
    */
-  async tap(id: string, tap: ChatActionTap): Promise<ChatResult<ChatActionDto>> {
+  async tap(
+    id: string,
+    tap: ChatActionTap,
+    options: { readonly keepalive?: boolean } = {},
+  ): Promise<ChatResult<ChatActionDto>> {
     const slug = this.slug();
     if (slug === null || this.tapOf(id) !== null) {
       return { ok: false, failure: { kind: 'error', slug: null, field: null, retryAfterSeconds: null } };
     }
     const ticket = this.ticket;
+    this.answeredIds.add(id);
     this.tapsById.update((held) => new Map(held).set(id, tap));
     this.tapFailuresById.update((held) => without(held, id));
-    const result = tap === 'confirm' ? await this.api.confirm(slug, id) : await this.api.dismiss(slug, id);
+    const result =
+      tap === 'confirm' ? await this.api.confirm(slug, id, options) : await this.api.dismiss(slug, id);
     if (ticket !== this.ticket) {
       return result;
     }
@@ -402,6 +515,9 @@ export class ChatStore {
       this.noteRanActions([result.value], true);
       this.messages.update((held) => withChatActions(held, [result.value]));
       return result;
+    }
+    if (!closesChatCard(result.failure)) {
+      this.answeredIds.delete(id);
     }
     this.tapFailuresById.update((held) => new Map(held).set(id, result.failure));
     await this.afterCardRefusal(slug, ticket, id, result.failure);
@@ -425,6 +541,7 @@ export class ChatStore {
         this.wake.set(read.value);
         this.wakeFailure.set(null);
         this.wakeFailureFrom.set(null);
+        this.poll?.reschedule();
       } else {
         this.wakeFailure.set(read.failure);
         this.wakeFailureFrom.set('wake');
@@ -454,6 +571,12 @@ export class ChatStore {
     this.expiredIds.set(new Set());
     this.actionCursor = null;
     this.tapsById.set(new Map());
+    this.answeredIds.clear();
+    // Untracked: the thread calls `watch` inside an effect, which would otherwise run again on this very write.
+    for (const timer of untracked(this.heldById).values()) {
+      clearTimeout(timer);
+    }
+    this.heldById.set(new Map());
     this.commandRefusals.set(new Map());
     this.tapFailuresById.set(new Map());
     this.ranRunActions = new Set();

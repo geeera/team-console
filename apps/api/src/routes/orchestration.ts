@@ -25,6 +25,7 @@ import {
   JobsRepo,
   OrchestrationRepo,
   PullRequestsRepo,
+  RunnerRefusedKindsRepo,
   TeamStateRepo,
   currentResolvedViewOf,
   roleEnqueueLimitsOf,
@@ -53,7 +54,7 @@ import { readsRows } from '../read-models/tracker-reads';
 import { trackerWriteRefusal } from '../tracker/context';
 import { PAGE_MAX, SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
 import { accountStopRefusal, accountStopped } from './accounts';
-import { actionsOnSubscription } from './dispatch-problems';
+import { actionsOnSubscription, kindNotRun } from './dispatch-problems';
 import { jobAuditOf, jobDtoOf, jobDtoViewOf } from './jobs';
 import {
   orchestrationDtoOf,
@@ -338,6 +339,8 @@ async function startRun(c: Context, github: ApiGitHub): Promise<Response> {
       return jobExists(c, 'An orchestrator job is already queued or running for the project');
     case 'access-source-hosted':
       return actionsOnSubscription(c);
+    case 'kind-not-run':
+      return kindNotRun(c, 'orchestrate');
     case 'started':
       break;
   }
@@ -419,6 +422,9 @@ async function continueRun(c: Context): Promise<Response> {
   }
   const now = new Date();
   const at = now.toISOString();
+  if (await new RunnerRefusedKindsRepo(c.env.DB).isBlocked(row.slug, 'orchestrate', at)) {
+    return kindNotRun(c, 'orchestrate');
+  }
   await wakeAfter(c.env.DB, c.get('logger'), row.slug, 'continue', now, {
     causeAudit: jobAuditOf(c, row.account_id, at, 'orchestration.continued', row.slug, {
       run: run.runId,

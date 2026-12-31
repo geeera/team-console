@@ -8,6 +8,7 @@ import { httpFailureOf, kindBySlug, type HttpFailureTable } from '@console/share
  *   allow-list (#775), so nothing was queued;
  * - `exists` — 409 `job-exists`: a job of this kind is already queued or running for the project;
  * - `account-stopped` — 409: all work of the account is stopped (#1559);
+ * - `kind-not-run` — 409: no connected runner runs jobs of this kind (#1734), so nothing was queued;
  * - `invalid` — 413/422 (`job-invalid`): the request was refused as malformed;
  * - `rate-limited` — 429; `offline` — no answer; `timeout` — none in `JOB_CALL_TIMEOUT_MS`;
  * - `session-expired` — Access wants a new login (the app root takes over); `error` — anything else.
@@ -18,6 +19,7 @@ export type JobFailureKind =
   | 'not-cut-over'
   | 'exists'
   | 'account-stopped'
+  | 'kind-not-run'
   | 'invalid'
   | 'rate-limited'
   | 'offline'
@@ -49,6 +51,7 @@ const JOB_FAILURES: HttpFailureTable<JobFailureKind> = {
       {
         'job-exists': 'exists',
         'account-stopped': 'account-stopped',
+        'kind-not-run': 'kind-not-run',
         'tracker-not-cut-over': 'not-cut-over',
       },
       'error',
@@ -72,6 +75,7 @@ const FAILURE_KEYS: Readonly<Record<JobFailureKind, string>> = {
   'not-cut-over': 'jobs.err.kindNotAllowed',
   exists: 'jobs.err.exists',
   'account-stopped': 'stop.off.owner',
+  'kind-not-run': 'jobs.err.kindNotRun',
   invalid: 'jobs.err.invalid',
   'rate-limited': 'jobs.err.rateLimited',
   offline: 'jobs.err.offline',

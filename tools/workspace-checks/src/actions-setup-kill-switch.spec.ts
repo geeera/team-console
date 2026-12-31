@@ -122,8 +122,12 @@ describe('the operator’s stop is written by the operator alone (#759 SEC 4)', 
 
   it('is asked on every request of the write route, by the one module that mints the write token', () => {
     const callers = sources.filter((file) => read(file).includes('OperatorStopsRepo(')).sort();
-    // #1371: the job push token has its own stop, asked by the one module that mints a `job-push` token.
-    expect(callers).toEqual(['apps/api/src/actions/workflow-pr.ts', 'apps/api/src/jobs/push-token.ts']);
+    // #1371, #1695: the push and the read token have stops of their own, each asked by the one module that mints it.
+    expect(callers).toEqual([
+      'apps/api/src/actions/workflow-pr.ts',
+      'apps/api/src/jobs/push-token.ts',
+      'apps/api/src/jobs/read-token.ts',
+    ]);
     const flow = read('apps/api/src/actions/workflow-pr.ts');
     // The stop is judged before the mint, in the function that mints.
     expect(flow.indexOf('await isSetupWriteAllowed(env)')).toBeGreaterThan(-1);
@@ -153,29 +157,48 @@ describe('ACCOUNT_STOP_OFFERED is off everywhere and set by the reviewed wrangle
 });
 
 /**
- * #1371 (ADR 0008 "Amendment (#1371)"): push tokens for `task` jobs run only while `ALLOW_JOB_PUSH_TOKENS` is exactly
- * `true` in the reviewed wrangler.jsonc and no operator stop `job-push-token` is in D1. Off in every environment.
+ * The tokens a runner gets for its job: to push (#1371) and to read (#1695), ADR 0008's amendments of those numbers.
+ * Each runs only while its own var is exactly `true` in the reviewed wrangler.jsonc and its own operator stop is not in
+ * D1. Off in every environment.
  */
-describe('ALLOW_JOB_PUSH_TOKENS is set by the reviewed wrangler.jsonc alone, and off everywhere (#1371)', () => {
-  const JOB_PUSH_SWITCH = 'ALLOW_JOB_PUSH_TOKENS';
+describe.each([
+  {
+    name: 'ALLOW_JOB_PUSH_TOKENS',
+    stop: 'job-push-token',
+    flow: 'apps/api/src/jobs/push-token.ts',
+    route: 'apps/api/src/routes/runner-push-tokens.ts',
+    judge: 'await isJobPushAllowed(c.env)',
+    issue: 'issueJobPushToken(',
+    amendment: 'Amendment (#1371, ',
+  },
+  {
+    name: 'ALLOW_JOB_READ_TOKENS',
+    stop: 'job-read-token',
+    flow: 'apps/api/src/jobs/read-token.ts',
+    route: 'apps/api/src/routes/runner-read-tokens.ts',
+    judge: 'await isJobReadAllowed(c.env)',
+    issue: 'issueJobReadToken(',
+    amendment: 'Amendment (#1695, ',
+  },
+])('$name is set by the reviewed wrangler.jsonc alone, and off everywhere', (token) => {
   const sources = [...filesUnder('apps'), ...filesUnder('libs')].filter(
     (file) => file.endsWith('.ts') && !/\.(spec|test)\.ts$/.test(file) && !file.includes('/testing/'),
   );
 
   it('is never passed as --var, never a secret, and named by no workflow or owner script', () => {
     expect(
-      DEPLOY_SURFACE.filter((file) => new RegExp(`--var[\\s=]+["']?${JOB_PUSH_SWITCH}\\b`).test(read(file))),
+      DEPLOY_SURFACE.filter((file) => new RegExp(`--var[\\s=]+["']?${token.name}\\b`).test(read(file))),
     ).toEqual([]);
     expect(
       DEPLOY_SURFACE.filter((file) =>
-        new RegExp(
-          `secret\\s+(?:put|bulk)[^\\n]*${JOB_PUSH_SWITCH}|(?:secrets|vars)\\.${JOB_PUSH_SWITCH}\\b`,
-        ).test(read(file)),
+        new RegExp(`secret\\s+(?:put|bulk)[^\\n]*${token.name}|(?:secrets|vars)\\.${token.name}\\b`).test(
+          read(file),
+        ),
       ),
     ).toEqual([]);
     expect(
       [...filesUnder('.github'), ...filesUnder('tools/owner-setup')].filter((file) =>
-        read(file).includes(JOB_PUSH_SWITCH),
+        read(file).includes(token.name),
       ),
     ).toEqual([]);
   });
@@ -183,14 +206,14 @@ describe('ALLOW_JOB_PUSH_TOKENS is set by the reviewed wrangler.jsonc alone, and
   it.each(DEPLOY_ENVIRONMENTS)(
     'is the literal false in apps/api/wrangler.jsonc for %s, and absent on hooks',
     (env) => {
-      expect(readWorkerConfig('api', env).vars[JOB_PUSH_SWITCH]).toBe('false');
-      expect(readWorkerConfig('hooks', env).vars).not.toHaveProperty(JOB_PUSH_SWITCH);
+      expect(readWorkerConfig('api', env).vars[token.name]).toBe('false');
+      expect(readWorkerConfig('hooks', env).vars).not.toHaveProperty(token.name);
     },
   );
 
   it('is a generated wrangler var of the api Worker in the environment manifest', () => {
     const manifest = read('.product-team/environment-manifest.yml');
-    const start = manifest.indexOf(`- name: ${JOB_PUSH_SWITCH}\n`);
+    const start = manifest.indexOf(`- name: ${token.name}\n`);
     expect(start).toBeGreaterThan(-1);
     const next = manifest.indexOf('\n  - name: ', start + 1);
     const entry = manifest.slice(start, next === -1 ? undefined : next);
@@ -201,25 +224,23 @@ describe('ALLOW_JOB_PUSH_TOKENS is set by the reviewed wrangler.jsonc alone, and
 
   it('is read by one function of the api Worker, and only its exact `true` switches it on', () => {
     const readers = sources.filter((file) =>
-      new RegExp(`\\.${JOB_PUSH_SWITCH}\\b|\\[['"]${JOB_PUSH_SWITCH}['"]\\]`).test(read(file)),
+      new RegExp(`\\.${token.name}\\b|\\[['"]${token.name}['"]\\]`).test(read(file)),
     );
     expect(readers).toEqual(['apps/api/src/github.ts']);
-    expect(read('apps/api/src/github.ts')).toContain(
-      `env.${JOB_PUSH_SWITCH} === 'true' ? 'enabled' : 'disabled'`,
-    );
+    expect(read('apps/api/src/github.ts')).toContain(`env.${token.name} === 'true' ? 'enabled' : 'disabled'`);
   });
 
   it('judges the switch and the stop before the mint, in the function that mints', () => {
-    const flow = read('apps/api/src/jobs/push-token.ts');
-    expect(flow).toContain("isStopped('job-push-token')");
-    const route = read('apps/api/src/routes/runner-push-tokens.ts');
-    expect(route.indexOf('await isJobPushAllowed(c.env)')).toBeGreaterThan(-1);
-    expect(route.indexOf('await isJobPushAllowed(c.env)')).toBeLessThan(route.indexOf('issueJobPushToken('));
+    const flow = read(token.flow);
+    expect(flow).toContain(`isStopped('${token.stop}')`);
+    const route = read(token.route);
+    expect(route.indexOf(token.judge)).toBeGreaterThan(-1);
+    expect(route.indexOf(token.judge)).toBeLessThan(route.indexOf(token.issue));
   });
 
   it('is documented as an incident step that needs no deploy', () => {
     const runbook = read('docs/runbooks/deploy-and-rollback.md');
-    expect(runbook).toContain("'job-push-token'");
-    expect(read('docs/decisions/0008-multi-tenant-console.md')).toContain('Amendment (#1371, ');
+    expect(runbook).toContain(`'${token.stop}'`);
+    expect(read('docs/decisions/0008-multi-tenant-console.md')).toContain(token.amendment);
   });
 });

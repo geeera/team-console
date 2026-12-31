@@ -4,7 +4,7 @@
  *
  * `.tc-check-glyph` is the kit's own checkbox and radio. The native `<input>` stays for semantics, forms and the
  * keyboard; `appearance: none` drops the browser's drawing and the box, dot and bar are drawn here from tokens, so
- * both skins and both schemes follow with no own colours. Choice and CheckRow put the class on their input. The tap
+ * both schemes follow with no own colours. Choice and CheckRow put the class on their input. The tap
  * target is the row around the glyph (`--control-h`, 44 px on touch), never the glyph itself.
  */
 .tc-check-glyph {
@@ -167,18 +167,29 @@
 }
 
 /*
- * The one focus of every text input (#1642): the edge turns ink and two hairlines thick. It is an outline pulled over
- * the box's own border, so nothing moves or glows, no child covers it, and forced colours keep it. The kit's inputs, the
- * composer and the comment box put `tc-field-edge` on the element that draws the box.
+ * The one focus of every text input (#1642, calmer since #1649): the edge takes the accent, a little thicker than the
+ * hairline. It is an outline pulled over the box's own border, so nothing moves or glows, no child covers it, and
+ * forced colours keep it. The kit's inputs, the composer and the comment box put `tc-field-edge` on the element that
+ * draws the box.
  */
 :is(.tc-input, .tc-field-edge):focus-within {
-  outline: var(--focus-w) solid var(--field-focus-edge);
-  outline-offset: calc(var(--focus-w) * -1);
+  outline: var(--field-focus-w) solid var(--field-focus-edge);
+  outline-offset: calc(var(--field-focus-w) * -1);
 }
 
-/* The focused edge covers the box's red border, so an invalid input takes a red one, whoever draws the box. */
+/* The focused edge covers the box's red border, so an invalid input takes a red one, whoever draws the box. Its rest
+   edge is red already, so focus shows by thickness: the ring's width, not the calm one. */
 :is(.tc-input, .tc-field-edge):is([aria-invalid='true'], :has([aria-invalid='true'])) {
   --field-focus-edge: var(--danger-text);
+  --field-focus-w: var(--focus-w);
+}
+
+/* Forced colours paint the edge and the resting border alike, and 1.5 px snaps to the border's one device pixel, so
+   there too focus shows by the ring's width. */
+@media (forced-colors: active) {
+  :is(.tc-input, .tc-field-edge) {
+    --field-focus-w: var(--focus-w);
+  }
 }
 
 /* The input inside a box that carries the edge draws none of its own. */

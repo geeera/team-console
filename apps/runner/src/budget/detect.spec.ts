@@ -14,6 +14,7 @@ const now = new Date('2026-11-13T12:00:00.000Z');
 const minutes = (n: number): string => new Date(now.getTime() + n * 60_000).toISOString();
 const errorResult = (text: string): StreamResult => ({
   isError: true,
+  apiError: null,
   subtype: 'success',
   text,
   costUsd: 0.1,

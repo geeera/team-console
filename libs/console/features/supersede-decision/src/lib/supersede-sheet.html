@@ -6,8 +6,9 @@
     </p>
     @if (failed.replacement; as ref) {
     <a class="supersede__link" [routerLink]="['/decisions']" [queryParams]="{ focus: ref.id }"
-      >{{ 'decisions.replaced.by' | transloco: { date: (ref.decidedAt | localDay) } }} →</a
-    >
+      >{{ 'decisions.replaced.by' | transloco: { date: (ref.decidedAt | localDay) } }}
+      <tc-icon name="arrow-right" size="sm"
+    /></a>
     }
   </section>
   } @case ('not-later') {

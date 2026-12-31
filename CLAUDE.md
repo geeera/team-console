@@ -1,8 +1,8 @@
 # Team Console — guidance for coding agents
 
 A control panel for the product team (the product-team plugin): questions, PM chat, sprint board, designs — as a
-PWA on iPhone and Mac. Read first: `docs/product-brief.md`, `docs/decisions/` (0001 stack and architecture, 0012
-visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the source of truth — the #309 target architecture), `.product-team/project.yml`. Deploy and rollback: `docs/runbooks/deploy-and-rollback.md`.
+PWA on iPhone and Mac. Read first: `docs/product-brief.md`, `docs/decisions/` (0001 stack and architecture, 0017
+visual direction «Разбор» (supersedes 0002 §1 and 0012), 0006 the console as the source of truth — the #309 target architecture), `.product-team/project.yml`. Deploy and rollback: `docs/runbooks/deploy-and-rollback.md`.
 
 ## Rules
 - The team works through `.claude/product-team/` (vendored plugin) — backlog in GitHub Issues, every change a PR to
@@ -46,7 +46,7 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   entry comes as `{ path, ownerOnly: true }`) are absent for a member — absent is hidden, `budgetUsd: null` stays the
   owner's "no budget"; one helper, `ownerMoneyOf` in `apps/api/src/projects/owner-money.ts`. Enqueue refuses a switched-off role (409 `role-disabled`) and sets
   `jobs.max_minutes = min(role.max_minutes, requested)`.
-- Design tokens only («Пульт», ADR 0012); no raw colours, spacing, durations or z-index in components —
+- Design tokens only («Разбор», ADR 0017); no raw colours, spacing, durations or z-index in components —
   `tools/design-lint` (part of `nx run-many -t lint`) fails on one in any `libs/console/**` or `apps/console` css.
 - Accounts are the tenant (ADR 0008, #466): every account-level table carries `account_id`; every route registered on
   the api Worker declares a scope rule in `apps/api/src/auth/route-scope.ts` and `route-scope.spec.ts` fails on one
@@ -76,6 +76,12 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   (`apps/runner/src/jobs/job-pusher.ts`) takes the commits in as data (`git/job-pack.ts`), pushes with config from
   `git/token-git-env.ts` alone, and `OneUseToken` (`jobs/one-use-token.ts`) revokes and settles on every path. `run-job.ts` gives a pusher to a `task` job on the `user`
   backend only, and closes it at every stop and end of the job.
+- Read tokens for a runner's own fetch (#1695, ADR 0008 "Amendment (#1695)", migration 0084): `POST
+  /runner/jobs/:id/read-token` gives the runner holding a live job a token that reads the project's one repository.
+  `apps/api/src/jobs/read-token.ts` is the only caller of the `job-read` mint, `JobReadTokensRepo` the only writer of
+  `job_read_tokens`. Its switch `ALLOW_JOB_READ_TOKENS` and stop `job-read-token` are apart from the push's; off everywhere.
+  In the runner `jobs/repository-reader.ts` holds the token for the mirror's fetch only (`tokenFetchEnv`) and ends it before
+  anything is copied for the job; a job never gets one, and never fetches.
 - Console-driven orchestration (#1039, ADR 0010, migration 0045): a run is a chain of short `orchestrate` step jobs,
   never one long one; the run lock is `team_state.orchestrate_run_id`, cleared by a hard-cancel Stop. A step mints
   `task` children only through `POST …/jobs/:id/children`, for `TASK_ROLES` (`dev`/`dev-light`/`dev-heavy`) only —
@@ -140,6 +146,11 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   `PUT|DELETE …/items/:key/links/{parent|blocked-by}/:target` (the item-write row, `Idempotency-Key`, one `edited`
   event, each change touches only its own row so concurrent changes both survive, 422 `item-link-cycle` for a loop of the same kind, a no-op writes nothing), read for «До цели» in one batch
   by `goalLinksOf`; an epic is the `epic` flag or any item with children. No read follows links more than one step.
+- Refused kinds (#1734, migration 0086, `RunnerRefusedKindsRepo` the only writer of `runner_refused_kinds`): a runner
+  says which kinds it does not run only by a `kind-not-run` finish; the row lasts until its next `GET /runner/self` or
+  its revoke. Such a finish never reaches `recordOutcome` (no streak, no reset, no budget). `blockedOf` names the kinds no connected runner may
+  run: a new route or sweep that starts a job asks it first (409 `kind-not-run`, `dispatch-problems.ts`), the claim skips
+  a kind this runner refused, and `stepTailOf` (never `steps.map(stepOutcomeOf)`) reads a run's newest steps.
 - Scheduled start (#1037, ADR 0010 amendment, migration 0057, `SchedulesRepo` the only reader and writer of
   `schedules`): one row per project, and it only ever starts a console run. A fire goes through
   `startOrchestrationRun`, shared with the owner's Start; never a second start path. `sweepSchedules` (the Cron) claims
@@ -204,7 +215,7 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   size is `application/octet-stream` served as a download), all the owner's; reads (`GET attachments/:id[/content]`,
   `GET items/:key/attachments`) pass the comments' read row and then the one reader rule in SQL (a refusal is always 404
   `attachment-not-found`): the account's people, an unsent file only its uploader, a live job only on a runner of the
-  project's own account and never `actions-ephemeral`, chat-only files only to a live `chat` job. Links: the owner via
+  project's own account and never `actions-ephemeral`, by kind: a `chat` job reads chat files alone, any other job item and comment files alone (slice 6). Links: the owner via
   `attachments: [ids]` on `POST items`/`POST items/:key/comments`/`POST chat` (in the write's batch; `[files]` is an attachment-only
   body; in the chat never beside `confirms`, a word with files is no command, and a file never authorises an action), the `pm` job only via `POST items/:key/attachments`, any other job 403 `attachment-link-role`. Every R2 call
   first takes one from the account's UTC-day counter (`attachments-budget` 503); `DELETE` never does and only moves the
@@ -252,7 +263,7 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   Rows are append-only but for the `[scrubbed]` marker, and audit rows carry ids only.
   Routes (`routes/chat.ts`, matrix rows): `GET …/chat[?before|after&limit]` (account + `pm` job), `GET …/chat/status`
   (account; `ChatStatusDto.wake` derived by the pure `chatStatusOf`, never stored; `failure` names a cause from the
-  closed `CHAT_FAILURES`, matched against the job's `metrics.reason`, whose text is never shown, #1616), `GET …/chat/unanswered` (owner +
+  closed `CHAT_FAILURES`, matched against the job's `metrics.reason`, whose text is never shown, #1616), `GET …/chat/messages/:id` (one message with its files, for `chat files`, #1555), `GET …/chat/unanswered` (owner +
   `pm` job), `POST …/chat {body, clientKey}` (owner; stores the row, then `enqueueChatJob`; 20/min and 100/hour per
   project), `POST …/chat/wake` (owner; Retry and a `stale` status; a `stalled` job — queued over `CHAT_QUEUE_STALL_MINUTES` with a runner ready — is cancelled and replaced), `POST …/chat/replies` (the `pm` job whose row is
   `kind = 'chat'`; `body-secret` judged; the push to the account's owners in `waitUntil`, 30/account/hour, tap
@@ -261,7 +272,11 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   and only for an unanswered owner message sent after it was claimed, so a PM that never replies cannot loop.
   A `chat` job is narrower than its `pm` role (#1553, ADR 0011 d.12): the job identity carries `jobKind` from the job
   row, and `jobScopeMiddleware` refuses it every write but `POST …/chat/replies` (403 `chat-kind`;
-  `isRefusedToJobKind` in `auth/tracker-matrix.ts`, an allow-list, so a new write row stays closed to it). The runner
+  `isRefusedToJobKind` in `auth/tracker-matrix.ts`, an allow-list, so a new write row stays closed to it). `orchestrate`,
+  `task` and `review` have such lists too (#1567, 403 `job-kind`, or the row's own slug where the role is refused too):
+  what their skills' commands write, a `review` its verdict only; none writes a team `decision`; a step changes the
+  status and labels of an open item, and finishes or closes one only when its newest linked pull request is merged in
+  `pull_requests` (403 `transition-role`, reason `not-merged`). The runner
   launches it with `--permission-mode dontAsk` and Bash allowed for exactly the skill's own commands
   (`CHAT_COMMANDS` in `apps/runner/src/claude/prompts.ts`; a skill change that needs another command changes that list;
   the CLI judges each part of a pipe on its own, so text from a read-only command in the clone or a here-document under
@@ -276,6 +291,9 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   never refuses a tool that asks for no permission, such as `SendMessage`), and names the skill's file
   in the prompt, since the session loads no project skill. `KindLaunch.commands` is required, so a new kind decides it;
   a kind without a command list is refused at launch (`kind-not-run`, #1567).
+  Attached files (#1555): `chat files` and the read rule for the job's own `tmp/tc-files` come together, only with a
+  plugin 0.19.0+ judged as for `chat act` (`withoutChatFiles` otherwise, one `chatFiles` notice), and `keepsTextPrivate`
+  keeps the session's words out of the job's events and summary, since they may tell what a file shows.
   Chat actions (#1553 slice 2a, ADR 0011 d.8–11 and "As built", migration `chat_actions`, `ChatActionsRepo` the only
   reader and writer of `chat_actions`): the `chat` job's one write beside replies is `POST …/chat/actions {kind, target,
   binding, text?, change?, authorisedBy, clientKey, reply}` (`routes/chat-actions.ts`; kinds `item.create|item.edit|
@@ -296,6 +314,9 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   `note` headed with the authorising message id. Message, transition, effect and audit rows are one batch; a replayed
   `clientKey` answers the stored outcome. Cards reach the console on their reply (`ChatMessageDto.action`) and, once
   `ChatStatusDto.actionsChangedAt` moves, through `GET …/chat/actions?changedSince=`. Audit rows and logs carry ids only.
+  Files (#1555 slice 6, migration 0088): when the cited message has files or the job has read any (`hasJobRead`), every kind is
+  a card, stored `from_files` for good, `confirmWith: 'tap'` alone (a word is 422 `confirm: tap`; a trigger refuses it too).
+  The card says it in one line and folds none of the PM's text.
   Console (slice 2b): `ChatStore` reads the changed cards once `actionsChangedAt` passes the last change it read (paged,
   inclusive bound; the cursor moves only with what that read returned) and patches them onto their messages, turns an open proposal `expired` at `expiresAt` by one timer, and
   taps through `tap(id, confirm|dismiss)`; `ChatActionCard` (projected under the PM reply) words every field from kind,
@@ -322,6 +343,14 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   on the phone; `ChatWakeLine`/`chatWakeViewOf`: the one line under the last message, a spinner for `running` only;
   a member reads and never writes — `ChatSectionPage` hides the composer by `projectAccountRoleOf`, the store on the
   Worker's 403). `pushTargetOf` accepts exactly `/p/<slug>/chat`. The e2e `chat.e2e.ts` replies as a real runner.
+  Decision cards (#1553 slice 4, ADR 0011 "As built (slice 4)"): `ChatActionCard` draws `ChatActionDto.decision` alone,
+  text by `textContent`, and offers a yes only where `isChatActionUnderstood` finds everything it decides on the card (a
+  new member of `ChatDecisionCardDto` needs its field and its line there); `confirmsChatAction` is the one check of a
+  confirming text, a decision's own word (`chat.action.decision.word.*`, each a `CHAT_DECISION_WORDS` word in every
+  locale, `chat-decision-words.spec.ts`), never «да». Decision states and refusals have their own copy
+  (`chat.action.decision.*`): declining a card must never read as rejecting the task. A tapped decision goes through
+  `ChatStore.answer`, never `tap`: it is held `UNDO_DURATION_MS` with «Отменить», and sent at once (`keepalive`) when the
+  page is hidden or closed or the thread is left.
   Run control (#1553 slice 3, ADR 0011 "As built (slice 3)", migration 0077): kinds `run.start|run.stop|team.pause|
   team.resume` (tier `owner`) run only in the owner's request — a whole-message command word (`chatCommandOf`), a tap,
   or `confirms` — through `startOrchestrationRun`, `stopRunGracefully` and `writeTeamState`, with the receipt row in the
@@ -530,14 +559,14 @@ then delete the generated placeholder component, keep `src/index.ts` as the only
 `angular({ tsconfig: 'tsconfig.spec.json' })` in the lib's `vite.config.mts` (see an existing lib). Generators emit
 an explicit `lint` target in `project.json`; remove it — `@nx/eslint/plugin` infers it.
 
-Shared libs that exist: `@console/shared/ui` (the kit, «Пульт» by default with Paper Desk as the classic skin — tokens in `src/tokens/tokens.css` + `breakpoints.ts`,
+Shared libs that exist: `@console/shared/ui` (the kit, one look «Разбор» in a light and a dark theme, IBM Plex Sans — tokens in `src/tokens/tokens.css` + `breakpoints.ts`,
 global `src/styles/base.css` (the one page frame, #1423 S2: `.tc-page` is as wide as the main column up to `--page-w-full`,
 `--wide`/`--read` cap it at `--page-w-wide`/`--page-w-read`; inside it text reads at `--measure`, a collection sits in a `.tc-grid`
 of `--grid-min-tile`/`--grid-min-card` tracks, a form row in `.tc-form-row`; `--log-max`/`--cards-max` are deprecated aliases),
 `motion.css` (the `m-*` enter/leave classes, #506) and `overlay.css`; primitives `Button`/`IconButton`, `Card` (with the stamp), `Chip`,
 `Field`/`FieldControl`, `DatePicker` (#307: typed `ДД.ММ.ГГГГ` + a CDK-overlay calendar popover, a `Sheet` below 520 px; CVA with ISO `YYYY-MM-DD`; `ConfirmInput.type: 'date'` renders it; `tools/design-lint` fails on any native date/time input), `Icon`, `List`/`ListRow`, `Sheet` service (bottom sheet on the phone, dialog elsewhere, on the
 CDK dialog; `confirm()`; `size: 'full'` fills the screen / `--sheet-full-w × --sheet-full-h` and hands the scrolling to
-the content, #277; footer actions are `tcSheetFooter="primary" | "secondary"` templates and the frame renders them
+the content, #277; `size: 'tall'` has its full height from the first frame, so late rows lift nothing, #1693; footer actions are `tcSheetFooter="primary" | "secondary"` templates and the frame renders them
 in reading order — primary on top on the phone, Cancel then primary in the dialog row — so DOM, Tab and visual
 order agree, #282; a bare `tcSheetFooter` is free-form), `Spinner`, `StateBlock` (`start`, #1423 O5: an empty column's state sits top-left, says why, offers one
 `[tc-state-action]` and carries `[tc-state-context]`; never centred in an empty canvas; `headingLevel` makes the title a
@@ -562,8 +591,9 @@ different, present id is another person: `ReaderHandover` (`apps/console/src/app
 push subscription (`EarlierPush`; while one may remain, `PushHold` keeps push off with one line in Settings and later
 starts retry), names the new reader, deletes every other reader's keys and reloads once. A tab that learns of the change
 from another tab only reloads; each start also removes other readers' leftovers (`ReaderUpkeep`). After an expired session nothing stored is read until an answer names
-its reader. The id is a storage label: never branch on it for access, never log it. The look has its own device key
-(`SkinStore`, `tc.skin.v1`).
+its reader. The id is a storage label: never branch on it for access, never log it. Each start and a write from an
+older tab also remove the keys that name no person (`UNOWNED_KEYS`: `tc.state.v1` and the other pre-#1720 keys, and
+the retired look's `tc.skin.v1`).
 
 Spaces shell (#23): `@console/shared/persisted-state` (`PersistedStateStore` over the person's `state.v1`,
 guarded by `isPersistedStateV1`, debounced writes, immediate for the chat draft, flushed on `visibilitychange`/`pagehide`;
@@ -757,13 +787,20 @@ is the orchestrator job's and the owner's (matrix row, 403 `review-request-role`
 its parent the requester's own job, from the identity, never the body: a claimed or running `orchestrator` job of the project, else
 403 `review-lineage`. It enqueues one `review` job per role (`qa|reviewer|security`, `REVIEW_JOB_ROLES`) with `parent_job_id`
 and payload `{pr, head_sha, base_ref, role}`, head and base from `pull_requests` (404 `pull-request-not-found`, 409
-`pull-request-not-open`), in one batch (`JobsRepo.enqueueAll`); the dedupe key `slug:review:N:head:role` answers a repeat
-with the live jobs (200). The request carries no text (#1567): a member besides `roles` is 422 `review-request-invalid`. The
-audit row carries ids and enums only. `cancelMovedReviews` (`@worker/orchestration`) cancels a project's live reviews whose
-pull request has another head or base (`review-target-moved`) and wakes the run: call it after every
-`PullRequestsRepo.upsert`; the hooks delivery, both provider syncs and the review request do. A run is refused a repeat (#1636):
-409 `review-repeated` naming the roles, nothing enqueued, once the role's verdict on this head and base is recorded or
-its changes requested holds on the head (`verdictGiven`, judged again inside the insert: `reviewsUnanswered`) or `REVIEW_TRIES_MAX` (3) of its reviews ended without one (`triesUsed`; a cancelled one is no try). The owner's request skips that rule: no parent, `requested_by` `owner`, no page sends it yet.
+`pull-request-not-open`; a fork: `pull-request-fork`), in one batch (`JobsRepo.enqueueAll`); the dedupe key
+`slug:review:N:head:role` answers a repeat with the live jobs (200). The request carries no text (#1567): a member
+besides `roles` is 422 `review-request-invalid`. The audit row carries ids and enums only. `cancelMovedReviews`
+(`@worker/orchestration`) cancels a project's live reviews whose pull request has another head or base
+(`review-target-moved`) and wakes the run: call it after every `PullRequestsRepo.upsert`; the hooks delivery, both
+provider syncs and the review request do. A run is refused a repeat (#1636): 409 `review-repeated` naming the roles,
+nothing enqueued, once the role's verdict on this head and base is recorded or its changes requested holds on the head,
+on any pull request of the project (`verdictGiven`) or `REVIEW_TRIES_MAX` (3) of its reviews ended without one
+(`triesUsed`; a cancelled one is no try). Across commits (#1567) the run stops once the role asked for changes on
+`REVIEW_REFUSED_COMMITS_MAX` (3) of them (`roundsUsed`) or `REVIEW_TRIES_PER_PULL_REQUEST_MAX` (6) reviews ended without
+a verdict (`triesUsed`); every unmerged pull request of the same head branch counts along, forks aside. A verdict of a
+review the owner asked for after that starts both counts over (`askedByOwnerSinceSql`, which also decides what lifts
+changes requested). All but the tries per commit are judged again inside the insert (`reviewsAskable`). The owner's
+request skips the rule: no parent, `requested_by` `owner`, no page sends it yet.
 Review input (#1567): `GET prs/:number/review-input` (`routes/pr-review-input.ts`, matrix: the review roles) answers a
 running `review` job, on its own pull request only (`runningReviewOf`, `gate/review-job.ts`, shared with `POST verdicts`),
 `ReviewInputDto`: title, body, `merge_base` (GitHub's compare, not the clone's), checks, why SECURITY is needed
@@ -832,12 +869,22 @@ jobs' notices, so a dev or review job cannot fill the window; it is the plugin's
 hold is `gateSwitchBlockersOf` of `@shared/contracts`, shared by the console and the Worker: since #1137 `PUT
 gate-source {console}` on a `github` project answers 409 `gate-source-held` with `blockers` (`no-runner` |
 `role-keys` | `shadow-window`), `mergedPrs` and `days`, writing and auditing nothing; back to `github`, and a repeat
-of `console`, are never held. The console shows the hold copy in the confirm (`GateFailure.held`). Console: `@console/entities/gate` (`GateApi`, `gateFailureOf`, `GateCard`,
-`VerdictList` — a verdict body bound with `[textContent]`, never markup), `@console/features/gate-source`
-(`GateSourceSwitch` under Settings › Team, drawn only after the owner-only read answered, Back to GitHub always
-open, refusals in the confirm), page `/p/:slug/prs/:number` (`PrSectionPage`; the GitHub link built by
-`githubPullRequestUrlOf` from the registry's repo). A console-tracker board's PR rows and a task's `pr-linked` line
-lead there.
+of `console`, are never held. The owner's evidence (#1567, `routes/gate-evidence.ts`, `GateEvidenceRepo`) lifts
+`shadow-window` on its own, never added to the window: `evidence` in the status counts merges whose verdicts the owner
+confirmed reading, 10 of them, one that needed SECURITY and one sent back before, each confirmed in the last 30 days and
+after the first `POST gate-rehearsals {projectSlug}` (another project of the account whose rows show both a review that
+asked for changes and an approved merge). `POST prs/:number/gate-confirmations {headSha, verdictIds}` judges the gate
+afresh and is 409 `gate-not-passed` or `gate-verdicts-changed` unless it passes and the ids are exactly the counted
+verdicts of that head. Both are owner only, audited, 30 an hour per project (429), append-only (migration 0085), and merge
+or switch nothing. What still counts is judged when read: merged after the confirmation at that head and base with no
+later verdict and no later changes requested on its commit elsewhere, the same `gates`, and no signing key or
+runner of the project's verdicts revoked since.
+The console shows the hold copy in the confirm (`GateFailure.held`). Console: `@console/entities/gate` (`GateApi`,
+`gateFailureOf`, `GateCard`, `VerdictList` — a verdict body bound with `[textContent]`, never markup),
+`@console/features/gate-source` (`GateSourceSwitch` under Settings › Team, drawn only after the owner-only read
+answered, Back to GitHub always open, refusals in the confirm), page `/p/:slug/prs/:number` (`PrSectionPage`; the GitHub
+link built by `githubPullRequestUrlOf` from the registry's repo). A console-tracker board's PR rows and a task's
+`pr-linked` line lead there.
 
 VCS adapter, reads (#463, ADR 0006 decision 7 / "VCS adapter", ADR 0008 row 3a): `@worker/vcs` (provider-neutral types,
 `VcsAdapter`, `VcsWebhooks`, `VcsError` with `kind` and the provider's problem, `mapVcsError` in `createApiApp`'s
@@ -1243,8 +1290,8 @@ read, for display and advice only, never to authorise or enforce a minimum (the 
 follow-up). The commands are pure strings in
 `runner-help-commands.ts` from contract constants, release and arch checked before they enter one; every block that
 runs `sudo tar` starts with the attestation and checksum (`macVerifyCommandsOf`), and a spec holds it. The shell reads
-only `RunnerHelpEntry` (sidebar row above «Добавить проект», the phone top bar's last action, so it folds after
-Notices and Settings, with no `tcActionAttention`); the controller, dialog
+only `RunnerHelpEntry` (sidebar row above «Добавить проект», the phone top bar's first action, marked
+`tcActionLate`, so its arrival moves neither the bell nor Settings; in a full bar it is in «Ещё» with a dot, #1693); the controller, dialog
 and `RunnerSetupFlow` (the add-runner composition, shared with Settings › Runners) are `@console/widgets/runner-help`,
 started lazily by `provideRunnerHelp()`. It opens by itself only for an owner, after a successful read, on a quiet page
 (no sheet, no draft, no install card, not `/settings/runners`, `/settings/projects/:slug` or `#add-project`), and

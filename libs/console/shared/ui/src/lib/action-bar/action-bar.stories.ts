@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angu
 import { TranslocoService } from '@console/shared/i18n';
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
-import { darkTheme, phoneViewport, pultDay, pultNight, reducedMotion } from '../../../.storybook/stories';
+import { darkTheme, phoneViewport, reducedMotion } from '../../../.storybook/stories';
 import { Button } from '../button/button';
 import { Icon } from '../icon/icon';
 import { ActionBar, ActionBarItem } from './action-bar';
@@ -38,6 +38,7 @@ type Width = 'full' | 'pane' | 'measure';
             [tcAction]="t('stories.actionBar.share')"
             tcActionIcon="link"
             [tcActionAttention]="attention() ? t('stories.actionBar.shareAttention') : null"
+            [tcActionLate]="late()"
             (click)="press('share')"
           >
             <tc-icon name="link" size="sm" />
@@ -82,6 +83,7 @@ class ActionBarStory {
   readonly collapse = input(true);
   readonly compact = input(false);
   readonly attention = input(false);
+  readonly late = input(false);
 
   private readonly transloco = inject(TranslocoService);
   protected readonly pressed = signal<string | null>(null);
@@ -100,16 +102,17 @@ interface StoryArgs {
   readonly collapse: boolean;
   readonly compact: boolean;
   readonly attention: boolean;
+  readonly late: boolean;
 }
 
 const meta: Meta<StoryArgs> = {
   title: 'Kit/ActionBar',
   decorators: [moduleMetadata({ imports: [ActionBarStory] })],
-  args: { width: 'full', collapse: true, compact: false, attention: false },
+  args: { width: 'full', collapse: true, compact: false, attention: false, late: false },
   argTypes: { width: { control: 'inline-radio', options: ['full', 'pane', 'measure'] } },
   render: (args) => ({
     props: args,
-    template: `<tc-story-action-bar [width]="width" [collapse]="collapse" [compact]="compact" [attention]="attention" />`,
+    template: `<tc-story-action-bar [width]="width" [collapse]="collapse" [compact]="compact" [attention]="attention" [late]="late" />`,
   }),
 };
 
@@ -124,8 +127,6 @@ export const SomeCollapsed: Story = { args: { width: 'measure' } };
 /** `collapse=false`, the phone's pattern: the actions wrap onto a second row instead. */
 export const Wrapping: Story = { args: { width: 'pane', collapse: false } };
 export const Dark: Story = { ...darkTheme, args: { width: 'pane' } };
-export const PultDay: Story = { ...pultDay, args: { width: 'pane' } };
-export const PultNight: Story = { ...pultNight, args: { width: 'pane' } };
 /** On the phone «Ещё» opens a bottom sheet. */
 export const Phone: Story = { ...phoneViewport };
 /** #1423 S8: `compact`, the phone top bar's «Ещё» as an icon button beside icon actions. */
@@ -137,5 +138,10 @@ export const Compact: Story = { ...phoneViewport, args: { width: 'pane', compact
 export const CompactAttention: Story = {
   ...phoneViewport,
   args: { width: 'pane', compact: true, attention: true },
+};
+/** #1693: in a full bar a late action (`tcActionLate`) goes into «Ещё» first, so it takes no other action's place. */
+export const CompactLate: Story = {
+  ...phoneViewport,
+  args: { width: 'pane', compact: true, attention: true, late: true },
 };
 export const ReducedMotion: Story = { ...reducedMotion, args: { width: 'pane' } };

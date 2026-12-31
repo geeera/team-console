@@ -255,15 +255,57 @@ async function expectOneRow(row: Locator, title: Locator): Promise<void> {
   }
 }
 
+/**
+ * Records the project header's height on every frame from the first one, so a row that shows for a frame or two while
+ * the page loads (#1699: New task's access probe answered after the bar had measured) is caught, not missed between
+ * two reads.
+ */
+async function recordHeadHeights(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const heights: number[] = [];
+    Object.assign(window, { __headHeights: heights });
+    const sample = (): void => {
+      const head = document.querySelector('.space__head');
+      if (head !== null) {
+        heights.push(Math.round(head.getBoundingClientRect().height));
+      }
+      requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
+}
+
+/** The heights the header has had since the load, once the page has settled: its fonts, New task's probe, a frame. */
+async function settledHeadHeights(page: Page): Promise<{ heights: number[]; final: number }> {
+  await expect(page.locator('.space__head').getByTestId('new-task-open')).toBeVisible();
+  return page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const head = document.querySelector('.space__head');
+    return {
+      heights: [...(window as unknown as { __headHeights: number[] }).__headHeights],
+      final: Math.round(head?.getBoundingClientRect().height ?? 0),
+    };
+  });
+}
+
 test('the header is one row at 1024 and 1440, its overflow in «Ещё», reachable by keyboard', async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name.startsWith('iphone'), 'the phone keeps its top bar');
+  await recordHeadHeights(page);
   for (const width of [1440, 1024]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(BOARD);
     const head = page.locator('.space__head');
     await expect(head.getByTestId('commands-open')).toBeVisible();
+    // #1699: the settled header is one row, and it never stood taller on the way there.
+    const { heights, final } = await settledHeadHeights(page);
+    expect(heights.length).toBeGreaterThan(0);
+    expect(
+      Math.max(...heights),
+      `header heights while loading at ${String(width)}: ${heights.join(', ')}`,
+    ).toBe(final);
     await expectOneRow(head, head.getByRole('heading', { level: 1 }));
     await expectOneRow(page.locator('.board__head'), page.locator('.board__head h2'));
   }

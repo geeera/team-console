@@ -13,8 +13,10 @@ import {
 } from '@angular/core';
 import { AttachButton, AttachField } from '@console/entities/attachment';
 import {
+  canRetypeChatConfirmation,
   chatActionChipOf,
   chatActionChipSubjectOf,
+  chatDecisionWordCopyOf,
   ChatStore,
   chatFailureKeyOf,
   endsChatConfirmation,
@@ -24,16 +26,17 @@ import {
 import { NetworkStatus } from '@console/shared/api';
 import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { PersistedStateStore } from '@console/shared/persisted-state';
-import { Button, Chip, Icon, IconButton } from '@console/shared/ui';
+import { Button, Chip, Icon, IconButton, isPhoneSignal } from '@console/shared/ui';
 import { isolatedText, truncateText } from '@console/shared/utils';
 import {
   CHAT_BODY_MAX_CHARS,
   chatCommandOf,
+  confirmsChatAction,
   isChatActionUnderstood,
-  isChatConfirmBody,
   type AttachmentDto,
   type ChatActionDto,
 } from '@shared/contracts';
+import { looksBlank } from '@shared/plain-text';
 
 let nextId = 0;
 
@@ -66,8 +69,8 @@ const areSameFiles = (a: readonly AttachmentDto[], b: readonly AttachmentDto[]):
  * (never moved to the newer card), a line says so whatever the field holds, and from then on a chip comes only from
  * the owner's own «Ответить «да» в поле» on a card (`attachChip`), until a chip's confirmation lands (PR #1590). A send
  * carries `confirms` only when the chip is there, still names the newest open card at that moment, and the whole text
- * is a confirmation word; anything else is an ordinary message. A refused confirmation keeps the text and says why.
- * The owner removes the chip with its ×.
+ * is that card's word («да», or a decision's own: «одобряю TC-12»); anything else is an ordinary message. A refused
+ * confirmation keeps the text and says why. The owner removes the chip with its ×.
  *
  * With files on (#1555) files alone are enough to send. Send waits for uploads on their way and goes by itself after the
  * last; a failed one holds it. A message with files is never a confirmation or a command (ADR 0016), and a line says so
@@ -92,8 +95,10 @@ export class SendMessage {
   private readonly files = viewChild.required(AttachField);
 
   readonly slug = input.required<string>();
-  /** The project's display name, for «Написать PM проекта {name}». */
+  /** The project's display name, for «Написать PM проекта {name}»; the phone's hint leaves it out (#1649). */
   readonly name = input.required<string>();
+  /** A name may be any length, and the phone has one line for the hint. */
+  protected readonly isPhone = isPhoneSignal();
 
   protected readonly id = `tc-send-message-${nextId++}`;
   protected readonly maxLength = CHAT_BODY_MAX_CHARS;
@@ -119,7 +124,7 @@ export class SendMessage {
   private readonly hasFiles = computed(() => this.files().count() > 0);
   /** The files make an ordinary message of what would otherwise confirm the chip's card or command the team. */
   protected readonly needsFilesNote = computed(
-    () => this.hasFiles() && (this.chip() !== null || chatCommandOf(this.draft()) !== null),
+    () => this.hasFiles() && (this.shownChip() !== null || chatCommandOf(this.draft()) !== null),
   );
   /** The last failure of this composer's send, worded by its key; a 422 also marks the field. */
   protected readonly failure = signal<ChatFailure | null>(null);
@@ -141,7 +146,7 @@ export class SendMessage {
   protected readonly describedBy = computed(
     () =>
       [
-        this.needsFilesNote() ? `${this.id}-files` : this.chip() !== null ? `${this.id}-chip` : null,
+        this.needsFilesNote() ? `${this.id}-files` : this.shownChip() !== null ? `${this.id}-chip` : null,
         this.failure() !== null ? `${this.id}-error` : null,
         this.isOffline() ? `${this.id}-offline` : null,
       ]
@@ -160,12 +165,22 @@ export class SendMessage {
   private readonly isSendingOwn = signal(false);
   /** The card the chip names; it is never retargeted, only removed. */
   protected readonly chip = signal<ChatActionDto | null>(null);
-  protected readonly chipCopy = computed(() => {
+  /** The chip on screen: away while the owner's button answer to its card is on its way, back if that fails. */
+  private readonly shownChip = computed(() => {
     const chip = this.chip();
+    return chip === null || this.store.isAnswering(chip.id) ? null : chip;
+  });
+  protected readonly chipCopy = computed(() => {
+    const chip = this.shownChip();
     return chip === null ? null : { ...chatActionChipOf(chip), subject: chatActionChipSubjectOf(chip) };
   });
+  /** The word a decision card takes, for the chip's hint; `null` where «да» confirms. */
+  protected readonly chipWord = computed(() => {
+    const chip = this.shownChip();
+    return chip === null ? null : chatDecisionWordCopyOf(chip);
+  });
   /** The card the chip names, for the thread to mark that card; `null` without a chip. */
-  readonly chipActionId = computed(() => this.chip()?.id ?? null);
+  readonly chipActionId = computed(() => this.shownChip()?.id ?? null);
   /** The chip went without its confirmation landing: the owner is told, until the next send or chip. */
   protected readonly isChipGone = signal(false);
   /**
@@ -224,11 +239,10 @@ export class SendMessage {
           this.unanswered.delete(mine.key);
           const refusal = this.store.takeRefusal(mine.key);
           if (refusal !== null) {
-            // The Retry was refused, not stored: the text stays with the reason, and the chip of that card goes.
+            // The Retry was refused, not stored: the text stays with the reason.
             this.showRefusal(refusal, mine.files);
             if (mine.confirms !== undefined) {
-              this.spendChip(mine.confirms);
-              this.isAutoChipHeld.set(true);
+              this.dropRefusedChip(mine.confirms, refusal);
             }
             return;
           }
@@ -306,13 +320,14 @@ export class SendMessage {
     }
     const slug = this.slug();
     const body = this.draft();
-    const chip = this.chip();
+    const chip = this.shownChip();
     // The chip as rendered must still name the newest open card now; if that moved since, nothing is sent.
     if (chip !== null && this.store.newestOpenProposal()?.id !== chip.id) {
       this.loseChip(chip.id);
       return;
     }
-    const confirms = chip !== null && attached.length === 0 && isChatConfirmBody(body) ? chip.id : undefined;
+    const confirms =
+      chip !== null && attached.length === 0 && confirmsChatAction(chip, body) ? chip.id : undefined;
     const pending =
       this.pending !== null &&
       this.pending.slug === slug &&
@@ -348,11 +363,10 @@ export class SendMessage {
         this.unanswered.set(pending.key, pending);
       }
       if (pending.confirms !== undefined && endsChatConfirmation(result.failure)) {
-        // Nothing was stored and the same send would be refused again: the text stays, the chip goes.
+        // Nothing was stored and the same send would be refused again: the text stays.
         this.pending = null;
         this.store.takeRefusal(pending.key);
-        this.spendChip(pending.confirms);
-        this.isAutoChipHeld.set(true);
+        this.dropRefusedChip(pending.confirms, result.failure);
       }
       return;
     }
@@ -411,7 +425,7 @@ export class SendMessage {
   private showRefusal(refusal: ChatFailure, carried?: readonly AttachmentDto[], body = ''): void {
     const isOnFiles = this.files().tookRefusal(refusal.slug, carried && idsOf(carried));
     const words = body.trim().replace(/\s+/g, ' ');
-    this.failedWords.set(words === '' ? null : isolatedText(truncateText(words, FAILED_WORDS_MAX)));
+    this.failedWords.set(looksBlank(words) ? null : isolatedText(truncateText(words, FAILED_WORDS_MAX)));
     this.failure.set(isOnFiles ? null : refusal);
   }
 
@@ -440,10 +454,22 @@ export class SendMessage {
     return action.confirmWith === 'word' && isChatActionUnderstood(action);
   }
 
-  /** The chip's card was replaced or closed: the chip goes, the owner is told, and no chip comes back by itself. */
+  /**
+   * The chip's card was replaced or closed: the chip goes and none comes back by itself. The owner is told, unless their
+   * own button on the card closed it.
+   */
   private loseChip(id: string): void {
     this.spendChip(id);
-    this.isChipGone.set(true);
+    this.isChipGone.set(!this.store.wasAnsweredHere(id));
+    this.isAutoChipHeld.set(true);
+  }
+
+  /** The chip of a refused confirmation goes, unless the owner only has to type the word the refusal asks for. */
+  private dropRefusedChip(id: string, refusal: ChatFailure): void {
+    if (canRetypeChatConfirmation(refusal)) {
+      return;
+    }
+    this.spendChip(id);
     this.isAutoChipHeld.set(true);
   }
 

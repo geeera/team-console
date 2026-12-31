@@ -50,9 +50,8 @@
     "@cloudflare/vitest-plugin": "1.11.0",
     "@cloudflare/workers-types": "5.20261207.1",
     "@eslint/js": "10.0.1",
+    "@fontsource/ibm-plex-sans": "5.3.1",
     "@fontsource/source-code-pro": "5.3.1",
-    "@fontsource/source-sans-3": "5.3.1",
-    "@fontsource/source-serif-4": "5.3.1",
     "@nx/angular": "24.1.1",
     "@nx/devkit": "24.1.1",
     "@nx/eslint": "24.1.1",
@@ -88,7 +87,8 @@
     },
     "miniflare": {
       "sharp": "0.35.5",
-      "undici": "7.30.2"
+      "undici": "7.30.2",
+      "ws": "8.23.4"
     },
     "webpack-dev-middleware": "7.4.6",
     "html-webpack-plugin": {

@@ -8,7 +8,9 @@ import {
   jobActor,
   newKey,
   seedGitHubProject,
+  seedPullRequest,
   seedTrackerProject,
+  seedWorkItems,
   send,
   sendAsService,
   sendWithoutIdentity,
@@ -450,6 +452,89 @@ describe('GET /projects/:slug/items and /items/:key', () => {
   it('lists an empty tracker for a project still on GitHub Issues', async () => {
     const slug = await seedGitHubProject();
     expect(await (await send('GET', itemsPath(slug))).json()).toEqual({ items: [], next: null });
+  });
+});
+
+// #1567: what a run's step may finish is what the console itself holds as merged.
+describe('PATCH an item as an orchestrate job', () => {
+  const step = { ...jobActor('orchestrator'), kind: 'orchestrate' };
+
+  async function change(
+    prs: Readonly<Record<number, 'open' | 'closed' | 'merged' | null>>,
+    body: Record<string, unknown>,
+    job: typeof step | ReturnType<typeof jobActor> | null = step,
+  ): Promise<{ response: Response; status: () => Promise<ItemDto> }> {
+    const project = await seedTrackerProject();
+    const numbers = Object.keys(prs).map(Number);
+    await seedWorkItems(project.slug, [70], { status: 'qa', prs: numbers });
+    for (const number of numbers) {
+      const state = prs[number];
+      if (state !== null && state !== undefined) {
+        await seedPullRequest(project.slug, number, { state });
+      }
+    }
+    const path = `${itemsPath(project.slug)}/${project.keyPrefix}-70`;
+    const response = await send('PATCH', path, body, {
+      ifMatch: (await send('GET', path)).headers.get('ETag') ?? '',
+      ...(job === null ? {} : { job }),
+    });
+    return { response, status: async () => (await (await send('GET', path)).json()) as ItemDto };
+  }
+
+  it.each([
+    ['merged', { 5: 'merged' }],
+    ['merged after a closed one', { 4: 'closed', 5: 'merged' }],
+  ] as const)('finishes an item whose pull request is %s', async (_, prs) => {
+    const { response, status } = await change(prs, { status: 'done' });
+    expect(response.status).toBe(200);
+    expect(await status()).toMatchObject({ status: 'done', state: 'closed' });
+  });
+
+  it.each([
+    ['open', { 5: 'open' }, { status: 'done' }],
+    ['closed without a merge', { 5: 'closed' }, { status: 'done' }],
+    ['open after an earlier one was merged', { 4: 'merged', 5: 'open' }, { status: 'done' }],
+    ['unknown to the console', { 5: null }, { status: 'done' }],
+    ['not linked at all', {}, { status: 'done' }],
+    ['open, closing it as not planned', { 5: 'open' }, { state: 'closed', closedReason: 'not-planned' }],
+  ] as const)('refuses with 403 when the pull request is %s', async (_, prs, body) => {
+    const { response, status } = await change(prs, body);
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({
+      type: expect.stringContaining('transition-role'),
+      reason: 'not-merged',
+    });
+    expect(await status()).toMatchObject({ status: 'qa', state: 'open' });
+  });
+
+  it.each([
+    ['the title of an item not approved yet', { status: 'proposed' }, { title: 'Rewritten' }],
+    ['the tier', { status: 'qa' }, { tier: 'heavy' }],
+    ['a closed item, reopening it', { status: 'qa', closed: true }, { state: 'open' }],
+  ] as const)('refuses a step a change of %s, as its role may make', async (_, seed, body) => {
+    const project = await seedTrackerProject();
+    await seedWorkItems(project.slug, [71], seed);
+    const path = `${itemsPath(project.slug)}/${project.keyPrefix}-71`;
+    const before = await (await send('GET', path)).json();
+    const patch = (job: ReturnType<typeof jobActor>): Promise<Response> =>
+      send('PATCH', path, body, { job, ifMatch: '"1"' });
+    const refused = await patch(step);
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({ reason: 'role-cannot-edit' });
+    expect(await (await send('GET', path)).json()).toEqual(before);
+    expect((await patch(jobActor('orchestrator'))).status).toBe(200);
+  });
+
+  it('lets a step label an item', async () => {
+    expect((await change({ 5: 'open' }, { addLabels: ['tier-up'] })).response.status).toBe(200);
+  });
+
+  it('lets a step move an item otherwise, and leaves the owner and other jobs as they were', async () => {
+    expect((await change({ 5: 'open' }, { status: 'in-progress' })).response.status).toBe(200);
+    expect((await change({ 5: 'open' }, { status: 'done' }, null)).response.status).toBe(200);
+    expect((await change({ 5: 'open' }, { status: 'done' }, jobActor('orchestrator'))).response.status).toBe(
+      200,
+    );
   });
 });
 

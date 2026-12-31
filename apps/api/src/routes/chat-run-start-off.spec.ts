@@ -73,6 +73,7 @@ async function storedStartCard(project: SeededProject, turn: ChatTurn): Promise<
         state: 'proposed',
         resultItemNumber: null,
         clientKey: `${turn.jobId}:${id}`,
+        fromFiles: false,
         at,
       },
       [],

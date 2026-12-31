@@ -232,7 +232,9 @@ let nextPanelId = 0;
     <ng-template #linuxLink>
       <p class="check__line">
         <a [href]="linuxUrl" target="_blank" rel="noopener noreferrer"
-          >{{ 'runners.check.claude.linuxLink' | transloco }} ↗<span class="tc-sr-only">
+          >{{ 'runners.check.claude.linuxLink' | transloco }} <tc-icon name="external" size="sm" /><span
+            class="tc-sr-only"
+          >
             {{ 'runners.wizard.newTab' | transloco }}</span
           ></a
         >
@@ -241,7 +243,9 @@ let nextPanelId = 0;
 
     <ng-template #updateLink>
       <a [href]="updateUrl" target="_blank" rel="noopener noreferrer" data-testid="runner-check-update"
-        >{{ 'runners.wizard.online.update' | transloco }} ↗<span class="tc-sr-only">
+        >{{ 'runners.wizard.online.update' | transloco }} <tc-icon name="external" size="sm" /><span
+          class="tc-sr-only"
+        >
           {{ 'runners.wizard.newTab' | transloco }}</span
         ></a
       >

@@ -173,6 +173,9 @@ export const TRACKER_MATRIX = {
   // #1103 (D5 (a)): which gate decides the project's merges is the owner's alone.
   [`GET ${P}/gate-source`]: OWNER_ONLY('The gate-source switch and its readiness are the owner’s'),
   [`PUT ${P}/gate-source`]: OWNER_ONLY('Which gate decides merges is the owner’s'),
+  // #1567: so is the evidence that opens the switch.
+  [`POST ${P}/gate-rehearsals`]: OWNER_ONLY('A rehearsal is recorded by the owner'),
+  [`POST ${P}/prs/:number/gate-confirmations`]: OWNER_ONLY('Verdicts are confirmed as read by the owner'),
   // #1037: the scheduled start is the account's to read and the owner's to set; no job reads or writes it.
   [`GET ${P}/schedule`]: ACCOUNT_READ('The schedule is read by the account'),
   [`PUT ${P}/schedule`]: OWNER_ONLY('The schedule is the owner’s'),
@@ -216,6 +219,13 @@ export const TRACKER_MATRIX = {
     detail: 'The chat is read by the account and the PM',
   },
   [`GET ${P}/chat/status`]: ACCOUNT_READ('The PM chat status is read by the account'),
+  // #1555: one message, whose files the `chat` job opens; read by whoever reads the thread.
+  [`GET ${P}/chat/messages/:id`]: {
+    ...READ,
+    job: PM_ONLY,
+    refusal: 'chat-role',
+    detail: 'The chat is read by the account and the PM',
+  },
   [`GET ${P}/chat/unanswered`]: {
     owner: true,
     member: false,
@@ -414,10 +424,33 @@ const JOB_QUERY_REQUIRED: Partial<Readonly<Record<TrackerRoute, string>>> = {
 /**
  * The writes of a job kind that is narrower than its role (#1553, ADR 0011 decision 12). A `chat` job reads the owner's
  * messages and every task text with a `pm` token, so it is assumed steerable: it reads what a `pm` job reads and
- * writes its replies and its chat actions, nothing else (no file link either, #1555). An allow-list: a write row added to the matrix later is refused until it is listed.
+ * writes its replies and its chat actions, nothing else (no file link either, #1555). An allow-list: a write row added
+ * to the matrix later is refused until it is listed.
+ *
+ * An `orchestrate` step, a developer's `task` and a `review` (#1567) write what their skills' commands write and no
+ * more. The first two need comments for the reason of a status change; a review gives its verdict.
  */
 const JOB_KIND_WRITES: ReadonlyMap<string, ReadonlyMap<TrackerRoute, RoutePattern>> = new Map([
   ['chat', routePatternsOf<TrackerRoute>([`POST ${P}/chat/replies`, `POST ${P}/chat/actions`])],
+  [
+    'orchestrate',
+    routePatternsOf<TrackerRoute>([
+      `PATCH ${P}/items/:key`,
+      `PUT ${P}/items/:key/links/:kind/:target`,
+      `POST ${P}/items/:key/comments`,
+      `POST ${P}/prs/:number/reviews`,
+      `POST ${P}/jobs/:id/children`,
+    ]),
+  ],
+  [
+    'task',
+    routePatternsOf<TrackerRoute>([
+      `PATCH ${P}/items/:key`,
+      `POST ${P}/items/:key/comments`,
+      `POST ${P}/items/:key/pr-links`,
+    ]),
+  ],
+  ['review', routePatternsOf<TrackerRoute>([`POST ${P}/prs/:number/verdicts`])],
 ]);
 
 /** Whether `method path` is a write the job's kind does not have, whatever its role's matrix row says. */
@@ -427,6 +460,13 @@ export function isRefusedToJobKind(jobKind: string | undefined, method: string, 
   }
   const writes = JOB_KIND_WRITES.get(jobKind);
   return writes !== undefined && matchRoute(writes, method, path) === null;
+}
+
+/** The matrix row of `method path` when it refuses `role` itself: that row's answer then says more than the kind's. */
+export function rowRefusingRole(role: JobRole, method: string, path: string): TrackerRouteRule | null {
+  const route = matchRoute(MATRIX_PATTERNS, method, path);
+  const rule: TrackerRouteRule | null = route === null ? null : TRACKER_MATRIX[route];
+  return rule === null || rule.job[role] ? null : rule;
 }
 
 /**

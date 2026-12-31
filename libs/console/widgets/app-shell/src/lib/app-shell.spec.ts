@@ -12,7 +12,7 @@ import { provideConsoleI18n } from '@console/shared/i18n';
 import {
   CHUNK_RECOVERY_PLATFORM,
   CHUNK_RELOAD_MARK_KEY,
-  RouteChunkRecovery,
+  CHUNK_RELOADS_MAX,
   type ChunkRecoveryPlatform,
 } from '@console/shared/platform';
 import { ActionBarItem } from '@console/shared/ui';
@@ -69,6 +69,8 @@ describe('AppShell', () => {
     readonly chunkPlatform?: ChunkRecoveryPlatform;
     /** Leave the first notices read pending; `setup` returns its request for the spec to answer. */
     readonly holdNotices?: boolean;
+    /** Runs before `GET /api/v1/accounts` answers, e.g. to rest the pointer on a row. */
+    readonly beforeAccounts?: () => void;
     /** What `GET /api/v1/accounts` answers the «Остановить всё» row (#1559); by default the caller owns nothing. */
     readonly accounts?: AccountMembershipListDto;
     /** A window that changes its width under the shell, in place of `wide`'s fixed answer. */
@@ -141,9 +143,13 @@ describe('AppShell', () => {
     fixture = TestBed.createComponent(AppShell);
     await fixture.whenStable();
     http.expectOne(NEEDS_YOU_URL).flush([{ project: 'a' }, { project: 'a' }]);
-    // The inbox loads with its own chunk after the shell is up (#123).
+    // The inbox loads with its own chunk (#123), once the first screen has opened (#1316).
+    await new Promise((resolve) => setTimeout(resolve));
+    http.expectNone(NOTICES_URL);
+    await router.navigateByUrl('/');
     const noticesRead = await vi.waitFor(() => http.expectOne(NOTICES_URL));
     const accountsRead = await vi.waitFor(() => http.expectOne('/api/v1/accounts'));
+    options.beforeAccounts?.();
     accountsRead.flush(options.accounts ?? { accounts: [] });
     if (options.holdNotices === true) {
       return noticesRead;
@@ -312,6 +318,23 @@ describe('AppShell', () => {
       expect(state.showsStop()).toBe(true);
     });
 
+    it('never comes in under a press where no place is kept: it waits until the pointer has left (#1689)', async () => {
+      const nav = () => root().querySelector('nav');
+      await setup(true, undefined, 403, {
+        accounts: accounts(null),
+        beforeAccounts: () => {
+          nav()?.dispatchEvent(new Event('pointerenter'));
+          root()
+            .querySelector('nav a[href="/decisions"]')
+            ?.dispatchEvent(new Event('pointerover', { bubbles: true }));
+        },
+      });
+      expect(state.showsStop()).toBe(true);
+      expect(row()).toBeNull();
+      nav()?.dispatchEvent(new Event('pointerleave'));
+      await vi.waitFor(() => expect(row()).not.toBeNull());
+    });
+
     it('wide: the last row opens the confirmation', async () => {
       const open = await stubStop();
       await setup(true, undefined, 403, { accounts: accounts(null) });
@@ -384,9 +407,9 @@ describe('AppShell', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it('a screen that did not load even after its automatic reload shows an error state with a reload (#1316)', async () => {
+  it('a screen that did not load even after its automatic reloads shows an error state with a reload (#1316)', async () => {
     const load = vi.fn<(url: string) => void>();
-    const spent = new Map([[CHUNK_RELOAD_MARK_KEY, '/broken']]);
+    const spent = new Map<string, string>();
     await setup(true, undefined, 403, {
       chunkPlatform: {
         storage: {
@@ -399,7 +422,7 @@ describe('AppShell', () => {
       },
     });
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    TestBed.inject(RouteChunkRecovery).start();
+    spent.set(CHUNK_RELOAD_MARK_KEY, String(CHUNK_RELOADS_MAX));
     const main = root().querySelector('main') as HTMLElement;
 
     await router.navigateByUrl('/broken').catch(() => false);

@@ -3,15 +3,13 @@ import { withApi } from './support/add-runner';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { claimCheck, enrolRunner, finishCheck, type E2eRunner } from './support/runner';
-import { startOnPaperDesk } from './support/skin';
 import { seed, type Stack } from './support/stack';
 import { rewriteJson } from './support/route-body';
 
 /**
  * «Проверить» on the runner card in Settings › Runners (#1062): the #1059 check, its routes and its panel, started
  * from an enrolled runner's card instead of the wizard. The runner is played over its HTTP API against the stack's
- * real API (the declaration in the claim, the check handed out, its `finish`). «Пульт» is the default skin; Paper Desk
- * is the classic look.
+ * real API (the declaration in the claim, the check handed out, its `finish`).
  */
 
 const CHECKS_PATH = /\/api\/v1\/accounts\/[^/]+\/runners\/[^/]+\/checks$/;
@@ -51,20 +49,19 @@ async function expectAccessibleDayAndNight(page: Page, screen: string): Promise<
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
     await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme);
-    await expectAccessible(page, `${screen}, ${colorScheme === 'light' ? 'день' : 'ночь'}`);
+    await expectAccessible(page, `${screen}, ${colorScheme}`);
   }
 }
 
-test('under «Пульт» the card’s «Проверить» starts a check that passes, accessible by day and by night', async ({
+test('the card’s «Проверить» starts a check that passes, accessible in both themes', async ({
   page,
   stack,
 }) => {
   const runner = await enrolledRunner(stack);
   const { dialog, panel, open } = await openCheck(page);
-  await expect(page.locator('html')).toHaveAttribute('data-skin', 'pult');
   await expect(panel).toHaveAttribute('aria-busy', 'true');
   await expect(dialog.getByRole('heading', { level: 3, name: ru('runners.check.heading') })).toBeVisible();
-  await expectAccessibleDayAndNight(page, 'Runner card check, waiting for pickup, «Пульт»');
+  await expectAccessibleDayAndNight(page, 'Runner card check, waiting for pickup');
 
   await withApi(stack, async (api) => {
     const handed = await claimCheck(api, runner);
@@ -75,7 +72,7 @@ test('under «Пульт» the card’s «Проверить» starts a check th
   await expect(dialog.getByTestId('runner-check-version')).toHaveText('2.1.4');
   await expect(panel).toContainText(ru('runners.check.passed.title'));
   await expect(panel).not.toContainText(/вход проверен|всё работает|готов к заданиям/i);
-  await expectAccessibleDayAndNight(page, 'Runner card check, passed, «Пульт»');
+  await expectAccessibleDayAndNight(page, 'Runner card check, passed');
 
   // «Закрыть» closes at once and gives focus back to the card's button.
   await dialog.getByTestId('runner-check-close').click();
@@ -83,14 +80,9 @@ test('under «Пульт» the card’s «Проверить» starts a check th
   await expect(open).toBeFocused();
 });
 
-test('on Paper Desk a failed check gives the Mac fix, and «Проверить снова» checks it again', async ({
-  page,
-  stack,
-}) => {
-  await startOnPaperDesk(page);
+test('a failed check gives the Mac fix, and «Проверить снова» checks it again', async ({ page, stack }) => {
   const runner = await enrolledRunner(stack);
   const { dialog, panel } = await openCheck(page);
-  await expect(page.locator('html')).not.toHaveAttribute('data-skin', 'pult');
   await withApi(stack, async (api) => {
     const first = await claimCheck(api, runner);
     expect(first).not.toBeNull();
@@ -101,7 +93,7 @@ test('on Paper Desk a failed check gives the Mac fix, and «Проверить �
     ru('runners.check.credential.titleMac'),
   );
   await expect(dialog.getByTestId('runner-check-setup')).toContainText('setup --only credential,check');
-  await expectAccessibleDayAndNight(page, 'Runner card check, sign-in missing, Paper Desk');
+  await expectAccessibleDayAndNight(page, 'Runner card check, sign-in missing');
 
   await panel.getByTestId('runner-check-start').click();
   await expect(panel).toHaveAttribute('aria-busy', 'true');
@@ -111,7 +103,7 @@ test('on Paper Desk a failed check gives the Mac fix, and «Проверить �
     await finishCheck(api, runner, second?.id ?? '', { result: 'passed', claudeVersion: '2.1.6' });
   });
   await expect(panel).toHaveAttribute('data-state', 'passed');
-  await expectAccessibleDayAndNight(page, 'Runner card check, passed, Paper Desk');
+  await expectAccessibleDayAndNight(page, 'Runner card check, passed again');
 });
 
 test('a runner below the minimum version shows C8 in the card’s check and starts none', async ({

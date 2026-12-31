@@ -229,6 +229,23 @@ describe('a decision proposal', () => {
     await nothingDecided(made);
   });
 
+  it('asks for a tap alone once the cited message carries a file, though the decision’s own word would do (#1555)', async () => {
+    const project = await seedTrackerProject();
+    const item = await seeded(project, ITEM_OF['decision.approve'] ?? {});
+    const turn = await seedChatTurn(project, 'Раньше, без файла.');
+    const file = await uploadFile(project.slug, pngOf(), {});
+    const withFile: ChatTurn = {
+      ...turn,
+      messageId: await ownerMessageId(project, MESSAGE_OF['decision.approve'] ?? '', [file.id]),
+    };
+    const action = await propose(project, withFile, 'decision.approve', {
+      item: item.number,
+      version: item.version,
+    });
+    expect(action).toMatchObject({ state: 'proposed', fromFiles: true, confirmWith: 'tap' });
+    await nothingDecided({ project, turn: withFile, item, action });
+  });
+
   it('shows the open question, every option chosen and its text', async () => {
     const asked = await askCard();
     expect(asked.action.decision).toMatchObject({

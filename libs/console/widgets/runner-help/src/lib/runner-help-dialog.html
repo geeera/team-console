@@ -6,14 +6,18 @@
 <ul class="help__links" data-testid="runner-help-runbooks">
   <li>
     <a [href]="runbookLinuxUrl" target="_blank" rel="noopener noreferrer"
-      >{{ 'runners.help.outdated.linuxConsole' | transloco }} ↗<span class="tc-sr-only">
+      >{{ 'runners.help.outdated.linuxConsole' | transloco }} <tc-icon name="external" size="sm" /><span
+        class="tc-sr-only"
+      >
         {{ 'runners.wizard.newTab' | transloco }}</span
       ></a
     >
   </li>
   <li>
     <a [href]="runbookUpdateUrl" target="_blank" rel="noopener noreferrer"
-      >{{ 'runners.help.outdated.linuxManual' | transloco }} ↗<span class="tc-sr-only">
+      >{{ 'runners.help.outdated.linuxManual' | transloco }} <tc-icon name="external" size="sm" /><span
+        class="tc-sr-only"
+      >
         {{ 'runners.wizard.newTab' | transloco }}</span
       ></a
     >
@@ -62,7 +66,9 @@
 </p>
 <p>
   <a [href]="runbookUpdateUrl" target="_blank" rel="noopener noreferrer" data-testid="runner-help-runbook"
-    >{{ 'runners.help.outdated.runbook' | transloco }} ↗<span class="tc-sr-only">
+    >{{ 'runners.help.outdated.runbook' | transloco }} <tc-icon name="external" size="sm" /><span
+      class="tc-sr-only"
+    >
       {{ 'runners.wizard.newTab' | transloco }}</span
     ></a
   >

@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { mkdtemp, readdir, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,6 +8,7 @@ import {
   type BashOutcome,
   type ToolCall,
 } from '../testing/cli-standin';
+import { commandsOfSkill, unlistedCommands } from '../testing/skill-commands';
 import { claudeLaunchArgv } from './launch-argv';
 import { listedLaunchOf } from './listed-launch';
 import { kindLaunchOf, ORCHESTRATE_LAUNCH, toolControlsOf } from './prompts';
@@ -49,27 +49,12 @@ describe('the orchestrate launch', () => {
 });
 
 describe('the vendored orchestrate skill and the list', () => {
-  const skill = readFileSync(
-    new URL('../../../../.claude/skills/orchestrate/SKILL.md', import.meta.url),
-    'utf8',
-  );
-  const named = (/\n {2}```\n([\s\S]*?)\n {2}```/.exec(skill)?.[1] ?? '')
-    .split('\n')
-    .map((line) => line.trim());
-  const scripts: Readonly<Record<string, string>> = { B: `${IN_CLONE}/backlog`, PR: `${IN_CLONE}/pr` };
-  const isListed = (line: string): boolean => {
-    const command = line.replace(/^(B|PR) /, (_all, name: string) => `${scripts[name] ?? name} `);
-    return ORCHESTRATE_LAUNCH.commands.some((allowed) =>
-      allowed.anyArguments === true
-        ? `${command} `.startsWith(`${allowed.command} `)
-        : command === allowed.command,
-    );
-  };
+  const named = commandsOfSkill('orchestrate');
 
   // A plugin update that changes this list changes what a step can do with its skill: judge it before enabling the kind.
   it('differ only in what comes with its own route', () => {
     expect(named.length).toBeGreaterThan(15);
-    expect(named.filter((line) => !isListed(line))).toEqual([
+    expect(unlistedCommands(named, ORCHESTRATE_LAUNCH)).toEqual([
       'PR list --base <base>',
       'PR view <pr>',
       'PR checks <pr>',

@@ -1,8 +1,10 @@
+import { KIND_NOT_RUN } from '@shared/contracts';
 import { newUlid } from '@worker/core';
 import {
   JobsRepo,
   NO_WRAP,
   OrchestrationRepo,
+  RunnerRefusedKindsRepo,
   type BatchWrap,
   currentResolvedViewOf,
   roleEnqueueLimitsOf,
@@ -36,7 +38,8 @@ export interface StartRunInput {
 }
 
 export interface StartRunResult {
-  readonly outcome: StartOutcome;
+  /** `kind-not-run` (#1734): no connected runner runs a team's steps, so nothing was written. */
+  readonly outcome: StartOutcome | typeof KIND_NOT_RUN;
   readonly runId: string;
   readonly stepId: string;
 }
@@ -52,6 +55,9 @@ export async function startOrchestrationRun(input: StartRunInput): Promise<Start
   const at = now.toISOString();
   const runId = newUlid(now.getTime());
   const stepId = newUlid(now.getTime());
+  if (await new RunnerRefusedKindsRepo(deps.env.DB).isBlocked(project.slug, 'orchestrate', at)) {
+    return { outcome: KIND_NOT_RUN, runId, stepId };
+  }
   const step: NewJob = {
     id: stepId,
     accountId: project.accountId,

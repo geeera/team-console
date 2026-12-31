@@ -388,6 +388,13 @@ export function isReviewTargetDto(value: unknown): value is ReviewTargetDto {
 
 /** The reviews one role gets on one head and base at a run's request while none gives a verdict (#1636): one and two more. */
 export const REVIEW_TRIES_MAX = 3;
+/** #1567: the same across every commit of the pull request, so a new commit does not start the tries over for good. */
+export const REVIEW_TRIES_PER_PULL_REQUEST_MAX = 2 * REVIEW_TRIES_MAX;
+/**
+ * On how many commits of a pull request a role asks for changes before only the owner may ask it again (#1567). As high
+ * as the `gates.max_rework_rounds` setting goes, so no setting meets this limit first.
+ */
+export const REVIEW_REFUSED_COMMITS_MAX = 3;
 
 /** The answer of `POST …/prs/:number/reviews`: the pull request's head the jobs are bound to, and the jobs. */
 export interface ReviewRequestDto {
@@ -527,6 +534,11 @@ export interface JobListDto {
    * per project, so an owner of one account reading another account's project as a member gets `false`.
    */
   readonly canRunNow: boolean;
+  /**
+   * The kinds a runner of the project refused as `kind-not-run` and no connected one may run (#1734): nothing starts
+   * them until a runner is updated or another connects. Present only when there is one.
+   */
+  readonly refusedKinds?: readonly JobKind[];
   /** Present only for the owner, and only with `runnerAvailability: 'none'`. */
   readonly runnerUnavailableReason?: RunnerUnavailableReason;
   /**
@@ -601,6 +613,8 @@ export function isJobListDto(value: unknown): value is JobListDto {
     (value['runnerLimitedUntil'] === undefined ||
       (value['runnerAvailability'] === 'limited' && isNullable(value['runnerLimitedUntil'], isTimestamp))) &&
     typeof value['canRunNow'] === 'boolean' &&
+    (value['refusedKinds'] === undefined ||
+      (Array.isArray(value['refusedKinds']) && value['refusedKinds'].every(isJobKind))) &&
     (value['runnerUnavailableReason'] === undefined ||
       (value['runnerAvailability'] === 'none' &&
         isRunnerUnavailableReason(value['runnerUnavailableReason']))) &&
@@ -646,10 +660,14 @@ export function parseJobListDto(value: unknown): ParsedJobList | null {
   ) {
     return null;
   }
+  // A kind this bundle does not know is one it never starts.
+  const refused: unknown = value['refusedKinds'];
+  const refusedKinds = Array.isArray(refused) ? refused.filter(isJobKind) : [];
   const base = {
     jobs,
     nextCursor,
     canRunNow,
+    ...(refusedKinds.length === 0 ? {} : { refusedKinds }),
     ...(accountOwnerNames === undefined ? {} : { accountOwnerNames }),
   };
   const availability: unknown = value['runnerAvailability'];

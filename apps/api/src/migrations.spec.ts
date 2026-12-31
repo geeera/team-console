@@ -50,6 +50,8 @@ describe('migrations on a fresh D1', () => {
       'decision_log_fts_idx',
       'decision_log_links',
       'design_revisions',
+      'gate_confirmations',
+      'gate_rehearsals',
       'idempotency_keys',
       'import_map',
       'imports',
@@ -64,6 +66,7 @@ describe('migrations on a fresh D1', () => {
       'job_kinds',
       'job_push_branches',
       'job_push_tokens',
+      'job_read_tokens',
       'jobs',
       'labels',
       'operator_stops',
@@ -84,6 +87,7 @@ describe('migrations on a fresh D1', () => {
       'runner_enrolments',
       'runner_limit_readings',
       'runner_nonces',
+      'runner_refused_kinds',
       'runners',
       'schedules',
       'sessions',
@@ -183,6 +187,11 @@ describe('migrations on a fresh D1', () => {
       '0081_review_jobs_by_target.sql',
       '0082_chat_decisions.sql',
       '0083_repository_refused_notices.sql',
+      '0084_job_read_tokens.sql',
+      '0085_gate_merge_evidence.sql',
+      '0086_runner_refused_kinds.sql',
+      '0087_verdicts_by_commit.sql',
+      '0088_chat_action_files.sql',
     ]);
   });
 
@@ -1355,6 +1364,30 @@ describe('migrations on a fresh D1', () => {
         stopped_at: '2026-12-01T00:00:00Z',
         reason: 'drill',
       })),
+    );
+  });
+
+  it('keep the operator stops through the 0084 rebuild, and admit the read tokens’ one (#1695)', async () => {
+    const db = env.MIGRATION_DB_0084;
+    await applyD1Migrations(
+      db,
+      env.TEST_MIGRATIONS.filter((migration) => migration.name < '0084'),
+    );
+    const stop = (name: string) =>
+      db
+        .prepare(
+          `INSERT INTO operator_stops (name, stopped_at, reason) VALUES (?1, '2026-12-01T00:00:00Z', 'drill')`,
+        )
+        .bind(name)
+        .run();
+    await stop('actions-setup-write');
+    await stop('job-push-token');
+    await applyD1Migrations(db, env.TEST_MIGRATIONS);
+    await stop('job-read-token');
+    await expect(stop('something-else')).rejects.toThrow(/CHECK/);
+    const { results } = await db.prepare(`SELECT name, reason FROM operator_stops ORDER BY name`).all();
+    expect(results).toEqual(
+      ['actions-setup-write', 'job-push-token', 'job-read-token'].map((name) => ({ name, reason: 'drill' })),
     );
   });
 
@@ -2767,6 +2800,8 @@ describe('the 0078 notices and schedules rebuild', () => {
     const outcome = (value: string) =>
       db.prepare(`UPDATE schedules SET last_outcome = ?1 WHERE project_slug = 'm78'`).bind(value).run();
     await outcome('account-stopped');
+    // #1734: 0086 rebuilds the schedules once more, so the comparison above covers it too.
+    await outcome('kind-not-run');
     await expect(outcome('stopped')).rejects.toThrow(/CHECK/);
   });
 });

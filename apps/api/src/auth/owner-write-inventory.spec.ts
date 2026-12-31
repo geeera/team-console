@@ -82,6 +82,9 @@ const RULES: Readonly<Record<string, ServiceRule>> = {
   // #1371: the push token of the runner's live `task` job (the console app's token, never the owner's) and its report.
   'POST /api/v1/runner/jobs/:id/vcs-token': 'runner-door',
   'POST /api/v1/runner/jobs/:id/vcs-token/:token/settle': 'runner-door',
+  // #1695: the read token of a runner's own fetch and its report.
+  'POST /api/v1/runner/jobs/:id/read-token': 'runner-door',
+  'POST /api/v1/runner/jobs/:id/read-token/:token/settle': 'runner-door',
   // #571: the runner's own pause, by its JWT alone.
   'POST /api/v1/runner/pause': 'runner-door',
   'POST /api/v1/runner/resume': 'runner-door',
@@ -123,6 +126,9 @@ const RULES: Readonly<Record<string, ServiceRule>> = {
   'PUT /api/v1/projects/:slug/dispatch': 'tracker-matrix',
   // #1103: which gate decides the project's merges, an owner-only row of the matrix.
   'PUT /api/v1/projects/:slug/gate-source': 'tracker-matrix',
+  // #1567: the evidence that opens that switch.
+  'POST /api/v1/projects/:slug/gate-rehearsals': 'tracker-matrix',
+  'POST /api/v1/projects/:slug/prs/:number/gate-confirmations': 'tracker-matrix',
   'PUT /api/v1/projects/:slug/schedule': 'tracker-matrix',
   // #687 (ADR 0009 d.9, threat model C12 row 1): the team configuration's writes, owner-only rows of the matrix.
   'PUT /api/v1/projects/:slug/team-config': 'tracker-matrix',

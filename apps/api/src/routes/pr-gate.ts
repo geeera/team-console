@@ -5,22 +5,27 @@ import {
   resolveTeamConfig,
   type GateCiDto,
   type GateDto,
+  type GateMergeEvidenceDto,
   type GateMergeable,
   type GateReadinessDto,
   type GateSourceDto,
   type GateSourceStatusDto,
   type SprintCiState,
+  type TeamGates,
   type VerdictDto,
   type VerdictListDto,
+  MERGE_EVIDENCE_MAX_AGE_DAYS,
   SHADOW_WINDOW_MIN_DAYS,
   SHADOW_WINDOW_MIN_MERGED_PRS,
 } from '@shared/contracts';
 import { problem, type ProblemExtensionValue, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
 import {
+  GateEvidenceRepo,
   GateReadinessRepo,
   GateSourceRepo,
   admittedReviewRunners,
   effectivePolicyOf,
+  mergeEvidenceOf,
   missingRolesOf,
   shadowWindowOf,
   PullRequestsRepo,
@@ -77,7 +82,7 @@ const P = '/api/v1/projects/:slug';
  */
 export const GATE_READ_BUDGET = 10;
 
-const ROLE_OF_VERDICT: Readonly<Record<VerdictRecord['role'], GateRole>> = {
+export const ROLE_OF_VERDICT: Readonly<Record<VerdictRecord['role'], GateRole>> = {
   qa: 'QA',
   reviewer: 'REVIEW',
   security: 'SECURITY',
@@ -291,6 +296,34 @@ async function readConsoleGate(
   owners: OwnerConnectionSource,
   number: number,
 ): Promise<Response> {
+  const judged = await judgeConsolePullRequest(c, github, owners, number);
+  if (judged instanceof Response) {
+    return judged;
+  }
+  c.header('Cache-Control', 'no-store');
+  return c.json(judged.gate);
+}
+
+export interface JudgedPullRequest {
+  readonly gate: GateDto;
+  readonly target: PullRequestGateTarget;
+  readonly gates: TeamGates;
+  /** The verdict in force of each role that gave one. */
+  readonly inForce: readonly VerdictRecord[];
+}
+
+/** What the settings require of every pull request, as one canonical text: equal texts are equal rules. */
+export function requiredRuleOf(gates: TeamGates): string {
+  return JSON.stringify({ qa: gates.qa, reviewer: gates.reviewer, code_paths: [...gates.code_paths].sort() });
+}
+
+/** The console tracker's judgement of one pull request, or the refusal to answer instead. */
+export async function judgeConsolePullRequest(
+  c: Context,
+  github: ApiGitHub,
+  owners: OwnerConnectionSource,
+  number: number,
+): Promise<JudgedPullRequest | Response> {
   const project = trackerProjectOfContext(c);
   const target = await new PullRequestsRepo(c.env.DB).gateTargetOf(project.slug, number);
   if (target === null) {
@@ -301,14 +334,10 @@ async function readConsoleGate(
       detail: 'The console holds no such pull request',
     });
   }
-  const current = await new TeamConfigRepo(c.env.DB).findCurrent(project.slug);
-  // Only `gates` is read, which no access source changes; the owner's console policy, never project.yml's.
-  const { gates, revision } = resolveTeamConfig(current?.config ?? null, {
-    revision: current?.revision ?? 0,
-    accessSource: 'subscription',
-  });
+  const { gates, revision } = await consoleGatesOf(c.env.DB, project.slug);
   const linked = await linkedItemsOf(c.env.DB, project, number);
-  const verdicts = verdictMapOf(await new VerdictsRepo(c.env.DB).inForcePerRole(target.id), target);
+  const inForce = await new VerdictsRepo(c.env.DB).inForcePerRole(target.id);
+  const verdicts = verdictMapOf(inForce, target);
 
   const repo = repoOf(c, project);
   if (repo instanceof Response) {
@@ -346,7 +375,7 @@ async function readConsoleGate(
     },
     'the console gate',
   );
-  const body: GateDto = gateDtoOf(judged, {
+  const gate = gateDtoOf(judged, {
     ci: ciDto,
     base: target.baseRef,
     headSha: target.headSha,
@@ -357,14 +386,23 @@ async function readConsoleGate(
     baseSha: null,
     judgedAt: new Date(github.now()).toISOString(),
   });
-  c.header('Cache-Control', 'no-store');
-  return c.json(body);
+  return { gate, target, gates, inForce };
+}
+
+/** Only `gates` is read, which no access source changes; the owner's console policy, never project.yml's. */
+async function consoleGatesOf(db: D1Database, slug: string): Promise<{ gates: TeamGates; revision: number }> {
+  const current = await new TeamConfigRepo(db).findCurrent(slug);
+  return resolveTeamConfig(current?.config ?? null, {
+    revision: current?.revision ?? 0,
+    accessSource: 'subscription',
+  });
 }
 
 /**
  * `PUT …/gate-source {gateSource}` (owner decision D5 (a)): which gate decides the project's merges. The matrix row
  * admits the project's owner alone; the audit row carries the two enums and is written only on a change. The switch
- * to `console` is held (#1137, #1106 Q3 (a)) until the runners are ready and the D1 window is met; back to `github`
+ * to `console` is held (#1137, #1106 Q3 (a)) until the runners are ready and the D1 window or the confirmed merges
+ * (#1567) are met; back to `github`
  * is never held, and a repeat of `console` on a console project writes nothing, so it is not judged again.
  */
 async function setGateSource(c: Context): Promise<Response> {
@@ -425,12 +463,14 @@ async function heldSwitchOf(c: Context, slug: string): Promise<Response | null> 
     blockers,
     mergedPrs: status.shadow.mergedPrs,
     days: status.shadow.days,
+    confirmedMerges: status.evidence.confirmedMerges,
   };
   return problem(c, {
     type: 'gate-source-held',
     title: 'Conflict',
     status: 409,
-    detail: 'The console gate needs every review runner keyed and the shadow window met first',
+    detail:
+      'The console gate needs every review runner keyed first, and the shadow window or the confirmed merges met',
     extensions,
   });
 }
@@ -513,10 +553,11 @@ function projectNotFound(c: Context): Response {
 /** What the read answers and the switch judges; `null` for a project that is gone (archived since the lookup). */
 async function gateSourceStatusOf(db: D1Database, slug: string): Promise<GateSourceStatusDto | null> {
   const readinessRepo = new GateReadinessRepo(db);
-  const [gateSource, placement, notices] = await Promise.all([
+  const [gateSource, placement, notices, evidence] = await Promise.all([
     new GateSourceRepo(db).find(slug),
     readinessRepo.placementOf(slug),
     readinessRepo.shadowNoticesOf(slug),
+    mergeEvidenceNow(db, slug),
   ]);
   if (gateSource === null || placement === null) {
     return null;
@@ -544,5 +585,16 @@ async function gateSourceStatusOf(db: D1Database, slug: string): Promise<GateSou
     SHADOW_WINDOW_MIN_MERGED_PRS,
     SHADOW_WINDOW_MIN_DAYS,
   );
-  return { gateSource, readiness, shadow };
+  return { gateSource, readiness, shadow, evidence };
+}
+
+async function mergeEvidenceNow(db: D1Database, slug: string): Promise<GateMergeEvidenceDto> {
+  const { gates } = await consoleGatesOf(db, slug);
+  const since = new Date(Date.now() - MERGE_EVIDENCE_MAX_AGE_DAYS * 86_400_000).toISOString();
+  const repo = new GateEvidenceRepo(db);
+  const [rehearsal, merges] = await Promise.all([
+    repo.rehearsalOf(slug),
+    repo.confirmedMergesOf(slug, requiredRuleOf(gates), since),
+  ]);
+  return mergeEvidenceOf(rehearsal, merges);
 }
