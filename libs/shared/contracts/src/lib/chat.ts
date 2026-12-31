@@ -30,6 +30,12 @@ import {
   type ChatCommandRefusedDto,
   type ChatSendInput,
 } from './chat-actions';
+import {
+  isChatNoticeList,
+  isChatNoticeMode,
+  type ChatNoticeMode,
+  type UnknownChatNoticeDto,
+} from './chat-notices';
 
 /**
  * The PM chat (#17, ADR 0011; migration 0053). A message is a `chat_messages` row written by the identity that owns
@@ -85,6 +91,13 @@ export interface ChatMessageDto {
 export interface ChatPageDto {
   readonly messages: readonly ChatMessageDto[];
   readonly nextCursor: string | null;
+  /**
+   * The team's notices (#1553 slice 5a) between this page's messages: with `after`, every one above it; else from the
+   * page's oldest message (or the thread's start when `nextCursor` is `null`) up to `before` (or the newest). Newest
+   * first like the messages, oldest first with `after`; at most `CHAT_NOTICES_PER_PAGE`. Absent from an older API. A
+   * kind this console does not know passes as a generic line (`isAnyChatNoticeDto`).
+   */
+  readonly notices?: readonly UnknownChatNoticeDto[];
 }
 
 /**
@@ -118,7 +131,12 @@ const isMessageList = (value: unknown): value is ChatMessageDto[] =>
   Array.isArray(value) && value.length <= CHAT_PAGE_MAX && value.every(isChatMessageDto);
 
 export function isChatPageDto(value: unknown): value is ChatPageDto {
-  return isRecord(value) && isMessageList(value['messages']) && isNullable(value['nextCursor'], isUlid);
+  return (
+    isRecord(value) &&
+    isMessageList(value['messages']) &&
+    isNullable(value['nextCursor'], isUlid) &&
+    (value['notices'] === undefined || isChatNoticeList(value['notices']))
+  );
 }
 
 export function isChatUnansweredDto(value: unknown): value is ChatUnansweredDto {
@@ -311,6 +329,12 @@ export interface ChatStatusDto {
    * one. Absent from an older API.
    */
   readonly accountStopped?: boolean;
+  /** The newest notice of the thread (#1553 slice 5a): the client reads the tail when this moved. Absent from an older API. */
+  readonly latestNoticeId?: string | null;
+  /** The newest change of any notice: a group that grew in place is re-read when this moved. Absent from an older API. */
+  readonly latestNoticeChangedAt?: string | null;
+  /** The owner's switch for the team's notices in this chat. Absent from an older API. */
+  readonly chatNotices?: ChatNoticeMode;
 }
 
 export function isChatStatusDto(value: unknown): value is ChatStatusDto {
@@ -330,7 +354,10 @@ export function isChatStatusDto(value: unknown): value is ChatStatusDto {
     isNullable(value['latestMessageId'], isUlid) &&
     (value['actionsChangedAt'] === undefined || isNullable(value['actionsChangedAt'], isTimestamp)) &&
     (value['pluginUpdate'] === undefined || typeof value['pluginUpdate'] === 'boolean') &&
-    (value['accountStopped'] === undefined || typeof value['accountStopped'] === 'boolean')
+    (value['accountStopped'] === undefined || typeof value['accountStopped'] === 'boolean') &&
+    (value['latestNoticeId'] === undefined || isNullable(value['latestNoticeId'], isUlid)) &&
+    (value['latestNoticeChangedAt'] === undefined || isNullable(value['latestNoticeChangedAt'], isTimestamp)) &&
+    (value['chatNotices'] === undefined || isChatNoticeMode(value['chatNotices']))
   );
 }
 
