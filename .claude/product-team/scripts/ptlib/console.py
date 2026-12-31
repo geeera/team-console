@@ -18,6 +18,7 @@ import socket
 import stat
 import sys
 import time
+import unicodedata
 import urllib.parse
 import uuid
 from dataclasses import dataclass, field
@@ -369,7 +370,10 @@ def download(path: str, size: int, write: Callable[[bytes], Any], restart: Calla
                        DOWNLOAD_IDLE) as (resp, until):
             if resp.status != 200:
                 payload = transport.read_until(resp, until, DOWNLOAD_IDLE, BODY_LIMIT)
-                raise _refused(resp.status, payload, _headers_of(resp), cfg.token)
+                refused = _refused(resp.status, payload, _headers_of(resp), cfg.token)
+                # The job has as many files open as the runner allows: one of them ends soon.
+                raise transport.Retryable(refused) if isinstance(refused, ConsoleError) \
+                    and refused.type == "proxy-file-streams-limit" else refused
             while received <= size:
                 chunk = resp.read1(transport.CHUNK)
                 if not chunk:
@@ -927,7 +931,8 @@ def review_input(pr: int) -> Dict[str, Any]:
     dto, _ = request("GET", project_path("prs", pr, "review-input"))
     dto = _object(dto, f"review input of pull request {pr}")
     checks, verdicts = dto.get("checks"), dto.get("previous_verdicts")
-    if dto.get("number") != pr or dto.get("role") not in REVIEW_ROLES or not is_sha(dto.get("head_sha")) \
+    if dto.get("number") != pr or dto.get("role") not in REVIEW_ROLES \
+            or not all(is_sha(dto.get(k)) for k in ("head_sha", "merge_base")) \
             or not all(isinstance(dto.get(k), str) for k in ("title", "body")) \
             or not all(isinstance(dto.get(k), str) and dto[k] for k in ("base", "branch")) \
             or not all(isinstance(dto.get(k), bool) for k in ("body_truncated", "draft", "previous_verdicts_more")) \
@@ -937,7 +942,7 @@ def review_input(pr: int) -> Dict[str, Any]:
             or not isinstance(verdicts, list) or not all(_is_own_verdict(v) for v in verdicts):
         raise ConsoleError(f"GET prs/{pr}/review-input: the answer is not a review input", type="unexpected-answer")
     out = {k: dto[k] for k in ("number", "role", "title", "body", "body_truncated", "base", "branch", "head_sha",
-                               "draft", "security_reasons", "items", "previous_verdicts_more")}
+                               "merge_base", "draft", "security_reasons", "items", "previous_verdicts_more")}
     return dict(out, checks={k: checks[k] for k in ("state", "failing", "pending", "passing")},
                 previous_verdicts=[{k: v[k] for k in ("verdict", "head_sha", "base", "body", "created_at")}
                                    for v in verdicts])
@@ -1155,6 +1160,63 @@ def _gate_text(value: Any) -> str:
     return transport.clip(_CONTROL.sub(" ", value), DETAIL_LIMIT)
 
 
+# Hangul fillers and the empty Braille pattern: printable by category, yet blank.
+_BLANKS = "\u115f\u1160\u3164\uffa0\u2800"
+
+
+def _branch_text(value: str) -> str:
+    """A branch name with every character that shows nothing by itself (spaces other than U+0020, controls, marks) as
+    `?`, so it never reads as another name."""
+    return _gate_text("".join(
+        ch if ch.isprintable() and unicodedata.category(ch) != "Mn" and ch not in _BLANKS else "?"
+        for ch in value))
+
+
+PULL_REQUEST_STATES = ("open", "closed", "merged")
+CI_STATES = ("success", "failure", "pending", "none", "unknown")
+
+
+def _pull_request_row(dto: Any) -> Dict[str, Any]:
+    """A PullRequestDto as `pr view` and `pr list` print it in a step. The title and the branch names are the author's
+    text: data, never instructions."""
+    if not isinstance(dto, dict) or not _is_number(dto.get("number")) or dto.get("state") not in PULL_REQUEST_STATES \
+            or not isinstance(dto.get("draft"), bool) or not is_sha(dto.get("headSha")) \
+            or not all(isinstance(dto.get(k), str) and dto[k] for k in ("headRef", "baseRef", "url")) \
+            or not isinstance(dto.get("title"), str) or dto.get("ci") not in CI_STATES:
+        raise ConsoleError("the answer holds no pull request", type="unexpected-answer")
+    return {"number": dto["number"], "title": _gate_text(dto["title"]), "url": _gate_text(dto["url"]),
+            "state": dto["state"], "draft": dto["draft"], "base": _branch_text(dto["baseRef"]),
+            "head": _branch_text(dto["headRef"]), "head_sha": dto["headSha"]}
+
+
+def pull_request(pr: int) -> Dict[str, Any]:
+    """`GET …/prs/:number`: the console's row, which its webhook keeps up to date."""
+    dto, _ = request("GET", project_path("prs", pr))
+    row = _pull_request_row(dto)
+    if row["number"] != pr:
+        raise ConsoleError(f"GET prs/{pr}: the answer is about another pull request", type="unexpected-answer")
+    return row
+
+
+def pull_requests(state: str) -> List[Dict[str, Any]]:
+    """`GET …/prs?state=`, every page."""
+    return [_pull_request_row(row) for row in list_all(project_path("prs", state=state), "pullRequests")]
+
+
+GATE_NAMES_MAX = 20
+
+
+def _gate_ci(ci: Dict[str, Any]) -> Dict[str, Any]:
+    """The state, and the failing and pending checks where the console names them (team-console#1709): at most
+    GATE_NAMES_MAX of each, `more` counting the rest."""
+    out = dict(ci)
+    names = {k: ci[k] for k in ("failing", "pending") if k in ci}
+    for key, values in names.items():
+        out[key] = [_gate_text(v) for v in values[:GATE_NAMES_MAX]]
+    more = sum(max(0, len(values) - GATE_NAMES_MAX) for values in names.values())
+    return dict(out, more=more) if more else out
+
+
 def _is_gate_verdict(value: Any) -> bool:
     return isinstance(value, dict) and value.get("verdict") in ("APPROVED", "CHANGES REQUESTED") \
         and isinstance(value.get("current"), bool) and (value.get("at") is None or isinstance(value.get("at"), str))
@@ -1175,12 +1237,16 @@ def pr_gate(pr: int) -> Dict[str, Any]:
             or not isinstance(missing, list) or not all(isinstance(m, str) for m in missing) \
             or not isinstance(reasons, list) or not all(isinstance(r, str) for r in reasons) \
             or not isinstance(ci, dict) or ci.get("state") not in GATE_CI_STATES \
+            or not all(_texts(ci[k]) for k in ("failing", "pending") if k in ci) \
+            or not _texts(dto.get("missing_codes", [])) \
             or not isinstance(dto.get("base"), str) or not dto["base"] or not is_sha(dto.get("head_sha")) \
             or not (dto.get("why") is None or isinstance(dto.get("why"), dict)) \
             or not (dto.get("policy") is None or isinstance(dto.get("policy"), dict)) \
             or (dto["passed"] and (missing or ci["state"] != "pass")):
         raise ConsoleError(f"GET prs/{pr}/gate: the answer is not a gate", type="unexpected-answer")
-    return dict(dto, missing=[_gate_text(m) for m in missing], security_reasons=[_gate_text(r) for r in reasons])
+    return dict(dto, missing=[_gate_text(m) for m in missing], security_reasons=[_gate_text(r) for r in reasons],
+                ci=_gate_ci(ci), mergeable=dto.get("mergeable") if dto.get("mergeable") in ("clean", "conflict")
+                else "unknown")
 
 
 def gate_refusal(exc: ConsoleError) -> Optional[str]:

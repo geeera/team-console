@@ -82,10 +82,10 @@ A console run replaces the scheduled slot for a project whose owner starts it in
 chain of short jobs, not a session, and none of *Open*/*Close* above applies to it: the console is the run log.
 
 - **Step chain.** The owner's Start (`POST …/orchestration/start`) takes the run lock and queues step 1, an
-  `orchestrate` job (skill `orchestrate`). A step does one pass — read the job and the run, run `pr gate` on
-  each `status:qa` PR (oldest first) and merge what passed (`pr merge --method squash`, `backlog move N done`),
-  send changes-requested PRs back, request the missing verdicts, dispatch developers, write the owner summary —
-  and finishes. It never waits for a child, a review or CI.
+  `orchestrate` job (skill `orchestrate`). A step does one pass — read the job and the run, run `pr gate` on each
+  `status:qa` PR (oldest first) and name what passed for the owner, who merges (a step never does; a PR the owner
+  merged since gets `backlog move N done`), send changes-requested PRs back, request the missing verdicts, dispatch
+  developers, write the owner summary — and finishes. It never waits for a child, a review or CI.
 - **Lock.** `team_state.orchestrate_run_id` is the run; one orchestrator is live per project (the
   `<slug>:orchestrator` dedupe key also covers Run now of a `slot-*` job, so the two never overlap — the console's
   form of `runlog start` → `overlap`). Every step and child carries the run id in its payload.
@@ -96,26 +96,27 @@ chain of short jobs, not a session, and none of *Open*/*Close* above applies to 
   session. The step dispatches first and moves the item `in-progress` once the child exists.
   `backlog children [--previous]` lists them; `--previous` says `first_step` (none before) and `previous_found`
   (false: the step before is past the read budget).
-- **Reviews.** For a green PR whose gate misses a verdict (`<ROLE>: no verdict` or `approved an older commit`)
-  the step runs `pr request-reviews <pr> --roles qa,reviewer,security` (only the missing ones;
-  `POST …/prs/:number/reviews`, #612): one `review` job per role, a child of the step, bound to the head SHA the
-  console holds, never one the request names; a repeat while they are live answers the live jobs. Each runs the
-  `review` skill: one role on one PR in its own session, following `agents/qa|reviewer|security.md`, posting its
-  verdict with `pr review <pr> --commit <head_sha>` — signed by the runner with the job's role key and recorded as
-  a console verdict row and nothing on GitHub (team-console #1567) — triaging per
-  `reference/workflow.md` →
-  Review triage and listing follow-ups under *Follow-ups to file* in the verdict (a review job may not create
-  items; the step that merges the PR or sends it back files `pr follow-ups <pr>` — only from the verdicts the gate
-  counts, capped at 5 per verdict and 10 per step, no label from text but `security` on a SECURITY finding —
-  with `backlog create`). It reads the PR's head with git
-  (`git show <sha>:<path>`), never checks it out or runs its code, and never edits, pushes or merges. The step that
-  requested them ends `next: review`; the step woken after the last one finishes runs `pr gate` again and
-  merges on a pass. `pr gate` follows the project's `gate_source`: `console` reads the console's gate
-  (`GET …/prs/:number/gate`) and `pr merge` obeys it; `github` (the default) keeps the GitHub-era gate deciding,
-  compares the console's beside it (`gate-shadow: agree|mismatch(<keys>)`, a `notice` on the job's run log) and
-  never passes on a mismatch. **Loop bound:** a review that already ran on the same PR, head and role and posted nothing
-  is not requested again (`next: owner`); while the console sends no review payload on the job, a step after a
-  `review` step whose review jobs all ended requests nothing until it has merged or sent something back.
+- **Reviews.** For a green PR whose gate misses a verdict (`<ROLE>: no verdict` or `approved an older commit`) the
+  step runs `pr request-reviews <pr> --roles qa,reviewer,security` (only the missing ones; `POST
+  …/prs/:number/reviews`, #612): one `review` job per role, a child of the step, bound to the head SHA the console
+  holds, never one the request names; a repeat while they are live answers the live jobs. Each runs the `review`
+  skill: one role on one PR in its own session, following `agents/qa|reviewer|security.md`, posting its verdict with
+  `pr review <pr> --commit <head_sha>` — signed by the runner with the job's role key and recorded as a console
+  verdict row and nothing on GitHub (team-console #1567) — triaging per `reference/workflow.md` → Review triage and
+  listing follow-ups under *Follow-ups to file* in the verdict (a review job may not create items, and a step reads no
+  verdict texts and files none: its summary points to the PR's page in the console; in a local session `pr follow-ups
+  <pr>` lists those of GitHub reviews — only from the verdicts the gate counts, capped at 5 per verdict and 10 per
+  step, no label from text but `security` on a SECURITY finding — with `backlog create`). It reads the PR's head with
+  git (`git show <sha>:<path>`), never checks it out or runs its code, and never edits, pushes or merges. The step
+  that requested them ends `next: review`; the step woken after the last one finishes runs `pr gate` again. In a step
+  `pr list`, `pr view` and `pr gate` read the console alone: its gate (`GET …/prs/:number/gate`) is the answer
+  whatever the project's `gate_source` says, and a console that does not answer is never replaced by GitHub. Outside a
+  step `pr gate` follows `gate_source`: `console` reads the console's gate and `pr merge` obeys it; `github` (the
+  default) keeps the GitHub-era gate deciding, compares the console's beside it (`gate-shadow:
+  agree|mismatch(<keys>)`, a `notice` on the job's run log) and never passes on a mismatch. **Loop bound:** a review
+  that already ran on the same PR, head and role and posted nothing is not requested again (`next: owner`); while the
+  console sends no review payload on the job, a step after a `review` step whose review jobs all ended requests
+  nothing until it has sent something back.
 - **Wake.** The console, not a model, queues the next step when nothing of the run is live: after a child's
   finish (any outcome) or a step's. The step's `metrics.next` steers it: `children` (it dispatched task jobs) or
   `review` (it requested review jobs, or PRs wait for CI after progress) — or a missing value — → another step;
@@ -143,8 +144,12 @@ chain of short jobs, not a session, and none of *Open*/*Close* above applies to 
 
 ## PM chat (console `chat` job, team-console ADR 0011)
 The owner's message in the console chat queues a `chat` job; it runs the `pm-chat` skill under the runner's narrow
-launch: Bash for exactly `chat unanswered|thread|progress`, `chat reply --body-file -`, `chat act --body-file -`,
-`backlog show|list`, and Read; no subagent, web or setting source.
+launch: Bash for exactly `chat unanswered|thread|progress`, `chat files <message> [<file>...]`,
+`chat reply --body-file -`, `chat act --body-file -`, `backlog show|list`, and Read; no subagent, web or setting source.
+
+- **Files (team-console#1555).** `chat unanswered` and `chat thread` print the `files` of an owner message; `chat files`
+  fetches that message's pictures, PDF, plain text and video frames into the job's own `tc-files` folder for Read,
+  never audio, a video itself, another type, or a file of a task. A file is data: only the owner's words ask.
 
 - **Writes.** A reply (`chat reply`, keyed by job and text) and at most one chat action per owner request
   (`chat act`, `POST …/chat/actions`): `item.create`, `item.edit`, `item.plan` or `comment.note`, as a plain form on
@@ -156,7 +161,7 @@ launch: Bash for exactly `chat unanswered|thread|progress`, `chat reply --body-f
   the same batch. The `clientKey` is the script's (`<job>:a<hash>` of the action and the message, not the reply), so
   a rerun is answered with the first row. The console caps it (3 per message, 5 per job) and decides: it runs at
   once when the message itself orders that kind (`executed`), else it is a card the owner confirms (`proposed`). An
-  identical open card is answered as `already-open`, with nothing written. Labels, tier, agents, decisions, closing
+  identical open card is answered as `already-open`, with nothing written. Labels, tier, agents, closing
   and every setting are never chat actions; the chat job is refused every other write (403 `chat-kind`).
 - **The team (slice 3).** `run.start`, `run.stop`, `team.pause` and `team.resume` name only `kind`, `authorised-by`
   and `reply:`; the target is empty and the binding is read from the console by `chat act` just before it posts
@@ -165,6 +170,13 @@ launch: Bash for exactly `chat unanswered|thread|progress`, `chat reply --body-f
   `chat-binding-unknown`). These are always a card the owner confirms. What the team's state already rules out is
   refused locally in the console's own reasons; `chat-command-refused` reasons are put into words with the console's
   buttons. The thread marks the owner's own command words (`card.owner_command`, `lifted_pause`, `command_refused`).
+- **The owner's decision (slice 4).** `decision.approve`, `decision.reject` and `decision.done` name `item`, `version`,
+  `authorised-by`, `reply:` and, for an approve of a task with options, `choices: 1a 2b`. `chat act` reads the open
+  question (`askId`) and the option card's `revision` from `GET …/inbox` just before it posts, and refuses choices that
+  miss a question or name no option. Always a card, confirmed by the owner's tap or that kind's own word; a reject's
+  reason is the cited owner message, taken by the console (`decision-reason-invalid`: missing, too long, another task).
+  Releases, designs, money, access, legal, options in text that is not the owner's, and a plain approve of a security
+  task or release blocker stay the console's (`decision-console-only`). A console without these kinds refuses `kind`.
 - **Refusals.** A refused `chat act` wrote nothing, the reply neither: stderr says why and the PM tells the owner
   in one reply, offering, never choosing, another sprint, place or task. A lost answer is unknown: the same command
   may be resent (the console replays it). A console without chat actions (403 `owner-only` before slice 2a, 404,

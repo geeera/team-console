@@ -13,12 +13,13 @@ import unicodedata
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
-from . import console
+from . import console, files as fileslib
 from .console import ConsoleError
 from .markers import MARKER_PREFIX, MASKED_MARKER, mask_markers, new_marker, refuse_marker  # noqa: F401
 
 BODY_MAX_CHARS = 4000
 BODY_MAX_BYTES = 16_384
+ATTACHMENT_ONLY_BODY = "[files]"  # the console's body of a message that is only files
 THREAD_LIMIT = 30  # the last messages are what a follow-up like "yes" refers to
 PAGE_MAX = 100
 RECENT_DAYS = 7
@@ -31,7 +32,14 @@ LIVE_JOBS_PAGE = 100
 ITEM_ACTION_KINDS = ("item.create", "item.edit", "item.plan", "comment.note")
 # CHAT_RUN_KINDS: always a card the owner confirms; their binding is the team as the console answers it now.
 RUN_KINDS = ("run.start", "run.stop", "team.pause", "team.resume")
-ACTION_KINDS = ITEM_ACTION_KINDS + RUN_KINDS
+# CHAT_DECISION_KINDS (slice 4): always a card the owner confirms. The script reads the task's open question and
+# option card itself, and a reject's reason is taken by the console from the owner's message, never from the PM.
+DECISION_KINDS = ("decision.approve", "decision.reject", "decision.done")
+ACTION_KINDS = ITEM_ACTION_KINDS + RUN_KINDS + DECISION_KINDS
+DECISION_NEEDS_CARD = "decision-needs-card"  # CHAT_COMMAND_REFUSALS: a decision word that named no card
+DECISION_QUESTIONS_MAX = 20  # DECISION_QUESTIONS_MAX and DECISION_LETTERS in owner-decision.ts
+DECISION_LETTERS = "abcdefgh"
+_REVISION = re.compile(r"[0-9a-f]{64}\Z")
 ITEM_KINDS = ("feature", "bug", "chore", "finding", "wow", "question")
 SEVERITIES = ("critical", "high", "medium", "low")
 QUEUE_MOVES = ("first", "up", "down")
@@ -88,9 +96,50 @@ def _message(row: Any) -> Dict[str, Any]:
         if card.get("liftedWhileAccountStopped") is True:
             entry["card"]["account_still_stopped"] = True
     refused = row.get("commandRefused")
-    if isinstance(refused, dict) and refused.get("kind") in RUN_KINDS and isinstance(refused.get("reason"), str):
-        entry["command_refused"] = {"kind": refused["kind"], "reason": refused["reason"]}
+    if isinstance(refused, dict) and refused.get("kind") in RUN_KINDS + DECISION_KINDS:
+        reason = refused.get("reason")
+        known = isinstance(reason, str) and (reason == DECISION_NEEDS_CARD or reason in COMMAND_REFUSALS)
+        entry["command_refused"] = {"kind": refused["kind"], "reason": reason if known else "other"}
+    if row["authorKind"] == "owner" and row.get("attachments"):
+        entry.update(_files(row["attachments"]))
+        if entry["body"] == ATTACHMENT_ONLY_BODY:
+            entry["body"] = ""
     return entry
+
+
+def _files(rows: Any) -> Dict[str, Any]:
+    """`files` of a message: what is attached, to open with `chat files`. The words are answered even when this list
+    cannot be read."""
+    try:
+        return {"files": [_shown_file(entry) for entry in _file_entries(rows)]}
+    except ConsoleError as exc:
+        return {"files": None, "files_error": str(exc)}
+
+
+def _file_entries(rows: Any) -> List[Dict[str, Any]]:
+    if not isinstance(rows, list):
+        raise ConsoleError("a chat message has no list of files", type="unexpected-answer")
+    return [fileslib.entry_of(row) for row in rows]
+
+
+def _shown_file(entry: Dict[str, Any]) -> Dict[str, Any]:
+    shown = {k: entry[k] for k in ("id", "name", "kind", "size", "state")}
+    if "frames" in entry:
+        shown["frames"] = [{k: f[k] for k in ("id", "at_ms")} for f in entry["frames"] if f["state"] == "ready"]
+    return shown
+
+
+def open_files(message: str, ids: List[str]) -> Dict[str, Any]:
+    """Fetches the files of one owner message (those of `ids`, else all) into the job's own folder, to open with Read:
+    pictures, PDF, text and a video's frames. No id of any other message or task is taken."""
+    dto, _ = console.request("GET", console.project_path("chat", "messages", message))
+    row = dto.get("message") if isinstance(dto, dict) else None
+    if not isinstance(row, dict) or row.get("id") != message or row.get("authorKind") != "owner":
+        raise ConsoleError("the answer is not the owner's message asked for", type="unexpected-answer")
+    entries = _file_entries(row.get("attachments") or [])
+    if not entries:
+        raise ConsoleError("this message has no files", type="message-without-files")
+    return {"message": message, **fileslib.get_readable(entries, ids, "this message")}
 
 
 def _messages(dto: Any, what: str) -> List[Dict[str, Any]]:
@@ -312,12 +361,42 @@ def check_action(action: Any) -> Dict[str, Any]:
             if member in action:
                 raise _invalid(member, f"{kind} has no {member}")
         _run_binding_shape(kind, action["binding"])
+    elif kind in DECISION_KINDS:
+        _decision_shape(kind, action)
     else:  # comment.note
         _item_parts(action)
         if "change" in action:
             raise _invalid("change", "a note has no change")
         _text(_members(action.get("text"), "text", ("body",), ("body",))["body"], "text.body", NOTE_MAX)
     return action
+
+
+def _decision_shape(kind: str, action: Dict[str, Any]) -> None:
+    _positive(_members(action["target"], "target", ("item",), ("item",))["item"], "target.item")
+    names = ("version", "askId", "revision")
+    binding = _members(action["binding"], "binding", names, names)
+    _positive(binding["version"], "binding.version")
+    if binding["askId"] is not None:
+        _positive(binding["askId"], "binding.askId")
+    revision = binding["revision"]
+    if revision is not None and not (isinstance(revision, str) and _REVISION.match(revision)):
+        raise _invalid("binding", "a decision binds the option card's revision, or null")
+    if "text" in action:
+        raise _invalid("text", f"{kind} has no text: a reject's reason is the owner's own message")
+    if kind != "decision.approve" or revision is None:
+        if "change" in action:
+            raise _invalid("change.choices", "only an approve of a task with options has choices")
+        return
+    choices = _members(action.get("change", {}), "change", ("choices",), ("choices",))["choices"]
+    if not isinstance(choices, list) or not 1 <= len(choices) <= DECISION_QUESTIONS_MAX:
+        raise _invalid("change.choices", "choices name every question of the task once")
+    for choice in choices:
+        _members(choice, "change.choices", ("number", "letter"), ("number", "letter"))
+        _one_of(choice["letter"], "change.choices", tuple(DECISION_LETTERS))
+        if _positive(choice["number"], "change.choices") > DECISION_QUESTIONS_MAX:
+            raise _invalid("change.choices", f"a question's number is at most {DECISION_QUESTIONS_MAX}")
+    if len({choice["number"] for choice in choices}) != len(choices):
+        raise _invalid("change.choices", "every question is chosen once")
 
 
 def _run_binding_shape(kind: str, binding: Any) -> None:
@@ -372,6 +451,47 @@ def team_binding(kind: str) -> Dict[str, Any]:
     return {"pausedAt": paused_at}
 
 
+def decision_binding(action: Dict[str, Any]) -> Dict[str, Any]:
+    """The whole binding of a decision kind: the version the PM read, and the task's open question and option card as
+    the console's inbox has them now. A task with nothing to ask is not in the inbox: both are null. The choices are
+    held against the options there first, so a card never misses a question. The inbox shows no imported question and
+    ends at the console's row cap, so without a question there the task's own asks are read: an open one is refused
+    here, where the console could only answer that the action is stale."""
+    number = action["target"]["item"]
+    row = next((r for r in console.inbox()["items"] if r.get("number") == number), {})
+    revision = row.get("ownerQuestionsRevision")
+    choices = (action.get("change") or {}).get("choices")
+    if action["kind"] == "decision.approve":
+        if revision is None and choices is not None:
+            raise _invalid("choices", "choices: this task has no options to choose from: leave choices: out")
+        if revision is not None:
+            _match_choices(row.get("ownerQuestions"), choices)
+    if row.get("askId") is None:
+        for ask in console.asks(number):
+            if ask.get("state") == "open":
+                slug = "ask-imported" if ask.get("source") == "import" else "decision-question-unread"
+                raise ConsoleError("the task's open question is not in the inbox", type=slug)
+    return {"version": action["binding"]["version"], "askId": row.get("askId"), "revision": revision}
+
+
+def _match_choices(questions: Any, choices: Optional[List[Dict[str, Any]]]) -> None:
+    letters = {}
+    for question in questions if isinstance(questions, list) else []:
+        options = question.get("options") if isinstance(question, dict) else None
+        if not isinstance(options, list) or not all(isinstance(option, dict) for option in options):
+            raise ConsoleError("GET inbox: a question has no options", type="unexpected-answer")
+        letters[question.get("number")] = [option.get("letter") for option in options]
+    if not letters:
+        raise ConsoleError("GET inbox: an option card has no questions", type="unexpected-answer")
+    wanted = f"this task asks {len(letters)} question(s) with options, so choices: names each once, like 1a 2b"
+    chosen = {choice["number"]: choice["letter"] for choice in choices or []}
+    if set(chosen) != set(letters):
+        raise _invalid("choices", f"choices: {wanted}")
+    wrong = next((n for n, letter in chosen.items() if letter not in letters[n]), None)
+    if wrong is not None:
+        raise _invalid("choices", f"choices: question {wrong} has no option {chosen[wrong]}; {wanted}")
+
+
 def action_key(job: str, action: Dict[str, Any]) -> str:
     """The action's `clientKey`: the same action for the same owner message from the same job is one action, so a
     rerun after a lost answer is answered by the first row (the console's replay) instead of writing a second one.
@@ -384,7 +504,8 @@ def action_key(job: str, action: Dict[str, Any]) -> str:
 # The plain form `chat act` reads (#1600): the Claude CLI under the chat turn's flags refuses a command holding a
 # straight quote or apostrophe while a curly brace is open, so JSON never reaches this script. `name: value` lines,
 # then the reply block, then the optional body block: a `reply:` copied into a body is always a repeat, refused.
-FIELDS = ("kind", "item", "version", "authorised-by", "sprint", "move", "item-kind", "severity", "title")
+FIELDS = ("kind", "item", "version", "authorised-by", "sprint", "move", "item-kind", "severity", "title",
+          "choices")
 BLOCKS = ("reply", "body")  # in this order
 BLOCK_INDENT = "  "
 # Which names each kind takes, and which it needs (`body` of a create is optional, of a note required).
@@ -398,10 +519,14 @@ FORM_NAMES = {
     "comment.note": ({"kind", "authorised-by", "item", "version", "body", "reply"},
                      {"kind", "authorised-by", "item", "version", "body", "reply"}),
     **{kind: ({"kind", "authorised-by", "reply"}, {"kind", "authorised-by", "reply"}) for kind in RUN_KINDS},
+    **{kind: ({"kind", "authorised-by", "item", "version", "reply"} | extra,
+              {"kind", "authorised-by", "item", "version", "reply"})
+       for kind, extra in (("decision.approve", {"choices"}), ("decision.reject", set()), ("decision.done", set()))},
 }
 EDITED_NAMES = {"title", "body", "item-kind", "severity"}
 _FIELD_LINE = re.compile(r"([a-z][a-z-]*):(?: (.*))?\Z")
 _DIGITS = re.compile(r"[0-9]{1,20}\Z")
+_CHOICE = re.compile(r"([1-9][0-9]?)([a-h])\Z")
 
 
 def _breaks_a_line(char: str) -> bool:
@@ -410,10 +535,11 @@ def _breaks_a_line(char: str) -> bool:
 
 
 FORM_NAME_OF = {"text.title": "title", "text.body": "body", "change.kind": "item-kind",
-                "change.severity": "severity", "change.sprint": "sprint", "change.move": "move", "target.item": "item",
+                "change.severity": "severity", "change.sprint": "sprint", "change.move": "move",
+                "change.choices": "choices", "target.item": "item",
                 "binding.version": "version", "authorisedBy": "authorised-by"}
 # A whole JSON member the console may name in a refusal, said as the form lines that make it.
-FORM_LINES_OF = {"text": "title: or body:", "change": "item-kind:, severity:, sprint: or move:", "target": "item:",
+FORM_LINES_OF = {"text": "title: or body:", "change": "item-kind:, severity:, sprint:, move: or choices:", "target": "item:",
                  "binding": "version:"}
 
 
@@ -506,6 +632,14 @@ def _number(values: Dict[str, str], name: str) -> int:
     return int(value)
 
 
+def _choices(value: str) -> List[Dict[str, Any]]:
+    """`1a 2b` as the request's choices, in the order of the questions."""
+    found = [_CHOICE.match(part) for part in value.replace(",", " ").split()]
+    if not found or not all(found):
+        raise _invalid("choices", "choices: is the number and letter of each question's option, like 1a 2b")
+    return sorted(({"number": int(m.group(1)), "letter": m.group(2)} for m in found if m), key=lambda c: c["number"])
+
+
 def action_of_form(values: Dict[str, str]) -> Dict[str, Any]:
     """The `POST …/chat/actions` members a parsed form names; `check_action` then judges them as before."""
     kind = values.get("kind")
@@ -544,6 +678,8 @@ def action_of_form(values: Dict[str, str]) -> Dict[str, Any]:
         change["sprint"] = None if values["sprint"] == "none" else _number(values, "sprint")
     if "move" in values:
         change["move"] = values["move"]
+    if "choices" in values:
+        change["choices"] = _choices(values["choices"])
     if change or kind == "item.plan":
         action["change"] = change
     return action
@@ -557,6 +693,8 @@ def act(raw: str) -> Dict[str, Any]:
     parsed = action_of_form(parse_form(raw))
     if parsed["kind"] in RUN_KINDS:
         parsed["binding"] = team_binding(parsed["kind"])
+    elif parsed["kind"] in DECISION_KINDS:
+        parsed["binding"] = decision_binding(parsed)
     try:
         action = check_action(parsed)
     except ConsoleError as exc:
@@ -595,6 +733,20 @@ def refusal(exc: ConsoleError) -> Optional[str]:
     return messages.get(exc.type)
 
 
+def files_refusal(exc: ConsoleError) -> Optional[str]:
+    """What a refused `chat files` means for the turn; None for an error of the job itself, which `refusal` words."""
+    say = "say in the reply that you could not open the file, never guess what it shows"
+    if exc.type in ("owner-only", "not-found"):  # a console without the message's own route
+        return f"this console does not open files from the chat yet: {say}"
+    if exc.type == "message-without-files":
+        return "this message has no files: take the message id and file ids from `chat unanswered` or `chat thread`"
+    if exc.type in ("chat-message-not-found", "file-unknown"):
+        return ("no such message or file in this chat: take the message id and its file ids from `chat unanswered` or "
+                "`chat thread`; files of tasks are not opened here")
+    explained = fileslib.refusal(exc)
+    return None if explained is None else f"{explained}; {say}"
+
+
 # What a refused `chat act` means. Every refusal wrote nothing, the reply included, and each ends in one of these.
 TELL = ("Nothing was written: tell the owner in one `CH reply` what was not done and why, and offer the option; never "
         "pick another sprint, place or task yourself")
@@ -620,7 +772,8 @@ ACT_REFUSALS = {
     "chat-key-reused": "this job already sent a different action under the same key (chat-key-reused)",
     "chat-action-stale": ("what the action was bound to changed since it was read (chat-action-stale). If it still "
                           "fits what the owner asked: for a task, `B show` it and send once more with the new "
-                          "version; for the team, send the same command once more, which reads the team again"),
+                          "version; for the team, send the same command once more, which reads the team again. "
+                          "Stale again: the owner does it in the console"),
     "chat-action-conflict": ("another write changed the same task at once (chat-action-conflict). The same command "
                              "may be sent once more"),
     "chat-action-role": "only the pm writes chat actions; this job is another role (chat-action-role)",
@@ -635,7 +788,50 @@ ACT_REFUSALS = {
     "rate-limited": "the console is busy (rate-limited); the same command may be sent once more",
     "csrf": "the console refused the request's form (csrf)",
     "unsupported-media-type": "the console refused the request's form (unsupported-media-type)",
+    "decision-command": ("the task does not wait for this answer from the owner (decision-command): `B show` says what "
+                         "it asks; a task with no question is only approved, and only while it is proposed"),
+    "ask-not-open": "the task's question was answered or replaced since it was read (ask-not-open)",
+    "ask-imported": ("the question came from the old tracker and is confirmed again in the console first "
+                     "(ask-imported)"),
+    "decision-question-unread": ("the console did not list the task's open question for this job "
+                                 "(decision-question-unread): the owner answers it on the task's page → «Утвердить» or "
+                                 "«Отклонить»"),
+    "question-changed": "the task's options changed since they were read (question-changed)",
+    "already-answered": "the owner already decided this (already-answered): `B show` has the decision",
+    "answer-choices-invalid": "the options chosen do not fit the task's questions (answer-choices-invalid)",
 }
+
+
+# `decision-console-only` reasons (CHAT_DECISION_CONSOLE_ONLY_REASONS): why the chat takes no such decision, and where
+# the owner makes it.
+CONSOLE_ONLY = {
+    "release": "a release is decided in the console: «Вопросы» → «Проводим» or «Переносим»",
+    "design": "a design is approved where the owner sees it: «Вопросы», or the task's page → «Утвердить» or «Отклонить»",
+    "sensitive": "money, access, legal and release questions are decided in the console only: «Вопросы», or the task's "
+                 "page → «Утвердить» or «Отклонить»",
+    "untrusted-options": "the text of these options is not the owner's own, so the owner chooses where all of it is "
+                         "shown: «Вопросы», or the task's page → «Утвердить»",
+    "protected": "a security task or a release blocker is approved on its page: «Статус» → «Одобрено»",
+}
+
+
+def console_only(reason: Optional[str]) -> str:
+    words = CONSOLE_ONLY.get(reason or "") or "this one is decided in the console: «Вопросы», or the task's page"
+    return f"{words} (decision-console-only, {reason or 'no reason given'})"
+
+
+# `decision-reason-invalid`: the reason of a reject is the owner's cited message, whole, and the PM never writes one.
+REJECT_REASONS = {
+    "missing": "the owner's message gives no reason for the reject: ask for it in one question; their answer is the "
+               "message to cite then",
+    "too-long": "the owner's message is too long for a reason, and it is never cut: ask for a shorter one",
+    "other-item": "the owner's message rejects another task than this one: read it again, and ask which one if unsure",
+}
+
+
+def reject_reason(reason: Optional[str]) -> str:
+    words = REJECT_REASONS.get(reason or "") or "the owner's message cannot be the reason of a reject: ask for one"
+    return f"{words} (decision-reason-invalid, {reason or 'no reason given'})"
 
 
 # `chat-command-refused` reasons (CHAT_COMMAND_REFUSALS), in plain words with what the owner does instead. The
@@ -687,6 +883,11 @@ def act_refusal(exc: ConsoleError) -> str:
     if slug == "body-secret":
         return (f"the {exc.field or 'action'} carries a secret ({exc.kind or 'credential'}) (body-secret): remove it "
                 "and send again, never tell the owner its value")
+    if slug == "chat-action-invalid" and exc.field == "kind":
+        # Every kind of the form is known here, so the console is older than this one.
+        why = ("this console does not take that kind of action from the chat yet (chat-action-invalid, kind:): the "
+               "owner does it in the console")
+        return f"{why}. {TELL}"
     if slug == "chat-action-invalid":
         why = (f"the console refused the action: {form_words(exc.detail or '')} (chat-action-invalid, "
                f"{form_field_of(exc.field)}). {FIX_MEMBER}")
@@ -700,6 +901,10 @@ def act_refusal(exc: ConsoleError) -> str:
         why = _unauthorised(exc.reason)
     elif slug == "chat-command-refused":
         why = command_refusal(exc.reason)
+    elif slug == "decision-console-only":
+        why = console_only(exc.reason)
+    elif slug == "decision-reason-invalid":
+        why = reject_reason(exc.reason)
     elif slug == "chat-binding-unknown":
         why = ("the console does not tell this job when the team's pause began, so no resume card can be made "
                "(chat-binding-unknown): tell the owner that writing «продолжай» lifts the pause")
