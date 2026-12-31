@@ -131,7 +131,7 @@ sub unlock_one {
   $keep_flag->();
   return syscall($setattrlist, $path, $acl_attribute, $no_acl, length $no_acl, $nofollow) == 0 && $keep_flag->();
 }
-# The names of the attributes, but for the two macOS puts there, which nobody else can write; undef when unreadable.
+# The names of the attributes, but for the two macOS puts there and protects; undef when unreadable.
 # The second of them counts too when it is longer than macOS makes it.
 sub attributes_of {
   my $path = "$_[0]";
