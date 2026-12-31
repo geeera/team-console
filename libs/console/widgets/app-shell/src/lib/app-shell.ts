@@ -1,4 +1,4 @@
-import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -119,6 +119,7 @@ export const ROW_LEAVE_MS = 300;
 })
 export class AppShell {
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
   private readonly injector = inject(Injector);
   private readonly transloco = inject(TranslocoService);
   private readonly state = inject(PersistedStateStore);
@@ -197,7 +198,7 @@ export class AppShell {
     const problem = this.runnerHelp.problem();
     return problem === null ? null : `runners.help.entry.${RUNNER_HELP_KEYS[problem]}`;
   });
-  /** The phone's bar shows its actions once it is known whether the bell is among them (#1733). */
+  /** The phone's bar shows its other actions once it is known whether the bell is among them (#1733). */
   protected readonly haveNoticesAnswered = computed(() => {
     const status = this.notices()?.store.status() ?? 'idle';
     return status !== 'idle' && status !== 'loading';
@@ -223,6 +224,10 @@ export class AppShell {
   private readonly url = computed(() => this.arrivedUrl() ?? this.router.url);
   /** What the phone's bar belongs to: the screen, whatever its filters and tabs put into the address. */
   protected readonly barRow = computed(() => this.arrivedUrl()?.split(/[?#]/, 1)[0] ?? null);
+  /** A project's own actions never all fit beside its name on a phone; known from the address, before it has loaded. */
+  protected readonly isBarFull = computed(
+    () => spaceLocationOf(this.arrivedUrl() ?? this.location.path()) !== null,
+  );
 
   private readonly isTablet = isTabletSignal();
   protected readonly hasSidebar = computed(() => !this.isTablet());

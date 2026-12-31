@@ -178,6 +178,7 @@
       class="shell__bar-actions"
       [row]="barRow()"
       [waits]="!haveNoticesAnswered()"
+      [startsWithMore]="isBarFull()"
     >
       @if (runnerHelpLabel(); as label) {
       <!-- #1552, #1693: it comes late, so it stands first in the row, which ends at the right edge: nothing moves from
@@ -231,6 +232,7 @@
         tc-icon-button
         routerLink="/settings"
         data-testid="bar-settings"
+        tcActionFirst
         tcActionIcon="settings"
         [tcAction]="'shell.settings' | transloco"
         [attr.aria-label]="'shell.settings' | transloco"

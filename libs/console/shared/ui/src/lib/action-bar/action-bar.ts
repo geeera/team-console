@@ -21,6 +21,7 @@ import {
 } from '@angular/core';
 import { TranslocoPipe } from '@console/shared/i18n';
 import { Button, IconButton, type ButtonSize } from '../button/button';
+import { Spinner } from '../spinner/spinner';
 import { Icon, type IconName } from '../icon/icon';
 import { LAZY_CHUNK_FAILURE } from '../lazy-chunk/lazy-chunk-failure';
 
@@ -30,7 +31,8 @@ import { LAZY_CHUNK_FAILURE } from '../lazy-chunk/lazy-chunk-failure';
  * shortcut hint inside the button never reaches the menu. A `pinned` action never moves into the menu.
  * `tcActionAttention` is what the action has to say while it is folded (unread items, say), already translated: the
  * compact «Ещё» then shows a dot and adds it to its accessible name, so folding never hides that something waits.
- * `tcActionPending` says it is not known yet whether the action shows: a bar with a `row` waits for that (#1733).
+ * For a bar with a `row` (#1733): `tcActionPending` says it is not known yet whether the action shows, and the row waits
+ * for that; `tcActionFirst` marks one that depends on no answer and stands at the row's end, so it shows from the start.
  */
 @Directive({ selector: '[tcAction]' })
 export class ActionBarItem {
@@ -38,6 +40,7 @@ export class ActionBarItem {
   readonly icon = input<IconName | null>(null, { alias: 'tcActionIcon' });
   readonly pinned = input(false, { alias: 'tcActionPinned', transform: booleanAttribute });
   readonly attention = input<string | null>(null, { alias: 'tcActionAttention' });
+  readonly first = input(false, { alias: 'tcActionFirst', transform: booleanAttribute });
   readonly pending = input(false, { alias: 'tcActionPending', transform: booleanAttribute });
   readonly element: HTMLElement = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
@@ -83,7 +86,7 @@ export class ActionBarItem {
 /** On a bar with a `row` while an action that arrived needs more room: a neighbour that can go gives it up. */
 const SHORT_OF_ROOM = 'tc-action-bar--short';
 
-/** How long a row waits for its actions: a read that never answers must not keep the others away. */
+/** How long a row waits for its other actions: a read that never answers must not keep them away. */
 export const ROW_WAITS_MS = 2000;
 
 interface Layout {
@@ -163,9 +166,9 @@ export function actionsToCollapse(
  * An action may also come from a template the bar renders through an outlet (`ngTemplateOutletInjector` set to
  * `bar.outletInjector`): it then joins by DI, and the row is measured in document order across both kinds.
  *
- * A bar whose actions come from answers takes a `row` (#1733): it shows them all at once, and from then on nothing in it
- * moves until the next `row`. What arrives later stands first if it comes first and fits, else joins «Ещё» if there is
- * one, else waits for the next `row`.
+ * A bar whose actions come from answers takes a `row` (#1733): it starts with its `tcActionFirst` ones, shows the rest
+ * together once the answers are in, and from then on nothing in it moves until the next `row`. What arrives later
+ * stands first if it comes first and fits, else joins «Ещё» if there is one, else waits for the next `row`.
  *
  * ```html
  * <tc-action-bar>
@@ -177,7 +180,7 @@ export function actionsToCollapse(
  */
 @Component({
   selector: 'tc-action-bar',
-  imports: [Button, Icon, IconButton, TranslocoPipe],
+  imports: [Button, Icon, IconButton, Spinner, TranslocoPipe],
   template: `
     <ng-content />
     @if (compact()) {
@@ -195,9 +198,14 @@ export function actionsToCollapse(
             : ('ui.moreActionsAttention' | transloco: { attention: attention() })
         "
         [attr.aria-expanded]="isOpen() ? 'true' : 'false'"
+        [attr.aria-busy]="isComing() ? 'true' : null"
         (click)="openMore()"
       >
-        <tc-icon name="more" size="lg" />
+        @if (isComing()) {
+          <tc-spinner />
+        } @else {
+          <tc-icon name="more" size="lg" />
+        }
       </button>
     } @else {
       <button
@@ -208,6 +216,7 @@ export function actionsToCollapse(
         data-testid="action-bar-more"
         aria-haspopup="menu"
         [size]="size()"
+        [loading]="isComing()"
         [attr.aria-expanded]="isOpen() ? 'true' : 'false'"
         (click)="openMore()"
       >
@@ -241,10 +250,12 @@ export class ActionBar {
    */
   readonly foldPinned = input(false, { transform: booleanAttribute });
 
-  /** What the row belongs to (the screen's path): `null` while that is not known yet, `undefined` for an ordinary bar. */
+  /** What the row belongs to (the screen's path): `null` until the screen is there, `undefined` for an ordinary bar. */
   readonly row = input<string | null | undefined>(undefined);
   /** With a `row`: an answer that decides what stands in it is still under way. */
   readonly waits = input(false, { transform: booleanAttribute });
+  /** With a `row` that will be too full for all: «Ещё» stands from the start, with the first actions in it. */
+  readonly startsWithMore = input(false, { transform: booleanAttribute });
 
   /**
    * The `ngTemplateOutletInjector` for a template rendered inside the bar from another component's view: it holds
@@ -272,6 +283,11 @@ export class ActionBar {
   private readonly isWaiting = computed(() => this.waits() || this.items().some((item) => item.pending()));
   private readonly isOverdue = signal(false);
   private shown: ShownRow | null = null;
+  /** The row that is coming has shown its first actions already, so they stay where they are. */
+  private hasStarted = false;
+  /** «Ещё» was pressed before its row was in: its menu opens with the rest, not with the first actions alone. */
+  protected readonly isComing = signal(false);
+  private rowIsIn: (() => void) | null = null;
   private closing: ReturnType<typeof setTimeout> | undefined;
   private sizes: ResizeObserver | null = null;
   /** The frame a measure the observer asked for waits on (0: none; cancelling it is a no-op). */
@@ -308,6 +324,7 @@ export class ActionBar {
       this.collapse();
       this.foldPinned();
       this.row();
+      this.startsWithMore();
       this.isWaiting();
       this.isOverdue();
       untracked(() => {
@@ -337,7 +354,10 @@ export class ActionBar {
     items.forEach((item) => item.element.style.removeProperty('display'));
     more.style.removeProperty('display');
     this.host.classList.remove(SHORT_OF_ROOM);
-    const layout = this.isHeldBack() ? { collapsed: [], held: items } : this.layoutOf(items);
+    const layout = this.layoutOf(items);
+    if (this.shown !== null) {
+      this.rowIsIn?.();
+    }
     [...layout.collapsed, ...layout.held].forEach((item) =>
       item.element.style.setProperty('display', 'none'),
     );
@@ -348,75 +368,90 @@ export class ActionBar {
     this.collapsedCount.set(layout.collapsed.length);
   }
 
-  /** Nothing shows until the screen is known and what the row waits for has answered; a row once shown stays. */
-  private isHeldBack(): boolean {
-    const row = this.row();
-    if (row === undefined || (this.shown !== null && !this.shown.isOpen && this.shown.row === row)) {
-      return false;
-    }
-    if (row === null || (this.isWaiting() && !this.isOverdue())) {
-      this.shown = null;
-      return true;
-    }
-    return false;
-  }
-
   private layoutOf(items: readonly ActionBarItem[]): Layout {
     if (!this.collapse()) {
       return { collapsed: [], held: [] };
     }
     // An action that renders nothing yet has no width: it takes no room and is no row of «Ещё».
     const present = items.filter((item) => item.width() > 0);
-    const width = this.host.clientWidth;
     const row = this.row();
-    if (row === undefined || row === null) {
+    if (row === undefined) {
       return { collapsed: this.toFold(present), held: [] };
     }
     const { shown } = this;
     if (shown === null || shown.row !== row || shown.isOpen) {
-      const collapsed = this.toFold(present);
-      this.show({ row, width, isOpen: true, items: new Set(present), folded: new Set(collapsed) });
-      return { collapsed, held: [] };
+      return this.openLayout(items, present, row);
     }
+    const width = this.host.clientWidth;
     const known = present.filter((item) => shown.items.has(item));
-    const hasFolded = known.some((item) => shown.folded.has(item));
     const standing = known.filter((item) => !shown.folded.has(item));
-    if (shown.width !== width || !this.hasRoomFor(standing, hasFolded)) {
+    if (shown.width !== width || !this.hasRoomFor(standing, standing.length < known.length)) {
       // Another width, or longer words: what stands there is laid out again, and a late action is late all the same.
       this.host.classList.remove(SHORT_OF_ROOM);
-      this.shown = { ...shown, width, items: new Set(known), folded: new Set(this.toFold(known)) };
+      this.shown = { ...shown, width, folded: new Set(this.toFold(known)) };
     }
     return this.withLate(present, this.shown ?? shown);
   }
 
-  private show(shown: ShownRow): void {
-    if (this.shown?.row !== shown.row) {
+  /** A row that does not stand yet: its first actions alone while it waits, then all of them. */
+  private openLayout(
+    items: readonly ActionBarItem[],
+    present: readonly ActionBarItem[],
+    row: string | null,
+  ): Layout {
+    const first = present.filter((item) => item.first());
+    const startsWithMore = this.startsWithMore();
+    if (row === null || (this.isWaiting() && !this.isOverdue())) {
+      this.shown = null;
+      this.hasStarted = first.length > 0;
+      return {
+        collapsed: startsWithMore ? first : [],
+        // Also one that renders nothing yet: it would show for a frame when it does.
+        held: items.filter((item) => !item.first()),
+      };
+    }
+    const width = this.host.clientWidth;
+    let folded: readonly ActionBarItem[] = [];
+    if (!this.hasStarted || startsWithMore) {
+      folded = this.toFold(present);
+      // The «Ещё» it started with stays, even in a row with room for all.
+      folded = folded.length === 0 && this.hasStarted ? first : folded;
+    }
+    if (this.shown === null || this.shown.row !== row) {
       // A screen's own actions join the row in the turn that shows it, some after the first measure; then it stands.
       clearTimeout(this.closing);
       this.closing = setTimeout(() => {
+        this.hasStarted = false;
         if (this.shown !== null) {
           this.shown = { ...this.shown, isOpen: false };
         }
       });
     }
-    this.shown = shown;
+    const isBesideFirst = this.hasStarted && !startsWithMore;
+    this.shown = {
+      row,
+      width,
+      isOpen: true,
+      items: new Set(isBesideFirst ? first : present),
+      folded: new Set(folded),
+    };
+    return this.withLate(present, this.shown);
   }
 
   /** The row that stands, with what has arrived since. */
   private withLate(present: readonly ActionBarItem[], shown: ShownRow): Layout {
     const collapsed = present.filter((item) => shown.folded.has(item));
-    let standing = present.filter((item) => shown.items.has(item) && !shown.folded.has(item));
+    const standing = present.filter((item) => shown.items.has(item) && !shown.folded.has(item));
+    const late = present.filter((item) => !shown.items.has(item)).reverse();
+    const row = [...standing];
     const held: ActionBarItem[] = [];
-    // From the right, where the row ends: each may only stand before what is there already.
-    for (const item of present.filter((other) => !shown.items.has(other)).reverse()) {
+    // Pinned ones first, then from the right, where the row ends; each only before what stood there already.
+    for (const item of [...late.filter((one) => one.pinned()), ...late.filter((one) => !one.pinned())]) {
       if (collapsed.length > 0) {
         shown.folded.add(item);
         collapsed.push(item);
-      } else if (
-        inDocumentOrder([item, ...standing])[0] === item &&
-        this.hasRoomFor([item, ...standing], false)
-      ) {
-        standing = [item, ...standing];
+      } else if (inDocumentOrder([item, ...standing])[0] === item && this.hasRoomFor([item, ...row], false)) {
+        row.push(item);
       } else {
         held.push(item);
         continue;
@@ -465,13 +500,19 @@ export class ActionBar {
    * would refuse every later import of it (#1519); «Ещё» stays pressable to try again (#1423 S9b).
    */
   protected async openMore(): Promise<void> {
-    const collapsed = this.collapsed();
-    if (this.isOpen() || collapsed.length === 0) {
+    if (this.isOpen() || this.collapsed().length === 0) {
       return;
     }
     this.isOpen.set(true);
     try {
       const { openFoldedActions } = await import('./action-bar-menu');
+      if (this.row() !== undefined && this.shown === null) {
+        await this.rowToCome();
+      }
+      const collapsed = this.collapsed();
+      if (collapsed.length === 0) {
+        return;
+      }
       await openFoldedActions(this.hostInjector, this.more().nativeElement, collapsed);
     } catch (error: unknown) {
       this.hostInjector.get(ErrorHandler).handleError(error);
@@ -479,6 +520,23 @@ export class ActionBar {
     } finally {
       this.isOpen.set(false);
     }
+  }
+
+  /** Until the row is in and laid out, `ROW_WAITS_MS` at most: a screen that never arrives still opens the menu. */
+  private async rowToCome(): Promise<void> {
+    this.isComing.set(true);
+    let limit: ReturnType<typeof setTimeout> | undefined;
+    await new Promise<void>((resolve) => {
+      this.rowIsIn = resolve;
+      limit = setTimeout(resolve, ROW_WAITS_MS);
+    });
+    clearTimeout(limit);
+    this.rowIsIn = null;
+    // Actions that render in the turn that shows the row are measured on the next frame.
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    });
+    this.isComing.set(false);
   }
 
   private watch(): void {

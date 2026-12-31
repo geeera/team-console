@@ -148,6 +148,23 @@ for (const width of [390, 320]) {
       }
     }
 
+    test('the bar has a button from the start, and «Ещё» pressed early opens complete (#1733)', async ({
+      page,
+    }) => {
+      const release = await holdRead(page, 'notices');
+      await page.goto('/overview');
+      await expect(bar(page).getByTestId('bar-settings')).toBeVisible();
+      await expect(bar(page).getByTestId('bar-notices')).toBeHidden();
+      await page.goto('/p/team-console/board');
+      const more = bar(page).getByTestId('action-bar-more');
+      await more.click();
+      await expect(more).toHaveAttribute('aria-busy', 'true');
+      release();
+      const rows = page.getByRole('menu', { name: ru('ui.moreActions') }).getByRole('menuitem');
+      await expect(rows.filter({ hasText: ru('find.title') })).toBeVisible();
+      await expect(more).not.toHaveAttribute('aria-busy');
+    });
+
     test('the bell that comes back after a failed read moves nothing (#1733)', async ({ page }) => {
       let fails = true;
       await page.route(/\/api\/v1\/notices(\?.*)?$/, (route) =>

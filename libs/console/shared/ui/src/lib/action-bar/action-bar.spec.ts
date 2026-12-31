@@ -81,7 +81,13 @@ describe('blockedOf', () => {
 @Component({
   imports: [ActionBar, ActionBarItem, Button],
   template: `
-    <tc-action-bar [collapse]="collapse()" [foldPinned]="foldPinned()" [row]="row()" [waits]="waits()">
+    <tc-action-bar
+      [collapse]="collapse()"
+      [foldPinned]="foldPinned()"
+      [row]="row()"
+      [waits]="waits()"
+      [startsWithMore]="startsWithMore()"
+    >
       @if (hasLate()) {
         <button tc-button type="button" data-testid="late" tcAction="Late" (click)="pressed.set('late')">
           Late
@@ -115,6 +121,7 @@ describe('blockedOf', () => {
         data-testid="create"
         tcAction="Create"
         tcActionPinned
+        [tcActionFirst]="isCreateFirst()"
         (click)="pressed.set('create')"
       >
         Create
@@ -138,6 +145,8 @@ class Host {
   readonly collapse = signal(true);
   readonly hasLate = signal(false);
   readonly hasLast = signal(false);
+  readonly isCreateFirst = signal(false);
+  readonly startsWithMore = signal(false);
   readonly isLastPending = signal(false);
   readonly row = signal<string | null | undefined>(undefined);
   readonly waits = signal(false);
@@ -235,6 +244,72 @@ describe('ActionBar', () => {
       expect(shown(more)).toBe(false);
       change(() => host.waits.set(false));
       expect(inRow(root)).toEqual(['export', 'share', 'create']);
+    });
+
+    it('starts with its first actions, which stay in place when the rest arrive', async () => {
+      const { root, more, host, change } = await setup(400, (host) => host.isCreateFirst.set(true));
+      expect(inRow(root)).toEqual(['create']);
+      change(() => host.waits.set(true));
+      change(() => host.row.set('/a'));
+      expect(inRow(root)).toEqual(['create']);
+      change(() => host.waits.set(false));
+      expect(inRow(root)).toEqual(['export', 'share', 'create']);
+      expect(shown(more)).toBe(false);
+    });
+
+    it('opens «Ещё» pressed too early once the row is in, with what the row has no room for', async () => {
+      const { root, more, host, change } = await setup(280, (host) => {
+        host.isCreateFirst.set(true);
+        host.startsWithMore.set(true);
+      });
+      more.click();
+      await vi.waitFor(() => {
+        change(() => undefined);
+        expect(more.getAttribute('aria-busy')).toBe('true');
+      });
+      expect(document.querySelector('[role="menu"]')).toBeNull();
+      change(() => host.row.set('/a'));
+      await vi.waitFor(() => {
+        vi.advanceTimersByTime(20);
+        expect(document.querySelector('[role="menuitem"]')?.textContent).toContain('Export');
+      });
+      // What it held alone at first stands in the row now.
+      expect(inRow(root)).toEqual(['share', 'create']);
+      expect(more.getAttribute('aria-busy')).toBeNull();
+    });
+
+    it('holds back what does not fit beside them: an «Ещё» would push them', async () => {
+      const { root, more, host, change } = await setup(220, (host) => host.isCreateFirst.set(true));
+      change(() => host.row.set('/a'));
+      expect(inRow(root)).toEqual(['share', 'create']);
+      expect(shown(more)).toBe(false);
+      settle();
+      // On the next screen nothing stands yet, so «Ещё» may.
+      change(() => host.row.set('/b'));
+      expect(inRow(root)).toEqual(['create']);
+      expect(shown(more)).toBe(true);
+    });
+
+    it('starts with «Ещё» where the row will be full, and keeps it', async () => {
+      const { root, bar, more, host, change } = await setup(280, (host) => {
+        host.isCreateFirst.set(true);
+        host.startsWithMore.set(true);
+      });
+      expect(inRow(root)).toEqual([]);
+      expect(shown(more)).toBe(true);
+      expect(bar.dataset['collapsed']).toBe('1');
+      change(() => host.row.set('/a'));
+      expect(inRow(root)).toEqual(['share', 'create']);
+      expect(shown(more)).toBe(true);
+      TestBed.resetTestingModule();
+
+      const wide = await setup(900, (host) => {
+        host.isCreateFirst.set(true);
+        host.startsWithMore.set(true);
+      });
+      wide.change(() => wide.host.row.set('/a'));
+      expect(inRow(wide.root)).toEqual(['export', 'share']);
+      expect(shown(wide.more)).toBe(true);
     });
 
     it('waits for an action that does not know yet whether it shows', async () => {
