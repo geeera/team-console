@@ -272,6 +272,8 @@ before anything is copied for the job.
   GitHub refuses then ends the job with `repository-no-access`.
 - `repository-no-access` that names the console's GitHub app: give the app access to the repository on GitHub.
 - `repository-changed` for a repository that GitHub renamed: jobs start again once the console has the new name.
+- The copy of a repository (`work/` in the runner's home) stays on the computer after the project is taken off the runner,
+  the runner is revoked or the token is stopped. To remove it, stop the service and delete the project's folder there.
 - Not covered: private submodules, Git LFS objects, and npm or git dependencies kept in other private places. A job
   itself never fetches: a branch that moves while it runs is seen by the next job.
 

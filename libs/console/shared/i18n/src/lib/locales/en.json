@@ -3177,7 +3177,9 @@
       "edit": "Projects",
       "editAria": "Change the projects of runner {{name}}",
       "allOwners": "This account has several owners. Under this rule a runner signed in with a Claude subscription takes only your projects. It takes other owners’ projects only if you tick them under “Only the chosen ones”.",
-      "allOwnersUnknown": "If the account has other owners, a runner signed in with a Claude subscription takes only your projects under this rule. It takes other owners’ projects only if you tick them under “Only the chosen ones”."
+      "allOwnersUnknown": "If the account has other owners, a runner signed in with a Claude subscription takes only your projects under this rule. It takes other owners’ projects only if you tick them under “Only the chosen ones”.",
+      "readsTitle": "What the runner will be able to read",
+      "reads": "You allow the runner to download and read all the code of the projects it serves: every branch and the full history, even if the repository is private. The code is kept on the runner’s computer, and whoever manages that computer can read it. If you later take a project off the runner or revoke the runner, the downloaded copy stays on the computer."
     },
     "enroller": {
       "open": "Claim as mine",

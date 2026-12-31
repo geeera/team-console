@@ -94,6 +94,19 @@ describe('RunnerScopePicker (#775)', () => {
     }
   });
 
+  // #1695: the owner's consent; the read switch may be turned on only where this text is.
+  it('says under both scopes what the runner will be able to read, as the group’s description', async () => {
+    const { root, pick } = await render();
+    for (const scope of ['all', 'selected'] as const) {
+      await pick(scope);
+      const reads = root.querySelector('[data-testid="runner-scope-reads"]');
+      expect(reads?.textContent).toContain('весь код проектов, которые он обслуживает');
+      expect(reads?.textContent).toContain('даже если репозиторий приватный');
+      expect(reads?.textContent).toContain('скачанная копия останется на компьютере');
+      expect(root.querySelector('fieldset')?.getAttribute('aria-describedby')).toBe(reads?.id);
+    }
+  });
+
   it('states D3 unless the account is known to have one owner (N6, decision 5)', async () => {
     const { root, fixture, radio } = await render();
     const owners = (): Element | null => root.querySelector('[data-testid="runner-scope-owners"]');
