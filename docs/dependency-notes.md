@@ -37,12 +37,13 @@ points it at the root `vite`.
 ## `ws` under `miniflare` (`overrides.miniflare.ws`)
 
 `miniflare` pins `ws` to exactly `8.23.1`, which can be driven out of memory by fragmented messages
-(GHSA-rx28-c24h-x234, high, first fixed in `8.23.2`). Every `miniflare` release up to `5.20261217.1` still
-carries that pin, so the override names the fixed version; the other consumers (`storybook`,
+(GHSA-rx28-c24h-x234, high, first fixed in `8.23.2`) and blocked by crafted frames or an oversized compressed
+message (GHSA-25qv-j4h4-x525, GHSA-8862-65x6-997w, high, first fixed in `8.23.4`). Every `miniflare` release up to
+`5.20261217.1` still carries that pin, so the override names the fixed version; the other consumers (`storybook`,
 `webpack-dev-server`) share the one copy.
 
 **Condition to remove it:** drop the entry once the repo is on a `miniflare` whose own `ws` pin is
-`>= 8.23.2`.
+`>= 8.23.4`.
 
 ## `minimatch` under `eslint`, `typescript-eslint`, `nx` and `@nx/devkit`
 
