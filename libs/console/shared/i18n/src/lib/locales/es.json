@@ -3177,7 +3177,9 @@
       "edit": "Proyectos",
       "editAria": "Cambiar los proyectos del runner {{name}}",
       "allOwners": "Esta cuenta tiene varios propietarios. Con esta regla, un runner con sesión iniciada con suscripción de Claude toma solo sus proyectos. Toma los de otros propietarios únicamente si usted los marca en «Solo los elegidos».",
-      "allOwnersUnknown": "Si la cuenta tiene otros propietarios, con esta regla un runner con sesión iniciada con suscripción de Claude toma solo sus proyectos. Toma los de otros propietarios únicamente si usted los marca en «Solo los elegidos»."
+      "allOwnersUnknown": "Si la cuenta tiene otros propietarios, con esta regla un runner con sesión iniciada con suscripción de Claude toma solo sus proyectos. Toma los de otros propietarios únicamente si usted los marca en «Solo los elegidos».",
+      "readsTitle": "Qué podrá leer el runner",
+      "reads": "Usted permite que el runner descargue y lea todo el código de los proyectos que atiende: todas las ramas y el historial completo, aunque el repositorio sea privado. El código se guarda en el equipo del runner, y quien administre ese equipo puede leerlo. Si más adelante quita un proyecto del runner, la copia descargada se queda en el equipo."
     },
     "enroller": {
       "open": "Reclamar como mío",

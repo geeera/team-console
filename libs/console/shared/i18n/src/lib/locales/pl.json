@@ -3177,7 +3177,9 @@
       "edit": "Projekty",
       "editAria": "Zmień projekty runnera {{name}}",
       "allOwners": "Konto ma kilku właścicieli. Runner z subskrypcją Claude przyjmuje według tej reguły tylko projekty zalogowanego właściciela. Projekty innych właścicieli przyjmie, tylko jeśli zostaną zaznaczone w „Tylko wybrane”.",
-      "allOwnersUnknown": "Jeśli konto ma innych właścicieli, runner z subskrypcją Claude przyjmuje według tej reguły tylko projekty zalogowanego właściciela. Projekty innych właścicieli przyjmie, tylko jeśli zostaną zaznaczone w „Tylko wybrane”."
+      "allOwnersUnknown": "Jeśli konto ma innych właścicieli, runner z subskrypcją Claude przyjmuje według tej reguły tylko projekty zalogowanego właściciela. Projekty innych właścicieli przyjmie, tylko jeśli zostaną zaznaczone w „Tylko wybrane”.",
+      "readsTitle": "Co runner będzie mógł odczytać",
+      "reads": "Zapisanie tego wyboru pozwala runnerowi pobierać i czytać cały kod projektów, które obsługuje: wszystkie gałęzie i całą historię, nawet jeśli repozytorium jest prywatne. Kod jest przechowywany na komputerze runnera i może go odczytać osoba, która zarządza tym komputerem. Po późniejszym odebraniu projektu runnerowi pobrana kopia pozostaje na komputerze."
     },
     "enroller": {
       "open": "Przypisz do mnie",

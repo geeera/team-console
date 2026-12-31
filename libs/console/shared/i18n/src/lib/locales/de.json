@@ -3177,7 +3177,9 @@
       "edit": "Projekte",
       "editAria": "Projekte des Runners {{name}} ändern",
       "allOwners": "Dieses Konto hat mehrere Inhaber. Nach dieser Regel übernimmt ein mit einem Claude-Abonnement angemeldeter Runner nur Ihre Projekte. Projekte anderer Inhaber übernimmt er nur, wenn Sie sie unter „Nur ausgewählte“ anhaken.",
-      "allOwnersUnknown": "Hat das Konto weitere Inhaber, übernimmt ein mit einem Claude-Abonnement angemeldeter Runner nach dieser Regel nur Ihre Projekte. Projekte anderer Inhaber übernimmt er nur, wenn Sie sie unter „Nur ausgewählte“ anhaken."
+      "allOwnersUnknown": "Hat das Konto weitere Inhaber, übernimmt ein mit einem Claude-Abonnement angemeldeter Runner nach dieser Regel nur Ihre Projekte. Projekte anderer Inhaber übernimmt er nur, wenn Sie sie unter „Nur ausgewählte“ anhaken.",
+      "readsTitle": "Was der Runner lesen kann",
+      "reads": "Sie erlauben dem Runner, den gesamten Code der Projekte, die er bedient, herunterzuladen und zu lesen: alle Branches und den vollständigen Verlauf, auch wenn das Repository privat ist. Der Code liegt auf dem Computer des Runners, und wer diesen Computer verwaltet, kann ihn lesen. Wenn Sie dem Runner ein Projekt später entziehen, bleibt die heruntergeladene Kopie auf dem Computer."
     },
     "enroller": {
       "open": "Beanspruchen",

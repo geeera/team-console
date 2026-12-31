@@ -15,6 +15,9 @@ let nextPickerId = 0;
  * unless the account is known to have exactly one owner (`ownerCount`), so the safe text wins while the count is
  * unknown. An unknown count gets the conditional wording (#878): it never claims owners the account may not have.
  *
+ * What serving a project lets the runner read is said here, where the owner decides it (#1695, SECURITY C9): shown under
+ * both scopes and independent of any switch, because it is the owner's consent, not a report of today's access.
+ *
  * `allowedProjects` stays as the owner left it when they switch to `all`, so switching back restores the list; the
  * Worker stores `[]` under `all`.
  */
@@ -23,7 +26,7 @@ let nextPickerId = 0;
   imports: [Choice, ChoiceGroup, RunnerProjectsPicker, TranslocoPipe],
   template: `
     <div class="runner-scope">
-      <fieldset tc-choice-group [legend]="legend()">
+      <fieldset tc-choice-group [legend]="legend()" [attr.aria-describedby]="groupName + '-reads'">
         <label tc-choice>
           <input
             type="radio"
@@ -64,6 +67,10 @@ let nextPickerId = 0;
           }}</small>
         </label>
       </fieldset>
+      <div class="runner-scope__reads" data-testid="runner-scope-reads" [id]="groupName + '-reads'">
+        <p class="runner-scope__reads-title">{{ 'runners.scope.readsTitle' | transloco }}</p>
+        <p>{{ 'runners.scope.reads' | transloco }}</p>
+      </div>
       @if (scope() === 'selected') {
         <tc-runner-projects-picker
           [legend]="projectsLegend()"
@@ -80,6 +87,23 @@ let nextPickerId = 0;
       display: grid;
       grid-template-columns: minmax(0, 1fr);
       gap: var(--space-4);
+    }
+
+    .runner-scope__reads {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-1);
+      font-size: var(--fs-sm);
+      color: var(--text-2);
+    }
+
+    .runner-scope__reads p {
+      margin: 0;
+    }
+
+    .runner-scope__reads .runner-scope__reads-title {
+      font-weight: var(--fw-semibold);
+      color: var(--text);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

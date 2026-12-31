@@ -343,8 +343,10 @@ Slice 1 ships the console's half, slice 2 the runner's. **Switched off in every 
 - **What it can do.** Read the contents of one repository, named by the id in the project's row (scoped mint kind
   `job-read`: `contents: read`). A project's repository id never changes once set (migration 0018), and an archived
   project gives no token. The request names nothing. The runner checks the answer against its claim.
-- **Consent.** Once switched on, a runner can read every repository of the projects in its scope. The runner-scope screen
-  says so before the switch is turned on in any environment.
+- **Consent.** Once switched on, a runner can read every repository of the projects in its scope. The scope picker
+  (`RunnerScopePicker`: connecting a runner and changing its projects) says so, whatever the switch is: the whole code with
+  its history, private repositories included, readable by whoever manages the computer, and kept there after a project is
+  taken off the runner. The switch is never turned on in an environment whose console does not say it.
 - **Limits.** One token per attempt of a job that its runner held (one never reported counts once it expires), one live
   token per job, an hourly cap, and a wait after repeated lost answers, all judged inside the insert. The hand-over judges again the lease, the scope, the
   repository, the installation, the account's stop and the operator's. A token that fails it is revoked, not handed out.
