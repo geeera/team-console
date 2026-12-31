@@ -106,10 +106,10 @@ describe('Menu', () => {
 
   it('turns an item off in place when a reason has come up since the menu opened (#1733)', async () => {
     const fixture = setup();
-    let reason: string | undefined;
+    let reason: string | null = null;
     const opened = fixture.componentInstance.menu.open(fixture.componentInstance.opener().nativeElement, {
       label: 'More',
-      groups: [{ items: [{ id: 'fix', label: 'Fix it', offNow: () => reason }] }],
+      groups: [{ items: [{ id: 'fix', label: 'Fix it', offNow: () => reason ?? undefined }] }],
     });
     await settle();
     const fix = items()[0] as HTMLElement;

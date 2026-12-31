@@ -161,7 +161,8 @@ for (const width of [390, 320]) {
       await expect(more).toHaveAttribute('aria-busy', 'true');
       release();
       const rows = page.getByRole('menu', { name: ru('ui.moreActions') }).getByRole('menuitem');
-      await expect(rows.filter({ hasText: ru('find.title') })).toBeVisible();
+      // The action that was still to come, not only the ones there at the press.
+      await expect(rows.filter({ hasText: ru('shell.notices') })).toBeVisible();
       await expect(more).not.toHaveAttribute('aria-busy');
     });
 
