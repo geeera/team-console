@@ -4,6 +4,7 @@
 # Root-owned and read-only next to the bundle, so neither the runner nor a job can change what it runs.
 #   run    the launch spec arrives as JSON on stdin and runs with exactly its env (the bundle's `job-exec`)
 #   reap   SIGKILL every process of this user (C3 cross-job row (c)), those that run a set-user-id program included
+#   helper  print what launchd says of the distnoted it runs for this user (macOS)
 #   scheduled  print each of crontab and at that this user may still use, and at-jobs when some of its wait: work
 #          left there outlives a reap
 #   wipe   delete this user's entries of the one directory named, a job's root (ADR 0014 section 1)
@@ -108,7 +109,8 @@ unlock_mac() {
   /usr/bin/perl - "$@" <<'PERL'
 use strict;
 no warnings 'recursion';
-my ($setattrlist, $removexattr, $listxattr, $nofollow, $enoent, $eacces) = (221, 238, 240, 1, 2, 13);
+my ($setattrlist, $getxattr, $removexattr, $listxattr) = (221, 234, 238, 240);
+my ($nofollow, $enoent, $eacces) = (1, 2, 13);
 # struct attrlist: ATTR_CMN_FLAGS | ATTR_CMN_EXTENDED_SECURITY
 my $attributes = pack('S2 L5', 5, 0, 0x00040000 | 0x00400000, 0, 0, 0, 0);
 # flags 0; attrreference (offset 8, 44 bytes); kauth_filesec: magic, no owner or group, KAUTH_FILESEC_NOACL, 0
@@ -130,6 +132,7 @@ sub unlock_one {
   return syscall($setattrlist, $path, $acl_attribute, $no_acl, length $no_acl, $nofollow) == 0 && $keep_flag->();
 }
 # The names of the attributes, but for the two macOS puts there, which nobody else can write; undef when unreadable.
+# The second of them counts too when it is longer than macOS makes it.
 sub attributes_of {
   my $path = "$_[0]";
   my $length = syscall($listxattr, $path, 0, 0, $nofollow);
@@ -137,7 +140,13 @@ sub attributes_of {
   my $names = "\0" x ($length + 1);
   $length = syscall($listxattr, $path, $names, length $names, $nofollow);
   return undef if $length < 0;
-  return [grep { !/^com\.apple\.(rootless|provenance)\z/ } split /\0/, substr $names, 0, $length];
+  my $is_system = sub {
+    my $name = "$_[0]";
+    return 1 if $name eq 'com.apple.rootless';
+    my $size = $name eq 'com.apple.provenance' ? syscall($getxattr, $path, $name, 0, 0, 0, $nofollow) : -1;
+    return $size >= 0 && $size <= 11;
+  };
+  return [grep { !$is_system->($_) } split /\0/, substr $names, 0, $length];
 }
 sub remove_attributes {
   my $path = "$_[0]";
@@ -230,6 +239,9 @@ case "${1:-}" in
     /usr/bin/pkill -9 -u "$uid" || effective=$?
     [ "$effective" -le 1 ] || exit "$effective"
     exit $((real * effective)) ;;
+  helper)
+    # Only the user itself or root may ask.
+    exec /bin/launchctl print "user/$uid/com.apple.distnoted.xpc.agent" ;;
   scheduled)
     # Only the tool's own refusal counts: a listing exits 0 whatever it prints, and "no crontab" is not a refusal.
     for tool in crontab at; do
@@ -283,6 +295,6 @@ case "${1:-}" in
     done
     exit "$status" ;;
   *)
-    echo 'usage: job-exec run|reap|scheduled|wipe <root>|sweep' >&2
+    echo 'usage: job-exec run|reap|helper|scheduled|wipe <root>|sweep' >&2
     exit 2 ;;
 esac

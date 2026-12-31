@@ -44,6 +44,12 @@ describe.runIf(process.platform === 'darwin')('which processes macOS itself runs
     started.push(pid);
     return pid;
   };
+  /** What `job-exec helper` prints. */
+  const printed = async (): Promise<string | null> => {
+    const service = `user/${String(userInfo().uid)}/com.apple.distnoted.xpc.agent`;
+    const { code, stdout } = await hostExec('/bin/launchctl', ['print', service]);
+    return code === 0 ? stdout : null;
+  };
   const system = (): number[] =>
     execFileSync('/usr/bin/pgrep', ['-u', userInfo().username, '-x', 'distnoted'], { encoding: 'utf8' })
       .trim()
@@ -53,12 +59,15 @@ describe.runIf(process.platform === 'darwin')('which processes macOS itself runs
   it('passes the distnoted that launchd runs for this user', async () => {
     const pids = system();
     expect(pids.length).toBeGreaterThan(0);
-    expect(await judgeProcesses(hostExec, pids, process.pid)).toEqual({ left: [], hasGone: false });
+    expect(await judgeProcesses(hostExec, pids, process.pid, printed)).toEqual({ left: [], hasGone: false });
   });
 
   it('counts a detached process of a job that calls itself distnoted', async () => {
     const pid = detached('/usr/bin/tail', '-f', '/dev/null');
-    expect(await judgeProcesses(hostExec, [pid], process.pid)).toEqual({ left: [pid], hasGone: false });
+    expect(await judgeProcesses(hostExec, [pid], process.pid, printed)).toEqual({
+      left: [pid],
+      hasGone: false,
+    });
   });
 
   // The real one ends by itself within moments when launchd did not start it, so it is stopped to be looked at.
@@ -76,7 +85,7 @@ describe.runIf(process.platform === 'darwin')('which processes macOS itself runs
     process.kill(pid, 'SIGCONT');
     let command = '';
     for (let look = 0; look < 200 && !command.includes('/usr/sbin/distnoted'); look += 1) {
-      const judged = await judgeProcesses(hostExec, [pid], process.pid);
+      const judged = await judgeProcesses(hostExec, [pid], process.pid, printed);
       expect(judged.left.includes(pid) || judged.hasGone).toBe(true);
       if (judged.hasGone) {
         break;
@@ -90,7 +99,7 @@ describe.runIf(process.platform === 'darwin')('which processes macOS itself runs
   it('says that a process has gone, and counts what it may not judge', async () => {
     const pid = detached('/usr/bin/true');
     execFileSync('/bin/sh', ['-c', 'while kill -0 "$1" 2>/dev/null; do sleep 0.05; done', 'sh', String(pid)]);
-    expect(await judgeProcesses(hostExec, [pid], process.pid)).toEqual({ left: [], hasGone: true });
-    expect((await judgeProcesses(hostExec, system(), pid)).left).toEqual(system());
+    expect(await judgeProcesses(hostExec, [pid], process.pid, printed)).toEqual({ left: [], hasGone: true });
+    expect((await judgeProcesses(hostExec, system(), pid, printed)).left).toEqual(system());
   });
 });

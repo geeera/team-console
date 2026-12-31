@@ -123,11 +123,14 @@ export class UserBackend implements IsolationBackend {
     return { PATH: `${this.options.nodeDir}:${SYSTEM_PATH}` };
   }
 
-  private sudoArgs(mode: 'run' | 'reap' | 'scheduled' | 'sweep' | 'wipe'): string[] {
+  private sudoArgs(mode: 'run' | 'reap' | 'helper' | 'scheduled' | 'sweep' | 'wipe'): string[] {
     return ['-n', '-u', JOB_USER, '--', this.options.jobExec, mode];
   }
 
-  private async asJob(mode: 'reap' | 'scheduled' | 'sweep' | 'wipe', ...args: string[]): Promise<ExecResult> {
+  private async asJob(
+    mode: 'reap' | 'helper' | 'scheduled' | 'sweep' | 'wipe',
+    ...args: string[]
+  ): Promise<ExecResult> {
     const isCleaning = mode === 'sweep' || mode === 'wipe';
     try {
       return await this.exec(SUDO, [...this.sudoArgs(mode), ...args], {
@@ -230,7 +233,10 @@ export class UserBackend implements IsolationBackend {
       if (pids.length === 0 || (this.options.platform ?? process.platform) !== 'darwin') {
         return pids;
       }
-      const { left, hasGone } = await judgeProcesses(this.exec, pids, process.pid);
+      const { left, hasGone } = await judgeProcesses(this.exec, pids, process.pid, async () => {
+        const { code, stdout } = await this.asJob('helper');
+        return code === 0 ? stdout : null;
+      });
       if (left.length > 0 || !hasGone) {
         return left;
       }
@@ -350,13 +356,15 @@ export class UserBackend implements IsolationBackend {
     }
     await this.closeEarlierLayout();
     await this.reap();
-    await this.untilNoneLeft((pids) => `a ${JOB_USER} process is still running (pid ${pids}); no job starts`);
+    const complaint = (pids: string): string =>
+      `a ${JOB_USER} process is still running (pid ${pids}); no job starts`;
+    await this.untilNoneLeft(complaint);
     await this.assertNoScheduling();
-    await this.sweep();
     // A sandbox left by a crash: its job is gone, so it is wiped before any new job starts.
     for (const root of await leftoverRootsOf(home, keep)) {
       await this.wipe(root);
     }
+    await this.untilNoneLeft(complaint, () => this.sweep());
   }
 
   async prepare(job: JobContext): Promise<Sandbox> {

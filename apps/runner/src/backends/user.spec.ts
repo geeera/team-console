@@ -136,6 +136,8 @@ describe('user backend', () => {
       '/usr/bin/pgrep -U _tcjob',
       SUDO('scheduled'),
       SUDO('sweep'),
+      '/usr/bin/pgrep -u _tcjob',
+      '/usr/bin/pgrep -U _tcjob',
       SUDO('run'), // mkdir HOME and TMPDIR as _tcjob
       SUDO('run'), // the CLI
       SUDO('reap'),
@@ -151,14 +153,14 @@ describe('user backend', () => {
     expect(calls.filter((call) => call.line.startsWith('/usr/bin/sudo')).map((call) => call.env)).toEqual(
       Array.from({ length: 10 }, () => ({ PATH: `${NODE_DIR}:${SYSTEM_PATH}` })),
     );
-    expect(JSON.parse(calls[6]?.stdin ?? '')).toEqual({
+    expect(JSON.parse(calls[8]?.stdin ?? '')).toEqual({
       command: '/bin/mkdir',
       argv: ['-m', '700', sandbox.home, sandbox.tmp],
       env: { PATH: SYSTEM_PATH },
       cwd: sandbox.root,
     });
     // The job's env and token travel on stdin only, never in argv.
-    expect(JSON.parse(calls[7]?.stdin ?? '')).toEqual({
+    expect(JSON.parse(calls[9]?.stdin ?? '')).toEqual({
       command: 'claude',
       argv: ['-p', 'prompt'],
       env: { HOME: sandbox.home, TMPDIR: sandbox.tmp, TC_JOB_TOKEN: 'tcj_secret' },
@@ -218,6 +220,14 @@ describe('user backend', () => {
 
   describe('macOS’s own distnoted (#1554)', () => {
     const SIGNED = 0x26015b11;
+    const PLIST = '/System/Library/LaunchAgents/com.apple.distnoted.xpc.agent.plist';
+    const serviceOf = (changes: Record<string, string> = {}, more = ''): string => {
+      const said = { path: PLIST, state: 'running', program: '/usr/sbin/distnoted', pid: '501', ...changes };
+      const lines = Object.entries(said).map(([key, value]) => `\t${key} = ${value}\n`);
+      const argument = changes['argument'] ?? 'agent';
+      return `user/300/com.apple.distnoted.xpc.agent = {\n${lines.join('')}\targuments = {\n\t\t/usr/sbin/distnoted\n\t\t${argument}\n\t}\n${more}}\n`;
+    };
+    const HELPER_FACT = `501 1 901 ${String(SIGNED)} 1`;
     const judged = (facts: string[], code = 0): Exec => {
       let look = 0;
       return async (command, args, options) => {
@@ -232,6 +242,9 @@ describe('user backend', () => {
     };
     const preflight = async (facts: string[], code?: number): Promise<void> => {
       answer('/usr/bin/pgrep -u _tcjob', { code: 0, stdout: '501\n' });
+      if (!answers.has(SUDO('helper'))) {
+        answer(SUDO('helper'), { code: 0, stdout: serviceOf() });
+      }
       await backend({ exec: judged(facts, code), platform: 'darwin' }).preflight();
     };
 
@@ -251,6 +264,25 @@ describe('user backend', () => {
       ['nothing the kernel would say', ''],
     ])('counts one with %s', async (_, fact) => {
       await expect(preflight([fact])).rejects.toThrow(/still running \(pid 501\)/);
+    });
+
+    it.each([
+      ['another plist', serviceOf({ path: '/private/tmp/own.plist' })],
+      ['another program', serviceOf({ program: '/bin/sh' })],
+      ['another argument', serviceOf({ argument: 'daemon' })],
+      ['one argument more', serviceOf({ argument: 'agent\n\t\t-x' })],
+      ['another process', serviceOf({ pid: '502' })],
+      ['a service that does not run', serviceOf({ state: 'not running' })],
+      ['a second pid in a value', serviceOf({}, '\tpid = 501\n')],
+      ['no answer', ''],
+    ])('counts one when launchd names %s', async (_, printed) => {
+      answer(SUDO('helper'), { code: 0, stdout: printed });
+      await expect(preflight([HELPER_FACT])).rejects.toThrow(/pid 501/);
+    });
+
+    it('counts one when launchd refuses to answer', async () => {
+      answer(SUDO('helper'), { code: 1, stdout: serviceOf() });
+      await expect(preflight([HELPER_FACT])).rejects.toThrow(/pid 501/);
     });
 
     it('counts every process when the kernel cannot be asked', async () => {
@@ -472,6 +504,8 @@ describe('user backend', () => {
       '/usr/bin/pgrep -U _tcjob',
       SUDO('scheduled'),
       SUDO('sweep'),
+      '/usr/bin/pgrep -u _tcjob',
+      '/usr/bin/pgrep -U _tcjob',
       SUDO('run'), // mkdir HOME and TMPDIR as _tcjob
       SUDO('run'), // claude --version
       SUDO('reap'),
@@ -483,7 +517,7 @@ describe('user backend', () => {
     ]);
     expect(stderrOption).toBe('ignore');
     const sandbox = join(home, 'jobs', CHECK_ID);
-    expect(JSON.parse(calls[7]?.stdin ?? '')).toEqual({
+    expect(JSON.parse(calls[9]?.stdin ?? '')).toEqual({
       command: '/opt/homebrew/bin/claude',
       argv: ['--version'],
       env: {

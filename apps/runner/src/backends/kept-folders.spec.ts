@@ -181,7 +181,7 @@ describe.runIf(process.platform === 'darwin' && process.env['RUNNER_ENVIRONMENT'
       const value = (): string => asUser('/usr/bin/xattr', '-px', name, kept).stdout;
       const before = value();
       asUser('/usr/bin/xattr', '-w', name, 'words', kept);
-      expect([before, '']).toContain(value());
+      expect(value()).toBe(before);
     });
 
     it('fails, naming it, when the folder has another flag of root’s', () => {
@@ -218,6 +218,12 @@ describe.runIf(process.platform === 'darwin' && process.env['RUNNER_ENVIRONMENT'
         removeAsRoot(other);
         asRoot('/bin/rm', '-rf', `${perUser}/T/a`);
       }
+    });
+
+    it('lets launchd name the distnoted it runs for the user', () => {
+      const { code, stdout } = asUser('/bin/sh', join(dir, 'job-exec'), 'helper');
+      expect(code).toBe(0);
+      expect(stdout).toContain('path = /System/Library/LaunchAgents/com.apple.distnoted.xpc.agent.plist');
     });
 
     it('is made nowhere but in the per-user folder', () => {

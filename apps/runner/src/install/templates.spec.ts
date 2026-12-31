@@ -37,12 +37,13 @@ describe('service files', () => {
     ]);
   });
 
-  it('job-exec offers run, reap, scheduled, wipe and sweep only, and reaps by the real and the effective user id', () => {
+  it('job-exec offers run, reap, helper, scheduled, wipe and sweep only, and reaps by the real and the effective user id', () => {
     const script = read('bin/job-exec');
     expect(script.startsWith('#!/bin/sh\n')).toBe(true);
     expect([...script.matchAll(/^ {2}([a-z*]+)\)$/gm)].map((match) => match[1])).toEqual([
       'run',
       'reap',
+      'helper',
       'scheduled',
       'wipe',
       'sweep',
@@ -77,7 +78,10 @@ describe('job-exec sweep', () => {
 
   const sweptDirs = (...extra: string[]): string[] => {
     const fakeFind = join(dir, 'find');
-    writeFileSync(fakeFind, '#!/bin/sh\ncase "$*" in *-prune*) printf \'%s\\n\' "$1" ;; esac\n');
+    writeFileSync(
+      fakeFind,
+      '#!/bin/sh\ncase "$*" in *-prune* | *-flags\\ sunlnk) printf \'%s\\n\' "$1" ;; esac\n',
+    );
     chmodSync(fakeFind, 0o755);
     const script = join(dir, 'job-exec');
     writeFileSync(

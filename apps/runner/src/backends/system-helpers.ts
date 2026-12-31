@@ -8,7 +8,8 @@ import type { Exec } from '../host/exec';
  * - its coalition is not the runner's. A process gets its coalition from the one that started it and only the system
  *   can give it another, so whatever a job started is in the runner's, detached or not; launchd gives each service its
  *   own. The parent proves nothing: that of a detached process is launchd too;
- * - its program is the file on the sealed system volume, signed by Apple, unchanged and not being debugged.
+ * - its program is the file on the sealed system volume, signed by Apple, unchanged and not being debugged;
+ * - it is the process launchd names for the service of Apple's own plist, with exactly that plist's arguments.
  */
 const HELPER = '/usr/sbin/distnoted';
 const PERL = '/usr/bin/perl';
@@ -60,11 +61,37 @@ export interface Judged {
   readonly hasGone: boolean;
 }
 
+const SERVICE_PLIST = '/System/Library/LaunchAgents/com.apple.distnoted.xpc.agent.plist';
+
+/**
+ * The pid in `launchctl print` of the service, or null unless it is Apple's own and runs. A value in there may hold
+ * line breaks, so each line that is read must be there exactly once.
+ */
+function servicePidOf(printed: string): number | null {
+  const lines = printed.split('\n');
+  const valueOf = (key: string): string | null => {
+    const found = lines.filter((line) => line.startsWith(`\t${key} = `));
+    return found.length === 1 ? (found[0]?.slice(key.length + 4) ?? null) : null;
+  };
+  const at = lines.indexOf('\targuments = {');
+  const pid = valueOf('pid');
+  const isApples =
+    valueOf('path') === SERVICE_PLIST &&
+    valueOf('program') === HELPER &&
+    valueOf('state') === 'running' &&
+    valueOf('arguments') === '{' &&
+    lines.slice(at + 1, at + 4).join('\n') === `\t\t${HELPER}\n\t\tagent\n\t}`;
+  return isApples && pid !== null && /^[1-9]\d*$/.test(pid) ? Number(pid) : null;
+}
+
+/** `printService` answers `job-exec helper`, which the job user itself must ask; null when it was refused. */
 export async function judgeProcesses(
   exec: Exec,
   pids: readonly number[],
   runnerPid: number,
+  printService: () => Promise<string | null>,
 ): Promise<Judged> {
+  const servicePid = servicePidOf((await printService()) ?? '');
   const { code, stdout } = await exec(PERL, ['-e', FACTS, HELPER, ...[runnerPid, ...pids].map(String)], {
     timeoutMs: 10_000,
   });
@@ -83,6 +110,7 @@ export async function judgeProcesses(
     const [parent, coalition, signing, isProgram] = facts.get(pid) ?? [];
     const flags = Number(signing);
     return (
+      pid === servicePid &&
       own !== undefined &&
       /^[1-9]\d*$/.test(own) &&
       coalition !== undefined &&
