@@ -713,17 +713,16 @@ test('an order sent with a file waits on a card that says why; «да» confirms
     const chooser = page.waitForEvent('filechooser');
     await composer.getByRole('button', { name: ru('attachments.attach') }).click();
     await (await chooser).setFiles([{ name: 'board.png', mimeType: 'image/png', buffer: PIXEL }]);
-    const sends = page.waitForResponse(
-      (response) => response.request().method() === 'POST' && response.url().endsWith(CHAT),
-    );
     // Without a file these words are an order, done at once.
     await page.getByTestId('chat-field').fill('заведи задачу «Экспорт доски»');
     await page.getByTestId('chat-send').click();
-    const { message } = (await (await sends).json()) as ChatSendDto;
+    await expect(page.getByTestId('chat-field')).toHaveValue('');
+    const message = ((await (await api.get(CHAT)).json()) as ChatPageDto).messages.at(-1);
+    expect(message?.attachments).toHaveLength(1);
     const body = Array.from({ length: 12 }, (_, index) => `Строка ${String(index + 1)} с картинки.`).join(
       '\n',
     );
-    await proposeFor(api, runner, message.id, createTask('Экспорт доски', body));
+    await proposeFor(api, runner, message?.id ?? '', createTask('Экспорт доски', body));
     await pollNow(page);
 
     const card = cards(page);
