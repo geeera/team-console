@@ -1090,9 +1090,10 @@ step is expected to pass.
 
    `sudo -u _tcjob <prefix>/bin/job-exec sweep; echo $?` prints what it deleted, `/private/tmp/plant` among
    it, and then `0`, and the folder `/private/tmp/plant` is gone. Anything else means that something is left: the
-   command names it on stderr, and the runner starts no job. The sweep does not count two things: what macOS protects
-   from `_tcjob` itself (`com.apple.LaunchServices.dv` under `/var/folders/<..>/0`), and a link to another user's file
-   that only that user may delete. Start the runner again (step 3 of "By hand").
+   command names it on stderr, and the runner starts no job. The sweep does not count three things: what macOS protects
+   from `_tcjob` itself (`com.apple.LaunchServices.dv` under `/var/folders/<..>/0`), a link to another user's file
+   that only that user may delete, and a folder under `/var/folders/<..>` that macOS made undeletable (`ls -ldO` shows
+   `sunlnk`, for example `T/com.apple.trustd`): it stays, emptied, and what cannot be removed from it does count. Start the runner again (step 3 of "By hand").
 
    **When the runner refuses because of a leftover.** `logs/runner.log` says "files of _tcjob are left in …" or "could
    not remove the job's files in …" with the job's folder, or "sweep exited 1", and then the first ten names (anything
