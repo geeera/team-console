@@ -20,16 +20,22 @@ export async function sendOwnerMessage(
   project: SeededProject,
   body: string,
   confirms?: string,
+  attachments: readonly string[] = [],
 ): Promise<Response> {
   return send('POST', `/api/v1/projects/${project.slug}/chat`, {
     body,
     clientKey: newKey().slice(0, 60),
     ...(confirms === undefined ? {} : { confirms }),
+    ...(attachments.length === 0 ? {} : { attachments }),
   });
 }
 
-export async function ownerMessageId(project: SeededProject, body: string): Promise<string> {
-  const response = await sendOwnerMessage(project, body);
+export async function ownerMessageId(
+  project: SeededProject,
+  body: string,
+  attachments: readonly string[] = [],
+): Promise<string> {
+  const response = await sendOwnerMessage(project, body, undefined, attachments);
   if (response.status !== 201) {
     throw new Error(`sending a chat message answered ${String(response.status)}: ${await response.text()}`);
   }

@@ -219,6 +219,13 @@ export const TRACKER_MATRIX = {
     detail: 'The chat is read by the account and the PM',
   },
   [`GET ${P}/chat/status`]: ACCOUNT_READ('The PM chat status is read by the account'),
+  // #1555: one message, whose files the `chat` job opens; read by whoever reads the thread.
+  [`GET ${P}/chat/messages/:id`]: {
+    ...READ,
+    job: PM_ONLY,
+    refusal: 'chat-role',
+    detail: 'The chat is read by the account and the PM',
+  },
   [`GET ${P}/chat/unanswered`]: {
     owner: true,
     member: false,

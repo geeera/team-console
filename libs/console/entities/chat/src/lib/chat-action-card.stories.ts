@@ -94,6 +94,38 @@ export const ProposedPlan: Story = {
   },
 };
 
+/** The PM had attached files before it: the card says so, folds nothing and is confirmed by its button alone. */
+export const ProposedFromFiles: Story = {
+  args: {
+    action: chatActionFixture({
+      fromFiles: true,
+      confirmWith: 'tap',
+      text: {
+        title: 'The export button does nothing',
+        body: Array.from(
+          { length: 10 },
+          (_, index) => `${String(index + 1)}. The picture shows the board with the button pressed.`,
+        ).join('\n'),
+      },
+    }),
+  },
+};
+
+/** The same with no words of the PM: a plan. */
+export const ProposedPlanFromFiles: Story = {
+  args: {
+    action: chatActionFixture({
+      kind: 'item.plan',
+      target: { item: 12 },
+      link: { itemKey: 'TC-12' },
+      text: null,
+      change: { sprint: 4 },
+      fromFiles: true,
+      confirmWith: 'tap',
+    }),
+  },
+};
+
 /** A long note folds, and the control says how long it is. */
 export const ProposedLongNote: Story = {
   args: {

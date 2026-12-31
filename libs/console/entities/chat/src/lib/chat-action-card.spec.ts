@@ -123,6 +123,48 @@ describe('ChatActionCard', () => {
     expect(q('chat-action-link')).toBeNull();
   });
 
+  it('says that the PM saw attached files, shows all of its text and ties the line to the yes', async () => {
+    const body = Array.from({ length: 40 }, (_, index) => `Line ${String(index)} of the note.`).join('\n');
+    const { host, fixture, q, root } = await render((h) =>
+      h.action.set(
+        chatActionFixture({ fromFiles: true, confirmWith: 'tap', text: { title: 'Export', body } }),
+      ),
+    );
+    const line = q('chat-action-files');
+    expect(line?.textContent?.trim()).toBe(
+      'Текст написал PM, и в нём может быть содержимое вложенного файла. Прочитайте его целиком перед подтверждением.',
+    );
+    expect(q('chat-action-yes')?.getAttribute('aria-describedby')).toBe(line?.id);
+    expect(q('chat-action-unfold')).toBeNull();
+    expect(root.querySelector('.action__text--folded')).toBeNull();
+    expect(root.textContent).toContain('Line 39 of the note.');
+
+    host.action.set(chatActionFixture({ text: { title: 'Export', body } }));
+    fixture.detectChanges();
+    expect(q('chat-action-files')).toBeNull();
+    expect(q('chat-action-unfold')).not.toBeNull();
+    expect(q('chat-action-yes')?.hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('says it on a card without the PM’s words too, and no longer once the card is closed', async () => {
+    const plan = chatActionFixture({
+      kind: 'item.plan',
+      target: { item: 12 },
+      link: { itemKey: 'TC-12' },
+      text: null,
+      change: { sprint: 4 },
+      fromFiles: true,
+      confirmWith: 'tap',
+    });
+    const { host, fixture, q } = await render((h) => h.action.set(plan));
+    expect(q('chat-action-files')?.textContent?.trim()).toBe(
+      'PM предложил это, когда видел вложенные файлы. Проверьте, что вы хотите именно этого.',
+    );
+    host.state.set('dismissed');
+    fixture.detectChanges();
+    expect(q('chat-action-files')).toBeNull();
+  });
+
   it('shows the PM’s text as plain text, a planted tag or markdown included, with dir="auto"', async () => {
     const planted = '<img src=x onerror="window.__pwned=1"> **bold** [x](javascript:alert(1))';
     const { root } = await render((host) =>

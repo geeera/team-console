@@ -999,6 +999,8 @@ export interface ChatActionDto {
   readonly liftedPause?: ChatLiftedPause;
   /** An executed `team.resume` that lifted the pause while the account's work stayed stopped (#1559). */
   readonly liftedWhileAccountStopped?: true;
+  /** The PM had attached files before it when it proposed this (#1555): its text may say what a file shows. */
+  readonly fromFiles?: true;
   /** A `decision.*` card alone: what it decides while it is open, `null` once it is not or its item moved. */
   readonly decision?: ChatDecisionCardDto | null;
 }
@@ -1157,6 +1159,7 @@ export function isChatActionDto(value: unknown): value is ChatActionDto {
     isTimestamp(value['changedAt']) &&
     (value['liftedPause'] === undefined || isChatLiftedPause(value['liftedPause'])) &&
     (value['liftedWhileAccountStopped'] === undefined || value['liftedWhileAccountStopped'] === true) &&
+    (value['fromFiles'] === undefined || value['fromFiles'] === true) &&
     (value['decision'] === undefined || isNullable(value['decision'], isDecisionCard))
   );
 }

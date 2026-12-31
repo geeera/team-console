@@ -298,7 +298,7 @@ async function openCardOf(
   if (chatDecisionConsoleOnlyOf(kind, facts) !== null) {
     return { decision, confirmWith: 'console' };
   }
-  return { decision, confirmWith: isTapOnly(kind, facts) ? 'tap' : 'word' };
+  return { decision, confirmWith: record.fromFiles || isTapOnly(kind, facts) ? 'tap' : 'word' };
 }
 
 /** The DTOs of `records` in order, each open decision card with what it decides, read now. */
