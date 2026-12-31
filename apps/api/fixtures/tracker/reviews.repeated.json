@@ -19,9 +19,10 @@
       "title": "Conflict",
       "status": 409,
       "instance": "request-id",
-      "detail": "On this commit the qa review ended 3 times without a verdict. Nothing was requested. Do not ask for it again: name the pull request for the owner, who can ask for a repeat",
+      "detail": "No review again: the qa review ended 3 times without a verdict on this commit. Nothing was requested. Do not ask for it again: name the pull request for the owner, who can ask for a repeat",
       "verdictGiven": [],
-      "triesUsed": ["qa"]
+      "triesUsed": ["qa"],
+      "roundsUsed": []
     }
   }
 }
