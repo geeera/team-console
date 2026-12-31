@@ -32,6 +32,8 @@ export const SCENARIO = {
   review: 11,
   /** #1320: past a 50k context threshold, killed at a tool boundary, handed off and restarted. */
   contextRestart: 12,
+  /** The API refuses the request and the CLI gives up, exit 1 (#1555). */
+  apiError: 28,
 } as const;
 
 /** Git for fixtures only: no system or global config of the machine running the specs. */

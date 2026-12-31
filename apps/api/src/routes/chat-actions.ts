@@ -25,6 +25,7 @@ import {
 } from '@shared/contracts';
 import { newUlid, problem, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
 import {
+  AttachmentsRepo,
   ChatActionsRepo,
   ChatMessagesRepo,
   JobsRepo,
@@ -244,6 +245,16 @@ async function authorisingMessageOf(
   return isMessageRecent(message.createdAt, now) ? message : chatActionUnauthorised(c, 'too-old');
 }
 
+/** Whether files stood before the PM: on the message it cites, or read by this job for any message (#1555). */
+async function hasSeenFiles(c: Context, messageId: string, jobId: string): Promise<boolean> {
+  const attachments = new AttachmentsRepo(c.env.DB);
+  const [linked, hasRead] = await Promise.all([
+    attachments.linkedToChatMessage(messageId),
+    attachments.hasJobRead(jobId),
+  ]);
+  return linked.length > 0 || hasRead;
+}
+
 async function propose(c: Context, github: ApiGitHub, pushOptions: NoticePushOptions): Promise<Response> {
   const actor = policyActorOfContext(c);
   if (actor.kind !== 'job') {
@@ -349,8 +360,10 @@ async function propose(c: Context, github: ApiGitHub, pushOptions: NoticePushOpt
       extensions: { reason: 'edit-after-approval' },
     });
   }
+  // #1555: what the PM saw in a file may be in the action, and the owner's words order none of it: always a card.
+  const fromFiles = await hasSeenFiles(c, message.id, job.id);
   const matchedWord =
-    chatActionTierOf(input.kind) === 'tier-a' && !isApproved
+    chatActionTierOf(input.kind) === 'tier-a' && !isApproved && !fromFiles
       ? workWordOf(input.kind, message.body, item === null ? null : itemKeyOf(project, item.number), input)
       : null;
   const execute = matchedWord !== null;
@@ -359,6 +372,7 @@ async function propose(c: Context, github: ApiGitHub, pushOptions: NoticePushOpt
   const isSameCard =
     open !== null &&
     isSameAction(open, input) &&
+    (open.fromFiles || !fromFiles) &&
     (decided === null || (sameJson(open.binding, binding) && open.authorisedByMessageId === message.id));
   if (!execute && open !== null && !isExpired(open, now) && isSameCard) {
     // The same proposal again: the open card answers, nothing is written. A receipt is never swallowed by it.
@@ -442,6 +456,7 @@ async function propose(c: Context, github: ApiGitHub, pushOptions: NoticePushOpt
         state: execute ? 'executed' : 'proposed',
         resultItemNumber: effect?.resultItemNumber ?? null,
         clientKey: input.clientKey,
+        fromFiles,
         at,
       },
       [
@@ -1198,6 +1213,17 @@ export async function confirmBySend(
   }
   if (record.createdAt >= message.at) {
     return refused(chatActionEnded(c, record.state));
+  }
+  if (record.fromFiles && record.state === 'proposed') {
+    return refused(
+      problem(c, {
+        type: 'chat-confirm-word',
+        title: 'Invalid request',
+        status: 422,
+        detail: 'This card was made with attached files in view: it is confirmed by its button only',
+        extensions: { confirm: 'tap' },
+      }),
+    );
   }
   const outcome = await runConfirmation(c, github, {
     project,

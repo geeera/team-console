@@ -328,6 +328,10 @@ and until the secret is rotated every one of them is a live credential.
   text was there (its transcript and work tree on the runner host, the model provider's request logs), the plugin's
   local files on the owner's machine, any browser tab or screenshot. The owner's decisions (`owner_decisions.text`)
   stay append-only and are not scrubbable; a secret typed there is rotated and left.
+- **What was written after seeing an attached file (#1555).** Delete the file in the console first: its bytes go. What the
+  PM or an agent wrote about it does not: the PM's replies and action cards in the chat (no route scrubs those yet), a
+  task, comment or note made from them (steps 3 and 4 above), and the copy in the job's folder on the runner host until
+  the job ends.
 - **Exports.** A `wrangler d1 export` or a local copy taken before the scrub keeps the text; delete such files.
 - **Logs.** Worker logs and audit rows are redacted by the same pattern list as they are written, so a known token
   shape never reached them; a prefix-less password in a logged field is not recognised, and stored logs cannot be

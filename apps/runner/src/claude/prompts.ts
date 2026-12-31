@@ -39,6 +39,11 @@ export interface KindLaunch {
   readonly runsPluginCopy?: boolean;
   /** The operator's `env.passthrough` variables reach the kind; absent gives it none of them (#1567). */
   readonly takesPassthrough?: boolean;
+  /**
+   * What the session writes stays out of the job's events and summary (#1555): it may tell what an attached file shows,
+   * and would outlive the file.
+   */
+  readonly keepsTextPrivate?: boolean;
   /** The oldest vendored plugin the kind's list was checked against (#1567); absent checks none. */
   readonly minPlugin?: string;
 }
@@ -59,6 +64,12 @@ const SCRIPTS = `${PLUGIN_IN_CLONE}/scripts`;
 export const CHAT_ACT_COMMAND = `${SCRIPTS}/chat act --body-file -`;
 
 /**
+ * Fetches the files of one owner message for Read (#1555): allowed only with a plugin that has it (`plugin-version.ts`).
+ * It takes ids and nothing else, so its arguments are open here and judged by the script.
+ */
+export const CHAT_FILES_COMMAND = `${SCRIPTS}/chat files`;
+
+/**
  * What a chat turn runs: the skill's own commands, spelled as the vendored skill spells them, relative to the clone. A
  * reply comes on standard input only, so the turn cannot send a file it could not read.
  */
@@ -68,6 +79,7 @@ const CHAT_COMMANDS: readonly AllowedCommand[] = [
   { command: `${SCRIPTS}/chat progress` },
   { command: `${SCRIPTS}/chat reply --body-file -` },
   { command: CHAT_ACT_COMMAND },
+  { command: CHAT_FILES_COMMAND, anyArguments: true },
   { command: `${SCRIPTS}/backlog show`, anyArguments: true },
   { command: `${SCRIPTS}/backlog list`, anyArguments: true },
 ];
@@ -174,7 +186,14 @@ const KIND_LAUNCH: Readonly<Record<JobKind, KindLaunch>> = {
   burn: { skill: 'slot-dev', subagents: true, commands: 'not-supported' },
   audit: { skill: 'audit', subagents: true, commands: 'not-supported' },
   review: { skill: 'review', subagents: false, commands: 'not-enabled' },
-  chat: { skill: 'pm-chat', subagents: false, commands: CHAT_COMMANDS, takesPassthrough: true },
+  chat: {
+    skill: 'pm-chat',
+    subagents: false,
+    commands: CHAT_COMMANDS,
+    opensJobFiles: true,
+    takesPassthrough: true,
+    keepsTextPrivate: true,
+  },
   kickoff: { skill: 'kickoff', subagents: true, commands: 'not-supported' },
   import: { skill: 'import', subagents: true, commands: 'not-supported' },
   digest: { skill: 'digest', subagents: true, commands: 'not-supported' },
@@ -211,6 +230,15 @@ export function allowsChatAct({ commands }: ListedKindLaunch): boolean {
 /** The same launch without `chat act`: every other command, and so every answer, still runs. */
 export function withoutChatAct(launch: ListedKindLaunch): ListedKindLaunch {
   return { ...launch, commands: launch.commands.filter(({ command }) => command !== CHAT_ACT_COMMAND) };
+}
+
+/** The same launch without the owner's attached files: neither the command that fetches them nor the read rule. */
+export function withoutChatFiles(launch: ListedKindLaunch): ListedKindLaunch {
+  return {
+    ...launch,
+    commands: launch.commands.filter(({ command }) => command !== CHAT_FILES_COMMAND),
+    opensJobFiles: false,
+  };
 }
 
 /** Where one job finds what its kind's launch names. */

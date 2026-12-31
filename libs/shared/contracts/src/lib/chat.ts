@@ -96,6 +96,11 @@ export interface ChatUnansweredDto {
   readonly lastReplyId: string | null;
 }
 
+/** `GET …/chat/messages/:id`: one message as the thread shows it, for the `chat` job that opens its files (#1555). */
+export interface ChatMessageReadDto {
+  readonly message: ChatMessageDto;
+}
+
 export function isChatMessageDto(value: unknown): value is ChatMessageDto {
   return (
     isRecord(value) &&
