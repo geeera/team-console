@@ -4,7 +4,7 @@ import { expect, expectAccessible, requireLocalStack, test } from './support/fix
 import { ru } from './support/i18n';
 import { apiClient, seed, type Stack } from './support/stack';
 import { tabTo } from './support/keyboard';
-import { expectAccessibleInPult, startOnPaperDesk, tokenColorOf } from './support/skin';
+import { expectAccessibleInBothThemes, tokenColorOf } from './support/look';
 import { meetsMinTap } from './support/tap-target';
 import { switchToConsoleTracker } from './support/tracker-seed';
 import { rewriteJson } from './support/route-body';
@@ -90,7 +90,10 @@ test('the owner opens Team, edits roles, a model and the budget by keyboard alon
     // The five never-off roles are locked with their reason; security has no switch.
     const orchestrator = page.getByTestId('role-orchestrator').getByRole('switch');
     await expect(orchestrator).toHaveAttribute('aria-disabled', 'true');
-    await expect(orchestrator).toHaveAccessibleDescription(ru('teamConfig.role.locked'));
+    // #1649: the row says «Всегда включена»; the why is the list's one line above, which describes the switch too.
+    await expect(orchestrator).toHaveAccessibleDescription(
+      `${ru('teamConfig.role.lockedShort')} ${ru('teamConfig.role.lockedLead')}`,
+    );
     await expect(page.getByTestId('role-security').getByRole('switch')).toHaveCount(0);
     // The suggested budget is a hint, never a value.
     await expect(page.getByTestId('input-budget.monthly_usd')).toHaveValue('');
@@ -287,17 +290,15 @@ test('a 422 marks and focuses the named field; 403 and a dropped network keep th
   }
 });
 
-test('under «Пульт» every role shows its glyph and a hue dot beside its model (#1183, #1259)', async ({
+test('every role shows its glyph and a hue dot beside its model (#1183, #1259)', async ({
   page,
   stack,
 }, testInfo) => {
   const api = await prepared(stack, testInfo.workerIndex);
   try {
-    await startOnPaperDesk(page);
     await openTeam(page, false);
     const qa = page.getByTestId('role-qa');
-    await expect(qa.getByTestId('role-glyph')).toBeHidden();
-    await expectAccessibleInPult(page, 'Settings › Team', () =>
+    await expectAccessibleInBothThemes(page, 'Settings › Team', () =>
       page.getByTestId('role-qa').getByTestId('role-glyph'),
     );
     const dot = qa.getByTestId('role-model').locator('.role-row__hue');
@@ -504,12 +505,11 @@ test('a number left invalid keeps its text and error and blocks the review until
     await expect(budget).toHaveValue('abc');
     await expect(budget).toHaveAttribute('aria-invalid', 'true');
     await expect(errorOf('budget.monthly_usd')).toBeVisible();
-    // The box draws the edge, red for its invalid input (#1642).
+    // The box draws the edge, red for its invalid input (#1642), at the ring's width so focus still shows (#1649).
     await budget.focus();
-    await expect(page.locator('.tc-field-edge', { has: budget })).toHaveCSS(
-      'outline-color',
-      await tokenColorOf(page, 'var(--danger-text)'),
-    );
+    const edge = page.locator('.tc-field-edge', { has: budget });
+    await expect(edge).toHaveCSS('outline-color', await tokenColorOf(page, 'var(--danger-text)'));
+    await expect(edge).toHaveCSS('outline-width', '2px');
     await expectAccessible(page, 'Settings › Team, two numbers left invalid');
 
     // Fixed one by one: the review stays blocked until the last one is right, then goes.

@@ -66,6 +66,7 @@
     "composer": {
       "label": "Message",
       "placeholder": "Message the {{name}} PM",
+      "placeholderShort": "Message the PM",
       "send": "Send",
       "filesNote": "With files this is an ordinary message to the PM: it confirms nothing and is not a command. To confirm an action or give a command, send the text without files."
     },
@@ -1677,11 +1678,6 @@
       "console": "Console upkeep"
     },
     "languageChoose": "Choose a language",
-    "skin": {
-      "choose": "Choose the console's look",
-      "classic": "Classic",
-      "pult": "Pult"
-    },
     "breadcrumb": "Breadcrumb",
     "gh": {
       "title": "GitHub",
@@ -2839,8 +2835,7 @@
       "lineMeta": "The developer is writing tests for #412",
       "open": "Open",
       "pageTitle": "All projects",
-      "pageNote": "The page is plain in both looks. The monitor is the dark screen in both.",
-      "plainNote": "A plain monitor: only its words in the Classic look, a dark line in the Pult look."
+      "pageNote": "The page is plain. The monitor is the dark screen in both themes."
     },
     "numberInput": {
       "sessions": "Sessions while busy",
@@ -4145,6 +4140,8 @@
         "ui-designer": "UI designer"
       },
       "locked": "Always on: the team cannot work without it.",
+      "lockedShort": "Always on",
+      "lockedLead": "Roles with a lock are always on: the team cannot work without them.",
       "security": "Decided by the security check, not configurable.",
       "off": "Off: no jobs are created for it.",
       "override": "Override",

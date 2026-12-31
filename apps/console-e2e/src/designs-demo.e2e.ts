@@ -120,6 +120,23 @@ test('lists the designs waiting for approval and the open demo, with previews on
   await expect(demo.getByTestId('frame-refused')).toBeVisible();
   await expect(demo.locator('iframe')).toHaveCount(0);
   await expect(demo.getByTestId('frame-open')).toHaveAttribute('href', `${STAGE}/`);
+  // #1649: the external mark stays on the line of «…вкладке», never alone on a line of its own.
+  const markOffItsWord = await demo.getByTestId('frame-open').evaluate((link) => {
+    const label = link.querySelector('.tc-frame__open-label');
+    const mark = link.querySelector('tc-icon')?.getBoundingClientRect();
+    if (label?.firstChild === null || label === null || mark === undefined) {
+      return 'no label or mark';
+    }
+    const range = document.createRange();
+    range.selectNodeContents(label.firstChild);
+    const lines = Array.from(range.getClientRects());
+    const last = lines[lines.length - 1];
+    const middle = mark.top + mark.height / 2;
+    return last !== undefined && middle >= last.top && middle <= last.bottom
+      ? ''
+      : `mark at ${Math.round(middle)}, last word's line ${Math.round(last?.top ?? 0)}–${Math.round(last?.bottom ?? 0)}`;
+  });
+  expect(markOffItsWord).toBe('');
   await expect(demo.getByTestId('markdown').locator('table td').first()).toHaveText('e2e');
 
   // Fits the phone: nothing widens the page past the viewport.

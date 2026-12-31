@@ -114,7 +114,7 @@ async function openPr(page: Page): Promise<void> {
   await expect(status(page)).toBeVisible();
 }
 
-/** axe in both «Пульт» schemes, and no horizontal scroll in either. */
+/** axe in both themes, and no horizontal scroll in either. */
 async function expectAccessibleBothThemes(page: Page, screen: string): Promise<void> {
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });

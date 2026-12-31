@@ -42,7 +42,8 @@
   min-width: 0;
   min-height: var(--control-h);
   max-height: calc(var(--space-16) * 2);
-  padding: var(--space-2) 0;
+  /* One line of text fills --control-h exactly, the kit fields' own inset. */
+  padding: var(--input-pad-y) 0;
   border: 0;
   background: none;
   resize: none;
@@ -53,8 +54,23 @@
   field-sizing: content;
 }
 
+/*
+ * #1649: an empty field is one line, whatever its hint: `field-sizing` would size it to a hint that wraps, and a
+ * browser without it keeps `rows="1"`. A hint longer than the line (a long project name on a desktop) ends in an
+ * ellipsis instead of wrapping.
+ */
+.composer__field:placeholder-shown {
+  field-sizing: fixed;
+  height: var(--control-h);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .composer__field::placeholder {
+  overflow: hidden;
   color: var(--text-3);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .composer__note {

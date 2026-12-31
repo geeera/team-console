@@ -36,14 +36,15 @@
   outline-offset: var(--focus-offset);
 }
 
+/* The one main action of a screen is ink (ADR 0017): the accent is kept for what waits for you. */
 :host(.tc-button--primary) {
   border-color: transparent;
-  background: var(--accent);
-  color: var(--accent-contrast);
+  background: var(--action);
+  color: var(--action-contrast);
 }
 
 :host(.tc-button--primary:hover) {
-  background: var(--accent-hover);
+  background: var(--action-hover);
 }
 
 :host(.tc-button--danger) {

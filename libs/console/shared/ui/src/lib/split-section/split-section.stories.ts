@@ -2,7 +2,7 @@ import { FormsModule } from '@angular/forms';
 import { TranslocoPipe } from '@console/shared/i18n';
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
-import { darkTheme, phoneViewport, pultDay, pultNight } from '../../../.storybook/stories';
+import { darkTheme, phoneViewport } from '../../../.storybook/stories';
 import { Card } from '../card/card';
 import { Field, FieldControl } from '../field/field';
 import { NumberInput } from '../number-input/number-input';
@@ -108,5 +108,3 @@ export const Index: Story = {
 /** The field grid alone at a narrow width: one track per field. */
 export const Phone: Story = { ...phoneViewport };
 export const Dark: Story = { ...darkTheme };
-export const PultDay: Story = { ...pultDay };
-export const PultNight: Story = { ...pultNight };

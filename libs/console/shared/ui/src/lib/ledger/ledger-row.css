@@ -13,7 +13,10 @@
 }
 
 .tc-ledger__label {
+  min-width: 0;
   padding-block: var(--space-2);
+  /* The column fits the longest label we ship (de «WARTESCHLANGE», #1649); a longer one wraps, never overlaps. */
+  overflow-wrap: break-word;
 }
 
 .tc-ledger__value {
@@ -32,10 +35,4 @@
 /* A picker in the value cancels the cell's block padding, so a picked row is as tall as a plain one. */
 .tc-ledger__value ::ng-deep .tc-picker {
   margin-block: calc(-1 * var(--space-2));
-}
-
-@media (max-width: 519.98px) {
-  :host {
-    grid-template-columns: calc(var(--ledger-label) - var(--space-4)) minmax(0, 1fr);
-  }
 }

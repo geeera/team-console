@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angu
 import { TranslocoService } from '@console/shared/i18n';
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
-import { darkTheme, phoneViewport, pultDay, pultNight } from '../../../.storybook/stories';
+import { darkTheme, phoneViewport } from '../../../.storybook/stories';
 import { ToggleChipGroup } from '../toggle-chip/toggle-chip';
 import { ActionChip } from './action-chip';
 
@@ -67,7 +67,5 @@ export const Suggestions: Story = {};
 /** #1532, #1536: off while the owner's own draft is in the composer — focusable, `aria-disabled`, reason named. */
 export const Off: Story = { args: { off: true } };
 export const Dark: Story = { ...darkTheme };
-export const PultDay: Story = { ...pultDay };
-export const PultNight: Story = { ...pultNight };
 /** On the phone every chip is 44 px high and a long one wraps inside its pill. */
 export const Phone: Story = { ...phoneViewport };

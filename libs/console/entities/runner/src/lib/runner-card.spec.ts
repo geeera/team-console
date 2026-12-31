@@ -48,11 +48,9 @@ describe('RunnerCard', () => {
     expect(root.textContent).toContain('Act');
   });
 
-  it('marks an online runner live and an offline one away, for «Пульт» to draw', async () => {
+  it('marks an online runner live and an offline one away', async () => {
     const online = await render(runnerFixture());
-    expect(online.querySelector('[data-testid="runner-live"]')?.classList.contains('tc-pult-only')).toBe(
-      true,
-    );
+    expect(online.querySelector('[data-testid="runner-live"]')).not.toBeNull();
     expect(online.querySelector('.runner-card--offline')).toBeNull();
     TestBed.resetTestingModule();
     const offline = await render(runnerFixture({ online: false }));

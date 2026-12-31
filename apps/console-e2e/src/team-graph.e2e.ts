@@ -3,6 +3,8 @@ import { TEAM_CONFIG_SCHEMA, type TeamConfigDto } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { tabTo } from './support/keyboard';
+import { switchLanguage } from './support/language';
+import { wordsBrokenIn } from './support/word-breaks';
 import { claimStatus, enrolRunner, runWithDeveloper } from './support/runner';
 import { seedSessionMember, signIn } from './support/session-owners';
 import { seedConsoleProjects } from './support/console-project';
@@ -339,6 +341,29 @@ test('quick edit: dev-heavy on is a revision History lists, Undo puts it back, a
     await api.dispose();
   }
 });
+
+for (const lang of ['ru', 'de'] as const) {
+  test(`no stage name in a tight node breaks inside a word (${lang}, #1649)`, async ({
+    page,
+    stack,
+  }, testInfo) => {
+    test.skip(!isPhone(testInfo), "the phone's gate row is the tightest spot");
+    const api = await prepared(stack, testInfo);
+    try {
+      if (lang !== 'ru') {
+        await page.goto('/settings');
+        await switchLanguage(page, lang);
+      }
+      await page.goto(RUN);
+      await expect(page.getByTestId('team-graph')).toBeVisible();
+      const tight = page.getByTestId('team-graph').locator('.tg-node--tight');
+      await expect(tight.first().locator('.tg-node')).toBeEnabled();
+      expect(await page.evaluate(wordsBrokenIn, '.tg-node--tight .tg-node__name')).toEqual([]);
+    } finally {
+      await api.dispose();
+    }
+  });
+}
 
 test.describe('reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });

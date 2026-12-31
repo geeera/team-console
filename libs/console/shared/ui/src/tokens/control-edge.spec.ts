@@ -66,3 +66,14 @@ describe('the focus of text inputs', () => {
     expect(read(file)).not.toMatch(/--field-focus-edge:/);
   });
 });
+
+// #1649: the select's box rule is `:host(:not(.tc-select--chip)) .tc-select__trigger`, which outweighs a bare
+// `.tc-select__trigger[aria-invalid='true']`, so an invalid select showed the grey edge at rest. The red one has to be
+// written at the box rule's weight.
+describe('an invalid select at rest', () => {
+  it('draws the red edge over the control edge', () => {
+    expect(
+      ruleOf('select/select.css', ":host(:not(.tc-select--chip)) .tc-select__trigger[aria-invalid='true']"),
+    ).toMatch(/border-color:\s*var\(--danger-text\);/);
+  });
+});

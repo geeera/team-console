@@ -38,21 +38,21 @@ describe('kit tokens scoped to an element (#1167)', () => {
     const { root, child } = mount('light', 'dark');
     const light = read(root);
     const dark = read(child);
-    expect(dark['--bg']).toBe('#1c1a17');
-    expect(dark['--text']).toBe('#eee8dd');
-    expect(dark['--surface']).toBe('#25221e');
+    expect(dark['--bg']).toBe('#161819');
+    expect(dark['--text']).toBe('#eceeed');
+    expect(dark['--surface']).toBe('#161819');
     expect(dark['--role-intake']).toBe('#8fb0e0');
-    expect(light['--bg']).toBe('#f7f3ec');
+    expect(light['--bg']).toBe('#ffffff');
     expect(light['--role-intake']).toBe('#3a5a8c');
   });
 
   it('gives a light-scoped child the light values inside a dark root', () => {
     const { root, child } = mount('dark', 'light');
-    expect(read(root)['--bg']).toBe('#1c1a17');
+    expect(read(root)['--bg']).toBe('#161819');
     const light = read(child);
-    expect(light['--bg']).toBe('#f7f3ec');
-    expect(light['--text']).toBe('#29251f');
-    expect(light['--surface']).toBe('#fffdf9');
+    expect(light['--bg']).toBe('#ffffff');
+    expect(light['--text']).toBe('#14181a');
+    expect(light['--surface']).toBe('#ffffff');
     expect(light['--role-build']).toBe('#3e6a48');
   });
 });
@@ -63,8 +63,7 @@ describe('derived colour (#1167)', () => {
       .match(/\/\* 11 · derived[\s\S]*?\*\/\s*([^{]+)\{/)?.[1]
       ?.replace(/\s+/g, ' ')
       .trim();
-    // `.tc-night` (#1221; the Monitor of #1180 among them) remaps --text/--surface/--accent on its own element; so
-    // does a plain monitor under «Пульт» (#1182).
-    expect(block).toBe(":root, [data-theme], .tc-night, [data-skin='pult'] .tc-monitor--plain");
+    // `.tc-night` (#1221; the Monitor of #1180 among them) remaps --text/--surface/--accent on its own element.
+    expect(block).toBe(':root, [data-theme], .tc-night');
   });
 });

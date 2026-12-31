@@ -2,7 +2,7 @@ import { Component, computed, input, signal } from '@angular/core';
 import { TranslocoPipe } from '@console/shared/i18n';
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
-import { darkTheme, phoneViewport, pultDay, pultNight, reducedMotion } from '../../../.storybook/stories';
+import { darkTheme, phoneViewport, reducedMotion } from '../../../.storybook/stories';
 import { Segment, SegmentedRadio } from './segmented';
 
 /** #107's kind picker: three segments on a track, the chosen one raised; the hint follows the chosen value. */
@@ -122,18 +122,15 @@ export const Off: Story = { render: () => ({ template: '<tc-story-segmented [off
 export const LegendHidden: Story = {
   render: () => ({ template: '<tc-story-segmented [legendHidden]="true" />' }),
 };
-/** #1145 T5: raised paper on a sunken track in «Пульт», day and night. */
-export const PultDay: Story = { ...pultDay };
-export const PultNight: Story = { ...pultNight };
 const presets = () => ({ template: '<tc-story-segmented-presets />' });
 export const LongValues: Story = { render: presets };
 export const LongValuesPhone: Story = { ...phoneViewport, render: presets };
-export const LongValuesPhonePultNight: Story = {
-  globals: { ...phoneViewport.globals, ...pultNight.globals },
-  render: presets,
-};
 /** In German the three names do not fit side by side at 390 px, so the group stacks. */
 export const LongValuesPhoneGerman: Story = {
   globals: { ...phoneViewport.globals, lang: 'de' },
+  render: presets,
+};
+export const LongValuesPhoneDark: Story = {
+  globals: { ...phoneViewport.globals, ...darkTheme.globals },
   render: presets,
 };

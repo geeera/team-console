@@ -92,7 +92,13 @@ test('send: the row rises, queued, then the PM works with the seconds counting a
     await expect(page.getByTestId('chat-empty')).toContainText(ru('chat.emptyTitle'));
     await expect(page.getByTestId('chat-empty')).toContainText(ru('chat.emptyHint'));
     const field = page.getByTestId('chat-field');
-    await expect(field).toHaveAttribute('placeholder', ru('chat.composer.placeholder', { name }));
+    // #1649: the phone's hint leaves out the project's name, which may be any length; a wider screen names it.
+    await expect(field).toHaveAttribute(
+      'placeholder',
+      test.info().project.name === 'desktop'
+        ? ru('chat.composer.placeholder', { name })
+        : ru('chat.composer.placeholderShort'),
+    );
     await expectAccessible(page, 'Chat, empty thread');
 
     // 1. A double tap on Send: one request, one row (the composer is off while the first is on its way). The row on
@@ -658,6 +664,9 @@ test('«да» with the chip confirms the card it names; a «да» without the 
       ru('chat.chip.subject', { title: 'Экспорт доски в CSV' }),
     );
     await expect(card.getByTestId('chat-action-chip-mark')).toBeVisible();
+    // A reply taller than the window opens at its first line (#1643): the owner scrolls down to the card first.
+    await wheelToThreadEnd(page);
+    await expectArmed(card);
     await expectUncovered(card.getByRole('button', { name: ru('chat.action.yes.create') }));
     await expectAccessible(page, 'Chat, the confirmation chip');
 
