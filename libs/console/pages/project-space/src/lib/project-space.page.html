@@ -87,7 +87,14 @@
   <!-- The phone: in the shell's top bar, as the design places it. -->
   <!-- #1423 S8 (F3): New task and Commands stay beside the project's name; the rest folds into the bar's «Ещё». -->
   <ng-template tcTopBarAction>
-    <tc-new-task-button compact tcActionPinned [tcAction]="'quickTask.new' | transloco" [slug]="slug()" />
+    <tc-new-task-button
+      #newTask
+      compact
+      tcActionPinned
+      [slug]="slug()"
+      [tcAction]="'quickTask.new' | transloco"
+      [tcActionPending]="newTask.mayStillShow()"
+    />
     <!-- #1547 P1-4: unpinned and first, so the narrow top bar folds it into «Ещё» straight away. -->
     <a
       tc-icon-button

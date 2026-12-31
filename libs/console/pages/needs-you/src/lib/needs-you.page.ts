@@ -83,7 +83,13 @@ import { QuestionList } from '@console/widgets/question-list';
       @if (isPhone()) {
         <!-- Outside the bar: the top bar's own bar takes this action, never the header's. -->
         <ng-template tcTopBarAction>
-          <tc-new-task-button compact tcActionPinned [tcAction]="'quickTask.new' | transloco" />
+          <tc-new-task-button
+            #newTask
+            compact
+            tcActionPinned
+            [tcAction]="'quickTask.new' | transloco"
+            [tcActionPending]="newTask.mayStillShow()"
+          />
         </ng-template>
       }
       @if (batchDone(); as done) {

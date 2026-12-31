@@ -104,6 +104,26 @@ describe('Menu', () => {
     await expect(opened).resolves.toBe('backlog');
   });
 
+  it('turns an item off in place when a reason has come up since the menu opened (#1733)', async () => {
+    const fixture = setup();
+    let reason: string | null = null;
+    const opened = fixture.componentInstance.menu.open(fixture.componentInstance.opener().nativeElement, {
+      label: 'More',
+      groups: [{ items: [{ id: 'fix', label: 'Fix it', offNow: () => reason ?? undefined }] }],
+    });
+    await settle();
+    const fix = items()[0] as HTMLElement;
+    expect(fix.getAttribute('aria-disabled')).toBeNull();
+    reason = 'Not available right now';
+    fix.click();
+    await settle();
+    expect(fix.getAttribute('aria-disabled')).toBe('true');
+    expect(fix.textContent).toContain('Not available right now');
+    expect(document.querySelector('[aria-live="polite"]')?.textContent).toContain('Not available right now');
+    fix.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await expect(opened).resolves.toBeNull();
+  });
+
   it('moves with the arrows, Home and End, wrapping at the ends', async () => {
     const fixture = setup();
     void fixture.componentInstance.menu.open(fixture.componentInstance.opener().nativeElement, SPEC);

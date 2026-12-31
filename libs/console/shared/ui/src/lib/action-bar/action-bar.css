@@ -18,13 +18,6 @@
  */
 :host(.tc-action-bar--one-row) {
   flex-wrap: nowrap;
-  /* It asks its neighbour for no more than its `min-width`, which only a late action sets (#1693). */
-  width: 0;
-}
-
-/* A late action found no room beside the others: the bar's neighbours give way, not its actions (#1693). */
-:host(.tc-action-bar--insists) {
-  min-width: max-content;
 }
 
 /* An action keeps its own width; it never shrinks into a truncated label (#1423 D4). */

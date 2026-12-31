@@ -311,6 +311,20 @@ for (const lang of LANGUAGES) {
     releaseRunners();
     await expect(page.getByTestId('bar-runner-help')).toBeVisible();
     expect(await page.evaluate(wrappedLabelsOf, bar), 'the top bar with the runner warning').toEqual([]);
+
+    // #1733: at 320 px too the late warning cuts no title that was whole before it.
+    await page.setViewportSize({ width: 320, height: 780 });
+    const release = await holdRead(page, `accounts/${OWNER_ACCOUNT_ID}/runners`);
+    await page.goto('/needs-you');
+    await expect(page.getByTestId('new-task-open')).toBeVisible();
+    await settled(page);
+    // «Ещё» may get its dot, which would read as a second line.
+    const words = { ...bar, skip: ', .tc-action-bar__more' };
+    const cutBefore = await page.evaluate(wrappedLabelsOf, words);
+    release();
+    await expect(page.getByTestId('bar-runner-help')).toBeAttached();
+    await settled(page);
+    expect(await page.evaluate(wrappedLabelsOf, words), 'the top bar at 320 px').toEqual(cutBefore);
   });
 }
 

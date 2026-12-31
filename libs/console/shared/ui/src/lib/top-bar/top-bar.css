@@ -44,8 +44,8 @@
 }
 
 :host(.tc-top-bar--fold) .tc-top-bar__trailing {
-  /* No `min-width: 0`: room the actions insist on (`min-width` of the bar inside) comes out of the title (#1693). */
   flex: 1 1 0;
+  min-width: 0;
   justify-content: flex-end;
 }
 

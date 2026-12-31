@@ -219,8 +219,8 @@
   }
 }
 
-/* #1693: the same order when a late action takes room in the bar: the mark goes first, then the name is cut. */
-.shell__actions:has(.tc-action-bar--insists) tc-environment-mark {
+/* #1693: the same when the runner warning arrives and finds no room: the mark gives it up. */
+.shell__actions:has(.tc-action-bar--short) tc-environment-mark {
   display: none;
 }
 

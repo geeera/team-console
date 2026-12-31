@@ -172,16 +172,23 @@
     <!-- #1423 S8 (F3): the name keeps its room; what does not fit beside it moves into «Ещё». The screen's own actions
          join this bar through the outlet's injector, so they fold with the shell's. #1423 S9a: at 320 px even the
          pinned New task and Commands fold, Commands first, before the name would be cut. -->
-    <tc-action-bar #bar compact foldPinned class="shell__bar-actions">
-      @if (barRunnerHelpLabel(); as label) {
-      <!-- #1552, #1693: it comes late, so it stands first in the row, which ends at the right edge, and is marked so:
-           nothing moves from under a press. In «Ещё» the dot speaks for it. -->
+    <tc-action-bar
+      #bar
+      compact
+      foldPinned
+      class="shell__bar-actions"
+      [row]="barRow()"
+      [waits]="!haveNoticesAnswered()"
+      [startsWithMore]="isBarFull()"
+    >
+      @if (runnerHelpLabel(); as label) {
+      <!-- #1552, #1693: it comes late, so it stands first in the row, which ends at the right edge: nothing moves from
+           under a press. In «Ещё» the dot speaks for it. -->
       <button
         tc-icon-button
         class="shell__runner-help"
         type="button"
         data-testid="bar-runner-help"
-        tcActionLate
         tcActionIcon="server"
         [tcAction]="label | transloco"
         [tcActionAttention]="label | transloco"
@@ -226,6 +233,7 @@
         tc-icon-button
         routerLink="/settings"
         data-testid="bar-settings"
+        tcActionFirst
         tcActionIcon="settings"
         [tcAction]="'shell.settings' | transloco"
         [attr.aria-label]="'shell.settings' | transloco"
