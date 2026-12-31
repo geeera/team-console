@@ -1,0 +1,521 @@
+<section class="tg__frame" aria-labelledby="tg-title">
+  <header class="tg__head">
+    <div class="tg__title-row">
+      <h1 id="tg-title" class="tg__title">{{ t('title') }}</h1>
+      @if (phase() !== 'loading' && phase() !== 'error') {
+      <span class="tg__run-chip" [class.tg__run-chip--warning]="runChip().tone === 'warning'">
+        @if (runChip().tone === 'warning') {
+        <tc-icon [name]="phase() === 'paused' ? 'pause' : 'alert'" size="sm" />
+        } @else if (runChip().tone === 'accent') {
+        <tc-live-dot [paused]="!isMoving()" />
+        } {{ runChip().text }}
+      </span>
+      }
+    </div>
+
+    <div class="tg__controls">
+      <fieldset tc-segmented class="tg__switch" [legend]="t('viewLegend')">
+        <label tc-segment>
+          <input
+            type="radio"
+            name="tg-view"
+            value="graph"
+            [checked]="view() !== 'steps'"
+            (change)="view.set('graph')"
+          />
+          {{ t('viewGraph') }}
+        </label>
+        <label tc-segment>
+          <input
+            type="radio"
+            name="tg-view"
+            value="steps"
+            [checked]="view() === 'steps'"
+            (change)="view.set('steps')"
+          />
+          {{ t('viewSteps') }}
+        </label>
+      </fieldset>
+      @if (isOwner()) { @if (phase() === 'running' || phase() === 'waiting' || phase() === 'paused' || phase()
+      === 'stale') {
+      <button tc-button variant="danger" type="button" [block]="device() === 'phone'">{{ t('stop') }}</button>
+      } @else if (phase() === 'idle' || phase() === 'ended') {
+      <button tc-button variant="primary" type="button" [block]="device() === 'phone'">
+        {{ phase() === 'ended' ? t('startAgain') : t('start') }}
+      </button>
+      } }
+    </div>
+
+    @if (phase() !== 'loading' && phase() !== 'error') {
+    <p class="tg__now" role="status">{{ nowLine() }}</p>
+    } @if (scenario().isMember) {
+    <p class="tg__member"><tc-icon name="lock" size="sm" /><span>{{ t('member') }}</span></p>
+    }
+  </header>
+
+  @if (look() !== 'v1' && hasHero()) {
+  <section class="tg__hero" [class.tg__hero--still]="!isMoving()" [attr.aria-label]="runChip().text">
+    <div class="tg__hero-status">
+      <span class="tg__pulse" aria-hidden="true"></span>
+      <span class="tg__hero-step">{{ hero().step }}</span>
+      <span class="tg__hero-bar" aria-hidden="true"
+        ><span [style.inline-size.%]="hero().progress * 100"></span
+      ></span>
+      <span class="tg__hero-elapsed">{{ hero().elapsed }}</span>
+    </div>
+    <dl class="tg__hero-stats">
+      <div class="tg__stat">
+        <dt>{{ t('heroWorking') }}</dt>
+        <dd>{{ hero().working }}</dd>
+      </div>
+      <div class="tg__stat">
+        <dt>{{ t('heroQueued') }}</dt>
+        <dd>{{ hero().queued }}</dd>
+      </div>
+      <div class="tg__stat">
+        <dt>{{ t('heroWaiting') }}</dt>
+        <dd>{{ hero().waiting }}</dd>
+      </div>
+      <div class="tg__stat tg__stat--merged">
+        <dt>{{ t('heroMerged') }}</dt>
+        <dd>{{ hero().merged }}</dd>
+      </div>
+    </dl>
+  </section>
+  } @if (phase() === 'waiting' || (scenario().questions > 0 && device() === 'phone')) {
+  <section tc-callout tone="warning" class="tg__waiting" role="alert">
+    <h2 class="tg__block-title"><tc-icon name="alert" size="sm" />{{ t('waitingTitle') }}</h2>
+    <p>{{ t('questionsN', { n: scenario().questions }) }}</p>
+    <a tc-button variant="primary" href="#questions"
+      >{{ t('waitingCta') }}<tc-icon name="chevron-right" size="sm"
+    /></a>
+  </section>
+  } @if (phase() === 'paused') {
+  <div tc-callout tone="warning">
+    <p class="tg__line"><tc-icon name="pause" size="sm" />{{ t('nowPaused') }}</p>
+  </div>
+  } @if (phase() === 'stale') {
+  <div tc-banner note role="status">
+    <tc-icon tc-banner-icon name="offline" />
+    <p tc-banner-text>{{ t('stale', { time: scenario().updatedAt }) }}</p>
+  </div>
+  } @if (phase() === 'error') {
+  <div tc-callout tone="danger" class="tg__error">
+    <h2 class="tg__block-title"><tc-icon name="alert" size="sm" />{{ t('errorTitle') }}</h2>
+    <p>{{ t('errorBody') }}</p>
+    <button tc-button type="button">{{ t('retry') }}</button>
+  </div>
+  } @else if (view() === 'steps') {
+  <div tc-callout class="tg__steps-note">
+    <p class="tg__line"><tc-icon name="stack" size="sm" />{{ t('stepsNote') }}</p>
+  </div>
+  } @else {
+  <div class="tg__body">
+    <div class="tg__canvas">
+      <div
+        #graph
+        class="tg__graph"
+        role="group"
+        [attr.aria-label]="t('graphLabel')"
+        aria-describedby="tg-graph-hint"
+        [class.tg__graph--loading]="phase() === 'loading'"
+        [attr.aria-busy]="phase() === 'loading' ? 'true' : null"
+        (keydown)="onGraphKey($event)"
+      >
+        <p id="tg-graph-hint" class="tc-sr-only">{{ t('graphHint') }}</p>
+        <svg class="tg__edges" aria-hidden="true" focusable="false">
+          <defs>
+            <marker
+              id="tg-arrow-idle"
+              class="tg__arrow tg__arrow--idle"
+              viewBox="0 0 8 8"
+              refX="7"
+              refY="4"
+              markerUnits="userSpaceOnUse"
+              markerWidth="9"
+              markerHeight="9"
+              orient="auto-start-reverse"
+            >
+              <path d="M0,0 L8,4 L0,8 z" />
+            </marker>
+            <marker
+              id="tg-arrow-active"
+              class="tg__arrow tg__arrow--active"
+              viewBox="0 0 8 8"
+              refX="7"
+              refY="4"
+              markerUnits="userSpaceOnUse"
+              markerWidth="9"
+              markerHeight="9"
+              orient="auto-start-reverse"
+            >
+              <path d="M0,0 L8,4 L0,8 z" />
+            </marker>
+            <marker
+              id="tg-arrow-warning"
+              class="tg__arrow tg__arrow--warning"
+              viewBox="0 0 8 8"
+              refX="7"
+              refY="4"
+              markerUnits="userSpaceOnUse"
+              markerWidth="9"
+              markerHeight="9"
+              orient="auto-start-reverse"
+            >
+              <path d="M0,0 L8,4 L0,8 z" />
+            </marker>
+            <marker
+              id="tg-arrow-off"
+              class="tg__arrow tg__arrow--off"
+              viewBox="0 0 8 8"
+              refX="7"
+              refY="4"
+              markerUnits="userSpaceOnUse"
+              markerWidth="9"
+              markerHeight="9"
+              orient="auto-start-reverse"
+            >
+              <path d="M0,0 L8,4 L0,8 z" />
+            </marker>
+          </defs>
+          @if (phase() !== 'loading') { @for (edge of edges(); track edge.key) {
+          <path
+            class="tg__edge"
+            [class]="'tg__edge tg__edge--' + edge.look"
+            [class.tg__edge--dotted]="edge.dotted"
+            [attr.d]="edge.d"
+            [attr.marker-end]="'url(#tg-arrow-' + edge.look + ')'"
+          />
+          } @if (look() !== 'v1') { @for (edge of activeEdges(); track edge.key) {
+          <path class="tg__flow" pathLength="100" [attr.d]="edge.d" />
+          } } }
+        </svg>
+        @if (look() !== 'v1' && phase() !== 'loading' && isMoving()) { @for (edge of activeEdges(); track
+        edge.key) { @for (p of particles; track p) {
+        <span
+          class="tg__particle"
+          aria-hidden="true"
+          [style.offset-path]="pathCss(edge.d)"
+          [style.--p]="p"
+        ></span>
+        } } } @if (phase() !== 'loading') { @for (edge of edges(); track edge.key) { @if (edge.label) {
+        <span
+          class="tg__edge-label"
+          [class.tg__edge-label--active]="edge.look === 'active'"
+          [style.left.px]="edge.labelX"
+          [style.top.px]="edge.labelY"
+          aria-hidden="true"
+          >{{ edge.label }}</span
+        >
+        } } } @for (node of visibleNodes(); track node.id) {
+        <button
+          type="button"
+          class="tg__node"
+          [class]="'tg__node tg__node--' + node.id + ' tg__node--' + node.tone"
+          [class.tg__node--selected]="selection() === node.id"
+          [class.tg__node--skeleton]="phase() === 'loading'"
+          [attr.data-node]="node.id"
+          [attr.data-family]="node.family"
+          [style.--i]="node.order"
+          [attr.data-select]="node.id"
+          [attr.aria-label]="phase() === 'loading' ? node.name : node.a11y"
+          [attr.aria-expanded]="selection() === node.id"
+          [attr.tabindex]="rovingNode() === node.id ? 0 : -1"
+          [disabled]="phase() === 'loading'"
+          (focus)="focusedNode.set(node.id)"
+          (click)="select(node.id)"
+        >
+          <span class="tg__node-head">
+            @if (look() !== 'v1' && phase() !== 'loading') {
+            <span class="tg__glyph" aria-hidden="true">
+              <svg class="tg__ring" viewBox="0 0 48 48">
+                <circle class="tg__ring-track" cx="24" cy="24" r="21" />
+                @if (node.load !== null) {
+                <circle
+                  class="tg__ring-value"
+                  cx="24"
+                  cy="24"
+                  r="21"
+                  [attr.stroke-dasharray]="ringLength"
+                  [attr.stroke-dashoffset]="ringOffset(node.load)"
+                />
+                }
+              </svg>
+              <svg class="tg__glyph-icon" viewBox="0 0 24 24">
+                @for (shape of glyphs[node.id]; track $index) { @if (shape.kind === 'path') {
+                <path [attr.d]="shape.d" />
+                } @else {
+                <circle [attr.cx]="shape.cx" [attr.cy]="shape.cy" [attr.r]="shape.r" />
+                } }
+              </svg>
+            </span>
+            }
+            <span class="tg__node-title">
+              <span class="tg__node-name">{{ node.name }}</span>
+              @if (phase() !== 'loading' && node.configLines.length === 1) {
+              <span class="tg__model" [class.tg__model--off]="node.configLines[0].isOff">
+                {{ node.configLines[0].isOff ? t('off') : node.configLines[0].model }}
+              </span>
+              }
+            </span>
+          </span>
+          @if (node.id === 'merge' && look() !== 'v1') {
+          <span class="tg__burst" aria-hidden="true">
+            <span class="tg__burst-ring"></span>
+            <span class="tg__burst-seal"><tc-icon name="check" size="sm" />{{ t('mergedMoment') }}</span>
+          </span>
+          } @if (phase() !== 'loading') {
+          <span class="tg__node-state">
+            @if (node.isLive) { <tc-live-dot /> } @else if (toneIcons[node.tone]; as icon) {
+            <tc-icon [name]="icon" size="sm" /> }
+            <span>{{ node.stateText }}</span>
+          </span>
+          @if (node.configLines.length > 1) {
+          <span class="tg__tiers">
+            @for (line of node.configLines; track line.role) {
+            <span class="tg__tier" [class.tg__tier--off]="line.isOff">
+              <span class="tg__tier-name">{{ line.label }}</span>
+              <span class="tg__model" [class.tg__model--off]="line.isOff"
+                >{{ line.isOff ? t('off') : line.model }}</span
+              >
+            </span>
+            }
+          </span>
+          } @for (extra of node.extras; track $index) {
+          <span class="tg__node-extra">{{ extra }}</span>
+          } @if (node.chips.length > 0) {
+          <span class="tg__chips">
+            @for (chip of node.chips; track $index) {
+            <tc-chip [tone]="chip.tone">
+              @if (chip.icon; as icon) { <tc-icon [name]="icon" size="sm" /> }{{ chip.text }}
+            </tc-chip>
+            }
+          </span>
+          } }
+        </button>
+        }
+      </div>
+
+      @if (phase() !== 'loading') {
+      <div class="tg__helpers">
+        <span class="tg__helpers-title">{{ t('helpers') }}</span>
+        <ul class="tg__helper-list">
+          @for (helper of helpers(); track helper.role) {
+          <li>
+            <button
+              type="button"
+              class="tg__helper"
+              [class.tg__helper--off]="helper.isOff"
+              [class.tg__helper--live]="helper.live > 0"
+              [class.tg__helper--selected]="selection() === 'helper:' + helper.role"
+              [attr.data-select]="'helper:' + helper.role"
+              (click)="select('helper:' + helper.role)"
+            >
+              @if (helper.live > 0 && isMoving()) { <tc-live-dot /> }
+              <span>{{ helper.name }}</span>
+              <span class="tg__model" [class.tg__model--off]="helper.isOff">
+                {{ helper.isOff ? t('off') : helper.model }}
+              </span>
+            </button>
+          </li>
+          }
+        </ul>
+      </div>
+
+      <footer class="tg__foot">
+        <span class="tg__runners" [class.tg__runners--warning]="scenario().runner !== 'ready'">
+          <tc-icon [name]="scenario().runner === 'ready' ? 'check' : 'offline'" size="sm" />
+          {{ t('runners') }}: {{ runnerText() }}
+        </span>
+        <span class="tg__foot-end">
+          <span class="tg__updated">{{ t('updated', { time: scenario().updatedAt }) }}</span>
+        </span>
+      </footer>
+      } @else {
+      <p class="tc-sr-only" role="status">{{ t('loading') }}</p>
+      }
+    </div>
+
+    @if (device() === 'mac' && selection() !== null) {
+    <aside class="tg__panel" role="dialog" aria-labelledby="tg-details-title">
+      <ng-container [ngTemplateOutlet]="details" />
+    </aside>
+    }
+  </div>
+  }
+</section>
+
+@if (device() === 'phone' && selection() !== null && view() !== 'steps') {
+<div class="tg__scrim" aria-hidden="true" (click)="closeDetails()"></div>
+<div class="tg__sheet" role="dialog" aria-modal="true" aria-labelledby="tg-details-title">
+  <span class="tg__grab" aria-hidden="true"></span>
+  <ng-container [ngTemplateOutlet]="details" />
+</div>
+}
+
+<ng-template #details>
+  <div class="tg__details">
+    <div class="tg__details-head">
+      <h2 id="tg-details-title" class="tg__details-title">{{ selectedTitle() }}</h2>
+      <button tc-icon-button type="button" [attr.aria-label]="t('close')" (click)="closeDetails()">
+        <tc-icon name="x" />
+      </button>
+    </div>
+    @if (selectedNode(); as node) {
+    <p class="tg__node-state tg__details-state">
+      @if (node.isLive) { <tc-live-dot /> } @else if (toneIcons[node.tone]; as icon) {
+      <tc-icon [name]="icon" size="sm" /> } {{ node.stateText }}
+    </p>
+    } @if (selectedNode()?.id === 'you') {
+    <p class="tg__details-text">{{ t('questionsN', { n: scenario().questions }) }}</p>
+    <a tc-button variant="primary" href="#questions" [block]="true"
+      >{{ t('openQuestions') }}<tc-icon name="chevron-right" size="sm"
+    /></a>
+    } @else {
+    <h3 class="tg__section-title">{{ t('now') }}</h3>
+    @if (selectedJobs().length === 0 && selectedNode()?.id !== 'merge' && selectedNode()?.id !== 'queue') {
+    <p class="tg__details-text tg__muted">{{ t('nothingNow') }}</p>
+    } @else if (selectedJobs().length > 0) {
+    <ul class="tg__jobs">
+      @for (job of selectedJobs(); track $index) {
+      <li class="tg__job" [attr.data-look]="job.look">
+        <tc-icon [name]="jobIcons[job.look]" size="sm" />
+        <span class="tg__job-label">{{ jobLabel(job) }}</span>
+        <span class="tg__job-meta">{{ jobMeta(job) }}</span>
+      </li>
+      }
+    </ul>
+    } @if (selectedNode(); as node) { @if (node.id === 'merge' || node.id === 'queue') {
+    <ul class="tg__jobs">
+      <li class="tg__job"><span class="tg__job-label">{{ node.stateText }}</span></li>
+      @for (extra of node.extras; track $index) {
+      <li class="tg__job"><span class="tg__job-meta">{{ extra }}</span></li>
+      }
+    </ul>
+    } }
+
+    <h3 class="tg__section-title">{{ t('settings') }}</h3>
+    @for (role of selectedRoles(); track role) {
+    <div class="tg__role">
+      @if (selectedRoles().length > 1) {
+      <h4 class="tg__role-title">{{ roleName(role) }}</h4>
+      } @if (variant() === 'b' && isOwner()) {
+      <div class="tg__quick-row">
+        <span class="tg__quick-label" [id]="'tg-sw-' + role">{{ t('enabled') }}</span>
+        @if (role !== 'security') {
+        <button
+          tc-switch
+          type="button"
+          [locked]="isLocked(role)"
+          [attr.aria-label]="t('enabled') + ': ' + roleName(role)"
+          [attr.aria-describedby]="isLocked(role) ? 'tg-lock-' + role : null"
+          [ngModel]="roleOf(role).enabled"
+          (ngModelChange)="setEnabled(role, $event)"
+        ></button>
+        }
+      </div>
+      @if (isLocked(role)) {
+      <p class="tg__note" [id]="'tg-lock-' + role"><tc-icon name="lock" size="sm" />{{ t('lockedNote') }}</p>
+      } @else if (role === 'security') {
+      <p class="tg__note"><tc-icon name="lock" size="sm" />{{ t('securityNote') }}</p>
+      }
+      <fieldset
+        tc-segmented
+        class="tg__models"
+        [legend]="t('model')"
+        [class.tg__models--off]="!roleOf(role).enabled"
+      >
+        @for (model of models; track model) {
+        <label tc-segment>
+          <input
+            type="radio"
+            [name]="'tg-model-' + role"
+            [value]="model"
+            [checked]="roleOf(role).model === model"
+            [disabled]="!roleOf(role).enabled"
+            (change)="setModel(role, model)"
+          />
+          {{ modelNames[model] }}
+        </label>
+        }
+      </fieldset>
+      <dl class="tg__ledger">
+        <dt>{{ t('effort') }}</dt>
+        <dd>{{ effortName(roleOf(role)) }}</dd>
+        <dt>{{ t('limits') }}</dt>
+        <dd>
+          {{ t('limitsValue', { m: roleOf(role).maxMinutes, t: roleOf(role).maxTurns, p:
+          roleOf(role).maxParallel }) }}
+        </dd>
+      </dl>
+      } @else {
+      <dl class="tg__ledger">
+        <dt>{{ t('enabled') }}</dt>
+        <dd [class.tg__muted]="!roleOf(role).enabled">
+          @if (isLocked(role) || role === 'security') { <tc-icon name="lock" size="sm" /> } {{
+          roleOf(role).enabled ? t('yes') : t('off') }}
+        </dd>
+        <dt>{{ t('model') }}</dt>
+        <dd>{{ modelNames[roleOf(role).model] }} · {{ effortName(roleOf(role)) }}</dd>
+        <dt>{{ t('limits') }}</dt>
+        <dd>
+          {{ t('limitsValue', { m: roleOf(role).maxMinutes, t: roleOf(role).maxTurns, p:
+          roleOf(role).maxParallel }) }}
+        </dd>
+      </dl>
+      @if (!roleOf(role).enabled) {
+      <p class="tg__note"><tc-icon name="minus" size="sm" />{{ t('offNote') }}</p>
+      } @else if (role === 'security') {
+      <p class="tg__note"><tc-icon name="lock" size="sm" />{{ t('securityNote') }}</p>
+      } }
+    </div>
+    } @if (selectedNode(); as node) { @switch (node.id) { @case ('qa') {
+    <dl class="tg__ledger">
+      <dt>{{ t('rule') }}</dt>
+      <dd>{{ scenario().gates.qa === 'code' ? t('codeOnly') : t('always') }}</dd>
+    </dl>
+    } @case ('reviewer') {
+    <dl class="tg__ledger">
+      <dt>{{ t('rule') }}</dt>
+      <dd>{{ scenario().gates.reviewer === 'code' ? t('codeOnly') : t('always') }}</dd>
+      <dt>{{ t('reviewerContext') }}</dt>
+      <dd>{{ scenario().gates.reviewerContext === 'diff' ? t('contextDiff') : t('contextRepo') }}</dd>
+    </dl>
+    } @case ('orch') {
+    <dl class="tg__ledger">
+      <dt>{{ t('stepCap') }}</dt>
+      <dd>{{ t('stepCapValue') }}</dd>
+    </dl>
+    } @case ('queue') {
+    <dl class="tg__ledger">
+      <dt>{{ t('devTasks') }}</dt>
+      <dd>{{ scenario().queue.devTasks }}</dd>
+      <dt>{{ t('parallelDevs') }}</dt>
+      <dd>{{ scenario().queue.parallelDevs }}</dd>
+    </dl>
+    } @case ('merge') {
+    <dl class="tg__ledger">
+      <dt>{{ t('gateSource') }}</dt>
+      <dd>{{ scenario().gates.source === 'console' ? t('gateConsole') : t('gateGithub') }}</dd>
+      <dt>{{ t('reworkRounds') }}</dt>
+      <dd>{{ scenario().gates.reworkRounds }}</dd>
+      <dt>{{ t('codePaths') }}</dt>
+      <dd class="tg__paths">{{ scenario().gates.codePaths.join(', ') }}</dd>
+    </dl>
+    } } } @if (variant() === 'b' && isOwner() && selectedRoles().length > 0) {
+    <p class="tg__note">{{ t('quickNote') }}</p>
+    @if (savedRevision(); as revision) {
+    <div class="tg__saved" role="status">
+      <tc-icon name="check" size="sm" />
+      <span>{{ t('saved', { n: revision }) }}</span>
+      <button tc-button variant="quiet" size="sm" type="button" (click)="undo()">{{ t('undo') }}</button>
+    </div>
+    } } @if (isOwner()) {
+    <a tc-button href="#settings-team" [block]="true" class="tg__configure">
+      {{ selectedNode()?.id === 'qa' || selectedNode()?.id === 'reviewer' || selectedNode()?.id === 'merge' ?
+      t('configureGates') : selectedNode()?.id === 'queue' ? t('configureSprint') : t('configure') }}
+      <tc-icon name="chevron-right" size="sm" />
+    </a>
+    } }
+  </div>
+</ng-template>

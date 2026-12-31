@@ -1,0 +1,74 @@
+[
+  {
+    "file": "1-studio-mac-light.png",
+    "title": "1 Студия · Mac, светлая"
+  },
+  {
+    "file": "1-studio-mac-dark.png",
+    "title": "1 Студия · Mac, тёмная"
+  },
+  {
+    "file": "1-studio-phone-light.png",
+    "title": "1 Студия · iPhone, светлая"
+  },
+  {
+    "file": "1-studio-phone-dark.png",
+    "title": "1 Студия · iPhone, тёмная"
+  },
+  {
+    "file": "1-studio-details-light.png",
+    "title": "1 Студия · Mac, подробности (вариант Б)"
+  },
+  {
+    "file": "1-studio-merge-moment.png",
+    "title": "1 Студия · момент слияния"
+  },
+  {
+    "file": "2-night-mac-light.png",
+    "title": "2 Пульт · Mac, светлая"
+  },
+  {
+    "file": "2-night-mac-dark.png",
+    "title": "2 Пульт · Mac, тёмная"
+  },
+  {
+    "file": "2-night-phone-light.png",
+    "title": "2 Пульт · iPhone, светлая"
+  },
+  {
+    "file": "2-night-phone-dark.png",
+    "title": "2 Пульт · iPhone, тёмная"
+  },
+  {
+    "file": "2-night-details-light.png",
+    "title": "2 Пульт · Mac, подробности (вариант Б)"
+  },
+  {
+    "file": "2-night-merge-moment.png",
+    "title": "2 Пульт · момент слияния"
+  },
+  {
+    "file": "3-paper-mac-light.png",
+    "title": "3 Печать · Mac, светлая"
+  },
+  {
+    "file": "3-paper-mac-dark.png",
+    "title": "3 Печать · Mac, тёмная"
+  },
+  {
+    "file": "3-paper-phone-light.png",
+    "title": "3 Печать · iPhone, светлая"
+  },
+  {
+    "file": "3-paper-phone-dark.png",
+    "title": "3 Печать · iPhone, тёмная"
+  },
+  {
+    "file": "3-paper-details-light.png",
+    "title": "3 Печать · Mac, подробности (вариант Б)"
+  },
+  {
+    "file": "3-paper-merge-moment.png",
+    "title": "3 Печать · момент слияния"
+  }
+]
