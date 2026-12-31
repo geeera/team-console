@@ -10,11 +10,12 @@ const apiWith = (answer: FakeAnswer) => {
 describe('GitHub calls of a push token (#1371)', () => {
   it('reads the repository by id, with the token in the header only and no redirect followed', async () => {
     const { api, requests } = apiWith(() =>
-      json(200, { id: 7, full_name: 'acme/product', default_branch: 'dev' }),
+      json(200, { id: 7, full_name: 'acme/product', default_branch: 'dev', owner: { id: 70 } }),
     );
     await expect(api.repository(7, token)).resolves.toEqual({
       fullName: 'acme/product',
       defaultBranch: 'dev',
+      ownerId: 70,
     });
     expect(requests[0]).toMatchObject({
       url: 'https://api.example/repositories/7',
@@ -24,8 +25,12 @@ describe('GitHub calls of a push token (#1371)', () => {
   });
 
   it.each([
-    ['another id', json(200, { id: 8, full_name: 'acme/product', default_branch: 'dev' })],
-    ['a name that is no repository', json(200, { id: 7, full_name: '../x', default_branch: 'dev' })],
+    ['another id', json(200, { id: 8, full_name: 'acme/product', default_branch: 'dev', owner: { id: 70 } })],
+    ['no owner', json(200, { id: 7, full_name: 'acme/product', default_branch: 'dev' })],
+    [
+      'a name that is no repository',
+      json(200, { id: 7, full_name: '../x', default_branch: 'dev', owner: { id: 70 } }),
+    ],
     ['a redirect', new Response(null, { status: 301, headers: { Location: 'https://elsewhere.example' } })],
     ['no JSON', new Response('<html>', { status: 200 })],
   ])('answers null for %s', async (_label, response) => {

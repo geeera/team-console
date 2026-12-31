@@ -1,7 +1,7 @@
 import { TranslocoPipe } from '@console/shared/i18n';
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
-import { darkTheme, phoneViewport, pultDay, pultNight, reducedMotion } from '../../../.storybook/stories';
+import { darkTheme, phoneViewport, reducedMotion } from '../../../.storybook/stories';
 import { Icon } from '../icon/icon';
 import { Button, IconButton } from './button';
 
@@ -128,10 +128,3 @@ const dangerOutlineStates = `
 export const DangerOutline: Story = { render: () => ({ template: dangerOutlineStates }) };
 
 export const DangerOutlineDark: Story = { ...darkTheme, render: () => ({ template: dangerOutlineStates }) };
-
-export const DangerOutlinePultDay: Story = { ...pultDay, render: () => ({ template: dangerOutlineStates }) };
-
-export const DangerOutlinePultNight: Story = {
-  ...pultNight,
-  render: () => ({ template: dangerOutlineStates }),
-};

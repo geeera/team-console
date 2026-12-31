@@ -92,6 +92,11 @@ export interface IsolationBackend {
   settle?(sandbox: Sandbox): Promise<readonly Record<string, unknown>[]>;
   /** Runs the clone's git as the job's user (`user`), so the job owns its clone; absent → the runner's git. */
   readonly jobGit?: GitRunner;
+  /**
+   * No other slot's jobs run as this backend's job user, who sees neither the runner's processes nor its files. Set on
+   * purpose: only then may the runner's git hold a token for a job (#1695, ADR 0014).
+   */
+  readonly hasOwnJobUser?: boolean;
   /** Mode of the runner's directories a job must read (`jobs/`, the plugin's in it): 0750 on `user`, else 0700. */
   readonly sharedDirMode?: 0o700 | 0o750;
 }

@@ -101,13 +101,14 @@
     <!-- #1552: the runner help's quiet entry, while a runner problem holds the account's work back. -->
     <tc-list-row button data-testid="sidebar-runner-help" (click)="openRunnerHelp($event)">
       <tc-icon tc-row-leading name="server" />
-      <span tc-row-title
+      <!-- #1649: told apart from the rows around it by its weight and the warning chip's glyph, not by a «!» alone. -->
+      <span tc-row-title class="shell__runner-title"
         ><span aria-hidden="true">{{ label | transloco }}</span
         ><span class="tc-sr-only"
           >{{ 'runners.help.entry.aria' | transloco: { label: label | transloco } }}</span
         ></span
       >
-      <tc-chip tc-row-trailing tone="warning" aria-hidden="true">!</tc-chip>
+      <tc-chip tc-row-trailing tone="warning" icon="alert" aria-hidden="true" />
     </tc-list-row>
     }
     <tc-list-row button data-testid="sidebar-add-project" (click)="go(addProjectUrl)">

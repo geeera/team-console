@@ -3,7 +3,7 @@ import { EarlierPush, PUSH_HOLD_KEY, PushHold } from '@console/entities/push';
 import { DeviceReader, personKeyOf, READER_KEY } from '@console/shared/platform';
 import { READER_CHANGE_PLATFORM, ReaderChanges } from './reader-change';
 import { ReaderUpkeep } from './reader-upkeep';
-import { READER_RELOAD_WINDOW_MS, ReaderHandover } from './reader-handover';
+import { READER_RELOAD_WINDOW_MS, ReaderHandover, UNOWNED_KEYS } from './reader-handover';
 
 const ANN = 'a'.repeat(32);
 const BEN = 'b'.repeat(32);
@@ -153,6 +153,55 @@ describe('ReaderChanges, with ReaderUpkeep', () => {
     localStorage.setItem('tc.lang.v1', 'en');
     await start(BEN);
     expect(Object.keys(localStorage).sort()).toEqual(['tc.lang.v1', READER_KEY]);
+  });
+
+  // Moved here from the retired look's store (#1720 kept it there; #1649 removed the look): what names no person goes.
+  describe('state from a console that did not say whose it was', () => {
+    const oldState = JSON.stringify({
+      version: 1,
+      activeSlug: 'a',
+      pinned: ['a'],
+      collapsed: false,
+      projects: {},
+    });
+
+    it('goes on start, the retired look with it, and the device’s own choices and the person’s state stay', async () => {
+      UNOWNED_KEYS.forEach((key) => localStorage.setItem(key, '[]'));
+      localStorage.setItem('tc.state.v1', oldState);
+      localStorage.setItem('tc.lang.v1', 'en');
+      await start(ANN);
+      expect(Object.keys(localStorage).sort()).toEqual([DRAFT, 'tc.lang.v1', READER_KEY].sort());
+    });
+
+    it.each([
+      ['«classic»', 'classic'],
+      ['«pult»', 'pult'],
+      ['a broken value', '{not a look'],
+    ])('drops an old look stored as %s and changes nothing else', async (_name, value) => {
+      localStorage.setItem('tc.skin.v1', value);
+      await start(ANN);
+      expect(localStorage.getItem('tc.skin.v1')).toBeNull();
+      expect(localStorage.getItem(DRAFT)).toBe("Ann's");
+      expect(platform.reload).not.toHaveBeenCalled();
+    });
+
+    it('goes again when a tab on an older console writes it', async () => {
+      await start(ANN);
+      localStorage.setItem('tc.state.v1', oldState);
+      window.dispatchEvent(new StorageEvent('storage', { key: 'tc.state.v1', newValue: oldState }));
+      expect(localStorage.getItem('tc.state.v1')).toBeNull();
+      expect(localStorage.getItem(DRAFT)).toBe("Ann's");
+    });
+
+    it('a change of person with an old look stored goes as without it', async () => {
+      localStorage.setItem('tc.skin.v1', 'classic');
+      await start(BEN);
+      expect(push.end).toHaveBeenCalledTimes(1);
+      expect(localStorage.getItem(DRAFT)).toBeNull();
+      expect(localStorage.getItem(READER_KEY)).toBe(BEN);
+      expect(localStorage.getItem('tc.skin.v1')).toBeNull();
+      expect(platform.reload).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('shows nothing of the earlier person when the change itself cannot load, and the next load finishes it', async () => {

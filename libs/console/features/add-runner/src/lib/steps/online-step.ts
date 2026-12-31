@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { TranslocoPipe } from '@console/shared/i18n';
-import { Button, Callout, CopyCode, Receipt, Spinner } from '@console/shared/ui';
+import { Button, Callout, CopyCode, Icon, Receipt, Spinner } from '@console/shared/ui';
 import type { RunnerDto, RunnerProjectScope } from '@shared/contracts';
 import {
   LINUX_LOG_COMMAND,
@@ -20,7 +20,7 @@ import {
  */
 @Component({
   selector: 'tc-add-runner-online-step',
-  imports: [RunnerCheckPanel, Button, Callout, CopyCode, Receipt, Spinner, TranslocoPipe],
+  imports: [RunnerCheckPanel, Button, Callout, CopyCode, Icon, Receipt, Spinner, TranslocoPipe],
   template: `
     @if (runner()?.online) {
       <tc-receipt tone="positive" flush>
@@ -62,7 +62,9 @@ import {
           </p>
           <p>
             <a [href]="updateUrl" target="_blank" rel="noopener noreferrer"
-              >{{ 'runners.wizard.online.update' | transloco }} ↗<span class="tc-sr-only">
+              >{{ 'runners.wizard.online.update' | transloco }} <tc-icon name="external" size="sm" /><span
+                class="tc-sr-only"
+              >
                 {{ 'runners.wizard.newTab' | transloco }}</span
               ></a
             >

@@ -1,5 +1,5 @@
 /**
- * Regenerates the self-hosted Paper Desk faces (#375, #782, #826) from the pinned `@fontsource` packages: the
+ * Regenerates the self-hosted faces (#375, #782, #826, #1649) from the pinned `@fontsource` packages: the
  * `@font-face` block in the kit's base.css, the woff2 files the console serves and their OFL.txt. See README.md.
  *
  *   node tools/fonts/generate.mjs           writes
@@ -11,11 +11,10 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { format, resolveConfig } from 'prettier';
 
-// Order is the order of the CSS rules. Only the weights the tokens use.
+// Order is the order of the CSS rules. Only the weights the tokens use: `--fw-bold` is 600 too (ADR 0017), so no 700.
 const FAMILIES = [
-  { pkg: 'source-serif-4', weights: [600] },
-  { pkg: 'source-sans-3', weights: [400, 600, 700] },
-  { pkg: 'source-code-pro', weights: [400] },
+  { pkg: 'ibm-plex-sans', name: 'IBM Plex Sans', weights: [400, 600] },
+  { pkg: 'source-code-pro', name: 'Source Code Pro', weights: [400] },
 ];
 const SUBSETS = ['cyrillic', 'latin', 'latin-ext'];
 
@@ -73,22 +72,24 @@ async function baseCss(rules) {
   return current.slice(0, from + START.length) + block + current.slice(to);
 }
 
-/** The header names the version, so a bump rewrites it; the licence text is the packages' own. */
+/** The header names each package's version, so a bump rewrites it; each licence text is its package's own. */
 function licence() {
-  const unique = (what, read_) => {
-    const found = new Set(FAMILIES.map(({ pkg }) => read_(pkg)));
-    if (found.size !== 1) throw new Error(`the @fontsource packages disagree on their ${what}`);
-    return [...found][0];
-  };
-  const version = unique('version', (pkg) => JSON.parse(read(`${packageDir(pkg)}/package.json`)).version);
-  const text = unique('LICENSE', (pkg) => read(`${packageDir(pkg)}/LICENSE`));
+  const packages = FAMILIES.map(({ pkg, name }) => {
+    const manifest = JSON.parse(read(`${packageDir(pkg)}/package.json`));
+    if (manifest.license !== 'OFL-1.1')
+      throw new Error(`@fontsource/${pkg} is ${manifest.license}, not OFL-1.1`);
+    return {
+      name,
+      source: `@fontsource/${pkg} ${manifest.version}`,
+      text: read(`${packageDir(pkg)}/LICENSE`).trimEnd(),
+    };
+  });
   return [
-    "Source Serif 4, Source Sans 3 and Source Code Pro (Adobe's Source families): woff2 Cyrillic and Latin subsets of the",
-    `weights the tokens use, taken unmodified from @fontsource ${version}. Licensed under the SIL Open Font License 1.1 (the`,
-    'licence text shipped with those packages follows). See docs/design/features/README.md.',
+    `${packages.map(({ name }) => name).join(' and ')}: woff2 Cyrillic, Latin and Latin Extended subsets of the weights`,
+    `the tokens use, taken unmodified from ${packages.map(({ source }) => source).join(' and ')}. Each is licensed under`,
+    'the SIL Open Font License 1.1; the licence text shipped with each package follows. See tools/fonts/README.md.',
+    ...packages.flatMap(({ name, source, text }) => ['', '', `--- ${name} (${source}) ---`, '', text]),
     '',
-    '',
-    text,
   ].join('\n');
 }
 

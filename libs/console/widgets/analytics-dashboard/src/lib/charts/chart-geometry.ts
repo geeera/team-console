@@ -309,15 +309,21 @@ export function tickDigitsOf(ticks: readonly number[]): number {
 
 /**
  * Where two end labels go when their points are closer than `gap`: pushed apart around their middle, so «p90 14» and
- * «медиана 3» never overlap. Labels already apart stay at their points.
+ * «медиана 3» never overlap. Labels already apart stay at their points. With `within` (the plot's top and bottom), a
+ * pair pushed past an edge moves back inside it as one, still `gap` apart (#1649: both at 0 fell onto the axis dates).
  */
-export function spreadPair(a: number, b: number, gap: number): readonly [number, number] {
-  const distance = Math.abs(a - b);
-  if (distance >= gap) {
+export function spreadPair(
+  a: number,
+  b: number,
+  gap: number,
+  within?: readonly [number, number],
+): readonly [number, number] {
+  if (Math.abs(a - b) >= gap) {
     return [a, b];
   }
-  const middle = (a + b) / 2;
   const half = gap / 2;
+  const middle =
+    within === undefined ? (a + b) / 2 : Math.min(Math.max((a + b) / 2, within[0] + half), within[1] - half);
   return a <= b ? [middle - half, middle + half] : [middle + half, middle - half];
 }
 

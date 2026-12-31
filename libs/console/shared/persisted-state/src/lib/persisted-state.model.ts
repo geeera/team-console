@@ -205,20 +205,24 @@ export function storedStateOf(raw: string | null): PersistedStateV1 | null {
 }
 
 /**
- * Project keys a device may still hold from an older console and nothing reads any more: `artifactFilter` went with
- * the Artifacts list (#1234). They are dropped on read, whatever their shape, so the next write leaves them behind and
- * an old value never resets the rest of the state.
+ * Keys a device may still hold from an older console and nothing reads any more: the per-device `skin` of #1179 went
+ * with the second look (#1649, ADR 0017), the project's `artifactFilter` with the Artifacts list (#1234). They are
+ * dropped on read, whatever their shape, so the next write leaves them behind and an old value never resets the rest
+ * of the state.
  */
+const RETIRED_KEYS: readonly string[] = ['skin'];
 const RETIRED_PROJECT_KEYS: readonly string[] = ['artifactFilter'];
+
+function without<T extends object>(value: T, keys: readonly string[]): T {
+  return Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key))) as T;
+}
 
 function withoutRetiredKeys(state: PersistedStateV1): PersistedStateV1 {
   const projects = Object.fromEntries(
-    Object.entries(state.projects).map(([slug, project]) => {
-      const kept = Object.fromEntries(
-        Object.entries(project).filter(([key]) => !RETIRED_PROJECT_KEYS.includes(key)),
-      ) as unknown as ProjectUiState;
-      return [slug, kept];
-    }),
+    Object.entries(state.projects).map(([slug, project]) => [
+      slug,
+      without(project as ProjectUiState, RETIRED_PROJECT_KEYS),
+    ]),
   );
-  return { ...state, projects };
+  return { ...without(state, RETIRED_KEYS), projects };
 }

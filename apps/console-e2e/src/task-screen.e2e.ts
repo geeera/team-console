@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
-import { expectAccessibleInPult, pseudoBackgroundOf, startOnPaperDesk, tokenColorOf } from './support/skin';
+import { expectAccessibleInBothThemes, pseudoBackgroundOf, tokenColorOf } from './support/look';
 import { ru } from './support/i18n';
 import { apiClient, seed } from './support/stack';
 import { createItem, createSprint, patchItem, switchToConsoleTracker } from './support/tracker-seed';
@@ -53,7 +53,6 @@ async function openTask(page: Page): Promise<void> {
 }
 
 test('opens the task with its fields, details and history, focused on the title', async ({ page }) => {
-  await startOnPaperDesk(page);
   await openTask(page);
   await expect(page.getByText(`TC-${String(number)}`).first()).toBeVisible();
   await expect(
@@ -71,14 +70,12 @@ test('opens the task with its fields, details and history, focused on the title'
   // #1259: no role has touched a new task, so «Исполнитель» names nobody and «Автор» carries no glyph.
   await expect(page.getByTestId('task-assignee')).toHaveText(ru('item.noAssignee'));
   await expect(page.getByTestId('task-from-glyph')).toHaveCount(0);
-  await expectAccessibleInPult(page, 'task loaded', () => page.getByTestId('task-assignee'));
+  await expectAccessibleInBothThemes(page, 'task loaded', () => page.getByTestId('task-assignee'));
 });
 
-// #1259: «Исполнитель» is the role a runner holds on the task now, with its glyph under «Пульт»; History's dots take
+// #1259: «Исполнитель» is the role a runner holds on the task now, with its glyph; History's dots take
 // their author's family hue. The running job is added to the real jobs answer, since a local stack runs no runner.
-test('names the role working the task with its glyph, and hues the History dots under «Пульт»', async ({
-  page,
-}) => {
+test('names the role working the task with its glyph, and hues the History dots', async ({ page }) => {
   await page.route(`**/api/v1/projects/${SLUG}/jobs?*`, async (route) => {
     await rewriteJson<{ jobs: unknown[] }>(route, (body) => {
       const now = new Date().toISOString();
@@ -106,9 +103,7 @@ test('names the role working the task with its glyph, and hues the History dots 
       return { ...body, jobs: [running, ...body.jobs] };
     });
   });
-  // «Пульт» is the default skin (#1253): no switch and reload, which raced the console's own state write.
   await openTask(page);
-  await expect(page.locator('html')).toHaveAttribute('data-skin', 'pult');
   await expect(page.getByTestId('task-assignee')).toHaveText(ru('teamConfig.role.name.reviewer'));
   await expect(page.getByTestId('task-assignee-when')).toHaveText(ru('item.assigneeNow'));
   await expect(page.getByTestId('task-assignee-glyph')).toBeVisible();

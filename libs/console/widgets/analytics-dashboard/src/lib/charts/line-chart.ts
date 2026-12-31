@@ -28,8 +28,11 @@ const BOX = {
   phone: { width: 300, labels: 4 },
 } as const;
 const HEIGHT = 150;
-/** End labels closer than this are pushed apart. */
-const LABEL_GAP = 14;
+/** End labels closer than this are pushed apart: a line box of their text (fs-xs) and some air (#1649). */
+const LABEL_GAP = 20;
+/** A label's y is its point; its text reaches about this far above it and below it (the baseline is y + 4). */
+const LABEL_RISE = 6;
+const LABEL_DROP = 7;
 const PAD = { top: 14, bottom: 24, left: 40, right: 48 } as const;
 /** Room after the plot for a worded end label («медиана 3,5») when a second line comes with one. */
 const WORDED_RIGHT = 92;
@@ -173,7 +176,10 @@ export class LineChart extends PickableMarks {
   protected readonly labelYs = computed((): readonly [number, number] => {
     const first = this.path().end?.y ?? 0;
     const second = this.overlayPath()?.path.end?.y ?? null;
-    return second === null ? [first, 0] : spreadPair(first, second, LABEL_GAP);
+    // Inside the plot: under the lowest grid line are the axis dates.
+    return second === null
+      ? [first, 0]
+      : spreadPair(first, second, LABEL_GAP, [PAD.top + LABEL_RISE, HEIGHT - PAD.bottom - LABEL_DROP]);
   });
   protected readonly band = computed(
     () => (this.box().width - PAD.left - this.pad().right) / Math.max(this.points().length, 1),

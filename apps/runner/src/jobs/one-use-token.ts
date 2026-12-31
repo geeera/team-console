@@ -31,8 +31,9 @@ export interface OneUseTokenDeps<Grant extends TokenGrant, Use extends object> {
   readonly onError: (error: unknown) => void;
 }
 
-interface LiveToken {
+interface LiveToken<Use> {
   readonly grant: TokenGrant;
+  use: Use;
   revoked: Promise<boolean> | null;
 }
 
@@ -42,7 +43,7 @@ interface Report<Use> {
 }
 
 export class OneUseToken<Grant extends TokenGrant, Use extends object> {
-  private live: LiveToken | null = null;
+  private live: LiveToken<Use> | null = null;
   private unreported: Report<Use> | null = null;
 
   constructor(private readonly deps: OneUseTokenDeps<Grant, Use>) {}
@@ -70,17 +71,44 @@ export class OneUseToken<Grant extends TokenGrant, Use extends object> {
    * returns: `unused`, or what `work` noted last.
    */
   async use(grant: Grant, unused: Use, work: (note: (use: Use) => void) => Promise<void>): Promise<void> {
-    this.live = { grant, revoked: null };
-    let use = unused;
+    await this.hold(grant, unused);
     try {
-      await work((noted) => {
-        use = noted;
-      });
+      await work((noted) => this.note(noted));
     } finally {
-      const revoked = await this.revokeLive();
-      this.live = null;
-      await this.report({ tokenId: grant.tokenId, input: { ...use, revoked } });
+      await this.release();
     }
+  }
+
+  /**
+   * `use` in parts, for a use that ends inside another call: the caller calls `release` whatever happens. A job that
+   * ended while the token was on its way gets it revoked and reported here, and the error of `assertRunning`.
+   */
+  async hold(grant: Grant, unused: Use): Promise<void> {
+    this.live = { grant, use: unused, revoked: null };
+    try {
+      this.deps.assertRunning();
+    } catch (error: unknown) {
+      await this.release();
+      throw error;
+    }
+  }
+
+  /** What the held token was used for so far. */
+  note(use: Use): void {
+    if (this.live !== null) {
+      this.live.use = use;
+    }
+  }
+
+  /** Revokes the held token and reports its use; nothing when none is held. */
+  async release(): Promise<void> {
+    const { live } = this;
+    if (live === null) {
+      return;
+    }
+    const revoked = await this.revokeLive();
+    this.live = null;
+    await this.report({ tokenId: live.grant.tokenId, input: { ...live.use, revoked } });
   }
 
   /** Once per token, however many ask: the job's end and the use's own end can meet here. */

@@ -66,6 +66,7 @@
     "composer": {
       "label": "Wiadomość",
       "placeholder": "Wiadomość do PM projektu {{name}}",
+      "placeholderShort": "Wiadomość do PM",
       "send": "Wyślij",
       "filesNote": "Z plikami to zwykła wiadomość do PM: niczego nie potwierdza i nie jest poleceniem. Aby potwierdzić działanie lub wydać polecenie, wyślij tekst bez plików."
     },
@@ -1678,11 +1679,6 @@
       "console": "Utrzymanie konsoli"
     },
     "languageChoose": "Wybierz język",
-    "skin": {
-      "choose": "Wybierz wygląd konsoli",
-      "classic": "Klasyczny",
-      "pult": "Pult"
-    },
     "breadcrumb": "Ścieżka",
     "gh": {
       "title": "GitHub",
@@ -2840,8 +2836,7 @@
       "lineMeta": "Programista pisze testy do #412",
       "open": "Otwórz",
       "pageTitle": "Wszystkie projekty",
-      "pageNote": "Strona w obu widokach jest gładka. Monitor to ciemny ekran w obu widokach.",
-      "plainNote": "Prosty monitor: w widoku Klasycznym sam tekst, w widoku Pult ciemny wiersz."
+      "pageNote": "Strona jest gładka. Monitor to ciemny ekran w obu motywach."
     },
     "numberInput": {
       "sessions": "Sesje przy obciążeniu",
@@ -4146,6 +4141,8 @@
         "ui-designer": "Projektant UI"
       },
       "locked": "Zawsze włączona: bez niej zespół nie działa.",
+      "lockedShort": "Zawsze włączona",
+      "lockedLead": "Role z kłódką są zawsze włączone: bez nich zespół nie działa.",
       "security": "Rozstrzyga kontrola bezpieczeństwa; bez możliwości zmiany.",
       "off": "Wyłączona: nie powstają dla niej joby.",
       "override": "Wyjątek",

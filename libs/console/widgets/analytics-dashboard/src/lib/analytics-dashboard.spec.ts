@@ -109,7 +109,9 @@ describe('AnalyticsDashboard', () => {
     const { root } = await render();
     const spend = root.querySelector('[data-kpi="spend"] .mon__chip');
     expect(spend?.classList).toContain('mon__chip--good');
-    expect(spend?.textContent).toContain('↓');
+    // The arrow is a kit icon (ADR 0017), hidden from a screen reader, which hears the words.
+    expect(spend?.querySelector('tc-icon svg path')?.getAttribute('d')).toBe('M12 5v14M6 13l6 6 6-6');
+    expect(spend?.querySelector('tc-icon')?.getAttribute('aria-hidden')).toBe('true');
     expect(spend?.textContent).toContain('меньше');
     expect(spend?.querySelector('.tc-sr-only')?.textContent).toContain('к прошлым 30 дням');
   });

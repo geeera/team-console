@@ -1,6 +1,6 @@
 /**
  * Finds raw design values in component CSS: colours, lengths, durations and z-index numbers
- * that should come from the Paper Desk tokens (libs/console/shared/ui/src/tokens/tokens.css).
+ * that should come from the design tokens (libs/console/shared/ui/src/tokens/tokens.css).
  * Pure text analysis, no CSS parser: the stylesheets are small and hand-written.
  */
 export interface RawValue {

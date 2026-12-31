@@ -10,8 +10,8 @@ import { glyphOfRole } from '@console/entities/team-graph';
 /**
  * One role of the Roles ledger (#688, UX spec §3): name, switch, model button ("Opus 5.5 · high"), limits button
  * ("90 min · 400 turns · 5 at once") and, when the role differs from its preset, the word chip "Override" with its
- * own Reset. The five never-off roles carry a locked switch, focusable, with the reason under the name and linked by
- * `aria-describedby`; `security` has no switch, only its reason. Read-only (a member) shows the values as text.
+ * own Reset. The five never-off roles carry a locked switch, focusable, with «Always on» under the name and linked by
+ * `aria-describedby` together with the list's one line on why (`lockedNoteId`); `security` has no switch, only its reason. Read-only (a member) shows the values as text.
  */
 @Component({
   selector: 'tc-role-row',
@@ -37,6 +37,8 @@ export class RoleRow {
   /** The inline error of this row's model or limits, already worded. */
   readonly modelError = input<string | null>(null);
   readonly limitsError = input<string | null>(null);
+  /** The id of the list's one line on why locked roles stay on (#1649): a locked switch is described by it too. */
+  readonly lockedNoteId = input<string | null>(null);
 
   readonly toggled = output<boolean>();
   readonly pickModel = output<void>();
@@ -51,7 +53,7 @@ export class RoleRow {
   protected readonly isLocked = computed(() => isNeverOff(this.teamRole()));
   protected readonly hasSwitch = computed(() => !hasNoSwitch(this.teamRole()));
   protected readonly modelKey = computed(() => modelKeyOf(this.settings().model));
-  /** #1183, #1259: the role's glyph and family hue, drawn under «Пульт»; a helper role has its own. */
+  /** #1183, #1259: the role's glyph and family hue, leading the row; a helper role has its own. */
   protected readonly glyph = computed(() => glyphOfRole(this.teamRole()));
   protected readonly hue = computed(() => glyphHueOf(this.glyph()));
   /** The line under the name: why the switch is locked, why there is none, or what "off" means. */
@@ -60,9 +62,18 @@ export class RoleRow {
       return 'teamConfig.role.security';
     }
     if (this.isLocked()) {
-      return 'teamConfig.role.locked';
+      // The list says why once, above it (#1649); the team graph's quick edit keeps the whole `locked` line.
+      return 'teamConfig.role.lockedShort';
     }
     return this.settings().enabled ? null : 'teamConfig.role.off';
+  });
+  /** «Всегда включена», then the list's reason for it; the row repeats only the first (#1649). */
+  protected readonly switchDescribedBy = computed(() => {
+    if (this.reasonKey() === null) {
+      return null;
+    }
+    const note = this.lockedNoteId();
+    return this.isLocked() && note !== null ? `${this.reasonId()} ${note}` : this.reasonId();
   });
   protected readonly modelDescribedBy = computed(() =>
     this.modelError() === null ? null : `${this.modelId()}-error`,

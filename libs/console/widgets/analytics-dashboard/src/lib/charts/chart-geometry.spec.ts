@@ -197,6 +197,12 @@ describe('spreadPair', () => {
     expect(spreadPair(50, 54, 14)).toEqual([45, 59]);
     expect(spreadPair(54, 50, 14)).toEqual([59, 45]);
   });
+
+  it('moves a pushed pair back inside the plot as one, still a gap apart', () => {
+    expect(spreadPair(126, 126, 18, [20, 119])).toEqual([101, 119]);
+    expect(spreadPair(20, 22, 18, [20, 119])).toEqual([20, 38]);
+    expect(spreadPair(60, 64, 18, [20, 119])).toEqual([53, 71]);
+  });
 });
 
 describe('stackedColumnsOf', () => {

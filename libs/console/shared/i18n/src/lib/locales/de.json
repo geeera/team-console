@@ -66,6 +66,7 @@
     "composer": {
       "label": "Nachricht",
       "placeholder": "Nachricht an den PM von {{name}}",
+      "placeholderShort": "Nachricht an den PM",
       "send": "Senden",
       "filesNote": "Mit Dateien ist das eine gewöhnliche Nachricht an den PM: Sie bestätigt nichts und ist kein Befehl. Um eine Aktion zu bestätigen oder einen Befehl zu geben, senden Sie den Text ohne Dateien."
     },
@@ -1678,11 +1679,6 @@
       "console": "Wartung der Konsole"
     },
     "languageChoose": "Sprache wählen",
-    "skin": {
-      "choose": "Darstellung der Konsole wählen",
-      "classic": "Klassisch",
-      "pult": "Pult"
-    },
     "breadcrumb": "Pfad",
     "gh": {
       "title": "GitHub",
@@ -2840,8 +2836,7 @@
       "lineMeta": "Der Entwickler schreibt Tests für #412",
       "open": "Öffnen",
       "pageTitle": "Alle Projekte",
-      "pageNote": "Die Seite ist in beiden Ansichten eine ruhige Fläche. Der Monitor ist in beiden Ansichten der dunkle Bildschirm.",
-      "plainNote": "Ein schlichter Monitor: in „Klassisch“ nur der Text, in „Pult“ eine dunkle Zeile."
+      "pageNote": "Die Seite ist eine ruhige Fläche. Der Monitor ist in beiden Farbschemata der dunkle Bildschirm."
     },
     "numberInput": {
       "sessions": "Sitzungen bei Auslastung",
@@ -4146,6 +4141,8 @@
         "ui-designer": "UI-Designer"
       },
       "locked": "Immer aktiv: Ohne sie funktioniert das Team nicht.",
+      "lockedShort": "Immer aktiv",
+      "lockedLead": "Rollen mit Schloss sind immer aktiv: Ohne sie funktioniert das Team nicht.",
       "security": "Wird von der Sicherheitsprüfung bestimmt; nicht einstellbar.",
       "off": "Aus: Für sie werden keine Jobs erstellt.",
       "override": "Angepasst",

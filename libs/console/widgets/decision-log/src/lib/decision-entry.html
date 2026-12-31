@@ -135,10 +135,10 @@
         [queryParams]="{ focus: ref.id }"
       >
         @if (words === null) { {{ 'decisions.replaced.by' | transloco: { date: (ref.decidedAt | localDay) } }}
-        → } @else { @let around = ('decisions.replaced.byWords' | transloco: { date: (ref.decidedAt |
-        localDay), words: wordsSlot }).split(wordsSlot); {{ around[0] }}<span dir="auto">{{ words }}</span>{{
-        (around[1] ?? '') + ' →' }} }</a
-      >
+        } @else { @let around = ('decisions.replaced.byWords' | transloco: { date: (ref.decidedAt | localDay),
+        words: wordsSlot }).split(wordsSlot); {{ around[0] }}<span dir="auto">{{ words }}</span>{{ around[1]
+        ?? '' }} }<tc-icon name="arrow-right" size="sm"
+      /></a>
     </p>
     } @empty { @if (entry().supersededByHidden) {
     <p class="replaced" data-testid="decision-replaced-hidden">
@@ -151,8 +151,9 @@
         data-testid="decision-replaces"
         [routerLink]="['/decisions']"
         [queryParams]="{ focus: ref.id }"
-        >{{ 'decisions.replaced.replaces' | transloco: { date: (ref.decidedAt | localDay) } }} →</a
-      >
+        >{{ 'decisions.replaced.replaces' | transloco: { date: (ref.decidedAt | localDay) } }}
+        <tc-icon name="arrow-right" size="sm"
+      /></a>
     </p>
     }
 

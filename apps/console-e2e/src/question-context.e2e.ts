@@ -106,6 +106,53 @@ test('an older question without the sections falls back to its first paragraph a
   await expectAccessible(page, 'Project questions, fallback and outsider');
 });
 
+// #1649: «Не от команды» guards the owner's decision, so it reads as a warning, not a neutral badge: the warning
+// tone's ink with its glyph, the word at 4.5:1 and the glyph at 3:1 on the chip's fill, in either theme.
+test('«Не от команды» is a warning with its glyph, readable in both themes', async ({ page }) => {
+  await page.goto('/p/team-console/questions');
+  const chip = card(page, 90001).getByTestId('untrusted').locator('tc-chip');
+  await expect(chip).toHaveText(ru('questions.untrusted'));
+  await expect(chip.locator('tc-icon svg')).toBeVisible();
+  const notice = card(page, 90001).getByTestId('untrusted');
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme);
+    const ink = await notice.evaluate((element) => getComputedStyle(element).color);
+    await expect(notice, `an ink border, ${colorScheme}`).toHaveCSS('border-top-color', ink);
+    await expect(notice).toHaveCSS('border-top-style', 'solid');
+    const look = await chip.evaluate((element) => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--warning-text)';
+      document.body.append(probe);
+      const token = getComputedStyle(probe).color;
+      probe.remove();
+      const channels = (color: string) => (color.match(/[\d.]+/gu) ?? []).slice(0, 3).map(Number);
+      const luminance = (color: string) => {
+        const [r, g, b] = channels(color).map((value) => {
+          const c = value / 255;
+          return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
+      };
+      const contrast = (a: string, b: string) => {
+        const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+        return ((high ?? 0) + 0.05) / ((low ?? 0) + 0.05);
+      };
+      const fill = getComputedStyle(element).backgroundColor;
+      const icon = element.querySelector('svg');
+      return {
+        text: getComputedStyle(element).color,
+        token,
+        word: contrast(getComputedStyle(element).color, fill),
+        glyph: icon === null ? 0 : contrast(getComputedStyle(icon).stroke, fill),
+      };
+    });
+    expect(look.text, `the warning ink, ${colorScheme}`).toBe(look.token);
+    expect(look.word, `the word, ${colorScheme}`).toBeGreaterThanOrEqual(4.5);
+    expect(look.glyph, `the glyph, ${colorScheme}`).toBeGreaterThanOrEqual(3);
+  }
+});
+
 for (const path of ['/needs-you', '/p/team-console/questions', '/p/team-console/demo']) {
   test(`${path}: the raw answer line is never shown`, async ({ page, outsideRequests }) => {
     // The demo screen frames the fixture's Storybook prototype (#20); answer it locally instead of the internet.

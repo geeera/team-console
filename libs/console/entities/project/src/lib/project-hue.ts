@@ -1,4 +1,4 @@
-/** The six role hues (`--role-*`, tokens.css § 11b); a project borrows one as its own colour under «Пульт». */
+/** The six role hues (`--role-*`, tokens.css § 11b); a project borrows one as its own colour. */
 export type ProjectHue = 'intake' | 'plan' | 'build' | 'check' | 'guard' | 'ship';
 
 export const PROJECT_HUES: readonly ProjectHue[] = ['intake', 'plan', 'build', 'check', 'guard', 'ship'];

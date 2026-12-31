@@ -50,7 +50,8 @@
   color: var(--text);
 }
 
-.tc-select__trigger[aria-invalid='true'] {
+/* At the box rule's weight: a bare `[aria-invalid]` lost to it, and an invalid select kept the grey edge (#1649). */
+:host(:not(.tc-select--chip)) .tc-select__trigger[aria-invalid='true'] {
   border-color: var(--danger-text);
 }
 

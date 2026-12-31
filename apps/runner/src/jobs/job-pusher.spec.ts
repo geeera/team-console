@@ -58,7 +58,7 @@ describe('the runner pushes a job’s branch (#1371)', { timeout: 60_000 }, () =
     settled = [];
     settleFails = 0;
     revoked = [];
-    repository = { fullName: 'acme/product', defaultBranch: 'main' };
+    repository = { fullName: 'acme/product', defaultBranch: 'main', ownerId: 70 };
     errors = [];
   });
 
@@ -265,7 +265,7 @@ describe('the runner pushes a job’s branch (#1371)', { timeout: 60_000 }, () =
 
   it('refuses the job’s own branch when it is the repository’s default', async () => {
     await commit('one.txt');
-    repository = { fullName: 'acme/product', defaultBranch: BRANCH };
+    repository = { fullName: 'acme/product', defaultBranch: BRANCH, ownerId: 70 };
     await expect(pusher().push()).resolves.toMatchObject({ ok: false, reason: 'push-branch' });
     expect(server.authorizations).toEqual([]);
   });
@@ -304,7 +304,7 @@ describe('the runner pushes a job’s branch (#1371)', { timeout: 60_000 }, () =
 
   it.each([
     ['GitHub does not say where it is', null, 502],
-    ['it is not the one the runner has', { fullName: 'acme/other', defaultBranch: 'main' }, 409],
+    ['it is not the one the runner has', { fullName: 'acme/other', defaultBranch: 'main', ownerId: 70 }, 409],
   ])('sends nothing to a repository when %s', async (_label, found, status) => {
     await commit('one.txt');
     repository = found;
