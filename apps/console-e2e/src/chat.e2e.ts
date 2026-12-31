@@ -502,8 +502,9 @@ interface Proposal {
 async function trackerChat(
   stack: Parameters<typeof apiClient>[0],
   workerIndex: number,
+  options: { readonly files?: boolean } = {},
 ): Promise<{ api: APIRequestContext; runner: E2eRunner }> {
-  await seed(stack, ['geeera/team-console']);
+  await seed(stack, ['geeera/team-console'], options);
   await switchToConsoleTracker(workerIndex, SLUG, 'TC');
   const api = await apiClient(stack);
   const runner = await enrolRunner(api, SLUG);
@@ -520,13 +521,22 @@ async function propose(
 ): Promise<Proposal> {
   const sent = await api.post(CHAT, { data: { body: ownerBody, clientKey: `owner-${crypto.randomUUID()}` } });
   expect(sent.status(), await sent.text()).toBe(201);
-  const message = ((await sent.json()) as ChatSendDto).message;
+  return await proposeFor(api, runner, ((await sent.json()) as ChatSendDto).message.id, action);
+}
+
+/** The same for a message already sent. */
+async function proposeFor(
+  api: APIRequestContext,
+  runner: E2eRunner,
+  messageId: string,
+  action: Record<string, unknown>,
+): Promise<Proposal> {
   const claim = (await asRunner(api, runner, '/jobs/claim', {})) as ClaimResponse;
   expect(claim.job.kind).toBe('chat');
   const posted = await api.post(`${CHAT}/actions`, {
     data: {
       ...action,
-      authorisedBy: message.id,
+      authorisedBy: messageId,
       clientKey: `${claim.job.id}:a1`,
       reply: 'Сделать так? Ответьте на карточке.',
     },
@@ -538,6 +548,12 @@ async function propose(
   await asRunner(api, runner, `/jobs/${claim.job.id}/finish`, { result: 'finished', summary: 'proposed' });
   return { action: stored, runner };
 }
+
+/** One pixel: the smallest file the console takes for a picture. */
+const PIXEL = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+);
 
 const createTask = (title: string, body = 'Владелец выгружает доску в CSV.') => ({
   kind: 'item.create',
@@ -680,6 +696,57 @@ test('«да» with the chip confirms the card it names; a «да» without the 
     await expect(last.getByTestId('chat-action-state')).toHaveText(ru('chat.action.state.executed'));
     await expect(chip).toHaveCount(0);
     expect(await itemTitles(api)).toContain('Экспорт доски в CSV, фича');
+  } finally {
+    await api.dispose();
+  }
+});
+
+test('an order sent with a file waits on a card that says why; «да» confirms nothing, the button does (#1555)', async ({
+  page,
+  stack,
+}, testInfo) => {
+  test.setTimeout(90_000);
+  const { api, runner } = await trackerChat(stack, testInfo.workerIndex, { files: true });
+  try {
+    await page.goto(`/p/${SLUG}/chat`);
+    const composer = page.locator('tc-send-message');
+    const chooser = page.waitForEvent('filechooser');
+    await composer.getByRole('button', { name: ru('attachments.attach') }).click();
+    await (await chooser).setFiles([{ name: 'board.png', mimeType: 'image/png', buffer: PIXEL }]);
+    const sends = page.waitForResponse(
+      (response) => response.request().method() === 'POST' && response.url().endsWith(CHAT),
+    );
+    // Without a file these words are an order, done at once.
+    await page.getByTestId('chat-field').fill('заведи задачу «Экспорт доски»');
+    await page.getByTestId('chat-send').click();
+    const { message } = (await (await sends).json()) as ChatSendDto;
+    const body = Array.from({ length: 12 }, (_, index) => `Строка ${String(index + 1)} с картинки.`).join(
+      '\n',
+    );
+    await proposeFor(api, runner, message.id, createTask('Экспорт доски', body));
+    await pollNow(page);
+
+    const card = cards(page);
+    await expect(card.getByTestId('chat-action-files')).toHaveText(ru('chat.action.files.text'));
+    // All of the PM's text is there to read, with nothing to unfold.
+    await expect(card.getByTestId('chat-action-text').last()).toHaveText(body);
+    await expect(card.getByTestId('chat-action-use-field')).toHaveCount(0);
+    await expect(page.getByTestId('chat-confirm-chip')).toHaveCount(0);
+    await expectAccessible(page, 'Chat, a card proposed after a file');
+
+    await page.getByTestId('chat-field').fill('да');
+    await page.getByTestId('chat-send').click();
+    await expect(page.getByTestId('chat-field')).toHaveValue('');
+    await expect(messages(page).last()).toHaveAttribute('data-author', 'owner');
+    await expect(card.getByTestId('chat-action-state')).toHaveText(ru('chat.action.state.proposed'));
+    expect(await itemTitles(api)).not.toContain('Экспорт доски');
+
+    const yes = card.getByRole('button', { name: ru('chat.action.yes.create') });
+    await expect(yes).toHaveAccessibleDescription(ru('chat.action.files.text'));
+    await expectArmed(card);
+    await yes.click();
+    await expect(card.getByTestId('chat-action-state')).toHaveText(ru('chat.action.state.executed'));
+    expect(await itemTitles(api)).toContain('Экспорт доски');
   } finally {
     await api.dispose();
   }
