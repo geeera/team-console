@@ -6,7 +6,7 @@ import { InputError, checked, isRecord, record, type InputCheck } from './tracke
 import { isAskCategory, type AskCategory } from './tracker/vocabulary';
 
 /**
- * The team's own lines in the PM chat (#1553 slice 5a, ADR 0011 "As built (slice 5a)", migration 0088): the console
+ * The team's own lines in the PM chat (#1553 slice 5a, ADR 0011 "As built (slice 5a)", migration 0089): the console
  * writes a notice into the thread on a closed list of events, with no model turn. A notice holds item numbers, ask
  * ids, run and step ids, enums, instants and a job id (threat model N3); the console words it from the kind and the
  * enums, and looks titles up from its own reads. It is not a message: it never answers an owner message and can never

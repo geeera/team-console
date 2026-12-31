@@ -16,11 +16,11 @@ import { auditedWrite, type NewAuditEvent } from '../accounts/audit.repo';
 import { accountNotStoppedSql } from '../team-config/claim-admission';
 
 /**
- * The team's own lines in the PM chat (#1553 slice 5a, ADR 0011 "As built (slice 5a)", migration 0088): the only
+ * The team's own lines in the PM chat (#1553 slice 5a, ADR 0011 "As built (slice 5a)", migration 0089): the only
  * reader and writer of `chat_notices` and of `projects.chat_notices`. Every notice is one statement that rides at the
  * end of its event's own batch and is judged on the event's own row (an EXISTS on `team_state` or the ask), never on
  * `changes()`, so it changes no host statement's outcome (S1). It can never raise there either (S2): account and
- * project come from `projects` inside the statement (S5), and its WHERE restates every CHECK of 0088 and the
+ * project come from `projects` inside the statement (S5), and its WHERE restates every CHECK of 0089 and the
  * `never_replaced` trigger's test, so a notice that would not fit, a muted project, a capped hour or an unknown
  * project is simply not written. There is no DELETE: a notice goes only with its account (S12).
  */
@@ -28,7 +28,7 @@ import { accountNotStoppedSql } from '../team-config/claim-admission';
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 
-/** 0088's CHECKs on the candidate row `n`, so the INSERT selects nothing rather than failing its host batch. */
+/** 0089's CHECKs on the candidate row `n`, so the INSERT selects nothing rather than failing its host batch. */
 const FITS_SQL = `length(n.id) = 26 AND n.id NOT GLOB '*[^0-9A-HJKMNP-TV-Z]*'
   AND length(n.group_key) BETWEEN 1 AND 128 AND n.group_key NOT GLOB '*[^A-Za-z0-9:_.-]*'
   AND n.payload IS NOT NULL AND json_valid(n.payload) AND json_type(n.payload) = 'object'
@@ -121,7 +121,7 @@ interface NoticeRow {
 const NOTICE_COLUMNS = 'id, kind, payload, created_at, updated_at';
 
 function dtoOf(row: NoticeRow): UnknownChatNoticeDto | null {
-  // 0088 CHECKs a JSON object, so a parse never fails on a stored row.
+  // 0089 CHECKs a JSON object, so a parse never fails on a stored row.
   const payload: unknown = JSON.parse(row.payload);
   if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) {
     return null;
