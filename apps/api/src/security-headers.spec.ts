@@ -25,6 +25,13 @@ function expectSecurityHeaders(response: Response): void {
   expect(csp.get('default-src')).toEqual(["'self'"]);
   expect(csp.get('script-src')).toEqual(["'self'"]);
   expect(csp.get('connect-src')).toEqual(["'self'"]);
+  // #1555: only a chosen video plays from a blob address, for its key frames; no picture, script or frame does.
+  expect(csp.get('media-src')).toEqual(["'self'", 'blob:']);
+  for (const [name, sources] of csp) {
+    if (name !== 'media-src') {
+      expect(sources, name).not.toContain('blob:');
+    }
+  }
   expect(csp.get('frame-ancestors')).toEqual(["'none'"]);
   // #20: the console may frame only these families; the app narrows it to each project's exact origins.
   // No 'self': a same-origin frame with allow-scripts + allow-same-origin could lift its own sandbox. The local

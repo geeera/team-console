@@ -2,6 +2,7 @@ import type { AttachmentDto } from '@shared/contracts';
 import { moduleMetadata, type Meta, type StoryObj } from '@storybook/angular';
 import { attachmentFixture } from './attachment.fixture';
 import { attachmentFailureOfKind } from './attachment-failure';
+import type { ShownAttachment } from './attachment-file';
 import { AttachmentFiles } from './attachment-files';
 import { AttachmentsApi } from './attachments.api';
 
@@ -18,6 +19,7 @@ const CLIP = attachmentFixture({
   kind: 'video',
   sizeBytes: 38_400_000,
 });
+const CLIP_WITH_FRAMES: ShownAttachment = { ...CLIP, id: '01KD0000000000000000000022', frames: [picture(3)] };
 const REPORT = attachmentFixture({
   id: '01KD0000000000000000000021',
   name: 'Отчёт о скорости загрузки главного экрана за декабрь 2026 года.pdf',
@@ -31,7 +33,7 @@ const gone = (file: AttachmentDto, deletedReason: 'owner' | 'expired'): Attachme
 });
 
 interface Args {
-  readonly files: readonly AttachmentDto[];
+  readonly files: readonly ShownAttachment[];
   readonly canRemove: boolean;
   readonly edge: 'start' | 'end';
 }
@@ -65,6 +67,9 @@ type Story = StoryObj<Args>;
 export const Mixed: Story = {};
 export const Member: Story = { args: { canRemove: false } };
 export const Dark: Story = { globals: { theme: 'dark' } };
+/** A video under its first frame, and one without any. */
+export const Videos: Story = { args: { files: [CLIP_WITH_FRAMES, CLIP] } };
+export const VideosDark: Story = { ...Videos, globals: { theme: 'dark' } };
 /** Two rows and «Ещё N». */
 export const Many: Story = { args: { files: Array.from({ length: 10 }, (_, n) => picture(n + 1)) } };
 export const ManyPhone: Story = {

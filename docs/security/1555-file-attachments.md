@@ -45,4 +45,6 @@ personal data and unreleased work. New boundary: untrusted bytes → R2 → the 
   length; HTML, SVG and polyglot samples; range edges; CSRF on the part route; purge after an R2 failure; account deletion.
 - S2 and S4: no blob or data URL needs a new CSP source; a hostile name renders as text; nothing previews outside the list.
 - S3: a hostile name and a planted link do not change the path; the socket still refuses other projects; no file in the clone.
-- S5: a CSP change, if frames need `media-src blob:`, is limited to `media-src`.
+- S5: a CSP change, if frames need `media-src blob:`, is limited to `media-src`. As built: `media-src 'self' blob:`, for the
+  chosen file played muted and unseen while its frames are drawn; `img-src`, `script-src`, `connect-src` and `frame-src`
+  take no `blob:` (`security-headers.spec.ts`), and a stored file is still shown from the console's own address alone.

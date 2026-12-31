@@ -24,6 +24,9 @@ function fileOf(name: string, size = 10): File {
   return file;
 }
 
+const frames = (count: number) =>
+  Array.from({ length: count }, (_, n) => ({ ms: n * 1000, picture: new Blob([`frame ${String(n)}`]) }));
+
 function setup() {
   let online = true;
   let made = 0;
@@ -32,13 +35,18 @@ function setup() {
   let isGated = false;
   const pass = (): Promise<void> => (isGated ? new Promise((go) => gates.push(go)) : Promise.resolve());
   const api = {
-    create: vi.fn(async (_slug: string, file: { name: string; clientKey: string }) => {
-      await pass();
-      made += 1;
-      const id = `01KD00000000000000000000${String(made).padStart(2, '0')}`;
-      const value: AttachmentUploadDto = uploadFixture({ id, name: file.name });
-      return refusals.create?.shift() ?? { ok: true as const, value };
-    }),
+    create: vi.fn(
+      async (
+        _slug: string,
+        file: { name: string; clientKey: string; frame?: { videoId: string; ms: number } },
+      ) => {
+        await pass();
+        made += 1;
+        const id = `01KD00000000000000000000${String(made).padStart(2, '0')}`;
+        const value: AttachmentUploadDto = uploadFixture({ id, name: file.name });
+        return refusals.create?.shift() ?? { ok: true as const, value };
+      },
+    ),
     part: vi.fn(async (_slug: string, _id: string, n: number) => {
       await pass();
       return refusals.part?.shift() ?? { ok: true as const, value: { n, etag: `e${String(n)}` } };
@@ -49,10 +57,14 @@ function setup() {
     ),
     remove: vi.fn(async (_slug: string, _id: string) => ({ ok: true as const, value: null })),
   };
+  const framesOf = vi.fn<(video: Blob, signal: AbortSignal) => Promise<ReturnType<typeof frames>>>(async () =>
+    frames(3),
+  );
   const news: string[] = [];
   const uploads = new AttachmentUploads({
     api: api as unknown as AttachmentsApi,
     online: () => online,
+    framesOf,
     onNews: ({ kind, row }) => news.push(`${row.name} ${kind}`),
   });
   uploads.setProject('team-console');
@@ -64,6 +76,7 @@ function setup() {
   const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 5));
   return {
     api,
+    framesOf,
     uploads,
     add,
     news,
@@ -334,5 +347,154 @@ describe('AttachmentUploads', () => {
       canRetry: false,
     });
     expect(api.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('AttachmentUploads with a video', () => {
+  const VIDEO = '01KD0000000000000000000001';
+
+  function setupVideo() {
+    const kit = setup();
+    kit.api.complete.mockImplementation(async (_slug, id) => ({
+      ok: true,
+      value: attachmentFixture({ id, kind: id === VIDEO ? 'video' : 'image' }),
+    }));
+    return kit;
+  }
+  const videoRow = { kind: 'ready', attachment: { id: VIDEO } };
+
+  it('sends the frames under the stored video before the message may go', async () => {
+    const { add, api, uploads, news } = setupVideo();
+    add(fileOf('clip.mp4'));
+    expect(await uploads.settled()).toBe('ready');
+    expect(api.create.mock.calls.slice(1).map(([, file]) => [file.name, file.frame])).toEqual([
+      ['frame-01.jpg', { videoId: VIDEO, ms: 0 }],
+      ['frame-02.jpg', { videoId: VIDEO, ms: 1000 }],
+      ['frame-03.jpg', { videoId: VIDEO, ms: 2000 }],
+    ]);
+    expect(uploads.rows()[0]?.state).toMatchObject({ ...videoRow, missingFrames: null });
+    expect(uploads.ids()).toEqual([VIDEO]);
+    expect(news).toEqual(['clip.mp4 ready']);
+  });
+
+  it('makes frames only of what the server found to be a video', async () => {
+    const { add, uploads, framesOf } = setup();
+    add(new File(['plain text'], 'clip.mp4', { type: 'video/mp4' }));
+    await uploads.settled();
+    expect(framesOf).not.toHaveBeenCalled();
+  });
+
+  it('is busy, and gives no id, while the frames are made', async () => {
+    const { add, uploads, framesOf, settle, states } = setupVideo();
+    let finish: (made: ReturnType<typeof frames>) => void = () => undefined;
+    framesOf.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+    add(fileOf('clip.mp4'));
+    await settle();
+    expect(states()).toEqual(['frames']);
+    expect(uploads.isBusy()).toBe(true);
+    expect(uploads.ids()).toEqual([]);
+    finish(frames(1));
+    expect(await uploads.settled()).toBe('ready');
+  });
+
+  it('keeps a video this browser cannot play, says so and offers no second try', async () => {
+    const { add, uploads, framesOf } = setupVideo();
+    framesOf.mockResolvedValueOnce([]);
+    add(fileOf('clip.mp4'));
+    expect(await uploads.settled()).toBe('ready');
+    expect(uploads.hasFailed()).toBe(false);
+    expect(uploads.rows()[0]?.state).toMatchObject({
+      ...videoRow,
+      missingFrames: { kind: 'all', canRetry: false },
+    });
+  });
+
+  it('sends only the missing frames on a retry, under the same keys', async () => {
+    const { add, api, uploads, framesOf, key } = setupVideo();
+    add(fileOf('clip.mp4'));
+    api.part.mockResolvedValueOnce({ ok: true, value: { n: 1, etag: 'video' } });
+    api.part.mockResolvedValueOnce({ ok: true, value: { n: 1, etag: 'one' } });
+    api.part.mockResolvedValueOnce(no('connection') as never);
+    await uploads.settled();
+    expect(uploads.rows()[0]?.state).toMatchObject({ missingFrames: { kind: 'some', canRetry: true } });
+    const lost = api.create.mock.calls[2]?.[1].clientKey;
+    uploads.retry(key());
+    expect(await uploads.settled()).toBe('ready');
+    expect(uploads.rows()[0]?.state).toMatchObject({ missingFrames: null });
+    expect(api.create.mock.calls.slice(3).map(([, file]) => file.name)).toEqual([
+      'frame-02.jpg',
+      'frame-03.jpg',
+    ]);
+    expect(api.create.mock.calls[3]?.[1].clientKey).toBe(lost);
+    expect(framesOf).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops at a spent allowance: the video goes with the frames it has', async () => {
+    const { add, api, uploads, refusals } = setupVideo();
+    add(fileOf('clip.mp4'));
+    api.complete.mockResolvedValueOnce({ ok: true, value: attachmentFixture({ id: VIDEO, kind: 'video' }) });
+    api.complete.mockImplementationOnce(async (_slug, id) => {
+      refusals.create = [no('budget')];
+      return { ok: true, value: attachmentFixture({ id }) };
+    });
+    expect(await uploads.settled()).toBe('ready');
+    expect(api.create).toHaveBeenCalledTimes(3);
+    expect(uploads.rows()[0]?.state).toMatchObject({ missingFrames: { kind: 'some', canRetry: false } });
+  });
+
+  it('deletes a frame that has to start over, so it keeps none of the places', async () => {
+    const { add, api, uploads, key } = setupVideo();
+    add(fileOf('clip.mp4'));
+    api.part.mockResolvedValueOnce({ ok: true, value: { n: 1, etag: 'video' } });
+    api.part.mockResolvedValueOnce(no('restart') as never);
+    await uploads.settled();
+    expect(api.remove).toHaveBeenCalledWith('team-console', '01KD0000000000000000000002');
+    const before = api.create.mock.calls[1]?.[1].clientKey;
+    uploads.retry(key());
+    await uploads.settled();
+    expect(api.create.mock.calls[2]?.[1].clientKey).not.toBe(before);
+  });
+
+  it('stops the frames of a removed video and deletes it', async () => {
+    const { add, api, uploads, framesOf, settle, key } = setupVideo();
+    let finish: (made: ReturnType<typeof frames>) => void = () => undefined;
+    framesOf.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+    add(fileOf('clip.mp4'));
+    await settle();
+    uploads.remove(key());
+    expect(framesOf.mock.calls[0]?.[1].aborted).toBe(true);
+    finish(frames(2));
+    await settle();
+    expect(api.create).toHaveBeenCalledTimes(1);
+    expect(api.remove).toHaveBeenCalledWith('team-console', VIDEO);
+  });
+
+  it('sends the frames again under the video of another project, without making them twice', async () => {
+    const { add, api, uploads, framesOf } = setupVideo();
+    add(fileOf('clip.mp4'));
+    await uploads.settled();
+    api.complete.mockImplementation(async (_slug, id) => ({
+      ok: true,
+      value: attachmentFixture({ id, kind: id.endsWith('05') ? 'video' : 'image' }),
+    }));
+    uploads.setProject('other');
+    await uploads.settled();
+    const again = api.create.mock.calls.slice(5);
+    expect(again.map(([slug, file]) => [slug, file.frame?.videoId])).toEqual(
+      Array.from({ length: 3 }, () => ['other', '01KD0000000000000000000005']),
+    );
+    expect(framesOf).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets a refused message upload its video anew, though its frames were on their way', async () => {
+    const { add, uploads, framesOf, settle, states } = setupVideo();
+    let finish: (made: ReturnType<typeof frames>) => void = () => undefined;
+    framesOf.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+    add(fileOf('clip.mp4'));
+    await settle();
+    expect(uploads.refuseReady([VIDEO])).toBe(true);
+    finish(frames(1));
+    await settle();
+    expect(states()).toEqual(['failed']);
   });
 });

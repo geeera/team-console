@@ -4,6 +4,7 @@ import {
   isInlineAttachmentMediaType,
   type AttachmentDto,
   type AttachmentKind,
+  type AttachmentWithFramesDto,
 } from '@shared/contracts';
 
 /** What a row's icon and layout go by. */
@@ -25,6 +26,14 @@ export function guessedLookOf(type: string): AttachmentLook {
 /** Ready to show in the viewer: an image or a video that still exists. */
 export function isViewable(file: AttachmentDto): boolean {
   return file.state === 'ready' && lookOf(file) !== 'file';
+}
+
+/** A file as a list gives it, with a video's frames, or as an upload answers it, without them. */
+export type ShownAttachment = AttachmentDto & Partial<Pick<AttachmentWithFramesDto, 'frames'>>;
+
+/** The picture that stands for a video before it plays: its first frame that still exists. */
+export function posterOf(file: ShownAttachment): AttachmentDto | null {
+  return file.frames?.find((frame) => frame.state === 'ready' && lookOf(frame) === 'image') ?? null;
 }
 
 export const KIND_LABEL_KEYS: Readonly<Record<AttachmentKind, string>> = {

@@ -47,6 +47,7 @@
     preload="none"
     data-testid="attachment-video"
     [src]="stage.src"
+    [attr.poster]="posterUrl()"
     [attr.aria-label]="current()?.name"
     (error)="onFailed()"
   ></video>

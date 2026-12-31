@@ -1,12 +1,12 @@
 import { ErrorHandler, inject, Injectable, type Injector } from '@angular/core';
 import { LAZY_CHUNK_FAILURE, Sheet } from '@console/shared/ui';
-import type { AttachmentDto } from '@shared/contracts';
+import type { ShownAttachment } from '@console/entities/attachment';
 import type { AttachmentViewerData } from './attachment-viewer-dialog';
 
 export interface AttachmentViewerOptions {
   readonly slug: string;
   /** The files of one task or comment; the viewer turns through its pictures and videos, in this order. */
-  readonly files: readonly AttachmentDto[];
+  readonly files: readonly ShownAttachment[];
   /** The id of the file to open on. */
   readonly start: string;
   /** The account's owner: the viewer then offers «Удалить», behind the shared confirm. */

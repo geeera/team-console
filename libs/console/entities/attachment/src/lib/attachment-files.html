@@ -10,14 +10,30 @@
     @if (lookOf(file) === 'video') {
     <button
       type="button"
-      class="files__tile files__tile--video"
+      class="files__tile"
+      [class.files__tile--video]="posterUrlOf(file) === null"
       data-testid="attachment-tile"
       [attr.aria-label]="'attachments.file.play' | transloco: { name: file.name }"
       (click)="open($event, file)"
     >
+      @if (posterUrlOf(file); as src) {
+      <span class="files__poster">
+        <img
+          class="files__img"
+          alt=""
+          loading="lazy"
+          decoding="async"
+          data-testid="attachment-poster"
+          [src]="src"
+          (error)="onPosterFailed(file)"
+        />
+        <span class="files__play"><tc-icon name="play" /></span>
+      </span>
+      } @else {
       <tc-icon name="play" size="lg" />
       <tc-attachment-name class="files__caption" [name]="file.name" />
       <span class="files__caption">{{ file.sizeBytes | localSize }}</span>
+      }
     </button>
     } @else if (failed().has(file.id)) {
     <button

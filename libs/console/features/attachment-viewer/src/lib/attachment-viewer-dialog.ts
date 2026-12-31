@@ -16,6 +16,8 @@ import {
   deletedTextKeyOf,
   isViewable,
   lookOf,
+  posterOf,
+  type ShownAttachment,
 } from '@console/entities/attachment';
 import { TranslocoPipe } from '@console/shared/i18n';
 import {
@@ -27,7 +29,6 @@ import {
   SheetFooter,
   StateBlock,
 } from '@console/shared/ui';
-import type { AttachmentDto } from '@shared/contracts';
 import type { AttachmentViewerOptions } from './attachment-viewer';
 
 export interface AttachmentViewerData extends AttachmentViewerOptions {
@@ -76,7 +77,7 @@ export class AttachmentViewerDialog {
       this.files().findIndex((file) => file.id === this.data.start),
     ),
   );
-  protected readonly current = computed<AttachmentDto | null>(() => this.files()[this.index()] ?? null);
+  protected readonly current = computed<ShownAttachment | null>(() => this.files()[this.index()] ?? null);
   protected readonly isFirst = computed(() => this.index() <= 0);
   protected readonly isLast = computed(() => this.index() >= this.files().length - 1);
   protected readonly isImage = computed(() => {
@@ -95,6 +96,12 @@ export class AttachmentViewerDialog {
     }
     const url = attachmentContentUrl(this.data.slug, file.id);
     return this.attempt() === 0 ? url : `${url}&attempt=${String(this.attempt())}`;
+  });
+  /** The video's first frame, from the address its tile showed it at, so the browser's cache answers. */
+  protected readonly posterUrl = computed(() => {
+    const file = this.current();
+    const poster = file === null ? null : posterOf(file);
+    return poster === null ? null : attachmentContentUrl(this.data.slug, poster.id);
   });
   /** One entry, keyed by its address in the template. */
   protected readonly stages = computed(() => [{ src: this.src() }]);

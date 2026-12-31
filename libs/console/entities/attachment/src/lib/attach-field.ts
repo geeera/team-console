@@ -9,6 +9,7 @@ import {
   DestroyRef,
   effect,
   ElementRef,
+  ErrorHandler,
   inject,
   Injector,
   input,
@@ -31,6 +32,7 @@ import {
 } from './attachment-uploads';
 import { attachmentContentUrl, AttachmentsApi } from './attachments.api';
 import { PoliteQueue } from './polite-queue';
+import type { VideoFrame } from './video-frames';
 
 /** A line under the rows about the last thing the owner tried, not about one row. */
 type Notice = 'too-many' | 'folder' | 'blocked';
@@ -63,6 +65,7 @@ export class AttachField {
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly errors = inject(ErrorHandler);
   private readonly picker = viewChild<ElementRef<HTMLInputElement>>('picker');
 
   readonly slug = input.required<string>();
@@ -76,6 +79,7 @@ export class AttachField {
   private readonly uploads = new AttachmentUploads({
     api: inject(AttachmentsApi),
     online: () => this.network.online(),
+    framesOf: (video, signal) => this.framesOf(video, signal),
     onNews: (news) => this.announceRow(news),
   });
 
@@ -106,6 +110,17 @@ export class AttachField {
       case null:
         return null;
     }
+  });
+  /** What the team gets of a video, for the owner's words to make up for: frames without sound, or nothing. */
+  protected readonly videoHintKey = computed(() => {
+    const videos = this.rows().filter((row) => row.state.kind !== 'failed' && this.lookOf(row) === 'video');
+    if (videos.length === 0) {
+      return null;
+    }
+    const isUnseen = videos.some(
+      ({ state }) => state.kind === 'ready' && state.missingFrames?.kind === 'all',
+    );
+    return isUnseen ? 'attachments.video.unseen' : 'attachments.video.hint';
   });
   /** Thumbnails that did not load: their row keeps the icon. */
   private readonly brokenThumbs = signal<ReadonlySet<string>>(new Set());
@@ -250,11 +265,20 @@ export class AttachField {
   }
 
   protected canRetry(row: UploadRow): boolean {
-    return row.state.kind === 'failed' && row.state.canRetry && !this.isWaitingForNetwork(row);
+    const { state } = row;
+    return state.kind === 'ready'
+      ? state.missingFrames?.canRetry === true
+      : state.kind === 'failed' && state.canRetry && !this.isWaitingForNetwork(row);
   }
 
   protected failureText(row: UploadRow): string {
     return row.state.kind === 'failed' ? uploadFailureTextOf(row.state.failure, this.transloco) : '';
+  }
+
+  /** `null` where nothing of a video is missing, and for every other file. */
+  protected missingFramesKey({ state }: UploadRow): string | null {
+    const missing = state.kind === 'ready' ? state.missingFrames : null;
+    return missing === null ? null : `attachments.row.${missing.kind === 'all' ? 'noFrames' : 'someFrames'}`;
   }
 
   protected removeKey(row: UploadRow): string {
@@ -262,7 +286,10 @@ export class AttachField {
   }
 
   protected lookOf(row: UploadRow): AttachmentLook {
-    return row.state.kind === 'ready' ? lookOf(row.state.attachment) : guessedLookOf(row.guessedType);
+    const { state } = row;
+    return state.kind === 'ready' || state.kind === 'frames'
+      ? lookOf(state.attachment)
+      : guessedLookOf(row.guessedType);
   }
 
   /** The thumbnail's address: only for a ready image, and only what the server decided is one. */
@@ -293,6 +320,9 @@ export class AttachField {
     this.notice.set(left > 0 ? 'too-many' : hasFolder ? 'folder' : null);
     const said = [
       ...(files.length > left ? [this.t('attachments.count', { n: this.count() })] : []),
+      ...(added.some((row) => row.state.kind !== 'failed' && this.lookOf(row) === 'video')
+        ? [this.t('attachments.video.hint')]
+        : []),
       ...(this.noticeText() === null ? [] : [this.noticeText()]),
     ];
     if (said.length > 0) {
@@ -301,14 +331,28 @@ export class AttachField {
   }
 
   private announceRow({ kind, row }: UploadNews): void {
+    const missingKey = this.missingFramesKey(row);
+    const reason = missingKey === null ? this.failureText(row) : this.t(missingKey);
     const text =
-      kind === 'ready'
+      kind === 'ready' && missingKey === null
         ? this.t('attachments.said.ready', { name: row.name })
-        : this.t('attachments.said.failed', { name: row.name, reason: this.failureText(row) });
+        : this.t('attachments.said.failed', { name: row.name, reason });
     this.announcements.say(text);
     if (kind === 'failed') {
       this.revealRow(row);
     }
+  }
+
+  /** Loaded with the first video. Without its code the video still goes, and its row says the frames are missing. */
+  private async framesOf(video: Blob, signal: AbortSignal): Promise<readonly VideoFrame[]> {
+    let maker: typeof import('./video-frames');
+    try {
+      maker = await import('./video-frames');
+    } catch (error: unknown) {
+      this.errors.handleError(error);
+      return [];
+    }
+    return maker.videoFramesOf(video, signal);
   }
 
   private listenOn(area: HTMLElement): () => void {

@@ -85,6 +85,16 @@
   flex: 1;
 }
 
+.attach__state--missing {
+  color: var(--warning-text);
+}
+
+.attach__hint {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+
 .attach__state--failed,
 .attach__notice {
   color: var(--danger-text);

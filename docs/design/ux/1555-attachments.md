@@ -34,9 +34,15 @@ the file is ready: it is drawn from the console's own address, so the page's sec
 | Waiting | «В очереди» | Remove |
 | Uploading | bar and «42 %» | Cancel |
 | Checking | «Проверяем» | — |
+| Frames of a video | «Готовим кадры» | Remove |
 | Ready | size | Remove |
+| Ready, without frames | «Кадры не получились» or «Загрузились не все кадры» | Retry (only after a lost connection), Remove |
 | Failed: network | «Связь прервалась» | Retry (continues from the last finished part), Remove |
 | Failed: other | the reason below | Remove |
+
+Under the rows, while a video is attached: «Команда увидит кадры из видео, но не услышит звук. Напишите, что в нём важно». If
+one has no frames: «Кадры из видео не получились, поэтому команда его не увидит. Напишите, что в нём важно, или приложите
+снимки экрана». Neither holds the message back.
 
 On the phone the rows sit above the text field in one column; past three they scroll inside their own area so the field and
 Send stay visible above the keyboard. Buttons are at least 44 px.
@@ -64,7 +70,7 @@ A folder dropped by mistake: «Папку прикрепить нельзя. В�
 - Files keep the order they were attached in.
 - Images: a grid of thumbnails, at most two rows, then «Ещё 4». A tap opens a full-size viewer (the kit `Sheet`, `size: 'full'`)
   with arrows, swipe, zoom, download and close.
-- Video: a poster with a play button and length; it plays in the viewer, never by itself.
+- Video: its first frame with a play button, or a plain tile with its name and size; it plays in the viewer, never by itself.
 - Everything else: a row with icon, name, type and size. A tap downloads it; nothing opens in the console.
 - Delete is in the viewer and the row's menu, for the owner, behind a confirm: «Удалить файл? Команда больше не сможет его
   открыть. Восстановить файл нельзя».

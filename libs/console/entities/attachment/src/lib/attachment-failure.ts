@@ -68,6 +68,7 @@ const ATTACHMENT_FAILURES: HttpFailureTable<AttachmentFailureKind> = {
     'attachment-parts-exhausted': 'restart',
     'attachment-part-length': 'restart',
     'attachment-size-mismatch': 'restart',
+    'attachment-frame-invalid': 'invalid',
     'attachment-storage': 'connection',
   },
   byStatus: {

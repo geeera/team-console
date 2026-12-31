@@ -272,3 +272,20 @@ jurisdiction is fixed at creation. Therefore only dev is bound to its bucket, `t
 stay without the binding, with files off, until the owner decides where their files are stored. The recommendation is new
 buckets in the `eu` jurisdiction, which guarantees storage and processing in the EU; a location hint is only a best effort.
 Their binding then carries `jurisdiction: "eu"`. Steps: runbook «Switching on files».
+
+## Amendment (slice 5, #1555): key frames as built
+
+- **When.** After the server found the uploaded file to be a video, never on the browser's guess. The message waits for the
+  frames, since an agent may read it at once; it never waits longer than 45 s for making them, and it goes without them.
+- **How many.** Two a second at most, up to 12, each in the middle of its share of the video. A recording that states no
+  length (a browser's own) is asked for its end first.
+- **What it costs.** A video with 12 frames is 13 uploads: 13 of the 120 an hour and up to 39 of the day's writes. A refused
+  frame ends the rest.
+- **When some are missing.** The row says that no frame could be made, or that not all were uploaded, and offers another try
+  only where the connection was the cause. A second try sends the missing frames alone, under the same client keys.
+- **Shown.** The first frame is the video's tile and the player's poster, one read from the day's allowance; a video itself
+  is still read only on play. The tile shows no length: the file's row holds none.
+- **CSP.** `media-src 'self' blob:`, because the frames are made from the file on the device, not from its stored copy.
+- **iPhone.** Safari draws nothing of a video that has not started once, so the hidden, muted video is started and paused
+  first; Playwright's WebKit does not show this, so a change here is checked in the iOS Simulator (HEVC and H.264, iOS 26.5).
+  In low power mode iOS may refuse the start: the row then says that no frame could be made.

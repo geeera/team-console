@@ -6125,6 +6125,9 @@
     "row": {
       "queued": "Wartet",
       "checking": "Wird geprüft",
+      "frames": "Standbilder werden erstellt",
+      "noFrames": "Keine Standbilder möglich",
+      "someFrames": "Nicht alle Standbilder wurden hochgeladen",
       "percent": "{{n}} %",
       "progress": "Wird hochgeladen: {{name}}",
       "remove": "Entfernen",
@@ -6133,6 +6136,10 @@
       "removeAria": "{{name}} entfernen",
       "cancelAria": "Hochladen abbrechen: {{name}}",
       "retryAria": "Hochladen wiederholen: {{name}}"
+    },
+    "video": {
+      "hint": "Das Team sieht Standbilder aus dem Video, hört aber keinen Ton. Schreiben Sie, was darin wichtig ist",
+      "unseen": "Aus einem Video ließen sich keine Standbilder erstellen, das Team sieht es daher nicht. Schreiben Sie, was darin wichtig ist, oder fügen Sie Bildschirmfotos hinzu"
     },
     "said": {
       "ready": "{{name}}: hochgeladen",
