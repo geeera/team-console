@@ -922,6 +922,9 @@ describe('ci.yml scope decisions', () => {
     const specs = (entry?.[2] ?? '').trim().split(' ');
     expect(specs).toEqual([
       'src/install/templates.spec.ts',
+      'src/backends/wipe.spec.ts',
+      'src/backends/kept-folders.spec.ts',
+      'src/backends/system-helpers.spec.ts',
       'src/git/system-git.spec.ts',
       'src/git/push-token-visibility.spec.ts',
     ]);

@@ -1102,7 +1102,7 @@ step is expected to pass.
    `srw-rw----`. A third local user cannot `curl --unix-socket` it.
 6. Plant-then-verify: queue the fixture plant job (scenario 3 with the fake CLI as `toolchain.claude`) and then the
    verify job (scenario 4). The second job finishes `clean`. `pgrep -u _tcjob` and
-   `pgrep -U _tcjob` print nothing between jobs. A file
+   `pgrep -U _tcjob` print nothing but macOS’s own `distnoted` between jobs. A file
    that the first job left in `/tmp`, `/private/var/tmp`, `/Users/Shared`, `/Library/Caches` or `_tcjob`'s own folder under `/var/folders`
    (`dirname "$(sudo -u _tcjob getconf DARWIN_USER_TEMP_DIR)"`, #600, #1554) is gone, and a
    `notice` with `sweep: removed` is on that job's events. A hard link the first job made in its sandbox to a file
@@ -1121,9 +1121,10 @@ step is expected to pass.
 
    `sudo -u _tcjob <prefix>/bin/job-exec sweep; echo $?` prints what it deleted, `/private/tmp/plant` among
    it, and then `0`, and the folder `/private/tmp/plant` is gone. Anything else means that something is left: the
-   command names it on stderr, and the runner starts no job. The sweep does not count two things: what macOS protects
-   from `_tcjob` itself (`com.apple.LaunchServices.dv` under `/var/folders/<..>/0`), and a link to another user's file
-   that only that user may delete. Start the runner again (step 3 of "By hand").
+   command names it on stderr, and the runner starts no job. The sweep does not count three things: what macOS protects
+   from `_tcjob` itself (`com.apple.LaunchServices.dv` under `/var/folders/<..>/0`), a link to another user's file
+   that only that user may delete, and `T/com.apple.trustd` there, which macOS made
+   undeletable (`ls -ldO` shows `sunlnk`): it stays, emptied. Any other folder with `sunlnk` fails the sweep. Start the runner again (step 3 of "By hand").
 
    **When the runner refuses because of a leftover.** `logs/runner.log` says "files of _tcjob are left in …" or "could
    not remove the job's files in …" with the job's folder, or "sweep exited 1", and then the first ten names (anything
@@ -1132,8 +1133,10 @@ step is expected to pass.
    the message keeps coming back. What is left was written by a job, so end the job user's processes before anything
    else, and never paste a name you find there into a command unquoted.
 
-   1. Stop the runner, then `sudo -u _tcjob <prefix>/bin/job-exec reap`. `pgrep -u _tcjob` and `pgrep -U _tcjob` must print nothing. If one
-      prints a pid, stop here: a live process can swap a path for a link while root deletes it.
+   1. Stop the runner, then `sudo -u _tcjob <prefix>/bin/job-exec reap`. `pgrep -u _tcjob` and `pgrep -U _tcjob` must print nothing, or
+      only the pid of macOS's own `distnoted`, which starts again by itself. A name does not show that it is that one;
+      `sudo launchctl print user/$(id -u _tcjob)/com.apple.distnoted.xpc.agent` does: the same `pid`, with `path` in
+      `/System/Library/LaunchAgents/`. If anything else is printed, stop here: root deletes nothing while a `_tcjob` process runs.
    2. `mount | grep -e _tcrunner -e _tcjob` must show no mount. If it shows one, restart the Mac, which ends it; the
       runner then starts by itself and tries again.
    3. For a job's folder, remove all of it: nothing in it is kept, and its name is only the job's id. Unlock only what
@@ -1152,7 +1155,8 @@ step is expected to pass.
       sudo rm -rfx /Users/_tcrunner/jobs/<job id>
       ```
 
-   4. For the sweep, `sudo -u _tcjob <prefix>/bin/job-exec sweep` names on stderr what it could not remove. Look at it
+   4. For the sweep, `sudo -u _tcjob <prefix>/bin/job-exec sweep` names on stderr what it could not remove. For a folder
+      that `ls -ldO` shows with `sunlnk`, first run `sudo chflags -h nosunlnk '<path>'`. Look at it
       with `ls -lab`, then use the same three commands on that one path, in single quotes.
       A name with a quote, or one shown with `\` escapes, cannot be typed safely. Then run the first two commands on the
       swept directory that holds it instead (they touch only what `_tcjob` owns), read the entry's inode number with
