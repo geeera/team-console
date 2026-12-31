@@ -311,7 +311,7 @@ visual direction «Разбор» (supersedes 0002 §1 and 0012), 0006 the conso
   `note` headed with the authorising message id. Message, transition, effect and audit rows are one batch; a replayed
   `clientKey` answers the stored outcome. Cards reach the console on their reply (`ChatMessageDto.action`) and, once
   `ChatStatusDto.actionsChangedAt` moves, through `GET …/chat/actions?changedSince=`. Audit rows and logs carry ids only.
-  Files (#1555 slice 6, migration 0087): when the cited message has files or the job has read any (`hasJobRead`), every kind is
+  Files (#1555 slice 6, migration 0088): when the cited message has files or the job has read any (`hasJobRead`), every kind is
   a card, stored `from_files` for good, `confirmWith: 'tap'` alone (a word is 422 `confirm: tap`; a trigger refuses it too).
   The card says it in one line and folds none of the PM's text.
   Console (slice 2b): `ChatStore` reads the changed cards once `actionsChangedAt` passes the last change it read (paged,

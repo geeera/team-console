@@ -285,7 +285,7 @@ runner release the PM opens them, read-only. A file is what the owner shows, nev
   exactly the message it names, so it needs no page of the thread and no guess at a cursor.
 - **An action after files is always a card.** When the cited message has files, or the job has asked for the content of
   any, a kind that could run at once is proposed instead, whatever the owner's words order. The row keeps `from_files`
-  (migration 0087): the job's counter of reads goes when the job ends, the card does not.
+  (migration 0088): the job's counter of reads goes when the job ends, the card does not.
 - **Confirmed by its button alone.** `confirmWith` is `tap`; a word with `confirms` is 422 `chat-confirm-word`
   (`confirm: tap`) and nothing is stored, and the schema refuses a confirming message on such a row. The same card
   proposed before the files were read does not answer for one proposed after: the older ends `stale`.
