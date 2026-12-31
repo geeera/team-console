@@ -438,7 +438,7 @@ describe('ChatThread', () => {
       await settle();
       // Its top in the page (2400 on screen + 1000 scrolled) less the row's scroll margin (none in a spec).
       expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 3400 });
-      expect(tapGuard.scrollEpoch()).toBe(epoch + 1);
+      expect(tapGuard.scrollEpoch()).toBeGreaterThan(epoch);
       expect(document.activeElement).toBe(reply);
       expect(root.querySelector('[data-testid="chat-new-reply"]')).toBeNull();
       scrollTop.mockRestore();
@@ -1427,7 +1427,7 @@ describe('ChatThread', () => {
       const before = epoch();
       await place(CHAT_FIXTURE_IDS.action, FREE_BOTTOM - 10);
       expect(cue()).toBeNull();
-      expect(epoch()).toBe(before + 1);
+      expect(epoch()).toBeGreaterThan(before);
       // The reader scrolls up again past the card.
       await place(CHAT_FIXTURE_IDS.action, 900);
       expect(cue()).not.toBeNull();
@@ -1436,9 +1436,10 @@ describe('ChatThread', () => {
     it.each(['executed', 'dismissed', 'expired', 'stale'] as const)(
       'goes when the card is %s: nothing is left to answer',
       async (state) => {
-        const { place, cue, store, settle, watch } = await opened();
+        const { place, cue, store, settle, watch, epoch } = await opened();
         await place(CHAT_FIXTURE_IDS.action, 1400);
         expect(cue()).not.toBeNull();
+        const before = epoch();
         store.messages.update((held) =>
           held.map((message) =>
             message.action === undefined
@@ -1449,6 +1450,8 @@ describe('ChatThread', () => {
         await settle();
         expect(cue()).toBeNull();
         expect(watch()).toBeUndefined();
+        // The band shrank without the button: what lay under the finger may have moved, so cards wait again.
+        expect(epoch()).toBeGreaterThan(before);
       },
     );
 
@@ -1568,6 +1571,9 @@ describe('ChatThread', () => {
         Reflect.deleteProperty(document.documentElement, 'clientHeight');
       });
       const [yes, no] = buttonsOf(CHAT_FIXTURE_IDS.action);
+      vi.spyOn(cardOf(CHAT_FIXTURE_IDS.action), 'getBoundingClientRect').mockReturnValue(
+        DOMRect.fromRect({ x: 0, y: 1600, width: 340, height: 420 }),
+      );
       vi.spyOn(yes as HTMLElement, 'getBoundingClientRect').mockReturnValue(
         DOMRect.fromRect({ x: 0, y: 1900, width: 300, height: 44 }),
       );
@@ -1581,7 +1587,7 @@ describe('ChatThread', () => {
       await settle();
       // The lowest button ends at 2000 on screen + 1000 scrolled; 780 − 180 of the window is free.
       expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 3000 - 600 });
-      expect(epoch()).toBe(before + 1);
+      expect(epoch()).toBeGreaterThan(before);
       expect(cardOf(CHAT_FIXTURE_IDS.action).getAttribute('data-armed')).toBe('false');
       expect(document.activeElement).toBe(
         cardOf(CHAT_FIXTURE_IDS.action).querySelector('[data-testid="chat-action"]'),
@@ -1591,19 +1597,57 @@ describe('ChatThread', () => {
       scrollTop.mockRestore();
     });
 
-    it('keeps focus when the button goes while it has it: on the card it led to', async () => {
-      const { place, cue, root, cardOf } = await opened();
-      document.body.append(root);
-      onTestFinished(() => root.remove());
+    it('stays when the card is taller than the view: the jump shows its start, unread text is never skipped', async () => {
+      const { place, cue, root, settle, buttonsOf, cardOf } = await opened();
       await place(CHAT_FIXTURE_IDS.action, 1400);
-      cue()?.focus();
-      expect(document.activeElement).toBe(cue());
-      await place(CHAT_FIXTURE_IDS.action, FREE_BOTTOM - 10);
-      expect(cue()).toBeNull();
-      expect(document.activeElement).toBe(
-        cardOf(CHAT_FIXTURE_IDS.action).querySelector('[data-testid="chat-action"]'),
+      const box = root.querySelector<HTMLElement>('.thread__composer') as HTMLElement;
+      Object.defineProperty(box, 'offsetHeight', { value: 180, configurable: true });
+      Object.defineProperty(document.documentElement, 'clientHeight', { value: 780, configurable: true });
+      onTestFinished(() => {
+        Reflect.deleteProperty(document.documentElement, 'clientHeight');
+      });
+      vi.spyOn(cardOf(CHAT_FIXTURE_IDS.action), 'getBoundingClientRect').mockReturnValue(
+        DOMRect.fromRect({ x: 0, y: 700, width: 340, height: 1500 }),
       );
+      for (const button of buttonsOf(CHAT_FIXTURE_IDS.action)) {
+        vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(
+          DOMRect.fromRect({ x: 0, y: 2100, width: 300, height: 44 }),
+        );
+      }
+      cue()?.click();
+      await settle();
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 700 });
+      expect(cue()).not.toBeNull();
     });
+
+    // Chromium fires blur while it removes a focused element, WebKit and Firefox fire none.
+    it.each([
+      ['a browser that fires no blur on removal', false],
+      ['a browser that fires blur on removal', true],
+    ])(
+      'keeps focus when the button goes while it has it, on the card it led to: %s',
+      async (_name, firesBlur) => {
+        const { place, cue, root, cardOf } = await opened();
+        document.body.append(root);
+        onTestFinished(() => root.remove());
+        await place(CHAT_FIXTURE_IDS.action, 1400);
+        const button = cue() as HTMLButtonElement;
+        button.focus();
+        expect(document.activeElement).toBe(button);
+        if (firesBlur) {
+          const remove = button.remove.bind(button);
+          const parent = button.closest('.thread__fresh') as HTMLElement;
+          const removeParent = parent.remove.bind(parent);
+          button.remove = () => (button.dispatchEvent(new FocusEvent('blur')), remove());
+          parent.remove = () => (button.dispatchEvent(new FocusEvent('blur')), removeParent());
+        }
+        await place(CHAT_FIXTURE_IDS.action, FREE_BOTTOM - 10);
+        expect(cue()).toBeNull();
+        expect(document.activeElement).toBe(
+          cardOf(CHAT_FIXTURE_IDS.action).querySelector('[data-testid="chat-action"]'),
+        );
+      },
+    );
 
     it('does not blink as its own arrival grows the band, and moves no reader who is not at the end', async () => {
       const { place, cue, root, watch } = await opened();

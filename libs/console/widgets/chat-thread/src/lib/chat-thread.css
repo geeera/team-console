@@ -74,8 +74,10 @@
   scroll-margin-top: calc(var(--top-bar-cover, 0px) + var(--jump-margin));
 }
 
-/* #1618: the breath «Нужен ваш ответ» leaves between a card's buttons and the composer; `toWaitingCard()` reads it. */
+/* #1618: what «Нужен ваш ответ» leaves above a card's first line and between its buttons and the composer;
+   `toWaitingCard()` reads both. */
 .thread__card {
+  scroll-margin-top: calc(var(--top-bar-cover, 0px) + var(--jump-margin));
   scroll-margin-bottom: var(--jump-margin);
 }
 

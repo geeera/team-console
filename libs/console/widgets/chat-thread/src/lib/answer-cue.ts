@@ -33,24 +33,44 @@ export function firstCardBelowOf(waiting: readonly string[], below: ReadonlySet<
   return waiting.find((id) => below.has(id)) ?? null;
 }
 
+/** What a screen keeps of the one before it when a tall card is read screen by screen: about two lines. */
+const SCREEN_OVERLAP_PX = 48;
+
+/** Lengths in the scroller's content coordinates, as `scrollTop` counts them. */
 export interface CardPlacement {
-  /** The bottom of the card's lowest button, in the scroller's content coordinates. */
+  readonly cardTop: number;
+  /** The bottom of the card's lowest button. */
   readonly buttonsBottom: number;
+  readonly scrollTop: number;
   /** The scroller's visible height. */
   readonly viewportHeight: number;
-  /** What the sticky composer (and the tab bar under it) covers at the bottom. */
+  /** What the phone's top bar covers, and a breath below it. */
+  readonly coveredTop: number;
+  /** What the sticky composer (and the tab bar under it) covers at the bottom now, with the cue in its band. */
   readonly coveredBottom: number;
+  /** The same once the buttons show: less, as the cue has gone, unless it now leads to another card. */
+  readonly coveredAtButtons: number;
   /** A breath between the buttons and the composer. */
   readonly breath: number;
 }
 
+export interface CardJump {
+  readonly top: number;
+  /** The card's buttons show there; otherwise more of the card is still to come. */
+  readonly showsButtons: boolean;
+}
+
 /**
- * The `scrollTop` that puts the card's buttons a breath above the composer. A card shorter than the free area is then
- * whole in view; a taller one shows its end, where the owner answers.
+ * The `scrollTop` that puts the card's buttons a breath above the composer, but never past text of the card the reader
+ * has not had on screen: they confirm what the card says (#1555 shows a long one unfolded for that). A card that does
+ * not fit is reached at its first line, then a screen at a time.
  */
-export function cardScrollTopOf(placement: CardPlacement): number {
-  return Math.max(
-    0,
-    placement.buttonsBottom + placement.breath - (placement.viewportHeight - placement.coveredBottom),
-  );
+export function cardJumpOf(placement: CardPlacement): CardJump {
+  const { cardTop, scrollTop, coveredTop } = placement;
+  const freeAtButtons = placement.viewportHeight - placement.coveredAtButtons;
+  const atButtons = Math.max(0, placement.buttonsBottom + placement.breath - freeAtButtons);
+  const seenUntil = scrollTop + placement.viewportHeight - placement.coveredBottom;
+  const next = Math.max(0, (cardTop < seenUntil ? seenUntil - SCREEN_OVERLAP_PX : cardTop) - coveredTop);
+  const showsButtons = next <= scrollTop || atButtons <= next;
+  return { top: showsButtons ? atButtons : next, showsButtons };
 }

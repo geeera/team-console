@@ -826,6 +826,71 @@ test.describe('a waiting card below a tall reply (#1618)', () => {
       await api.dispose();
     }
   });
+
+  test('a card taller than the screen is led through from its first line, no text skipped, and focus outlives the cue', async ({
+    page,
+    stack,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'iphone', 'the phone’s layout, with its top and tab bars');
+    test.setTimeout(90_000);
+    const { api, runner } = await trackerChat(stack, testInfo.workerIndex);
+    try {
+      const paragraph = 'Владелец выгружает доску в CSV, чтобы показать план команде вне консоли.';
+      const number = await createItem(api, SLUG, {
+        title: 'Экспорт доски',
+        body: Array.from({ length: 14 }, () => paragraph).join('\n\n'),
+        status: 'proposed',
+      });
+      await proposeDecision(api, runner, 'Что с экспортом?', 'decision.approve', number);
+      await page.goto(`/p/${SLUG}/chat`);
+      const card = cards(page);
+      const yes = card.getByTestId('chat-action-yes');
+      const cue = page.getByTestId('chat-answer-cue');
+      await card.locator('[aria-expanded="false"]').click();
+      await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+      await expect(cue).toBeVisible();
+
+      /** The part of the card between the top bar and the composer, in pixels from the card's top. */
+      const shown = (): Promise<{ from: number; to: number }> =>
+        card.evaluate((element) => {
+          const top = element.getBoundingClientRect().top;
+          const bar = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
+          const composer =
+            document.querySelector('.thread__composer')?.getBoundingClientRect().top ?? innerHeight;
+          return { from: Math.max(0, bar - top), to: composer - top };
+        });
+      let read = Math.max(0, (await shown()).to);
+      let jumps = 0;
+      while ((await cue.count()) > 0) {
+        expect(jumps, 'the cue ends at the buttons').toBeLessThan(10);
+        // From the keyboard, as focus stays on the card between jumps and the cue is one press away.
+        await cue.press('Enter');
+        jumps += 1;
+        await expect(card).toBeFocused();
+        const now = await shown();
+        expect(now.from, `jump ${String(jumps)} starts inside what was read`).toBeLessThanOrEqual(read);
+        read = now.to;
+        // The watch reports a frame after the scroll.
+        await page.evaluate(
+          () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+        );
+      }
+      expect(jumps, 'the card did not fit one screen').toBeGreaterThan(1);
+      await expectUncovered(yes);
+      await expect(yes).not.toBeFocused();
+
+      // Chromium blurs a focused element it removes; the reader still must not fall back to the page's start.
+      await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+      await cue.focus();
+      await page.evaluate(() =>
+        scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }),
+      );
+      await expect(cue).toHaveCount(0);
+      await expect(card).toBeFocused();
+    } finally {
+      await api.dispose();
+    }
+  });
 });
 
 test('«Нет» dismisses the card and writes nothing', async ({ page, stack }, testInfo) => {

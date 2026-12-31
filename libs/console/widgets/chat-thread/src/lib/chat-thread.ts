@@ -49,7 +49,7 @@ import {
 } from './chat-suggestions';
 import {
   CARD_WATCH_REACH_PX,
-  cardScrollTopOf,
+  cardJumpOf,
   firstCardBelowOf,
   isBelowFreeArea,
   waitsForAnswer,
@@ -165,6 +165,7 @@ export class ChatThread {
   /** Counts the thread's own scrolls; the cards re-arm their tap guard on each. */
   protected readonly scrollEpoch = signal(0);
   private readonly composerBox = viewChild<ElementRef<HTMLElement>>('composerBox');
+  private readonly cueBox = viewChild<ElementRef<HTMLElement>>('cueBox');
   /** What stands between the rows and the end: the turn's line and a notice. */
   private readonly tail = viewChild<ElementRef<HTMLElement>>('tail');
   /** The last known height of the composer and the tail, for `followGrowth`. */
@@ -407,7 +408,7 @@ export class ChatThread {
       untracked(() => this.watchWaitingCards());
     });
 
-    this.keepFocusWhenTheCueGoes();
+    this.settleWhenTheCueGoes();
 
     afterRenderEffect(() => {
       const status = this.store.status();
@@ -685,6 +686,11 @@ export class ChatThread {
     return end === undefined ? 0 : pixelsOf(getComputedStyle(end).scrollMarginBottom);
   }
 
+  /** `coveredBottom()` as it is without the button in the band: whether a card shows must not hang on the cue itself. */
+  private coveredWithoutCue(): number {
+    return this.coveredBottom() - (this.cueBox()?.nativeElement.offsetHeight ?? 0);
+  }
+
   /**
    * Whether the reader is at the end: the end marker shows above what covers the scroller's bottom, give or take
    * `AT_END_TOLERANCE_PX` of rounding. `uncovered` leaves that much of the cover out (the composer's own growth). A
@@ -712,8 +718,9 @@ export class ChatThread {
   }
 
   /**
-   * «Нужен ваш ответ»: to the card, its buttons a breath above the composer. At once and with the tap guard re-armed,
-   * as «Новый ответ» does. Focus goes to the card, not to «Да», so no key press lands on an answer unread.
+   * «Нужен ваш ответ»: to the card, its buttons a breath above the composer; a card that does not fit comes a screen at
+   * a time, and the button stays until its end. At once and with the tap guard re-armed, as «Новый ответ» does. Focus
+   * goes to the card, not to «Да», so no key press lands on an answer unread.
    */
   private toWaitingCard(id: string): void {
     const buttons = this.answerButtonsOf(id);
@@ -724,19 +731,30 @@ export class ChatThread {
           : low,
       null,
     );
-    if (lowest === null) {
+    const card = this.cardHostOf(id);
+    if (lowest === null || card === null) {
       return;
     }
     const scroller = scrollParentOf(lowest);
     const scrollerTop = isPageScroller(scroller) ? 0 : scroller.getBoundingClientRect().top;
-    const top = cardScrollTopOf({
-      buttonsBottom: lowest.getBoundingClientRect().bottom - scrollerTop + scroller.scrollTop,
+    const offset = scroller.scrollTop - scrollerTop;
+    const margins = getComputedStyle(card);
+    const othersBelow = new Set([...this.cardsBelow()].filter((other) => other !== id));
+    const cueStays = firstCardBelowOf(this.waitingCardIds(), othersBelow) !== null;
+    const { top, showsButtons } = cardJumpOf({
+      cardTop: card.getBoundingClientRect().top + offset,
+      buttonsBottom: lowest.getBoundingClientRect().bottom + offset,
+      scrollTop: scroller.scrollTop,
       viewportHeight: scroller.clientHeight,
+      coveredTop: pixelsOf(margins.scrollMarginTop),
       coveredBottom: this.coveredBottom(),
-      breath: pixelsOf(getComputedStyle(this.cardHostOf(id) ?? lowest).scrollMarginBottom),
+      coveredAtButtons: cueStays ? this.coveredBottom() : this.coveredWithoutCue(),
+      breath: pixelsOf(margins.scrollMarginBottom),
     });
-    // Gone at once, not a frame later when the watch reports: another card below may take the button over.
-    this.cardsBelow.update((below) => new Set([...below].filter((other) => other !== id)));
+    if (showsButtons) {
+      // Gone at once, not a frame later when the watch reports: another card below may take the button over.
+      this.cardsBelow.set(othersBelow);
+    }
     this.scrollEpoch.update((epoch) => epoch + 1);
     if (typeof scroller.scrollTo === 'function') {
       scroller.scrollTo({ top });
@@ -758,17 +776,22 @@ export class ChatThread {
 
   /**
    * The button may go while it has focus (the reader scrolled to what it leads to, the card was answered or expired):
-   * focus then moves to what it led to instead of falling back to the page. A removed element fires no blur, so a focus
-   * the button still holds by its own events, with nothing focused after the render, is the one it took along.
+   * focus then moves to what it led to instead of falling back to the page. `cueHasFocus` with nothing focused after
+   * the render is the focus it took along. Without the button the band is shorter, so what lay under a finger may have
+   * moved: cards wait again, whatever took the button away.
    */
-  private keepFocusWhenTheCueGoes(): void {
+  private settleWhenTheCueGoes(): void {
     let shown: FreshCue | null = null;
     afterRenderEffect(() => {
       const cue = this.fresh();
       untracked(() => {
         const gone = cue === null ? shown : null;
         shown = cue;
-        if (gone === null || !this.cueHasFocus) {
+        if (gone === null) {
+          return;
+        }
+        this.scrollEpoch.update((epoch) => epoch + 1);
+        if (!this.cueHasFocus) {
           return;
         }
         this.cueHasFocus = false;
@@ -777,6 +800,16 @@ export class ChatThread {
           this.focusCueTarget(gone);
         }
       });
+    });
+  }
+
+  /** Chromium fires blur while it removes a focused element, others fire none: only a button that stays lost its focus. */
+  protected onCueBlur(event: FocusEvent): void {
+    const button = event.currentTarget;
+    queueMicrotask(() => {
+      if (button instanceof Element && button.isConnected && this.page.activeElement !== button) {
+        this.cueHasFocus = false;
+      }
     });
   }
 
@@ -918,7 +951,7 @@ export class ChatThread {
       return;
     }
     const scroller = scrollParentOf(first);
-    const covered = Math.max(0, Math.round(this.coveredBottom()));
+    const covered = Math.max(0, Math.round(this.coveredWithoutCue()));
     const below = new Map<Element, boolean>();
     const watch = new IntersectionObserver(
       (entries) => {
@@ -929,16 +962,11 @@ export class ChatThread {
             freeBottom !== undefined && isBelowFreeArea(entry.boundingClientRect.bottom, freeBottom),
           );
         }
-        const wasShown = this.fresh() !== null;
         const belowIds = [...below].flatMap(([button, isBelow]) => {
           const id = isBelow ? targets.get(button) : undefined;
           return id === undefined ? [] : [id];
         });
         this.cardsBelow.set(new Set(belowIds));
-        if (wasShown && this.fresh() === null) {
-          // The band shrinks without the button, so what lay under the finger may move: cards wait again.
-          this.scrollEpoch.update((epoch) => epoch + 1);
-        }
       },
       {
         root: isPageScroller(scroller) ? null : scroller,
