@@ -21,6 +21,22 @@ const UNPLAYABLE = Buffer.concat([
   Buffer.alloc(2000, 7),
 ]);
 
+/** Every draw of a video onto a canvas: its place, whether the browser had a picture, and the pixel it left. */
+function recordDraws(): void {
+  const draws: string[] = [];
+  Reflect.set(globalThis, 'videoDraws', draws);
+  const context = CanvasRenderingContext2D.prototype;
+  const draw: unknown = Reflect.get(context, 'drawImage');
+  Reflect.set(context, 'drawImage', function (this: CanvasRenderingContext2D, ...args: unknown[]) {
+    Reflect.apply(draw as () => void, this, args);
+    const [source] = args;
+    if (source instanceof HTMLVideoElement) {
+      const pixel = Array.from(this.getImageData(5, 5, 1, 1).data).join(' ');
+      draws.push(`${source.currentTime.toFixed(2)} s, ready ${String(source.readyState)}: ${pixel}`);
+    }
+  });
+}
+
 test('gives the team the pictures of a video, and says when there are none', async ({
   page,
   stack,
@@ -30,6 +46,7 @@ test('gives the team the pictures of a video, and says when there are none', asy
   await switchToConsoleTracker(info.workerIndex, SLUG, 'TC');
   const api = await apiClient(stack);
   const number = await createItem(api, SLUG, { title: 'With a recording' });
+  await page.addInitScript(recordDraws);
   await page.goto(`/p/${SLUG}/t/${String(number)}`);
   const box = page.locator('tc-item-comment');
   const attach = async (name: string, mimeType: string, buffer: Buffer): Promise<void> => {
@@ -40,7 +57,9 @@ test('gives the team the pictures of a video, and says when there are none', asy
 
   await attach(CLIP, 'video/webm', clipBytes());
   await expect(box.locator('[data-testid="attach-row"][data-state="ready"]')).toHaveCount(1);
-  await expect(box.getByTestId('attach-frames-missing')).toHaveCount(0);
+  // In every message below, so a run's log alone tells what the browser drew and how often it was asked.
+  const draws = `draws: ${JSON.stringify(await page.evaluate(() => Reflect.get(globalThis, 'videoDraws')))}`;
+  await expect(box.getByTestId('attach-frames-missing'), draws).toHaveCount(0);
   await expect(box.getByTestId('attach-video-hint')).toHaveText(ru('attachments.video.hint'));
   await expectAccessible(page, 'comment with a video');
   await box.getByTestId('comment-send').click();
@@ -57,7 +76,7 @@ test('gives the team the pictures of a video, and says when there are none', asy
     throw new Error('not a list of files');
   }
   const frames = list.attachments[0]?.frames ?? [];
-  expect(frames.length).toBeGreaterThanOrEqual(5);
+  expect(frames.length, draws).toBeGreaterThanOrEqual(5);
   expect(frames.length).toBeLessThanOrEqual(7);
   expect(frames.every((frame) => frame.state === 'ready' && frame.mediaType === 'image/jpeg')).toBe(true);
   const times = frames.map((frame) => frame.frameMs ?? -1);
@@ -84,7 +103,7 @@ test('gives the team the pictures of a video, and says when there are none', asy
     );
   }
   // Red until the middle, then blue, and no empty picture among them.
-  expect([...new Set(colours)]).toEqual(['red', 'blue']);
+  expect([...new Set(colours)], `${colours.join('; ')}; ${draws}`).toEqual(['red', 'blue']);
 
   await history.getByTestId('attachment-tile').click();
   const video = page.getByRole('dialog', { name: CLIP }).getByTestId('attachment-video');
