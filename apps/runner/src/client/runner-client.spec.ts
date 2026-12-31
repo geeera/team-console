@@ -776,3 +776,55 @@ describe('push tokens (#1371)', () => {
     ).rejects.toMatchObject({ status: 409, problem: 'vcs-token-settled' });
   });
 });
+
+describe('read tokens (#1695)', () => {
+  const TOKEN_ID = '01JC00000000000000000000T1';
+  const grant = {
+    tokenId: TOKEN_ID,
+    token: sentinels.githubToken,
+    expiresAt: '2026-12-31T13:00:00.000Z',
+    repository: { id: 7, fullName: 'acme/product' },
+  };
+
+  it('asks its own route without a body and takes a well-formed grant', async () => {
+    const { client, requests } = clientWith(() => json(201, grant));
+    await expect(client.readToken(JOB_ID)).resolves.toEqual({ kind: 'token', grant });
+    expect(requests).toEqual([
+      expect.objectContaining({
+        method: 'POST',
+        url: `${API}/api/v1/runner/jobs/${JOB_ID}/read-token`,
+        body: null,
+        redirect: 'manual',
+      }),
+    ]);
+  });
+
+  it('names a live token of its own, and throws every other refusal', async () => {
+    const live = { type: 'https://team-console/problems/read-token-live', title: 'Conflict', status: 409 };
+    await expect(
+      clientWith(() => json(409, { ...live, tokenId: TOKEN_ID })).client.readToken(JOB_ID),
+    ).resolves.toEqual({ kind: 'live', tokenId: TOKEN_ID });
+    await expect(clientWith(() => json(409, live)).client.readToken(JOB_ID)).rejects.toMatchObject({
+      problem: 'read-token-live',
+    });
+    await expect(
+      clientWith(() => problem(503, 'read-token-disabled')).client.readToken(JOB_ID),
+    ).rejects.toMatchObject({ status: 503, problem: 'read-token-disabled' });
+  });
+
+  it('never repeats a malformed grant in its error', async () => {
+    const { client } = clientWith(() => json(201, { ...grant, repository: { id: 0 } }));
+    const error: unknown = await client.readToken(JOB_ID).catch((thrown: unknown) => thrown);
+    expect(error).toBeInstanceOf(RunnerApiError);
+    expect(String(error)).not.toContain(sentinels.githubToken);
+  });
+
+  it('settles a token by its id', async () => {
+    const { client, requests } = clientWith(() => json(201, {}));
+    const input = { outcome: 'fetched', revoked: true } as const;
+    await client.settleReadToken(JOB_ID, TOKEN_ID, input);
+    expect(requests[0]?.url).toBe(`${API}/api/v1/runner/jobs/${JOB_ID}/read-token/${TOKEN_ID}/settle`);
+    expect(JSON.parse(requests[0]?.body ?? '')).toEqual(input);
+    await expect(client.settleReadToken(JOB_ID, '../x', input)).rejects.toThrow('not a read token id');
+  });
+});

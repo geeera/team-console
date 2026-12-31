@@ -13,6 +13,7 @@ import {
   isJobDto,
   isJobKind,
   isJobPushTokenDto,
+  isJobReadTokenDto,
   isProblemDetails,
   isRunnerCheckClaimResponse,
   isRoleKeyDto,
@@ -30,6 +31,7 @@ import {
   type JobDto,
   type JobKind,
   type JobPushTokenDto,
+  type JobReadTokenDto,
   type JobEventInput,
   type JobEventsResponse,
   type PauseRunnerInput,
@@ -40,6 +42,7 @@ import {
   type RunnerScopeDto,
   type RunnerSelfDto,
   type SettleJobPushTokenInput,
+  type SettleJobReadTokenInput,
 } from '@shared/contracts';
 import { redactedJsonBody } from './redact';
 import { mintRunnerJwt } from './runner-jwt';
@@ -158,11 +161,19 @@ export type ClaimOutcome =
   | { readonly kind: 'check'; readonly check: RunnerCheckClaimDto }
   | { readonly kind: 'idle'; readonly retryAfterSeconds: number };
 
-/** The console's answer to a push-token request (#1371): a token, or the one it already gave this runner. */
-export type PushTokenAnswer =
-  | { readonly kind: 'token'; readonly grant: JobPushTokenDto }
+/** The console's answer to a token request (#1371, #1695): a token, or the one it already gave this runner. */
+export type JobTokenAnswer<Grant> =
+  | { readonly kind: 'token'; readonly grant: Grant }
   /** The job's live token was issued to this runner: to be settled before another is asked for. */
   | { readonly kind: 'live'; readonly tokenId: string };
+export type PushTokenAnswer = JobTokenAnswer<JobPushTokenDto>;
+export type ReadTokenAnswer = JobTokenAnswer<JobReadTokenDto>;
+
+/** The two tokens a job's runner may ask for, each a route of the job with its own report. */
+const JOB_TOKENS = {
+  push: { name: 'push token', path: 'vcs-token', live: 'vcs-token-live', isGrant: isJobPushTokenDto },
+  read: { name: 'read token', path: 'read-token', live: 'read-token-live', isGrant: isJobReadTokenDto },
+} as const;
 
 /** A job's request as the proxy forwards it: the path already routed, headers already narrowed, body redacted. */
 export interface ForwardRequest {
@@ -538,24 +549,49 @@ export class RunnerClient {
     await response.body?.cancel();
   }
 
-  /**
-   * Asks for a GitHub token that can push the job's branch once (#1371). Every refusal but a live token of this
-   * runner's own is a `RunnerApiError` with its slug; no error says anything of the answer's body, which can hold the
-   * token.
-   */
+  /** Asks for a GitHub token that can push the job's branch once (#1371). */
   async pushToken(jobId: string): Promise<PushTokenAnswer> {
+    const { isGrant, ...route } = JOB_TOKENS.push;
+    return await this.askJobToken(jobId, route, isGrant);
+  }
+
+  /** Reports what a push token did (#1371). */
+  async settlePushToken(jobId: string, tokenId: string, input: SettleJobPushTokenInput): Promise<void> {
+    await this.settleJobToken(jobId, tokenId, JOB_TOKENS.push, input);
+  }
+
+  /** Asks for a GitHub token that reads the project's repository, for the runner's own fetch (#1695). */
+  async readToken(jobId: string): Promise<ReadTokenAnswer> {
+    const { isGrant, ...route } = JOB_TOKENS.read;
+    return await this.askJobToken(jobId, route, isGrant);
+  }
+
+  /** Reports what a read token did (#1695). */
+  async settleReadToken(jobId: string, tokenId: string, input: SettleJobReadTokenInput): Promise<void> {
+    await this.settleJobToken(jobId, tokenId, JOB_TOKENS.read, input);
+  }
+
+  /**
+   * Every refusal but a live token of this runner's own is a `RunnerApiError` with its slug; no error says anything of
+   * the answer's body, which can hold the token.
+   */
+  private async askJobToken<Grant>(
+    jobId: string,
+    { name, path, live }: { readonly name: string; readonly path: string; readonly live: string },
+    isGrant: (value: unknown) => value is Grant,
+  ): Promise<JobTokenAnswer<Grant>> {
     assertJobId(jobId);
-    const response = await this.send('POST', `/api/v1/runner/jobs/${jobId}/vcs-token`, undefined);
+    const response = await this.send('POST', `/api/v1/runner/jobs/${jobId}/${path}`, undefined);
     if (response.status === 201) {
       const grant = await jsonOf(response);
-      if (!isJobPushTokenDto(grant)) {
-        throw new RunnerApiError(response.status, null, 'push token: unexpected answer');
+      if (!isGrant(grant)) {
+        throw new RunnerApiError(response.status, null, `${name}: unexpected answer`);
       }
       return { kind: 'token', grant };
     }
     const refusal = response.clone();
-    const error = await apiErrorOf(response, 'push token');
-    if (error.problem === 'vcs-token-live') {
+    const error = await apiErrorOf(response, name);
+    if (error.problem === live) {
       const body = await jsonOf(refusal);
       if (isRecord(body) && isUlid(body['tokenId'])) {
         return { kind: 'live', tokenId: body['tokenId'] };
@@ -564,19 +600,20 @@ export class RunnerClient {
     throw error;
   }
 
-  /** Reports what a push token did (#1371): 201, or 200 for the same report again. */
-  async settlePushToken(jobId: string, tokenId: string, input: SettleJobPushTokenInput): Promise<void> {
+  /** 201, or 200 for the same report again. */
+  private async settleJobToken(
+    jobId: string,
+    tokenId: string,
+    { name, path }: { readonly name: string; readonly path: string },
+    input: SettleJobPushTokenInput | SettleJobReadTokenInput,
+  ): Promise<void> {
     assertJobId(jobId);
     if (!isUlid(tokenId)) {
-      throw new TypeError('not a push token id');
+      throw new TypeError(`not a ${name} id`);
     }
-    const response = await this.send(
-      'POST',
-      `/api/v1/runner/jobs/${jobId}/vcs-token/${tokenId}/settle`,
-      input,
-    );
+    const response = await this.send('POST', `/api/v1/runner/jobs/${jobId}/${path}/${tokenId}/settle`, input);
     if (response.status !== 200 && response.status !== 201) {
-      throw await apiErrorOf(response, 'push token settle');
+      throw await apiErrorOf(response, `${name} settle`);
     }
     await response.body?.cancel();
   }

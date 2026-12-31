@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { groupAlive, signalGroup } from '../host/process-group';
 
 /**
  * `git` as the runner runs it: no shell, an allow-listed env without any `GIT_*` of the runner's process (`GIT_CONFIG_*`
@@ -9,6 +10,8 @@ import { spawn } from 'node:child_process';
 const GIT_OUTPUT_MAX_BYTES = 4 * 1024 * 1024;
 /** For the runner's git and for the job user's. */
 export const GIT_TIMEOUT_MS = 10 * 60 * 1000;
+/** For git to remove its own half-made files once it is told to end. */
+const GIT_KILL_GRACE_MS = 5_000;
 
 export class GitError extends Error {
   constructor(
@@ -115,7 +118,10 @@ export type GitRunner = (args: readonly string[], env: Readonly<Record<string, s
 export interface GitRunOptions {
   /** An open file git reads as its stdin; absent is no stdin. */
   readonly stdin?: number | undefined;
-  /** Ends git when aborted: the run then fails like any other. */
+  /**
+   * Ends git when aborted: the run then fails like any other. Such a git leads a process group of its own, because its
+   * network helper outlives it and keeps its output open.
+   */
   readonly signal?: AbortSignal | undefined;
   readonly timeoutMs?: number | undefined;
   /** Judge from git's stderr whether the upstream refused the read; the text itself goes nowhere. */
@@ -139,12 +145,23 @@ export async function runGit(
   const child = spawn('git', [...args], {
     env,
     stdio: [stdin ?? 'ignore', 'pipe', judgesAccess ? 'pipe' : 'ignore'],
-    timeout: timeoutMs,
+    detached: signal !== undefined,
+    ...(signal === undefined ? { timeout: timeoutMs } : {}),
   });
+  const { pid } = child;
+  const timers: NodeJS.Timeout[] = [];
+  let isStopped = false;
   const stop = (): void => {
-    child.kill();
+    if (pid !== undefined) {
+      isStopped = true;
+      signalGroup(pid, 'SIGTERM');
+      timers.push(setTimeout(() => signalGroup(pid, 'SIGKILL'), GIT_KILL_GRACE_MS));
+    }
   };
-  signal?.addEventListener('abort', stop, { once: true });
+  if (signal !== undefined) {
+    signal.addEventListener('abort', stop, { once: true });
+    timers.push(setTimeout(stop, timeoutMs));
+  }
   let complaint = '';
   child.stderr?.on('data', (chunk: Buffer) => {
     if (complaint.length < GIT_STDERR_MAX_BYTES) {
@@ -162,7 +179,14 @@ export async function runGit(
   const exitCode = await new Promise<number | null>((resolve, reject) => {
     child.once('error', reject);
     child.once('close', (code) => resolve(code));
-  }).finally(() => signal?.removeEventListener('abort', stop));
+  }).finally(() => {
+    signal?.removeEventListener('abort', stop);
+    timers.forEach(clearTimeout);
+    // A helper that holds none of git's output may still run, with git's env.
+    if (isStopped && pid !== undefined && groupAlive(pid)) {
+      signalGroup(pid, 'SIGKILL');
+    }
+  });
   if (exitCode !== 0 || size > GIT_OUTPUT_MAX_BYTES) {
     throw new GitError(subcommand, exitCode, ACCESS_REFUSED.test(complaint));
   }

@@ -5,7 +5,7 @@ import { PassThrough } from 'node:stream';
 import type { IsolationBackend } from '../backends/backend';
 import { NoneBackend } from '../backends/none';
 import { createPrivateSandbox, openPrivateSandbox } from '../backends/sandbox';
-import { RunnerClient } from '../client/runner-client';
+import { RunnerApiError, RunnerClient } from '../client/runner-client';
 import type { RunnerConfig } from '../config/config';
 import { removeTree } from '../git/workspace';
 import {
@@ -151,6 +151,29 @@ describe('a computer connected and never edited', () => {
       expect.objectContaining({ result: 'finished' }),
       expect.objectContaining({ result: 'finished' }),
     ]);
+  });
+
+  it('passes the way to a read token on to the job (#1695)', async () => {
+    const asked: string[] = [];
+    const [finish] = await finishesOf(
+      [claimOf('01JD0000000000000000000001', 'first', { id: 7, fullName: 'acme/first' }, ['first'])],
+      {
+        slots: [Object.assign(new NoneBackend(fixture.home), { kind: 'user' as const, hasOwnJobUser: true })],
+        reading: {
+          console: {
+            readToken: async (jobId) => {
+              asked.push(jobId);
+              throw new RunnerApiError(503, 'read-token-disabled', 'switched off');
+            },
+            settleReadToken: async () => undefined,
+          },
+          github: { repository: async () => null, revoke: async () => true },
+        },
+      },
+    );
+
+    expect(finish).toMatchObject({ result: 'finished' });
+    expect(asked).toEqual(['01JD0000000000000000000001']);
   });
 
   it('runs a refused project once its address is accepted between two jobs, without a restart', async () => {

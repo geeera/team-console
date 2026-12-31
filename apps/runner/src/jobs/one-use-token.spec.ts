@@ -122,4 +122,26 @@ describe('the life of a one-use token (#1371)', () => {
     await token.reportAgain();
     expect(deps.settle).toHaveBeenCalledTimes(1);
   });
+
+  it('ends a token that arrived after the job had ended, unused', async () => {
+    const { token, deps, events } = setup();
+    deps.assertRunning.mockImplementation(() => {
+      throw new Error('ended');
+    });
+    const work = vi.fn();
+    await expect(token.use(grant, { outcome: 'unused' }, work)).rejects.toThrow('ended');
+    expect(work).not.toHaveBeenCalled();
+    expect(events).toEqual(['revoke', 't1 unused true']);
+  });
+
+  it('holds a token until it is released, once, with the use noted last', async () => {
+    const { token, events } = setup();
+    await token.hold(grant, { outcome: 'unused' });
+    token.note({ outcome: 'fetched' });
+    expect(events).toEqual([]);
+    await token.release();
+    await token.release();
+    token.note({ outcome: 'late' });
+    expect(events).toEqual(['revoke', 't1 fetched true']);
+  });
 });
