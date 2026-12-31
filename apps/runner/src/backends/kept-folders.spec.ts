@@ -197,7 +197,7 @@ describe.runIf(process.platform === 'darwin' && process.env['RUNNER_ENVIRONMENT'
       expect(valueOf('com.apple.rootless')).toBe(before);
     });
 
-    it('keeps no value of a job’s in the attribute com.apple.provenance that is longer than macOS’s', () => {
+    it('keeps com.apple.provenance only as macOS writes it', () => {
       const before = valueOf('com.apple.provenance');
       asUser('/usr/bin/xattr', '-w', 'com.apple.provenance', 'twelve bytes', kept);
       expect(valueOf('com.apple.provenance') === before).toBe(isProtected);

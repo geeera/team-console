@@ -1133,8 +1133,10 @@ step is expected to pass.
    the message keeps coming back. What is left was written by a job, so end the job user's processes before anything
    else, and never paste a name you find there into a command unquoted.
 
-   1. Stop the runner, then `sudo -u _tcjob <prefix>/bin/job-exec reap`. `pgrep -lu _tcjob` and `pgrep -lU _tcjob` must print nothing but
-      `distnoted`, which macOS starts again by itself. If one prints anything else, stop here: a live process can swap a path for a link while root deletes it.
+   1. Stop the runner, then `sudo -u _tcjob <prefix>/bin/job-exec reap`. `pgrep -u _tcjob` and `pgrep -U _tcjob` must print nothing, or
+      only the pid of macOS's own `distnoted`, which starts again by itself. A name does not show that it is that one;
+      `sudo launchctl print user/$(id -u _tcjob)/com.apple.distnoted.xpc.agent` does: the same `pid`, with `path` in
+      `/System/Library/LaunchAgents/`. If anything else is printed, stop here: root deletes nothing while a `_tcjob` process runs.
    2. `mount | grep -e _tcrunner -e _tcjob` must show no mount. If it shows one, restart the Mac, which ends it; the
       runner then starts by itself and tries again.
    3. For a job's folder, remove all of it: nothing in it is kept, and its name is only the job's id. Unlock only what
