@@ -234,28 +234,39 @@ describe('runJob: the read token of the runner’s fetch (#1695)', { timeout: 60
     expect(server.authorizations).toEqual([]);
   });
 
-  it('ends git and the token at once when the runner stops during the fetch', async () => {
+  /** Starts a job whose fetch reaches a server that never answers, and shuts the runner down once git is there. */
+  async function stopDuringFetch(overridesFor: (origin: string) => Partial<JobRunDeps>): Promise<JobReport> {
     let asked = (): void => undefined;
     const fetching = new Promise<void>((resolve) => (asked = resolve));
-    // Takes the request and never answers it.
     const silent = createServer(() => asked());
     await new Promise<void>((resolve) => silent.listen(0, '127.0.0.1', resolve));
     const address = silent.address();
     const port = typeof address === 'object' && address !== null ? address.port : 0;
     try {
-      const report = run({
-        reading: { ...reading(), gitOrigin: `http://127.0.0.1:${String(port)}` },
-        shutdown: shutdown.signal,
-      });
+      const report = run(overridesFor(`http://127.0.0.1:${String(port)}`));
       await fetching;
       shutdown.abort();
-      await expect(report).resolves.toMatchObject({ result: 'failed', reason: 'runner-shutdown' });
+      return await report;
     } finally {
       silent.closeAllConnections();
       await new Promise((resolve) => silent.close(resolve));
     }
+  }
+
+  it('ends git and the token at once when the runner stops during the fetch', async () => {
+    const report = await stopDuringFetch((origin) => ({ reading: { ...reading(), gitOrigin: origin } }));
+    expect(report).toMatchObject({ result: 'failed', reason: 'runner-shutdown' });
     expect(client.finished[0]?.summary).toBe('Stopped before the launch: runner-shutdown');
     expect(order).toEqual(['asked', 'revoked', 'settled', 'finish']);
     expect(settled).toEqual([{ outcome: 'failed', revoked: true }]);
+  });
+
+  it('ends git at once when the runner stops during a fetch with the computer’s own access', async () => {
+    const report = await stopDuringFetch((origin) => ({
+      config: runnerConfigFor(`${origin}/acme/product.git`),
+    }));
+    expect(report).toMatchObject({ result: 'failed', reason: 'runner-shutdown' });
+    expect(client.finished[0]?.summary).toBe('Stopped before the launch: runner-shutdown');
+    expect(order).toEqual(['finish']);
   });
 });

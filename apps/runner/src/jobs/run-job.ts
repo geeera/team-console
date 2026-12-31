@@ -475,7 +475,10 @@ export async function runJob(
       slug: job.projectSlug,
       upstream,
       sandbox,
-      envs: { ...gitEnvs, upstream: access ?? { env: gitEnvs.runner, noAccess: reader?.noAccess } },
+      envs: {
+        ...gitEnvs,
+        upstream: access ?? { env: gitEnvs.runner, signal: stopping.signal, noAccess: reader?.noAccess },
+      },
       fetched: async () => {
         await reader?.fetched();
         await rm(fetchHome, { recursive: true, force: true });

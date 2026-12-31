@@ -771,6 +771,10 @@ purpose: `SSH_ASKPASS` / `SSH_ASKPASS_REQUIRE` (name a program ssh would run, th
 private https upstream use the runner's own credential helper; for ssh use an agent (`SSH_AUTH_SOCK`). There is no
 operator opt-in to extend the list: a new need is an issue, so each variable gets a review.
 
+The fetch asks nothing: it runs apart from the terminal, so ssh cannot ask for a key's passphrase or about an unknown
+host there, also when the runner was started by hand. Load the key into the agent and accept the host once as the
+runner's user. A stop of the job ends the fetch at once, and a fetch that takes longer than ten minutes is ended.
+
 ## Pause on a usage limit (decision 9, #571)
 
 When the Claude CLI reports a usage or rate limit, the runner finishes that job `failed` with the reason and the reset
